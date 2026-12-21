@@ -100,8 +100,8 @@ import {
   document as knowledgeDocument,
   userTableRowSecretProvenance,
   workflowTest,
-  workspaceFileSearchRevision,
   workspaceFiles,
+  workspaceFileSearchRevision,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { eq, sql } from 'drizzle-orm'
@@ -120,9 +120,9 @@ import {
   readSessionSecretProvenance,
 } from '@/lib/execution/remote-sandbox/session-file-provenance'
 import {
+  callV2,
   CANARY,
   type ContentFixture,
-  callV2,
   ORIGIN,
   removeContentFixture,
   seedContentFixture,
@@ -132,7 +132,9 @@ import { observePrivateFile } from '@/lib/mothership/agent-cli/engines/observe-p
 import { createAgentCliTransport } from '@/lib/mothership/agent-cli/transport'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery/registry-gate'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { proxySandboxResourceRequest } from '@/lib/mothership/tools/sandbox-resource-transport'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { generateImageServerTool } from '@/lib/mothership/tools/server/image/generate-image'
@@ -245,6 +247,7 @@ describe('content reaching Chat is admitted per item', () => {
         userId: fixture.ids.aliceId,
         workspaceId: fixture.ids.workspaceId,
         chatId: generateId(),
+        secretAuthority: NO_SECRET_AUTHORITY,
       },
       registry,
       files: createWorkbenchFileProvenance({
@@ -295,6 +298,7 @@ describe('content reaching Chat is admitted per item', () => {
         chatId,
         workspaceId: fixture.ids.workspaceId,
         apiKeyHash: sha256Hex(apiKey),
+        authority: runSecretAuthority({ userId: fixture.ids.aliceId }),
       }),
       'EX',
       600
@@ -578,7 +582,7 @@ describe('content reaching Chat is admitted per item', () => {
     })
 
     it('exports private evidence only for rows delivered by the mixed Chat page', async () => {
-      const scope = { userId: fixture.ids.aliceId, workspaceId: ws() }
+      const scope = { userId: fixture.ids.aliceId, userIsActing: true, workspaceId: ws() }
       const registry = new ResolvedSecretTraceRegistry([], scope)
       const result = await observeContentDelivery(
         createRegistryContentGate({ registry, actorUserId: scope.userId, workspaceId: ws() }),
@@ -906,7 +910,7 @@ describe('content reaching Chat is admitted per item', () => {
             () =>
               getWorkspaceFileShares.execute({
                 principal: createCopilotChatPrincipal(
-                  { userId: fixture.ids.aliceId, workspaceId: ws() },
+                  { userIsActing: true, userId: fixture.ids.aliceId, workspaceId: ws() },
                   WORKSPACE_FILES_DELEGATION_AUDIENCE
                 ),
                 input: { workspaceId: ws(), fileIds: [document.id, fixture.files.clean] },
@@ -1198,7 +1202,7 @@ describe('content reaching Chat is admitted per item', () => {
         },
       })
       const principal = createCopilotChatPrincipal(
-        { userId: fixture.ids.aliceId, workspaceId: ws() },
+        { userIsActing: true, userId: fixture.ids.aliceId, workspaceId: ws() },
         WORKSPACE_FILES_DELEGATION_AUDIENCE
       )
       const registry = new ResolvedSecretTraceRegistry([], {
@@ -1538,7 +1542,7 @@ describe('content reaching Chat is admitted per item', () => {
             async () => {
               const original = await readWorkspaceFileContent.execute({
                 principal: createCopilotChatPrincipal(
-                  { userId: fixture.ids.aliceId, workspaceId: ws() },
+                  { userIsActing: true, userId: fixture.ids.aliceId, workspaceId: ws() },
                   WORKSPACE_FILES_DELEGATION_AUDIENCE
                 ),
                 input: { fileId: file.id },

@@ -28,13 +28,18 @@ export const intuneListDetectedAppsTool: ToolConfig<
     ...INTUNE_PAGE_PARAMS,
   },
   request: {
-    url: (params) => buildIntuneCollectionUrl('detectedApps', params),
+    url: (params) => buildIntuneCollectionUrl('deviceManagement/detectedApps', params),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
   },
   transformResponse: async (response, _params, context) => {
-    const page = await readIntunePage(response, 'detectedApps', mapIntuneDetectedApp, context)
+    const page = await readIntunePage(
+      response,
+      'deviceManagement/detectedApps',
+      mapIntuneDetectedApp,
+      context
+    )
     return { success: true, output: { apps: page.items, nextLink: page.nextLink } }
   },
   outputs: {

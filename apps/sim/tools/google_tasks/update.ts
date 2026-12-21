@@ -2,8 +2,8 @@ import type { GoogleTasksResponse, GoogleTasksUpdateParams } from '@/tools/googl
 import {
   mapTaskOutput,
   TASK_EXTRA_OUTPUTS,
-  TASKS_API_BASE,
   taskPath,
+  TASKS_API_BASE,
 } from '@/tools/google_tasks/types'
 import type { ToolConfig } from '@/tools/types'
 
@@ -77,7 +77,7 @@ export const updateTool: ToolConfig<GoogleTasksUpdateParams, GoogleTasksResponse
       if (params.title !== undefined) body.title = params.title
       if (params.notes !== undefined) body.notes = params.notes
       if (params.due !== undefined) body.due = params.due
-      if (params.status !== undefined) body.status = params.status
+      if (params.status) body.status = params.status
       return body
     },
   },

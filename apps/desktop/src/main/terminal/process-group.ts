@@ -82,6 +82,9 @@ export interface WindowsProcess {
  * real shell is its first child, created before the shell began running its startup file at
  * `shellReadyAt`, when no command can have run yet. Other older children are earlier background
  * work, so nothing beneath them is the command's, even a worker they start while it runs.
+ *
+ * Windows reuses pids and leaves a process naming a parent that has exited, so one older than the
+ * parent it names belongs to an earlier program with that pid, not to this shell.
  */
 function commandRoots(
   table: WindowsProcess[],
@@ -92,12 +95,13 @@ function commandRoots(
   const byPid = new Map(table.map((entry) => [entry.pid, entry]))
   const children = new Map<number, WindowsProcess[]>()
   for (const entry of table) {
-    if (entry.pid === entry.parentPid) continue
+    const parent = byPid.get(entry.parentPid)
+    if (!parent || parent.pid === entry.pid || entry.createdAt < parent.createdAt) continue
     children.set(entry.parentPid, [...(children.get(entry.parentPid) ?? []), entry])
   }
   const roots: number[] = []
   const visited = new Set<number>()
-  for (let shell = byPid.get(shellPid); shell && !visited.has(shell.pid); ) {
+  for (let shell = byPid.get(shellPid); shell && !visited.has(shell.pid);) {
     visited.add(shell.pid)
     const own = children.get(shell.pid) ?? []
     for (const child of own) if (child.createdAt >= startedAt) roots.push(child.pid)
@@ -192,6 +196,10 @@ function killProcessTree(pid: number): void {
   })
   child.on('error', (error) => {
     logger.warn('Could not end a terminal process tree', { error: getErrorMessage(error) })
+  })
+  // 128 is a process that had already exited.
+  child.on('exit', (code) => {
+    if (code !== 0 && code !== 128) logger.warn('Could not end a terminal process tree', { code })
   })
 }
 

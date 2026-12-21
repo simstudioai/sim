@@ -1,8 +1,12 @@
 import { folder as folderTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { assertFolderMutable, FolderLockedError } from '@sim/platform-authz/workflow'
+import {
+  assertFolderMutableInTree,
+  buildFolderLockTree,
+  FolderLockedError,
+} from '@sim/platform-authz/workflow'
 import { getPostgresErrorCode } from '@sim/utils/errors'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { reorderFoldersContract } from '@/lib/api/contracts'
 import { parseRequest } from '@/lib/api/server'
@@ -10,6 +14,7 @@ import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withTransactionRetry } from '@/lib/db/transaction'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
+import { type FolderMove, recordFolderMoves } from '@/lib/folders/move-audit'
 import { folderResourceSupportsLocking } from '@/lib/folders/resource-traits'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
@@ -34,8 +39,10 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Write access required' }, { status: 403 })
     }
 
-    return await withTransactionRetry(
+    let moves: FolderMove[] = []
+    const response = await withTransactionRetry(
       async (tx) => {
+        moves = []
         await acquireFolderMutationLock(tx, workspaceId, resourceType)
         const folderIds = updates.map((u) => u.id)
         /**
@@ -103,7 +110,13 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         }
 
         const workspaceFolders = await tx
-          .select({ id: folderTable.id, parentId: folderTable.parentId })
+          .select({
+            id: folderTable.id,
+            name: folderTable.name,
+            parentId: folderTable.parentId,
+            locked: folderTable.locked,
+            deletedAt: folderTable.deletedAt,
+          })
           .from(folderTable)
           .where(
             and(
@@ -138,33 +151,83 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         }
 
         if (folderResourceSupportsLocking(resourceType)) {
+          // Locks resolve against the tree as stored, before this batch reparents anything.
+          const lockTree = buildFolderLockTree(
+            workspaceFolders.filter((folder) => !folder.deletedAt)
+          )
           for (const update of validUpdates) {
-            await assertFolderMutable(update.id, tx)
+            assertFolderMutableInTree(update.id, lockTree)
             if (update.parentId !== undefined) {
-              await assertFolderMutable(update.parentId, tx)
+              assertFolderMutableInTree(update.parentId, lockTree)
             }
           }
         }
 
+        // One row per folder, merged in request order: a repeated id keeps its last sort order and
+        // its last given parent.
+        const merged = new Map<string, { sortOrder: number; parentId: string | null | undefined }>()
         for (const update of validUpdates) {
-          const updateData: Partial<typeof folderTable.$inferInsert> = {
+          merged.set(update.id, {
             sortOrder: update.sortOrder,
-            updatedAt: new Date(),
-          }
-          if (update.parentId !== undefined) {
-            updateData.parentId = update.parentId || null
-          }
-          await tx
-            .update(folderTable)
-            .set(updateData)
-            .where(
-              and(
-                eq(folderTable.id, update.id),
-                eq(folderTable.resourceType, resourceType),
-                isNull(folderTable.deletedAt)
-              )
-            )
+            parentId:
+              update.parentId !== undefined
+                ? update.parentId || null
+                : merged.get(update.id)?.parentId,
+          })
         }
+        const rows = JSON.stringify(
+          Array.from(merged, ([id, update]) => ({
+            id,
+            sort_order: update.sortOrder,
+            moves: update.parentId !== undefined,
+            parent_id: update.parentId ?? null,
+          }))
+        )
+        const now = new Date()
+        // A savepoint around the single statement: it applies the batch in plan order, which can
+        // hit the active-name unique index where request order would not (a folder leaving a
+        // parent before a same-named one arrives). On that conflict, replay one update per folder in
+        // request order.
+        try {
+          await tx.transaction((savepoint) =>
+            savepoint.execute(sql`
+              UPDATE ${folderTable}
+              SET sort_order = target.sort_order,
+                parent_id = CASE WHEN target.moves THEN target.parent_id ELSE ${folderTable.parentId} END,
+                updated_at = ${sql.param(now, folderTable.updatedAt)}
+              FROM jsonb_to_recordset(${rows}::jsonb)
+                AS target(id text, sort_order integer, moves boolean, parent_id text)
+              WHERE ${folderTable.id} = target.id
+                AND ${folderTable.resourceType} = ${resourceType}
+                AND ${folderTable.deletedAt} IS NULL
+            `)
+          )
+        } catch (error) {
+          if (getPostgresErrorCode(error) !== '23505') throw error
+          for (const [id, update] of merged) {
+            await tx
+              .update(folderTable)
+              .set({
+                sortOrder: update.sortOrder,
+                updatedAt: now,
+                ...(update.parentId !== undefined ? { parentId: update.parentId } : {}),
+              })
+              .where(
+                and(
+                  eq(folderTable.id, id),
+                  eq(folderTable.resourceType, resourceType),
+                  isNull(folderTable.deletedAt)
+                )
+              )
+          }
+        }
+
+        moves = workspaceFolders.flatMap(({ id, name, parentId: previousParentId }) => {
+          const parentId = merged.get(id)?.parentId
+          return parentId === undefined || parentId === previousParentId
+            ? []
+            : [{ id, name, previousParentId, parentId }]
+        })
 
         logger.info(
           `Reordered ${validUpdates.length} ${resourceType} folders in workspace ${workspaceId}`
@@ -174,6 +237,8 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       },
       { label: 'reorder-folders' }
     )
+    recordFolderMoves({ workspaceId, resourceType, actor: session.user, moves })
+    return response
   } catch (error) {
     if (error instanceof FolderLockedError) {
       return NextResponse.json({ error: error.message }, { status: error.status })

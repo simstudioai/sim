@@ -17,12 +17,18 @@ import {
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import {
+  microsoftConfigurationError,
+  microsoftGraphUrl,
+  microsoftOAuthEndpoints,
+} from '@/lib/credentials/microsoft-endpoints'
 import { createApolloProvider } from '@/lib/oauth/apollo'
 import { exchangeAtlassianAuthorizationCode } from '@/lib/oauth/atlassian-token'
+import { getAutodeskUserInfo } from '@/lib/oauth/autodesk.server'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import { createGitHubRepositoriesProvider } from '@/lib/oauth/github-repositories'
 import { createGreenhouseProvider } from '@/lib/oauth/greenhouse'
-import { getMicrosoftUserInfoFromIdToken } from '@/lib/oauth/microsoft'
+import { getMicrosoftUserInfoFromIdToken, isMicrosoftProvider } from '@/lib/oauth/microsoft'
 import {
   assertMicrosoftDataverseLegacyOAuthCallbackScopes,
   bindMicrosoftDataverseEnvironmentToUserInfo,
@@ -36,6 +42,7 @@ import {
 } from '@/lib/oauth/monday'
 import { SALESFORCE_LOGIN_HOSTS } from '@/lib/oauth/salesforce'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
+import { AUTODESK_AUTHORIZE_URL, AUTODESK_TOKEN_URL } from '@/tools/autodesk/shared'
 import { MONDAY_API_URL, MONDAY_API_VERSION } from '@/tools/monday/utils'
 import { REDDIT_USER_AGENT } from '@/tools/reddit/constants'
 import { deriveZohoDeskBaseFromApiDomain } from '@/tools/zoho_desk/host-allowlist'
@@ -179,6 +186,28 @@ function salesforceConnector(providerId: string, loginHost: string): GenericOAut
       }
     },
   }
+}
+
+/**
+ * Whether Microsoft member connections can be offered: a client is configured and the deployment's
+ * Microsoft cloud and tenant are valid. Their entries are dropped otherwise, so a mistyped
+ * `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` switches off Microsoft, not every sign-in method.
+ */
+function isMicrosoftClientConfigured(): boolean {
+  return (
+    Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) &&
+    microsoftConfigurationError() === null
+  )
+}
+
+function microsoftProviderEndpoints(
+  fallback: 'common' | 'organizations'
+): Partial<ReturnType<typeof microsoftOAuthEndpoints>> {
+  return isMicrosoftClientConfigured() ? microsoftOAuthEndpoints(fallback) : {}
+}
+
+function microsoftProviderUserInfoUrl(): string | undefined {
+  return isMicrosoftClientConfigured() ? microsoftGraphUrl('/v1.0/me') : undefined
 }
 
 /**
@@ -683,6 +712,42 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       },
     },
     {
+      providerId: 'google-workspace-admin',
+      clientId: env.GOOGLE_CLIENT_ID as string,
+      clientSecret: env.GOOGLE_CLIENT_SECRET as string,
+      discoveryUrl: 'https://accounts.google.com/.well-known/openid-configuration',
+      accessType: 'offline',
+      scopes: getCanonicalScopesForProvider('google-workspace-admin'),
+      prompt: 'consent',
+      redirectURI: `${getBaseUrl()}/api/auth/oauth2/callback/google-workspace-admin`,
+      getUserInfo: async (tokens) => {
+        try {
+          const response = await outboundFetch('https://openidconnect.googleapis.com/v1/userinfo', {
+            headers: { Authorization: `Bearer ${tokens.accessToken}` },
+          })
+          if (!response.ok) {
+            await response.text().catch(() => {})
+            logger.error('Failed to fetch Google user info', { status: response.status })
+            throw new Error(`Failed to fetch Google user info: ${response.statusText}`)
+          }
+          const profile = await response.json()
+          const now = new Date()
+          return {
+            id: `${profile.sub}-${generateId()}`,
+            name: profile.name || 'Google User',
+            email: profile.email,
+            image: profile.picture || undefined,
+            emailVerified: profile.email_verified || false,
+            createdAt: now,
+            updatedAt: now,
+          }
+        } catch (error) {
+          logger.error('Error in Google getUserInfo', { error })
+          throw error
+        }
+      },
+    },
+    {
       providerId: 'google-tasks',
       clientId: env.GOOGLE_CLIENT_ID as string,
       clientSecret: env.GOOGLE_CLIENT_SECRET as string,
@@ -760,9 +825,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-ad',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('microsoft-ad'),
       responseType: 'code',
       accessType: 'offline',
@@ -778,9 +842,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-teams',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('microsoft-teams'),
       responseType: 'code',
       accessType: 'offline',
@@ -796,9 +859,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-excel',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('microsoft-excel'),
       responseType: 'code',
       accessType: 'offline',
@@ -813,9 +875,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-word',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('microsoft-word'),
       responseType: 'code',
       accessType: 'offline',
@@ -830,9 +891,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-dataverse',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       /**
        * Better Auth appends connector scopes to link-request scopes. Dataverse audiences are
        * request-specific, so every allowed link supplies its exact grant and this base stays empty.
@@ -867,8 +927,7 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-intune',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/token',
+      ...microsoftProviderEndpoints('organizations'),
       scopes: getCanonicalScopesForProvider('microsoft-intune'),
       responseType: 'code',
       accessType: 'offline',
@@ -883,9 +942,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'microsoft-planner',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('microsoft-planner'),
       responseType: 'code',
       accessType: 'offline',
@@ -898,11 +956,27 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
     },
 
     {
+      providerId: 'microsoft-onenote',
+      clientId: env.MICROSOFT_CLIENT_ID as string,
+      clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
+      scopes: getCanonicalScopesForProvider('microsoft-onenote'),
+      responseType: 'code',
+      accessType: 'offline',
+      authentication: 'basic',
+      pkce: true,
+      redirectURI: `${getBaseUrl()}/api/auth/oauth2/callback/microsoft-onenote`,
+      getUserInfo: async (tokens) => {
+        return getMicrosoftUserInfoFromIdToken(tokens, 'microsoft-onenote')
+      },
+    },
+
+    {
       providerId: 'microsoft-powerbi',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/token',
+      ...microsoftProviderEndpoints('organizations'),
       scopes: getCanonicalScopesForProvider('microsoft-powerbi'),
       responseType: 'code',
       accessType: 'offline',
@@ -923,9 +997,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'outlook',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('outlook'),
       responseType: 'code',
       accessType: 'offline',
@@ -941,9 +1014,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'onedrive',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('onedrive'),
       responseType: 'code',
       accessType: 'offline',
@@ -959,9 +1031,8 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       providerId: 'sharepoint',
       clientId: env.MICROSOFT_CLIENT_ID as string,
       clientSecret: env.MICROSOFT_CLIENT_SECRET as string,
-      authorizationUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-      tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-      userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
+      ...microsoftProviderEndpoints('common'),
+      userInfoUrl: microsoftProviderUserInfoUrl(),
       scopes: getCanonicalScopesForProvider('sharepoint'),
       responseType: 'code',
       accessType: 'offline',
@@ -3000,6 +3071,26 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       },
     },
 
+    {
+      providerId: 'autodesk',
+      clientId: env.AUTODESK_CLIENT_ID as string,
+      clientSecret: env.AUTODESK_CLIENT_SECRET as string,
+      authorizationUrl: AUTODESK_AUTHORIZE_URL,
+      tokenUrl: AUTODESK_TOKEN_URL,
+      scopes: getCanonicalScopesForProvider('autodesk'),
+      responseType: 'code',
+      // APS asks confidential (web) apps to send their credentials in Basic auth only.
+      authentication: 'basic',
+      redirectURI: `${getBaseUrl()}/api/auth/oauth2/callback/autodesk`,
+      // APS documents PKCE only for public clients; this confidential client authenticates with
+      // its secret, so it uses the plain authorization code flow.
+      pkce: false,
+      // APS requires a nonce whenever `openid` is requested; Sim reads the ID token only as an
+      // identity fallback, so a fresh value per authorization is all it needs.
+      authorizationUrlParams: () => ({ nonce: generateId() }),
+      getUserInfo: getAutodeskUserInfo,
+    },
+
     // Cal.com provider
     {
       providerId: 'calcom',
@@ -3052,7 +3143,16 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
     },
   ]
 
+  const microsoftError =
+    env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET ? microsoftConfigurationError() : null
+  if (microsoftError) {
+    logger.error('Microsoft settings are invalid; Microsoft connections are off', {
+      reason: microsoftError,
+    })
+  }
   return providers.filter(
-    ({ providerId }) => inspectConfiguredOAuthClient(providerId).state === 'ready'
+    ({ providerId }) =>
+      inspectConfiguredOAuthClient(providerId).state === 'ready' &&
+      !(microsoftError && isMicrosoftProvider(providerId))
   )
 }

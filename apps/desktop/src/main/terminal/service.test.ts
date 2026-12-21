@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { terminalOperationTimeoutMs } from '@sim/desktop-bridge/tool-results'
 import { sleep } from '@sim/utils/helpers'
 import { describe, expect, it, vi } from 'vitest'
 import { TerminalService } from '@/main/terminal'
@@ -151,6 +152,8 @@ vi.mock('@/main/terminal/session', async () => {
           interruptible: true,
           shellIntegration: true,
           toolCallId: null as string | null,
+          /** Each command starts later than the last, as real ones do. */
+          commandStartedAt: AGENT_COMMAND_STARTED_AT - 1_000,
           resolveRun: null as ((result: Record<string, unknown>) => void) | null,
         }
         const finishRun = (exitCode: number) => {
@@ -180,6 +183,7 @@ vi.mock('@/main/terminal/session', async () => {
             new Promise((resolve) => {
               state.busy = true
               state.toolCallId = toolCallId
+              state.commandStartedAt += 1_000
               state.resolveRun = resolve
             }),
           get runningToolCallId() {
@@ -189,10 +193,10 @@ vi.mock('@/main/terminal/session', async () => {
             return state.toolCallId
           },
           get agentCommandStartedAt() {
-            return state.toolCallId === null ? null : AGENT_COMMAND_STARTED_AT
+            return state.toolCallId === null ? null : state.commandStartedAt
           },
           get foregroundStartedAt() {
-            return state.toolCallId === null ? null : AGENT_COMMAND_STARTED_AT
+            return state.toolCallId === null ? null : state.commandStartedAt
           },
           interrupt: vi.fn(() => {
             if (state.interruptible) finishRun(130)
@@ -634,6 +638,27 @@ describe('stopping a tool call', () => {
     await running
   })
 
+  it('asks again on Windows when a lookup fails while the command still runs', async () => {
+    const { terminal, session, processGroups } = cancellableService('windows')
+    session.setInterruptible(false)
+    processGroups.foreground.mockResolvedValueOnce(null)
+    processGroups.signal.mockImplementation(() => session.finishRun(1))
+    const { running } = await startRun(terminal, session, 'call-slow-lookup')
+
+    vi.useFakeTimers()
+    try {
+      const stopping = terminal.cancelTool('call-slow-lookup')
+      await vi.advanceTimersByTimeAsync(5_000)
+      await stopping
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(processGroups.signal).toHaveBeenCalledExactlyOnceWith([COMMAND_GROUP], 'SIGTERM')
+    session.finishRun(0)
+    await running
+  })
+
   it('signals only the processes of the stopped command that are still running', async () => {
     const { terminal, session, processGroups, setForeground } = cancellableService()
     session.setInterruptible(false)
@@ -730,6 +755,87 @@ describe('stopping a tool call', () => {
       session.finishRun(143)
       await running
     }
+  })
+
+  it("asks again on Windows when a terminating kill's lookup fails while the command still runs", async () => {
+    const { terminal, session, processGroups } = cancellableService('windows')
+    session.setInterruptible(false)
+    processGroups.foreground.mockResolvedValueOnce(null)
+    const { running } = await startRun(terminal, session, 'call-kill-slow-lookup')
+
+    vi.useFakeTimers()
+    try {
+      const killing = terminal.executeTool('kill-slow-lookup', 'kill', { signal: 'SIGTERM' })
+      await vi.advanceTimersByTimeAsync(5_000)
+      await expect(killing).resolves.toMatchObject({ ok: true, result: { signalled: true } })
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(processGroups.signal).toHaveBeenCalledExactlyOnceWith([COMMAND_GROUP], 'SIGTERM')
+    session.finishRun(143)
+    await running
+  })
+
+  it.each(['the gap between lookups', 'a lookup'])(
+    'never ends the next command when a terminating kill outlives its own during %s',
+    async (when) => {
+      const { terminal, session, processGroups } = cancellableService('windows')
+      const { running } = await startRun(terminal, session, 'call-first')
+      let next: Promise<unknown> | null = null
+      const startNext = () => {
+        session.finishRun(0)
+        next = terminal.executeTool('call-next', 'run', { command: 'sleep 60' })
+      }
+
+      vi.useFakeTimers()
+      try {
+        processGroups.foreground.mockImplementationOnce(async () => {
+          if (when === 'a lookup') {
+            startNext()
+            await sleep(100)
+            return [COMMAND_GROUP]
+          }
+          setTimeout(startNext, 100)
+          return null
+        })
+        const killing = terminal.executeTool('call-kill', 'kill', { signal: 'SIGTERM' })
+        await vi.advanceTimersByTimeAsync(5_000)
+        expect(session.runningToolCallId).toBe('call-next')
+        await expect(killing).resolves.toMatchObject({ ok: true, result: { signalled: false } })
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(processGroups.signal).not.toHaveBeenCalled()
+      session.finishRun(0)
+      await Promise.all([running, next])
+    }
+  )
+
+  it('gives up a terminating kill on Windows before its caller reports it unresponsive', async () => {
+    const { terminal, session, processGroups } = cancellableService('windows')
+    const { running } = await startRun(terminal, session, 'call-unreadable-kill')
+
+    vi.useFakeTimers()
+    try {
+      // Every lookup runs into its own 5 s limit.
+      processGroups.foreground.mockImplementation(async () => {
+        await sleep(5_000)
+        return null
+      })
+      const settled = vi.fn()
+      const killing = terminal.executeTool('call-kill', 'kill', { signal: 'SIGTERM' })
+      void killing.then(settled)
+      await vi.advanceTimersByTimeAsync((terminalOperationTimeoutMs('kill') ?? 0) - 1_000)
+      expect(settled).toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60_000)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    session.finishRun(0)
+    await running
   })
 
   it('signals nothing for a terminating kill when only the shell holds the foreground', async () => {

@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { AddListMemberParams, AddListMemberResult } from '@/tools/mailgun/types'
 import { getMailgunApiBaseUrl, mailgunPathSegment } from '@/tools/mailgun/utils'
 import { MAILGUN_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
@@ -62,9 +63,10 @@ export const mailgunAddListMemberTool: ToolConfig<AddListMemberParams, AddListMe
     method: 'POST',
     headers: (params) => ({
       Authorization: `Basic ${Buffer.from(`api:${params.apiKey}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
     }),
     body: (params) => {
-      const formData = new FormData()
+      const formData = new URLSearchParams()
       formData.append('address', params.address)
 
       if (params.name) {
@@ -73,11 +75,12 @@ export const mailgunAddListMemberTool: ToolConfig<AddListMemberParams, AddListMe
       if (params.vars) {
         formData.append('vars', params.vars)
       }
-      if (params.subscribed !== undefined) {
-        formData.append('subscribed', params.subscribed ? 'yes' : 'no')
+      const subscribed = toBooleanFromInput(params.subscribed)
+      if (subscribed !== undefined) {
+        formData.append('subscribed', subscribed ? 'yes' : 'no')
       }
 
-      return { body: formData }
+      return { body: formData.toString() }
     },
   },
 

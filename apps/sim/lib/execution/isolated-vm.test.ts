@@ -7,10 +7,10 @@ import {
   redisConfigMockFns,
   setEnv,
 } from '@sim/testing'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { sleep } from '@sim/utils/helpers'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { REMOTE_WORKER_MAX_MESSAGE_BYTES } from '@/lib/execution/isolated-vm-limits'
 
 type MockProc = EventEmitter & {
   connected: boolean
@@ -217,7 +217,11 @@ networkConfigMockFns.mockIsOutboundRoutingEnabled.mockReturnValue(true)
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
-vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
+// A small frame limit, so a frame past it is cheap to build; the e2e covers the real 128 MiB.
+vi.mock('@/lib/execution/isolated-vm-limits', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/execution/isolated-vm-limits')>()),
+  REMOTE_WORKER_MAX_MESSAGE_BYTES: 64 * 1024,
+}))
 vi.mock('node:child_process', () => ({
   execSync: mockExecSync,
   spawn: mockSpawn,
@@ -288,10 +292,12 @@ async function loadExecutionModule(options: {
 /** A worker host that never accepts the connection, as when it is down or unroutable. */
 class UnreachableWebSocket extends EventTarget {
   static readonly OPEN = 1
+  static attempts = 0
   readyState = 0
 
   constructor() {
     super()
+    UnreachableWebSocket.attempts++
     setImmediate(() => {
       this.readyState = 3
       this.dispatchEvent(new Event('error'))
@@ -304,12 +310,47 @@ class UnreachableWebSocket extends EventTarget {
 }
 
 /**
+ * A worker host that accepts the connection, then never answers: no `ready`, no heartbeat.
+ * `authReceived` settles once the latest connection has sent its auth frame.
+ */
+class SilentWebSocket extends EventTarget {
+  static readonly OPEN = 1
+  static attempts = 0
+  static authReceived: Promise<void> = Promise.resolve()
+  private markAuthReceived = () => {}
+  readyState = 0
+
+  constructor() {
+    super()
+    SilentWebSocket.attempts++
+    SilentWebSocket.authReceived = new Promise((resolve) => {
+      this.markAuthReceived = resolve
+    })
+    setImmediate(() => {
+      this.readyState = 1
+      this.dispatchEvent(new Event('open'))
+    })
+  }
+
+  send() {
+    this.markAuthReceived()
+  }
+
+  close() {}
+}
+
+/**
  * A worker host that accepts every connection and answers each execution. A test closes one by
  * setting `readyState` to CLOSING, the state a connection is in before its close event arrives.
+ * Like the real host, it closes the connection (1009) on a frame over its message limit. Each
+ * connection's auth takes the next entry of `authReplies`, a close code or `ready` (the default
+ * once they run out); `ready` arrives after `readyDelayMs`.
  */
 class ReachableWebSocket extends EventTarget {
   static readonly OPEN = 1
   static readonly instances: ReachableWebSocket[] = []
+  static authReplies: Array<number | 'ready'> = []
+  static readyDelayMs = 0
   readyState = 0
   readonly executionIds: number[] = []
 
@@ -323,8 +364,22 @@ class ReachableWebSocket extends EventTarget {
   }
 
   send(data: string) {
+    if (Buffer.byteLength(data) > REMOTE_WORKER_MAX_MESSAGE_BYTES) {
+      this.hostClose(1009)
+      return
+    }
     const message = JSON.parse(data) as { type: string; executionId?: number }
-    if (message.type === 'auth') this.reply({ type: 'ready' })
+    if (message.type === 'auth') {
+      const reply = ReachableWebSocket.authReplies.shift() ?? 'ready'
+      if (reply !== 'ready') this.hostClose(reply)
+      else if (ReachableWebSocket.readyDelayMs === 0) this.reply({ type: 'ready' })
+      else setTimeout(() => this.reply({ type: 'ready' }), ReachableWebSocket.readyDelayMs)
+      return
+    }
+    this.receive(message)
+  }
+
+  protected receive(message: { type: string; executionId?: number }) {
     if (message.type === 'execute' && message.executionId !== undefined) {
       this.executionIds.push(message.executionId)
       this.reply({
@@ -337,11 +392,50 @@ class ReachableWebSocket extends EventTarget {
 
   close() {}
 
-  private reply(message: unknown) {
+  protected reply(message: unknown) {
     setImmediate(() =>
       this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }))
     )
   }
+
+  private hostClose(code: number) {
+    this.readyState = 3
+    setImmediate(() => this.dispatchEvent(Object.assign(new Event('close'), { code, reason: '' })))
+  }
+}
+
+/**
+ * A reachable host whose code makes one call back to the app (`call`, a `fetch` or `broker`
+ * message) and returns the app's raw response to it as the result.
+ */
+class CallingWebSocket extends ReachableWebSocket {
+  static call: Record<string, unknown> = {}
+  private executionId = 0
+
+  protected override receive(message: { type: string; executionId?: number }) {
+    if (message.type === 'execute' && message.executionId !== undefined) {
+      this.executionId = message.executionId
+      this.reply({ ...CallingWebSocket.call, executionId: message.executionId })
+      return
+    }
+    if (message.type === 'fetchResponse' || message.type === 'brokerResponse') {
+      this.reply({
+        type: 'result',
+        executionId: this.executionId,
+        result: { result: message, stdout: '' },
+      })
+    }
+  }
+}
+
+const REMOTE_WORKER_ENV = {
+  IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
+  IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',
+}
+
+/** A string of quotes that passes `bytes` once JSON-encoded `times` times (each doubles a quote). */
+function quotesEncodingPast(bytes: number, times: number): string {
+  return '"'.repeat(Math.ceil(bytes / 2 ** times) + 1024)
 }
 
 describe('isolated-vm scheduler', () => {
@@ -416,8 +510,7 @@ describe('isolated-vm scheduler', () => {
 
       expect(spawnMock).toHaveBeenCalledTimes(1)
       const spawnOptions = spawnMock.mock.calls[0]?.[2] as
-        | { env?: Record<string, string> }
-        | undefined
+        { env?: Record<string, string> } | undefined
       expect(spawnOptions?.env).toBeDefined()
       const workerEnv = spawnOptions?.env ?? {}
 
@@ -470,68 +563,6 @@ describe('isolated-vm scheduler', () => {
       expect(spawnMock).not.toHaveBeenCalled()
     } finally {
       vi.unstubAllGlobals()
-    }
-  })
-
-  it('runs local workers while the kill switch is on, even with a worker host configured', async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-      async (flag) => flag === 'isolated-vm-local-workers'
-    )
-    vi.stubGlobal('WebSocket', UnreachableWebSocket)
-    try {
-      const { executeInIsolatedVM, spawnMock } = await loadExecutionModule({
-        envOverrides: {
-          IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
-          IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',
-        },
-        spawns: [() => createReadyProc('ran locally')],
-      })
-
-      const result = await executeInIsolatedVM({
-        code: 'return "ran locally"',
-        params: {},
-        envVars: {},
-        contextVariables: {},
-        timeoutMs: 100,
-        requestId: 'req-kill-switch',
-      })
-
-      expect(result.result).toBe('ran locally')
-      expect(spawnMock).toHaveBeenCalledTimes(1)
-    } finally {
-      vi.unstubAllGlobals()
-      featureFlagsMockFns.mockIsFeatureEnabled.mockReset().mockResolvedValue(false)
-    }
-  })
-
-  it('returns a cancelled call without waiting on the worker target flag', async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(() => new Promise(() => {}))
-    try {
-      const { executeInIsolatedVM } = await loadExecutionModule({
-        envOverrides: {
-          IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
-          IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',
-        },
-        spawns: [],
-      })
-      const controller = new AbortController()
-      controller.abort()
-
-      const result = await executeInIsolatedVM(
-        {
-          code: 'return 1',
-          params: {},
-          envVars: {},
-          contextVariables: {},
-          timeoutMs: 100,
-          requestId: 'req-pre-aborted',
-        },
-        { signal: controller.signal }
-      )
-
-      expect(result.termination).toBe('cancelled')
-    } finally {
-      featureFlagsMockFns.mockIsFeatureEnabled.mockReset().mockResolvedValue(false)
     }
   })
 
@@ -1235,5 +1266,304 @@ describe('isolated-vm scheduler', () => {
       requestId: 'req-fetch-secret',
       errorName: 'Error',
     })
+  })
+})
+
+describe('isolated-vm remote worker host', () => {
+  const request = {
+    code: 'return 1',
+    params: {},
+    envVars: {},
+    contextVariables: {},
+    timeoutMs: 100,
+  }
+  const unavailable = 'sandbox host could not be reached'
+
+  beforeEach(() => {
+    UnreachableWebSocket.attempts = 0
+    SilentWebSocket.attempts = 0
+    ReachableWebSocket.instances.length = 0
+    ReachableWebSocket.authReplies = []
+    ReachableWebSocket.readyDelayMs = 0
+    // The pool's timers run on the fake clock; the fake sockets answer on real `setImmediate` turns.
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /**
+   * Alternates a real `setImmediate` turn (the fake sockets' replies) with 50 ms on the fake clock
+   * (backoffs, start timeouts) until `done`, failing after `maxMs` of fake time.
+   */
+  async function advanceUntil(done: () => boolean, maxMs = 30_000) {
+    for (let elapsed = 0; !done(); elapsed += 50) {
+      if (elapsed > maxMs) throw new Error(`Not done within ${maxMs}ms of fake time`)
+      await new Promise((resolve) => setImmediate(resolve))
+      await vi.advanceTimersByTimeAsync(50)
+    }
+  }
+
+  /** Advances the fake clock until `pending` settles; see {@link advanceUntil}. */
+  async function settle<T>(pending: Promise<T>, maxMs?: number): Promise<T> {
+    let settled = false
+    const observed = pending.finally(() => {
+      settled = true
+    })
+    await advanceUntil(() => settled, maxMs)
+    return observed
+  }
+
+  /** Loads the pool against the worker host, with the production queue timeout unless overridden. */
+  function loadRemote(
+    envOverrides: Record<string, string> = {},
+    options: { secureFetchImpl?: SecureFetchImpl; spawns?: SpawnFactory[] } = {}
+  ) {
+    return loadExecutionModule({
+      envOverrides: { ...REMOTE_WORKER_ENV, IVM_QUEUE_TIMEOUT_MS: '300000', ...envOverrides },
+      spawns: options.spawns ?? [],
+      secureFetchImpl: options.secureFetchImpl,
+    })
+  }
+
+  it('fails queued and new executions at once while the host refuses connections', async () => {
+    vi.stubGlobal('WebSocket', UnreachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const first = await settle(
+      Promise.all([
+        executeInIsolatedVM({ ...request, requestId: 'req-down-1' }),
+        executeInIsolatedVM({ ...request, requestId: 'req-down-2' }),
+      ]),
+      2000
+    )
+    const next = await settle(executeInIsolatedVM({ ...request, requestId: 'req-down-3' }), 100)
+
+    for (const result of [...first, next]) {
+      expect(result.error?.isSystemError).toBe(true)
+      expect(result.error?.message).toContain(unavailable)
+    }
+    expect(UnreachableWebSocket.attempts).toBe(3)
+  })
+
+  it('fails once every retry is refused the token', async () => {
+    ReachableWebSocket.authReplies = [4401, 4401, 4401]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-unauthorized' }))
+
+    expect(result.error?.isSystemError).toBe(true)
+    expect(result.error?.message).toContain(unavailable)
+    expect(ReachableWebSocket.instances).toHaveLength(3)
+  })
+
+  it('runs an execution whose first connection fails on a fresh connection', async () => {
+    ReachableWebSocket.authReplies = [1011]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-transient' }))
+
+    expect(result.error).toBeUndefined()
+    expect(result.result).toBe('ran remotely')
+    expect(ReachableWebSocket.instances).toHaveLength(2)
+  })
+
+  it('waits for connections still opening before failing their executions', async () => {
+    // Two of a cold pool's connections land on a dead host, and so does the retry, while the
+    // other two reach a healthy host that is slow to start its workers.
+    ReachableWebSocket.authReplies = [1011, 1011, 'ready', 'ready', 1011]
+    ReachableWebSocket.readyDelayMs = 1000
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote({ IVM_POOL_SIZE: '4' })
+
+    const results = await settle(
+      Promise.all(
+        [1, 2, 3, 4].map((n) => executeInIsolatedVM({ ...request, requestId: `req-cold-${n}` }))
+      )
+    )
+
+    expect(results.map((result) => result.result)).toEqual(Array(4).fill('ran remotely'))
+    expect(ReachableWebSocket.instances).toHaveLength(5)
+  })
+
+  it('starts a new run of failures once the last one has gone stale', async () => {
+    ReachableWebSocket.authReplies = [1011]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+    const mockLogger = getMockLogger('IsolatedVMExecution')
+    const controller = new AbortController()
+    const abandoned = executeInIsolatedVM(
+      { ...request, requestId: 'req-abandoned' },
+      { signal: controller.signal }
+    )
+    await advanceUntil(() =>
+      mockLogger.warn.mock.calls.some(
+        ([message]) => message === 'Isolated-vm worker host connection failed; retrying'
+      )
+    )
+    controller.abort()
+    expect((await abandoned).termination).toBe('cancelled')
+
+    vi.setSystemTime(Date.now() + 60_000)
+    ReachableWebSocket.authReplies = [1011]
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-much-later' }))
+
+    expect(result.result).toBe('ran remotely')
+  })
+
+  it('starts counting again after a busy refusal, since the host answered', async () => {
+    ReachableWebSocket.authReplies = [1011, 1011, 1013, 1011]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-mixed' }))
+
+    expect(result.result).toBe('ran remotely')
+    expect(ReachableWebSocket.instances).toHaveLength(5)
+  })
+
+  it('retries one host worker that never becomes ready', async () => {
+    vi.stubGlobal('WebSocket', SilentWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const running = executeInIsolatedVM({ ...request, requestId: 'req-slow-host' })
+    await advanceUntil(() => SilentWebSocket.attempts === 1)
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+
+    expect((await settle(running)).result).toBe('ran remotely')
+  })
+
+  it('fails once a retried host worker never becomes ready either', async () => {
+    vi.stubGlobal('WebSocket', SilentWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-never-ready' }))
+    const next = await settle(executeInIsolatedVM({ ...request, requestId: 'req-after' }), 100)
+
+    expect(result.error?.isSystemError).toBe(true)
+    expect(result.error?.message).toContain(unavailable)
+    expect(next.error?.message).toContain(unavailable)
+    expect(SilentWebSocket.attempts).toBe(2)
+  })
+
+  it('runs executions again once the host is back', async () => {
+    vi.stubGlobal('WebSocket', UnreachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+    const down = await settle(executeInIsolatedVM({ ...request, requestId: 'req-down' }))
+    expect(down.error?.isSystemError).toBe(true)
+
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    vi.setSystemTime(Date.now() + 5001)
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-recovered' }))
+
+    expect(result.error).toBeUndefined()
+    expect(result.result).toBe('ran remotely')
+  })
+
+  it.each([
+    [1012, 'draining'],
+    [1013, 'at capacity'],
+  ])(
+    'keeps an execution waiting while the host turns it away with %i (%s), then runs it',
+    async (code) => {
+      ReachableWebSocket.authReplies = [code]
+      vi.stubGlobal('WebSocket', ReachableWebSocket)
+      const { executeInIsolatedVM } = await loadRemote()
+
+      const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-host-busy' }))
+
+      expect(result.error).toBeUndefined()
+      expect(result.result).toBe('ran remotely')
+      expect(ReachableWebSocket.instances).toHaveLength(2)
+    }
+  )
+
+  it('fails only an execution too large for the host, keeping its connection for others', async () => {
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const [cotenant, oversized] = await settle(
+      Promise.all([
+        executeInIsolatedVM({ ...request, requestId: 'req-cotenant', ownerKey: 'user:other' }),
+        executeInIsolatedVM({
+          ...request,
+          params: { blob: quotesEncodingPast(REMOTE_WORKER_MAX_MESSAGE_BYTES, 1) },
+          requestId: 'req-oversized',
+        }),
+      ])
+    )
+    const after = await settle(
+      executeInIsolatedVM({ ...request, requestId: 'req-after-oversized' })
+    )
+
+    expect(oversized.error?.message).toContain('too large for the code sandbox')
+    expect(oversized.error?.isSystemError).toBeUndefined()
+    expect(cotenant.result).toBe('ran remotely')
+    expect(after.result).toBe('ran remotely')
+    expect(ReachableWebSocket.instances).toHaveLength(1)
+  })
+
+  it('answers a fetch too large for the host with an error, keeping the connection', async () => {
+    CallingWebSocket.call = {
+      type: 'fetch',
+      fetchId: 1,
+      requestId: 'req-large-fetch',
+      url: 'https://example.com/large',
+    }
+    vi.stubGlobal('WebSocket', CallingWebSocket)
+    const body = quotesEncodingPast(REMOTE_WORKER_MAX_MESSAGE_BYTES, 2)
+    const { executeInIsolatedVM } = await loadRemote(
+      {},
+      {
+        secureFetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          headers: new Map<string, string>(),
+          text: async () => body,
+        }),
+      }
+    )
+
+    const result = await settle(executeInIsolatedVM({ ...request, requestId: 'req-large-fetch' }))
+
+    const response = result.result as { type: string; response: string }
+    expect(response.type).toBe('fetchResponse')
+    expect(JSON.parse(response.response).error).toContain('too large for the code sandbox')
+    expect(ReachableWebSocket.instances).toHaveLength(1)
+  })
+
+  it('answers a broker result too large for the host with an error, keeping the connection', async () => {
+    CallingWebSocket.call = { type: 'broker', brokerId: 1, brokerName: 'large', argsJson: 'null' }
+    vi.stubGlobal('WebSocket', CallingWebSocket)
+    const value = quotesEncodingPast(REMOTE_WORKER_MAX_MESSAGE_BYTES, 2)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await settle(
+      executeInIsolatedVM(
+        {
+          ...request,
+          requestId: 'req-large-broker',
+          task: {
+            id: 'large-broker',
+            bundles: [],
+            bootstrap: '',
+            brokers: ['large'],
+            finalize: '',
+          },
+        },
+        { brokers: { large: async () => value } }
+      )
+    )
+
+    const response = result.result as { type: string; error?: string }
+    expect(response.type).toBe('brokerResponse')
+    expect(response.error).toContain('too large for the code sandbox')
+    expect(ReachableWebSocket.instances).toHaveLength(1)
   })
 })

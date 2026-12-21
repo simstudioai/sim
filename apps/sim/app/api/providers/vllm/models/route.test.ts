@@ -8,14 +8,13 @@ vi.mock('@/providers/utils', () => providersUtilsMock)
 
 import { GET } from '@/app/api/providers/vllm/models/route'
 
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 
 const request = () => createMockRequest('GET')
 
 describe('vLLM models route', () => {
   beforeEach(() => {
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFetch.mockResolvedValue({
       ok: true,
       json: async () => ({ data: [{ id: 'local-model' }] }),

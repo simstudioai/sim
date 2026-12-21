@@ -3,9 +3,9 @@ import { collectStringLeaves } from '@sim/utils/workflow-references'
 import {
   type BlockKey,
   type CanonicalBlock,
-  type CompileResult,
   codeFileLanguage,
   codeFileRefs,
+  type CompileResult,
   didYouMean,
   encodeAnchor,
   fromCodeFile,

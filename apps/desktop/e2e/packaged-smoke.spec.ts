@@ -24,6 +24,18 @@ const EXPECTED_FUSE_POLICY = [
   [ELECTRON_43_WASM_TRAP_HANDLERS_FUSE, FUSE_ENABLED],
 ] as const
 
+/** The debugging port Chromium wrote to `portFile`, or 0 until the file is there and readable. */
+function readDebuggingPort(portFile: string): number {
+  if (!existsSync(portFile)) return 0
+  try {
+    return Number.parseInt(readFileSync(portFile, 'utf8'), 10) || 0
+  } catch (error) {
+    // Windows refuses to open the file while Chromium is still writing it.
+    if ((error as NodeJS.ErrnoException).code === 'EBUSY') return 0
+    throw error
+  }
+}
+
 test.skip(
   !process.env.SIM_DESKTOP_EXECUTABLE,
   'Packaged smoke runs only after the desktop executable has been built'
@@ -52,7 +64,7 @@ test('packaged app ships every native addon outside the asar', () => {
   const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
   if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
   const unpacked = join(dirname(executablePath), '..', 'Resources', 'app.asar.unpacked')
-  for (const addon of ['directory', 'help-search', 'keychain']) {
+  for (const addon of ['directory', 'help-search', 'keychain', 'audio-use', 'meeting-speakers']) {
     expect(existsSync(join(unpacked, 'dist', 'native', `${addon}.node`)), addon).toBe(true)
   }
 })
@@ -82,6 +94,7 @@ test('packaged shell records its launch and renders the bundled offline page', a
   })
   const portFile = join(userDataPath, 'DevToolsActivePort')
   let browser: Browser | undefined
+  let port = 0
 
   try {
     await expect
@@ -92,12 +105,12 @@ test('packaged shell records its launch and renders the bundled offline page', a
               `Packaged app exited with ${child.exitCode ?? child.signalCode ?? 'unknown status'}`
             )
           }
-          return existsSync(portFile) && readFileSync(portFile, 'utf8').trim().length > 0
+          port = readDebuggingPort(portFile)
+          return port
         },
         { timeout: 15_000 }
       )
-      .toBe(true)
-    const port = Number(readFileSync(portFile, 'utf8').split('\n')[0])
+      .toBeGreaterThan(0)
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
     const findPage = (urlPrefix: string) =>
       browser

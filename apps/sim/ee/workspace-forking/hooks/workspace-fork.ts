@@ -9,9 +9,9 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   type ForkWorkspaceBody,
   forkWorkspaceContract,
-  type GetForkLineageResponse,
   getForkDiffContract,
   getForkLineageContract,
+  type GetForkLineageResponse,
   getForkMappingContract,
   getForkResourcesContract,
   type PromoteForkBody,
@@ -19,12 +19,12 @@ import {
   type RollbackForkBody,
   rollbackForkContract,
   type UnlinkForkBody,
-  type UpdateForkExcludedWorkflowsBody,
-  type UpdateForkMappingBody,
-  type UpdateForkSyncDefaultBody,
   unlinkForkContract,
+  type UpdateForkExcludedWorkflowsBody,
   updateForkExcludedWorkflowsContract,
+  type UpdateForkMappingBody,
   updateForkMappingContract,
+  type UpdateForkSyncDefaultBody,
   updateForkSyncDefaultContract,
 } from '@/lib/api/contracts/workspace-fork'
 import type { WorkspacesResponse } from '@/lib/api/contracts/workspaces'
@@ -109,7 +109,6 @@ export function useForkWorkspace() {
         return { ...previous, workspaces: [newWorkspace, ...previous.workspaces] }
       })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.adminLists() })
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: forkKeys.lineages() })

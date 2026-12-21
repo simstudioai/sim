@@ -6,8 +6,8 @@ import {
   Chip,
   ChipCombobox,
   ChipInput,
-  type ComboboxOption,
   cn,
+  type ComboboxOption,
   Label,
   Skeleton,
   Textarea,
@@ -286,16 +286,17 @@ export function McpDeploy({
   // Explain the greyed Save when the tool name is valid but no server is chosen (and none is saved
   // to remove) — the one disabled state with no inline guidance beside the field.
   const saveDisabledReason = useMemo(() => {
+    if (!canAdmin) return 'Only workspace admins can publish workflows as MCP tools'
     if (!toolName.trim() || toolNameError) return null
     if (selectedServerIdsForForm.length === 0 && selectedServerIds.length === 0) {
       return 'Select a server to save this tool'
     }
     return null
-  }, [toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
+  }, [canAdmin, toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
 
   useEffect(() => {
-    onCanSaveChange?.(hasChanges && !!toolName.trim() && !toolNameError)
-  }, [hasChanges, toolName, toolNameError, onCanSaveChange])
+    onCanSaveChange?.(canAdmin && hasChanges && !!toolName.trim() && !toolNameError)
+  }, [canAdmin, hasChanges, toolName, toolNameError, onCanSaveChange])
 
   useEffect(() => {
     onSaveDisabledReasonChange?.(saveDisabledReason)
@@ -306,7 +307,7 @@ export function McpDeploy({
   }, [selectedServerIdsForForm, onActiveServerChange])
 
   const handleSave = async () => {
-    if (!toolName.trim() || toolNameError) return
+    if (!canAdmin || !toolName.trim() || toolNameError) return
 
     const currentIds = new Set(selectedServerIds)
     const nextIds = new Set(selectedServerIdsForForm)
@@ -473,8 +474,8 @@ export function McpDeploy({
 
   if (!isDeployed) {
     return (
-      <div className='flex h-full items-center justify-center text-[var(--text-muted)] text-small'>
-        Deploy your workflow first to add it as an MCP tool.
+      <div className='flex h-full items-center justify-center text-small text-[var(--text-muted)]'>
+        Deploy your workflow to add it as an MCP tool
       </div>
     )
   }
@@ -504,19 +505,25 @@ export function McpDeploy({
     return (
       <>
         <div className='flex h-full flex-col items-center justify-center gap-3'>
-          <p className='text-[var(--text-muted)] text-small'>
-            Create an MCP Server to expose your workflows as tools.
+          <p className='text-small text-[var(--text-muted)]'>
+            {canAdmin
+              ? 'Create an MCP server to use your workflows as tools'
+              : 'Ask a workspace admin to create an MCP server for your workflows'}
           </p>
-          <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
-            Create MCP Server
-          </Chip>
+          {canAdmin && (
+            <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
+              Create MCP server
+            </Chip>
+          )}
         </div>
-        <CreateWorkflowMcpServerModal
-          open={showCreateModal}
-          onOpenChange={setShowCreateModal}
-          workspaceId={workspaceId}
-          canChangeVisibility={canAdmin}
-        />
+        {canAdmin && (
+          <CreateWorkflowMcpServerModal
+            open={showCreateModal}
+            onOpenChange={setShowCreateModal}
+            workspaceId={workspaceId}
+            canChangeVisibility
+          />
+        )}
       </>
     )
   }
@@ -580,9 +587,6 @@ export function McpDeploy({
           <Label className='mb-[6.5px] block pl-0.5 text-small'>
             Parameters ({inputFormat.length})
           </Label>
-          <p className='mb-[6.5px] pl-0.5 text-[var(--text-secondary)] text-xs'>
-            Descriptions default to your Start block inputs; edit to override for this tool.
-          </p>
           <div className='flex flex-col gap-2'>
             {inputFormat.map((field) => (
               <div
@@ -591,7 +595,7 @@ export function McpDeploy({
               >
                 <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                   <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+                    <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                       {field.name}
                     </span>
                     <Badge variant='type' size='sm'>
@@ -599,7 +603,7 @@ export function McpDeploy({
                     </Badge>
                   </div>
                 </div>
-                <div className='rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                   <div className='flex flex-col gap-1.5'>
                     <Label className='text-small'>Description</Label>
                     <ChipInput
@@ -634,17 +638,17 @@ export function McpDeploy({
           placeholder='Select servers...'
           searchable
           searchPlaceholder='Search servers...'
-          disabled={!toolName.trim() || !!toolNameError || isPending}
+          disabled={!canAdmin || !toolName.trim() || !!toolNameError || isPending}
           overlayContent={
             <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
           }
         />
         {!toolName.trim() ? (
-          <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
+          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
             Enter a tool name to select servers
           </p>
         ) : toolNameError ? (
-          <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
+          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
             Fix the tool name to select servers
           </p>
         ) : null}
@@ -653,7 +657,7 @@ export function McpDeploy({
       {saveErrors.length > 0 && (
         <div className='mt-[6.5px] flex flex-col gap-0.5'>
           {saveErrors.map((error) => (
-            <p key={error} className='text-[var(--text-error)] text-caption'>
+            <p key={error} className='text-caption text-[var(--text-error)]'>
               {error}
             </p>
           ))}

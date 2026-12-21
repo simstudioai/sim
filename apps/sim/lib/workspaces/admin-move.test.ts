@@ -116,6 +116,10 @@ vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
 vi.mock('@/lib/invitations/locks', () => ({ acquireInvitationMutationLocks }))
 vi.mock('@/lib/invitations/send', () => invitationsSendMock)
 vi.mock('@/lib/table/billing', () => tableBillingMock)
+/** The retired-workspace handover is covered against PostgreSQL in its own suite. */
+vi.mock('@/lib/workspaces/member-workspaces/handover', () => ({
+  handOverRetiredWorkspacesTx: vi.fn(),
+}))
 vi.mock('@/lib/workflows/custom-blocks/operations', () => customBlockOperationsMock)
 vi.mock('@/lib/workspaces/admin-move-source-impact', () => ({
   cleanupSourceOrganizationArtifactsTx,
@@ -211,10 +215,16 @@ beforeEach(() => {
   collectWorkspaceCredentialSummary.mockResolvedValue(EMPTY_CREDENTIALS)
   getSourceOrganization.mockResolvedValue(SOURCE_ORGANIZATION)
   changeProjectAndWorkspaceStoragePayersInTx.mockResolvedValue({
-    billableBytes: 128,
-    newPayer: { type: 'organization', id: destination.id },
-    oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
-    repairedWorkspaceLedger: false,
+    projects: [],
+    workspaces: [
+      {
+        billableBytes: 128,
+        newPayer: { type: 'organization', id: destination.id },
+        oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
+        repairedWorkspaceLedger: false,
+      },
+    ],
+    removedProjects: [],
   })
 })
 

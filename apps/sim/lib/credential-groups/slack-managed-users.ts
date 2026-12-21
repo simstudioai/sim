@@ -20,7 +20,7 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { lockOrganizationSlackApp } from '@/lib/credential-groups/organization-slack-app'
 import { credentialGroupScopePolicyVersion } from '@/lib/credential-groups/provider-adapter'
@@ -35,6 +35,7 @@ import {
   SLACK_MANAGED_USER_CONFIGURATION_CALLBACK_PATH,
   SLACK_SEARCH_USER_SCOPES,
 } from '@/lib/credential-groups/slack-managed-user-scopes'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx } from '@/lib/db/types'
 import {
@@ -45,12 +46,12 @@ import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/li
 import {
   ensureSharedSlackAppRow,
   resolveSlackAppCredentials,
-} from '@/lib/slack-search/app-configuration'
+} from '@/ee/slack-search/lib/app-configuration'
 import {
   readSharedSlackSearchApp,
   requireSlackSearchAppAvailable,
-} from '@/lib/slack-search/shared-app'
-import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
+} from '@/ee/slack-search/lib/shared-app'
+import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
 
 const logger = createLogger('SlackManagedUsers')
 const SLACK_MANAGED_USERS_ATTEMPT_TTL_MS = 10 * 60 * 1000
@@ -1016,8 +1017,9 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
           'invalid_state'
         )
       }
-      const decrypted = await decryptSecret(botRow.encryptedServiceAccountKey)
-      const botSecret = parseSlackCustomBotSecret(JSON.parse(decrypted.decrypted) as unknown)
+      const botSecret = parseSlackCustomBotSecret(
+        await decryptSecretJson(botRow.encryptedServiceAccountKey)
+      )
       if (botSecret.teamId !== grant.teamId) {
         throw new SlackManagedUsersError(
           'The custom bot no longer belongs to the verified Slack workspace.',
@@ -1090,7 +1092,7 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
         .select({ id: credentialGroupEnrollment.id })
         .from(credentialGroupEnrollment)
         .where(eq(credentialGroupEnrollment.credentialGroupId, group.id))
-      await tx
+      const invalidated = await tx
         .update(credential)
         .set({ managedOauthStatus: 'needs_reauth', updatedAt: now })
         .where(
@@ -1100,6 +1102,11 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
             eq(credential.credentialGroupOptionId, existingOption.id)
           )
         )
+        .returning({ id: credential.id })
+      await enqueueConnectionReconnectNotices(tx, {
+        kind: 'managed',
+        ids: invalidated.map((row) => row.id),
+      })
     }
     return {
       credentialGroupId: group.id,
@@ -1145,8 +1152,7 @@ export async function getSlackCustomBotCredential(params: {
     .limit(1)
   if (!row) return null
   if (!row.encryptedServiceAccountKey) throw new Error('Slack custom bot secret is missing')
-  const decrypted = await decryptSecret(row.encryptedServiceAccountKey)
-  const secret = parseSlackCustomBotSecret(JSON.parse(decrypted.decrypted) as unknown)
+  const secret = parseSlackCustomBotSecret(await decryptSecretJson(row.encryptedServiceAccountKey))
   return {
     id: row.id,
     name: row.name,

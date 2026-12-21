@@ -24,7 +24,6 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import { ChartCanvas } from '@/app/o/[organizationId]/people/chart-canvas'
 import { ChartEmptyState } from '@/app/o/[organizationId]/people/chart-empty-state'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import {
   peopleParsers,
   peopleUrlKeys,
@@ -70,9 +69,7 @@ function FindPerson({ organizationId, onSelect, rootsLabel }: FindPersonProps) {
       dropdownWidth={300}
       align='start'
       onChange={onSelect}
-      emptyMessage={
-        rootsLabel && !search ? 'No top-level teams with reporting lines yet' : 'No matching people'
-      }
+      emptyMessage={rootsLabel && !search ? 'No teams with reporting lines yet' : 'No people found'}
     />
   )
 }
@@ -85,7 +82,7 @@ function ReportingPath({ children }: ReportingPathProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(scrollRef, { axis: 'x' })
   return (
-    <nav aria-label='Reporting path' className='shrink-0 border-[var(--border)] border-y'>
+    <nav aria-label='Reporting path' className='shrink-0 border-y border-[var(--border)]'>
       <div
         ref={scrollRef}
         className={cn('overflow-x-auto px-4 py-1.5 text-small', scrollFadeXClass)}
@@ -176,7 +173,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
         </div>
       </div>
       {branch && !branch.chain.length && !branch.totalReports ? (
-        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto border-[var(--border)] border-t'>
+        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-[var(--border)]'>
           <ChartEmptyState
             organizationId={organizationId}
             person={branch.person}
@@ -231,7 +228,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             className={
               branch.totalReports > 0 && branch.totalReports <= size
                 ? 'sr-only'
-                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--border)] border-t px-4 py-2 text-[var(--text-secondary)] text-small'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-small text-[var(--text-secondary)]'
             }
             aria-live='polite'
           >
@@ -288,9 +285,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
         ) : (
           <ResourceLoadError message={chart.error.message} onRetry={() => void chart.refetch()} />
         )
-      ) : (
-        <LoadingStatus>Loading org chart…</LoadingStatus>
-      )}
+      ) : null}
     </>
   )
 }

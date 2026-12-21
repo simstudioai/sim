@@ -82,10 +82,7 @@ export function SecretReferencesPanel({
 
   if (shadowed) {
     return (
-      <SettingsEmptyState variant='inline'>
-        Overridden by a workspace variable, so every reference to this name resolves to that
-        variable instead.
-      </SettingsEmptyState>
+      <SettingsEmptyState variant='inline'>Overridden by a workspace variable.</SettingsEmptyState>
     )
   }
 
@@ -165,7 +162,7 @@ export function SecretReferencesPanel({
         </DetailSection>
       )}
 
-      {data.truncated && <p className='text-[var(--text-muted)] text-caption'>{TRUNCATED_NOTE}</p>}
+      {data.truncated && <p className='text-caption text-[var(--text-muted)]'>{TRUNCATED_NOTE}</p>}
     </div>
   )
 }

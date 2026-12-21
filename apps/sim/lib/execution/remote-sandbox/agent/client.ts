@@ -6,8 +6,8 @@ import {
   networkGateResponseSchema,
   readProcessEvents,
   SANDBOX_AGENT_ROUTES,
-  type SandboxAgentErrorCode,
   sandboxAgentErrorBodySchema,
+  type SandboxAgentErrorCode,
   sandboxAgentProcessEventsPath,
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'

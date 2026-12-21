@@ -16,6 +16,19 @@ describe('buildTriggerEnvVars', () => {
     expect(synced).toContain('OUTBOUND_GATEWAY_CREDENTIALS')
     expect(synced).toContain('OUTBOUND_ROUTING_SOURCE')
   })
+
+  it('keeps runs on local code workers, since a private worker host may be unreachable', () => {
+    const synced = buildTriggerEnvVars({
+      IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
+      IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',
+      IVM_REMOTE_WORKER_MAX_AGE_MS: '120000',
+      IVM_POOL_SIZE: '4',
+    }).map((v) => v.name)
+    expect(synced).not.toContain('IVM_REMOTE_WORKER_URL')
+    expect(synced).not.toContain('IVM_REMOTE_WORKER_TOKEN')
+    expect(synced).not.toContain('IVM_REMOTE_WORKER_MAX_AGE_MS')
+    expect(synced).toContain('IVM_POOL_SIZE')
+  })
 })
 
 describe('parseTriggerEnvSyncTargets', () => {

@@ -1,6 +1,6 @@
 /** `applyWorkflowSource` against real PostgreSQL: the first half of the source apply edge cases. */
 import type { Principal } from '@sim/auth/principal'
-import { db, runOutsideTransactionContext } from '@sim/db'
+import { db } from '@sim/db'
 import { workflow, workflowBlocks } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
@@ -8,7 +8,7 @@ import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { describe, expect, vi } from 'vitest'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import { createTableUseCase } from '@/lib/table/application/tables'
@@ -25,6 +25,7 @@ import {
   ownerId,
   positionOf,
   principal,
+  queueBehind,
   registerSourceApplyFixture,
   SCORE_CODE,
   seedBlock,
@@ -33,7 +34,6 @@ import {
   settledAuditRows,
   snapshot,
   storedName,
-  waitForBlocked,
   workspaceId,
 } from '@/lib/workflows/application/apply-workflow-source.test-helpers'
 import { WorkflowSourceRejectedError } from '@/lib/workflows/application/source-error'
@@ -550,21 +550,12 @@ export default workflow('Fresh', {}, () => {
       const name = await storedName(seeded.workflowId)
       const contested = `Contested ${generateId()}`
       const files = edit(source.files, `'${name}'`, `'${contested}'`)
-      let outcome: Promise<unknown> = Promise.resolve()
-      let settled = false
-
-      await db.transaction(async (tx) => {
-        const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      const pending = await db.transaction(async (tx) => {
         await tx.update(workflow).set({ name: contested }).where(eq(workflow.id, other.workflowId))
-        outcome = runOutsideTransactionContext(() =>
-          apply(source, files).finally(() => {
-            settled = true
-          })
-        )
-        await waitForBlocked(Number(self?.pid), () => settled)
+        return queueBehind(tx, () => apply(source, files))
       })
 
-      await expect(outcome).rejects.toMatchObject({
+      await expect(pending.outcome).rejects.toMatchObject({
         name: 'WorkflowSourceNameTakenError',
         code: 'conflict',
       })

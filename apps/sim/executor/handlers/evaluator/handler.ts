@@ -1,30 +1,57 @@
 import { createLogger } from '@sim/logger'
+import { isPlainRecord } from '@sim/utils/object'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import {
-  type AutoRoutingResult,
   addAutoRoutingCost,
+  type AutoRoutingResult,
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
 } from '@/lib/model-router/resolve'
+import {
+  findMetricProblems,
+  isTypedMetric,
+  metricOutputKey,
+  readTypedMetric,
+} from '@/lib/workflows/evaluator-metrics'
 import type { BlockOutput } from '@/blocks/types'
 import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
 import { BlockType, DEFAULTS, EVALUATOR } from '@/executor/constants'
+import {
+  buildChatEvaluation,
+  parseChatAnswers,
+  readChatAnswer,
+} from '@/executor/handlers/evaluator/chat'
+import { buildDecisionEvaluation, readDecisionAnswer } from '@/executor/handlers/evaluator/decision'
+import {
+  type MetricPlan,
+  type MetricResult,
+  toProjectedMetric,
+} from '@/executor/handlers/evaluator/metrics'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
 import { isJSONString, parseJSON, stringifyJSON } from '@/executor/utils/json'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
-import type {
-  ResolvedSecretInputPath,
-  ResolvedSecretTraceRegistry,
-} from '@/executor/utils/resolved-secret-trace-registry'
+import type { ResolvedSecretInputPath } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
-import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
-import type { ProviderRequest } from '@/providers/types'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import type { EvaluationAnswers } from '@/providers/evaluation/types'
+import { isAutoModel, isEvaluationModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 
 const logger = createLogger('EvaluatorBlockHandler')
+
+/**
+ * How an error names a metric: by its name as the model may see it, so a resolved secret in the
+ * name never reaches the error, else by its position.
+ */
+function describeMetricAt(metric: unknown, index: number): string {
+  return isPlainRecord(metric) && typeof metric.name === 'string' && metric.name.trim()
+    ? `Metric "${metric.name}"`
+    : `Metric ${index + 1}`
+}
 
 /**
  * Handler for Evaluator blocks that assess content against criteria.
@@ -41,7 +68,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
     nodeMetadata?: BlockNodeMetadata
   ): Promise<BlockOutput> {
     const evaluatorConfig = {
-      model: inputs.model || EVALUATOR.DEFAULT_MODEL,
+      model: inputs.model || resolveDeploymentDefaultModel(),
       apiKey: inputs.apiKey,
       vertexProject: inputs.vertexProject,
       vertexLocation: inputs.vertexLocation,
@@ -53,29 +80,34 @@ export class EvaluatorBlockHandler implements BlockHandler {
       bedrockAuthMode: inputs.bedrockAuthMode,
     }
 
-    let systemPromptObj: { systemPrompt: string; responseFormat: any } = {
-      systemPrompt: '',
-      responseFormat: null,
-    }
+    const metrics: unknown[] = Array.isArray(inputs.metrics) ? inputs.metrics : []
 
-    let metrics: any[]
-    if (Array.isArray(inputs.metrics)) {
-      metrics = inputs.metrics
-    } else {
-      metrics = []
-    }
     const modelInputPaths: ResolvedSecretInputPath[] = [
       ['content'],
-      ...metrics.flatMap((_, index) => [
-        ['metrics', String(index), 'name'],
-        ['metrics', String(index), 'description'],
-        ['metrics', String(index), 'range', 'min'],
-        ['metrics', String(index), 'range', 'max'],
-      ]),
+      ['reference'],
+      ...metrics.flatMap((metric, index) => {
+        const at = (...path: string[]): ResolvedSecretInputPath => [
+          'metrics',
+          String(index),
+          ...path,
+        ]
+        const listPaths = (field: 'levels' | 'labels') =>
+          isPlainRecord(metric) && Array.isArray(metric[field])
+            ? metric[field].map((_, item) => at(field, String(item)))
+            : []
+        return [
+          at('name'),
+          at('description'),
+          at('range', 'min'),
+          at('range', 'max'),
+          ...listPaths('levels'),
+          ...listPaths('labels'),
+        ]
+      }),
     ]
     const modelInputProjection = projectResolvedModelInput(
       ctx.resolvedSecretTraceRegistry,
-      { content: inputs.content, metrics: inputs.metrics },
+      { content: inputs.content, reference: inputs.reference, metrics: inputs.metrics },
       modelInputPaths
     )
     if (!modelInputProjection.complete) {
@@ -83,97 +115,89 @@ export class EvaluatorBlockHandler implements BlockHandler {
         site: 'evaluator.contentMetricsModelInput',
         message: 'Evaluator model input could not be safely projected',
         registry: ctx.resolvedSecretTraceRegistry,
-        inputPath: 'content,metrics',
+        inputPath: 'content,reference,metrics',
       })
     }
-    const processedContent = this.processContent(modelInputProjection.value.content)
     const projectedMetrics = Array.isArray(modelInputProjection.value.metrics)
       ? modelInputProjection.value.metrics
       : []
-    const metricDescriptions = metrics
-      .map((metric: any, index: number) => ({ metric, projected: projectedMetrics[index] }))
-      .filter(({ metric, projected }) =>
-        Boolean(metric?.name && metric.range && projected?.name && projected.range)
+    const [problem] = findMetricProblems(metrics)
+    if (problem) {
+      throw new Error(
+        `${describeMetricAt(projectedMetrics[problem.index], problem.index)}: ${problem.message}`
       )
-      .map(
-        ({ projected }) =>
-          `"${projected.name}" (${projected.range.min}-${projected.range.max}): ${projected.description || ''}`
-      )
-      .join('\n')
-
-    const responseProperties: Record<string, any> = {}
-    metrics.forEach((m: any, metricIndex: number) => {
-      const projectedMetric = projectedMetrics[metricIndex]
-      if (m?.name && projectedMetric?.name) {
-        responseProperties[projectedMetric.name.toLowerCase()] = { type: 'number' }
-      } else {
-        logger.warn('Skipping invalid metric entry during response format generation', {
-          metricIndex,
-          metricType: m === null ? 'null' : typeof m,
-        })
-      }
-    })
-
-    systemPromptObj = {
-      systemPrompt: `You are an evaluation agent. Analyze this content against the metrics and provide scores.
-      
-    Metrics:
-    ${metricDescriptions}
-
-    Content:
-    ${processedContent}
-
-    Return a JSON object with each metric name as a key and a numeric score as the value. No explanations, only scores.`,
-      responseFormat: {
-        name: EVALUATOR.RESPONSE_SCHEMA_NAME,
-        schema: {
-          type: 'object',
-          properties: responseProperties,
-          required: metrics.flatMap((m: any, metricIndex: number) => {
-            const projectedName = projectedMetrics[metricIndex]?.name
-            return m?.name && projectedName ? [projectedName.toLowerCase()] : []
-          }),
-          additionalProperties: false,
-        },
-        strict: true,
-      },
     }
+    const plans = this.planMetrics(metrics, projectedMetrics)
+    const projectedReference = modelInputProjection.value.reference
+    const reference =
+      projectedReference == null ? '' : this.processContent(projectedReference).trim()
+    const isDecision = isEvaluationModel(evaluatorConfig.model)
 
-    if (!systemPromptObj.systemPrompt) {
-      systemPromptObj.systemPrompt =
-        'Evaluate the content and provide scores for each metric as JSON.'
-    }
-
-    const fallbackSystemPrompt = systemPromptObj.systemPrompt
     let model = evaluatorConfig.model
     let autoRouting: AutoRoutingResult | null = null
-    if (isAutoModel(model)) {
-      autoRouting = await resolveAutoModel({
-        ctx,
-        blockId: block.id,
-        signals: {
-          systemPrompt: systemPromptObj.systemPrompt,
-          lastMessage: processedContent,
-          messageCount: 1,
-          toolNames: [],
-          mediaKind: 'none',
-          hasResponseFormat: true,
-          approxInputTokens: Math.ceil(
-            (systemPromptObj.systemPrompt.length + processedContent.length) / 4
-          ),
-        },
-        fallbackModel: EVALUATOR.DEFAULT_MODEL,
-      })
-      model = autoRouting.model
-      systemPromptObj.systemPrompt = [SIM_AUTO_SYSTEM_PREAMBLE, systemPromptObj.systemPrompt]
-        .filter(Boolean)
-        .join('\n\n')
-      logger.info('Resolved sim-auto model for evaluator', {
-        blockId: block.id,
-        model,
-        tier: autoRouting.tier,
-        decidedBy: autoRouting.decidedBy,
-      })
+    let modelRequest: Partial<ProviderRequest>
+    let fallbackSystemPrompt = ''
+    let readAnswers: (result: ProviderResponse) => MetricResult[]
+
+    if (isDecision) {
+      const { state, questions, asked } = buildDecisionEvaluation(
+        plans,
+        modelInputProjection.value.content,
+        reference
+      )
+      modelRequest = { evaluation: { state, questions } }
+      readAnswers = (result) => {
+        const answers = (result.answers ?? {}) as EvaluationAnswers
+        return plans.map((plan, index) =>
+          readDecisionAnswer(plan, asked[index], answers[asked[index].id], result.model)
+        )
+      }
+    } else {
+      const reasons = inputs.reasons === true
+      const processedContent = this.processContent(modelInputProjection.value.content)
+      const chat = buildChatEvaluation(plans, processedContent, reference, reasons)
+      fallbackSystemPrompt = chat.systemPrompt
+      let systemPrompt = chat.systemPrompt
+      if (isAutoModel(model)) {
+        autoRouting = await resolveAutoModel({
+          ctx,
+          blockId: block.id,
+          signals: {
+            systemPrompt,
+            lastMessage: processedContent,
+            messageCount: 1,
+            toolNames: [],
+            mediaKind: 'none',
+            hasResponseFormat: true,
+            approxInputTokens: Math.ceil((systemPrompt.length + processedContent.length) / 4),
+          },
+          fallbackModel: resolveDeploymentDefaultModel(),
+        })
+        model = autoRouting.model
+        systemPrompt = [SIM_AUTO_SYSTEM_PREAMBLE, systemPrompt].filter(Boolean).join('\n\n')
+        logger.info('Resolved sim-auto model for evaluator', {
+          blockId: block.id,
+          model,
+          tier: autoRouting.tier,
+          decidedBy: autoRouting.decidedBy,
+        })
+      }
+      modelRequest = {
+        systemPrompt,
+        responseFormat: chat.responseFormat,
+        context: stringifyJSON([
+          {
+            role: 'user',
+            content:
+              'Please evaluate the content provided in the system prompt. Return ONLY a valid JSON with metric scores.',
+          },
+        ]),
+        temperature: EVALUATOR.DEFAULT_TEMPERATURE,
+      }
+      readAnswers = (result) => {
+        const answers = parseChatAnswers(result.content)
+        return plans.map((plan) => readChatAnswer(plan, answers, reasons, result.model))
+      }
     }
 
     await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
@@ -182,17 +206,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
     try {
       const providerRequest: ProviderRequest = {
         model,
-        systemPrompt: systemPromptObj.systemPrompt,
-        responseFormat: systemPromptObj.responseFormat,
-        context: stringifyJSON([
-          {
-            role: 'user',
-            content:
-              'Please evaluate the content provided in the system prompt. Return ONLY a valid JSON with metric scores.',
-          },
-        ]),
-
-        temperature: EVALUATOR.DEFAULT_TEMPERATURE,
+        ...modelRequest,
         apiKey: evaluatorConfig.apiKey,
         azureEndpoint: inputs.azureEndpoint,
         azureApiVersion: inputs.azureApiVersion,
@@ -208,7 +222,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
       const { result, usedFallback } = await executeModelRequestWithFallbacks({
         block,
         configuredModel: evaluatorConfig.model,
-        fallbackModels: inputs.fallbackModels,
+        fallbackModels: isDecision ? undefined : inputs.fallbackModels,
         fallbackSystemPrompt,
         autoBackups: autoRouting?.backups,
         retry: nodeMetadata?.retry,
@@ -219,12 +233,11 @@ export class EvaluatorBlockHandler implements BlockHandler {
         credentials: { inputs: evaluatorConfig, callerLabel: 'vertex-evaluator' },
       })
 
-      const parsedContent = this.extractJSONFromResponse(
-        result.content,
-        ctx.resolvedSecretTraceRegistry
+      const metricResults = readAnswers(result)
+      const results = Object.fromEntries(
+        plans.map((plan, index) => [plan.key, metricResults[index]])
       )
-
-      const metricScores = this.extractMetricScores(parsedContent, metrics, projectedMetrics)
+      const resultEntries = Object.entries(results)
 
       const inputTokens = result.tokens?.input || DEFAULTS.TOKENS.PROMPT
       const outputTokens = result.tokens?.output || DEFAULTS.TOKENS.COMPLETION
@@ -248,7 +261,12 @@ export class EvaluatorBlockHandler implements BlockHandler {
           total: cost.total,
           ...(cost.routing === undefined ? {} : { routing: cost.routing }),
         },
-        ...metricScores,
+        passed: resultEntries.every(([, metric]) => metric.passed !== false),
+        results,
+        // Last, so a saved metric named like an output still overrides it as it always has.
+        ...Object.fromEntries(
+          resultEntries.map(([key, metric]) => [key, metric.label ?? metric.score])
+        ),
       }
     } catch (error) {
       logger.error(
@@ -257,6 +275,34 @@ export class EvaluatorBlockHandler implements BlockHandler {
       )
       throw error
     }
+  }
+
+  /** The named metrics, each with what the model may see of it. */
+  private planMetrics(metrics: unknown[], projectedMetrics: unknown[]): MetricPlan[] {
+    return metrics.flatMap((metric, index) => {
+      const projected = projectedMetrics[index]
+      if (
+        !isPlainRecord(metric) ||
+        typeof metric.name !== 'string' ||
+        !metric.name ||
+        !isPlainRecord(projected) ||
+        typeof projected.name !== 'string' ||
+        !projected.name
+      ) {
+        logger.warn('Skipping invalid metric entry', {
+          metricIndex: index,
+          metricType: metric === null ? 'null' : typeof metric,
+        })
+        return []
+      }
+      return [
+        {
+          key: metricOutputKey(metric.name),
+          projected: toProjectedMetric(projected, projected.name),
+          typed: isTypedMetric(metric) ? readTypedMetric(metric) : null,
+        },
+      ]
+    })
   }
 
   private processContent(content: any): string {
@@ -276,106 +322,5 @@ export class EvaluatorBlockHandler implements BlockHandler {
     }
 
     return String(content || '')
-  }
-
-  private extractJSONFromResponse(
-    responseContent: string,
-    registry: ResolvedSecretTraceRegistry | undefined
-  ): Record<string, any> {
-    try {
-      const contentStr = responseContent.trim()
-
-      const fullMatch = contentStr.match(/(\{[\s\S]*\})/)
-      if (fullMatch) {
-        return parseJSON(fullMatch[0], {})
-      }
-
-      if (contentStr.includes('{') && contentStr.includes('}')) {
-        const startIdx = contentStr.indexOf('{')
-        const endIdx = contentStr.lastIndexOf('}') + 1
-        const jsonStr = contentStr.substring(startIdx, endIdx)
-        return parseJSON(jsonStr, {})
-      }
-
-      return parseJSON(contentStr, {})
-    } catch (error) {
-      logger.error(
-        'Error parsing evaluator response',
-        projectResolvedSecretDiagnosticError(error, registry, {
-          responseContentType: typeof responseContent,
-          responseContentLength:
-            typeof responseContent === 'string' ? responseContent.length : undefined,
-        })
-      )
-      return {}
-    }
-  }
-
-  private extractMetricScores(
-    parsedContent: Record<string, any>,
-    metrics: any,
-    projectedMetrics: any
-  ): Record<string, number> {
-    const metricScores: Record<string, number> = {}
-    let validMetrics: any[]
-    if (Array.isArray(metrics)) {
-      validMetrics = metrics
-    } else {
-      validMetrics = []
-    }
-
-    if (Object.keys(parsedContent).length === 0) {
-      validMetrics.forEach((metric: any) => {
-        if (metric?.name) {
-          metricScores[metric.name.toLowerCase()] = 0
-        }
-      })
-      return metricScores
-    }
-
-    const validProjectedMetrics = Array.isArray(projectedMetrics) ? projectedMetrics : []
-    validMetrics.forEach((metric: any, metricIndex: number) => {
-      if (!metric?.name) {
-        logger.warn('Skipping invalid metric entry', {
-          metricIndex,
-          metricType: metric === null ? 'null' : typeof metric,
-        })
-        return
-      }
-
-      const projectedName = validProjectedMetrics[metricIndex]?.name
-      const score = this.findMetricScore(
-        parsedContent,
-        typeof projectedName === 'string' && projectedName ? projectedName : metric.name
-      )
-      metricScores[metric.name.toLowerCase()] = score
-    })
-
-    return metricScores
-  }
-
-  private findMetricScore(parsedContent: Record<string, any>, metricName: string): number {
-    const lowerMetricName = metricName.toLowerCase()
-
-    if (parsedContent[metricName] !== undefined) {
-      return Number(parsedContent[metricName])
-    }
-
-    if (parsedContent[lowerMetricName] !== undefined) {
-      return Number(parsedContent[lowerMetricName])
-    }
-
-    const matchingKey = Object.keys(parsedContent).find((key) => {
-      return typeof key === 'string' && key.toLowerCase() === lowerMetricName
-    })
-
-    if (matchingKey) {
-      return Number(parsedContent[matchingKey])
-    }
-
-    logger.warn('Metric not found in evaluator response', {
-      metricNameLength: metricName.length,
-    })
-    return 0
   }
 }

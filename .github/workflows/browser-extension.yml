@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/browser-extension.yml'
+      - '.github/actions/apt-snapshot/**'
+      - '.github/scripts/install-playwright.sh'
       - 'apps/extension/**'
       - 'packages/browser-extension-protocol/**'
       - 'apps/sim/app/extension/**'
@@ -34,17 +36,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+      # Time limit and second attempt: see the changes job in checks.yml.
+      - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: &checkout-source-only
           persist-credentials: false
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-source-only
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '24'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/apt-snapshot
+        with:
+          set: chromium
+      - run: bash ../../.github/scripts/install-playwright.sh chromium
         working-directory: apps/extension
       - run: bun run type-check && bun run build && bun run test:e2e
         working-directory: apps/extension

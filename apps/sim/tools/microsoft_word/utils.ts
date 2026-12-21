@@ -1,4 +1,5 @@
 import { validatePathSegment } from '@/lib/core/security/input-validation'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { MicrosoftWordInputError } from '@/lib/internal/microsoft-word/errors'
 import { GRAPH_ID_PATTERN } from '@/tools/microsoft_excel/utils'
 import type {
@@ -8,10 +9,19 @@ import type {
 import { toIdentity } from '@/tools/onedrive/utils'
 import type { OutputProperty } from '@/tools/types'
 
-export const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
-
-/** Output properties for the drive and identity fields on every Word document metadata object. */
-export const DOCUMENT_METADATA_DETAIL_PROPERTIES: Record<string, OutputProperty> = {
+/** Output properties of the metadata object every Word document operation returns. */
+export const DOCUMENT_METADATA_PROPERTIES: Record<string, OutputProperty> = {
+  documentId: { type: 'string', description: 'The drive item ID of the document' },
+  name: { type: 'string', description: 'The document file name', optional: true },
+  mimeType: { type: 'string', description: 'The document MIME type', optional: true },
+  webViewLink: {
+    type: 'string',
+    description: 'Browser URL for opening the document',
+    optional: true,
+  },
+  size: { type: 'number', description: 'Document size in bytes', optional: true },
+  createdTime: { type: 'string', description: 'ISO 8601 creation time', optional: true },
+  modifiedTime: { type: 'string', description: 'ISO 8601 last modification time', optional: true },
   driveId: {
     type: 'string',
     description: 'ID of the drive holding the document (pass as driveId for SharePoint)',
@@ -61,7 +71,7 @@ export function toDocumentMetadata(
  */
 export function getDriveBasePath(driveId?: string): string {
   const trimmed = driveId?.trim()
-  if (!trimmed) return `${GRAPH_BASE_URL}/me/drive`
+  if (!trimmed) return microsoftGraphUrl('/v1.0/me/drive')
 
   const validation = validatePathSegment(trimmed, {
     paramName: 'driveId',
@@ -70,7 +80,7 @@ export function getDriveBasePath(driveId?: string): string {
   if (!validation.isValid) {
     throw new MicrosoftWordInputError(validation.error as string)
   }
-  return `${GRAPH_BASE_URL}/drives/${trimmed}`
+  return microsoftGraphUrl(`/v1.0/drives/${trimmed}`)
 }
 
 /**

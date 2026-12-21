@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdRemoveDirectoryRoleMemberParams,
   MicrosoftAdRemoveDirectoryRoleMemberResponse,
@@ -12,7 +13,7 @@ export const removeDirectoryRoleMemberTool: ToolConfig<
   id: 'microsoft_ad_remove_directory_role_member',
   name: 'Remove Microsoft Entra ID Directory Role Member',
   description:
-    'Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted.',
+    'Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted. The signed-in user needs Privileged Role Administrator.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',
@@ -46,7 +47,9 @@ export const removeDirectoryRoleMemberTool: ToolConfig<
       const memberId = params.memberId?.trim()
       if (!directoryRoleId) throw new Error('Directory role ID is required')
       if (!memberId) throw new Error('Member ID is required')
-      return `https://graph.microsoft.com/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

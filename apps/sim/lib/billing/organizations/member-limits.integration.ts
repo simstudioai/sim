@@ -19,8 +19,8 @@ vi.mock('@sim/audit', async (original) => ({
 vi.mock('@/lib/billing/core/billing', () => ({ getOrganizationSubscription: vi.fn() }))
 
 import {
-  type UpdateOrganizationMemberUsageLimitInput,
   updateOrganizationMemberUsageLimit,
+  type UpdateOrganizationMemberUsageLimitInput,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
 import { isOrgMemberUsageLimitTarget } from '@/lib/billing/organizations/member-limits'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
@@ -38,8 +38,10 @@ const database = drizzle(connection, { schema })
 beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
   await connection.unsafe(`
+    CREATE TABLE organization (id text PRIMARY KEY, default_member_usage_limit numeric);
+    INSERT INTO organization (id) VALUES ('org');
     CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text, role text DEFAULT 'member');
-    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp);
+    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp, retired_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_type text, entity_id text);
     CREATE TABLE "user" (id text PRIMARY KEY);
     INSERT INTO "user" VALUES ('unrelated');
@@ -51,7 +53,7 @@ beforeAll(async () => {
       set_by text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now(),
       UNIQUE(organization_id, user_id)
     );
-    INSERT INTO workspace VALUES
+    INSERT INTO workspace (id, organization_id, archived_at) VALUES
       ('local', 'org', null), ('foreign', 'other', null), ('archived', 'org', now());
     INSERT INTO permissions VALUES
       ('p1', 'external', 'workspace', 'local'),
@@ -111,7 +113,7 @@ describe('organization credit-limit mutation races', () => {
           principal,
           input: limitInput(userId, 400),
         })
-      ).resolves.toEqual({ creditLimit: 400 })
+      ).resolves.toEqual({ creditLimit: 400, previousCreditLimit: null })
       const [cap] =
         await connection`SELECT usage_limit, set_by FROM organization_member_usage_limit WHERE user_id = ${userId}`
       expect(Number(cap.usage_limit)).toBe(2)
@@ -121,7 +123,7 @@ describe('organization credit-limit mutation races', () => {
           principal,
           input: limitInput(userId, null),
         })
-      ).resolves.toEqual({ creditLimit: null })
+      ).resolves.toEqual({ creditLimit: null, previousCreditLimit: 400 })
       expect(
         await connection`SELECT id FROM organization_member_usage_limit WHERE user_id = ${userId}`
       ).toHaveLength(0)

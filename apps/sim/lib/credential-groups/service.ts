@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
-  type CredentialGroupOptionConfig,
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  type CredentialGroupOptionConfig,
   knowledgeBase,
   knowledgeConnector,
   mcpServers,
@@ -43,6 +43,7 @@ import {
   createOrganizationAccountsGroup,
   createWorkspaceAccountsGroup,
 } from '@/lib/credential-groups/workspace-accounts'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
@@ -318,7 +319,7 @@ export async function ensureWorkspaceAccountsGroup(
           throw new OrchestrationError(
             'validation',
             scope.kind === 'organization'
-              ? `Refresh ${preparedOption.label} in Sources > More > Update sign-in settings, or Connected accounts > Providers > Update configurations when Search is disabled`
+              ? `Refresh ${preparedOption.label} in Sources > More > Update sign-in settings, or Connected accounts > Integration actions > Re-apply app configuration when Search is disabled`
               : `Update ${preparedOption.label} in Connected accounts before connecting this source`
           )
         }
@@ -460,7 +461,7 @@ async function invalidateOptionGrants(
     .select({ id: credentialGroupEnrollment.id })
     .from(credentialGroupEnrollment)
     .where(eq(credentialGroupEnrollment.credentialGroupId, groupId))
-  await executor
+  const invalidated = await executor
     .update(credential)
     .set({ managedOauthStatus: 'needs_reauth', updatedAt: new Date() })
     .where(
@@ -470,6 +471,11 @@ async function invalidateOptionGrants(
         inArray(credential.credentialGroupOptionId, optionIds)
       )
     )
+    .returning({ id: credential.id })
+  await enqueueConnectionReconnectNotices(executor, {
+    kind: 'managed',
+    ids: invalidated.map((row) => row.id),
+  })
 }
 
 /**

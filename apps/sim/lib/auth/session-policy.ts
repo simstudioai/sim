@@ -136,7 +136,7 @@ interface ClampableSession {
  * Applies the org session policy to a session's proposed `expiresAt` from a
  * Better Auth database hook. The governing org is the user's MEMBERSHIP —
  * never the session row's `activeOrganizationId`, which goes stale on
- * join/leave/transfer — matching the cookie-cache version resolution, so
+ * join/leave/transfer — so
  * every member session (including ones created before the user joined or
  * carried across a transfer) is governed consistently. Callers that have
  * JUST resolved the membership themselves (the session create hook) pass it

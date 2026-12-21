@@ -276,7 +276,7 @@ function SubflowStartView({
         width={START_WIDTH_PX}
         height={START_HEIGHT_PX}
       />
-      <span className='relative z-10 text-[var(--text-primary)] text-sm'>Start</span>
+      <span className='relative z-10 text-sm text-[var(--text-primary)]'>Start</span>
       <Handle
         type='source'
         position={Position.Right}
@@ -536,7 +536,7 @@ export function SubflowNodeView({
           <div
             aria-hidden='true'
             data-workflow-action-bar-bridge=''
-            className='-top-[28px] pointer-events-auto absolute right-0 z-10 h-[28px] w-[240px]'
+            className='pointer-events-auto absolute -top-[28px] right-0 z-10 h-[28px] w-[240px]'
           />
           <div
             ref={actionMenuHostRef}
@@ -548,7 +548,7 @@ export function SubflowNodeView({
         </>
       )}
       <div
-        className='relative select-none rounded-2xl'
+        className='relative rounded-2xl select-none'
         style={{
           width,
           height,

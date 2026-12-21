@@ -27,6 +27,18 @@ describe('parseGoDurationMs', () => {
 })
 
 describe('resolveEmbeddingRetryDelayMs', () => {
+  it('uses the exhausted pool reset when Retry-After is negative', () => {
+    expect(
+      resolveEmbeddingRetryDelayMs(
+        headers({
+          'retry-after': '-40',
+          'x-ratelimit-remaining-tokens': '0',
+          'x-ratelimit-reset-tokens': '45s',
+        })
+      )
+    ).toBe(45_000)
+  })
+
   it('falls back to the reset of the dimension that is actually exhausted', () => {
     expect(
       resolveEmbeddingRetryDelayMs(

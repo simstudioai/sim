@@ -131,6 +131,44 @@ describe('env capabilities', () => {
       ).toEqual(['azure-openai', 'openai', 'openrouter'])
     })
 
+    it('drops knowledge embedding transports ALLOWED_MODEL_PROVIDERS leaves out', () => {
+      const openAIFamily = {
+        AZURE_OPENAI_API_KEY: 'azure-key',
+        AZURE_OPENAI_ENDPOINT: 'https://azure.example.com',
+        AZURE_OPENAI_API_VERSION: '2024-10-21',
+        OPENAI_API_KEY: 'openai-key',
+        OPENROUTER_API_KEY: 'openrouter-key',
+      }
+      expect(
+        inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+          ...openAIFamily,
+          ALLOWED_MODEL_PROVIDERS: ' OpenAI , bedrock ',
+        }).providerIds
+      ).toEqual(['openai'])
+
+      const refused = inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+        ...openAIFamily,
+        ALLOWED_MODEL_PROVIDERS: 'bedrock',
+      })
+      expect(refused).toMatchObject({
+        configured: false,
+        error: expect.any(EnvCapabilityConfigurationError),
+      })
+      expect(refused.error?.message).toContain('ALLOWED_MODEL_PROVIDERS does not include openai')
+      expect(refused.providers.find((provider) => provider.id === 'openai')).toMatchObject({
+        state: 'invalid',
+        invalidFields: ['ALLOWED_MODEL_PROVIDERS'],
+      })
+
+      expect(
+        inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+          KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+          BEDROCK_USE_DEPLOYMENT_CREDENTIALS: 'true',
+          ALLOWED_MODEL_PROVIDERS: 'bedrock',
+        }).providerIds
+      ).toEqual(['bedrock'])
+    })
+
     it('reports partially configured Azure knowledge embeddings', () => {
       const inspection = inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
         AZURE_OPENAI_API_KEY: 'azure-key',
@@ -782,6 +820,16 @@ describe('sandbox kind availability', () => {
     {
       name: 'Kubernetes with an isolating RuntimeClass and every image',
       values: KUBERNETES_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes opted into the node kernel with any on value',
+      values: {
+        SANDBOX_PROVIDER: 'kubernetes',
+        SANDBOX_K8S_ALLOW_UNISOLATED: 'yes',
+        SANDBOX_K8S_MOTHERSHIP_IMAGE: 'registry/mothership-shell:1',
+        SANDBOX_K8S_DOC_IMAGE: 'registry/mothership-docs:1',
+      },
       expected: { function: true, mothership: true, doc: true, pi: true },
     },
     {

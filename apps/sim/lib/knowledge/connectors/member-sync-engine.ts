@@ -14,8 +14,8 @@ import { createLogger } from '@sim/logger'
 import {
   getErrorMessage,
   getTransientDatabaseFailure,
-  type TransientDatabaseFailureClass,
   toError,
+  type TransientDatabaseFailureClass,
 } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -111,18 +111,18 @@ import {
   holdsMemberSyncLockToken,
   type LeaseTransaction,
   MEMBER_LOCKABLE_CONNECTOR_STATUSES,
-  SyncLockLostException,
   stillHoldsMemberSyncLock,
+  SyncLockLostException,
 } from '@/lib/knowledge/connectors/sync-lock'
 import {
   type KnowledgeBaseOwner,
   persistSourceDocumentFailures,
 } from '@/lib/knowledge/connectors/sync-persistence'
 import {
-  ConnectorDeletedException,
-  ConnectorSyncCapacityError,
   classifyListing,
   classifySuspectListing,
+  ConnectorDeletedException,
+  ConnectorSyncCapacityError,
   countLiveConnectorDocuments,
   createSyncRunState,
   keepsRecordedDocCount,
@@ -134,6 +134,7 @@ import {
   sweepStuckDocuments,
 } from '@/lib/knowledge/connectors/sync-primitives'
 import { getRetryAfterMs } from '@/lib/knowledge/documents/utils'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { getConnectorRequiredScopes } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
 import type {
@@ -880,13 +881,11 @@ async function reconcileMembership(
       cursor: page.nextCursor,
       phase: page.nextCursor ? 'listing' : 'cleanup',
     }
-    const snapshots = page.credentials.map(
-      (entry): MemberCredentialSnapshot => ({
-        credentialId: entry.credentialId,
-        subjectToken: subjectToken(entry),
-        active: deriveMemberActive(entry, optionState),
-      })
-    )
+    const snapshots = page.credentials.map((entry): MemberCredentialSnapshot => ({
+      credentialId: entry.credentialId,
+      subjectToken: subjectToken(entry),
+      active: deriveMemberActive(entry, optionState),
+    }))
     counts.credentials += snapshots.length
     await withMemberLease(run, async (tx) => {
       if (snapshots.length > 0) {
@@ -2081,6 +2080,25 @@ export async function executeMemberSync(
   }
   if (!requiresConnectorIndexing(kbRow.isSearchIndex))
     return skipped(result, 'connector_not_syncable')
+  /**
+   * Queued before its workspace retired; the cron selects none while it is retired. Its claim is
+   * released, not failed, so the members sync as they were once the workspace is restored.
+   */
+  if (kbRow.workspaceId && (await isWorkspaceRetired(kbRow.workspaceId))) {
+    logger.info('Skipping member sync: workspace is retired', { connectorId })
+    if (options.dispatchToken) {
+      await db
+        .update(knowledgeConnector)
+        .set({ memberSyncLockToken: null, memberSyncLockLeaseAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(knowledgeConnector.id, connectorId),
+            eq(knowledgeConnector.memberSyncLockToken, options.dispatchToken)
+          )
+        )
+    }
+    return skipped(result, 'connector_not_syncable')
+  }
 
   if (!kbRow.workspaceId && !kbRow.organizationId) {
     throw new Error(
@@ -2486,10 +2504,9 @@ export async function executeMemberSync(
           syncIntervalMinutes: connector.syncIntervalMinutes,
           forceFull: Boolean(
             serviceContent &&
-              (result.docsAdded > 0 ||
-                (connector.lastSyncAt &&
-                  (!member.memberSyncedThrough ||
-                    member.memberSyncedThrough < connector.lastSyncAt)))
+            (result.docsAdded > 0 ||
+              (connector.lastSyncAt &&
+                (!member.memberSyncedThrough || member.memberSyncedThrough < connector.lastSyncAt)))
           ),
           processPage,
         })

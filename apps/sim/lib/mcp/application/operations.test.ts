@@ -27,13 +27,14 @@ describe('MCP server operation registry', () => {
     })
   })
 
-  it('admits executor and Copilot delegations for tool execution', () => {
+  it('runs tools as a person, executor or Copilot, never as a workspace key', () => {
     expect(mcpServerOperations.executeTool).toMatchObject({
       id: 'mcp_servers.tools.execute',
+      oauthScope: 'api:write',
       minimumRole: 'read',
       workspaceApiKey: 'deny',
-      principalKinds: ['delegated'],
-      delegatedServices: ['executor', 'copilot'],
+      principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],
+      delegatedServices: ['copilot', 'executor'],
     })
   })
 
@@ -62,6 +63,10 @@ describe('MCP server operation registry', () => {
     },
     deployWorkflowTool: {
       id: 'mcp_servers.workflow_deployments.deploy_tool',
+      minimumRole: 'admin',
+    },
+    updateWorkflowDeploymentTool: {
+      id: 'mcp_servers.workflow_deployments.update_tool',
       minimumRole: 'admin',
     },
     undeployWorkflowTool: {
@@ -144,6 +149,7 @@ const EXPECTED_CAPABILITIES: Record<keyof typeof mcpServerOperations, string> = 
   updateWorkflowDeploymentServer: 'deploy.mcp',
   deleteWorkflowDeploymentServer: 'deploy.mcp',
   deployWorkflowTool: 'deploy.mcp',
+  updateWorkflowDeploymentTool: 'deploy.mcp',
   undeployWorkflowTool: 'deploy.mcp',
 }
 

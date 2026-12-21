@@ -1,4 +1,4 @@
-import { type CredentialGroupOptionConfig, credentialGroup, resourcePolicy } from '@sim/db/schema'
+import { credentialGroup, type CredentialGroupOptionConfig, resourcePolicy } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import {
   credentialGroupWorkflowAccessPolicyCodec,

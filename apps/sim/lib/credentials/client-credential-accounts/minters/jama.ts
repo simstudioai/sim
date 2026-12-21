@@ -9,8 +9,8 @@ import { userPrincipal } from '@/lib/credentials/principal'
 import {
   isTransientProviderStatus,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { normalizeJamaInstanceUrl } from '@/lib/jama/client'
 

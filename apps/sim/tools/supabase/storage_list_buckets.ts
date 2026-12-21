@@ -4,7 +4,7 @@ import {
   type SupabaseStorageListBucketsParams,
   type SupabaseStorageListBucketsResponse,
 } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageListBucketsTool: ToolConfig<
@@ -29,7 +29,7 @@ export const storageListBucketsTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -38,10 +38,7 @@ export const storageListBucketsTool: ToolConfig<
       return `${supabaseBaseUrl(params.projectId)}/storage/v1/bucket`
     },
     method: 'GET',
-    headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
-    }),
+    headers: (params) => supabaseAuthHeaders(params.apiKey),
   },
 
   transformResponse: async (response: Response) => {

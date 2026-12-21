@@ -353,7 +353,7 @@ describe('OAuth token route in PostgreSQL', () => {
         createdBy: userId,
         name: 'Default',
         isDefault: true,
-        config: { allowedOAuthClientOrigins: ['https://claude.ai'] },
+        config: { allowedOAuthApps: ['claude', 'cursor'] },
       })
 
       const opened = await authorize()
@@ -364,7 +364,7 @@ describe('OAuth token route in PostgreSQL', () => {
 
       await db
         .update(schema.permissionGroup)
-        .set({ config: { disableLocalOAuthClients: true } })
+        .set({ config: { allowedOAuthApps: ['claude', 'command-line'] } })
         .where(eq(schema.permissionGroup.id, groupId))
 
       const blockedAuthorize = await authorize()
@@ -540,7 +540,9 @@ describe('OAuth token route in PostgreSQL', () => {
         isDefault: true,
         config: {},
       })
-      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(false)
+      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })).toBe(
+        false
+      )
       const firstVerifier = `${testId}-first-verifier-with-more-than-forty-three-characters`
       const firstTokens = await exchangeAuthorizationCode(
         await issueAuthorizationCode(firstVerifier),
@@ -769,7 +771,9 @@ describe('OAuth token route in PostgreSQL', () => {
         .update(schema.permissionGroup)
         .set({ config: { disableOAuthAppAccess: true } })
         .where(eq(schema.permissionGroup.id, groupId))
-      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(true)
+      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })).toBe(
+        true
+      )
       const blockedCachedConsent = await auth.handler(
         new Request(await createAuthorizeUrl(withheldVerifier), {
           headers: { cookie: sessionCookie },

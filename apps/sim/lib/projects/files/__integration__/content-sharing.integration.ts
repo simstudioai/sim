@@ -17,8 +17,9 @@ import {
   subscription,
   user,
   workspace,
-  workspaceFileSecretProvenance,
+  workspaceFileLastUsed,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -153,14 +154,17 @@ function createInput(projectId: string, content = 'Project architecture') {
   }
 }
 
+/** A real 1×1 PNG, so an embed passes the image sniff a shared page applies. */
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
 describe('Public file shares against PostgreSQL and private storage', () => {
   check(
     'public delivery rejects unknown and secret-bearing provenance before storage',
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
-      const { authorizePublicFileShare, readPublicFileShareContent } = await import(
-        '@/lib/public-shares/application'
-      )
+      const { authorizePublicFileShare, readPublicFileShareContent } =
+        await import('@/lib/public-shares/application')
       const f = await fixture()
       for (const secretProvenance of [
         { status: 'unknown' as const },
@@ -235,9 +239,8 @@ describe('Public file shares against PostgreSQL and private storage', () => {
   check(
     'public share configuration requires Project write and the canonical organization sharing policy',
     async () => {
-      const { updateProjectFileShare, getProjectFileShare } = await import(
-        '@/lib/projects/files/application/shares'
-      )
+      const { updateProjectFileShare, getProjectFileShare } =
+        await import('@/lib/projects/files/application/shares')
       const f = await fixture()
       const other = await fixture()
       const { file } = await createProjectFile.execute({
@@ -287,7 +290,6 @@ describe('Public file shares against PostgreSQL and private storage', () => {
         createdBy: f.ownerId,
         name: 'No public sharing',
         isDefault: true,
-        membershipMode: 'inherit',
         config: { disablePublicFileSharing: true },
       })
       await expect(
@@ -334,7 +336,6 @@ describe('Public file shares against PostgreSQL and private storage', () => {
           organizationId: f.organizationId,
           createdBy: f.ownerId,
           name: 'Restricted sharing',
-          membershipMode: 'inherit',
           config: { disablePublicFileSharing: true },
         })
         await db.insert(permissionGroupWorkspace).values({
@@ -392,12 +393,10 @@ describe('Public file shares against PostgreSQL and private storage', () => {
     'public share credentials preserve password cookies, verified email, and actual session SSO identity',
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
-      const { authorizePublicFileShare, readPublicFileShareContent } = await import(
-        '@/lib/public-shares/application'
-      )
-      const { setDeploymentAuthCookie, deploymentAuthCookieName } = await import(
-        '@/lib/core/security/deployment'
-      )
+      const { authorizePublicFileShare, readPublicFileShareContent } =
+        await import('@/lib/public-shares/application')
+      const { setDeploymentAuthCookie, deploymentAuthCookieName } =
+        await import('@/lib/core/security/deployment')
       const f = await fixture()
       const { file } = await createProjectFile.execute({
         principal: f.principal,
@@ -495,9 +494,8 @@ describe('Public file shares against PostgreSQL and private storage', () => {
     'public share password exchange binds its cookie to the current password and rejects wrong modes',
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
-      const { authorizePublicFileShare, authenticatePublicFileSharePassword } = await import(
-        '@/lib/public-shares/application'
-      )
+      const { authorizePublicFileShare, authenticatePublicFileSharePassword } =
+        await import('@/lib/public-shares/application')
       const f = await fixture()
       const { file } = await createProjectFile.execute({
         principal: f.principal,
@@ -643,9 +641,8 @@ describe('Public file shares against PostgreSQL and private storage', () => {
     'public share SSO eligibility never grants bytes and follows current active owner policy',
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
-      const { authorizePublicFileShare, getPublicFileShareSsoEligibility } = await import(
-        '@/lib/public-shares/application'
-      )
+      const { authorizePublicFileShare, getPublicFileShareSsoEligibility } =
+        await import('@/lib/public-shares/application')
       const f = await fixture()
       const email = `${f.editorId}@content.invalid`
       const { file } = await createProjectFile.execute({
@@ -683,12 +680,78 @@ describe('Public file shares against PostgreSQL and private storage', () => {
   )
 
   check(
+    'a rendered page records the image it embeds, read in the Project or through its public share',
+    async () => {
+      const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
+      const { readProjectFileArtifact } = await import('@/lib/projects/files/application/artifacts')
+      const { authorizePublicFileShare, readPublicFileShareContent } =
+        await import('@/lib/public-shares/application')
+      const { flushContentUse } = await import('@/lib/content-use/record')
+      const f = await fixture()
+      const pageWithImage = async () => {
+        const { file: image } = await createProjectFile.execute({
+          principal: f.principal,
+          input: {
+            ...createInput(f.projectId, ONE_PIXEL_PNG),
+            encoding: 'base64',
+            name: `${generateId()}.png`,
+            contentType: 'image/png',
+          },
+        })
+        const { file: page } = await createProjectFile.execute({
+          principal: f.principal,
+          input: {
+            ...createInput(
+              f.projectId,
+              `---\ntitle: Design\n---\n\n![Diagram](sim:file/${image.id})`
+            ),
+            name: `${generateId()}.html`,
+            contentType: 'text/x-sim-page',
+          },
+        })
+        return { image, page }
+      }
+      const stamped = async (...ids: string[]) => {
+        await flushContentUse()
+        const rows = await db
+          .select({ fileId: workspaceFileLastUsed.fileId })
+          .from(workspaceFileLastUsed)
+          .where(inArray(workspaceFileLastUsed.fileId, ids))
+        return rows.map((row) => row.fileId).sort()
+      }
+
+      const rendered = await pageWithImage()
+      await readProjectFileArtifact.execute({
+        principal: f.principal,
+        input: { projectId: f.projectId, fileId: rendered.page.id, maxBytes: 1_000_000 },
+      })
+      expect(await stamped(rendered.page.id, rendered.image.id)).toEqual(
+        [rendered.page.id, rendered.image.id].sort()
+      )
+
+      const shared = await pageWithImage()
+      const { share } = await updateProjectFileShare.execute({
+        principal: f.principal,
+        input: { projectId: f.projectId, fileId: shared.page.id, isActive: true },
+      })
+      const access = await authorizePublicFileShare({
+        token: share.token,
+        credential: { method: 'GET' },
+      })
+      if (!access.authorized) throw new Error('Public page fixture rejected')
+      await sharedBytes(readPublicFileShareContent({ grant: access.grant }))
+      expect(await stamped(shared.page.id, shared.image.id)).toEqual(
+        [shared.page.id, shared.image.id].sort()
+      )
+    }
+  )
+
+  check(
     'public share streams stored bytes past the buffered ceiling and refuses once the share is disabled',
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
-      const { authorizePublicFileShare, readPublicFileShareContent } = await import(
-        '@/lib/public-shares/application'
-      )
+      const { authorizePublicFileShare, readPublicFileShareContent } =
+        await import('@/lib/public-shares/application')
       const f = await fixture()
       const share = async (name: string, contentType: string) => {
         const { file } = await createProjectFile.execute({
@@ -755,9 +818,8 @@ describe('Public file shares against PostgreSQL and private storage', () => {
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
       const { readProjectFileArtifact } = await import('@/lib/projects/files/application/artifacts')
-      const { authorizePublicFileShare, readPublicFileShareContent } = await import(
-        '@/lib/public-shares/application'
-      )
+      const { authorizePublicFileShare, readPublicFileShareContent } =
+        await import('@/lib/public-shares/application')
       const f = await fixture()
       const asset = await createProjectFile.execute({
         principal: f.principal,
@@ -812,9 +874,8 @@ describe('Public file shares against PostgreSQL and private storage', () => {
     'public share revocation and password changes during object reads suppress downloaded bytes',
     async () => {
       const { updateProjectFileShare } = await import('@/lib/projects/files/application/shares')
-      const { authorizePublicFileShare, readPublicFileShareContent } = await import(
-        '@/lib/public-shares/application'
-      )
+      const { authorizePublicFileShare, readPublicFileShareContent } =
+        await import('@/lib/public-shares/application')
       const { encryptSecret } = await import('@/lib/core/security/encryption')
       // A Markdown file streams from storage; a page is rendered whole. Both reads must refuse.
       const shared = {

@@ -16,6 +16,7 @@ export interface GitLabPermissionInput {
   mode: GitLabPermissionMode
   /** Required on replacement; zero identifies a legacy administrator connection. */
   expectedRevision?: number
+  discoveryId?: string
   userMapping?: GitLabCsvUpload
   projectPermissions?: GitLabCsvUpload
 }
@@ -31,6 +32,16 @@ export interface GitLabPermissionSummary {
   revision: number
   userMapping: GitLabCsvFileSummary | null
   projectPermissions: GitLabCsvFileSummary | null
+}
+
+/**
+ * Both CSV files may be left out together until a source first saves them; a CSV source without
+ * them grants nobody until its first permission import.
+ */
+export function gitLabCsvFilesOptional(
+  saved: Pick<GitLabPermissionSummary, 'mode' | 'userMapping'> | null | undefined
+): boolean {
+  return !saved || (saved.mode === 'csv' && !saved.userMapping)
 }
 
 /** Contains no user identities; only server-loaded configuration may populate this context. */

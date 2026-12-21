@@ -34,6 +34,7 @@ src/main/           # main process (bundled to dist/main.cjs)
   terminal/         # the agent terminal: PTY sessions, tmux, shell integration
   browser-credentials/ # saved passwords, OS-auth gated, safeStorage at rest
   browser-sites/    # imported site directory, safeStorage at rest
+  meetings/         # the meeting recorder (below)
   browser-import/   # one-shot import of profiles, cookies and passwords
 src/preload/        # isolated renderer bridges
   index.ts          # hosted-app contextBridge IPC bridge (dist/preload.cjs)
@@ -54,7 +55,7 @@ SIM_DESKTOP_ORIGIN=http://localhost:3000 bun run dev   # against local sim
 
 - `bun run test` — vitest unit suite (electron is mocked; runs anywhere).
 - `bun run test:e2e` — Playwright `_electron` smoke suite against a fixture origin (macOS, real Electron window).
-- `bun run type-check` / `lint:check` — standard workspace checks; CI picks these up automatically via `turbo run`.
+- `bun run type-check` — the workspace type-check; CI runs it through `turbo run`. Lint and format run from the repo root (`bun run lint`).
 - `SIM_DESKTOP_USER_DATA=<dir>` isolates settings/partition state (used by e2e).
 
 The main process and two preloads are bundled by esbuild into `dist/main.cjs`, `dist/preload.cjs`, and `dist/browser-preload.cjs`, including `electron-updater` and the `@sim/*` packages. The native `@lydell/node-pty` packages stay external so Electron can load their architecture-specific prebuilds from the packaged runtime `node_modules`; `npmRebuild` remains disabled because those Node-API prebuilds are already ABI-stable. There is no `package-lock.json`.
@@ -108,7 +109,7 @@ The build also derives the app icon from `SIM_DESKTOP_DEFAULT_ORIGIN`. Every cha
 
 CI (`.github/workflows/desktop-release.yml`, wired into `ci.yml`):
 - Stable builds run only after `release` on a `vX.Y.Z:` commit to main — **never before**: `scripts/create-single-release.ts` skips creation if the tag exists, so a desktop job publishing first would eat the changelog. Stable assets remain on `simstudioai/sim`; dev/staging assets publish to the public `simstudioai/sim-desktop-releases` repository so source-repository followers are not notified for internal shell builds. The job builds `--publish never`; reruns verify the size and SHA-256 digest of existing release assets instead of overwriting them.
-- **Secrets gate**: `desktop-signing` in `ci.yml` probes the six Apple secrets and skips the desktop job with a warning until they exist — releases never fail on a missing Apple account, and the first release after the secrets land ships desktop artifacts automatically. Manual/one-off builds: Actions → "desktop-release" → Run workflow, select the `vX.Y.Z` tag under "Use workflow from", and enter the same version (`publish: false` uploads artifacts to the run instead of the release). Any other ref is refused, so a run only executes the tag's own code and workflow, and its caches stay scoped to that tag.
+- **Secrets gate**: `desktop-signing` in `ci.yml` probes the eight Apple secrets and skips the desktop job with a warning until they exist — releases never fail on a missing Apple account, and the first release after the secrets land ships desktop artifacts automatically. Manual/one-off builds: Actions → "desktop-release" → Run workflow, select the `vX.Y.Z` tag under "Use workflow from", and enter the same version (`publish: false` uploads artifacts to the run instead of the release). Any other ref is refused, so a run only executes the tag's own code and workflow, and its caches stay scoped to that tag.
 - **Cache trust**: the signed `build` job restores no caches, so nothing it signs can come from a cache another run wrote. Only the unsigned smoke jobs use caches.
 - The product semver is **injected** from the release tag into `apps/desktop/package.json` at build time (repo package versions are placeholders). A mismatch guard fails the build.
 - Fuses are flipped at package time (`electronFuses` in `electron-builder.yml`): runAsNode off, NODE_OPTIONS off, inspect args off, ASAR-only + integrity validation, and cookie encryption on. The packaged smoke test asserts every fuse byte so Electron upgrades fail until new fuses receive an explicit policy.
@@ -120,6 +121,8 @@ Required repo secrets (owner: whoever holds the Apple Developer account; calenda
 |---|---|
 | `CSC_LINK` | base64 of the Developer ID Application `.p12` |
 | `CSC_KEY_PASSWORD` | `.p12` password |
+| `CSC_INSTALLER_LINK` | base64 of the Developer ID Installer `.p12` that signs the `.pkg` (expires 2028-01-17) |
+| `CSC_INSTALLER_KEY_PASSWORD` | Installer `.p12` password |
 | `APPLE_API_KEY_P8` | App Store Connect API key file contents (`.p8`) |
 | `APPLE_API_KEY_ID` | API key ID |
 | `APPLE_API_ISSUER` | API issuer ID |
@@ -184,6 +187,19 @@ Generated HTML remains inside its `allow-scripts` sandbox. The driver can inspec
 interact with inline frames through isolated Chromium worlds, including out-of-process
 frames; it does not grant those pages access to the parent app. These shell changes
 require a desktop update, not just a hosted web deployment.
+
+### Meeting recorder
+
+On macOS 14.2 and later the shell records meetings (`src/main/meetings/`). The main process owns the recording, so no page can interrupt one by reloading or closing; pages start, control and follow it through `simDesktop.meetings`.
+
+- `recorder.ts` is the state machine. It makes every Sim request itself, with the app session, and follows what Sim answers.
+- `outbox.ts` keeps unsent lines per account, encrypted with `safeStorage`, until Sim has them: text only, deleted at sign-out, when another account signs in, and after seven days. A session that ends by itself leaves them for the person's return. `uploader.ts` empties it, sending a meeting's Stop last.
+- `capture-window.ts` hosts a hidden window (`src/renderer/recorder/`) that hears the microphone and the call and streams both to speech-to-text. It has a session of its own, the only one allowed to capture this Mac's sound; the app's and the built-in browser's permissions are unchanged.
+- `feature.ts` puts the rest around it: the recording pill, the consent reminder, tray items, notifications, shortcuts and call detection. All of it stays hidden until Sim says this person may record (`access.ts`).
+- `window.ts` hosts the meeting's floating window, the web app's `/o/<organization>/meetings/<meeting>/live`. Its preload gives that page `window.simMeetingWindow` (see `SimMeetingWindowApi`) and nothing else; where the page does not exist, the meeting's own page opens in a full window instead.
+- `native/audio-use.mm` lists the processes using a microphone or playing sound, from Core Audio. It hears nothing and needs no permission. `call-watcher.ts` decides what is a call; if the module cannot load, nothing else is affected.
+
+`bun run capture-test` finds out how call-audio capture behaves on a Mac. It packages a small app under its own bundle id, because macOS gives audio permissions to whichever process is responsible for the request: an unpackaged run from a terminal would test the terminal's.
 
 ### Local filesystem access
 

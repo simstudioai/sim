@@ -87,6 +87,15 @@ export function getPostgresCancellationReason(
 }
 
 /**
+ * Whether `error` is the lock or statement timeout a batch set on itself: a batched backfill stops
+ * there and leaves the rest of its rows for the next run.
+ */
+export function isPostgresBatchTimeout(error: unknown): boolean {
+  const reason = getPostgresCancellationReason(error)
+  return reason === 'lock_timeout' || reason === 'statement_timeout'
+}
+
+/**
  * How a failed database operation should be treated by a background job.
  *
  * - `capacity`: the database had no room for the work right now (a statement, lock, transaction,

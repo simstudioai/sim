@@ -111,6 +111,7 @@ export const POST = withRouteHandler(async (req: Request) => {
         id: workspace.id,
         inboxEnabled: workspace.inboxEnabled,
         inboxAddress: workspace.inboxAddress,
+        retiredAt: workspace.retiredAt,
         webhookSecret: mothershipInboxWebhook.secret,
       })
       .from(workspace)
@@ -163,6 +164,11 @@ export const POST = withRouteHandler(async (req: Request) => {
 
     if (!result.inboxEnabled) {
       logger.info('Inbox disabled, rejecting', { workspaceId: result.id })
+      return NextResponse.json({ ok: true })
+    }
+
+    if (result.retiredAt) {
+      logger.info('Inbox workspace is retired, dropping message', { workspaceId: result.id })
       return NextResponse.json({ ok: true })
     }
 

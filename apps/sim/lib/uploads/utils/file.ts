@@ -286,6 +286,7 @@ export function buildArchiveExtractGuidance(name: string): string {
 export const EXTENSION_TO_MIME: Readonly<Record<string, string>> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  jfif: 'image/jpeg',
   png: 'image/png',
   gif: 'image/gif',
   webp: 'image/webp',
@@ -743,7 +744,7 @@ export function isInternalFileUrl(fileUrl: string): boolean {
  * and differ only by `workspace_files.context`. Module ownership is also mutable
  * (`materialize_file` promotes an attachment to a workspace file), so it cannot
  * live in an immutable key. A caller that needs the owning module must read the
- * row — see `resolveStoredFileContext` — never this prefix.
+ * row — see `resolveStoredFileOwner` — never this prefix.
  */
 export function inferContextFromKey(key: string): StorageContext {
   const context = tryInferContextFromKey(key)
@@ -823,7 +824,7 @@ export function isPublicStorageKey(key: string): boolean {
  *
  * "Authoritative" is scoped to bucket and tenancy, which is all this defends.
  * It is not a claim about which module owns the object; that is the row's job
- * (`resolveStoredFileContext`), and reading it costs nothing here because the
+ * (`resolveStoredFileOwner`), and reading it costs nothing here because the
  * row is server-authored too — the value being refused above is the *caller's*.
  *
  * Legacy keys predating context-prefixed keys cannot be inferred; for those the

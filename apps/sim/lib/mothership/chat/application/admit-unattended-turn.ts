@@ -31,8 +31,7 @@ interface AdmitUnattendedTurnInput {
 }
 
 type UnattendedAdmission =
-  | { kind: 'admitted'; run: Awaited<ReturnType<typeof insertRunSegment>> }
-  | { kind: 'duplicate' }
+  { kind: 'admitted'; run: Awaited<ReturnType<typeof insertRunSegment>> } | { kind: 'duplicate' }
 
 /**
  * Admits a turn nobody is watching (a scheduled job's occurrence) as a durable chat turn: the
@@ -45,6 +44,7 @@ export const admitUnattendedTurn = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.admit_unattended_turn',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'none',

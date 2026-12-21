@@ -113,6 +113,7 @@ export const takeOverStreamRun = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.runs.takeover',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'none',
@@ -311,6 +312,8 @@ async function recoverStreamRun(context: StreamRunContext, admission?: AbortSign
               secretActorUserId: secretAuthority.secretActorUserId,
             }
           : {}),
+        /** An interactive stream answers the person in the chat; an unattended one keeps its record. */
+        userIsActing: unattended ? (secretAuthority?.userIsActing ?? false) : true,
         recovery: {
           ...config.data,
           streamId: run.streamId,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   extractEmbeddedFileRef,
   extractImgSrcs,
+  replaceImgSrcs,
   storedFileId,
 } from '@/lib/uploads/utils/embedded-image-ref'
 
@@ -16,6 +17,27 @@ describe('extractEmbeddedFileRef', () => {
     expect(extractEmbeddedFileRef(`/api/files/serve/s3/${ENCODED}`)).toEqual({ key: KEY })
     expect(extractEmbeddedFileRef(`/api/files/serve/blob/${ENCODED}`)).toEqual({ key: KEY })
     expect(extractEmbeddedFileRef(`/api/files/serve/gcs/${ENCODED}`)).toEqual({ key: KEY })
+  })
+
+  it('keeps a reference naming the workspace a moved file came from, but never another Project’s', () => {
+    const embed = (key: string) => `/api/files/serve/${encodeURIComponent(key)}`
+    const workspace = { entityType: 'workspace', entityId: 'W2' } as const
+    expect(extractEmbeddedFileRef(embed(KEY), workspace)).toEqual({ key: KEY })
+    for (const src of ['/workspace/W1/files/wf_abc', 'sim:file/wf_abc?workspace=W1']) {
+      expect(extractEmbeddedFileRef(src, workspace)).toEqual({ fileId: 'wf_abc' })
+    }
+    const project = { entityType: 'project', entityId: 'P1' } as const
+    for (const src of [
+      embed('project/P2/photo.png'),
+      embed(KEY),
+      '/projects/P2/files/wf_abc',
+      '/workspace/W1/files/wf_abc',
+      'sim:file/wf_abc?project=P2',
+      'sim:file/wf_abc?workspace=W1',
+    ]) {
+      expect(extractEmbeddedFileRef(src, project)).toBeNull()
+    }
+    expect(extractEmbeddedFileRef('sim:file/wf_abc?project=P1', workspace)).toBeNull()
   })
 
   it('parses view-url and in-app-path embeds to the file id', () => {
@@ -59,5 +81,35 @@ describe('extractImgSrcs', () => {
         `<img src="/a.png"><p>text</p><img src='/b.png'><img src=/c.png><img src="/a.png">`
       )
     ).toEqual(['/a.png', '/b.png', '/c.png', '/a.png'])
+  })
+
+  it('reads src as an HTML parser does when other attributes resemble it', () => {
+    expect(
+      extractImgSrcs(
+        [
+          '<img alt="Q3 > Q2" src="/a.png">',
+          '<img src="/b.png" data-src="/x.png">',
+          '<img src="/c.png" alt="set src=/y.png">',
+          '<img data-src="/z.png">',
+          '<image src="/w.png">',
+        ].join('')
+      )
+    ).toEqual(['/a.png', '/b.png', '/c.png'])
+  })
+
+  it('stays linear on unterminated tags', () => {
+    const hostile = ['<img ', '<img a="', "<img a='", '<img a ', `<img${' '.repeat(50)}`]
+    const started = performance.now()
+    for (const piece of hostile) extractImgSrcs(piece.repeat(1_000_000 / piece.length))
+    expect(performance.now() - started).toBeLessThan(5_000)
+  })
+})
+
+describe('replaceImgSrcs', () => {
+  it('rewrites only the src value, whatever its quoting', () => {
+    const html = `<a href="/a"><img alt="/a" src="/a"><img src='/a'><img src=/a><img src="/b">/a`
+    expect(replaceImgSrcs(html, (src) => (src === '/a' ? '$&-new' : undefined))).toBe(
+      `<a href="/a"><img alt="/a" src="$&-new"><img src='$&-new'><img src=$&-new><img src="/b">/a`
+    )
   })
 })

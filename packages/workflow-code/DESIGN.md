@@ -304,7 +304,7 @@ again, so a re-encoded MCP tool that lacked one gains the picker's. The server c
 
 `printWorkflow({ workflow, catalog, hints?, options })` → `{ files, hints, diagnostics }`.
 Deterministic: the same input prints byte-identical text, a one-param change touches one line, and
-the output is a Biome fixed point (`print/doc.ts` reproduces Prettier's layout algorithm). Every
+the output is a `bun fmt` fixed point (`print/doc.ts` reproduces Prettier's layout algorithm). Every
 print compiles with zero errors.
 
 - Blocks are declared in topological order per scope; ties sort by trigger first, then hint

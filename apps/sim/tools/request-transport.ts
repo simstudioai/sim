@@ -23,7 +23,9 @@ export interface PreparedToolRequest {
   url: string
   method: string
   headers: Headers
+  /** The readable body. {@link bodyEncoding} says how it is compressed when sent. */
   body?: string
+  bodyEncoding?: 'gzip'
   timeout?: number
   proxyUrl?: string
   stripAuthOnRedirect?: boolean
@@ -223,11 +225,15 @@ function formatToolRequest(
         }
       : configuredRedirectPolicy
 
+  const bodyEncoding = body ? tool.request.bodyEncoding?.(params) : undefined
+  if (bodyEncoding) headers.set('Content-Encoding', bodyEncoding)
+
   return {
     url,
     method,
     headers,
     body,
+    bodyEncoding,
     timeout: validTimeout,
     proxyUrl,
     stripAuthOnRedirect: tool.request.stripAuthOnRedirect,

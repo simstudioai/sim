@@ -6,8 +6,8 @@ import {
   credentialGroupsAvailabilityMock,
   credentialGroupsAvailabilityMockFns,
 } from '@sim/testing/mocks/credential-groups-availability.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   integrationsAvailabilityMock,
   integrationsAvailabilityMockFns,
@@ -25,6 +25,10 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => credentialGroupsAva
 vi.mock('@/lib/integrations/availability.server', () => integrationsAvailabilityMock)
 vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/providers/models', () => providersModelsMock)
+/** The fixture registry is also what the access-control row rule reads. */
+vi.mock('@/blocks/display', () => ({
+  getBlockDisplay: (type: string) => vi.mocked(getBlockRegistry)()[type],
+}))
 vi.mock('@/connectors/registry', () => ({
   CONNECTOR_META_REGISTRY: {
     available: {
@@ -151,7 +155,12 @@ describe('access request catalog deployment ceilings', () => {
         name: 'Retired GitHub',
         tools: { access: ['retired_github_tool'] },
       },
-      hidden: { type: 'hidden', name: 'Hidden', hideFromToolbar: true },
+      hidden_integration: {
+        type: 'hidden_integration',
+        name: 'Hidden integration',
+        category: 'tools',
+        hideFromToolbar: true,
+      },
       unrevealed: { type: 'unrevealed', name: 'Unrevealed', preview: true },
       revealed: { type: 'revealed', name: 'Revealed', preview: true },
       killed: { type: 'killed', name: 'Killed' },
@@ -169,6 +178,7 @@ describe('access request catalog deployment ceilings', () => {
       'parallel',
       'slack_v2',
       'github_v3',
+      'hidden_integration',
       'revealed',
     ])
     expect([...catalog.tools.keys()]).toEqual(['slack_send_message_v2', 'github_create_issue'])
@@ -207,7 +217,13 @@ describe('access request catalog deployment ceilings', () => {
 
   it('omits blacklisted/retired models, unconfigured endpoints, and private dynamic names', async () => {
     const catalog = await loadAccessRequestCatalog(context)
-    expect([...catalog.providers.keys()]).toEqual(['openai', 'openrouter', 'fireworks'])
+    expect([...catalog.providers.keys()]).toEqual([
+      'openai',
+      'openrouter',
+      'fireworks',
+      'cohere',
+      'falai',
+    ])
     expect([...catalog.models.keys()]).toEqual(['public-model', 'fireworks/public-model'])
     expect([...catalog.knowledgeConnectors.keys()]).toEqual(['available', 'token', 'fallback'])
   })

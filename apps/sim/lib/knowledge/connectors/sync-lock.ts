@@ -1,12 +1,122 @@
 import { db } from '@sim/db'
-import { knowledgeConnector } from '@sim/db/schema'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { knowledgeBase, knowledgeConnector } from '@sim/db/schema'
+import { and, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import type { DbOrTx } from '@/lib/db/types'
 import {
+  CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   LEASE_PAGE_LOCK_TIMEOUT_MS,
   LEASE_PAGE_STATEMENT_TIMEOUT_MS,
+  MEMBER_SYNC_STALE_LOCK_TTL_MS,
   SYNC_LOCK_HEARTBEAT_INTERVAL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
+
+/** A connector's content sync lease, or its members-mode sync lease. */
+export type SyncLease = 'content' | 'member'
+
+const SYNC_LEASES = {
+  content: {
+    at: knowledgeConnector.syncLockLeaseAt,
+    staleAfterMs: CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
+  },
+  member: {
+    at: knowledgeConnector.memberSyncLockLeaseAt,
+    staleAfterMs: MEMBER_SYNC_STALE_LOCK_TTL_MS,
+  },
+} as const
+
+/** A lease last renewed at or before this is dead: its run stopped, and the scheduler reclaims it. */
+export function staleSyncLeaseCutoff(lease: SyncLease, now: Date): Date {
+  return new Date(now.getTime() - SYNC_LEASES[lease].staleAfterMs)
+}
+
+/**
+ * When the lease was last renewed. The lease column is written only by taking the lock, queueing,
+ * and the heartbeat; it is read through `COALESCE` with `updated_at` rather than backfilled,
+ * because a plain `lease <= cutoff` is NULL-false and would never reclaim a row locked before the
+ * column existed, or by a writer that takes the lock without opening a lease.
+ */
+function syncLeaseRenewedAt(lease: SyncLease): SQL {
+  return sql`COALESCE(${SYNC_LEASES[lease].at}, ${knowledgeConnector.updatedAt})`
+}
+
+/** The lease was renewed after `staleCutoff`, so its run may still be going. */
+export function syncLeaseIsLive(lease: SyncLease, staleCutoff: Date): SQL {
+  return sql`${syncLeaseRenewedAt(lease)} > ${sql.param(staleCutoff, SYNC_LEASES[lease].at)}`
+}
+
+/** The lease was last renewed at or before `staleCutoff`, so its run is dead. */
+export function syncLeaseIsStale(lease: SyncLease, staleCutoff: Date): SQL {
+  return sql`${syncLeaseRenewedAt(lease)} <= ${sql.param(staleCutoff, SYNC_LEASES[lease].at)}`
+}
+
+/**
+ * A live connector with a sync queued or running, content or members-mode, whose lease is not yet
+ * stale. One whose lease went stale is dead, and the scheduler reclaims it.
+ */
+export function connectorSyncInFlightCondition(now: Date) {
+  return and(
+    isNull(knowledgeConnector.archivedAt),
+    isNull(knowledgeConnector.deletedAt),
+    or(
+      and(
+        inArray(knowledgeConnector.status, ['pending', 'syncing']),
+        syncLeaseIsLive('content', staleSyncLeaseCutoff('content', now))
+      ),
+      and(
+        eq(knowledgeConnector.accessMode, 'members'),
+        inArray(knowledgeConnector.memberSyncStatus, ['pending', 'running']),
+        syncLeaseIsLive('member', staleSyncLeaseCutoff('member', now))
+      )
+    )
+  )
+}
+
+/** Why a sync claim refused: the base it was queued for is no longer where its billing was read. */
+export const SYNC_CLAIM_BASE_MOVED_REASON = 'The knowledge base moved to another workspace'
+
+/** The knowledge base a sync is queued for, and the owner its billing attribution was read for. */
+export interface SyncClaimBase extends ResourceOwner {
+  knowledgeBaseId: string
+}
+
+function syncClaimBaseCondition(base: SyncClaimBase) {
+  return and(
+    eq(knowledgeBase.id, base.knowledgeBaseId),
+    isNull(knowledgeBase.deletedAt),
+    resourceScopeCondition(knowledgeBase, resourceScopeFromOwner(base))
+  )
+}
+
+/**
+ * Locks a sync's knowledge base FOR SHARE, but only while it is still where the sync's billing
+ * attribution was read; false once it is not. A move holds the base FOR UPDATE until it commits, so
+ * a claim racing one waits, then finds the base gone and queues nothing that would run billed to
+ * the old workspace, while a claim that lands first is what the move's busy check then sees. Taken
+ * before the connector row, the order every sync write that locks both follows.
+ */
+export async function lockSyncClaimBase(
+  tx: Pick<typeof db, 'select'>,
+  base: SyncClaimBase
+): Promise<boolean> {
+  const [locked] = await tx
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(syncClaimBaseCondition(base))
+    .for('share')
+  return locked !== undefined
+}
+
+/** Whether a sync's knowledge base is still where its billing attribution was read, unlocked. */
+export async function isSyncClaimBaseInPlace(base: SyncClaimBase): Promise<boolean> {
+  const [row] = await db
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(syncClaimBaseCondition(base))
+    .limit(1)
+  return row !== undefined
+}
 
 /**
  * Raised when a run discovers mid-flight that it no longer holds its sync lock.
@@ -49,8 +159,8 @@ export function stillHoldsSyncLock(connectorId: string, syncLockToken: string) {
 
 /**
  * The archived/deleted/detached half of {@link stillHoldsSyncLock}, and the canonical test for a
- * connector that can still be synced or managed. A detached connector's documents stay readable,
- * so document visibility checks `archivedAt` and `deletedAt` alone.
+ * connector that can still be synced or managed. A detached connector's documents stay readable
+ * unless it is held restorable, so document visibility uses `connectorShowsDocuments` instead.
  */
 export function connectorIsLive() {
   return and(
@@ -58,6 +168,23 @@ export function connectorIsLive() {
     isNull(knowledgeConnector.deletedAt),
     isNull(knowledgeConnector.detachedAt)
   )
+}
+
+/**
+ * A connector disconnected under a restore window, whether or not the window has passed: its
+ * documents are hidden, and only a restore or the expiry may change it.
+ */
+export function connectorIsHeld() {
+  return and(
+    isNotNull(knowledgeConnector.restorableUntil),
+    isNull(knowledgeConnector.archivedAt),
+    isNull(knowledgeConnector.deletedAt)
+  )
+}
+
+/** A held connector whose window is still open, so a restore can bring its documents back. */
+export function connectorIsRestorable() {
+  return and(connectorIsHeld(), gt(knowledgeConnector.restorableUntil, sql`now()`))
 }
 
 /**

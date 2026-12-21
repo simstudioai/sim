@@ -428,7 +428,7 @@ export function RecentlyDeleted() {
                 }
                 badge={
                   canRestore && isRestored ? (
-                    <span className='text-[var(--text-muted)] text-caption'>
+                    <span className='text-caption text-[var(--text-muted)]'>
                       {PAUSED_AUTOMATION_TYPES.has(resource.type)
                         ? 'Restored \u00b7 schedules and webhooks stay paused'
                         : 'Restored'}

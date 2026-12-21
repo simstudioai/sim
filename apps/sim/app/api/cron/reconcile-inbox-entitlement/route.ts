@@ -25,7 +25,7 @@ export const dynamic = 'force-dynamic'
  * manual disable is a no-op. On self-hosted / billing-disabled deployments the
  * grace check returns true for every workspace, making this sweep inert.
  *
- * Scheduled in helm/sim/values.yaml under cronjobs.jobs.reconcileInboxEntitlement.
+ * Scheduled in docker/crontab (reconcile-inbox-entitlement).
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'Inbox entitlement reconciliation')

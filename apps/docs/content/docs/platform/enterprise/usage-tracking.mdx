@@ -5,7 +5,7 @@ description: Compare organization credit usage with workflow performance and rec
 
 Insights shows credit consumption by source, member, workspace, and model, alongside retained workflow and Chat activity. Use it to find spending drivers, investigate workflow performance, and export credit events for reporting.
 
-Organization owners and admins open **Settings → Organization → Insights**. Regular members cannot view organization usage, including their own contribution. Billing-enabled deployments require Enterprise; billing-disabled deployments use the feature configuration under [Self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** open **Settings → Organization → Insights**. Regular members cannot view organization usage, including their own contribution. Billing-enabled deployments require Enterprise; billing-disabled deployments use the feature configuration under [Self-hosted setup](#self-hosted-setup).
 
 ## Choose a period
 
@@ -32,7 +32,7 @@ Spend is in **credits**, where 1 credit = $0.005; the UI rounds displayed credit
 | **Workspaces** | Credit consumption by workspace; select one to drill in. |
 | **Models** | Paid model usage. |
 
-A workspace detail splits usage into **Sources** and **Workflows**. Sources covers all attributed credits; Workflows covers only the workflow-run ledger. For example, 4,274 Chat credits plus 161 Workflow credits totals 4,435, while the workflow list accounts for 161. **Open logs**, where available, opens [audit logs](/platform/enterprise/audit-logs) filtered to that workspace.
+A workspace detail splits usage into **Sources** and **Workflows**. Sources covers all attributed credits; Workflows covers only workflow-run charges. For example, 4,274 Chat credits plus 161 Workflow credits totals 4,435, while the workflow list accounts for 161. **Open logs**, where available, opens [audit logs](/platform/enterprise/audit-logs) filtered to that workspace.
 
 ## Activity and performance
 
@@ -42,17 +42,17 @@ In **Activity**, group by **Workspaces**, **Workflows**, **Members**, or **Trigg
 | --- | --- |
 | Workflow runs | Retained execution records starting in the period, including running, paused, and cancelled runs. |
 | Recorded chat runs | Distinct recorded execution IDs across workspace and organization chats. Continuations count once, at the first retained start; calls without a persisted run are excluded. |
-| Members with chat activity | Distinct users attributed to those recorded runs. This is not a login or all-active-member count. |
+| Members with chat activity | Distinct users attributed to those recorded runs. This is not a sign-in or all-active-member count. |
 | Workflow failure rate | Failed ÷ (completed + failed). Paused, cancelled, and unfinished runs are excluded; a dash means no completed/failed sample. |
 | Average duration | Known nonnegative durations of completed or failed workflows. Missing durations are excluded; a dash means none are available. |
 
 These metrics follow retained history and current workspace/organization ownership. Deletion or moving a workspace can change historical totals. Outcome and duration reflect the latest recorded state even when a run started earlier. Activity does not read Chat transcripts or workflow trace payloads.
 
-Credits come from a separate billing ledger, so activity counts need not match credit-event counts. The credit export does not export activity. This view does not provide exact per-chat cost, connector/skill adoption, or attribution of generated artifacts.
+Credits are recorded separately from run activity, so activity counts need not match credit-event counts. The credit export does not export activity. This view does not provide exact per-chat cost, connector/skill adoption, or attribution of generated artifacts.
 
 ## Credit sources
 
-Each charge has one source. The exact **Agent block** label in Insights refers to the **Sim Chat** workflow block (`mothership_block`), rather than the ordinary Agent block.
+Each charge has one source. The exact **Agent block** label in Insights refers to the **Sim Chat** workflow block, not the ordinary Agent block. The CSV export names this source `mothership_block`.
 
 | Source | Recorded charges |
 | --- | --- |
@@ -73,19 +73,19 @@ A hosted-key tool called inside a workflow belongs to Workflow; the same tool ca
 
 ### Reconcile totals
 
-Members, Workspaces, and Sources are separate groupings of the same ledger. Each covers the period's charges; adding groupings together double-counts. Rounding can obscure small differences.
+Members, Workspaces, and Sources are separate groupings of the same credit charges. Each covers the period's charges; adding groupings together double-counts. Rounding can obscure small differences.
 
 Models covers model charges only. Base charges, hosted tools, and fixed charges explain why it can be lower than the total. The current billing period lets you compare consumption with Billing; rolling windows do not align with invoices, and consumption is not a complete invoice including other fees or taxes.
 
 ## Bring your own keys
 
-A workflow model call using a workspace or organization provider key has zero model credits while its token usage is still recorded. Those tokens are not broken out in the Insights panel's credit totals. This statement describes verified workflow-model recording; other own-key surfaces do not have an equivalent breakdown here.
+A workflow model call using a workspace or organization provider key has zero model credits while its token usage is still recorded. Those tokens are not broken out in the Insights panel's credit totals.
 
 BYOK does not remove the workflow base charge or separate hosted-tool and sandbox charges. Confirm which key was used when investigating an expected zero-cost model call.
 
 ## Export credit events
 
-Click **Export** for the selected period and filters, or **All events** for the individual ledger entries and their filters. CSV columns are `Date, Source, Description, Workflow, Credits`; credits are numeric with four decimal places and can be summed.
+Click **Export** for the selected period and filters, or **All events** for individual credit events and their filters. CSV columns are `Date, Source, Description, Workflow, Credits`; credits are numeric with four decimal places and can be summed.
 
 Exports stop at **100,000 events**. A truncated export still downloads and shows a notice; narrow the date range and export the remaining periods. Fractional CSV values can differ from whole-credit UI rounding.
 
@@ -99,7 +99,7 @@ Enable Insights through enterprise configuration or explicitly set:
 USAGE_MONITORING_ENABLED=true
 ```
 
-Explicit values take precedence over the enterprise master configuration. Billing-enabled deployments retain the Enterprise gate. Organization owner/admin access is still required. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+Explicit values take precedence over the enterprise master configuration. Billing-enabled deployments retain the Enterprise gate. Organization owner or Admin access is still required. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
 
 ## Related docs
 

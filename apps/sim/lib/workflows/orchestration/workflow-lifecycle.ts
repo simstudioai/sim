@@ -368,6 +368,7 @@ export async function performCreateWorkflowTransition(
              */
             workspaceId: null,
             subjectUserId: null,
+            subjectHoldsGrants: false,
           },
           tx
         )

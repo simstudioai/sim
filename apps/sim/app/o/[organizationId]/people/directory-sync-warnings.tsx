@@ -13,13 +13,13 @@ import {
 import { SquareArrowUpRight } from '@sim/emcn/icons'
 import { SIM_DOCS_URL } from '@sim/utils/site'
 import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   adminConsoleUrl,
   DIRECTORY_SOURCE_TEXT,
   emailProblem,
   ISSUE_CATEGORY_LABELS,
 } from '@/lib/people/sync/issue-text'
-import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
@@ -64,7 +64,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
             return (
               <li key={issue.externalId} className={ROW_CLASS}>
                 <div className='flex items-center gap-2'>
-                  <span className='min-w-0 break-words text-[var(--text-body)] text-small'>
+                  <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
                     {issue.name}
                   </span>
                   {href && (
@@ -79,9 +79,9 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
                   )}
                 </div>
                 {detail && (
-                  <span className='break-all text-[var(--text-muted)] text-caption'>{detail}</span>
+                  <span className='text-caption break-all text-[var(--text-muted)]'>{detail}</span>
                 )}
-                <span className='text-[var(--text-body)] text-caption'>
+                <span className='text-caption text-[var(--text-body)]'>
                   {emailProblem(issue, sourceName)}
                   {note?.(issue)}
                 </span>
@@ -89,7 +89,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
             )
           })}
           {more > 0 && (
-            <li className={cn(ROW_CLASS, 'text-[var(--text-muted)] text-caption')}>
+            <li className={cn(ROW_CLASS, 'text-caption text-[var(--text-muted)]')}>
               and {countLabel(more, 'more account')}
             </li>
           )}
@@ -128,7 +128,7 @@ export function DirectorySyncWarnings({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.isPending ? (
-          <ChipModalDescription>Loading sync warnings…</ChipModalDescription>
+          <ChipModalDescription>Loading sync warnings...</ChipModalDescription>
         ) : query.isError ? (
           <ChipModalError>{query.error.message}</ChipModalError>
         ) : total === 0 ? (
@@ -174,7 +174,7 @@ export function DirectorySyncWarnings({
         onCancel={onBack}
         cancelLabel='Back'
         primaryAction={{
-          label: exportIssues.isPending ? 'Exporting…' : 'Export CSV',
+          label: exportIssues.isPending ? 'Exporting...' : 'Export CSV',
           onClick: () => exportIssues.mutate(),
           disabled: exportIssues.isPending || total === 0,
         }}

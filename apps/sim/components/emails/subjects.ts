@@ -16,8 +16,13 @@ export type EmailSubjectType =
   | 'subscription-offer'
   | 'batch-invitation'
   | 'workspace-added'
+  | 'meeting-shared'
+  | 'glean-import-reminder'
+  | 'glean-registration-rejected'
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
+  | 'permission-access-request-filed-decided'
+  | 'permission-access-request-invitation-decided'
   | 'enterprise-subscription'
   | 'usage-threshold'
   | 'trial-usage-threshold'
@@ -29,6 +34,12 @@ export type EmailSubjectType =
   | 'free-tier-exhausted'
   | 'schedule-disabled'
   | 'trigger-disabled'
+  | 'organization-webhook-disabled'
+  | 'data-drain-failing'
+  | 'inactive-workspaces'
+  | 'unused-documents'
+  | 'retired-workspaces'
+  | 'connection-needs-reconnect'
   | 'deprecated-model'
   | 'subprocessor-change'
   | 'onboarding-followup'
@@ -69,10 +80,20 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `You've been invited to join a team and workspaces on Sim`
     case 'workspace-added':
       return `You've been added to a workspace on Sim`
+    case 'meeting-shared':
+      return `A meeting was shared with you on Sim`
+    case 'glean-import-reminder':
+      return `Import your Glean content into Sim`
+    case 'glean-registration-rejected':
+      return `Importing from Glean is turned off`
     case 'permission-access-request-created':
       return `An access request needs review on Sim`
     case 'permission-access-request-decided':
       return `Your access request was updated on Sim`
+    case 'permission-access-request-filed-decided':
+      return `An access request you filed was updated on Sim`
+    case 'permission-access-request-invitation-decided':
+      return `An organization admin reviewed your invitation on Sim`
     case 'enterprise-subscription':
       return `Your Enterprise Plan is now active on Sim`
     case 'usage-threshold':
@@ -95,6 +116,18 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `A schedule was turned off on Sim`
     case 'trigger-disabled':
       return `A trigger was turned off on Sim`
+    case 'organization-webhook-disabled':
+      return `A webhook endpoint was turned off on Sim`
+    case 'data-drain-failing':
+      return `A data drain is failing on Sim`
+    case 'inactive-workspaces':
+      return `Workspaces nobody has used in 90 days on Sim`
+    case 'unused-documents':
+      return `Documents nobody has used on Sim`
+    case 'retired-workspaces':
+      return `Departed members' workspaces to review on Sim`
+    case 'connection-needs-reconnect':
+      return `A connected account stopped working on Sim`
     case 'deprecated-model':
       return `A workflow uses a retired model on Sim`
     case 'subprocessor-change':
@@ -133,6 +166,10 @@ export function getTrialEndingSubject(planDisplayName: string, endsOn: string): 
 
 export function getPlanEndedSubject(planDisplayName: string): string {
   return `Your ${planDisplayName} plan has ended on Sim`
+}
+
+export function getTrialNotStartedSubject(planDisplayName: string): string {
+  return `Your ${planDisplayName} free trial didn't start`
 }
 
 /** Echoes the sender's own subject line so the reply threads correctly. */

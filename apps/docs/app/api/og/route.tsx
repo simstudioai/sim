@@ -8,7 +8,7 @@ const TITLE_FONT_SIZE = {
   small: 85,
 } as const
 /** Average glyph width as a fraction of font size, for this weight/family — used to pack words into lines. */
-const LATIN_CHAR_WIDTH_EM = 0.42
+const LATIN_CHAR_WIDTH_EM = 0.45
 /** CJK glyphs render near-square, roughly 2.4x a Latin glyph at this weight. */
 const CJK_CHAR_WIDTH_EM = 1
 const CJK_RANGE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/
@@ -24,7 +24,7 @@ const OG_CONTAINER_STYLE = {
   justifyContent: 'space-between',
   padding: '26px',
   background: '#c1c1c1',
-  fontFamily: 'Soehne',
+  fontFamily: 'Geist',
 } satisfies CSSProperties
 const OG_HEADER_STYLE = {
   display: 'flex',
@@ -131,14 +131,13 @@ function wrapTitleLines(title: string, fontSize: number): string[] {
 }
 
 /**
- * Loads Söhne Kräftig (weight 500), the typeface used on the reference cover
- * template this OG image matches. Converted to a plain TTF from the
- * last-shipped `soehne-kraftig.woff2` since Satori (`next/og`'s renderer)
- * can't parse WOFF2 or variable fonts. Fetched over HTTP for Next's revalidation
- * cache, from `/static/fonts/` so the site's proxy matcher excludes it.
+ * Loads Geist Medium (weight 500, SIL Open Font License, see
+ * `static/fonts/geist-LICENSE.txt`) as a plain TTF, since Satori (`next/og`'s
+ * renderer) can't parse WOFF2 or variable fonts. Fetched over HTTP for Next's
+ * revalidation cache, from `/static/fonts/` so the site's proxy matcher excludes it.
  */
 async function loadTitleFont(baseUrl: string): Promise<ArrayBuffer> {
-  const response = await fetch(new URL('/static/fonts/Soehne-Kraftig.ttf', baseUrl), {
+  const response = await fetch(new URL('/static/fonts/Geist-Medium.ttf', baseUrl), {
     next: { revalidate: FONT_CACHE_REVALIDATE_SECONDS },
   })
 
@@ -216,7 +215,7 @@ export async function GET(request: NextRequest) {
       height: 675,
       fonts: [
         {
-          name: 'Soehne',
+          name: 'Geist',
           data: fontData,
           style: 'normal',
           weight: 500,

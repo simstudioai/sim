@@ -337,6 +337,8 @@ export interface TrayDeps {
   lastRoute: () => string | undefined
   openMainWindow: (route?: string) => void
   openQuickChat: () => void
+  /** What there is to show and do about a meeting, where this Mac can record one. */
+  meeting?: { trayItems: () => MenuItemConstructorOptions[]; trayTitle: () => string }
   /** Injectable for platform-specific tray tests. */
   platform?: NodeJS.Platform
 }
@@ -363,7 +365,8 @@ function buildTrayMenuTemplate(
   deps: TrayDeps,
   recentChats: RecentChat[]
 ): MenuItemConstructorOptions[] {
-  const template: MenuItemConstructorOptions[] = []
+  const template: MenuItemConstructorOptions[] = deps.meeting?.trayItems() ?? []
+  if (template.length > 0) template.push({ type: 'separator' })
   if (recentChats.length > 0) {
     template.push({ label: 'Recent Chats', enabled: false })
     for (const chat of recentChats.slice(0, RECENT_CHATS_INLINE)) {
@@ -392,10 +395,19 @@ function buildTrayMenuTemplate(
 
 export interface TrayHandle {
   /**
-   * Drops the cached chat titles. Called from the sign-out teardown: the titles
-   * are the previous user's data and must not outlive their session.
+   * Drops the cached chat titles and stops the refresh until a sign-in resumes
+   * it. Called from the sign-out teardown: the titles are the previous user's
+   * data and must not outlive their session.
    */
   clearRecentChats(): void
+  /**
+   * Reads the recent chats now and restarts the periodic refresh, which stops
+   * at sign-out or once Sim answers that no one is signed in. Called on a
+   * sign-in or a session rotation.
+   */
+  resumeRecentChats(): void
+  /** Redraws what the menu and icon say about a meeting. */
+  refreshMeeting(): void
   destroy(): void
 }
 
@@ -465,19 +477,34 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
   if (isWindows) tray.on('click', () => deps.openMainWindow())
 
   let refreshPromise: Promise<boolean> | null = null
-  let cacheGeneration = 0
-  tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, [])))
+  /**
+   * Bumped on every sign-out, sign-in and destroy. A response read under an
+   * earlier session neither fills the menu nor stops the refresh, and work
+   * queued under one (a launch retry, a resume's re-read) never runs.
+   */
+  let sessionGeneration = 0
+  let cachedChats: RecentChat[] = []
+  let refreshTimer: ReturnType<typeof setInterval> | null = null
 
-  const fetchRecentChats = async (): Promise<RecentChat[]> => {
+  /** Null when Sim says no one is signed in (401). */
+  const fetchRecentChats = async (): Promise<RecentChat[] | null> => {
     const ses = session.fromPartition(deps.partition())
-    const response = await ses.fetch(`${deps.appOrigin()}${CHATS_API_PATH}`, {
-      credentials: 'include',
-      signal: AbortSignal.timeout(CHATS_FETCH_TIMEOUT_MS),
-    })
+    const response = await ses.fetch(
+      // Only workspace chats link anywhere, so Sim drops the rest before the limit.
+      `${deps.appOrigin()}${CHATS_API_PATH}?limit=${RECENT_CHATS_TOTAL}&workspaceOnly=true`,
+      {
+        credentials: 'include',
+        signal: AbortSignal.timeout(CHATS_FETCH_TIMEOUT_MS),
+      }
+    )
     // Signed out is an ANSWER, not a failure: the correct list for no user is
     // empty. Throwing here would fall into the catch below and leave the
     // previous user's chat titles in the menu until someone signed back in.
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
+      return null
+    }
+    // Refused, possibly by a proxy rather than Sim: show nothing, keep asking.
+    if (response.status === 403) {
       return []
     }
     if (!response.ok) {
@@ -486,23 +513,31 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     return parseRecentChats(await response.json())
   }
 
+  const redraw = () => {
+    if (tray.isDestroyed()) return
+    tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, cachedChats)))
+    if (deps.meeting) tray.setTitle(deps.meeting.trayTitle())
+  }
+  redraw()
+
   const replaceCachedChats = (chats: RecentChat[]) => {
-    if (!tray.isDestroyed()) {
-      tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, chats)))
-    }
+    cachedChats = chats
+    redraw()
   }
 
   /** Update the cached menu for the next open while sharing one in-flight request. */
   const refreshChats = (): Promise<boolean> => {
     if (refreshPromise) return refreshPromise
-    const generation = cacheGeneration
+    const generation = sessionGeneration
     refreshPromise = (async () => {
       try {
         const chats = await fetchRecentChats()
-        // A sign-out while this was in flight invalidates the result — it was
-        // read with the previous user's cookie.
-        if (generation === cacheGeneration) {
-          replaceCachedChats(chats)
+        // A sign-out or sign-in while this was in flight invalidates the
+        // result — it was read with the previous session's cookie.
+        if (generation === sessionGeneration) {
+          replaceCachedChats(chats ?? [])
+          // Signed out stays signed out until a sign-in resumes the refresh.
+          if (!chats) stopRefreshing()
         }
         return true
       } catch (error) {
@@ -517,31 +552,66 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     return refreshPromise
   }
 
+  // Keep the cache (and the status dots) current even when the tray hasn't
+  // been clicked in a while.
+  let warmUpRetry: ReturnType<typeof setTimeout> | null = null
+  const startRefreshing = () => {
+    if (refreshTimer) return
+    refreshTimer = setInterval(() => void refreshChats(), CHATS_REFRESH_INTERVAL_MS)
+    refreshTimer.unref?.()
+  }
+  const stopRefreshing = () => {
+    if (refreshTimer) clearInterval(refreshTimer)
+    refreshTimer = null
+    if (warmUpRetry) clearTimeout(warmUpRetry)
+    warmUpRetry = null
+  }
+  startRefreshing()
+
   // Warm the cache with retries: at launch the first fetch races the server
   // (dev recompiles, app cold start), and a single failed warm-up would leave
-  // recents stale until the periodic refresh.
+  // recents stale until the periodic refresh. The retries belong to the launch
+  // session: a sign-out, sign-in or destroy ends them.
   const WARM_UP_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000]
+  const launchGeneration = sessionGeneration
   const warmUp = async (attempt = 0) => {
     if (tray.isDestroyed()) return
     const refreshed = await refreshChats()
-    if (!refreshed && attempt < WARM_UP_BACKOFF_MS.length && !tray.isDestroyed()) {
-      setTimeout(() => void warmUp(attempt + 1), WARM_UP_BACKOFF_MS[attempt]).unref?.()
+    if (
+      !refreshed &&
+      attempt < WARM_UP_BACKOFF_MS.length &&
+      launchGeneration === sessionGeneration
+    ) {
+      warmUpRetry = setTimeout(() => {
+        warmUpRetry = null
+        void warmUp(attempt + 1)
+      }, WARM_UP_BACKOFF_MS[attempt])
+      warmUpRetry.unref?.()
     }
   }
   void warmUp()
 
-  // Keep the cache (and the status dots) current even when the tray hasn't
-  // been clicked in a while.
-  const refreshTimer = setInterval(() => void refreshChats(), CHATS_REFRESH_INTERVAL_MS)
-  refreshTimer.unref?.()
-
   return {
     clearRecentChats() {
-      cacheGeneration += 1
+      sessionGeneration += 1
+      stopRefreshing()
       replaceCachedChats([])
     },
+    resumeRecentChats() {
+      sessionGeneration += 1
+      const generation = sessionGeneration
+      startRefreshing()
+      // A read still in flight answers for the previous session; read again once
+      // it settles, unless this session has ended by then.
+      void (refreshPromise ?? Promise.resolve()).then(() => {
+        if (generation === sessionGeneration) void refreshChats()
+      })
+    },
+    refreshMeeting: redraw,
     destroy() {
-      clearInterval(refreshTimer)
+      // Nothing read from here on is wanted.
+      sessionGeneration += 1
+      stopRefreshing()
       if (!tray.isDestroyed()) {
         tray.destroy()
       }

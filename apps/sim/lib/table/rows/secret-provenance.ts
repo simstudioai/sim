@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
   type TableRowSecretProvenanceEntry,
-  userTableRowSecretProvenance,
   userTableRows,
+  userTableRowSecretProvenance,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
@@ -16,6 +16,7 @@ import {
 } from '@/lib/execution/provenance-limits'
 import type { DbExecutor, DbTransaction } from '@/lib/table/planner'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type { RowData, TableRowSecretProvenanceWrite } from '@/lib/table/types'
 import {
   isResolvedSecretTraceProvenanceV1,
@@ -73,8 +74,7 @@ type MutateTableRowsWithSecretProvenanceOptions<T> = {
 } & ({ rowState: 'new'; mode: 'replace' } | { rowState: 'existing'; mode: 'replace' | 'merge' })
 
 type DerivedTableRowTransformation =
-  | { mode: 'preserve'; dataExpression: SQL }
-  | { mode: 'remove-columns'; columnIds: string[] }
+  { mode: 'preserve'; dataExpression: SQL } | { mode: 'remove-columns'; columnIds: string[] }
 
 const STORED_ENTRY_KEYS = new Set([
   'columnId',
@@ -808,7 +808,7 @@ export async function getTableSnapshotModelMountSafety(options: {
     .where(
       and(
         eq(userTableRows.tableId, options.tableId),
-        eq(userTableRows.workspaceId, options.workspaceId)
+        tableInWorkspace(options.tableId, options.workspaceId)
       )
     )
 

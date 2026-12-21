@@ -1,6 +1,7 @@
 import {
-  PrincipalSubjectUserRequiredError,
   parsePrincipal,
+  parsePrincipalFields,
+  PrincipalSubjectUserRequiredError,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
   resolvePrincipalAuditAttribution,
@@ -8,9 +9,13 @@ import {
   resolvePrincipalSubject,
   resolvePrincipalSubjectUserId,
   serializePrincipal,
+  serializePrincipalFields,
   toPrincipalActor,
 } from '@sim/auth/principal'
 import { describe, expect, it } from 'vitest'
+import { admitsPersonalApiKey } from '@/lib/core/application/oauth-authorization'
+import { peopleOperations } from '@/lib/people/application/operations'
+import { tableOperations } from '@/lib/table/application/operations'
 
 describe('principal subject users', () => {
   it('does not assign a human, billing owner, or workflow authority to a Slack installation', () => {
@@ -56,6 +61,7 @@ describe('principal subject users', () => {
       requirePrincipalSubjectUserId({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'delegated-user',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -215,6 +221,7 @@ describe('principal persistence', () => {
     const principal = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'delegation-1',
@@ -224,7 +231,7 @@ describe('principal persistence', () => {
       resourceScope: { executionId: 'execution-1' },
     }
 
-    const restored = parsePrincipal(structuredClone(serializePrincipal(principal)))
+    const restored = parsePrincipalFields(structuredClone(serializePrincipalFields(principal)))
 
     expect(restored).toEqual(principal)
     expect(restored.kind === 'delegated' && restored.issuedAt).toBeInstanceOf(Date)
@@ -265,6 +272,27 @@ describe('principal persistence', () => {
         principal: { ...readKey, access: 'admin' },
       })
     ).toThrow('access must be read or write')
+  })
+
+  it('leaves a key’s scopes out of a run, so a deployed parser reads it and Search stays closed', () => {
+    const key = {
+      kind: 'personal_api_key' as const,
+      userId: 'user-1',
+      keyId: 'key-1',
+      access: 'write' as const,
+      scopes: ['api:write', 'search:read'] as const,
+      keyName: 'Deploy key',
+    }
+    const serialized = serializePrincipal(key)
+    expect(serialized.principal).toEqual({
+      kind: 'personal_api_key',
+      userId: 'user-1',
+      keyId: 'key-1',
+    })
+    const restored = parsePrincipal(serialized)
+    if (restored.kind !== 'personal_api_key') throw new Error('Expected a personal key')
+    expect(admitsPersonalApiKey(restored, peopleOperations.list)).toBe(false)
+    expect(admitsPersonalApiKey(restored, tableOperations.create)).toBe(true)
   })
 
   it('rejects unknown versions, fields, and invalid dates', () => {
@@ -481,6 +509,7 @@ describe('principal actors', () => {
       resolvePrincipalAuditAttribution({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-2',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -537,18 +566,22 @@ describe('principal actors', () => {
       toPrincipalActor({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-1',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
         audience: 'sim:workspace-files',
         issuedAt: new Date('2026-01-01T00:00:00Z'),
         expiresAt: new Date('2026-01-01T00:05:00Z'),
+        resourceScope: { chatId: 'chat-1', executionId: 'turn-1', fileId: 'file-1' },
       })
     ).toEqual({
       kind: 'delegated',
       serviceId: 'copilot',
       subjectUserId: 'user-1',
       delegationId: 'delegation-1',
+      chatId: 'chat-1',
+      chatExecutionId: 'turn-1',
     })
   })
 
@@ -580,6 +613,7 @@ describe('principal actors', () => {
       resolvePrincipalAttribution({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-3',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',

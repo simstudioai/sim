@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server'
 import { airtableHandler } from '@/lib/webhooks/providers/airtable'
 import { ashbyHandler } from '@/lib/webhooks/providers/ashby'
 import { attioHandler } from '@/lib/webhooks/providers/attio'
+import { autodeskHandler } from '@/lib/webhooks/providers/autodesk'
 import { azureDevOpsHandler } from '@/lib/webhooks/providers/azure-devops'
+import { bamboohrHandler } from '@/lib/webhooks/providers/bamboohr'
 import { bitbucketHandler } from '@/lib/webhooks/providers/bitbucket'
 import { calcomHandler } from '@/lib/webhooks/providers/calcom'
 import { calendlyHandler } from '@/lib/webhooks/providers/calendly'
@@ -17,6 +19,7 @@ import { emailBisonHandler } from '@/lib/webhooks/providers/emailbison'
 import { fathomHandler } from '@/lib/webhooks/providers/fathom'
 import { firefliesHandler } from '@/lib/webhooks/providers/fireflies'
 import { fivetranHandler } from '@/lib/webhooks/providers/fivetran'
+import { freshserviceHandler } from '@/lib/webhooks/providers/freshservice'
 import { genericHandler } from '@/lib/webhooks/providers/generic'
 import { githubHandler } from '@/lib/webhooks/providers/github'
 import { gitlabHandler } from '@/lib/webhooks/providers/gitlab'
@@ -31,6 +34,7 @@ import { imapHandler } from '@/lib/webhooks/providers/imap'
 import { incidentioHandler } from '@/lib/webhooks/providers/incidentio'
 import { instantlyHandler } from '@/lib/webhooks/providers/instantly'
 import { intercomHandler } from '@/lib/webhooks/providers/intercom'
+import { jamfHandler } from '@/lib/webhooks/providers/jamf'
 import { jiraHandler } from '@/lib/webhooks/providers/jira'
 import { jotformHandler } from '@/lib/webhooks/providers/jotform'
 import { jsmHandler } from '@/lib/webhooks/providers/jsm'
@@ -42,6 +46,7 @@ import { microsoftTeamsHandler } from '@/lib/webhooks/providers/microsoft-teams'
 import { monacoHandler } from '@/lib/webhooks/providers/monaco'
 import { mondayHandler } from '@/lib/webhooks/providers/monday'
 import { notionHandler } from '@/lib/webhooks/providers/notion'
+import { oktaHandler } from '@/lib/webhooks/providers/okta'
 import { otterHandler } from '@/lib/webhooks/providers/otter'
 import { outlookHandler } from '@/lib/webhooks/providers/outlook'
 import { pagerdutyHandler } from '@/lib/webhooks/providers/pagerduty'
@@ -78,7 +83,9 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   airtable: airtableHandler,
   ashby: ashbyHandler,
   attio: attioHandler,
+  autodesk: autodeskHandler,
   azure_devops: azureDevOpsHandler,
+  bamboohr: bamboohrHandler,
   bitbucket: bitbucketHandler,
   calendly: calendlyHandler,
   calcom: calcomHandler,
@@ -91,6 +98,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   emailbison: emailBisonHandler,
   fireflies: firefliesHandler,
   fivetran: fivetranHandler,
+  freshservice: freshserviceHandler,
   generic: genericHandler,
   gmail: gmailHandler,
   github: githubHandler,
@@ -106,6 +114,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   incidentio: incidentioHandler,
   intercom: intercomHandler,
   instantly: instantlyHandler,
+  jamf: jamfHandler,
   jira: jiraHandler,
   jotform: jotformHandler,
   jsm: jsmHandler,
@@ -121,6 +130,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   sentry: sentryHandler,
   'microsoft-teams': microsoftTeamsHandler,
   notion: notionHandler,
+  okta: oktaHandler,
   otter: otterHandler,
   outlook: outlookHandler,
   pagerduty: pagerdutyHandler,
@@ -164,6 +174,11 @@ const defaultHandler: WebhookProviderHandler = {
     }
     return null
   },
+}
+
+/** Every registered provider with its handler. */
+export function listProviderHandlers(): [string, WebhookProviderHandler][] {
+  return Object.entries(PROVIDER_HANDLERS)
 }
 
 /** Look up the provider handler, falling back to the default bearer token handler. */

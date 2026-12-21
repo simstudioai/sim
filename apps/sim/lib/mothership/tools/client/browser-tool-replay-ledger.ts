@@ -25,10 +25,7 @@ interface LegacyKeysRead {
 }
 
 export type BrowserToolReplayClaim =
-  | 'claimed'
-  | 'duplicate'
-  | 'capacity-exhausted'
-  | 'storage-unavailable'
+  'claimed' | 'duplicate' | 'capacity-exhausted' | 'storage-unavailable'
 
 interface BrowserToolReplayLedgerOptions {
   storageKey: string

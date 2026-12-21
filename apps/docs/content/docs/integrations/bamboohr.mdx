@@ -1,0 +1,1311 @@
+---
+title: BambooHR
+description: Read and update employees in BambooHR
+integration:
+  type: "bamboohr"
+  color: "#73C41D"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+Connect [BambooHR](https://www.bamboohr.com/) in one of two ways. Actions and triggers work with either:
+
+- **API key:** enter a BambooHR API key and your company domain. This needs no setup on the Sim deployment.
+- **OAuth:** sign in with a BambooHR account. On a self-hosted deployment, this needs a BambooHR app and the environment variables below.
+
+Either way, Sim can read and change only what the connected BambooHR user can.
+{/* MANUAL-CONTENT-END */}
+
+Connection guides: [API keys](/integrations/bamboohr-service-account).
+
+## OAuth scopes [#oauth-scopes]
+
+Sim requests these scopes when someone connects a BambooHR account. For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
+
+| Setting | Value |
+| ------- | ----- |
+| Redirect URI | `<NEXT_PUBLIC_APP_URL>/api/auth/oauth2/callback/bamboohr` |
+| Environment variables | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` |
+
+| Scope | Description |
+| ----- | ----------- |
+| `openid` | Standard authentication |
+| `offline_access` | Access account when not using the application |
+| `public.user` | Act with your own BambooHR permissions |
+| `employee` | View non-sensitive employee information |
+| `employee.write` | Create and update non-sensitive employee information |
+| `employee:job` | View employee job information |
+| `employee:job.write` | Update employee job information |
+| `employee_directory` | View the employee directory |
+| `field` | View fields, tables, and lists |
+| `report` | Run reports and query datasets |
+| `user` | View BambooHR users |
+| `webhooks` | View webhooks Sim created |
+| `webhooks.write` | Create and delete webhooks |
+| `time_off` | View time off balances, types, and who is out |
+| `time_off:requests` | View time off requests |
+| `time_off:requests.write` | Request, edit, approve, deny, cancel, and comment on time off |
+| `employee:file` | View and download employee files |
+| `employee:file.write` | Upload employee files |
+| `hiring:applications` | View job openings and applications |
+| `hiring:applications.write` | Change application statuses and comment on applications |
+
+## Use the block [#usage-instructions]
+
+Read, create, and update BambooHR employees and their job and status history, find recent changes, query reports and datasets, manage time off, employee files, and job applications. Start workflows when employees are created, updated, or deleted.
+
+## Actions
+
+### BambooHR List Employees
+
+List BambooHR employees with filters and chosen fields. Text filters match substrings, so confirm the returned value before acting on a match. Values you may not see are null and named in restrictedFields, and filtering on a field you may not see drops employees, so a missing employee does not prove they left.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filters` | json | No | Filters as a JSON object, all of which must match, such as \{"status": "active"\} or \{"ids": \[123, 124\]\}. Text fields such as workEmail, displayName, and employeeNumber match any value that contains the text, case-insensitively, so \{"workEmail": "jo@acme.com"\} also finds bojo@acme.com. Each filtered field that BambooHR can return comes back in fields; check it equals what you searched for before acting on a match |
+| `fields` | string | No | Extra fields to return, comma-separated, such as workEmail, hireDate. Filtered fields are added. Only name what you need: values appear in run logs |
+| `sort` | string | No | Fields to sort by, comma-separated, with - for descending: employeeId, firstName, lastName, preferredName, jobTitleName, status |
+| `limit` | number | No | Employees per page, up to 2500. Defaults to 250 |
+| `after` | string | No | nextCursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employees` | array | Employees on this page |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `preferredName` | string | Preferred name |
+|   ↳ `jobTitleName` | string | Job title |
+|   ↳ `status` | string | Active or Inactive |
+|   ↳ `fields` | json | The extra fields you asked for, by name |
+|   ↳ `restrictedFields` | array | Fields your BambooHR access hides for this employee |
+| `total` | number | Employees matching the filters across all pages |
+| `nextCursor` | string | Cursor for the next page; null on the last page |
+
+</ReferenceDetails>
+
+### BambooHR Get Employee
+
+Get chosen fields of one BambooHR employee. Fields that do not exist or that you may not see are listed in missingFields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee #. Use 0 for the connected user's own record |
+| `fields` | string | Yes | Fields to return, comma-separated, such as firstName, lastName, workEmail, jobTitle, status. Up to 400. Only name what you need: values appear in run logs |
+| `includeFuture` | boolean | No | Also return values that take effect in the future |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employeeId` | string | Internal employee ID |
+| `employee` | json | The fields you asked for, by name |
+| `missingFields` | array | Fields BambooHR did not return, because they do not exist or your access hides them. Fields asked for by numeric ID are not checked, since BambooHR may return them under their field names |
+
+</ReferenceDetails>
+
+### BambooHR Create Employee
+
+Create an employee in BambooHR.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `firstName` | string | Yes | First name |
+| `lastName` | string | Yes | Last name |
+| `values` | json | No | Other fields to set, as a JSON object by field name, such as \{"workEmail": "ana@acme.com", "hireDate": "2026-02-01", "employmentHistoryStatus": "Full-Time"\}. List values such as jobTitle must match an existing option |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employeeId` | string | Internal ID of the new employee |
+
+</ReferenceDetails>
+
+### BambooHR Update Employee
+
+Update fields of a BambooHR employee. To terminate someone or change their employment status, create a row in the employmentStatus table instead.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `values` | json | Yes | Fields to set, as a JSON object by field name, such as \{"workEmail": "ana@acme.com", "department": "Sales"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employeeId` | string | Internal ID of the updated employee |
+
+</ReferenceDetails>
+
+### BambooHR List Changed Employees
+
+List the IDs of BambooHR employees added, changed, or deleted since a time. Pass latest back as since on the next run.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `since` | string | Yes | Only changes after this ISO 8601 timestamp, such as 2026-01-31T00:00:00Z |
+| `changeType` | string | No | Only this kind of change: inserted, updated, or deleted. Defaults to all |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `latest` | string | Time of the newest change returned |
+| `changes` | array | Changed employees |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `action` | string | Inserted, Updated, or Deleted |
+|   ↳ `lastChanged` | string | When the employee last changed \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### BambooHR Get Table Rows
+
+Get one employee's rows in a BambooHR table, such as job history, employment status, or assets. Rows may be dated in the future, and come in no set order.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fields` | string | No | Columns to return, comma-separated, such as date, jobTitle. Defaults to the main columns of jobInfo and employmentStatus, and to date for other tables, whose columns can hold pay or identity data. Unknown columns are skipped; List Tables shows them |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `table` | string | Yes | Table name, such as jobInfo, employmentStatus, or a custom table like custom1. List Tables shows them |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rows` | array | Table rows, whose fields depend on the table. Each has an id |
+
+</ReferenceDetails>
+
+### BambooHR Create Table Row
+
+Add a row to an employee's BambooHR table. Use jobInfo to change someone's role and employmentStatus to change their status or terminate them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `table` | string | Yes | Table name, such as jobInfo, employmentStatus, or a custom table like custom1. List Tables shows them |
+| `values` | json | Yes | Column values as a JSON object, such as \{"date": "2026-02-01", "jobTitle": "Engineer"\}. List values must match an existing option |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employeeId` | string | Internal employee ID |
+| `table` | string | Table name |
+
+</ReferenceDetails>
+
+### BambooHR Update Table Row
+
+Update a row in an employee's BambooHR table. BambooHR reports success even if your access skipped some of the fields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `table` | string | Yes | Table name, such as jobInfo, employmentStatus, or a custom table like custom1. List Tables shows them |
+| `rowId` | string | Yes | Row ID from Get Table Rows |
+| `values` | json | Yes | Column values as a JSON object, such as \{"date": "2026-02-01", "jobTitle": "Engineer"\}. List values must match an existing option |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employeeId` | string | Internal employee ID |
+| `table` | string | Table name |
+
+</ReferenceDetails>
+
+### BambooHR Delete Table Row
+
+Delete a row from an employee's BambooHR table, such as a job or status history entry. BambooHR refuses rows with pending approvals or tied to an active pay schedule.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `table` | string | Yes | Table name, such as jobInfo, employmentStatus, or a custom table like custom1. List Tables shows them |
+| `rowId` | string | Yes | Row ID from Get Table Rows |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employeeId` | string | Internal employee ID |
+| `table` | string | Table name |
+| `rowId` | string | Deleted row ID |
+| `deleted` | boolean | True once BambooHR deleted the row |
+
+</ReferenceDetails>
+
+### BambooHR List Changed Table Rows
+
+List BambooHR table rows of every employee changed since a time. A change to any field of an employee returns all their rows in the table.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fields` | string | No | Columns to return, comma-separated, such as date, jobTitle. Defaults to the main columns of jobInfo and employmentStatus, and to date for other tables, whose columns can hold pay or identity data. Unknown columns are skipped; List Tables shows them |
+| `table` | string | Yes | Table name, such as jobInfo, employmentStatus, or a custom table like custom1. List Tables shows them |
+| `since` | string | Yes | Only changes after this ISO 8601 timestamp, such as 2026-01-31T00:00:00Z |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `employees` | array | Changed employees and their rows |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `lastChanged` | string | When the employee last changed \(ISO 8601\) |
+|   ↳ `rows` | array | Table rows, whose fields depend on the table |
+
+</ReferenceDetails>
+
+### BambooHR Get Directory
+
+Get chosen fields of the published BambooHR company directory, such as names, job titles, departments, work contact details, and managers. It leaves out inactive and hidden employees, so use List Employees for a full roster.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fields` | string | No | Directory fields to return, comma-separated, from the ids in the fields output. Defaults to displayName, firstName, lastName, jobTitle, department, division, location, workEmail, and supervisor |
+| `includeFuture` | boolean | No | Also return employees whose hire date is in the future |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Fields this company publishes |
+|   ↳ `id` | string | Field key on each employee |
+|   ↳ `name` | string | Field label |
+|   ↳ `type` | string | Field type |
+| `missingFields` | array | Requested fields this company does not publish in its directory |
+| `employees` | array | Employees: their id and the requested fields, keyed by field id |
+
+</ReferenceDetails>
+
+### BambooHR Query Dataset
+
+Query a BambooHR reporting dataset for chosen fields across many employees, with filters such as upcoming hire dates.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dataset` | string | Yes | Dataset name from List Datasets, such as employee |
+| `fields` | string | Yes | Fields to return, comma-separated, named as in List Dataset Fields. Only name what you need: values appear in run logs |
+| `filter` | string | No | OData filter using only and, or only or, such as status eq 'Active' and hireDate ge duration'-P30D' |
+| `orderBy` | string | No | Sort rules such as lastName asc, hireDate desc. Each field must also be in Fields |
+| `page` | number | No | Page number, starting at 1 |
+| `pageSize` | number | No | Rows per page, up to 1000. Defaults to 100 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rows` | array | Rows on this page |
+|   ↳ `fields` | json | Values by field name |
+|   ↳ `restrictedFields` | array | Fields your BambooHR access hides in this row |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
+
+</ReferenceDetails>
+
+### BambooHR List Datasets
+
+List the BambooHR reporting datasets you can query.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `datasets` | array | Datasets |
+|   ↳ `name` | string | Dataset name |
+|   ↳ `label` | string | Dataset label |
+
+</ReferenceDetails>
+
+### BambooHR List Dataset Fields
+
+List the fields of a BambooHR dataset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dataset` | string | Yes | Dataset name from List Datasets, such as employee |
+| `page` | number | No | Page number, starting at 1 |
+| `pageSize` | number | No | Items per page, up to 1000. Defaults to 500 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Fields on this page |
+|   ↳ `name` | string | Field name |
+|   ↳ `label` | string | Field label |
+|   ↳ `parentType` | string | Type of the section the field belongs to |
+|   ↳ `parentName` | string | Section the field belongs to |
+|   ↳ `entityName` | string | Entity the field belongs to |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
+
+</ReferenceDetails>
+
+### BambooHR List Dataset Field Options
+
+List the values a BambooHR dataset field can take, to use as filter values in Query Dataset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dataset` | string | Yes | Dataset name from List Datasets, such as employee |
+| `fields` | string | Yes | Comma-separated dataset field names from List Dataset Fields, such as jobInformationDepartment. Employee field aliases such as department are not dataset field names, and BambooHR can answer an unknown name with a server error |
+| `optionFilters` | json | No | Only return options that exist for matching employees, as \{"match": "all", "filters": \[\{"field": "status", "operator": "includes", "value": \["Active"\]\}\]\}. match is all or any |
+| `dependentFields` | json | No | For a requested field whose options depend on another field, that field and its chosen value, keyed by the requested field name: \{"&lt;requested field&gt;": \[\{"field": "&lt;other field&gt;", "value": "&lt;value&gt;"\}\]\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `options` | json | Allowed values by field name, each a list of \{id, value\} |
+
+</ReferenceDetails>
+
+### BambooHR List Reports
+
+List the saved custom reports in BambooHR.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1 |
+| `pageSize` | number | No | Items per page, up to 1000. Defaults to 500 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reports` | array | Reports on this page |
+|   ↳ `id` | string | Report ID |
+|   ↳ `name` | string | Report name |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
+
+</ReferenceDetails>
+
+### BambooHR Get Report
+
+Run a saved BambooHR report and get its rows, with every field saved in the report or only those you name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fields` | string | No | Report fields to return, comma-separated, named as in the fields output. Defaults to every field saved in the report. Values appear in run logs |
+| `reportId` | string | Yes | Report ID from List Reports |
+| `page` | number | No | Page number, starting at 1 |
+| `pageSize` | number | No | Items per page, up to 1000. Defaults to 500 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Report columns |
+|   ↳ `name` | string | Field name, the key on each row |
+|   ↳ `label` | string | Column label |
+| `missingFields` | array | Requested fields the report does not have |
+| `rows` | array | Report rows on this page, keyed by field name |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
+
+</ReferenceDetails>
+
+### BambooHR List Fields
+
+List every employee field in the BambooHR account, including custom fields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Employee fields |
+|   ↳ `id` | string | Field ID |
+|   ↳ `name` | string | Field name |
+|   ↳ `alias` | string | Field alias, the name other operations use |
+|   ↳ `type` | string | Field type |
+|   ↳ `deprecated` | boolean | Whether BambooHR has deprecated the field |
+
+</ReferenceDetails>
+
+### BambooHR List Tables
+
+List the employee tables in the BambooHR account and their columns, including custom tables.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tables` | array | Employee tables |
+|   ↳ `alias` | string | Table name, the one other operations use |
+|   ↳ `fields` | array | Columns: id, name, alias, and type |
+|     ↳ `id` | string | Field ID |
+|     ↳ `name` | string | Field name |
+|     ↳ `alias` | string | Field alias |
+|     ↳ `type` | string | Field type |
+
+</ReferenceDetails>
+
+### BambooHR List Field Options
+
+List the allowed values of every BambooHR list field, such as departments, job titles, and locations.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `lists` | array | List fields |
+|   ↳ `fieldId` | string | Field ID |
+|   ↳ `name` | string | Field name |
+|   ↳ `alias` | string | Field alias |
+|   ↳ `multiple` | boolean | Whether the field can hold several values |
+|   ↳ `options` | array | Allowed values |
+|     ↳ `id` | string | Option ID |
+|     ↳ `name` | string | Option name |
+|     ↳ `archived` | boolean | Whether the option is archived |
+
+</ReferenceDetails>
+
+### BambooHR List Users
+
+List the people who can sign in to BambooHR. An email may be a home email when there is no work one.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userStatus` | string | No | Only users with this status: enabled or disabled. Defaults to both |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | BambooHR users |
+|   ↳ `id` | string | User ID |
+|   ↳ `employeeId` | string | Internal ID of their employee record |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `status` | string | enabled or disabled |
+|   ↳ `lastLogin` | string | Last sign-in |
+
+</ReferenceDetails>
+
+### BambooHR List Time Off Requests
+
+List BambooHR time off requests you may see, filtered by employee, dates, or status. Notes are left out unless you include them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | OData filter using and, such as status eq 'approved' and startDate ge '2026-04-01'. Filterable: id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt |
+| `orderBy` | string | No | Sort, such as startDate asc. Defaults to requestedAt desc |
+| `includeNotes` | boolean | No | Also return the requester's and approver's notes, which can describe health or family matters |
+| `page` | number | No | Page number, starting at 1 |
+| `pageSize` | number | No | Requests per page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requests` | array | Time off requests |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
+
+</ReferenceDetails>
+
+### BambooHR Get Time Off Request
+
+Read one BambooHR time off request, including its current status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+| `includeNotes` | boolean | No | Also return the requester's and approver's notes, which can describe health or family matters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+
+</ReferenceDetails>
+
+### BambooHR Create Time Off Request
+
+Request time off for an employee in BambooHR. It starts as REQUESTED and goes through the company's approval steps.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `categoryId` | string | Yes | Time off category ID. List Time Off Types shows the company types; BambooHR does not document that their IDs are category IDs |
+| `startDate` | string | Yes | First day off \(YYYY-MM-DD\) |
+| `endDate` | string | Yes | Last day off, inclusive \(YYYY-MM-DD\) |
+| `amount` | number | No | Total amount for the range, in the category unit, spread over working days. Give this or Daily Amounts |
+| `dailyAmounts` | json | No | Amount per day, as \[\{"date": "2026-04-01", "amount": 8\}\]. Give this or Amount |
+| `employeeNote` | string | No | Requester's note, up to 1024 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+
+</ReferenceDetails>
+
+### BambooHR Update Time Off Request
+
+Change a BambooHR time off request. Editing a REQUESTED request replaces it and restarts its approvals, so use the returned ID from then on.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+| `categoryId` | string | No | New time off category ID |
+| `startDate` | string | No | New first day off \(YYYY-MM-DD\). Needs Daily Amounts |
+| `endDate` | string | No | New last day off, inclusive \(YYYY-MM-DD\). Needs Daily Amounts |
+| `dailyAmounts` | json | No | Amount per day, as \[\{"date": "2026-04-01", "amount": 8\}\]. Replaces the whole breakdown and its total |
+| `employeeNote` | string | No | New requester's note, up to 1024 characters |
+| `clearEmployeeNote` | boolean | No | Set true to remove the requester's note. Leave the new note blank |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+
+</ReferenceDetails>
+
+### BambooHR Approve Time Off Request
+
+Approve a BambooHR time off request. It completes your approval step, and stays REQUESTED while other approvers remain unless you bypass them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+| `managerNote` | string | No | Note recorded on the request, up to 1024 characters |
+| `bypass` | boolean | No | Complete every remaining approval step too, if you are allowed to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+
+</ReferenceDetails>
+
+### BambooHR Deny Time Off Request
+
+Deny a BambooHR time off request. A denial is final.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+| `managerNote` | string | No | Note recorded on the request, up to 1024 characters |
+| `bypass` | boolean | No | Deny with your permission to bypass approvers, when you are not on the current approval step |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+
+</ReferenceDetails>
+
+### BambooHR Cancel Time Off Request
+
+Cancel a BambooHR time off request that is still requested, or approved but not yet started.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+
+</ReferenceDetails>
+
+### BambooHR List Time Off Request Comments
+
+List the comments on a BambooHR time off request, oldest first. Comments can describe health or family matters.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comments` | array | Comments, oldest first |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `employeeId` | string | Internal ID of the employee who wrote it; null for a system account |
+|   ↳ `comment` | string | Comment text |
+|   ↳ `createdAt` | string | When it was written |
+
+</ReferenceDetails>
+
+### BambooHR Add Time Off Request Comment
+
+Add a comment to a BambooHR time off request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `timeOffRequestId` | string | Yes | Time off request ID |
+| `comment` | string | Yes | Comment text |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | Comment on a time off request |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `employeeId` | string | Internal ID of the employee who wrote it; null for a system account |
+|   ↳ `comment` | string | Comment text |
+|   ↳ `createdAt` | string | When it was written |
+
+</ReferenceDetails>
+
+### BambooHR List Who's Out
+
+List approved time off overlapping a date range, for the employees you may see.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `startDate` | string | Yes | First day of the range \(YYYY-MM-DD\) |
+| `endDate` | string | Yes | Last day of the range \(YYYY-MM-DD\), at most 366 days after the first |
+| `filter` | string | No | OData filter using eq, in, and and, on employeeId, department, division, or location IDs, such as department in \(10, 20\) |
+| `directReportsOnly` | boolean | No | Only your direct reports |
+| `page` | number | No | Page number, starting at 1 |
+| `pageSize` | number | No | Entries per page, from 10 to 100 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `entries` | array | Time off in the range |
+|   ↳ `id` | string | Entry ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `displayName` | string | Employee's display name |
+|   ↳ `timeOffTypeId` | string | Time off type ID |
+|   ↳ `start` | string | First day |
+|   ↳ `end` | string | Last day |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
+
+</ReferenceDetails>
+
+### BambooHR Get Time Off Balances
+
+Get an employee's time off balances as of a date. A zero balance on a discretionary policy does not mean the time cannot be requested.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `asOfDate` | string | No | Balance as of this date \(YYYY-MM-DD\); a future date projects it. Defaults to today |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `balances` | array | Balances by time off type you may see |
+|   ↳ `timeOffTypeId` | string | Time off type ID |
+|   ↳ `name` | string | Time off type |
+|   ↳ `units` | string | hours or days |
+|   ↳ `balance` | number | Balance |
+|   ↳ `usedYearToDate` | number | Used this year |
+|   ↳ `policyType` | string | accruing, discretionary, or manual |
+|   ↳ `asOf` | string | Date of the balance |
+
+</ReferenceDetails>
+
+### BambooHR List Time Off Types
+
+List the time off types you may see, such as vacation or sick leave.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requestableOnly` | boolean | No | Only types the connected user can request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `types` | array | Time off types |
+|   ↳ `id` | string | Type ID |
+|   ↳ `name` | string | Type name |
+|   ↳ `units` | string | hours or days |
+|   ↳ `source` | string | internal, remote, or external |
+
+</ReferenceDetails>
+
+### BambooHR List Employee Files
+
+List the file sections and files you may see for an employee.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `categories` | array | File sections |
+|   ↳ `id` | string | Section ID |
+|   ↳ `name` | string | Section name |
+|   ↳ `canUploadFiles` | boolean | Whether you may upload here |
+|   ↳ `files` | array | Files: id, name, originalFileName, size, dateCreated, sharedWithEmployee |
+|     ↳ `id` | string | File ID |
+|     ↳ `name` | string | File name |
+|     ↳ `originalFileName` | string | Name it was uploaded with |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `dateCreated` | string | When it was uploaded |
+|     ↳ `sharedWithEmployee` | boolean | Whether the employee can see it |
+
+</ReferenceDetails>
+
+### BambooHR Get Employee File
+
+Download an employee's file from BambooHR.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `fileId` | string | Yes | File ID from List Employee Files |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The downloaded file |
+
+</ReferenceDetails>
+
+### BambooHR Upload Employee File
+
+Upload a file, under 20 MB, to a section of an employee's files in BambooHR.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `employeeId` | string | Yes | Internal employee ID \(a number\), not the editable Employee # |
+| `fileCategoryId` | string | Yes | ID of the file section to upload into, from List Employee Files |
+| `file` | file | Yes | The file to upload |
+| `fileName` | string | No | Name to show in BambooHR. Defaults to the file name |
+| `share` | boolean | No | Let the employee see the file. Defaults to false |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fileId` | string | ID of the new file; null if BambooHR did not say |
+
+</ReferenceDetails>
+
+### BambooHR List Jobs
+
+List BambooHR job openings and their applicant counts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `statusGroups` | string | No | Comma-separated: ALL, DRAFT_AND_OPEN, Open, Filled, Draft, Deleted, On Hold, Canceled. Defaults to all but deleted |
+| `sortBy` | string | No | count, title, lead, created, or status |
+| `sortOrder` | string | No | ASC or DESC |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobs` | array | Job openings |
+|   ↳ `id` | string | Job ID |
+|   ↳ `title` | string | Job title |
+|   ↳ `status` | string | Status |
+|   ↳ `postedDate` | string | When it was posted |
+|   ↳ `newApplicants` | number | New applicants |
+|   ↳ `activeApplicants` | number | Active applicants |
+|   ↳ `totalApplicants` | number | All applicants |
+|   ↳ `postingUrl` | string | Public posting URL |
+
+</ReferenceDetails>
+
+### BambooHR List Applications
+
+List BambooHR job applications, newest filters first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | No | Only applications for this job |
+| `applicationStatus` | string | No | Comma-separated groups: ALL, ALL_ACTIVE, NEW, ACTIVE, INACTIVE, HIRED |
+| `searchString` | string | No | Search text |
+| `newSince` | string | No | Only applications after this UTC time, as YYYY-MM-DD HH:MM:SS |
+| `sortBy` | string | No | first_name, job_title, rating, phone, status, last_updated, or created_date |
+| `sortOrder` | string | No | ASC or DESC |
+| `page` | number | No | Page number, starting at 1 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applications` | array | Applications on this page |
+|   ↳ `id` | string | Application ID |
+|   ↳ `appliedDate` | string | When they applied |
+|   ↳ `statusId` | string | Status ID |
+|   ↳ `status` | string | Status |
+|   ↳ `rating` | number | Rating |
+|   ↳ `jobId` | string | Job ID |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `applicantId` | string | Applicant ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email |
+|   ↳ `source` | string | Where they applied from |
+| `nextPage` | number | Page to ask for next; null on the last page |
+
+</ReferenceDetails>
+
+### BambooHR Get Application
+
+Get a BambooHR job application. Phone, address, desired salary, references, and answers are left out unless you include details.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | Application ID |
+| `includeDetails` | boolean | No | Also return phone, address, links, education, available start date, desired salary, referrer, references, and question answers |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `application` | object | The application |
+|   ↳ `id` | string | Application ID |
+|   ↳ `appliedDate` | string | When they applied |
+|   ↳ `statusId` | string | Status ID |
+|   ↳ `status` | string | Status |
+|   ↳ `rating` | number | Rating |
+|   ↳ `jobId` | string | Job ID |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `applicantId` | string | Applicant ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email |
+|   ↳ `source` | string | Where they applied from |
+|   ↳ `resumeFileId` | string | Resume file ID |
+|   ↳ `details` | json | Only with details: phoneNumber, address, linkedinUrl, websiteUrl, education, availableStartDate, desiredSalary, referredBy, references, questionsAndAnswers |
+
+</ReferenceDetails>
+
+### BambooHR Update Application Status
+
+Move a BambooHR job application to another status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | Application ID |
+| `statusId` | string | Yes | Status ID from List Applicant Statuses |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | Application ID |
+| `statusId` | string | Its new status ID |
+
+</ReferenceDetails>
+
+### BambooHR Add Application Comment
+
+Add a comment to a BambooHR job application. You need access to the hiring settings.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | Application ID |
+| `comment` | string | Yes | Comment text |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | Application ID |
+| `commentId` | string | New comment ID |
+
+</ReferenceDetails>
+
+### BambooHR List Applicant Statuses
+
+List the application statuses configured in BambooHR.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `statuses` | array | Application statuses |
+|   ↳ `id` | string | Status ID |
+|   ↳ `code` | string | Status code |
+|   ↳ `name` | string | Status name |
+|   ↳ `enabled` | boolean | Whether it is in use |
+
+</ReferenceDetails>
+
+
+
+## Triggers
+
+A trigger starts a workflow when a supported event occurs in this service.
+
+### BambooHR Employee Created
+
+Trigger workflow when an employee record is created in BambooHR
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| BambooHR Account | Credential | Yes | Sim creates the BambooHR webhook with this account and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventType` | string | BambooHR event, such as employee.updated |
+| `timestamp` | string | When the event happened \(ISO 8601\) |
+| `companyId` | string | BambooHR company ID |
+| `employeeId` | string | Internal employee ID; pass it to Get Employee for their details |
+| `changedFields` | json | Aliases of the watched fields that changed; empty unless an employee was updated |
+| `payload` | json | Complete BambooHR webhook payload |
+
+</ReferenceDetails>
+
+### BambooHR Employee Deleted
+
+Trigger workflow when an employee record is deleted in BambooHR
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| BambooHR Account | Credential | Yes | Sim creates the BambooHR webhook with this account and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventType` | string | BambooHR event, such as employee.updated |
+| `timestamp` | string | When the event happened \(ISO 8601\) |
+| `companyId` | string | BambooHR company ID |
+| `employeeId` | string | Internal employee ID; pass it to Get Employee for their details |
+| `changedFields` | json | Aliases of the watched fields that changed; empty unless an employee was updated |
+| `payload` | json | Complete BambooHR webhook payload |
+
+</ReferenceDetails>
+
+### BambooHR Employee Updated
+
+Trigger workflow when watched fields of an employee change in BambooHR
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| BambooHR Account | Credential | Yes | Sim creates the BambooHR webhook with this account and deletes it when the workflow is undeployed. |
+| Fields to Watch | Text | Yes | Comma-separated field names, aliases, or IDs. Runs when any of them changes. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventType` | string | BambooHR event, such as employee.updated |
+| `timestamp` | string | When the event happened \(ISO 8601\) |
+| `companyId` | string | BambooHR company ID |
+| `employeeId` | string | Internal employee ID; pass it to Get Employee for their details |
+| `changedFields` | json | Aliases of the watched fields that changed; empty unless an employee was updated |
+| `payload` | json | Complete BambooHR webhook payload |
+
+</ReferenceDetails>
+

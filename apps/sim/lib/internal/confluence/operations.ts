@@ -76,6 +76,7 @@ export interface ConfluenceOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 type Connection = { domain: string; accessToken: string; cloudId?: string }
@@ -361,7 +362,7 @@ export async function executeConfluenceUploadAttachment(
   input: ConfluenceUploadAttachmentBody,
   context: ConfluenceOperationContext
 ) {
-  const { signal, userId } = context
+  const { signal, userId, workspaceId } = context
   if (!userId) throw new ConfluenceOperationError('Unauthorized', 401)
   assertId(input.pageId, 'pageId')
   let file = input.file as RawFileInput | RawFileInput[]
@@ -375,7 +376,12 @@ export async function executeConfluenceUploadAttachment(
   } catch (error) {
     throw new ConfluenceOperationError(getErrorMessage(error, 'Failed to process file'), 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, userId, 'confluence-upload', logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    'confluence-upload',
+    logger
+  )
   if (denied) {
     throw new ConfluenceOperationError('File not found', 404, {
       success: false,

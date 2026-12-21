@@ -27,7 +27,7 @@ export const RunStatusControl = memo(function RunStatusControl({
 }: RunStatusControlProps) {
   return (
     <div className='flex items-center gap-1.5'>
-      <div className='flex items-center gap-1.5 px-1 text-[var(--text-tertiary)] text-caption'>
+      <div className='flex items-center gap-1.5 px-1 text-caption text-[var(--text-tertiary)]'>
         <Loader animate className='size-[14px] shrink-0' />
         {queueing ? (
           <span>Queueing</span>
@@ -39,7 +39,7 @@ export const RunStatusControl = memo(function RunStatusControl({
         )}
       </div>
       <Chip leftIcon={Square} mobileIconOnly onClick={onStopAll} disabled={isStopping}>
-        {isStopping ? 'Stopping…' : 'Stop all'}
+        {isStopping ? 'Stopping...' : 'Stop all'}
       </Chip>
     </div>
   )

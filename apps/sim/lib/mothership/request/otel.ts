@@ -7,10 +7,11 @@ import {
   type SpanContext,
   SpanKind,
   SpanStatusCode,
-  TraceFlags,
   trace,
+  TraceFlags,
 } from '@opentelemetry/api'
 import { setRequestTraceId } from '@sim/logger'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { describeError, toError } from '@sim/utils/errors'
 import {
   CopilotBranchKind,
@@ -35,8 +36,7 @@ const GENAI_CAPTURE_ENV = 'OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT'
 const GENAI_MESSAGE_ATTR_MAX_BYTES = 60 * 1024
 
 function isGenAIMessageCaptureEnabled(): boolean {
-  const raw = (process.env[GENAI_CAPTURE_ENV] || '').toLowerCase().trim()
-  return raw === 'true' || raw === '1' || raw === 'yes'
+  return isTruthyEnv(process.env[GENAI_CAPTURE_ENV])
 }
 
 // True iff `err` represents the user explicitly clicking Stop — the

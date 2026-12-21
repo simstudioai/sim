@@ -1,10 +1,16 @@
 import { spawn, spawnSync } from 'node:child_process'
+import {
+  type DeploymentSetting,
+  deploymentSettingKeys,
+  isGeneratedSetting,
+} from '@sim/deployment-config/deployment-settings'
+import { isHexEncryptionKey } from '@sim/security/encryption'
 import { getErrorMessage } from '@sim/utils/errors'
 import { KNOWLEDGE_EMBEDDINGS_SETUP } from '../capability-config'
 import { getCapabilitySetupFields, stageCapabilitySetupTransition } from '../capability-setup'
 import type { Detection } from '../detect'
 import { ensureDocker } from '../docker'
-import { generateSecret, ROOT } from '../env-files'
+import { generateSecret, HEX_SECRET_KEYS, ROOT } from '../env-files'
 import { SetupError } from '../errors'
 import { waitFor } from '../probes'
 import * as p from '../prompter'
@@ -17,8 +23,8 @@ import {
 import { glyph, theme } from '../theme'
 import { APP_URL, signupUrl } from '../urls'
 
-const RELEASE = 'sim-dev'
-const NAMESPACE = 'sim-dev'
+export const RELEASE = 'sim-dev'
+export const NAMESPACE = 'sim-dev'
 const LOCAL_CONTEXT_PREFIXES = ['kind-', 'docker-desktop', 'minikube', 'orbstack']
 
 /**
@@ -96,7 +102,7 @@ function contextServerHost(context: string): string | null {
  * would break the `--context` argument (or run embedded syntax) when copied.
  * Ordinary context names stay bare; only unsafe ones get single-quoted.
  */
-function shq(value: string): string {
+export function shq(value: string): string {
   if (/^[A-Za-z0-9._/-]+$/.test(value)) return value
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
@@ -141,7 +147,7 @@ async function ensureLocalContext(detection: Detection): Promise<string> {
     }
   } else if (context) {
     p.log.warn(
-      `Current context "${context}" does not look like a local cluster. Deploying to remote clusters is not supported by the wizard yet — switch to a kind/docker-desktop context, or drive helm directly (see helm/sim/examples/values-production.yaml).`
+      `Current context "${context}" does not look like a local cluster. Deploying to remote clusters is not supported by the wizard yet — switch to a kind/docker-desktop context, or drive helm directly (see https://docs.sim.ai/platform/self-hosting/kubernetes).`
     )
   }
   if (!detection.binaries.kind) {
@@ -196,9 +202,8 @@ interface PodProgress {
 
 /**
  * One-line summary of what the cluster is doing, for the install spinner. Only
- * long-running workloads count — the chart's CronJobs spawn short-lived pods
- * that finish as Completed, and counting those makes "ready" jitter downward
- * for reasons that have nothing to do with the install.
+ * long-running workloads count: one-shot pods that finish as Completed would make
+ * "ready" jitter downward for reasons that have nothing to do with the install.
  */
 function podProgress(context: string): PodProgress | null {
   const result = spawnSync(
@@ -292,21 +297,21 @@ interface ReleaseValues {
   app?: ImageValues & { env?: Record<string, string> }
   realtime?: ImageValues
   migrations?: ImageValues
+  cron?: ImageValues
   postgresql?: { auth?: { password?: string } }
 }
 
 /**
- * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
- * deliberately stale appVersion, so without them the release would run old images. A digest or
- * tag the existing release already pins is kept (a digest overrides any tag in the chart).
- * An unpinned realtime or migrations image follows the app's pinned tag, so the three stay on one
- * release. `latest` is pulled on every start, or nodes would keep the image they cached and never
+ * `--set` flags pinning the app, realtime, migrations, and cron images, so they run one release
+ * rather than whatever a checkout's chart defaults to. A digest or tag the existing release already
+ * pins is kept (a digest overrides any tag in the chart). An unpinned realtime, migrations, or cron
+ * image follows the app's pinned tag, so all four stay on one release. `latest` is pulled on every start, or nodes would keep the image they cached and never
  * see a newer build. Tags go through `--set-string` so a numeric-looking tag stays a string.
  */
 export function imageTagArgs(values: ReleaseValues | null): string[] {
   const appTag = values?.app?.image?.tag
-  const releaseTag = appTag && appTag !== 'latest' ? appTag : 'latest'
-  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
+  const releaseTag = appTag || 'latest'
+  return (['app', 'realtime', 'migrations', 'cron'] as const).flatMap((component) => {
     const image = values?.[component]?.image
     if (image?.digest) {
       const args = ['--set-string', `${component}.image.digest=${image.digest}`]
@@ -328,30 +333,56 @@ function existingReleaseValues(context: string): ReleaseValues | null {
   ) as ReleaseValues
 }
 
+const generatedAppSetting = (setting: DeploymentSetting) =>
+  isGeneratedSetting(setting) && setting.services.includes('app')
+
 /**
- * The previous release's secrets, or `null` when any are missing — a partial set
- * cannot be reused, since regenerating only some of them invalidates sessions
- * and stored credentials encrypted under the originals.
+ * Generated secrets the app shares with realtime. They are reused as a set, together with the
+ * database password: regenerating only some of them invalidates sessions and stored credentials
+ * encrypted under the originals.
  */
-function reusableSecrets(values: ReleaseValues | null): Record<string, string> | null {
+const REQUIRED_SECRET_KEYS = deploymentSettingKeys(
+  (setting) => generatedAppSetting(setting) && setting.services.includes('realtime')
+)
+
+/**
+ * The app's other generated secrets: each is kept when the release has it and generated when not,
+ * so a release that predates one keeps the set above.
+ */
+const OPTIONAL_SECRET_KEYS = deploymentSettingKeys(
+  (setting) => generatedAppSetting(setting) && !setting.services.includes('realtime')
+)
+
+/**
+ * The secrets the release is installed with: the existing release's where it has them, generated
+ * otherwise. Throws when a kept encryption key is not the 64 hex characters the chart accepts,
+ * since replacing it would leave the data encrypted under it unreadable.
+ */
+export function releaseSecrets(values: ReleaseValues | null): {
+  secrets: Record<string, string>
+  reused: boolean
+} {
   const env = values?.app?.env ?? {}
   const password = values?.postgresql?.auth?.password
-  if (
-    !env.BETTER_AUTH_SECRET ||
-    !env.ENCRYPTION_KEY ||
-    !env.INTERNAL_API_SECRET ||
-    !env.CRON_SECRET ||
-    !password
-  ) {
-    return null
+  const reused = Boolean(password) && REQUIRED_SECRET_KEYS.every((key) => env[key])
+  const secrets: Record<string, string> = {}
+  for (const key of REQUIRED_SECRET_KEYS) {
+    secrets[key] = reused ? env[key] : generateSecret()
   }
-  return {
-    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
-    ENCRYPTION_KEY: env.ENCRYPTION_KEY,
-    INTERNAL_API_SECRET: env.INTERNAL_API_SECRET,
-    CRON_SECRET: env.CRON_SECRET,
-    POSTGRES_PASSWORD: password,
+  for (const key of OPTIONAL_SECRET_KEYS) secrets[key] = env[key] || generateSecret()
+  secrets.POSTGRES_PASSWORD = reused && password ? password : generateSecret().slice(0, 24)
+
+  for (const [key, value] of Object.entries(secrets)) {
+    if (!HEX_SECRET_KEYS.has(key) || value !== env[key] || isHexEncryptionKey(value)) continue
+    throw new SetupError(
+      `The existing ${RELEASE} release's ${key} is not 64 hex characters, so the chart would reject it.`,
+      [
+        `set app.env.${key} to its 64-hex-character form (openssl rand -hex 32 makes a new one, but data encrypted under the old key becomes unreadable)`,
+        `or start over with ${theme.command('npx sim-setup reset')}, which uninstalls the release`,
+      ]
+    )
   }
+  return { secrets, reused }
 }
 
 /**
@@ -375,19 +406,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
   const context = await ensureLocalContext(detection)
 
   const releaseValues = existingReleaseValues(context)
-  const reused = reusableSecrets(releaseValues)
-  const secrets = {
-    ...(reused ?? {
-      BETTER_AUTH_SECRET: generateSecret(),
-      ENCRYPTION_KEY: generateSecret(),
-      INTERNAL_API_SECRET: generateSecret(),
-      CRON_SECRET: generateSecret(),
-      POSTGRES_PASSWORD: generateSecret().slice(0, 24),
-    }),
-    // Outside the reuse set, so a release that predates it gains one without the others being
-    // regenerated. Plain-text API keys stored before it existed still validate.
-    API_ENCRYPTION_KEY: releaseValues?.app?.env?.API_ENCRYPTION_KEY || generateSecret(),
-  }
+  const { secrets, reused } = releaseSecrets(releaseValues)
   if (reused) p.log.step('Reusing secrets from the existing release')
 
   // Before the key is minted: a half-set override mints against one environment
@@ -402,7 +421,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     ...secrets,
     ...overrides,
     ...(copilotKey ? { COPILOT_API_KEY: copilotKey } : {}),
-    ...chatFlagValues(copilotKey),
+    ...chatFlagValues(copilotKey, releaseValues?.app?.env?.COPILOT_API_KEY),
   }
   const stagedVars = new Map(Object.entries(releaseValues?.app?.env ?? {}))
   for (const [key, value] of Object.entries(appEnv)) stagedVars.set(key, value)
@@ -410,10 +429,9 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     const existing = stagedVars.get(key)
     if (existing) appEnv[key] = existing
   }
-  const remove = new Set<string>()
   const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'kubernetes' })
   if (embeddings) {
-    stageCapabilitySetupTransition(stagedVars, appEnv, remove, embeddings)
+    stageCapabilitySetupTransition(stagedVars, appEnv, new Set(), embeddings)
   }
 
   const spin = p.spinner()

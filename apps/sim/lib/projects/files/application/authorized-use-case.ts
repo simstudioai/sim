@@ -51,8 +51,7 @@ export function defineAuthorizedProjectFileUseCase<
   ): WorkspaceUseCaseAuditEntry | WorkspaceUseCaseAuditEntry[]
   afterSuccess?(args: ProjectFileUseCaseContext<I> & { result: NoInfer<R> }): void | Promise<void>
   invalidatesFileList?:
-    | boolean
-    | ((args: ProjectFileUseCaseContext<I> & { result: NoInfer<R> }) => boolean)
+    boolean | ((args: ProjectFileUseCaseContext<I> & { result: NoInfer<R> }) => boolean)
 }): AuthorizingUseCase<O, I, R> {
   if (definition.prepareFromSnapshot && (definition.prepare || definition.onCommitFailure))
     throw new Error('A snapshot-prepared use case cannot also define prepare or onCommitFailure')

@@ -139,7 +139,7 @@ describe('workspace permissions route', () => {
       user: { id: ADMIN_ID, name: 'Admin', email: 'a@b.co' },
     })
     permissionsMockFns.mockHasWorkspaceAdminAccess.mockResolvedValue(true)
-    permissionsMockFns.mockGetUsersWithPermissions.mockResolvedValue([])
+    permissionsMockFns.mockFindWorkspaceMembers.mockResolvedValue([])
     mockSyncWorkspaceEnvCredentials.mockResolvedValue(undefined)
     mockGetEffectiveWorkspacePermission.mockResolvedValue('admin')
   })
@@ -274,7 +274,7 @@ describe('workspace permissions route', () => {
       /** Detected before any write, so the whole batch rolls back. */
       expect(dbChainMockFns.set).not.toHaveBeenCalled()
       expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-      expect(permissionsMockFns.mockGetUsersWithPermissions).not.toHaveBeenCalled()
+      expect(permissionsMockFns.mockFindWorkspaceMembers).not.toHaveBeenCalled()
       expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
     })
 

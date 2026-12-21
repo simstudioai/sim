@@ -1,6 +1,6 @@
 import { LumaIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
 
 export const LumaBlock: BlockConfig = {
   type: 'luma',
@@ -261,11 +261,15 @@ Return ONLY the ISO 8601 duration - no explanations, no quotes, no extra text.`,
       id: 'visibility',
       title: 'Visibility',
       type: 'dropdown',
-      options: [
-        { label: 'Public', id: 'public' },
-        { label: 'Members Only', id: 'members-only' },
-        { label: 'Private', id: 'private' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_event'],
+        [
+          { label: 'Public', id: 'public' },
+          { label: 'Members Only', id: 'members-only' },
+          { label: 'Private', id: 'private' },
+        ]
+      ),
       condition: { field: 'operation', value: ['create_event', 'update_event'] },
     },
 

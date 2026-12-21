@@ -99,8 +99,7 @@ interface ChatCompletionExecutionConfig {
    * receives whether the call streams, for hosts whose fields differ between the two.
    */
   requestFields?:
-    | ChatCompletionRequestFields
-    | ((call: { stream: boolean }) => ChatCompletionRequestFields)
+    ChatCompletionRequestFields | ((call: { stream: boolean }) => ChatCompletionRequestFields)
 }
 
 function resolveRequestFields(
@@ -717,10 +716,14 @@ export async function executeChatCompletionRequest(
       throw error
     }
 
-    throw new ProviderError(toError(error).message, {
-      startTime: providerStartTimeISO,
-      endTime: providerEndTimeISO,
-      duration: totalDuration,
-    })
+    throw new ProviderError(
+      toError(error).message,
+      {
+        startTime: providerStartTimeISO,
+        endTime: providerEndTimeISO,
+        duration: totalDuration,
+      },
+      { cause: error }
+    )
   }
 }

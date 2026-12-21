@@ -11,9 +11,9 @@ import {
 } from '@/lib/billing/core/plan'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import {
+  isEnterprise as isPlanEnterprise,
   isMaxTier,
   isOrgPlan,
-  isEnterprise as isPlanEnterprise,
   isPro as isPlanPro,
   isTeam as isPlanTeam,
   sqlIsPaid,
@@ -28,11 +28,13 @@ import {
   hasUsableSubscriptionAccess,
   USABLE_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { env } from '@/lib/core/config/env'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import {
   isAccessControlEnabled,
   isBillingEnabled,
   isHosted,
+  isInboxConfigured,
+  isInboxDeploymentEntitled,
   isInboxEnabled,
   isSandboxDeploymentEntitled,
   isSandboxesEnabled,
@@ -223,9 +225,7 @@ export async function hasPaidSubscription(
 }
 
 export type OrganizationCoverageResult =
-  | { status: 'covered'; organizationId: string }
-  | { status: 'not-covered' }
-  | { status: 'unknown' }
+  { status: 'covered'; organizationId: string } | { status: 'not-covered' } | { status: 'unknown' }
 
 /**
  * Check whether an organization already covers this user with an entitled
@@ -660,8 +660,8 @@ async function hasWorkspaceTierAccess(
  * per-feature deployment and env short-circuits live in the wrappers and still run
  * per call.
  */
-const hasMaxTierWorkspaceAccess = cache(
-  (workspaceId: string): Promise<boolean> => hasWorkspaceTierAccess(workspaceId, isMaxTier)
+const hasMaxTierWorkspaceAccess = cache((workspaceId: string): Promise<boolean> =>
+  hasWorkspaceTierAccess(workspaceId, isMaxTier)
 )
 
 /**
@@ -671,21 +671,21 @@ const hasMaxTierWorkspaceAccess = cache(
  * the workspace's organization, or its billed account for personal workspaces,
  * is on a Max or enterprise plan.
  *
- * Always false without `COPILOT_API_KEY` — inbox tasks are executed by the
- * mothership and answered with a link to the resulting chat, so neither half
- * works without it. That check comes first because inbox defaults on for
- * self-hosted deployments without billing, which would otherwise hand every one
- * of them a broken Inbox.
+ * Always false unless {@link isInboxConfigured} (`COPILOT_API_KEY` and
+ * `AGENTMAIL_API_KEY`): inbox tasks are executed by the mothership and mail goes
+ * through AgentMail, so nothing works without both. That check comes first because
+ * inbox defaults on for self-hosted deployments without billing, which would
+ * otherwise hand every one of them a broken Inbox.
  *
  * Otherwise returns true if:
- * - on self-hosted deployments, inbox resolves on (`INBOX_ENABLED`, the
- *   enterprise switch, or the billing-off default), OR
+ * - on self-hosted deployments, inbox is available (`INBOX_ENABLED`, the
+ *   enterprise switch, or the billing-off default, with `AGENTMAIL_API_KEY` set), OR
  * - the workspace belongs to an organization on a Max/enterprise plan (org-mode), OR
  * - the billed user has an individual Max/enterprise subscription (personal workspace).
  */
 export async function hasWorkspaceInboxAccess(workspaceId: string): Promise<boolean> {
   try {
-    if (!env.COPILOT_API_KEY) return false
+    if (!isInboxConfigured) return false
     if (!isHosted && isInboxEnabled) return true
     return await hasMaxTierWorkspaceAccess(workspaceId)
   } catch (error) {
@@ -711,9 +711,10 @@ export async function hasWorkspaceInboxGraceAccess(workspaceId: string): Promise
     /*
      * Billing-free deployments always retain: turning `INBOX_ENABLED` off stops
      * use through {@link hasWorkspaceInboxAccess}, but must not let the
-     * reconcile sweep destroy provisioned AgentMail resources.
+     * reconcile sweep destroy provisioned AgentMail resources. Entitlement, not
+     * availability, so a missing key never reads as a reason to tear down.
      */
-    if (!isHosted && (isInboxEnabled || !isBillingEnabled)) return true
+    if (!isHosted && (isInboxDeploymentEntitled || !isBillingEnabled)) return true
 
     return await hasWorkspaceTierAccess(workspaceId, isMaxTier, {
       intent: 'retention',
@@ -811,7 +812,7 @@ export async function hasWorkspaceSandboxRetentionAccess(
  */
 export async function sendPlanWelcomeEmail(
   subscription: any,
-  options: { trialEnd?: Date | null } = {}
+  options: { trialEnd?: Date | null; trialRefusal?: TrialRefusal } = {}
 ): Promise<void> {
   try {
     const subPlan = subscription.plan
@@ -824,9 +825,8 @@ export async function sendPlanWelcomeEmail(
         .limit(1)
 
       if (users.length > 0 && users[0].email) {
-        const { getPlanWelcomeSubject, renderPlanWelcomeEmail } = await import(
-          '@/components/emails'
-        )
+        const { getPlanWelcomeSubject, renderPlanWelcomeEmail } =
+          await import('@/components/emails')
         const { sendEmail } = await import('@/lib/messaging/email/mailer')
 
         const baseUrl = getBaseUrl()
@@ -845,6 +845,7 @@ export async function sendPlanWelcomeEmail(
           userName: users[0].name || undefined,
           loginLink: `${baseUrl}/login`,
           trial,
+          trialRefusal: options.trialRefusal,
         })
 
         await sendEmail({

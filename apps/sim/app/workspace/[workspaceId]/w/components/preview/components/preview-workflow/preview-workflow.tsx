@@ -506,8 +506,7 @@ function PreviewWorkflowContent({
       }
 
       const sourceOutput = blockExecutionMap.get(edge.source)?.output as
-        | Record<string, any>
-        | undefined
+        Record<string, any> | undefined
 
       if (handle.startsWith('condition-')) {
         const conditionValue = handle.substring('condition-'.length)
@@ -605,10 +604,7 @@ function PreviewWorkflowContent({
         className='flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900'
       >
         <div className='text-center text-gray-500 dark:text-gray-400'>
-          <div className='mb-2 text-lg'>⚠️ Logged State Not Found</div>
-          <div className='text-sm'>
-            This log was migrated from the old system and doesn't contain workflow state data.
-          </div>
+          <div className='text-lg'>Preview not available</div>
         </div>
       </div>
     )

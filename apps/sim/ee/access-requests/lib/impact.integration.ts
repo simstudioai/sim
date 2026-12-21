@@ -14,18 +14,16 @@ async function createFixture() {
   await client.unsafe(`CREATE SCHEMA "${schema}"`)
   await client.unsafe(`SET search_path TO "${schema}"`)
   await client.unsafe(`
-    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp);
-    CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text, is_default boolean, updated_at timestamp, membership_mode text, created_at timestamp DEFAULT now());
+    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
+    CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text, is_default boolean, updated_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_id text, entity_type text, permission_type text, updated_at timestamp);
     CREATE TABLE member (id text PRIMARY KEY, user_id text, organization_id text, role text);
-    CREATE TABLE permission_group_member (id text PRIMARY KEY, organization_id text, permission_group_id text, user_id text);
     CREATE TABLE permission_group_workspace (id text PRIMARY KEY, organization_id text, permission_group_id text, workspace_id text);
-    INSERT INTO permission_group VALUES ('group', 'org', false, now(), 'explicit');
-    INSERT INTO workspace VALUES ('one', 'One', 'org', null), ('two', 'Two', 'org', null), ('foreign', 'Foreign', 'another-org', null);
+    INSERT INTO permission_group VALUES ('group', 'org', false, now());
+    INSERT INTO workspace (id, name, organization_id, archived_at) VALUES ('one', 'One', 'org', null), ('two', 'Two', 'org', null), ('foreign', 'Foreign', 'another-org', null);
     INSERT INTO permission_group_workspace VALUES ('scope', 'org', 'group', 'one');
     INSERT INTO member VALUES ('m1', 'admin', 'org', 'admin'), ('m2', 'member', 'org', 'member'), ('m3', 'outside', 'another-org', 'admin');
     INSERT INTO permissions VALUES ('p1', 'admin', 'one', 'workspace', 'read', now()), ('p2', 'guest', 'one', 'workspace', 'read', now()), ('p3', 'guest', 'two', 'workspace', 'read', now()), ('p4', 'outside', 'foreign', 'workspace', 'read', now());
-    INSERT INTO permission_group_member VALUES ('assignment', 'org', 'group', 'member');
   `)
   return {
     client,
@@ -64,51 +62,20 @@ describe('access request impact on PostgreSQL', () => {
     }
   })
 
-  it('ignores disjoint group, assignment, scope, and ordinary member changes', async () => {
+  it('ignores disjoint group, scope, and ordinary member changes', async () => {
     const fixture = await createFixture()
     try {
       const load = () => loadAccessRequestGroupImpact(fixture.executor, 'org', 'group')
       const before = await load()
-      await fixture.client`INSERT INTO permission_group VALUES ('unrelated', 'org', false, now(), 'explicit')`
+      await fixture.client`INSERT INTO permission_group VALUES ('unrelated', 'org', false, now())`
       await fixture.client`INSERT INTO permission_group_workspace VALUES ('unrelated-scope', 'org', 'unrelated', 'two')`
-      await fixture.client`INSERT INTO permission_group_member VALUES ('unrelated-assignment', 'org', 'unrelated', 'unrelated-user')`
       expect(await load()).toEqual(before)
       await fixture.client`UPDATE permission_group SET updated_at = updated_at + interval '1 second' WHERE id = 'unrelated'`
-      expect(await load()).toEqual(before)
-      await fixture.client`UPDATE permission_group_member SET user_id = 'different-user' WHERE id = 'unrelated-assignment'`
       expect(await load()).toEqual(before)
       await fixture.client`DELETE FROM permission_group_workspace WHERE id = 'unrelated-scope'`
       expect(await load()).toEqual(before)
       await fixture.client`INSERT INTO member VALUES ('unrelated-membership', 'unrelated-member', 'org', 'member')`
       expect(await load()).toEqual(before)
-    } finally {
-      await fixture.cleanup()
-    }
-  })
-
-  it('tracks competing group precedence but ignores their unrelated policy updates and scopes', async () => {
-    const fixture = await createFixture()
-    try {
-      const load = () => loadAccessRequestGroupImpact(fixture.executor, 'org', 'group')
-      const before = await load()
-      await fixture.client`INSERT INTO permission_group VALUES ('competitor', 'org', false, now(), 'inherit')`
-      await fixture.client`INSERT INTO permission_group_workspace VALUES ('competing-scope', 'org', 'competitor', 'one')`
-      const competing = await load()
-      expect(competing.revision).not.toBe(before.revision)
-      await fixture.client`UPDATE permission_group SET updated_at = updated_at + interval '1 second' WHERE id = 'competitor'`
-      await fixture.client`INSERT INTO permission_group_workspace VALUES ('other-scope', 'org', 'competitor', 'two')`
-      expect(await load()).toEqual(competing)
-      await fixture.client`INSERT INTO permission_group_member VALUES ('competing-member', 'org', 'competitor', 'unrelated-user')`
-      const assigned = await load()
-      expect(assigned.revision).not.toBe(competing.revision)
-      await fixture.client`UPDATE permission_group SET membership_mode = 'explicit' WHERE id = 'competitor'`
-      const explicit = await load()
-      expect(explicit.revision).not.toBe(assigned.revision)
-      await fixture.client`UPDATE permission_group SET created_at = created_at - interval '1 day' WHERE id = 'competitor'`
-      const reordered = await load()
-      expect(reordered.revision).not.toBe(explicit.revision)
-      await fixture.client`DELETE FROM permission_group_workspace WHERE id = 'competing-scope'`
-      expect((await load()).revision).not.toBe(reordered.revision)
     } finally {
       await fixture.cleanup()
     }
@@ -142,22 +109,19 @@ describe('access request impact on PostgreSQL', () => {
     }
   })
 
-  it('detects in-place assignment, grant, and workspace changes with a bounded revision', async () => {
+  it('detects in-place grant and workspace changes with a bounded revision', async () => {
     const fixture = await createFixture()
     try {
       const load = () => loadAccessRequestGroupImpact(fixture.executor, 'org', 'group')
       const initial = await load()
       expect((await load()).revision).toBe(initial.revision)
-      await fixture.client`UPDATE permission_group_member SET user_id = 'guest' WHERE id = 'assignment'`
-      const reassigned = await load()
-      expect(reassigned.revision).not.toBe(initial.revision)
       await fixture.client`UPDATE permissions SET permission_type = 'write' WHERE id = 'p2'`
       const promoted = await load()
-      expect(promoted.revision).not.toBe(reassigned.revision)
+      expect(promoted.revision).not.toBe(initial.revision)
       await fixture.client`UPDATE workspace SET name = 'Renamed' WHERE id = 'one'`
       const renamed = await load()
       expect(renamed.revision).not.toBe(promoted.revision)
-      await fixture.client`INSERT INTO workspace SELECT 'ws-' || n, 'Workspace ' || n, 'org', null FROM generate_series(1, 150) n`
+      await fixture.client`INSERT INTO workspace (id, name, organization_id, archived_at) SELECT 'ws-' || n, 'Workspace ' || n, 'org', null FROM generate_series(1, 150) n`
       await fixture.client`UPDATE permission_group SET is_default = true WHERE id = 'group'`
       const large = await load()
       expect(large.impact.workspaceCount).toBe(152)

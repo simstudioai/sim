@@ -1,6 +1,7 @@
 import { copyFileSync, readFileSync } from 'node:fs'
 import type {
   DesktopZoomPercent,
+  MeetingShortcut,
   QuickChatShortcut,
   TerminalAppearanceTheme,
 } from '@sim/desktop-bridge'
@@ -8,6 +9,7 @@ import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/ssrf'
 import { writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
 import type { DesktopChannel } from '@/shared/channel-identity'
+import type { Microphone } from '@/shared/meeting-capture'
 
 /** settings.json is meant to be readable when a user opens it. */
 const SETTINGS_INDENT = 2
@@ -99,6 +101,23 @@ export interface DesktopSettings {
   preventSleepWhileRunning?: boolean
   /** Global shortcut for the quick chat window; null is off, absent is the platform default. */
   quickChatShortcut?: QuickChatShortcut | null
+  /** Global shortcuts for meetings; null or absent is off. */
+  meetingRecordShortcut?: MeetingShortcut | null
+  meetingHideShortcut?: MeetingShortcut | null
+  /** Where the recording pill was left, and whether the meeting window fills the screen's edge. */
+  meetingPillPosition?: { x: number; y: number }
+  meetingWindowDocked?: boolean
+  /** The microphone meetings hear the person through; absent is this Mac's default. */
+  meetingMicrophone?: Microphone
+  /** Whether a call in another app brings the offer to record it; absent is on. */
+  meetingCallPrompt?: boolean
+  /** The apps, by name, whose calls never bring that offer. */
+  meetingCallPromptMuted?: string[]
+  /**
+   * Whether meeting voices are named after who Zoom, Meet or Teams shows speaking; absent until
+   * the person is asked, at their first recording of a call.
+   */
+  meetingSpeakerNames?: boolean
   /** Native app access is opt-in and cleared when the signed-in account changes. */
   computerUseEnabled?: boolean
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */

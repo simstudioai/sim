@@ -34,9 +34,11 @@ import {
 } from '@/lib/api/contracts/workspaces'
 import { organizationKeys } from '@/hooks/queries/organization'
 import { refreshSessionQuery } from '@/hooks/queries/session'
+import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { LEAVE_WORKSPACE_MUTATION_KEY, workspaceKeys } from '@/hooks/queries/workspace'
+import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
 export const invitationKeys = {
   all: ['invitations'] as const,
@@ -234,13 +236,17 @@ type SendInvitationsParams = Omit<BatchWorkspaceInvitationBody, 'organizationId'
   organizationId?: string | null
 }
 
-type SendInvitationsResult = Pick<BatchInvitationResultContract, 'successful' | 'added' | 'failed'>
+type SendInvitationsResult = Pick<
+  BatchInvitationResultContract,
+  'successful' | 'added' | 'failed' | 'requested'
+>
 
 /**
  * Sends invitations for one or more workspaces. Existing organization members
  * are added directly (no acceptance) and reported in `added`; everyone else
  * receives a single pending invitation covering every selected workspace and
- * is reported in `successful`.
+ * is reported in `successful`. Where the inviter's group requires approval,
+ * each invitation becomes a request reported in `requested`.
  */
 export function useSendWorkspaceInvitations() {
   const queryClient = useQueryClient()
@@ -267,9 +273,13 @@ export function useSendWorkspaceInvitations() {
         successful: result.successful,
         added: result.added,
         failed: result.failed,
+        requested: result.requested,
       }
     },
     onSettled: (_data, _error, variables) => {
+      /** An invitation needing approval files a request the queue and discovery show. */
+      queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       for (const workspaceId of variables.workspaceIds) {
         queryClient.invalidateQueries({ queryKey: invitationKeys.list(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.permissions(workspaceId) })
@@ -521,13 +531,16 @@ export function useUpdateWorkspacePermissions() {
        * authored message lives on both that path and the server's `details`.
        */
       const issue = extractValidationIssues(error)[0]?.message
-      toast.error("Couldn't update role", {
-        description: issue ?? getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to update role', {
+        description: issue ?? getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: workspaceKeys.permissions(variables.workspaceId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: workspaceHostKeys.detail(variables.workspaceId),
       })
       if (variables.organizationId) {
         queryClient.invalidateQueries({

@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import net from 'node:net'
 import os from 'node:os'
-import { ROOT, readEnvFile } from './env-files'
+import { LLM_KEY_POOLS } from '@sim/deployment-config/env-capabilities'
+import { readEnvFile, ROOT } from './env-files'
 import { executableExists } from './executables'
 
 const MANAGED_LABEL = 'managed-by=sim-setup'
@@ -53,13 +54,13 @@ export function exposedManagedContainers(detection: Detection): string[] {
   return exposed
 }
 
+/** Provider keys the app reads under their unnumbered names: each pool's fallback, plus Mistral's. */
 const SHELL_LLM_KEYS = [
-  'OPENAI_API_KEY',
-  'ANTHROPIC_API_KEY',
-  'GEMINI_API_KEY',
-  'XAI_API_KEY',
+  ...Object.values(LLM_KEY_POOLS).flatMap((pool) =>
+    'fallbackKey' in pool ? [pool.fallbackKey] : []
+  ),
   'MISTRAL_API_KEY',
-] as const
+]
 
 export interface Detection {
   dockerRunning: boolean

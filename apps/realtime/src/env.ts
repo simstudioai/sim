@@ -1,5 +1,7 @@
 import type { DeploymentSettingKeyFor } from '@sim/deployment-config/deployment-settings'
+import { getRedisConfigurationError } from '@sim/deployment-config/env-capabilities'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 
@@ -13,21 +15,36 @@ const deploymentSettings = {
   BETTER_AUTH_SECRET: z.string().min(32),
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
+  /**
+   * The app's key, which opens secrets sealed at rest (`@sim/db` reads it). As
+   * on the app, a missing or malformed key is unusable rather than fatal: startup reports it once
+   * (`reportSecretSealing`), writes are stored as given, and a read of a sealed value fails.
+   */
+  ENCRYPTION_KEY: z.string().optional(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
   TRUSTED_ORIGINS: z.string().optional(),
 } satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>
 
-const EnvSchema = z.object({
-  ...deploymentSettings,
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL_REALTIME: z.string().url().optional(),
-  DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
-  /** Deprecated name for TRUSTED_ORIGINS; both are read. */
-  ALLOWED_ORIGINS: z.string().optional(),
-  PORT: z.coerce.number().int().positive().default(3002),
-  SIM_DB_ROLE: z.enum(['web', 'trigger', 'realtime']).optional(),
-  DISABLE_AUTH: z.string().optional().transform(isTruthyEnv),
-})
+const EnvSchema = z
+  .object({
+    ...deploymentSettings,
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    DATABASE_URL_REALTIME: z.string().url().optional(),
+    DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
+    /** Deprecated name for TRUSTED_ORIGINS; both are read. */
+    ALLOWED_ORIGINS: z.string().optional(),
+    PORT: z.coerce.number().int().positive().default(3002),
+    SIM_DB_ROLE: z.enum(['web', 'trigger', 'realtime']).optional(),
+    DISABLE_AUTH: z.string().optional().transform(isTruthyEnv),
+    /** TLS server name for a `rediss://` REDIS_URL that targets an IP address, as the app uses. */
+    REDIS_TLS_SERVERNAME: z.string().optional(),
+    /** Local-development stand-in for a sim.ai hostname, as the app reads it; ignored in production. */
+    NEXT_PUBLIC_FORCE_HOSTED: z.string().optional().transform(isTruthyEnv),
+  })
+  .superRefine((values, ctx) => {
+    const redisError = getRedisConfigurationError(values)
+    if (redisError) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: redisError })
+  })
 
 function parseEnv() {
   const parsed = EnvSchema.safeParse(process.env)
@@ -42,11 +59,9 @@ export const env = parseEnv()
 
 export const isProd = env.NODE_ENV === 'production'
 
-let appHostname = ''
-try {
-  appHostname = new URL(env.NEXT_PUBLIC_APP_URL).hostname
-} catch {}
-const isHosted = appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
+const isHosted =
+  (!isProd && env.NEXT_PUBLIC_FORCE_HOSTED) ||
+  isSimHostedHostname(new URL(env.NEXT_PUBLIC_APP_URL).hostname)
 
 export const isAuthDisabled = env.DISABLE_AUTH === true && !isHosted
 

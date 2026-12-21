@@ -36,8 +36,8 @@ export function ProjectIssueRestrictions({
       label='Project Issues'
       headerAccessory={
         <Info side='top'>
-          For selected Projects, teammates governed by this group need access to every active
-          environment to use Issues.
+          People in this group need access to every active environment of a selected project to use
+          its Issues.
         </Info>
       }
       action={
@@ -52,7 +52,7 @@ export function ProjectIssueRestrictions({
       }
     >
       {projects.error && (
-        <p className='pl-2 text-[var(--text-muted)] text-caption'>{projects.error.message}</p>
+        <p className='pl-2 text-caption text-[var(--text-muted)]'>{projects.error.message}</p>
       )}
       <div className='flex flex-col gap-0.5'>
         {choices.map((project) => (

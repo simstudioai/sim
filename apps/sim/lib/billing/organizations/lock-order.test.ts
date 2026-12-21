@@ -261,7 +261,7 @@ describe('workspace payer-change transaction lock ordering', () => {
     }
     mockChangeProjectAndWorkspaceStoragePayersInTx.mockImplementationOnce(async () => {
       ops.push({ op: 'payer-transfer', table: workspace })
-      return []
+      return { projects: [], workspaces: [], removedProjects: [] }
     })
 
     await attachOwnedWorkspacesToOrganizationTx(tx as unknown as DbOrTx, {

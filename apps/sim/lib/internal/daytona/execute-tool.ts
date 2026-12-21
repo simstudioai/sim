@@ -43,6 +43,7 @@ export const executeDaytonaTool: InternalToolOperationHandler = async (request) 
         },
         {
           userId,
+          workspaceId: request.context.workspaceId,
           requestId: request.requestId,
           signal: request.signal,
         }

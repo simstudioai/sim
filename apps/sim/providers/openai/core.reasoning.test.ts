@@ -6,8 +6,8 @@
  */
 
 import { jsonResponse } from '@sim/testing/helpers/http'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'

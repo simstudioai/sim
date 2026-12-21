@@ -7,6 +7,8 @@ import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
 import { getDesktopBridge } from '@/lib/desktop'
 import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail'
+import { SiteChoices } from '@/app/workspace/[workspaceId]/settings/components/browser/components/site-choices/site-choices'
+import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
@@ -14,10 +16,6 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-
-function siteLabel(origin: string): string {
-  return origin.replace(/^https?:\/\//, '')
-}
 
 function pluralize(count: number, noun: string): string {
   return `${count} ${count === 1 ? noun : `${noun}s`}`
@@ -121,7 +119,7 @@ export function PasswordsView({
           <SettingsEmptyState>
             {canImport
               ? 'No saved passwords yet. Import them from another browser to bring them over.'
-              : 'No saved passwords yet.'}
+              : 'No saved passwords yet'}
           </SettingsEmptyState>
         ) : (
           <>
@@ -147,6 +145,8 @@ export function PasswordsView({
             )}
           </>
         )}
+        {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
+        <SiteChoices key={credentials.length} />
       </SettingsPanel>
 
       <BrowserImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={onImported} />
@@ -158,7 +158,7 @@ export function PasswordsView({
         text={[
           'This permanently deletes ',
           { text: `all ${pluralize(credentials.length, 'saved password')}`, bold: true },
-          ' from this device. Your accounts on those sites are not affected, and you can import again from another browser.',
+          ' from this device, along with the sites the agent can sign in to and the sites never saved. Your accounts on those sites are not affected, and you can import again from another browser.',
         ]}
         confirm={{
           label: 'Delete all',

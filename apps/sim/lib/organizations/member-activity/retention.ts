@@ -3,9 +3,11 @@ import {
   organizationMemberActivityDaily,
   organizationSearchIntegrationDaily,
   organizationSearchMcpInvocation,
+  peopleDirectoryChange,
 } from '@sim/db/schema'
 import { getPostgresCancellationReason } from '@sim/utils/errors'
 import { type SQL, sql } from 'drizzle-orm'
+import { DIRECTORY_CHANGE_RETENTION_DAYS } from '@/lib/people/changes'
 
 const cleanupDb = dbFor('cleanup')
 
@@ -23,12 +25,21 @@ const DELETE_BATCH = 5_000
  * the others. A batch cannot outlast its table's remaining share.
  */
 const TABLE_BUDGET_MS = 15_000
+/**
+ * Directory changes are usually a few rows a day per organization. A directory emptied and
+ * restored, or reorganized, writes about twice its size in a day, which this share drains over a
+ * few runs.
+ */
+const DIRECTORY_CHANGE_BUDGET_MS = 5_000
 
 /** Runs a `LIMIT DELETE_BATCH` delete until it comes up short or the table's budget is spent. */
-async function drain(statement: SQL): Promise<{ deleted: number; finished: boolean }> {
-  const deadline = Date.now() + TABLE_BUDGET_MS
+async function drain(
+  statement: SQL,
+  budgetMs = TABLE_BUDGET_MS
+): Promise<{ deleted: number; finished: boolean }> {
+  const deadline = Date.now() + budgetMs
   let deleted = 0
-  for (let remaining = TABLE_BUDGET_MS; remaining > 0; remaining = deadline - Date.now()) {
+  for (let remaining = budgetMs; remaining > 0; remaining = deadline - Date.now()) {
     let count: number
     try {
       ;({ count } = await cleanupDb.transaction(async (tx) => {
@@ -49,8 +60,10 @@ async function drain(statement: SQL): Promise<{ deleted: number; finished: boole
 
 /**
  * Removes adoption history older than {@link ADOPTION_HISTORY_RETENTION_DAYS}: daily member
- * activity, daily Search integration counts and Search MCP invocations. Batched by age index and
- * time-boxed per table, so a backlog drains over several runs without one long transaction.
+ * activity, daily Search integration counts and Search MCP invocations; and People directory
+ * changes older than {@link DIRECTORY_CHANGE_RETENTION_DAYS}, details of people who left included.
+ * Batched by age index and time-boxed per table, so a backlog drains over several runs without one
+ * long transaction.
  */
 export async function sweepActivityHistory(now = new Date()) {
   const cutoff = new Date(now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS)
@@ -91,13 +104,26 @@ export async function sweepActivityHistory(now = new Date()) {
         LIMIT ${DELETE_BATCH}
       )`
   )
+  const changeCutoff = new Date(now.getTime() - DIRECTORY_CHANGE_RETENTION_DAYS * DAY_MS)
+  const directoryChanges = await drain(
+    sql`
+      DELETE FROM ${peopleDirectoryChange}
+      WHERE id IN (
+        SELECT id FROM ${peopleDirectoryChange}
+        WHERE published_at < ${changeCutoff.toISOString()}::timestamp
+        LIMIT ${DELETE_BATCH}
+      )`,
+    DIRECTORY_CHANGE_BUDGET_MS
+  )
   return {
     memberActivityDays: memberActivityDays.deleted,
     searchIntegrationDays: searchIntegrationDays.deleted,
     searchMcpInvocations: searchMcpInvocations.deleted,
+    directoryChanges: directoryChanges.deleted,
     finished:
       memberActivityDays.finished &&
       searchIntegrationDays.finished &&
-      searchMcpInvocations.finished,
+      searchMcpInvocations.finished &&
+      directoryChanges.finished,
   }
 }

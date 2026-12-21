@@ -3,8 +3,8 @@ import { project, workspace } from '@sim/db/schema'
 import { asc, eq, inArray, or } from 'drizzle-orm'
 import type { ProjectStorageOwnerSnapshot } from '@/lib/billing/storage/context'
 import {
-  type ChangeProjectStoragePayerParams,
   changeProjectAndWorkspaceStoragePayersInTx,
+  type ChangeProjectStoragePayerParams,
 } from '@/lib/billing/storage/payer-transfer'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { ProjectConflictError } from '@/lib/projects/errors'
@@ -42,9 +42,7 @@ async function loadRelatedProjects(executor: DbOrTx, userId: string, doomedWorks
 }
 
 type ProjectDeletionDecision =
-  | { blocker: string }
-  | { remove: true }
-  | { archive: boolean; ownerId?: string }
+  { blocker: string } | { remove: true } | { archive: boolean; ownerId?: string }
 
 interface ProjectEnvironment {
   id: string

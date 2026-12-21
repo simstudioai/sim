@@ -20,9 +20,9 @@ import {
   recordProjectFileWriteEffects,
 } from '@/lib/projects/files/application/write-effects'
 import {
-  ContentVersionConflictError,
   commitFileContentInTx,
   commitFileCreateInTx,
+  ContentVersionConflictError,
   discardStagedFileContent,
   type StagedFileContent,
   stageFileContent,

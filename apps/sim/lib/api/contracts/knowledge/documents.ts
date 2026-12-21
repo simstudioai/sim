@@ -230,7 +230,6 @@ const updateDocumentBodySchema = z.object({
   characterCount: z.number().min(0).optional(),
   processingStatus: z.enum(['pending', 'processing', 'completed', 'failed']).optional(),
   processingError: z.string().optional(),
-  markFailedDueToTimeout: z.boolean().optional(),
   retryProcessing: z.boolean().optional(),
   tag1: documentTagValueSchema.optional(),
   tag2: documentTagValueSchema.optional(),
@@ -253,15 +252,27 @@ const updateDocumentBodySchema = z.object({
 
 const updateDocumentTagsBodySchema = z.record(z.string(), z.string())
 
+/**
+ * The filters of the list a bulk selection was made from. `search` and
+ * `tagFilters` are required so a client that omits one is refused rather than
+ * acting on documents its list was not showing.
+ */
+const bulkDocumentFilterSchema = z.object({
+  enabledFilter: z.enum(['all', 'enabled', 'disabled']),
+  search: z.string(),
+  tagFilters: z.array(documentTagFilterSchema),
+})
+export type BulkDocumentFilter = z.input<typeof bulkDocumentFilterSchema>
+
 const bulkDocumentOperationBodySchema = z
   .object({
     operation: z.enum(['enable', 'disable', 'delete']),
     documentIds: z.array(z.string()).min(1).max(100).optional(),
-    selectAll: z.boolean().optional(),
-    enabledFilter: z.enum(['all', 'enabled', 'disabled']).optional(),
+    /** Every document matching these filters, across all pages. */
+    filter: bulkDocumentFilterSchema.optional(),
   })
-  .refine((data) => data.selectAll || (data.documentIds && data.documentIds.length > 0), {
-    message: 'Either selectAll must be true or documentIds must be provided',
+  .refine((data) => Boolean(data.filter) !== Boolean(data.documentIds), {
+    message: 'Provide either documentIds or filter. Refresh the page and try again.',
   })
 
 const bulkDocumentOperationDataSchema = z.object({
@@ -287,6 +298,11 @@ export const documentDataSchema = z
     characterCount: z.number(),
     processingStatus: z.enum(DOCUMENT_PROCESSING_STATUSES),
     processingOutcome: z.literal('skipped').nullable().default(null),
+    /**
+     * Still `pending` or `processing`, but past the windows in which its indexing could run, so
+     * nothing will move it. Absent from older servers.
+     */
+    processingStalled: z.boolean().optional(),
     /** When indexing was last dispatched to a worker, which precedes a worker starting it. */
     processingQueuedAt: nullableWireDateSchema.optional(),
     processingStartedAt: nullableWireDateSchema.optional(),
@@ -294,6 +310,8 @@ export const documentDataSchema = z
     processingError: z.string().nullable().optional(),
     enabled: z.boolean(),
     uploadedAt: wireDateSchema,
+    /** When the content was last returned to a person or an agent, at most once a day; null if not since tracking began. */
+    lastUsedAt: nullableWireDateSchema.optional(),
     tag1: documentTagFieldSchema,
     tag2: documentTagFieldSchema,
     tag3: documentTagFieldSchema,

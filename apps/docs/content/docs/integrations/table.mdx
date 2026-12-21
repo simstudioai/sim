@@ -52,9 +52,9 @@ Insert a new row into a table. IMPORTANT: You must use the "data" parameter (not
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `success` | boolean | Whether row was inserted |
 | `row` | json | Inserted row data |
+| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `message` | string | Status message |
 
 </ReferenceDetails>
@@ -76,10 +76,10 @@ Insert multiple rows into a table at once (up to 1000 rows)
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `success` | boolean | Whether rows were inserted |
 | `rows` | array | Inserted rows data |
 | `insertedCount` | number | Number of rows inserted |
+| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `message` | string | Status message |
 
 </ReferenceDetails>
@@ -102,10 +102,10 @@ Insert or update a row based on unique column constraints. If a row with matchin
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `success` | boolean | Whether row was upserted |
 | `row` | json | Upserted row data |
 | `operation` | string | Operation performed: insert or update |
+| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `message` | string | Status message |
 
 </ReferenceDetails>
@@ -128,9 +128,9 @@ Update an existing row in a table. Supports partial updates - only include the f
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `success` | boolean | Whether row was updated |
 | `row` | json | Updated row data |
+| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `message` | string | Status message |
 
 </ReferenceDetails>
@@ -154,10 +154,10 @@ Update multiple rows that match filter criteria. Data is merged with existing ro
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `success` | boolean | Whether rows were updated |
 | `updatedCount` | number | Number of rows updated |
 | `updatedRowIds` | array | IDs of updated rows |
+| `ignoredColumns` | array | Keys of the written data that name no column of the table, which the write dropped. Empty when every key matched a column. |
 | `message` | string | Status message |
 
 </ReferenceDetails>
@@ -386,9 +386,9 @@ Multi-column sorting:
 
 ## Pagination
 
-Omit **Limit** to return every matching row in one response; queries exceeding the fixed 5 MiB row-data budget fail. Narrow with a filter, select fewer columns, or set a limit.
+Omit **Limit** to return every matching row in one response; a query that returns more than 5 MiB of row data fails. Narrow with a filter, select fewer columns, or set a limit.
 
-With a **Limit**, results page. A page can end at the limit or early at the row-data budget (5 MiB by default; self-hosted operators can configure `TABLE_MAX_PAGE_BYTES`), so a short page does not mean the end. Pass the returned `nextCursor` back as **Cursor** to fetch the next page and stop only when `nextCursor` is null — never infer completion from the row count.
+With a **Limit**, results page. A page can end at the limit or early once it holds 5 MiB of row data (self-hosted operators can change this with `TABLE_MAX_PAGE_BYTES`), so a short page does not mean the end. Pass the returned `nextCursor` back as **Cursor** to fetch the next page and stop only when `nextCursor` is null — never infer completion from the row count.
 
 ## Built-in columns [#built-in-columns]
 
@@ -411,7 +411,7 @@ These can be used in filters and sorting.
 | Columns per table | 1,000 |
 | Max row size | 400 KiB by default; configurable on self-hosted deployments |
 | Text value size | Constrained by the row byte limit |
-| Query limit | 1,000 rows |
+| Maximum **Limit** value | 1,000 rows |
 | Batch insert size | 1,000 rows |
 | Bulk update/delete | 1,000 rows |
 

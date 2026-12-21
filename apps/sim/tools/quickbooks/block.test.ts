@@ -167,7 +167,8 @@ describe('QuickBooks block wiring for documented tool parameters', () => {
       (subBlock) => subBlock.id === 'transactionId'
     )
     expect(readField).toBeDefined()
-    const mutationOperations = (mutationField?.condition as { value: string[] }).value
+    if (!mutationField) throw new Error('the QuickBooks block has no transactionId field')
+    const mutationOperations = (mutationField.condition as { value: string[] }).value
     for (const readOperation of [
       'quickbooks_read_sales_transactions',
       'quickbooks_read_purchasing_transactions',
@@ -211,7 +212,6 @@ describe('QuickBooks block agent tool calls', () => {
       transactionType: 'invoice',
       transactionId: '130',
       recipient: 'ap@example.com',
-      confirmSend: true,
     })
     expect(email).toMatchObject({
       transactionType: 'invoice',
@@ -269,25 +269,12 @@ describe('QuickBooks block agent tool calls', () => {
         operation: 'quickbooks_email_transaction',
         documentTransactionType: 'invoice',
         transactionId: 'stale-update-id',
-        confirmSend: true,
       }).transactionId
     ).toBeUndefined()
   })
 })
 
 describe('QuickBooks block agent operation resolution', () => {
-  it('coerces a yes confirmation from the tool row on a void', () => {
-    const mapped = toolCallParams(
-      {
-        transactionId: '130',
-        syncToken: '2',
-        confirmVoid: 'yes',
-      },
-      'quickbooks_void_invoice'
-    )
-    expect(mapped.confirmVoid).toBe(true)
-  })
-
   it('keeps the attachment file set in the tool row', () => {
     const file = { id: 'file-1', name: 'receipt.pdf', url: 'https://example.com/receipt.pdf' }
     const mapped = toolCallParams(

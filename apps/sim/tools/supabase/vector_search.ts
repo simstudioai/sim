@@ -4,7 +4,7 @@ import type {
   SupabaseVectorSearchParams,
   SupabaseVectorSearchResponse,
 } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const vectorSearchTool: ToolConfig<
@@ -54,7 +54,7 @@ export const vectorSearchTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -66,8 +66,7 @@ export const vectorSearchTool: ToolConfig<
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: (params) => {

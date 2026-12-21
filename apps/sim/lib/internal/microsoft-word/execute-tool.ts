@@ -9,6 +9,7 @@ import {
   executeMicrosoftWordAppend,
   executeMicrosoftWordCreate,
   executeMicrosoftWordCreateFromTemplate,
+  executeMicrosoftWordDownload,
   executeMicrosoftWordExportPdf,
   executeMicrosoftWordRead,
   executeMicrosoftWordReplaceText,
@@ -112,6 +113,14 @@ export const executeMicrosoftWordTool: InternalToolOperationHandler<
         microsoftWordCreateFromTemplateInputSchema,
         input,
         executeMicrosoftWordCreateFromTemplate,
+        context,
+        toolId
+      )
+    case 'microsoft_word_download':
+      return executeOperation(
+        microsoftWordReadInputSchema,
+        input,
+        executeMicrosoftWordDownload,
         context,
         toolId
       )

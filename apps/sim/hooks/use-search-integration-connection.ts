@@ -14,6 +14,7 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { isDesktopApp } from '@/lib/desktop'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import {
   readSearchConnectionAttempt,
   SEARCH_CONNECTION_ATTEMPT_EVENT,
@@ -24,12 +25,11 @@ import {
 } from '@/lib/knowledge/search/connection-attempt'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
-import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 import {
   useConnectPersonalSearchIntegration,
   usePersonalSearchIntegrations,
-} from '@/hooks/queries/personal-search-integrations'
+} from '@/ee/sim-search/hooks/personal-search-integrations'
+import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 
 interface SearchIntegrationConnectionProps {
   organizationId: string
@@ -122,7 +122,7 @@ export function useSearchIntegrationConnection({
     const timer = window.setTimeout(
       () => {
         popup.current?.close()
-        fail('Connection timed out. Try connecting again.')
+        fail('Connection timed out. Try again.')
       },
       Math.max(0, attempt.requestedAt + SEARCH_CONNECTION_ATTEMPT_MAX_AGE_MS - Date.now())
     )
@@ -200,7 +200,7 @@ export function useSearchIntegrationConnection({
       return true
     } catch (error) {
       tab?.close()
-      const message = getErrorMessage(error, 'Could not start the connection')
+      const message = getErrorMessage(error, 'Failed to connect. Try again.')
       const current = readSearchConnectionAttempt(key)
       if (next && current?.completionId === next.completionId && current.status === 'pending')
         writeSearchConnectionAttempt(key, { ...current, status: 'failed', error: message })

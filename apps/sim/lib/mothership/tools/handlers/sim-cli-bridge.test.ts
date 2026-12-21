@@ -3,6 +3,7 @@ import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { authBanMock } from '@sim/testing/mocks/auth-ban.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
+import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockRead, mockWrite, mockRunEmbeddedCli, mockMint } = vi.hoisted(() => ({
@@ -134,6 +135,20 @@ describe('sim-cli handler executes the worker-built request', () => {
       await executeSimCli(cli(['workflows', 'run', 'wf1', '--input', '@missing.json']), context)
     ).toMatchObject({ success: false, error: expect.stringContaining('nope') })
     expect(mockRead).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a database failure inside a command out of the model', async () => {
+    mockRunEmbeddedCli.mockRejectedValueOnce(
+      new DrizzleQueryError(
+        'select "key" from "api_key" where "user_id" = $1',
+        ['u-1'],
+        new Error()
+      )
+    )
+    const result = await executeSimCli(cli(['workflows', 'list']), context)
+    expect(result.success).toBe(false)
+    expect(result.error).not.toContain('api_key')
+    expect(result.error).not.toContain('u-1')
   })
 
   it('sink lands stdout on the machine and returns only the ack', async () => {

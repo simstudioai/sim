@@ -197,55 +197,15 @@ Create a background Mintlify agent job that edits your documentation from a prom
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `statusId` | string | Status ID of a queued deployment |
-| `previewUrl` | string | URL where the preview deployment is hosted |
-| `id` | string | Deployment status ID or agent job ID |
-| `projectId` | string | Documentation project ID |
-| `createdAt` | string | Creation timestamp |
-| `endedAt` | string | Deployment end timestamp |
-| `archivedAt` | string | Agent job archive timestamp |
-| `status` | string | Deployment status or agent job status |
-| `summary` | string | Summary of the deployment status |
-| `logs` | array | Deployment log lines |
-| `subdomain` | string | Subdomain of the docs being updated |
-| `screenshot` | string | Screenshot of the docs |
-| `screenshotLight` | string | Light-mode screenshot of the docs |
-| `screenshotDark` | string | Dark-mode screenshot of the docs |
-| `author` | json | Author of the deployment update |
-| `commit` | json | Commit that produced the deployment |
-| `source` | json | Deployment trigger source \(string\) or agent job source repository details \(object\) |
-| `schemaId` | string | ID of the triggered automation |
-| `instanceId` | string | ID of the queued automation run |
-| `jobId` | string | ID of the background job processing an automation run |
-| `model` | string | AI model used for the agent job |
-| `prLink` | string | Pull request URL created by the agent |
-| `path` | string | Documentation page path |
-| `content` | string | Full text content of the page |
-| `skipped` | string | Reason a prose check was skipped |
-| `predictionShort` | string | Prose verdict: AI, AI-Assisted, Human, Mixed |
-| `fractionAi` | number | Fraction of the page detected as AI-generated |
-| `fractionAiAssisted` | number | Fraction detected as AI-assisted |
-| `fractionHuman` | number | Fraction detected as human-written |
-| `windows` | array | Flagged passages with suggested rewrites |
-| `creditsCharged` | number | AI credits charged for the prose check |
-| `results` | array | Documentation search results |
-| `resultCount` | number | Number of search results returned |
-| `text` | string | Assembled assistant answer |
-| `threadId` | string | Assistant thread ID for follow-up messages |
-| `sources` | array | Documentation sources the assistant cited |
-| `feedback` | array | Feedback entries or per-page feedback aggregates |
-| `conversations` | array | Assistant conversation history |
-| `searches` | array | Documentation search terms with hit counts |
-| `totalSearches` | number | Total search events in the date range |
-| `views` | array | Per-page content view event counts |
-| `visitors` | array | Per-page unique visitor counts |
-| `totals` | json | Site-wide human, AI, and total traffic counts |
-| `web` | number | Assistant queries from the documentation site |
-| `api` | number | Assistant queries from API calls |
-| `other` | number | Assistant queries from other sources |
-| `total` | number | Total assistant queries across all caller types |
-| `nextCursor` | string | Cursor for the next page of results |
-| `hasMore` | boolean | Whether additional results are available |
+| `id` | string | Unique identifier for the agent job |
+| `status` | string | Current job status: active, completed, archived, or failed |
+| `source` | object | Source repository information |
+|   ↳ `repository` | string | Full GitHub repository URL |
+|   ↳ `ref` | string | Git branch the agent is working on |
+| `model` | string | AI model used for this job |
+| `prLink` | string | GitHub pull request URL created by the agent. Null while the job is active or if no files changed. |
+| `createdAt` | string | Timestamp when the job was created |
+| `archivedAt` | string | Timestamp when the job was archived |
 
 </ReferenceDetails>
 
@@ -267,55 +227,15 @@ Retrieve the current status and details of a Mintlify agent job, including the p
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `statusId` | string | Status ID of a queued deployment |
-| `previewUrl` | string | URL where the preview deployment is hosted |
-| `id` | string | Deployment status ID or agent job ID |
-| `projectId` | string | Documentation project ID |
-| `createdAt` | string | Creation timestamp |
-| `endedAt` | string | Deployment end timestamp |
-| `archivedAt` | string | Agent job archive timestamp |
-| `status` | string | Deployment status or agent job status |
-| `summary` | string | Summary of the deployment status |
-| `logs` | array | Deployment log lines |
-| `subdomain` | string | Subdomain of the docs being updated |
-| `screenshot` | string | Screenshot of the docs |
-| `screenshotLight` | string | Light-mode screenshot of the docs |
-| `screenshotDark` | string | Dark-mode screenshot of the docs |
-| `author` | json | Author of the deployment update |
-| `commit` | json | Commit that produced the deployment |
-| `source` | json | Deployment trigger source \(string\) or agent job source repository details \(object\) |
-| `schemaId` | string | ID of the triggered automation |
-| `instanceId` | string | ID of the queued automation run |
-| `jobId` | string | ID of the background job processing an automation run |
-| `model` | string | AI model used for the agent job |
-| `prLink` | string | Pull request URL created by the agent |
-| `path` | string | Documentation page path |
-| `content` | string | Full text content of the page |
-| `skipped` | string | Reason a prose check was skipped |
-| `predictionShort` | string | Prose verdict: AI, AI-Assisted, Human, Mixed |
-| `fractionAi` | number | Fraction of the page detected as AI-generated |
-| `fractionAiAssisted` | number | Fraction detected as AI-assisted |
-| `fractionHuman` | number | Fraction detected as human-written |
-| `windows` | array | Flagged passages with suggested rewrites |
-| `creditsCharged` | number | AI credits charged for the prose check |
-| `results` | array | Documentation search results |
-| `resultCount` | number | Number of search results returned |
-| `text` | string | Assembled assistant answer |
-| `threadId` | string | Assistant thread ID for follow-up messages |
-| `sources` | array | Documentation sources the assistant cited |
-| `feedback` | array | Feedback entries or per-page feedback aggregates |
-| `conversations` | array | Assistant conversation history |
-| `searches` | array | Documentation search terms with hit counts |
-| `totalSearches` | number | Total search events in the date range |
-| `views` | array | Per-page content view event counts |
-| `visitors` | array | Per-page unique visitor counts |
-| `totals` | json | Site-wide human, AI, and total traffic counts |
-| `web` | number | Assistant queries from the documentation site |
-| `api` | number | Assistant queries from API calls |
-| `other` | number | Assistant queries from other sources |
-| `total` | number | Total assistant queries across all caller types |
-| `nextCursor` | string | Cursor for the next page of results |
-| `hasMore` | boolean | Whether additional results are available |
+| `id` | string | Unique identifier for the agent job |
+| `status` | string | Current job status: active, completed, archived, or failed |
+| `source` | object | Source repository information |
+|   ↳ `repository` | string | Full GitHub repository URL |
+|   ↳ `ref` | string | Git branch the agent is working on |
+| `model` | string | AI model used for this job |
+| `prLink` | string | GitHub pull request URL created by the agent. Null while the job is active or if no files changed. |
+| `createdAt` | string | Timestamp when the job was created |
+| `archivedAt` | string | Timestamp when the job was archived |
 
 </ReferenceDetails>
 
@@ -338,55 +258,15 @@ Send a follow-up instruction to an existing Mintlify agent job. The message is p
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `statusId` | string | Status ID of a queued deployment |
-| `previewUrl` | string | URL where the preview deployment is hosted |
-| `id` | string | Deployment status ID or agent job ID |
-| `projectId` | string | Documentation project ID |
-| `createdAt` | string | Creation timestamp |
-| `endedAt` | string | Deployment end timestamp |
-| `archivedAt` | string | Agent job archive timestamp |
-| `status` | string | Deployment status or agent job status |
-| `summary` | string | Summary of the deployment status |
-| `logs` | array | Deployment log lines |
-| `subdomain` | string | Subdomain of the docs being updated |
-| `screenshot` | string | Screenshot of the docs |
-| `screenshotLight` | string | Light-mode screenshot of the docs |
-| `screenshotDark` | string | Dark-mode screenshot of the docs |
-| `author` | json | Author of the deployment update |
-| `commit` | json | Commit that produced the deployment |
-| `source` | json | Deployment trigger source \(string\) or agent job source repository details \(object\) |
-| `schemaId` | string | ID of the triggered automation |
-| `instanceId` | string | ID of the queued automation run |
-| `jobId` | string | ID of the background job processing an automation run |
-| `model` | string | AI model used for the agent job |
-| `prLink` | string | Pull request URL created by the agent |
-| `path` | string | Documentation page path |
-| `content` | string | Full text content of the page |
-| `skipped` | string | Reason a prose check was skipped |
-| `predictionShort` | string | Prose verdict: AI, AI-Assisted, Human, Mixed |
-| `fractionAi` | number | Fraction of the page detected as AI-generated |
-| `fractionAiAssisted` | number | Fraction detected as AI-assisted |
-| `fractionHuman` | number | Fraction detected as human-written |
-| `windows` | array | Flagged passages with suggested rewrites |
-| `creditsCharged` | number | AI credits charged for the prose check |
-| `results` | array | Documentation search results |
-| `resultCount` | number | Number of search results returned |
-| `text` | string | Assembled assistant answer |
-| `threadId` | string | Assistant thread ID for follow-up messages |
-| `sources` | array | Documentation sources the assistant cited |
-| `feedback` | array | Feedback entries or per-page feedback aggregates |
-| `conversations` | array | Assistant conversation history |
-| `searches` | array | Documentation search terms with hit counts |
-| `totalSearches` | number | Total search events in the date range |
-| `views` | array | Per-page content view event counts |
-| `visitors` | array | Per-page unique visitor counts |
-| `totals` | json | Site-wide human, AI, and total traffic counts |
-| `web` | number | Assistant queries from the documentation site |
-| `api` | number | Assistant queries from API calls |
-| `other` | number | Assistant queries from other sources |
-| `total` | number | Total assistant queries across all caller types |
-| `nextCursor` | string | Cursor for the next page of results |
-| `hasMore` | boolean | Whether additional results are available |
+| `id` | string | Unique identifier for the agent job |
+| `status` | string | Current job status: active, completed, archived, or failed |
+| `source` | object | Source repository information |
+|   ↳ `repository` | string | Full GitHub repository URL |
+|   ↳ `ref` | string | Git branch the agent is working on |
+| `model` | string | AI model used for this job |
+| `prLink` | string | GitHub pull request URL created by the agent. Null while the job is active or if no files changed. |
+| `createdAt` | string | Timestamp when the job was created |
+| `archivedAt` | string | Timestamp when the job was archived |
 
 </ReferenceDetails>
 
@@ -670,7 +550,7 @@ Export Mintlify per-path and site-wide content view counts for a date range, spl
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `totals` | object | Site-wide totals for the date range |
+| `totals` | object | Site-wide content view event counts for the date range |
 |   ↳ `human` | number | Site-wide human traffic |
 |   ↳ `ai` | number | Site-wide AI bot traffic |
 |   ↳ `total` | number | Site-wide total |
@@ -704,7 +584,7 @@ Export Mintlify per-path and site-wide approximate distinct visitor counts for a
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `totals` | object | Site-wide totals for the date range |
+| `totals` | object | Site-wide unique visitor totals for the date range, deduplicated across human and AI |
 |   ↳ `human` | number | Site-wide human traffic |
 |   ↳ `ai` | number | Site-wide AI bot traffic |
 |   ↳ `total` | number | Site-wide total |

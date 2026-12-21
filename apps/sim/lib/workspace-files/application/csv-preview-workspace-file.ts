@@ -1,4 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
+import { recordContentUse } from '@/lib/content-use/record'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getCsvPreviewSlice } from '@/lib/file-parsers/csv-preview-slice'
@@ -27,6 +28,7 @@ async function executeCsvPreviewWorkspaceFile({
     context: 'workspace',
     signal: input.signal,
   })
+  recordContentUse({ fileIds: [file.id] })
   return { success: true as const, ...slice }
 }
 

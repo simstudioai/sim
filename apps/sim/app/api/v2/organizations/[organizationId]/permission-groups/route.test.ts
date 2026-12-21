@@ -1,4 +1,4 @@
-import { member, permissionGroup } from '@sim/db/schema'
+import { member, permissionGroup, permissionGroupWorkspace } from '@sim/db/schema'
 import { authMockFns, dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
@@ -28,8 +28,6 @@ const mocks = vi.hoisted(() => {
     group: vi.fn(),
     workspaces: vi.fn(),
     groupWorkspaces: vi.fn(),
-    conflict: vi.fn(),
-    scopeConflicts: vi.fn(),
     Unauthenticated,
   }
 })
@@ -44,18 +42,14 @@ vi.mock('@/lib/permission-groups/repository', () => ({
   getWorkspacesForGroups: mocks.workspaces,
   findWorkspacesNotInOrganization: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('@/lib/permission-groups/application/group-membership', () => ({
-  findAllMembersWorkspaceConflict: mocks.conflict,
-  findScopeConflicts: mocks.scopeConflicts,
-}))
 
 import { dispatchMcpOperation } from '@/lib/api/mcp/dispatch'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { GET as internalList } from '@/app/api/organizations/[id]/permission-groups/route'
 import {
   DELETE,
-  PATCH,
   GET as readGroup,
+  PATCH,
 } from '@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route'
 import { GET, POST } from '@/app/api/v2/organizations/[organizationId]/permission-groups/route'
 
@@ -78,7 +72,6 @@ const group = {
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
   isDefault: false,
-  membershipMode: 'inherit',
   creatorName: 'Admin',
   creatorEmail: null,
 }
@@ -118,8 +111,6 @@ beforeEach(() => {
   mocks.workspaces.mockResolvedValue(
     new Map([['group-1', [{ id: 'workspace-1', name: 'Engineering' }]]])
   )
-  mocks.conflict.mockResolvedValue(null)
-  mocks.scopeConflicts.mockResolvedValue([])
   authMockFns.mockGetSession.mockResolvedValue({
     user: { id: 'admin-1' },
     session: { id: 'session-1' },
@@ -195,10 +186,9 @@ describe('permission groups across internal and public surfaces', () => {
   })
   it('returns conflicts without creating a group', async () => {
     authorize()
-    mocks.conflict.mockResolvedValue({
-      conflictingGroupName: 'Existing',
-      workspaceName: 'Engineering',
-    })
+    queueTableRows(permissionGroupWorkspace, [
+      { groupName: 'Existing', workspaceName: 'Engineering' },
+    ])
     const response = await POST(
       request('POST', '', { name: 'Restricted', workspaceIds: ['workspace-1'] }),
       context
@@ -235,6 +225,27 @@ describe('permission groups across internal and public surfaces', () => {
         config: expect.objectContaining({ disableOAuthAppAccess: true, disableCliAccess: true }),
       })
     )
+  })
+  it('neither names nor accepts an unreleased restriction, and never clears one', async () => {
+    authorize()
+    const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableMeetingRecording: true }
+    mocks.group.mockResolvedValue({ ...group, config })
+    dbChainMockFns.returning.mockResolvedValueOnce([{ ...group, config }])
+    const response = await PATCH(
+      request('PATCH', '', { config: { disableCliAccess: true } }),
+      context
+    )
+    expect((await response.json()).data.config).not.toHaveProperty('disableMeetingRecording')
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({ disableMeetingRecording: true }),
+      })
+    )
+    const refused = await PATCH(
+      request('PATCH', '', { config: { disableMeetingRecording: false } }),
+      context
+    )
+    expect(refused.status).toBe(400)
   })
   it('returns 503 with Retry-After for lock contention', async () => {
     authorize()

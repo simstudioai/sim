@@ -2,6 +2,7 @@ import { FileState, GoogleGenAI } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
@@ -14,8 +15,8 @@ import {
   formatAttachmentSizes,
   getProviderAttachmentMaxBytes,
   getProviderFileStrategy,
-  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
+  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   shouldUseLargeFilePath,
 } from '@/providers/attachments'
@@ -63,11 +64,12 @@ export function canUseProviderLargeFilePath(providerId: ProviderId | string): bo
 }
 
 /**
- * Resolves every attachment that exceeds the inline threshold on a large-file-capable
+ * Resolves every message attachment that exceeds the inline threshold on a large-file-capable
  * provider to a short-lived signed URL on `file.remoteUrl`. `remote-url` providers send it
  * to the model directly; for `files-api` providers it marks the file for upload (the bytes
  * are read from storage at upload time). Every large-file path needs cloud storage to read the
- * bytes back, so without it the file is left for the inline base64 path instead.
+ * bytes back, so without it the file is left for the inline base64 path instead. Evaluation
+ * files always travel as bytes, so they only have their handles cleared.
  *
  * Runs for every request in {@link executeProviderRequest} (after the API key resolves), so
  * the server-only handle fields are first cleared on every file for every provider — a forged
@@ -78,7 +80,10 @@ export async function attachLargeFileRemoteUrls(
   providerId: ProviderId | string,
   executionContext?: ExecutionContext
 ): Promise<void> {
-  for (const file of iterateRequestFiles(request.messages)) {
+  for (const file of [
+    ...iterateRequestFiles(request.messages),
+    ...(request.evaluation?.files ?? []),
+  ]) {
     file.providerFileId = undefined
     file.providerFileUri = undefined
     file.remoteUrl = undefined
@@ -129,6 +134,7 @@ export async function attachLargeFileRemoteUrls(
       context,
       PRESIGNED_URL_EXPIRY_SECONDS
     )
+    recordStorageKeyUse(context, file.key)
   }
 }
 
@@ -316,10 +322,25 @@ async function uploadGeminiFile(
 ): Promise<void> {
   const mimeType = inferAttachmentMimeType(file)
   const blob = await downloadFileForUpload(file, maxBytes)
+  file.providerFileUri = await uploadGeminiBlob(ai, blob, mimeType, file.name, removals, signal)
+}
 
+/**
+ * Uploads bytes to the Gemini Files API and waits until Gemini has processed them, returning the
+ * file URI to reference in a request. The removal is pushed onto `removals` as soon as Gemini
+ * names the file, so a caller that runs its removals deletes it even when processing fails.
+ */
+export async function uploadGeminiBlob(
+  ai: GoogleGenAI,
+  blob: Blob,
+  mimeType: string,
+  label: string,
+  removals: ProviderFileRemoval[],
+  signal?: AbortSignal
+): Promise<string> {
   let uploaded = await ai.files.upload({ file: blob, config: { mimeType, abortSignal: signal } })
   if (!uploaded.name) {
-    throw new Error(`Gemini upload for "${file.name}" returned no file name`)
+    throw new Error(`Gemini upload for "${label}" returned no file name`)
   }
   const uploadedName = uploaded.name
   removals.push(() => deleteGeminiFile(uploadedName, ai))
@@ -327,19 +348,20 @@ async function uploadGeminiFile(
   const deadline = Date.now() + GEMINI_PROCESSING_TIMEOUT_MS
   while (uploaded.state === FileState.PROCESSING) {
     if (Date.now() > deadline) {
-      throw new Error(`Gemini file processing timed out for "${file.name}"`)
+      throw new Error(`Gemini file processing timed out for "${label}"`)
     }
     await sleep(GEMINI_POLL_INTERVAL_MS)
-    uploaded = await ai.files.get({ name: uploadedName })
+    signal?.throwIfAborted()
+    uploaded = await ai.files.get({ name: uploadedName, config: { abortSignal: signal } })
   }
 
   if (uploaded.state === FileState.FAILED || !uploaded.uri) {
     throw new Error(
-      `Gemini file processing failed for "${file.name}": ${getErrorMessage(uploaded.error, 'unknown error')}`
+      `Gemini file processing failed for "${label}": ${getErrorMessage(uploaded.error, 'unknown error')}`
     )
   }
-  file.providerFileUri = uploaded.uri
-  logger.info(`Uploaded "${file.name}" to Gemini File API`, { fileUri: uploaded.uri })
+  logger.info(`Uploaded "${label}" to Gemini File API`, { fileUri: uploaded.uri })
+  return uploaded.uri
 }
 
 async function deleteGeminiFile(name: string, ai: GoogleGenAI): Promise<void> {

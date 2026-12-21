@@ -41,7 +41,7 @@ type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']
 
 const MEMBERSHIP_HINTS: Partial<Record<Membership, string>> = {
   external:
-    'Access to the selected workspaces only — no seat. Only available for people already on a paid Sim plan.',
+    'Access to the selected workspaces only. Does not use a seat. Only for people already on a paid Sim plan.',
 }
 
 const EMPTY_WORKSPACE_IDS: string[] = []
@@ -108,7 +108,7 @@ export function InviteModal({
   }
 
   const { data: session } = useSession()
-  const { billingEnabled } = useDeploymentShape()
+  const { billingEnabled, emailConfigured = true } = useDeploymentShape()
   const isOrganizationInvite = Boolean(organizationId)
   const organizationOnly = isOrganizationInvite && !workspaceId
 
@@ -119,18 +119,16 @@ export function InviteModal({
    * Only organization invites offer a choice of workspaces: a personal
    * workspace has no siblings an invite can span.
    */
-  const { data: adminWorkspaces } = useAdminWorkspaces(
-    session?.user?.id,
-    organizationId ?? undefined,
-    { enabled: open && isOrganizationInvite && !organizationOnly }
-  )
+  const { data: adminWorkspaces } = useAdminWorkspaces(organizationId, {
+    enabled: open && isOrganizationInvite && !organizationOnly,
+  })
 
   const workspaceOptions = useMemo<ChipDropdownOption[]>(() => {
     if (!isOrganizationInvite) {
       return workspaceId ? [{ value: workspaceId, label: workspaceName ?? 'This workspace' }] : []
     }
     return (adminWorkspaces ?? [])
-      .filter((workspace) => workspace.canInvite || workspace.id === workspaceId)
+      .filter((workspace) => workspace.inviteMembersEnabled || workspace.id === workspaceId)
       .map((workspace) => ({ value: workspace.id, label: workspace.name }))
   }, [isOrganizationInvite, adminWorkspaces, workspaceId, workspaceName])
 
@@ -181,7 +179,7 @@ export function InviteModal({
   const mayExceedSeatCapacity =
     hasSeatData && membership !== 'external' && emails.length > availableSeats
   const seatLimitReason = mayExceedSeatCapacity
-    ? `Only ${availableSeats} seat${availableSeats === 1 ? '' : 's'} available — invites beyond that may fail. External collaborators and existing members do not use seats.`
+    ? `Only ${availableSeats} seat${availableSeats === 1 ? '' : 's'} available. Invites beyond that may fail. External collaborators and existing members do not use seats.`
     : null
   /**
    * Tells the inviter what accepting costs, since the seat is charged then rather than now. An
@@ -239,11 +237,21 @@ export function InviteModal({
           }
           if (result.successful.length > 0) {
             parts.push(
-              `${result.successful.length} invite${result.successful.length === 1 ? '' : 's'} sent`
+              `${result.successful.length} invite${result.successful.length === 1 ? '' : 's'} ${emailConfigured ? 'sent' : 'created'}`
             )
+          }
+          if (result.requested.length > 0) {
+            parts.push('Sent to your organization admins for approval')
           }
           if (parts.length > 0) {
             toast.success(parts.join(' · '))
+          }
+          if (result.successful.length > 0 && !emailConfigured) {
+            toast.warning("Email isn't set up, so no invite was sent", {
+              description: organizationOnly
+                ? 'Ask your server admin to set up email.'
+                : 'Copy the invite link from Teammates and share it.',
+            })
           }
 
           if (result.failed.length > 0) {
@@ -258,7 +266,7 @@ export function InviteModal({
         },
         onError: (error) => {
           logger.error('Failed to invite teammates', { error })
-          setErrorMessage(error.message || 'An unexpected error occurred. Please try again.')
+          setErrorMessage(error.message || 'Failed to send invites. Try again.')
         },
       }
     )
@@ -288,9 +296,7 @@ export function InviteModal({
           validate={validateEmail}
           hint={inviteDisabledReason ?? seatLimitReason ?? seatChargeHint}
           placeholder={
-            canInvite
-              ? 'Enter emails'
-              : inviteDisabledReason || 'Only administrators can invite new teammates'
+            canInvite ? 'Enter emails' : inviteDisabledReason || 'Only admins can invite teammates'
           }
           disabled={isSubmitting || !canInvite}
         />

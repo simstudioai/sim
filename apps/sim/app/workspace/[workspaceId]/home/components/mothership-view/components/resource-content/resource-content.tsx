@@ -7,8 +7,8 @@ import {
   PlayOutline,
   Skeleton,
   TabStripAction,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import {
   Download,
@@ -41,7 +41,10 @@ import {
   type PreviewMode,
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import { ShareModal } from '@/app/workspace/[workspaceId]/files/components/share-modal'
+import {
+  ShareModal,
+  useCanOpenFileShare,
+} from '@/app/workspace/[workspaceId]/files/components/share-modal'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
@@ -79,6 +82,7 @@ import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
 } from '@/hooks/use-file-content-source'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useExecutionStore } from '@/stores/execution/store'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
@@ -107,7 +111,7 @@ const FILE_NOT_FOUND = (
     <FileX className='size-[32px] text-[var(--text-icon)]' />
     <div className='flex flex-col items-center gap-1'>
       <h2 className='text-[20px] text-[var(--text-primary)]'>File not found</h2>
-      <p className='text-[var(--text-body)] text-small'>This file may have been deleted or moved</p>
+      <p className='text-small text-[var(--text-body)]'>This file may have been deleted or moved</p>
     </div>
   </div>
 )
@@ -493,9 +497,7 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
     void setActiveWorkflow(workflowId)
   }, [workflowId, setActiveWorkflow])
 
-  const isRunButtonDisabled =
-    !isExecuting &&
-    (isUsageGateLoading || (!effectivePermissions.canRead && !effectivePermissions.isLoading))
+  const isRunButtonDisabled = !isExecuting && (isUsageGateLoading || !effectivePermissions.canRead)
 
   const handleRun = async () => {
     setActiveWorkflow(workflowId)
@@ -682,6 +684,7 @@ interface EmbeddedTableActionsProps {
 
 function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProps) {
   const router = useRouter()
+  const { isCapabilityAllowed } = usePermissionConfig()
 
   const handleOpenTable = () => {
     router.push(`/workspace/${workspaceId}/tables/${tableId}`)
@@ -707,20 +710,22 @@ function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProp
           <p>Open table</p>
         </Tooltip.Content>
       </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => void handleExport()}
-            aria-label='Export table as CSV'
-          >
-            <Download className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Export CSV</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      {isCapabilityAllowed('tables.export') && (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <TabStripAction
+              variant='subtle'
+              onClick={() => void handleExport()}
+              aria-label='Export table as CSV'
+            >
+              <Download className={RESOURCE_TAB_ICON_CLASS} />
+            </TabStripAction>
+          </Tooltip.Trigger>
+          <Tooltip.Content side='bottom'>
+            <p>Export CSV</p>
+          </Tooltip.Content>
+        </Tooltip.Root>
+      )}
     </>
   )
 }
@@ -757,6 +762,7 @@ function EmbeddedFileActions({
   const { canEdit } = useUserPermissionsContext()
   const [isShareOpen, setIsShareOpen] = useState(false)
   const { file } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
+  const canShare = useCanOpenFileShare(workspaceId, file?.id)
   const isUpload = file?.vfsNamespace === 'uploads'
 
   const handleDownload = async () => {
@@ -801,7 +807,7 @@ function EmbeddedFileActions({
           <p>Download</p>
         </Tooltip.Content>
       </Tooltip.Root>
-      {file && !isUpload && canEdit && (
+      {file && !isUpload && canEdit && canShare && (
         <>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
@@ -904,7 +910,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
       <WorkflowX className='size-[32px] text-[var(--text-icon)]' />
       <div className='flex flex-col items-center gap-1'>
         <h2 className='text-[20px] text-[var(--text-primary)]'>Workflow not found</h2>
-        <p className='text-[var(--text-body)] text-small'>
+        <p className='text-small text-[var(--text-body)]'>
           This workflow may have been deleted or moved
         </p>
       </div>
@@ -1037,7 +1043,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
         <FolderIcon className='size-[32px] text-[var(--text-icon)]' />
         <div className='flex flex-col items-center gap-1'>
           <h2 className='text-[20px] text-[var(--text-primary)]'>Folder not found</h2>
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             This folder may have been deleted or moved
           </p>
         </div>
@@ -1049,7 +1055,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
     <div className='flex h-full flex-col overflow-y-auto p-6'>
       <h2 className='mb-4 text-[16px] text-[var(--text-primary)]'>{folder.name}</h2>
       {folderWorkflows.length === 0 ? (
-        <p className='text-[var(--text-muted)] text-small'>No workflows in this folder</p>
+        <p className='text-small text-[var(--text-muted)]'>No workflows in this folder</p>
       ) : (
         <div className='flex flex-col gap-1'>
           {folderWorkflows.map((w) => (
@@ -1060,7 +1066,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
               className='flex items-center gap-2 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-[var(--surface-4)]'
             >
               <WorkflowIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <OverflowText label={w.name} className='text-[var(--text-primary)] text-small' />
+              <OverflowText label={w.name} className='text-small text-[var(--text-primary)]' />
             </button>
           ))}
         </div>
@@ -1103,7 +1109,7 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
         <Library className='size-[32px] text-[var(--text-icon)]' />
         <div className='flex flex-col items-center gap-1'>
           <h2 className='text-[20px] text-[var(--text-primary)]'>Log not found</h2>
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             This log may have been deleted or is no longer available
           </p>
         </div>

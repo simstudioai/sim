@@ -32,7 +32,7 @@ const input = {
   selectedOutputs: [],
   workspaceId: 'workspace-1',
   /** No governing subject: field projection has its own suite next door. */
-  viewerUserId: undefined,
+  viewer: undefined,
 }
 
 describe('getWorkflowExecutionStatus queue projection', () => {
@@ -523,7 +523,11 @@ describe('getWorkflowExecutionStatus settled resume attempts', () => {
 
   it('reports a failed resume that left the run paused as failed with its reason', async () => {
     queueSettledResume(
-      settledAttempt({ status: 'failed', failureReason: 'Resume execution cancelled' }),
+      settledAttempt({
+        status: 'failed',
+        failureReason: 'Resume execution cancelled',
+        failureMessage: 'Resume execution cancelled',
+      }),
       parentLog({ status: 'paused', executionData: {} })
     )
 

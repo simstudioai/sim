@@ -53,11 +53,11 @@ import {
   pushedStops,
   releaseWorker,
   runControl,
-  STOPPED,
   seedOrganization,
   seedRun,
   seedUser,
   seedWorkspace,
+  STOPPED,
   useRemovalSuite,
 } from '@/lib/mothership/request/application/removal-stops-runs.test-helpers'
 import {
@@ -164,7 +164,7 @@ describe('removing a run’s chat, owner or access stops the run', () => {
       workspaceId: await seedWorkspace(memberId),
     })
 
-    await removeWorkspaceMemberRecord(left, memberId, ownerId)
+    await removeWorkspaceMemberRecord(left, memberId, { kind: 'user', userId: ownerId })
 
     await expect.poll(pushedStops).toEqual([removedRun.streamId])
     expect(await hasStop(removedRun)).toBe(true)
@@ -309,7 +309,7 @@ describe('removing a run’s chat, owner or access stops the run', () => {
       60
     )
 
-    await removeWorkspaceMemberRecord(workspaceId, memberId, ownerId)
+    await removeWorkspaceMemberRecord(workspaceId, memberId, { kind: 'user', userId: ownerId })
 
     const expected = [workspaceRun.streamId, assistantRun.streamId].sort()
     await expect.poll(pushedStops).toEqual(expected)

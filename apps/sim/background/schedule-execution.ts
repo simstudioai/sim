@@ -30,6 +30,7 @@ import {
   getExecutionDeadlineAt,
   getTimeoutErrorMessage,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { DbOrTx } from '@/lib/db/types'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
@@ -59,6 +60,7 @@ import {
   getScheduleTimeValues,
   getSubBlockValue,
 } from '@/lib/workflows/schedules/utils'
+import { WORKSPACE_RETIRED_CODE } from '@/lib/workspaces/retirement/state'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import { hasExecutionResult } from '@/executor/utils/errors'
@@ -214,7 +216,10 @@ export function classifyScheduleExecutionResult(
 ): 'success' | 'cancelled' | 'failure' {
   if (persistedStatus === 'cancelled') return 'cancelled'
   if (executionResult.success) return 'success'
-  if (executionResult.status === 'cancelled' && !timedOut) return 'cancelled'
+  // A stop the log finalized as failed (memory guard) is a failure, not a user cancellation.
+  if (executionResult.status === 'cancelled' && !timedOut && persistedStatus !== 'failed') {
+    return 'cancelled'
+  }
   return 'failure'
 }
 
@@ -707,7 +712,6 @@ async function runWorkflowExecution({
       []
     )
 
-    let executionResult
     if (
       payload.deploymentVersionId &&
       !(await isScheduleDeploymentVersionActive(payload.workflowId, payload.deploymentVersionId))
@@ -743,7 +747,7 @@ async function runWorkflowExecution({
     }
 
     workflowCoreStarted = true
-    executionResult = await executeWorkflowCore({
+    const executionResult = await executeWorkflowCore({
       snapshot,
       callbacks: {},
       loggingSession,
@@ -1057,6 +1061,15 @@ export async function executeScheduleJob(
             return
           }
 
+          /** A retired workspace's schedule keeps its state and resumes if the workspace is restored. */
+          if (preprocessingError.code === WORKSPACE_RETIRED_CODE) {
+            await releaseClaim(
+              now,
+              `Failed to release schedule ${payload.scheduleId} in a retired workspace`
+            )
+            return
+          }
+
           switch (statusCode) {
             case 401: {
               logger.warn('Authentication error during preprocessing, disabling schedule', {
@@ -1128,6 +1141,33 @@ export async function executeScheduleJob(
             }
 
             case 402: {
+              const nextRunAt =
+                (await calculateNextRunFromDeployment(payload, requestId)) ??
+                new Date(now.getTime() + 60 * 60 * 1000)
+
+              /**
+               * A billing block (failed payment, dispute) lifts as soon as billing is settled,
+               * so it never counts toward auto-disable: the schedule keeps its cadence and
+               * runs again once the payer is unblocked.
+               */
+              if (preprocessingError.billingBlocked) {
+                logger.warn('Billing blocked, skipping run without counting a failure', {
+                  requestId,
+                  scheduleId: payload.scheduleId,
+                  nextRunAt: nextRunAt.toISOString(),
+                })
+                await updateClaimedSchedule(
+                  {
+                    updatedAt: now,
+                    nextRunAt,
+                    lastQueuedAt: null,
+                    ...resetScheduleInfraRetryCount(),
+                  },
+                  `Error updating schedule ${payload.scheduleId} after billing block`
+                )
+                return
+              }
+
               /**
                * Usage limits are a billing state, not a broken workflow, but they only
                * clear on billing-period rollover or upgrade. Keep retrying at the normal
@@ -1135,9 +1175,6 @@ export async function executeScheduleJob(
                * abandoned over-limit schedule eventually stops instead of running forever.
                * A successful run resets failedCount, so transient overages self-heal.
                */
-              const nextRunAt =
-                (await calculateNextRunFromDeployment(payload, requestId)) ??
-                new Date(now.getTime() + 60 * 60 * 1000)
               logger.warn('Usage limit exceeded, counting as failed run', {
                 requestId,
                 scheduleId: payload.scheduleId,
@@ -1343,8 +1380,9 @@ export const scheduleExecutionTaskOptions = {
     name: SCHEDULE_EXECUTION_QUEUE_NAME,
     concurrencyLimit: SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: ScheduleExecutionPayload, { signal }: { signal: AbortSignal }) =>
-    executeScheduleJob(payload, signal),
+  run: guardExecutionMemory((payload: ScheduleExecutionPayload, signal: AbortSignal) =>
+    executeScheduleJob(payload, signal)
+  ),
 }
 
 export const scheduleExecution = task(scheduleExecutionTaskOptions)

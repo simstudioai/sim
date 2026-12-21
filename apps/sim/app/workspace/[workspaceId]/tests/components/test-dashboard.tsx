@@ -30,9 +30,9 @@ const WorkflowVersionPreview = lazy(() =>
 )
 
 const ExecutionSnapshot = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot'
-  ).then((module) => ({ default: module.ExecutionSnapshot }))
+  import('@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot').then(
+    (module) => ({ default: module.ExecutionSnapshot })
+  )
 )
 
 type RunDetail = NonNullable<WorkflowTestDetail['latestRun']>
@@ -99,7 +99,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
       className={cn('@container/dashboard min-h-0 flex-1 overflow-y-auto', scrollFadeClass)}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex flex-col gap-8 @min-[640px]/dashboard:px-8 px-4 py-6'>
+      <div className='flex flex-col gap-8 px-4 py-6 @min-[640px]/dashboard:px-8'>
         <div className='flex flex-col gap-4'>
           <div className='-ml-2'>
             <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
@@ -134,7 +134,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
         </div>
 
         {cases.length === 0 ? (
-          <p className='text-[var(--text-muted)] text-small'>No tests yet</p>
+          <p className='text-small text-[var(--text-muted)]'>No tests yet</p>
         ) : (
           <Table>
             <TableHeader>
@@ -148,9 +148,9 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
               {cases.map((testCase) => (
                 <TableRow key={testCase.key}>
                   <TableCell className='max-w-[420px] align-top'>
-                    <span className='whitespace-pre-wrap break-words'>{testCase.name}</span>
+                    <span className='break-words whitespace-pre-wrap'>{testCase.name}</span>
                     {testCase.state === 'fail' && testCase.result && (
-                      <p className='mt-1 whitespace-pre-wrap break-words text-[var(--text-error)] text-caption'>
+                      <p className='mt-1 text-caption break-words whitespace-pre-wrap text-[var(--text-error)]'>
                         {failureReason(testCase.result)}
                       </p>
                     )}
@@ -187,12 +187,12 @@ function Freshness({ run, loading }: FreshnessProps) {
   const line = loading
     ? {
         lead: <Loader animate className='size-[14px] text-[var(--text-icon)]' />,
-        text: 'Loading run…',
+        text: 'Loading run...',
       }
     : freshnessLine(run)
   if (!line) return null
   return (
-    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-muted)] text-small'>
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-[var(--text-muted)]'>
       {line.lead}
       <span>{line.text}</span>
     </p>

@@ -13,6 +13,7 @@ import {
   PERMISSION_IMPORT_MAX_ROWS,
   PERMISSION_IMPORT_PART_MAX_ROWS,
 } from '@/lib/knowledge/connectors/permission-import-limits'
+import { GITLAB_GROUP_MAX_PROJECTS } from '@/connectors/gitlab/group'
 
 const params = z.strictObject({
   organizationId: organizationIdSchema.describe('Organization identifier.'),
@@ -68,7 +69,16 @@ export const permissionImportManifestSchema = z
           ),
       })
       .describe('Complete user identity mapping.'),
-    projectPermissions: file.describe('Complete project membership snapshot.'),
+    projectPermissions: file
+      .extend({
+        format: z
+          .literal('project-readers')
+          .optional()
+          .describe(
+            'For group sources, send project_path,user_ids in every part with space-separated reader IDs. Omit for project_path,user_id.'
+          ),
+      })
+      .describe('Complete project membership snapshot.'),
   })
   .superRefine((value, ctx) => {
     for (const field of ['userMapping', 'projectPermissions'] as const) {
@@ -80,6 +90,15 @@ export const permissionImportManifestSchema = z
           message: 'Each declared part must contain between 1 and 5,000 data records.',
         })
     }
+    if (
+      value.projectPermissions.format === 'project-readers' &&
+      value.projectPermissions.rowCount > GITLAB_GROUP_MAX_PROJECTS
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['projectPermissions', 'rowCount'],
+        message: 'Compact imports allow at most 50,000 project rows.',
+      })
     if (value.userMapping.parts + value.projectPermissions.parts > PERMISSION_IMPORT_MAX_PARTS)
       ctx.addIssue({
         code: 'custom',
@@ -97,7 +116,12 @@ export const v2CreateSourcePermissionImportContract = defineRouteContract({
   path,
   params,
   query: noInputSchema,
-  body: permissionImportManifestSchema,
+  body: permissionImportManifestSchema.safeExtend({
+    discoveryId: z
+      .uuid()
+      .optional()
+      .describe('Completed permission discovery for this source and revision.'),
+  }),
   response: {
     mode: 'json',
     status: 201,
@@ -127,7 +151,7 @@ export const v2PutSourcePermissionImportPartContract = defineRouteContract({
       .string()
       .min(1)
       .describe(
-        'Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part.'
+        'Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional.'
       ),
   }),
   response: {
@@ -144,7 +168,14 @@ export const v2CompleteSourcePermissionImportContract = defineRouteContract({
   path: `${path}/[importId]/complete`,
   params: importParams,
   query: noInputSchema,
-  body: noInputSchema,
+  body: z
+    .strictObject({
+      discoveryId: z
+        .uuid()
+        .optional()
+        .describe('Fresh discovery started after the final part for this import.'),
+    })
+    .default({}),
   response: {
     mode: 'json',
     schema: v2DataResponse(

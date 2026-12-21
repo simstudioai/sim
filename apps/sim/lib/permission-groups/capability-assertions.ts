@@ -1,62 +1,50 @@
 import type { DbOrTx } from '@/lib/db/types'
 import {
-  CAPABILITY_RULES,
+  capabilityDeniedBy,
   refuseCapability,
   type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   getEntitledOrganizationPermissionConfig,
   getUserPermissionConfigForOrganization,
+  type PermissionResolutionOptions,
 } from '@/lib/permission-groups/resolve.server'
 
 /**
- * Re-exported so a caller that gates inline reaches the refusal sentence and the
- * assertions through one module; {@link CAPABILITY_RULES} remains its only
- * definition.
+ * Re-exported so a caller that gates inline reaches the decision, the refusal
+ * sentence and the assertions through one module.
  */
-export { capabilityRefusal } from '@/lib/permission-groups/capabilities'
+export { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/capabilities'
 
-/**
- * The one way to ask whether a permission group withholds a capability.
- *
- * The authorization funnel decides from the operation alone, which is right when
- * the capability describes the whole operation. Three cases fall outside it: a
- * decision that depends on request input (one download is a single file, the
- * next a folder tree), a raw route that predates the operation boundary, and an
- * organization-level action with no workspace. All of them come through here, so
- * the decision always reads {@link CAPABILITY_RULES} rather than a config key
- * spelled out at a call site — where a renamed key would silently stop denying
- * anything, and the refusal wording would drift from the funnel's.
- */
-export function capabilityDeniedBy(
-  capability: StaticPermissionGroupCapability,
-  config: PermissionGroupConfig | null
-): boolean {
-  if (!config) return false
-  const rule = CAPABILITY_RULES[capability]
-  return rule.kind === 'static' && rule.deniedBy(config)
+/** Whose grants count, and the workspace's organization when the caller already loaded it. */
+interface WorkspaceCapabilityOptions extends PermissionResolutionOptions {
+  organizationId?: string | null
 }
 
 /**
- * Throws when `userId`'s group in `workspaceId` withholds `capability`.
+ * Throws when the group governing `workspaceId` withholds `capability`, counting `userId`'s
+ * grants when `grants` says they are the person acting. `null` for `userId` is a caller with no
+ * person, such as a workspace API key: the group applies alone.
  *
  * A no-op when no group governs the user, so a personal workspace or a
- * non-enterprise organization is unaffected. Pass `organizationId` when the
- * caller has already loaded the workspace. An explicit executor reads current
+ * non-enterprise organization is unaffected. An explicit executor reads current
  * policy directly; otherwise both forms share the per-request memo.
  */
 export async function assertWorkspaceCapability(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  organizationId?: string | null,
+  options: WorkspaceCapabilityOptions,
   executor?: DbOrTx
 ): Promise<void> {
-  const config = executor
-    ? await resolvePermissionGroupConfig(userId, workspaceId, organizationId, executor)
-    : await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
+  const config = await resolvePermissionGroupConfig(
+    userId,
+    workspaceId,
+    options.organizationId,
+    { grants: options.grants },
+    executor
+  )
   if (capabilityDeniedBy(capability, config)) refuseCapability(capability)
 }
 
@@ -67,19 +55,23 @@ export async function assertWorkspaceCapability(
  * own response shape, or a policy that reports a structured decision.
  */
 export async function isWorkspaceCapabilityWithheld(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  organizationId?: string | null
+  options: WorkspaceCapabilityOptions
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
+    await resolvePermissionGroupConfig(userId, workspaceId, options.organizationId, {
+      grants: options.grants,
+    })
   )
 }
 
 /**
- * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}.
+ * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}, decided by
+ * `userId`'s account-level config: the default group plus their grants that apply everywhere.
+ * `null` asks about the organization with no person behind the act: the default group alone.
  *
  * Outside the per-request memo on purpose. That memo is keyed by user and
  * workspace, and this decision is keyed by organization alone, so sharing it
@@ -90,11 +82,12 @@ export async function isWorkspaceCapabilityWithheld(
  */
 export async function isOrganizationCapabilityWithheld(
   organizationId: string,
+  userId: string | null,
   capability: StaticPermissionGroupCapability
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await getUserPermissionConfigForOrganization(organizationId)
+    await getUserPermissionConfigForOrganization(organizationId, userId)
   )
 }
 
@@ -106,11 +99,12 @@ export async function isOrganizationCapabilityWithheld(
  */
 export async function isEntitledOrganizationCapabilityWithheld(
   organizationId: string,
+  userId: string | null,
   capability: StaticPermissionGroupCapability,
   executor: DbOrTx
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await getEntitledOrganizationPermissionConfig(organizationId, executor)
+    await getEntitledOrganizationPermissionConfig(organizationId, userId, executor)
   )
 }

@@ -15,6 +15,9 @@ vi.mock('@/lib/core/config/env-flags', () => ({
 
 const databaseUrl = readTestDatabaseUrl()
 
+/** Where Sim receives the code when a workspace connects an MCP server Sim hosts. */
+const SIM_MCP_CALLBACK = `${process.env.NEXT_PUBLIC_APP_URL}/api/mcp/oauth/callback`
+
 async function loadRuntime() {
   const [
     { db },
@@ -255,14 +258,18 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
           .set({ skipConsent: true })
           .where(eq(schema.oauthClient.clientId, clientId))
       else await grantConsent()
-      expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(false)
+      expect(
+        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+      ).toBe(false)
       const family = await issueFamily()
 
       await db
         .update(schema.permissionGroup)
         .set({ config: { disableOAuthAppAccess: true } })
         .where(eq(schema.permissionGroup.id, groupId))
-      expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(true)
+      expect(
+        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+      ).toBe(true)
       await expect(issueFamily()).rejects.toMatchObject({ body: { error: 'invalid_grant' } })
       await expect(
         runtime.rotateOAuthRefreshToken({
@@ -315,7 +322,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       }
     )
     const request = await runtime
-      .requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', {
+      .requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', true, {
         kind: 'oauth_access_token',
         userId,
         clientId,
@@ -336,47 +343,78 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
   it.each([
     ['no restriction', ['https://claude.ai/api/mcp/auth_callback'], {}, true],
     [
-      'a listed origin',
+      'Claude listed',
       ['https://claude.ai/api/mcp/auth_callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'] },
+      { allowedOAuthApps: ['claude'] },
       true,
     ],
     [
       'an unlisted origin',
       ['https://evil.example/callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'] },
+      { allowedOAuthApps: ['claude'] },
       false,
     ],
+    ['an empty list', ['https://claude.ai/api/mcp/auth_callback'], { allowedOAuthApps: [] }, false],
     [
-      'an empty list',
-      ['https://claude.ai/api/mcp/auth_callback'],
-      { allowedOAuthClientOrigins: [] },
-      false,
-    ],
-    ['a loopback callback with local apps allowed', ['http://127.0.0.1/callback'], {}, true],
-    [
-      'a loopback callback with local apps withheld',
-      ['http://localhost:33418/callback'],
-      { disableLocalOAuthClients: true },
-      false,
-    ],
-    [
-      'an app scheme with local apps withheld',
-      ['cursor://anysphere.cursor-mcp/oauth/callback'],
-      { disableLocalOAuthClients: true },
-      false,
-    ],
-    [
-      'a listed origin beside a loopback callback with local apps withheld',
-      ['https://claude.ai/api/mcp/auth_callback', 'http://127.0.0.1/callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'], disableLocalOAuthClients: true },
-      false,
-    ],
-    [
-      'a loopback callback with only web origins listed',
-      ['http://127.0.0.1/callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'] },
+      'a command-line callback with command-line apps listed',
+      ['http://127.0.0.1:33418/callback'],
+      { allowedOAuthApps: ['command-line'] },
       true,
+    ],
+    [
+      "Cursor's app link with only command-line apps listed",
+      ['cursor://anysphere.cursor-mcp/oauth/callback'],
+      { allowedOAuthApps: ['command-line'] },
+      false,
+    ],
+    [
+      'Claude beside a loopback callback with only Claude listed',
+      ['https://claude.ai/api/mcp/auth_callback', 'http://127.0.0.1/callback'],
+      { allowedOAuthApps: ['claude'] },
+      false,
+    ],
+    ['no callbacks', [], { allowedOAuthApps: ['claude'] }, false],
+    [
+      "Cursor's cloud and loopback callbacks with only command-line apps listed",
+      ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
+      { allowedOAuthApps: ['command-line'] },
+      false,
+    ],
+    [
+      "Cursor's cloud and loopback callbacks with both listed",
+      ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
+      { allowedOAuthApps: ['cursor', 'command-line'] },
+      true,
+    ],
+    [
+      'a listed custom origin',
+      ['https://partner.example/oauth/callback'],
+      { allowedOAuthApps: ['https://partner.example'] },
+      true,
+    ],
+    [
+      "Sim's own MCP callback with only Claude listed",
+      [SIM_MCP_CALLBACK],
+      { allowedOAuthApps: ['claude'] },
+      true,
+    ],
+    [
+      "Sim's own MCP callback with an empty list",
+      [SIM_MCP_CALLBACK],
+      { allowedOAuthApps: [] },
+      false,
+    ],
+    [
+      "a callback that only resembles Sim's own MCP callback",
+      [`${SIM_MCP_CALLBACK}/`],
+      { allowedOAuthApps: ['claude'] },
+      false,
+    ],
+    [
+      "Sim's own MCP callback beside an unlisted origin",
+      [SIM_MCP_CALLBACK, 'https://evil.example/callback'],
+      { allowedOAuthApps: ['claude'] },
+      false,
     ],
   ] as const)('judges an app with %s', async (_, redirectUris, config, allowed) => {
     const { db, schema, eq } = runtime
@@ -398,6 +436,102 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     })
   })
 
+  it.each([
+    ['kiro', ['claude-code'], false],
+    ['Claude Code (sim)', ['claude-code'], true],
+    ['kiro', ['command-line'], true],
+    ['kiro', ['command-line-other'], false],
+    ['cline', ['command-line-other'], true],
+  ] as const)(
+    'judges a command-line app registered as %s against %j by its name',
+    async (name, allowedOAuthApps, allowed) => {
+      const { db, schema, eq } = runtime
+      const groupId = await createDefaultGroup()
+      await grantConsent()
+      await db
+        .update(schema.oauthClient)
+        .set({ name, redirectUris: ['http://localhost/callback'] })
+        .where(eq(schema.oauthClient.clientId, clientId))
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: [...allowedOAuthApps] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      expect(await attemptAsClient()).toEqual({
+        authorize: allowed,
+        issue: allowed,
+        request: allowed,
+      })
+    }
+  )
+
+  it.each([
+    ['Cursor', true],
+    ['kiro', false],
+  ] as const)(
+    "judges Cursor's loopback callback beside its cloud callback by its registered name (%s), with only Cursor listed",
+    async (name, allowed) => {
+      const { db, schema, eq } = runtime
+      const groupId = await createDefaultGroup()
+      await grantConsent()
+      await db
+        .update(schema.oauthClient)
+        .set({
+          name,
+          redirectUris: [
+            'https://www.cursor.com/agents/mcp/oauth/callback',
+            'http://localhost:8787/callback',
+          ],
+        })
+        .where(eq(schema.oauthClient.clientId, clientId))
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['cursor'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      expect(await attemptAsClient()).toEqual({
+        authorize: allowed,
+        issue: allowed,
+        request: allowed,
+      })
+    }
+  )
+
+  it.each([
+    ['kiro', false],
+    ['Claude Code (sim)', true],
+  ] as const)(
+    'refreshes a command-line app registered as %s only while its name stays allowed',
+    async (name, refreshes) => {
+      const { db, schema, eq } = runtime
+      const groupId = await createDefaultGroup()
+      await grantConsent()
+      await db
+        .update(schema.oauthClient)
+        .set({ name, redirectUris: ['http://localhost/callback'] })
+        .where(eq(schema.oauthClient.clientId, clientId))
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['command-line'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+      const family = await issueFamily()
+
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['claude-code'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      await expect(
+        runtime.rotateOAuthRefreshToken({
+          credentials: { clientId, method: 'none' },
+          refreshToken: family.refreshToken,
+        })
+      ).resolves.toMatchObject(
+        refreshes ? { success: true } : { success: false, error: 'invalid_grant' }
+      )
+    }
+  )
+
   it('ends an existing grant on its next refresh and request once its app is removed', async () => {
     const { db, schema, eq } = runtime
     const groupId = await createDefaultGroup()
@@ -408,13 +542,13 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       .where(eq(schema.oauthClient.clientId, clientId))
     await db
       .update(schema.permissionGroup)
-      .set({ config: { allowedOAuthClientOrigins: ['https://claude.ai'] } })
+      .set({ config: { allowedOAuthApps: ['claude'] } })
       .where(eq(schema.permissionGroup.id, groupId))
     const family = await issueFamily()
 
     await db
       .update(schema.permissionGroup)
-      .set({ config: { allowedOAuthClientOrigins: ['https://api.devin.ai'] } })
+      .set({ config: { allowedOAuthApps: ['devin'] } })
       .where(eq(schema.permissionGroup.id, groupId))
 
     await expect(
@@ -426,7 +560,28 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     expect(await attemptAsClient()).toEqual({ authorize: false, issue: false, request: false })
   })
 
-  it('leaves the Sim CLI to its own CLI access setting', async () => {
+  it('governs personal API keys apart from OAuth apps', async () => {
+    const { db, schema, eq } = runtime
+    const groupId = await createDefaultGroup()
+    await grantConsent()
+    await db
+      .update(schema.permissionGroup)
+      .set({ config: { disablePersonalApiKeys: true } })
+      .where(eq(schema.permissionGroup.id, groupId))
+
+    expect(await attemptAsClient()).toEqual({ authorize: true, issue: true, request: true })
+    if (!organizationId) throw new Error('The organization fixture was not created')
+    await expect(
+      runtime.requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', true, {
+        kind: 'personal_api_key',
+        userId,
+        keyId: generateId(),
+        access: 'read',
+      })
+    ).rejects.toMatchObject({ capability: 'personal_api_key.use' })
+  })
+
+  it('treats the Sim CLI as a command-line app', async () => {
     const { db, schema, eq } = runtime
     clientId = 'sim-cli'
     const existing = await db
@@ -449,10 +604,48 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     const groupId = await createDefaultGroup()
     await db
       .update(schema.permissionGroup)
-      .set({ config: { allowedOAuthClientOrigins: [], disableLocalOAuthClients: true } })
+      .set({ config: { allowedOAuthApps: [] } })
       .where(eq(schema.permissionGroup.id, groupId))
 
+    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(true)
+    await db
+      .update(schema.permissionGroup)
+      .set({ config: { allowedOAuthApps: ['command-line'] } })
+      .where(eq(schema.permissionGroup.id, groupId))
     expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(false)
+  })
+
+  it('allows the Sim CLI by its seeded client, never a client that only takes its name', async () => {
+    const { db, schema, eq } = runtime
+    const groupId = await createDefaultGroup()
+    await db
+      .update(schema.permissionGroup)
+      .set({ config: { allowedOAuthApps: ['sim-cli'] } })
+      .where(eq(schema.permissionGroup.id, groupId))
+    await db
+      .update(schema.oauthClient)
+      .set({ name: 'Sim CLI', redirectUris: ['http://127.0.0.1/callback'] })
+      .where(eq(schema.oauthClient.clientId, clientId))
+    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(true)
+
+    const [simCli] = await db
+      .select({ id: schema.oauthClient.id })
+      .from(schema.oauthClient)
+      .where(eq(schema.oauthClient.clientId, 'sim-cli'))
+    if (!simCli) {
+      createdClientIds.push('sim-cli')
+      await db.insert(schema.oauthClient).values({
+        id: generateId(),
+        clientId: 'sim-cli',
+        name: 'Sim CLI',
+        public: true,
+        tokenEndpointAuthMethod: 'none',
+        grantTypes: ['authorization_code', 'refresh_token'],
+        redirectUris: ['http://127.0.0.1/callback'],
+        scopes,
+      })
+    }
+    expect(await runtime.isOAuthClientWithheldForUser(userId, 'sim-cli')).toBe(false)
   })
 
   it.each(['policy restriction', 'enterprise activation'] as const)(
@@ -483,7 +676,9 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
           .set({ config: { disableOAuthAppAccess: true } })
           .where(eq(schema.permissionGroup.id, groupId))
       }
-      expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(false)
+      expect(
+        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+      ).toBe(false)
       const credentials = { clientId, method: 'none' as const }
       const writerReady = createDeferred<number>()
       const releaseWriter = createDeferred<void>()
@@ -559,7 +754,9 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
         expect(refreshSettled).toBe(false)
         releaseWriter.resolve()
         await writer
-        expect(await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(true)
+        expect(
+          await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+        ).toBe(true)
         await expect(refresh).resolves.toMatchObject({ success: false, error: 'invalid_grant' })
         expect(
           await db

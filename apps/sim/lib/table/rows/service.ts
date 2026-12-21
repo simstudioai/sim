@@ -42,6 +42,7 @@ import {
   withReadGuards,
   withSeqscanOff,
 } from '@/lib/table/planner'
+import { readCurrentRowCount } from '@/lib/table/row-changes'
 import { encodeCursor } from '@/lib/table/rows/cursor'
 import { TableRowNotFoundError } from '@/lib/table/rows/errors'
 import {
@@ -51,6 +52,7 @@ import {
   loadExecutionsForRow,
   tableMayHaveRunState,
   writeExecutionsPatch,
+  writeExecutionsPatches,
 } from '@/lib/table/rows/executions'
 import {
   dropDeletedColumns,
@@ -70,6 +72,7 @@ import {
   selectRowIdPage,
 } from '@/lib/table/rows/ordering'
 import { pendingDeleteMask } from '@/lib/table/rows/pending-delete-mask'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import {
   mutateTableRowsWithSecretProvenance,
   type TableRowProvenanceReader,
@@ -116,6 +119,7 @@ import {
   checkUniqueConstraintsDb,
   coerceRowToSchema,
   coerceRowValues,
+  findBatchUpdateUniqueConflict,
   getUniqueColumns,
   type UncoercibleValuePolicy,
   uniqueColumnsInPatch,
@@ -284,6 +288,7 @@ export async function insertRow(
     requestId,
     triggeredByUserId: data.userId,
     capabilityGovernedUserId: data.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (insertRow) failed:', err, { requestId }))
 
   return insertedRow
@@ -321,7 +326,14 @@ export async function batchInsertRows(
     addedRows: rows.length,
     limit: rowLimit,
   })
-  dispatchAfterBatchInsert(written, rows, requestId, data.userId, data.capabilityGovernedUserId)
+  dispatchAfterBatchInsert(
+    written,
+    rows,
+    requestId,
+    data.userId,
+    data.capabilityGovernedUserId,
+    data.capabilityGovernedHoldsGrants
+  )
   return rows
 }
 
@@ -482,7 +494,9 @@ export function dispatchAfterBatchInsert(
   requestId: string,
   actorUserId: string | null | undefined,
   /** The gate's subject for the auto-fire pass; see {@link InsertRowData.capabilityGovernedUserId}. */
-  capabilityGovernedUserId: string | null
+  capabilityGovernedUserId: string | null,
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 ): void {
   void fireTableTrigger(
     table.id,
@@ -507,6 +521,7 @@ export function dispatchAfterBatchInsert(
     requestId,
     triggeredByUserId: actorUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (batchInsertRows) failed:', err, { requestId }))
 }
 
@@ -651,7 +666,7 @@ export async function replaceTableRowsWithTx(
       DELETE FROM ${userTableRows}
       WHERE ${and(
         eq(userTableRows.tableId, data.tableId),
-        eq(userTableRows.workspaceId, data.workspaceId)
+        tableInWorkspace(data.tableId, data.workspaceId)
       )}
       RETURNING 1
     )
@@ -859,7 +874,7 @@ export async function upsertRow(
       .where(
         and(
           eq(userTableRows.tableId, data.tableId),
-          eq(userTableRows.workspaceId, data.workspaceId),
+          tableInWorkspace(data.tableId, data.workspaceId),
           matchFilter
         )
       )
@@ -899,7 +914,7 @@ export async function upsertRow(
               and(
                 eq(userTableRows.id, matchedRowId),
                 eq(userTableRows.tableId, data.tableId),
-                eq(userTableRows.workspaceId, data.workspaceId)
+                tableInWorkspace(data.tableId, data.workspaceId)
               )
             )
             .returning()
@@ -1015,6 +1030,7 @@ export async function upsertRow(
     requestId,
     triggeredByUserId: data.userId,
     capabilityGovernedUserId: data.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (upsertRow) failed:', err, { requestId }))
 
   return result
@@ -1126,7 +1142,7 @@ export async function findRowMatches(
 
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId),
+    tableInWorkspace(table.id, table.workspaceId),
     deleteMask
   )
   let whereClause: SQL | undefined = baseConditions
@@ -1254,7 +1270,7 @@ export async function queryRows(
 
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId),
+    tableInWorkspace(table.id, table.workspaceId),
     deleteMask
   )
 
@@ -1279,28 +1295,19 @@ export async function queryRows(
   // Count and page drain are independent reads — run them concurrently so the
   // `includeTotal` hot path doesn't pay two serial round-trips. Filtered counts
   // go through the tenant-bounded variant (see countRowsTenantBounded); the
-  // unfiltered count already plans an index-only scan on the table_id prefix.
+  // whole table's total is kept as rows are written, so it counts nothing.
   // The count uses the full-view WHERE (no cursor seek): totals cover the whole
   // view, not the remaining pages.
   /**
    * The delete mask counts as a filter: it injects JSONB predicates into `baseConditions`, which
    * is exactly the plan shape `countRowsTenantBounded` exists to keep off a seq scan of the shared
-   * relation. Reading only `userClause` sent a masked-but-unfiltered count down the plain branch,
-   * bounded only by the statement timeout.
+   * relation, and the kept total still includes the rows it hides.
    */
   const hasFilter = Boolean(userClause || deleteMask)
   const countPromise = includeTotal
     ? hasFilter
       ? countRowsTenantBounded(whereClause)
-      : // Unfiltered count plans an index-only scan on the table_id prefix, but
-        // still runs under the read timeout so it can't pin a connection.
-        withReadGuards(async (trx) => {
-          const [r] = await trx
-            .select({ count: count() })
-            .from(userTableRows)
-            .where(whereClause ?? baseConditions)
-          return Number(r.count)
-        })
+      : withReadGuards((trx) => readCurrentRowCount(table.id, table.workspaceId, trx))
     : null
 
   // The inbound seek is honored whenever there's no custom sort; `keysetValid`
@@ -1780,7 +1787,7 @@ function selectRowRecord(
       and(
         eq(userTableRows.id, rowId),
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId)
+        tableInWorkspace(tableId, workspaceId)
       )
     )
     .limit(1)
@@ -1865,7 +1872,7 @@ export async function requireTableRowIds(
       .where(
         and(
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId),
+          tableInWorkspace(tableId, workspaceId),
           inArray(userTableRows.id, chunk)
         )
       )
@@ -1924,6 +1931,80 @@ function rowContentUpdate(data: SQL, now: Date) {
     updatedAt: sql`CASE WHEN ${userTableRows.data} IS DISTINCT FROM ${data}
       THEN ${now.toISOString()}::timestamp ELSE ${userTableRows.updatedAt} END`,
   }
+}
+
+/**
+ * What {@link updateRow} does for an executions-only patch (no cell values), for many rows in
+ * one transaction: lock the rows that still exist, then write every row's patch without a guard.
+ * Rows that no longer exist are skipped, as the single write's not-found is. Fires nothing, as
+ * the single write fires nothing for an executions-only patch.
+ */
+export async function writeRowExecutionsPatches(params: {
+  tableId: string
+  workspaceId: string
+  patches: ReadonlyArray<{
+    rowId: string
+    executionsPatch: Record<string, RowExecutionMetadata | null>
+  }>
+}): Promise<void> {
+  if (params.patches.length === 0) return
+  await db.transaction(async (trx) => {
+    const existing = await trx
+      .select({ id: userTableRows.id })
+      .from(userTableRows)
+      .where(
+        and(
+          inArray(
+            userTableRows.id,
+            params.patches.map((patch) => patch.rowId)
+          ),
+          eq(userTableRows.tableId, params.tableId),
+          tableInWorkspace(params.tableId, params.workspaceId)
+        )
+      )
+      .orderBy(asc(userTableRows.id))
+      .for('update')
+    const existingIds = new Set(existing.map((row) => row.id))
+    await writeExecutionsPatches(
+      trx,
+      params.tableId,
+      params.patches
+        .filter((patch) => existingIds.has(patch.rowId))
+        .map((patch) => ({ rowId: patch.rowId, patch: patch.executionsPatch }))
+    )
+  })
+}
+
+/**
+ * {@link rowContentUpdate} of {@link jsonbMergePatch} for many rows in one statement, each row
+ * merging only its own changed cells. Updates of one row merge in order, as consecutive
+ * statements would. Returns the ids it updated.
+ */
+async function updateRowContents(
+  trx: DbTransaction,
+  tableId: string,
+  workspaceId: string,
+  updates: ReadonlyArray<{ rowId: string; changedColumnIds: string[]; mergedData: RowData }>,
+  now: Date
+): Promise<Set<string>> {
+  const patchByRow = new Map<string, RowData>()
+  for (const { rowId, changedColumnIds, mergedData } of updates) {
+    const patch = patchByRow.get(rowId) ?? {}
+    for (const columnId of changedColumnIds) patch[columnId] = mergedData[columnId]
+    patchByRow.set(rowId, patch)
+  }
+  const rows = JSON.stringify(Array.from(patchByRow, ([id, patch]) => ({ id, patch })))
+  const content = rowContentUpdate(sql`${userTableRows.data} || target.patch`, now)
+  const updated = await trx.execute<{ id: string }>(sql`
+    UPDATE ${userTableRows}
+    SET data = ${content.data}, updated_at = ${content.updatedAt}
+    FROM jsonb_to_recordset(${rows}::jsonb) AS target(id text, patch jsonb)
+    WHERE ${userTableRows.id} = target.id
+      AND ${userTableRows.tableId} = ${tableId}
+      AND ${tableInWorkspace(tableId, workspaceId)}
+    RETURNING ${userTableRows.id} AS id
+  `)
+  return new Set(updated.map((row) => row.id))
 }
 
 export async function updateRow(
@@ -2077,7 +2158,7 @@ export async function updateRow(
         const condition = and(
           eq(userTableRows.id, data.rowId),
           eq(userTableRows.tableId, data.tableId),
-          eq(userTableRows.workspaceId, data.workspaceId)
+          tableInWorkspace(data.tableId, data.workspaceId)
         )
         /**
          * Execution metadata has its own sidecar clock. Lock the content row for
@@ -2182,6 +2263,7 @@ export async function updateRow(
           requestId,
           triggeredByUserId: data.actorUserId,
           capabilityGovernedUserId: data.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
         })
       } catch (err) {
         logger.error('cancel+rerun for in-flight downstream groups failed:', err, { requestId })
@@ -2197,6 +2279,7 @@ export async function updateRow(
     requestId,
     triggeredByUserId: data.actorUserId,
     capabilityGovernedUserId: data.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (updateRow) failed:', err, { requestId }))
 
   return updatedRow
@@ -2400,7 +2483,7 @@ async function persistBulkUpdateBatch(params: {
           .where(
             and(
               eq(userTableRows.tableId, table.id),
-              eq(userTableRows.workspaceId, table.workspaceId),
+              tableInWorkspace(table.id, table.workspaceId),
               inArray(userTableRows.id, ids),
               filterClause
             )
@@ -2430,7 +2513,7 @@ async function persistBulkUpdateBatch(params: {
             .where(
               and(
                 eq(userTableRows.tableId, table.id),
-                eq(userTableRows.workspaceId, table.workspaceId),
+                tableInWorkspace(table.id, table.workspaceId),
                 inArray(userTableRows.id, batchIds)
               )
             )
@@ -2454,7 +2537,9 @@ function dispatchBulkUpdateEffects(
   requestId: string,
   actorUserId: BulkUpdateData['actorUserId'],
   /** The gate's subject for the auto-fire pass; see {@link BulkUpdateData.capabilityGovernedUserId}. */
-  capabilityGovernedUserId: string | null
+  capabilityGovernedUserId: string | null,
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 ): void {
   const affectedRowIdSet = new Set(affectedRowIds)
   const affectedRows = rows.filter((row) => affectedRowIdSet.has(row.id))
@@ -2488,6 +2573,7 @@ function dispatchBulkUpdateEffects(
     requestId,
     triggeredByUserId: actorUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   }).catch((error) =>
     logger.error('auto-dispatch (updateRowsByFilter) failed:', error, { requestId })
   )
@@ -2521,7 +2607,7 @@ export async function updateRowsByFilter(
 
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId)
+    tableInWorkspace(table.id, table.workspaceId)
   )
 
   const patch = deriveBulkUpdatePatch(data.data, table.schema, table, options.uncoercibleValues)
@@ -2602,7 +2688,8 @@ export async function updateRowsByFilter(
         now,
         requestId,
         data.actorUserId,
-        data.capabilityGovernedUserId
+        data.capabilityGovernedUserId,
+        data.capabilityGovernedHoldsGrants
       )
       afterId = nextAfterId
       if (batchRows.length < TABLE_LIMITS.UPDATE_BATCH_SIZE) break
@@ -2660,7 +2747,8 @@ export async function updateRowsByFilter(
     now,
     requestId,
     data.actorUserId,
-    data.capabilityGovernedUserId
+    data.capabilityGovernedUserId,
+    data.capabilityGovernedHoldsGrants
   )
 
   return {
@@ -2793,7 +2881,7 @@ export async function batchUpdateRowsWithTx(
     .where(
       and(
         eq(userTableRows.tableId, data.tableId),
-        eq(userTableRows.workspaceId, data.workspaceId),
+        tableInWorkspace(data.tableId, data.workspaceId),
         inArray(userTableRows.id, rowIds)
       )
     )
@@ -2927,22 +3015,14 @@ export async function batchUpdateRowsWithTx(
           writersByColumn.set(columnId, writers)
         }
       }
-      for (const { rowId, mergedData, columns } of uniqueChecks) {
-        for (const column of columns) {
-          const uniqueValidation = await checkUniqueConstraintsDb(
-            data.tableId,
-            mergedData,
-            { ...live.schema, columns: [column] },
-            writersByColumn.get(getColumnId(column)),
-            trx
-          )
-          if (!uniqueValidation.valid) {
-            throw new OrchestrationError(
-              'validation',
-              `Row ${rowId}: ${uniqueValidation.errors.join(', ')}`
-            )
-          }
-        }
+      const conflict = await findBatchUpdateUniqueConflict(
+        data.tableId,
+        uniqueChecks,
+        writersByColumn,
+        trx
+      )
+      if (conflict) {
+        throw new OrchestrationError('validation', `Row ${conflict.rowId}: ${conflict.message}`)
       }
     }
     return mutateTableRowsWithSecretProvenance(trx, {
@@ -2956,24 +3036,15 @@ export async function batchUpdateRowsWithTx(
         const affectedRowIds: string[] = []
         for (let i = 0; i < mergedUpdates.length; i += TABLE_LIMITS.UPDATE_BATCH_SIZE) {
           const batch = mergedUpdates.slice(i, i + TABLE_LIMITS.UPDATE_BATCH_SIZE)
-          const dataPromises = batch.map(({ rowId, changedColumnIds, mergedData }) =>
-            trx
-              .update(userTableRows)
-              .set(rowContentUpdate(jsonbMergePatch(changedColumnIds, mergedData), now))
-              .where(
-                and(
-                  eq(userTableRows.id, rowId),
-                  eq(userTableRows.tableId, data.tableId),
-                  eq(userTableRows.workspaceId, data.workspaceId)
-                )
-              )
-              .returning({ id: userTableRows.id })
+          const updated = await updateRowContents(trx, data.tableId, data.workspaceId, batch, now)
+          affectedRowIds.push(
+            ...batch.filter(({ rowId }) => updated.has(rowId)).map((u) => u.rowId)
           )
-          const updatedRows = await Promise.all(dataPromises)
-          affectedRowIds.push(...updatedRows.flatMap((rows) => rows.map((row) => row.id)))
-          for (const { rowId, executionsPatch } of batch) {
-            await writeExecutionsPatch(trx, data.tableId, rowId, executionsPatch)
-          }
+          await writeExecutionsPatches(
+            trx,
+            data.tableId,
+            batch.map(({ rowId, executionsPatch }) => ({ rowId, patch: executionsPatch }))
+          )
         }
         return { value: affectedRowIds, affectedRowIds }
       },
@@ -3011,31 +3082,39 @@ export async function batchUpdateRowsWithTx(
         requestId
       )
     }
-    // Per-row cancel+rerun for in-flight downstream groups whose deps just
-    // changed — same orchestration as single-row `updateRow`. Without this,
-    // batch updates would leave running workflows reading stale dep values.
-    // Each row needs its own cancel + manual-incomplete dispatch because
-    // `cancelWorkflowGroupRuns`'s `groupIds` filter is per-row.
-    const rowsWithInFlightDownstream = mergedUpdates.filter(
-      (update) => affectedRowIdSet.has(update.rowId) && update.inFlightDownstreamGroups.length > 0
-    )
-    if (rowsWithInFlightDownstream.length > 0) {
+    // Cancel+rerun for in-flight downstream groups whose deps just changed —
+    // same orchestration as single-row `updateRow`. Without this, batch
+    // updates would leave running workflows reading stale dep values. Rows
+    // that share the same downstream groups share one cancel and one
+    // manual-incomplete dispatch, since `groupIds` applies to every row a
+    // call covers.
+    const rowIdsByDownstreamGroups = new Map<string, { groupIds: string[]; rowIds: string[] }>()
+    for (const update of mergedUpdates) {
+      if (!affectedRowIdSet.has(update.rowId) || update.inFlightDownstreamGroups.length === 0) {
+        continue
+      }
+      const groupIds = [...update.inFlightDownstreamGroups].sort()
+      const key = groupIds.join('\u0000')
+      const entry = rowIdsByDownstreamGroups.get(key)
+      if (entry) entry.rowIds.push(update.rowId)
+      else rowIdsByDownstreamGroups.set(key, { groupIds, rowIds: [update.rowId] })
+    }
+    if (rowIdsByDownstreamGroups.size > 0) {
       void (async () => {
         try {
-          for (const { rowId, inFlightDownstreamGroups } of rowsWithInFlightDownstream) {
-            await cancelWorkflowGroupRuns(data.tableId, rowId, {
-              groupIds: inFlightDownstreamGroups,
-            })
+          for (const { groupIds, rowIds } of rowIdsByDownstreamGroups.values()) {
+            await cancelWorkflowGroupRuns(data.tableId, undefined, { groupIds, rowIds })
             await runWorkflowColumn({
               tableId: data.tableId,
               workspaceId: data.workspaceId,
               mode: 'incomplete',
               isManualRun: true,
-              rowIds: [rowId],
-              groupIds: inFlightDownstreamGroups,
+              rowIds,
+              groupIds,
               requestId,
               triggeredByUserId: data.actorUserId,
               capabilityGovernedUserId: data.capabilityGovernedUserId,
+              capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
             })
           }
         } catch (err) {
@@ -3055,6 +3134,7 @@ export async function batchUpdateRowsWithTx(
         requestId,
         triggeredByUserId: data.actorUserId,
         capabilityGovernedUserId: data.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
       }).catch((err) => logger.error('auto-dispatch (batchUpdateRows) failed:', err, { requestId }))
     }
   }
@@ -3088,7 +3168,7 @@ export async function deleteRowsByFilter(
   // Find matching rows
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId)
+    tableInWorkspace(table.id, table.workspaceId)
   )
 
   const limit = data.limit

@@ -51,8 +51,8 @@ function membersPhrase(count: number): string {
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
-      ? 'Not enforced: requiring two-factor authentication is available on Enterprise plans.'
-      : 'Requiring two-factor authentication is available on Enterprise plans.'
+      ? 'Not enforced. This requires an Enterprise plan.'
+      : 'This requires an Enterprise plan.'
   }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
     return 'Set up two-factor authentication on your own account in General settings before requiring it.'
@@ -123,7 +123,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
         <div className='flex items-center justify-between gap-3'>
           <div className='flex flex-col gap-1'>
             <Label htmlFor='require-two-factor'>Require two-factor authentication</Label>
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {describeTwoFactorPolicy(data, canManage)}
             </p>
           </div>
@@ -197,7 +197,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
         />
       ) : data?.mode === 'gateway' && data.publicIps.length > 0 ? (
         <div className='flex flex-col gap-3'>
-          <p className='text-[var(--text-muted)] text-caption'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Allowlist every address below for supported HTTPS connections.
           </p>
           <div className='flex flex-col gap-2'>
@@ -213,7 +213,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
           </div>
         </div>
       ) : data ? (
-        <p role='status' className='text-[var(--text-muted)] text-sm'>
+        <p role='status' className='text-sm text-[var(--text-muted)]'>
           {data.mode === 'blocked'
             ? 'Supported HTTPS connections are paused.'
             : data.mode === 'gateway'

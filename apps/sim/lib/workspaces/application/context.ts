@@ -3,6 +3,10 @@ import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  toWorkspaceApplicationContext,
+  WORKSPACE_APPLICATION_CONTEXT_COLUMNS,
+} from '@/lib/workspaces/application/context-row'
 
 export interface ActiveWorkspaceApplicationContext extends WorkspaceAuthorizationContext {
   billedAccountUserId: string
@@ -14,12 +18,7 @@ export async function loadWorkspaceApplicationContext(
   options: { includeArchived?: boolean } = {}
 ): Promise<ActiveWorkspaceApplicationContext | null> {
   const [row] = await db
-    .select({
-      id: workspace.id,
-      organizationId: workspace.organizationId,
-      allowPersonalApiKeys: workspace.allowPersonalApiKeys,
-      billedAccountUserId: workspace.billedAccountUserId,
-    })
+    .select(WORKSPACE_APPLICATION_CONTEXT_COLUMNS)
     .from(workspace)
     .where(
       and(
@@ -29,13 +28,7 @@ export async function loadWorkspaceApplicationContext(
     )
     .limit(1)
 
-  if (!row) return null
-  return {
-    workspaceId: row.id,
-    workspaceOrganizationId: row.organizationId,
-    allowPersonalApiKeys: row.allowPersonalApiKeys,
-    billedAccountUserId: row.billedAccountUserId,
-  }
+  return row ? toWorkspaceApplicationContext(row) : null
 }
 
 /** Loads active canonical workspace state required by application authorization. */

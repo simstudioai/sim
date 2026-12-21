@@ -126,7 +126,7 @@ export function CanvasMenu({
             onClose()
           }}
         >
-          <span>Add Block</span>
+          <span>Add block</span>
           <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘K</span>
         </PopoverItem>
         <PopoverItem
@@ -158,7 +158,7 @@ export function CanvasMenu({
             onClose()
           }}
         >
-          Fit to View
+          Fit to view
         </PopoverItem>
 
         {/* Navigation actions */}
@@ -180,7 +180,7 @@ export function CanvasMenu({
             onClose()
           }}
         >
-          <span>Open Logs</span>
+          <span>Open logs</span>
           <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘L</span>
         </PopoverItem>
         <PopoverItem
@@ -189,7 +189,7 @@ export function CanvasMenu({
             onClose()
           }}
         >
-          {isVariablesOpen ? 'Close Variables' : 'Open Variables'}
+          {isVariablesOpen ? 'Close variables' : 'Open variables'}
         </PopoverItem>
         <PopoverItem
           onClick={() => {
@@ -197,7 +197,7 @@ export function CanvasMenu({
             onClose()
           }}
         >
-          {isChatOpen ? 'Close Chat' : 'Open Chat'}
+          {isChatOpen ? 'Close chat' : 'Open chat'}
         </PopoverItem>
       </PopoverContent>
     </Popover>

@@ -7,9 +7,10 @@ import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSdkConnect, mockSdkListTools, mockPinnedClose } = vi.hoisted(() => ({
+const { mockSdkConnect, mockSdkListTools, mockSdkCallTool, mockPinnedClose } = vi.hoisted(() => ({
   mockSdkConnect: vi.fn().mockResolvedValue(undefined),
   mockSdkListTools: vi.fn().mockResolvedValue({ tools: [] }),
+  mockSdkCallTool: vi.fn(),
   mockPinnedClose: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -29,6 +30,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
           getServerCapabilities: vi.fn().mockReturnValue({ tools: { listChanged: true } }),
           setNotificationHandler: vi.fn(),
           listTools: mockSdkListTools,
+          callTool: mockSdkCallTool,
         })
       }
     }
@@ -38,7 +40,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: vi.fn().mockImplementation(
     class {
-      onclose: null = null
+      onclose = null
       sessionId = 'test-session'
     }
   ),
@@ -304,6 +306,52 @@ describe('McpClient notification handler', () => {
     expect(client.getStatus().lastError).toBe('Authentication failed')
   })
 
+  it.each([
+    { name: 'logs a tool call its caller aborted below error level', aborted: true },
+    { name: 'logs a tool call that failed on its own as an error', aborted: false },
+  ])('$name and rethrows its error', async ({ aborted }) => {
+    const error = new Error('stream ended')
+    const controller = new AbortController()
+    mockSdkCallTool.mockImplementationOnce(async () => {
+      if (aborted) controller.abort()
+      throw error
+    })
+    const client = new McpClient({
+      config: createConfig(),
+      securityPolicy: { requireConsent: false, auditLevel: 'basic' },
+    })
+    await client.connect()
+
+    await expect(
+      client.callTool({ name: 'search', arguments: {} }, { signal: controller.signal })
+    ).rejects.toBe(error)
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(aborted ? 0 : 1)
+  })
+
+  it('logs a connect its caller cancelled as cancelled, not as a warning', async () => {
+    const controller = new AbortController()
+    mockSdkConnect.mockImplementationOnce(async () => {
+      controller.abort()
+      throw new Error('This operation was aborted')
+    })
+    const client = new McpClient({
+      config: createConfig(),
+      securityPolicy: { requireConsent: false, auditLevel: 'basic' },
+    })
+
+    await expect(client.connect({ signal: controller.signal })).rejects.toThrow()
+
+    expect(mockLogger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('Failed to connect'),
+      expect.anything()
+    )
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to connect'),
+      expect.objectContaining({ outcome: 'cancelled' })
+    )
+  })
+
   it('logs tools/list failures without echoed credentials or session identifiers', async () => {
     const secret = 'opaque-tools-list-credential'
     mockSdkListTools.mockRejectedValueOnce(new Error(`Upstream rejected ${secret}`))
@@ -355,6 +403,39 @@ describe('McpClient notification handler', () => {
     expect(vi.mocked(StreamableHTTPClientTransport).mock.calls.at(-1)?.[1]).not.toHaveProperty(
       'requestInit'
     )
+  })
+
+  it('refuses a header that is still sealed before building any transport', () => {
+    const transportsBefore = vi.mocked(StreamableHTTPClientTransport).mock.calls.length
+    const fetchesBefore = vi.mocked(createGuardedMcpFetch).mock.calls.length
+    const sealed = `enc:v1:00000000:${'0'.repeat(24)}::${'0'.repeat(32)}`
+
+    expect(
+      () =>
+        new McpClient({
+          config: {
+            ...createConfig(),
+            authType: 'headers',
+            headers: { 'X-Trace': 'plain', Authorization: sealed },
+          },
+        })
+    ).toThrow('An MCP server header could not be decrypted')
+    expect(vi.mocked(StreamableHTTPClientTransport).mock.calls).toHaveLength(transportsBefore)
+    expect(vi.mocked(createGuardedMcpFetch).mock.calls).toHaveLength(fetchesBefore)
+  })
+
+  it('sends a header that only resembles an envelope', () => {
+    new McpClient({
+      config: {
+        ...createConfig(),
+        authType: 'headers',
+        headers: { Authorization: 'Bearer enc:v1:not-an-envelope' },
+      },
+    })
+
+    expect(vi.mocked(StreamableHTTPClientTransport).mock.calls.at(-1)?.[1]).toMatchObject({
+      requestInit: { headers: { Authorization: 'Bearer enc:v1:not-an-envelope' } },
+    })
   })
 })
 

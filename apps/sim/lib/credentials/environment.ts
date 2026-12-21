@@ -13,13 +13,14 @@ import {
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { isManagedCredentialGroupBindingLive } from '@/lib/credential-groups/credentials'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   getEffectiveWorkspacePermission,
+  getWorkspaceWithOwner,
   hasWorkspaceAdminAccess,
 } from '@/lib/workspaces/permissions/utils'
 
@@ -62,6 +63,7 @@ async function getWorkspaceMembership(
 export interface CredentialCreationWorkspaceContext extends WorkspaceMembership {
   organizationId: string | null
   canWrite: boolean
+  canAdmin: boolean
 }
 
 /**
@@ -111,13 +113,14 @@ export async function getCredentialCreationWorkspaceContext(params: {
     organizationId: workspaceRow.organizationId,
     memberUserIds: [...memberUserIds],
     canWrite: permissionSatisfies(effectivePermission, 'write'),
+    canAdmin: permissionSatisfies(effectivePermission, 'admin'),
   }
 }
 
 export interface WorkspaceEnvKeyAdminAccess {
   /** Keys for which the caller is an active credential admin. */
   adminKeys: Set<string>
-  /** Keys that already have an `env_workspace` credential (regardless of role). */
+  /** Keys that already exist in the workspace: a stored value, an `env_workspace` credential, or both. */
   knownKeys: Set<string>
 }
 
@@ -182,67 +185,74 @@ export async function getPersonalEnvKeyRawAccess(params: {
   return { ownedKeys, adminKeys }
 }
 
-/**
- * Whether the workspace holds a value under this env key, read from the authoritative
- * `workspace_environment.variables` map.
- *
- * Deliberately NOT {@link getWorkspaceEnvKeyAdminAccess}'s `knownKeys`, which answers the
- * narrower "does an `env_workspace` credential row exist". A legacy value written before the
- * credential ACL existed has no such row yet still wins at run time, so a gate that reads
- * `knownKeys` as "there is no workspace secret here" would let a non-admin through on exactly
- * the keys that predate the ACL. Callers deciding whether a NAME belongs to the workspace must
- * ask this; callers deciding who may administer an ACL keep asking `knownKeys`.
- */
-export async function hasWorkspaceEnvValue(params: {
-  workspaceId: string
-  envKey: string
-}): Promise<boolean> {
-  const [row] = await db
+/** The workspace's env names, read from the authoritative `workspace_environment.variables` map. */
+async function getStoredWorkspaceEnvKeys(
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<Set<string>> {
+  const [row] = await executor
     .select({ variables: workspaceEnvironment.variables })
     .from(workspaceEnvironment)
-    .where(eq(workspaceEnvironment.workspaceId, params.workspaceId))
+    .where(eq(workspaceEnvironment.workspaceId, workspaceId))
     .limit(1)
 
   const variables = row?.variables
-  if (!variables || typeof variables !== 'object') return false
-  return Object.hasOwn(variables as Record<string, unknown>, params.envKey)
+  return new Set(variables && typeof variables === 'object' ? Object.keys(variables) : [])
+}
+
+/** Whether the workspace holds a value under this env key, with or without a credential row. */
+export async function hasWorkspaceEnvValue(params: {
+  workspaceId: string
+  envKey: string
+  executor?: DbOrTx
+}): Promise<boolean> {
+  return (await getStoredWorkspaceEnvKeys(params.workspaceId, params.executor)).has(params.envKey)
 }
 
 /**
  * For a set of workspace env keys, resolves which the caller may administer
- * (active `credential_member` with role `admin`) and which already have an
- * `env_workspace` credential at all. Keys absent from `knownKeys` have no ACL
- * yet (new or legacy), letting routes fall back to a workspace-permission gate.
+ * (active `credential_member` with role `admin`) and which already exist. Only a
+ * key absent from `knownKeys` is new, letting routes fall back to a
+ * workspace-permission gate.
+ *
+ * Existence counts stored values as well as credential rows: a legacy value
+ * written before the credential ACL has no row, so it is in `knownKeys` with no
+ * possible admin key and only a workspace admin may change it.
  */
 export async function getWorkspaceEnvKeyAdminAccess(params: {
   workspaceId: string
   envKeys: string[]
   userId: string
+  executor?: DbOrTx
 }): Promise<WorkspaceEnvKeyAdminAccess> {
   const { workspaceId, envKeys, userId } = params
-  const keys = Array.from(new Set(envKeys.filter(Boolean)))
+  const executor = params.executor ?? db
+  const keys = Array.from(new Set(envKeys))
   if (keys.length === 0) return { adminKeys: new Set(), knownKeys: new Set() }
 
-  const rows = await db
-    .select({
-      envKey: credential.envKey,
-      role: credentialMember.role,
-      status: credentialMember.status,
-    })
-    .from(credential)
-    .leftJoin(
-      credentialMember,
-      and(eq(credentialMember.credentialId, credential.id), eq(credentialMember.userId, userId))
-    )
-    .where(
-      and(
-        eq(credential.workspaceId, workspaceId),
-        eq(credential.type, 'env_workspace'),
-        inArray(credential.envKey, keys)
+  const [rows, storedKeys] = await Promise.all([
+    executor
+      .select({
+        envKey: credential.envKey,
+        role: credentialMember.role,
+        status: credentialMember.status,
+      })
+      .from(credential)
+      .leftJoin(
+        credentialMember,
+        and(eq(credentialMember.credentialId, credential.id), eq(credentialMember.userId, userId))
       )
-    )
+      .where(
+        and(
+          eq(credential.workspaceId, workspaceId),
+          eq(credential.type, 'env_workspace'),
+          inArray(credential.envKey, keys)
+        )
+      ),
+    getStoredWorkspaceEnvKeys(workspaceId, executor),
+  ])
 
-  const knownKeys = new Set<string>()
+  const knownKeys = new Set(keys.filter((key) => storedKeys.has(key)))
   const adminKeys = new Set<string>()
   for (const row of rows) {
     if (!row.envKey) continue
@@ -250,6 +260,28 @@ export async function getWorkspaceEnvKeyAdminAccess(params: {
     if (row.role === 'admin' && row.status === 'active') adminKeys.add(row.envKey)
   }
   return { adminKeys, knownKeys }
+}
+
+/**
+ * The keys of a save that its user may not change, checked again inside the save's transaction
+ * once it holds `lockWorkspaceEnvMap`. Saves authorize before their transaction, and the first
+ * value saved under a name someone else reserved hands the record over under this same lock, so a
+ * save the reserver authorized before that would otherwise land after it as a rotation: replacing
+ * the value and, through the secrets API, making it visible again. Same rule as the authorization:
+ * a key that already exists needs a workspace admin or an admin of that key.
+ */
+export async function getUnwritableWorkspaceEnvKeys(
+  tx: DbTransaction,
+  params: { workspaceId: string; envKeys: string[]; userId: string }
+): Promise<string[]> {
+  const { adminKeys, knownKeys } = await getWorkspaceEnvKeyAdminAccess({ ...params, executor: tx })
+  const unwritable = params.envKeys.filter((key) => knownKeys.has(key) && !adminKeys.has(key))
+  if (unwritable.length === 0) return []
+  const ws = await getWorkspaceWithOwner(params.workspaceId, { executor: tx })
+  const workspaceAdmin =
+    ws !== null &&
+    permissionSatisfies(await getEffectiveWorkspacePermission(params.userId, ws, tx), 'admin')
+  return workspaceAdmin ? [] : unwritable
 }
 
 interface AccessibleEnvCredential {
@@ -344,7 +376,8 @@ async function ensureWorkspaceCredentialMemberships(
 export async function syncWorkspaceEnvCredentials(params: {
   workspaceId: string
   envKeys: string[]
-  actingUserId: string
+  /** Creator of any record this adds; the workspace owner when no person acted. */
+  actingUserId: string | null
 }) {
   const { workspaceId, envKeys, actingUserId } = params
   const { ownerId, memberUserIds } = await getWorkspaceMembership(workspaceId)
@@ -385,7 +418,7 @@ export async function syncWorkspaceEnvCredentials(params: {
           type: 'env_workspace' as const,
           displayName: envKey,
           envKey,
-          createdBy: actingUserId,
+          createdBy: actingUserId ?? ownerId,
           createdAt: now,
           updatedAt: now,
         }))
@@ -420,19 +453,106 @@ export async function syncWorkspaceEnvCredentials(params: {
 }
 
 /**
- * Creates credential records and bulk-inserts memberships for newly added workspace env keys.
- * Use this instead of `syncWorkspaceEnvCredentials` when the caller knows exactly which keys are new.
+ * Hands workspace env records that existed before their key had a value to the person saving the
+ * first value. The credentials API creates a record for any name and makes its creator the
+ * record's admin, so without this, whoever reserved a name could read the value a workspace admin
+ * later saves under it. Unless the saver created the record, the saver becomes its active admin,
+ * every other admin a member (another member's revoked membership stays revoked), and the record
+ * stops being visible (`unredacted`) to every member unless the saver marks it so.
+ *
+ * Runs under the save's `lockWorkspaceEnvMap` and keeps the records locked until the save commits.
+ * Admin writes re-check admin under the record lock (`lockCredentialForAdminWrite`) and saves
+ * under the map lock (`getUnwritableWorkspaceEnvKeys`), so a grant, visibility change or value the
+ * reserver sent before this ran cannot land after it.
+ */
+async function giveReservedWorkspaceEnvCredentialsToSaver(params: {
+  workspaceId: string
+  envKeys: string[]
+  actingUserId: string
+  now: Date
+  executor: DbOrTx
+}): Promise<void> {
+  const { workspaceId, envKeys, actingUserId, now, executor } = params
+
+  const reserved = await executor
+    .select({ id: credential.id, createdBy: credential.createdBy })
+    .from(credential)
+    .where(
+      and(
+        eq(credential.workspaceId, workspaceId),
+        eq(credential.type, 'env_workspace'),
+        inArray(credential.envKey, envKeys)
+      )
+    )
+    .for('update')
+  const credentialIds = reserved
+    .filter((row) => row.createdBy !== actingUserId)
+    .map((row) => row.id)
+
+  for (const ids of chunkArray(credentialIds, ENV_CREDENTIAL_WRITE_CHUNK_SIZE)) {
+    await executor
+      .update(credential)
+      .set({ unredacted: false, updatedAt: now })
+      .where(inArray(credential.id, ids))
+    await executor
+      .update(credentialMember)
+      .set({ role: 'member', updatedAt: now })
+      .where(
+        and(
+          inArray(credentialMember.credentialId, ids),
+          eq(credentialMember.role, 'admin'),
+          ne(credentialMember.userId, actingUserId)
+        )
+      )
+    await executor
+      .insert(credentialMember)
+      .values(
+        ids.map((credentialId) => ({
+          id: generateId(),
+          credentialId,
+          userId: actingUserId,
+          role: 'admin' as const,
+          status: 'active' as const,
+          joinedAt: now,
+          invitedBy: actingUserId,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      .onConflictDoUpdate({
+        target: [credentialMember.credentialId, credentialMember.userId],
+        set: {
+          role: 'admin',
+          status: 'active',
+          joinedAt: sql`COALESCE(${credentialMember.joinedAt}, excluded.joined_at)`,
+          updatedAt: now,
+        },
+      })
+  }
+}
+
+/**
+ * Creates credential records and bulk-inserts memberships for the workspace env keys a save just
+ * wrote. Use this instead of `syncWorkspaceEnvCredentials` when the caller knows exactly which keys
+ * the save wrote and which of them had no value before it.
  */
 export async function createWorkspaceEnvCredentials(params: {
   workspaceId: string
+  /** Keys that had no stored value before this save. */
   newKeys: string[]
+  /**
+   * Keys that already had a stored value. One stored before the credential ACL has no record and
+   * gets one; an existing record keeps its roles.
+   */
+  rotatedKeys?: string[]
   actingUserId: string
   updatedAt?: Date
   executor?: DbOrTx
 }): Promise<void> {
-  const { workspaceId, newKeys, actingUserId } = params
+  const { workspaceId, actingUserId } = params
   const executor = params.executor ?? db
-  const keys = Array.from(new Set(newKeys.filter(Boolean)))
+  const newKeys = new Set(params.newKeys.filter(Boolean))
+  const keys = Array.from(new Set([...newKeys, ...(params.rotatedKeys ?? []).filter(Boolean)]))
   if (keys.length === 0) return
 
   const { ownerId, memberUserIds } = await getWorkspaceMembership(workspaceId, executor)
@@ -452,13 +572,28 @@ export async function createWorkspaceEnvCredentials(params: {
     updatedAt: now,
   }))
   const createdIds: string[] = []
+  const createdKeys = new Set<string>()
   for (const values of chunkArray(credentialValues, ENV_CREDENTIAL_WRITE_CHUNK_SIZE)) {
     const inserted = await executor
       .insert(credential)
       .values(values)
       .onConflictDoNothing()
-      .returning({ id: credential.id })
-    createdIds.push(...inserted.map((row) => row.id))
+      .returning({ id: credential.id, envKey: credential.envKey })
+    for (const row of inserted) {
+      createdIds.push(row.id)
+      if (row.envKey) createdKeys.add(row.envKey)
+    }
+  }
+
+  const reservedKeys = Array.from(newKeys).filter((key) => !createdKeys.has(key))
+  if (reservedKeys.length > 0) {
+    await giveReservedWorkspaceEnvCredentialsToSaver({
+      workspaceId,
+      envKeys: reservedKeys,
+      actingUserId,
+      now,
+      executor,
+    })
   }
 
   if (createdIds.length === 0 || memberUserIds.length === 0) return

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
+import { actionableApiKeyError } from '@/lib/api-key/policy-messages'
 import { getUsageLimitsContract, usageLimitsRequestSchema } from '@/lib/api/contracts/usage-limits'
 import { AuthType, checkHybridAuth } from '@/lib/auth/hybrid'
 import { checkServerSideUsageLimits } from '@/lib/billing'
@@ -16,7 +17,10 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   try {
     const auth = await checkHybridAuth(request, { requireWorkflowId: false })
     if (!auth.success || !auth.userId) {
-      return createCodedErrorResponse('Authentication required', 401)
+      return createCodedErrorResponse(
+        actionableApiKeyError(auth.error) ?? 'Authentication required',
+        401
+      )
     }
     usageLimitsRequestSchema.parse({})
     const authenticatedUserId = auth.userId

@@ -1,3 +1,6 @@
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
+
 export type Principal =
   | AdminPrincipal
   | SessionPrincipal
@@ -10,18 +13,18 @@ export type Principal =
   | SystemPrincipal
   | CredentialGroupEnrollmentPrincipal
   | ScimConnectionPrincipal
+  | OrganizationApiKeyPrincipal
   | SlackInstallationPrincipal
   | SlackAppPrincipal
 
 /** Platform administration access, separate from workspace ownership. */
-export type AdminCredentialAccess = 'read' | 'write'
+type AdminCredentialAccess = 'read' | 'write'
 
 /** Authenticated platform operator or service, never a fabricated human identity. */
 export interface AdminPrincipal {
   kind: 'admin'
   credential:
-    | { kind: 'environment'; humanEmail?: string }
-    | { kind: 'service'; credentialId: string }
+    { kind: 'environment'; humanEmail?: string } | { kind: 'service'; credentialId: string }
   access: AdminCredentialAccess
 }
 
@@ -62,13 +65,18 @@ export interface PersonalApiKeyPrincipal {
   userId: string
   keyId: string
   access: ApiKeyAccess
+  /** Absent on a principal restored from a workflow run: the General API at `access`, nothing else. */
+  scopes?: readonly PersonalApiKeyScope[]
+  /** Admission-time display metadata for the audit trail; never grants authority. */
+  keyName?: string
 }
 
 /**
  * A person acting through an OAuth access token a registered client obtained
  * with their consent. The same authorization class as a personal API key — a
- * human subject, governed by their permission group and by the workspace's
- * personal-key policy — narrowed by `scopes` and bounded by `expiresAt`.
+ * human subject, governed by their permission group's OAuth app settings and by
+ * the workspace's personal-key setting — narrowed by `scopes` and bounded by
+ * `expiresAt`.
  */
 export interface OAuthAccessTokenPrincipal {
   kind: 'oauth_access_token'
@@ -107,6 +115,23 @@ export interface ScimConnectionPrincipal {
   connectionId: string
   credentialId: string
   scopes: readonly ScimCredentialScope[]
+}
+
+/**
+ * An organization's automation, authenticated by a key the organization owns.
+ *
+ * Like {@link ScimConnectionPrincipal} it represents no human, so it outlives
+ * the administrator who created it and never borrows anyone's grants: it reaches
+ * only operations that admit it, within its own organization and `scopes`.
+ * `keyName` is admission-time display metadata for the audit trail; it never
+ * grants authority.
+ */
+export interface OrganizationApiKeyPrincipal {
+  kind: 'organization_api_key'
+  organizationId: string
+  keyId: string
+  keyName: string
+  scopes: readonly OrganizationApiKeyScope[]
 }
 
 export interface ExternalUserSubject {
@@ -168,10 +193,18 @@ interface DelegatedPrincipalBase {
   }
 }
 
-export interface SubjectDelegatedPrincipal extends DelegatedPrincipalBase {
-  serviceId: 'copilot' | 'realtime'
-  subjectUserId: string
+/**
+ * Whether the Chat turn a Copilot principal was minted for is its subject's own request, so the
+ * subject's access grants count. False for a stand-in turn: one a schedule, webhook, workspace API
+ * key, public chat or unattributed message started under someone's identity.
+ */
+interface CopilotTurnAuthority {
+  userIsActing: boolean
 }
+
+export type SubjectDelegatedPrincipal = DelegatedPrincipalBase & { subjectUserId: string } & (
+    ({ serviceId: 'copilot' } & CopilotTurnAuthority) | { serviceId: 'realtime' }
+  )
 
 interface WorkflowExecutionDelegationContext {
   kind: 'workflow_execution'
@@ -189,6 +222,21 @@ interface WorkflowExecutionDelegationContext {
     kind: 'legacy_execution_user'
     userId: string
   }
+  /**
+   * The person the run's own group gates decide about, `null` for an actorless run, and whether
+   * their access grants count, as the run resolved them. Bound from the run's trusted in-process
+   * context, or from the signed delegation token the executor minted for one hop; never from a
+   * stored payload. Without it (a token minted before the claim, or a binding outside a run's tool
+   * loop) the run is decided about its actor, counting grants only when the principal that
+   * started the run is that person, and refused when it has no actor: never left ungated.
+   */
+  governedSubject?: ExecutorGovernedSubject
+}
+
+/** {@link WorkflowExecutionDelegationContext.governedSubject}. */
+export interface ExecutorGovernedSubject {
+  userId: string | null
+  holdsGrants: boolean
 }
 
 export type WorkflowExecutionAuthority =
@@ -256,11 +304,11 @@ interface ResourceDelegatedPrincipalBase {
 /** Human authority for entity-owned resources; never a workflow execution principal. */
 export type ResourceDelegatedPrincipal = ResourceDelegatedPrincipalBase &
   (
-    | {
+    | ({
         serviceId: 'copilot'
         scope: ResourceDelegationScope
         invocation: { kind: 'chat'; chatId: string } | { kind: 'workspace'; workspaceId: string }
-      }
+      } & CopilotTurnAuthority)
     | {
         serviceId: 'realtime'
         scope: (ResourceEntityScope & { fileId: string }) | ResourceFileCollectionObservationScope
@@ -268,7 +316,7 @@ export type ResourceDelegatedPrincipal = ResourceDelegatedPrincipalBase &
       }
   )
 
-/** Search-only authority delegated by a current organization member. */
+/** Authority delegated by a current organization member, for what its `resourceScope` names. */
 interface OrganizationDelegatedPrincipalBase {
   kind: 'organization_delegated'
   organizationId: string
@@ -281,7 +329,7 @@ interface OrganizationDelegatedPrincipalBase {
 
 export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase &
   (
-    | { serviceId: 'copilot'; resourceScope: { chatId: string } }
+    | ({ serviceId: 'copilot'; resourceScope: { chatId: string } } & CopilotTurnAuthority)
     | {
         serviceId: 'slack-search'
         resourceScope: { installationId: string; eventId: string }
@@ -290,6 +338,13 @@ export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase 
         /** A workflow run acting for its person, minted in-process from a bound executor delegation. */
         serviceId: 'executor'
         resourceScope: { workflowId: string; workspaceId: string; executionId?: string }
+        /** The bound delegation's run, whose starting principal decides whether grants count. */
+        delegationContext: WorkflowExecutionDelegationContext
+      }
+    | {
+        /** The realtime relay acting for one socket's person, on one document of one meeting. */
+        serviceId: 'realtime'
+        resourceScope: { meetingId: string; part: 'notes' | 'summary'; connectionId: string }
       }
   )
 
@@ -297,6 +352,12 @@ export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase 
 export type ExecutorOrganizationDelegatedPrincipal = Extract<
   OrganizationDelegatedPrincipal,
   { serviceId: 'executor' }
+>
+
+/** The realtime relay's authority over one document of a meeting. */
+export type RealtimeOrganizationDelegatedPrincipal = Extract<
+  OrganizationDelegatedPrincipal,
+  { serviceId: 'realtime' }
 >
 
 /** How long an executor delegation, workspace or organization, may live. */
@@ -397,11 +458,12 @@ export type WorkflowExecutionPrincipal =
 
 /**
  * A write key serializes without `access`, the shape every deployed parser
- * accepts; only a read key carries it.
+ * accepts; only a read key carries it. A personal key's scopes are never
+ * serialized: a deployed parser refuses a field it does not know.
  */
 type SerializedApiKeyPrincipal<P extends PersonalApiKeyPrincipal | WorkspaceApiKeyPrincipal> = Omit<
   P,
-  'access'
+  'access' | 'scopes' | 'keyName'
 > & { access?: 'read' }
 
 type SerializedWorkflowExecutionPrincipal =
@@ -515,7 +577,10 @@ export function serializePrincipal(principal: WorkflowExecutionPrincipal): Seria
   switch (principal.kind) {
     case 'session':
       return { version: 1, principal: { ...principal } }
-    case 'personal_api_key':
+    case 'personal_api_key': {
+      const { access, scopes: _scopes, keyName: _keyName, ...rest } = principal
+      return { version: 1, principal: access === 'read' ? { ...rest, access } : rest }
+    }
     case 'workspace_api_key': {
       const { access, ...rest } = principal
       return { version: 1, principal: access === 'read' ? { ...rest, access } : rest }
@@ -539,15 +604,25 @@ export function serializePrincipal(principal: WorkflowExecutionPrincipal): Seria
         }
       }
       return { version: 1, principal: { ...principal } }
-    case 'delegated':
+    case 'delegated': {
+      /** Written field by field so `userIsActing` never enters the strictly parsed principal. */
+      const { kind, serviceId, subjectUserId, workspaceId, delegationId, audience, resourceScope } =
+        principal
       return {
         version: 1,
         principal: {
-          ...principal,
+          kind,
+          serviceId,
+          subjectUserId,
+          workspaceId,
+          delegationId,
+          audience,
           issuedAt: principal.issuedAt.toISOString(),
           expiresAt: principal.expiresAt.toISOString(),
+          ...(resourceScope ? { resourceScope } : {}),
         },
       }
+    }
     default:
       throw new Error('Principal cannot be persisted for workflow execution')
   }
@@ -678,12 +753,11 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
         ['resourceScope']
       )
       const serviceId = requireString(principal.serviceId, 'serviceId')
-      if (!['copilot', 'realtime'].includes(serviceId)) {
+      if (serviceId !== 'copilot' && serviceId !== 'realtime') {
         throw new Error(`Unsupported delegated principal service ${serviceId}`)
       }
-      return {
+      const delegated = {
         kind,
-        serviceId: serviceId as SubjectDelegatedPrincipal['serviceId'],
         subjectUserId: requireString(principal.subjectUserId, 'subjectUserId'),
         workspaceId: requireString(principal.workspaceId, 'workspaceId'),
         delegationId: requireString(principal.delegationId, 'delegationId'),
@@ -694,6 +768,10 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
           ? {}
           : { resourceScope: parseResourceScope(principal.resourceScope) }),
       }
+      /** Whether it was its subject's own turn travels beside it: {@link parsePrincipalFields}. */
+      return serviceId === 'realtime'
+        ? { ...delegated, serviceId }
+        : { ...delegated, serviceId, userIsActing: false }
     }
     case 'resource_delegated':
       throw new Error('Resource delegation cannot be persisted for workflow execution')
@@ -704,6 +782,47 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
   }
 }
 
+/**
+ * A serialized principal and whether its Copilot turn was its subject's own, as sibling fields of
+ * whatever carries them (a token's claims, a job payload, a snapshot's metadata).
+ *
+ * The bit stays outside the principal because every deployed {@link parsePrincipal} refuses a field
+ * it does not know, while every carrier ignores an unknown sibling: a reader on the previous
+ * version still parses the principal, as a stand-in, rather than failing the run.
+ */
+export interface SerializedPrincipalFields {
+  principal: SerializedPrincipalV1
+  principalUserIsActing?: true
+}
+
+export function serializePrincipalFields(
+  principal: WorkflowExecutionPrincipal
+): SerializedPrincipalFields {
+  const acting =
+    principal.kind === 'delegated' && principal.serviceId === 'copilot' && principal.userIsActing
+  return {
+    principal: serializePrincipal(principal),
+    ...(acting ? { principalUserIsActing: true } : {}),
+  }
+}
+
+/** Reads {@link SerializedPrincipalFields}; a carrier without the bit holds a stand-in. */
+export function parsePrincipalFields(fields: {
+  principal?: unknown
+  principalUserIsActing?: unknown
+}): WorkflowExecutionPrincipal {
+  const principal = parsePrincipal(fields.principal)
+  if (fields.principalUserIsActing === undefined) return principal
+  if (
+    fields.principalUserIsActing !== true ||
+    principal.kind !== 'delegated' ||
+    principal.serviceId !== 'copilot'
+  ) {
+    throw new Error('Only a serialized Copilot principal can be recorded as acting')
+  }
+  return { ...principal, userIsActing: true }
+}
+
 export type PrincipalActor =
   | Pick<AdminPrincipal, 'kind' | 'credential'>
   | Omit<SlackAppPrincipal, 'receivedAt'>
@@ -712,6 +831,8 @@ export type PrincipalActor =
       serviceId: ResourceDelegatedPrincipal['serviceId']
       subjectUserId: string
       delegationId: string
+      /** The chat a Copilot delegation acted in. */
+      chatId?: string
     }
   | {
       kind: 'organization_delegated'
@@ -719,6 +840,8 @@ export type PrincipalActor =
       subjectUserId: string
       organizationId: string
       delegationId: string
+      /** The chat a Copilot delegation acted in. */
+      chatId?: string
     }
   | { kind: 'session'; userId: string }
   | Omit<SlackInstallationPrincipal, 'receivedAt' | 'credentialVersion'>
@@ -742,6 +865,9 @@ export type PrincipalActor =
       /** The workflow, and the run of it, an executor delegation acted for. */
       workflowId?: string
       executionId?: string
+      /** The chat, and the execution of its turn, a Copilot delegation acted for. */
+      chatId?: string
+      chatExecutionId?: string
     }
   | {
       kind: 'credential_group_enrollment'
@@ -756,6 +882,12 @@ export type PrincipalActor =
       organizationId: string
       connectionId: string
       credentialId: string
+    }
+  | {
+      kind: 'organization_api_key'
+      organizationId: string
+      keyId: string
+      keyName: string
     }
 
 export interface PrincipalAttribution {
@@ -782,9 +914,7 @@ export interface PrincipalAttributionContext {
 }
 
 export type PrincipalSubject =
-  | { kind: 'sim_user'; userId: string }
-  | ExternalUserSubject
-  | AuthenticatedEmailSubject
+  { kind: 'sim_user'; userId: string } | ExternalUserSubject | AuthenticatedEmailSubject
 
 /** Resolves a stable human or provider subject without inventing one for actorless callers. */
 export function resolvePrincipalSubject(principal: Principal): PrincipalSubject | null {
@@ -811,6 +941,7 @@ export function resolvePrincipalSubject(principal: Principal): PrincipalSubject 
     case 'workspace_api_key':
     case 'credential_group_enrollment':
     case 'scim_connection':
+    case 'organization_api_key':
     case 'slack_installation':
     case 'slack_app':
     case 'admin':
@@ -867,6 +998,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
       }
     case 'delegated': {
       const execution = principal.serviceId === 'executor' ? principal.delegationContext : undefined
+      const chat = principal.serviceId === 'copilot' ? principal.resourceScope : undefined
       return {
         kind: principal.kind,
         serviceId: principal.serviceId,
@@ -874,6 +1006,8 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         delegationId: principal.delegationId,
         ...(execution ? { workflowId: execution.workflowId } : {}),
         ...(execution?.executionId ? { executionId: execution.executionId } : {}),
+        ...(chat?.chatId ? { chatId: chat.chatId } : {}),
+        ...(chat?.executionId ? { chatExecutionId: chat.executionId } : {}),
       }
     }
     case 'resource_delegated':
@@ -882,6 +1016,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         serviceId: principal.serviceId,
         subjectUserId: principal.subjectUserId,
         delegationId: principal.delegationId,
+        ...(principal.invocation.kind === 'chat' ? { chatId: principal.invocation.chatId } : {}),
       }
     case 'organization_delegated':
       return {
@@ -890,6 +1025,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         subjectUserId: principal.subjectUserId,
         organizationId: principal.organizationId,
         delegationId: principal.delegationId,
+        ...(principal.serviceId === 'copilot' ? { chatId: principal.resourceScope.chatId } : {}),
       }
     case 'credential_group_enrollment':
       return {
@@ -907,6 +1043,13 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         organizationId: principal.organizationId,
         connectionId: principal.connectionId,
         credentialId: principal.credentialId,
+      }
+    case 'organization_api_key':
+      return {
+        kind: principal.kind,
+        organizationId: principal.organizationId,
+        keyId: principal.keyId,
+        keyName: principal.keyName,
       }
   }
 }
@@ -955,6 +1098,8 @@ export function resolvePrincipalAuditAttribution(principal: Principal): Principa
       return { actor, actorId: null, actorName: actor.email }
     case 'scim_connection':
       return { actor, actorId: null, actorName: 'SCIM provisioning' }
+    case 'organization_api_key':
+      return { actor, actorId: null, actorName: actor.keyName }
     case 'slack_installation':
       return { actor, actorId: null, actorName: 'Slack Search' }
     case 'slack_app':
@@ -1008,6 +1153,7 @@ export function resolvePrincipalAttribution(
     }
     case 'credential_group_enrollment':
     case 'scim_connection':
+    case 'organization_api_key':
     case 'slack_installation':
     case 'slack_app':
     case 'admin':

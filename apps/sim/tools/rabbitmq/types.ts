@@ -31,10 +31,7 @@ export interface RabbitmqGetMessagesParams extends RabbitmqBaseParams {
   queue: string
   count?: number
   ackmode?:
-    | 'ack_requeue_true'
-    | 'ack_requeue_false'
-    | 'reject_requeue_true'
-    | 'reject_requeue_false'
+    'ack_requeue_true' | 'ack_requeue_false' | 'reject_requeue_true' | 'reject_requeue_false'
   encoding?: 'auto' | 'base64'
   /** Truncate payloads longer than this many bytes. */
   truncate?: number

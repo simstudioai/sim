@@ -2,12 +2,12 @@ import type { CursorKey } from '@/lib/api/list-query'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
 import {
   executeGrep,
-  type GrepMaterialized,
   grepListingStoppedMessage,
+  type GrepMaterialized,
+  mapGrepFileReads,
   MAX_GREP_BYTES_PER_FILE,
   MAX_GREP_FILES,
   MAX_GREP_LIST_PAGES,
-  mapGrepFileReads,
   withGrepReadSlot,
 } from '@/lib/mothership/agent-cli/engines/universal-grep'
 import { admitProjectFileProvenance } from '@/lib/mothership/agent-cli/project-file-provenance'
@@ -100,7 +100,13 @@ export function grepProjectFiles(
                 executeCopilotProjectFileUseCase(
                   context,
                   readProjectFileText,
-                  { ...target, maxBytes: MAX_GREP_BYTES_PER_FILE, skipFolderPath: true },
+                  {
+                    ...target,
+                    maxBytes: MAX_GREP_BYTES_PER_FILE,
+                    skipFolderPath: true,
+                    // A scan: the grep records the files it returns matching lines from.
+                    recordUse: false,
+                  },
                   target
                 ),
               context.signal
@@ -128,7 +134,13 @@ export function grepProjectFiles(
               `files/${label} (${item.id}): text extraction is ${read.degraded ? 'degraded' : 'truncated'}; use files read or files get to inspect it.`
             )
           }
-          return { scope: 'files', id: item.id, label, text: read.degraded ? null : read.text }
+          return {
+            scope: 'files',
+            id: item.id,
+            label,
+            text: read.degraded ? null : read.text,
+            usedFileIds: read.usedFileIds,
+          }
         }
       )
       return [...searched, ...skipped]

@@ -8,12 +8,12 @@ import {
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
-  type CreateManagedMcpConnectorInput,
   createManagedMcpConnector,
+  type CreateManagedMcpConnectorInput,
   deleteManagedMcpConnector,
   ManagedMcpConnectorError,
-  type UpdateManagedMcpConnectorInput,
   updateManagedMcpConnector,
+  type UpdateManagedMcpConnectorInput,
 } from '@/lib/credential-groups/managed-mcp-service'
 import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'

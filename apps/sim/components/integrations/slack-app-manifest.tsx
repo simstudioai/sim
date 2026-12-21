@@ -55,18 +55,18 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
           Copy manifest
         </Chip>
         {showCopied && (
-          <span role='status' className='text-[var(--text-secondary)] text-caption'>
+          <span role='status' className='text-caption text-[var(--text-secondary)]'>
             Manifest copied
           </span>
         )}
       </div>
       {copyFailed && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
-          Could not copy the manifest. Allow clipboard access and try again.
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
+          Failed to copy the manifest. Allow clipboard access and try again.
         </p>
       )}
       <details>
-        <summary className='cursor-pointer text-[var(--text-secondary)] text-caption'>
+        <summary className='cursor-pointer text-caption text-[var(--text-secondary)]'>
           View manifest
         </summary>
         <div className='mt-2 overflow-hidden rounded-md border border-[var(--border)]'>

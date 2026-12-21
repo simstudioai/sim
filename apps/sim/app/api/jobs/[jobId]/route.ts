@@ -1,12 +1,14 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
+import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { getJobStatusContract } from '@/lib/api/contracts/common'
 import { parseRequest } from '@/lib/api/server'
-import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
+import { userCredentialRefusal } from '@/lib/auth/user-credential-policy'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { readableJobError } from '@/lib/workflows/executor/resume-policy'
 import { createCodedErrorResponse } from '@/app/api/workflows/utils'
 
 const logger = createLogger('TaskStatusAPI')
@@ -36,9 +38,8 @@ export const GET = withRouteHandler(
       const metadataToCheck = job.metadata
 
       if (metadataToCheck?.workflowId) {
-        const { authorizeWorkflowByWorkspacePermission } = await import(
-          '@sim/platform-authz/workflow'
-        )
+        const { authorizeWorkflowByWorkspacePermission } =
+          await import('@sim/platform-authz/workflow')
         const accessCheck = await authorizeWorkflowByWorkspacePermission({
           userId: authenticatedUserId,
           workflowId: metadataToCheck.workflowId as string,
@@ -56,6 +57,17 @@ export const GET = withRouteHandler(
             return createCodedErrorResponse(WORKSPACE_KEY_SCOPE_DENIED, 403)
           }
         }
+
+        const workflowWorkspaceId = accessCheck.workflow?.workspaceId
+        const credentialRefusal =
+          workflowWorkspaceId && (await userCredentialRefusal(authResult, workflowWorkspaceId))
+        if (credentialRefusal) {
+          return createCodedErrorResponse(
+            credentialRefusal.message,
+            credentialRefusal.status,
+            credentialRefusal.details?.code
+          )
+        }
       } else if (metadataToCheck?.userId && metadataToCheck.userId !== authenticatedUserId) {
         logger.warn(`Access denied to user ${metadataToCheck.userId}`)
         return createCodedErrorResponse('Access denied', 403)
@@ -72,7 +84,8 @@ export const GET = withRouteHandler(
       }
 
       if (job.output !== undefined) response.output = job.output
-      if (job.error !== undefined) response.error = job.error
+      const error = readableJobError(job)
+      if (error !== undefined) response.error = error
 
       return NextResponse.json(response)
     } catch (error: unknown) {

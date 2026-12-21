@@ -71,8 +71,8 @@ import {
   workflow,
   workflowExecutionLogs,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { hashDurableSecretProvenanceValue } from '@/lib/execution/durable-secret-provenance'
 import { StorageService } from '@/lib/uploads'

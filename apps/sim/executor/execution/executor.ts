@@ -26,9 +26,9 @@ import { isResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-sec
 import {
   computeExecutionSets,
   overlayVariableInputs,
+  resolveContainerToSentinelStart,
   type RunFromBlockContext,
   RunFromBlockValidationError,
-  resolveContainerToSentinelStart,
   validateRunFromBlock,
 } from '@/executor/utils/run-from-block'
 import {
@@ -467,6 +467,7 @@ export class DAGExecutor {
       principal: this.contextExtensions.principal,
       executorDelegationOrigin: this.contextExtensions.executorDelegationOrigin,
       isDeployedContext: this.contextExtensions.isDeployedContext,
+      isChildExecution: this.contextExtensions.isChildExecution,
       enforceCredentialAccess: this.contextExtensions.enforceCredentialAccess,
       piiBlockOutputRedaction: this.contextExtensions.piiBlockOutputRedaction,
       testHooks: this.contextExtensions.testHooks,
@@ -491,9 +492,13 @@ export class DAGExecutor {
       executionOrderCounter: {
         value: restoredBlockLogs.reduce((max, log) => Math.max(max, log.executionOrder ?? 0), 0),
       },
-      unrecordedModelCost: this.contextExtensions.unrecordedModelCost ?? { total: 0 },
+      unrecordedModelCost: this.contextExtensions.unrecordedModelCost ?? {
+        total: 0,
+        spendHoldId: this.contextExtensions.executionId,
+      },
       metadata: {
         ...this.contextExtensions.metadata,
+        ...this.contextExtensions.inheritedGovernedSubject,
         ...(this.contextExtensions.billingAttribution
           ? { billingAttribution: this.contextExtensions.billingAttribution }
           : {}),
@@ -710,6 +715,7 @@ export class DAGExecutor {
       workflowInput: this.workflowInput,
       runMetadata: this.contextExtensions.startRunMetadata,
       workspaceId: this.contextExtensions.workspaceId,
+      resolvedFileKeys: this.contextExtensions.fileKeys,
     })
 
     state.setBlockState(startResolution.block.id, {

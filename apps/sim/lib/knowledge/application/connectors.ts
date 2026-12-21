@@ -46,6 +46,7 @@ import {
   type ActiveKnowledgeResourceBaseContext,
   resolveActiveKnowledgeConnectorContext,
   resolveActiveKnowledgeResourceContext,
+  resolveRestorableKnowledgeConnectorContext,
 } from '@/lib/knowledge/application/contexts'
 import { rethrowGitHubInstallationSourceError } from '@/lib/knowledge/application/github-installation-error'
 import { prepareGitHubInstallationSource } from '@/lib/knowledge/application/github-installation-source'
@@ -81,8 +82,12 @@ import {
   readConnectorPermissionSummaries,
   readConnectorPermissionSummary,
 } from '@/lib/knowledge/connectors/permission-config.server'
+import {
+  resolveDetachedDocumentRetentionHours,
+  restoreDetachedConnector,
+} from '@/lib/knowledge/connectors/restorable'
 import { MEMBER_OBSERVATION_STALE_AFTER_HOURS } from '@/lib/knowledge/connectors/sync-limits'
-import { connectorIsLive } from '@/lib/knowledge/connectors/sync-lock'
+import { connectorIsLive, connectorIsRestorable } from '@/lib/knowledge/connectors/sync-lock'
 import {
   DEFAULT_KNOWLEDGE_CONNECTOR_DOCUMENT_PAGE_SIZE,
   MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_MUTATION_ITEMS,
@@ -93,6 +98,7 @@ import {
   isImageExtractionEnabled,
   SEMANTIC_IMAGE_MIME_TYPES,
 } from '@/lib/knowledge/documents/image-extraction-policy'
+import { stalledDocumentProcessingSelection } from '@/lib/knowledge/documents/processing-recovery-policy'
 import {
   documentProcessingOutcomeSelection,
   failedDocumentCondition,
@@ -120,6 +126,7 @@ import { credentialProviderMatchesService, type ServiceProviderIdentity } from '
 import { ServiceAccountTokenError } from '@/lib/oauth/credential-service'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import {
   connectorAuthModeLabel,
@@ -127,6 +134,7 @@ import {
   getConnectorApiKeyConfig,
   isConnectorCredentialTypeAllowed,
 } from '@/connectors/auth'
+import { discoveryReference } from '@/connectors/gitlab/permission-config/discovery'
 import { getConnectorMeta } from '@/connectors/registry'
 import type { ConnectorAuthConfig } from '@/connectors/types'
 import { PER_MEMBER_LISTING_CONTEXT } from '@/connectors/utils'
@@ -143,6 +151,10 @@ export interface ListKnowledgeConnectorsInput extends KnowledgeConnectorApplicat
   sortOrder?: 'asc' | 'desc'
   limit?: number
   offset?: number
+  /** `restorable` lists disconnected connectors whose documents can still be restored. */
+  state?: 'live' | 'restorable'
+  /** Resolve `keptDocumentRetentionHours` for the removal dialog; other callers skip the lookup. */
+  withRemovalRetention?: boolean
 }
 
 export interface ReadKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
@@ -183,6 +195,11 @@ export interface UpdateKnowledgeConnectorInput extends KnowledgeConnectorApplica
 export interface DeleteKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
   connectorId: string
   deleteDocuments?: boolean
+}
+
+export interface RestoreKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
+  connectorId: string
+  knowledgeBaseId?: string
 }
 
 export interface SyncKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
@@ -230,16 +247,18 @@ const CONNECTOR_ALLOWLIST_RULE = CAPABILITY_RULES['knowledge.connectors']
  * `ForbiddenOperationError` carrying this rule's own detail code, so the status
  * and error contract are the ones this already raised.
  */
-async function assertConnectorTypeAllowed(
-  userId: string | undefined,
+export async function assertConnectorTypeAllowed(
+  principal: Principal,
   scope: ResourceScope,
   connectorType: string
 ): Promise<void> {
+  const userId = resolvePrincipalSubjectUserId(principal)
   if (!userId) return
+  const grants = principalHoldsGrants(principal, userId)
   const config =
     scope.kind === 'organization'
-      ? await getUserPermissionConfigForOrganization(scope.organizationId)
-      : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined)
+      ? await getUserPermissionConfigForOrganization(scope.organizationId, grants ? userId : null)
+      : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined, { grants })
   if (!config || !CONNECTOR_ALLOWLIST_RULE.deniedBy(config, connectorType)) return
 
   refuseCapability('knowledge.connectors')
@@ -540,7 +559,10 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
       .select()
       .from(knowledgeConnector)
       .where(
-        and(eq(knowledgeConnector.knowledgeBaseId, context.knowledgeBaseId), connectorIsLive())
+        and(
+          eq(knowledgeConnector.knowledgeBaseId, context.knowledgeBaseId),
+          input.state === 'restorable' ? connectorIsRestorable() : connectorIsLive()
+        )
       )
       .orderBy(sortOrder(sortColumn), sortOrder(knowledgeConnector.id))
     const offset = input.offset ?? 0
@@ -561,6 +583,13 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
             connectors: page,
           })
         : new Map<string, ViewerConnectorMembership>()
+    const keptDocumentRetentionHours =
+      !input.withRemovalRetention || input.state === 'restorable' || page.length === 0
+        ? null
+        : await resolveDetachedDocumentRetentionHours({
+            workspaceId: context.workspaceId ?? null,
+            organizationId: context.organizationId ?? null,
+          })
     return {
       connectors: page.map((row) => {
         const rest = withoutSecret(row)
@@ -568,6 +597,8 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
           ...rest,
           permissionConfig: permissionSummaries.get(rest.id),
           viewerMembership: memberships.get(rest.id) ?? null,
+          keptDocumentRetentionHours:
+            rest.accessMode === 'workspace' ? keptDocumentRetentionHours : null,
         }
       }),
       hasMore,
@@ -694,7 +725,7 @@ async function rejectShellStyleSecretReference(
 }
 
 /** Resolves a secret reference at setup time; the connector stores an encrypted token snapshot. */
-async function resolveConnectorApiKey(
+export async function resolveConnectorApiKey(
   apiKey: string | undefined,
   principal: Principal,
   workspaceId: string | undefined
@@ -729,11 +760,7 @@ async function executeCreateKnowledgeConnector({
   const workspaceId = context.workspaceId
   const actingUserId = resolveKnowledgeAttributedUserId(principal, context)
   // permission-group-enforced: knowledge.connectors — needs the request's connector id, which the funnel never sees
-  await assertConnectorTypeAllowed(
-    resolvePrincipalSubjectUserId(principal),
-    scope,
-    input.connectorType
-  )
+  await assertConnectorTypeAllowed(principal, scope, input.connectorType)
   const connectorMeta = getConnectorMeta(input.connectorType)
   if (!connectorMeta) {
     throw new OrchestrationError('validation', `Unknown connector type: ${input.connectorType}`)
@@ -835,6 +862,15 @@ async function executeCreateKnowledgeConnector({
         accessMode: input.accessMode ?? 'workspace',
         sourceConfig,
         permissionConfig: input.permissionConfig,
+        discovery: discoveryReference(
+          principal,
+          {
+            organizationId: context.organizationId,
+            discoveryId: input.permissionConfig.discoveryId,
+            expectedRevision: input.permissionConfig.expectedRevision,
+          },
+          'setup'
+        ),
         apiKey,
       })
     : undefined
@@ -974,6 +1010,16 @@ export const updateKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
         permissionConfig,
         apiKey: await resolveConnectorApiKey(apiKey, principal, context.workspaceId),
         existing: connector,
+        discovery: discoveryReference(
+          principal,
+          {
+            organizationId: context.organizationId,
+            sourceId: connector.id,
+            discoveryId: permissionConfig?.discoveryId,
+            expectedRevision: permissionConfig?.expectedRevision,
+          },
+          'setup'
+        ),
       })
       if (permissionChange && !permissionConfig && apiKey === undefined) {
         const subjectUserId = resolvePrincipalSubjectUserId(principal)
@@ -1102,6 +1148,7 @@ export const deleteKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
       connectorType: context.connector.connectorType,
       documentsDeleted: outcome.documentsDeleted,
       documentsKept: outcome.documentsKept,
+      restorableUntil: outcome.restorableUntil,
     }
   },
   projectAudit: ({ input, context, result }) => ({
@@ -1118,8 +1165,61 @@ export const deleteKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
       deleteDocuments: input.deleteDocuments ?? false,
       documentsDeleted: result.documentsDeleted,
       documentsKept: result.documentsKept,
+      ...(result.restorableUntil ? { restorableUntil: result.restorableUntil.toISOString() } : {}),
     },
   }),
+})
+
+/**
+ * Re-attaches a connector disconnected under a restore window, making its documents readable
+ * again and syncing it on the scheduler's next pass. Gated by `knowledge.connectors` on the
+ * persisted type like a manual sync, since restoring resumes pulling the external corpus.
+ */
+export const restoreKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
+  operation: knowledgeOperations.restoreConnector,
+  resolveContext: ({
+    principal,
+    input,
+  }: {
+    principal: Principal
+    input: RestoreKnowledgeConnectorInput
+  }) => resolveRestorableKnowledgeConnectorContext(input, principal),
+  async execute({ principal, context }) {
+    // permission-group-enforced: knowledge.connectors — needs the persisted connector type, which the funnel never sees
+    await assertConnectorTypeAllowed(
+      principal,
+      resourceScopeFromOwner(context),
+      context.connector.connectorType
+    )
+    const { restored, status } = await restoreDetachedConnector({
+      knowledgeBaseId: context.knowledgeBaseId,
+      connectorId: context.connectorId,
+    })
+    return {
+      knowledgeBaseId: context.knowledgeBaseId,
+      workspaceId: context.workspaceId,
+      connectorId: context.connectorId,
+      connectorType: context.connector.connectorType,
+      restored,
+      status,
+    }
+  },
+  projectAudit: ({ input, context, result }) =>
+    result.restored
+      ? {
+          action: AuditAction.CONNECTOR_RESTORED,
+          resourceType: AuditResourceType.CONNECTOR,
+          resourceId: result.connectorId,
+          resourceName: context.connector.connectorType,
+          description: `Restored connector on knowledge base "${context.knowledgeBase.name}"`,
+          metadata: {
+            source: input.source,
+            knowledgeBaseId: context.knowledgeBaseId,
+            knowledgeBaseName: context.knowledgeBase.name,
+            connectorType: context.connector.connectorType,
+          },
+        }
+      : [],
 })
 
 /**
@@ -1150,11 +1250,7 @@ export const syncKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
     const workspaceId = context.workspaceId
     const scope = resourceScopeFromOwner(context)
     // permission-group-enforced: knowledge.connectors — needs the persisted connector type, which the funnel never sees
-    await assertConnectorTypeAllowed(
-      resolvePrincipalSubjectUserId(principal),
-      scope,
-      context.connector.connectorType
-    )
+    await assertConnectorTypeAllowed(principal, scope, context.connector.connectorType)
     const outcome = await performSyncKnowledgeConnector({
       knowledgeBase: connectorTarget(context),
       connectorId: context.connectorId,
@@ -1195,17 +1291,20 @@ export const syncKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
   }),
 })
 
-const connectorDocumentSelection = {
-  id: document.id,
-  filename: document.filename,
-  externalId: document.externalId,
-  sourceUrl: document.sourceUrl,
-  enabled: document.enabled,
-  userExcluded: document.userExcluded,
-  uploadedAt: document.uploadedAt,
-  processingStatus: document.processingStatus,
-  processingOutcome: documentProcessingOutcomeSelection(),
-  processingError: document.processingError,
+function connectorDocumentSelection(now: Date) {
+  return {
+    id: document.id,
+    filename: document.filename,
+    externalId: document.externalId,
+    sourceUrl: document.sourceUrl,
+    enabled: document.enabled,
+    userExcluded: document.userExcluded,
+    uploadedAt: document.uploadedAt,
+    processingStatus: document.processingStatus,
+    processingOutcome: documentProcessingOutcomeSelection(),
+    processingStalled: stalledDocumentProcessingSelection(now),
+    processingError: document.processingError,
+  }
 }
 
 export const listKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCase({
@@ -1256,13 +1355,16 @@ export const listKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCase(
       : undefined
     const baseConditions = [...scopeConditions, searchCondition] as const
     const active = sql`${document.userExcluded} = false`
+    const now = new Date()
+    /** A stalled run reads as failed everywhere it is shown, so it is counted and filtered as one. */
+    const failed = sql`(${failedDocumentCondition()} OR ${stalledDocumentProcessingSelection(now)})`
     /** One pass over the source's readable documents; excluded rows are scanned only when counted. */
     const [[counts], rows] = await Promise.all([
       db
         .select({
           active: sql<number>`count(*) FILTER (WHERE ${active})::int`,
           excluded: sql<number>`count(*) FILTER (WHERE ${document.userExcluded} = true)::int`,
-          failed: sql<number>`count(*) FILTER (WHERE ${active} AND ${failedDocumentCondition()})::int`,
+          failed: sql<number>`count(*) FILTER (WHERE ${active} AND ${failed})::int`,
           skipped: sql<number>`count(*) FILTER (WHERE ${active} AND ${skippedDocumentCondition()})::int`,
         })
         .from(document)
@@ -1273,13 +1375,13 @@ export const listKnowledgeConnectorDocuments = defineAuthorizedKnowledgeUseCase(
           )
         ),
       db
-        .select(connectorDocumentSelection)
+        .select(connectorDocumentSelection(now))
         .from(document)
         .where(
           and(
             ...baseConditions,
             filter ? eq(document.userExcluded, filter === 'excluded') : undefined,
-            filter === 'failed' ? failedDocumentCondition() : undefined,
+            filter === 'failed' ? failed : undefined,
             filter === 'skipped' ? skippedDocumentCondition() : undefined
           )
         )

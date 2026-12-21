@@ -52,8 +52,8 @@ import {
   type PersistedMessage,
 } from '@/lib/mothership/chat/persisted-message'
 import {
-  type RevealedSimKeysByMessage,
   restoreRevealedSimKeysForMessage,
+  type RevealedSimKeysByMessage,
 } from '@/lib/mothership/chat/sim-key-redaction'
 import {
   MOTHERSHIP_CHAT_API_PATH,
@@ -63,6 +63,7 @@ import {
 } from '@/lib/mothership/constants'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import type { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
 import {
   isTerminalStreamStatus,
@@ -77,11 +78,12 @@ import {
   getChatResourceSelectionId,
   isAddressableResource,
   isEphemeralResource,
-  type MothershipResourceUpdate,
   mergeChatResource,
+  type MothershipResourceUpdate,
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'
+import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import { executeBrowserToolOnClient } from '@/lib/mothership/tools/client/browser-tool-execution'
 import { executeComputerToolOnClient } from '@/lib/mothership/tools/client/computer-tool-execution'
 import {
@@ -91,15 +93,15 @@ import {
 } from '@/lib/mothership/tools/client/run-tool-execution'
 import { executeTerminalToolOnClient } from '@/lib/mothership/tools/client/terminal-tool-execution'
 import { setCurrentChatTraceparent } from '@/lib/mothership/tools/client/trace-context'
-import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import { isNativeFileTool, isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
+import { answerWaitForUser, isWaitForUserAnswered } from '@/lib/mothership/tools/wait-for-user'
 import { initTerminalTransport } from '@/lib/terminal/transport'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   type DesktopToolSession,
-  type DesktopToolTurn,
   desktopToolSession,
+  type DesktopToolTurn,
   stopDesktopTools,
 } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
 import { useFilePreviewController } from '@/app/workspace/[workspaceId]/home/hooks/preview'
@@ -123,6 +125,7 @@ import { useChatPlanRequired } from '@/app/workspace/[workspaceId]/home/hooks/us
 import { useNativeActiveTabIds } from '@/app/workspace/[workspaceId]/home/hooks/use-desktop-tab-resources'
 import { useMothershipChatOlderMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { resolveEffectiveResourceId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
+import { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import {
   fetchMothershipChatActiveStreamId,
@@ -130,6 +133,7 @@ import {
   type MothershipChatHistory,
   mothershipChatHistoryQueryOptions,
   mothershipChatKeys,
+  refreshMothershipChatLists,
   saveMothershipChatEffort,
   useMothershipChatHistory,
 } from '@/hooks/queries/mothership-chats'
@@ -177,8 +181,8 @@ import {
   getReplayCompletedWorkflowToolCallIds,
   hasTerminalPersistedAssistantForStream,
   markMessageStopped,
-  type ReconnectReplaySelection,
   reconcileLiveAssistantTurn,
+  type ReconnectReplaySelection,
   selectReconnectReplayState,
 } from './message-reconcile'
 import {
@@ -195,8 +199,8 @@ import {
 import {
   acceptedMessageIds,
   needsResendCheck,
-  type ResendVerdict,
   requeuedFields,
+  type ResendVerdict,
   resendVerdict,
   sendPayload,
   sendRetry,
@@ -241,11 +245,7 @@ interface FinalizeOptions {
  * was refused because that turn holds the chat.
  */
 type ActiveStreamRecoveryReason =
-  | 'pageshow'
-  | 'visible'
-  | 'online'
-  | 'exhausted_recheck'
-  | 'busy_refusal'
+  'pageshow' | 'visible' | 'online' | 'exhausted_recheck' | 'busy_refusal'
 
 /**
  * A send handed back to the caller instead of rendered. `userMessageId` is what
@@ -684,11 +684,12 @@ export interface UseChatOptions {
   requestMode?: ChatRequestMode
   /** Build the admitted conversation URL from the owning surface's current view state. */
   getChatUrl?: (chatId: string) => string
+  /** The in-app page the desktop app opens from a finished turn's notification. Default: the chat's. */
+  notificationRoute?: string
   onResourceEvent?: ResourceEventHandler
   apiPath?: string
   stopPath?: string
   workflowId?: string
-  onToolResult?: (toolName: string, success: boolean, result: unknown) => void
   onTitleUpdate?: () => void
   onStreamEnd?: (chatId: string, messages: ChatMessage[]) => void
   initialActiveResourceId?: string | null
@@ -735,6 +736,7 @@ export function getMothershipUseChatOptions(
     | 'onRequestStarted'
     | 'requestMode'
     | 'getChatUrl'
+    | 'notificationRoute'
   > = {}
 ): UseChatOptions {
   return {
@@ -748,7 +750,7 @@ export function getMothershipUseChatOptions(
 export function getWorkflowCopilotUseChatOptions(
   options: Pick<
     UseChatOptions,
-    'workflowId' | 'onToolResult' | 'onTitleUpdate' | 'onStreamEnd' | 'onRequestStarted'
+    'workflowId' | 'onTitleUpdate' | 'onStreamEnd' | 'onRequestStarted'
   > = {}
 ): UseChatOptions {
   return {
@@ -827,10 +829,10 @@ export function useChat(
   heldSendSurfaceRef.current = heldSendSurface
   /** Withdrawn first messages the unmount queued itself, so their handoff is skipped. */
   const withdrawnHeldAtUnmountRef = useRef<Set<string> | null>(null)
-  const onToolResultRef = useRef(options?.onToolResult)
-  onToolResultRef.current = options?.onToolResult
   const onTitleUpdateRef = useRef(options?.onTitleUpdate)
   onTitleUpdateRef.current = options?.onTitleUpdate
+  const notificationRouteRef = useRef(options?.notificationRoute)
+  notificationRouteRef.current = options?.notificationRoute
   const onStreamEndRef = useRef(options?.onStreamEnd)
   onStreamEndRef.current = options?.onStreamEnd
   const onRequestStartedRef = useRef(options?.onRequestStarted)
@@ -1421,11 +1423,7 @@ export function useChat(
         }
       }
       if (options?.invalidateList) {
-        queryClient.invalidateQueries<readonly unknown[]>({
-          queryKey: organizationId
-            ? mothershipChatKeys.organizationList(organizationId)
-            : mothershipChatKeys.list(workspaceId),
-        })
+        refreshMothershipChatLists(queryClient, organizationId ? { organizationId } : workspaceId)
       }
       flushPendingResources(chatId, pendingChatKey)
     },
@@ -1957,11 +1955,10 @@ export function useChat(
             queryClient.invalidateQueries({
               queryKey: mothershipChatKeys.detail(resolvedChatId),
             })
-            queryClient.invalidateQueries<readonly unknown[]>({
-              queryKey: organizationId
-                ? mothershipChatKeys.organizationList(organizationId)
-                : mothershipChatKeys.list(workspaceId),
-            })
+            refreshMothershipChatLists(
+              queryClient,
+              organizationId ? { organizationId } : workspaceId
+            )
           })()
             .catch((error) => {
               if (detachedResolutionController.signal.aborted) return
@@ -2492,7 +2489,6 @@ export function useChat(
         resourcesRef,
         activeResourceIdRef,
         onTitleUpdateRef,
-        onToolResultRef,
         onResourceEventRef,
         previewSessionRef,
         previewSessionsRef,
@@ -3479,11 +3475,7 @@ export function useChat(
           queryKey: mothershipChatKeys.detail(activeChatId),
         })
       }
-      queryClient.invalidateQueries<readonly unknown[]>({
-        queryKey: organizationId
-          ? mothershipChatKeys.organizationList(organizationId)
-          : mothershipChatKeys.list(workspaceId),
-      })
+      refreshMothershipChatLists(queryClient, organizationId ? { organizationId } : workspaceId)
     },
     [workspaceId, organizationId, scopeKey, queryClient]
   )
@@ -3591,9 +3583,11 @@ export function useChat(
         void getDesktopBridge()?.settings?.notify({
           title: 'Task complete',
           body: 'Sim finished responding.',
-          route: organizationId
-            ? `/o/${organizationId}/chat/${completedChatId}`
-            : `/workspace/${workspaceId}/chat/${completedChatId}`,
+          route:
+            notificationRouteRef.current ??
+            (organizationId
+              ? `/o/${organizationId}/chat/${completedChatId}`
+              : `/workspace/${workspaceId}/chat/${completedChatId}`),
         })
       }
       reconcileTerminalPreviewSessions()
@@ -4461,6 +4455,31 @@ export function useChat(
           return
         }
         queueStore.setEditing(activeChatKey, null)
+      }
+
+      // While the agent waits on the user, a message answers that wait instead of queueing. A wait
+      // this tab already answered, or one settled before the answer arrived, takes the normal send.
+      const waitingCall =
+        sendingRef.current && !fileAttachments?.length && !contexts?.length
+          ? streamingBlocksRef.current.find(
+              (block) =>
+                block.toolCall?.name === WAIT_FOR_USER_TOOL &&
+                block.toolCall.status === ToolCallStatus.executing &&
+                !isWaitForUserAnswered(block.toolCall.id)
+            )?.toolCall
+          : undefined
+      if (waitingCall) {
+        const taken = await answerWaitForUser(waitingCall.id, {
+          answer: 'message',
+          message: message.trim(),
+        }).catch((error) => {
+          logger.warn('Failed to answer the wait for the user; sending the message instead', {
+            toolCallId: waitingCall.id,
+            error: toError(error).message,
+          })
+          return false
+        })
+        if (taken) return
       }
 
       options = { ...options, requestMode: options?.requestMode ?? requestModeRef.current }

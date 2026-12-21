@@ -17,7 +17,7 @@ import {
 } from '@sim/testing/mocks/stripe.mock'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { type BetterAuthOptions, betterAuth } from 'better-auth'
+import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { createAuthMiddleware } from 'better-auth/api'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -1326,6 +1326,106 @@ describe('Team seat sync', () => {
     await makeDue(seatSync)
     await expect(processEvent(seatSync)).resolves.toBe('completed')
     expect(stripe.subscription(org.stripeSubscriptionId).items.data[0].quantity).toBe(2)
+  })
+
+  it('coalesces a burst of joins into one pending sync and one Stripe update', async () => {
+    const owner = await createUser('owner')
+    const org = await createOrganizationWithPlan('team', 1)
+    await addMember(org.organizationId, owner.id, 'owner')
+    const joins = 12
+    for (let join = 0; join < joins; join++) {
+      const joiner = await createUser('joiner')
+      await addMember(org.organizationId, joiner.id)
+      await reconcileOrganizationSeats({
+        organizationId: org.organizationId,
+        reason: 'member-added',
+      })
+    }
+
+    const pending = await testDatabase
+      .select({ id: outboxEvent.id, payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, OUTBOX_EVENT_TYPES.STRIPE_SYNC_SUBSCRIPTION_SEATS),
+          eq(outboxEvent.status, 'pending'),
+          sql`${outboxEvent.payload} ->> 'subscriptionId' = ${org.subscriptionId}`
+        )
+      )
+    expect(pending).toHaveLength(1)
+    expect(pending[0].payload).toMatchObject({ seats: joins + 1 })
+
+    const eventsBefore = stripe.events.length
+    await expect(processEvent(pending[0].id)).resolves.toBe('completed')
+    expect(stripe.subscription(org.stripeSubscriptionId).items.data[0].quantity).toBe(joins + 1)
+    expect(stripe.events.length - eventsBefore).toBe(1)
+  })
+
+  it('gives a join its own seat sync instead of one already retrying', async () => {
+    const [owner, joiner] = await Promise.all([createUser('owner'), createUser('joiner')])
+    const org = await createOrganizationWithPlan('team', 1)
+    await addMember(org.organizationId, owner.id, 'owner')
+    const retrying = await testDatabase.transaction((tx) =>
+      enqueueSubscriptionSeatsSync(tx, {
+        subscriptionId: org.subscriptionId,
+        seats: 1,
+        reason: 'member-added',
+      })
+    )
+    await testDatabase
+      .update(outboxEvent)
+      .set({ attempts: 9, maxAttempts: 10 })
+      .where(eq(outboxEvent.id, retrying))
+
+    await addMember(org.organizationId, joiner.id)
+    await reconcileOrganizationSeats({ organizationId: org.organizationId, reason: 'member-added' })
+
+    const joinSync = await latestOutboxEventId(
+      OUTBOX_EVENT_TYPES.STRIPE_SYNC_SUBSCRIPTION_SEATS,
+      org.subscriptionId
+    )
+    expect(joinSync).not.toBe(retrying)
+    await expect(processEvent(joinSync)).resolves.toBe('completed')
+    expect(stripe.subscription(org.stripeSubscriptionId).items.data[0].quantity).toBe(2)
+  })
+
+  it('carries a join onto seat syncs an earlier deploy queued one per join', async () => {
+    const [owner, joiner] = await Promise.all([createUser('owner'), createUser('joiner')])
+    const org = await createOrganizationWithPlan('team', 1)
+    await addMember(org.organizationId, owner.id, 'owner')
+    const queuedBeforeDeploy = await testDatabase.transaction(async (tx) =>
+      Promise.all(
+        [2, 3].map((seats) =>
+          enqueueOutboxEvent(tx, OUTBOX_EVENT_TYPES.STRIPE_SYNC_SUBSCRIPTION_SEATS, {
+            subscriptionId: org.subscriptionId,
+            seats,
+            committedAt: seats,
+            reason: 'member-added',
+          })
+        )
+      )
+    )
+    await addMember(org.organizationId, joiner.id)
+    await reconcileOrganizationSeats({ organizationId: org.organizationId, reason: 'member-added' })
+
+    const syncs = await testDatabase
+      .select({ id: outboxEvent.id, payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, OUTBOX_EVENT_TYPES.STRIPE_SYNC_SUBSCRIPTION_SEATS),
+          sql`${outboxEvent.payload} ->> 'subscriptionId' = ${org.subscriptionId}`
+        )
+      )
+    expect(syncs.map(({ id }) => id).sort()).toEqual([...queuedBeforeDeploy].sort())
+    expect(syncs.map(({ payload }) => (payload as { seats: number }).seats)).toEqual([2, 2])
+
+    const eventsBefore = stripe.events.length
+    for (const eventId of queuedBeforeDeploy) {
+      await expect(processEvent(eventId)).resolves.toBe('completed')
+    }
+    expect(stripe.subscription(org.stripeSubscriptionId).items.data[0].quantity).toBe(2)
+    expect(stripe.events.length - eventsBefore).toBe(1)
   })
 
   it('drops a seat when a member leaves while the plugin has overwritten the row', async () => {

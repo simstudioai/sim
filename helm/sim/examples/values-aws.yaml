@@ -16,35 +16,18 @@
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-aws.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-aws.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+#     --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set app.env.CRON_SECRET="$CRON_SECRET" \
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD"
 #
-# Choosing a secret strategy
-# --------------------------
-# Pick one of three modes — see helm/sim/README.md for details.
-#
-#   1. Inline (default below): set values directly in app.env. The chart
-#      writes every key into a chart-managed Secret. Simplest, but stores
-#      plaintext in your values file.
-#
-#   2. existingSecret: pre-create a Kubernetes Secret out-of-band and
-#      reference it via app.secrets.existingSecret.name. You are
-#      responsible for ensuring the Secret contains every key your app
-#      needs (BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET,
-#      AWS_SECRET_ACCESS_KEY, OPENAI_API_KEY, ...). The chart-managed
-#      Secret is not rendered in this mode, so anything missing from your
-#      Secret will be empty at runtime.
-#
-#   3. External Secrets Operator (ESO): sync from AWS Secrets Manager /
-#      Parameter Store via the External Secrets Operator. Map every key
-#      via externalSecrets.remoteRefs.app.<KEY>. The chart fails template
-#      rendering if a key is set in app.env but not mapped — see the
-#      commented ESO block at the bottom of this file.
+# The --set flags above pass secrets inline. For production keep them out of Helm with a
+# pre-created Secret or the External Secrets Operator (e.g. AWS Secrets Manager); see
+# https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores
 
 # Global configuration
 global:
@@ -52,71 +35,52 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
   # Uncomment and customize based on your EKS node labels:
   # nodeSelector:
   #   node.kubernetes.io/instance-type: "t3.large"
-  
+
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
-  
-  # Production URLs (REQUIRED - update with your actual domain names)
+
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, API_ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET
+  # are REQUIRED: pass them with --set (see Install above) or a secret manager; the install
+  # fails while any is empty. Generate each with: openssl rand -hex 32.
   env:
+    # Production URLs (REQUIRED - update with your actual domain names)
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
-    NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
-    
-    # Security settings (REQUIRED - pass with --set or an external secret manager;
-    # the install fails while any is empty). Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: ""
-    ENCRYPTION_KEY: ""
-    INTERNAL_API_SECRET: ""
-    CRON_SECRET: ""
+    # Realtime is served on the app host under /socket.io, so NEXT_PUBLIC_SOCKET_URL stays unset.
 
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional but recommended
-    
-    NODE_ENV: "production"
-    NEXT_TELEMETRY_DISABLED: "1"
-
-    # AWS Bedrock - when using IRSA (see serviceAccount below), the default credential chain
-    # resolves automatically. Setting this hides the credential fields in the Agent block UI.
-    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: "true"     # Uncomment if using Bedrock with IRSA
+    # AWS Bedrock - with IRSA (see serviceAccount below), lend the role to Bedrock calls that bring
+    # no access keys or saved AWS credential. This also hides the AWS key fields in the editor.
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"          # Remove to make every Bedrock call bring its own AWS credentials
 
     # AWS S3 Cloud Storage Configuration (RECOMMENDED for production)
-    # Create S3 buckets in your AWS account and configure IAM permissions
+    # Create S3 buckets in your AWS account and grant the IRSA role access to them
+    # (or set AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY instead of IRSA).
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-west-2"
-    AWS_ACCESS_KEY_ID: ""                               # AWS access key (or use IRSA for EKS)
-    AWS_SECRET_ACCESS_KEY: ""                           # AWS secret key (or use IRSA for EKS)
-    S3_BUCKET_NAME: "workspace-files"         # Workspace files
-    S3_EXECUTION_FILES_BUCKET_NAME: "execution-files"  # Workflow execution outputs
+    AWS_BEDROCK_REGION: "us-west-2"           # Bedrock uses us-east-1 unless this is set
+    S3_BUCKET_NAME: "acme-sim-workspace-files"       # Workspace files
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"  # Workflow execution outputs
     # For S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2) instead of AWS S3:
     #   S3_ENDPOINT: "https://<account>.r2.cloudflarestorage.com"  # custom endpoint; set AWS_REGION: "auto" for R2
     #   S3_FORCE_PATH_STYLE: "true"                                 # required for MinIO/Ceph; omit for AWS S3 and R2
 
-# Realtime service
+# Realtime service. Safe to scale past 1 replica: Socket.IO bridges cross-pod events
+# through its Redis adapter. Sim requires Redis — the chart bundles it unless you set
+# redis.enabled=false and supply REDIS_URL yourself.
 realtime:
-  enabled: true
-  # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter. Sim requires Redis — the chart bundles it unless you set
-  # redis.enabled=false and supply REDIS_URL yourself.
-  replicaCount: 1
-
   # Node selector for realtime pods
   # Uncomment and customize based on your EKS node labels:
   # nodeSelector:
   #   node.kubernetes.io/instance-type: "t3.medium"
-  
+
   resources:
     limits:
       memory: "4Gi"
@@ -124,16 +88,9 @@ realtime:
     requests:
       memory: "2Gi"
       cpu: "500m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
-    NODE_ENV: "production"
 
 # Database migrations
 migrations:
-  enabled: true
-  
   resources:
     limits:
       memory: "2Gi"
@@ -144,18 +101,14 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
-
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized EC2 instances like r5.large):
   # nodeSelector:
   #   node.kubernetes.io/instance-type: "r5.large"
-  
-  # Database authentication (REQUIRED - set secure credentials)
+
   auth:
-    password: ""  # Set via --set flag or external secret manager
     database: simstudio
-  
+
   # Resource allocation optimized for AWS EKS
   resources:
     limits:
@@ -164,80 +117,38 @@ postgresql:
     requests:
       memory: "2Gi"
       cpu: "1000m"
-  
+
   # Persistent storage using AWS EBS volumes
   persistence:
-    enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
     size: 50Gi
-  # SSL/TLS configuration (requires cert-manager to be installed)
-  tls:
-    enabled: false  # Set to true if cert-manager is installed
   # PostgreSQL performance tuning for AWS infrastructure
   config:
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
 
-# Ollama AI models with GPU acceleration (AWS EC2 GPU instances)
-# Set ollama.enabled: false if you don't need local AI models
-ollama:
-  enabled: false
-  # GPU node targeting - uncomment and customize for GPU instances
-  # Recommended: g4dn.xlarge or p3.2xlarge instances
-  # nodeSelector:
-  #   node.kubernetes.io/instance-type: "g4dn.xlarge"
-  
-  tolerations:
-    - key: "nvidia.com/gpu"
-      operator: "Equal"
-      value: "true"
-      effect: "NoSchedule"
-  
-  # GPU resource allocation for AI model serving
-  gpu:
-    enabled: true
-  resources:
-    limits:
-      memory: "16Gi"
-      cpu: "4000m"
-      nvidia.com/gpu: "1"
-    requests:
-      memory: "8Gi"
-      cpu: "2000m"
-  
-  # High-performance storage for AI models
-  persistence:
-    enabled: true
-    storageClass: "gp3"  # Matches the global gp3 StorageClass above
-  env:
-    NVIDIA_DRIVER_CAPABILITIES: "all"
-    OLLAMA_LOAD_TIMEOUT: "-1"
-    OLLAMA_KEEP_ALIVE: "-1"
-    OLLAMA_DEBUG: "1"
+# Ollama (local models) is off by default. To run it on EC2 GPU instances
+# (e.g. g4dn.xlarge), set ollama.enabled, ollama.gpu.enabled, and
+# ollama.nodeSelector / ollama.tolerations to match your GPU nodes; see values.yaml.
 
 # Ingress using AWS Application Load Balancer (ALB)
 ingress:
   enabled: true
   className: alb
-  
+
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null  # Drop the chart's nginx default; ALB redirects with ssl-redirect below
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-west-2:123456789012:certificate/your-cert-arn"
     alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
-  
+
   # Main application
   app:
     host: simstudio.acme.com
-  # Realtime service
-  realtime:
-    host: simstudio-ws.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
-  
+
   # TLS configuration
   tls:
     enabled: true
@@ -246,8 +157,9 @@ ingress:
 # Pod disruption budget for high availability
 podDisruptionBudget:
   enabled: true
-  maxUnavailable: 1  
-  unhealthyPodEvictionPolicy: AlwaysAllow 
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+
 # Network policies
 networkPolicy:
   enabled: true
@@ -275,38 +187,5 @@ affinity:
 
 # Service Account with IAM roles for service account (IRSA) integration
 serviceAccount:
-  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/SimStudioServiceRole"
-# -----------------------------------------------------------------------------
-# External Secrets Operator (ESO) — recommended for production on AWS
-# -----------------------------------------------------------------------------
-# To switch from inline secrets to ESO:
-#   1. Install external-secrets in the cluster (https://external-secrets.io).
-#   2. Create a ClusterSecretStore backed by AWS Secrets Manager or
-#      SSM Parameter Store and grant IRSA access from this namespace.
-#   3. Remove entries from app.env above (or leave them and the chart will
-#      fail-fast naming each unmapped key).
-#   4. Uncomment the block below and replace the paths with the names of the
-#      secrets in your store.
-#
-# externalSecrets:
-#   enabled: true
-#   secretStoreRef:
-#     name: "aws-secret-store"        # name of your ClusterSecretStore
-#     kind: "ClusterSecretStore"
-#   remoteRefs:
-#     app:
-#       BETTER_AUTH_SECRET:    "sim/app/better-auth-secret"
-#       ENCRYPTION_KEY:        "sim/app/encryption-key"
-#       INTERNAL_API_SECRET:   "sim/app/internal-api-secret"
-#       CRON_SECRET:           "sim/app/cron-secret"
-#       API_ENCRYPTION_KEY:    "sim/app/api-encryption-key"
-#       # AWS provider keys — required when not using IRSA for S3/Bedrock.
-#       AWS_ACCESS_KEY_ID:     "sim/aws/access-key-id"
-#       AWS_SECRET_ACCESS_KEY: "sim/aws/secret-access-key"
-#       # Add any other keys your deployment needs:
-#       OPENAI_API_KEY:        "sim/providers/openai-api-key"
-#       # ANTHROPIC_API_KEY:   "sim/providers/anthropic-api-key"
-#     postgresql:
-#       password: "sim/postgresql/password"

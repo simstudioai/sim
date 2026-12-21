@@ -1,16 +1,14 @@
-import { createLogger } from '@sim/logger'
 import type { OneDriveCopyResponse, OneDriveToolParams } from '@/tools/onedrive/types'
-import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
-
-const logger = createLogger('OneDriveCopyTool')
+import { DRIVE_ID_PARAM } from '@/tools/onedrive/utils'
+import type { InternalToolConfig } from '@/tools/types'
 
 /**
  * Microsoft Graph processes driveItem copies asynchronously: a successful request returns
  * `202 Accepted` with a `Location` header pointing to a monitor URL, not the copied item itself.
+ * Runs in process because Graph wants the destination drive ID, which may need a lookup first.
  * See https://learn.microsoft.com/en-us/graph/api/driveitem-copy
  */
-export const copyTool: ToolConfig<OneDriveToolParams, OneDriveCopyResponse> = {
+export const copyTool: InternalToolConfig<OneDriveToolParams, OneDriveCopyResponse> = {
   id: 'onedrive_copy',
   name: 'Copy OneDrive File',
   description: 'Copy a file or folder to another location within OneDrive',
@@ -29,6 +27,7 @@ export const copyTool: ToolConfig<OneDriveToolParams, OneDriveCopyResponse> = {
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     fileId: {
       type: 'string',
       required: true,
@@ -41,6 +40,13 @@ export const copyTool: ToolConfig<OneDriveToolParams, OneDriveCopyResponse> = {
       visibility: 'user-or-llm',
       description: 'The ID of the destination parent folder',
     },
+    destinationDriveId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the drive that holds the destination folder, when it differs from the source drive',
+    },
     destinationFileName: {
       type: 'string',
       required: false,
@@ -49,41 +55,21 @@ export const copyTool: ToolConfig<OneDriveToolParams, OneDriveCopyResponse> = {
     },
   },
 
-  request: {
-    url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/drive/items/${safeUrlPathSegment(params.fileId ?? '', 'fileId')}/copy`,
-    method: 'POST',
-    headers: (params) => ({
-      Authorization: `Bearer ${params.accessToken}`,
-      'Content-Type': 'application/json',
-    }),
-    body: (params) => ({
-      parentReference: { id: params.destinationFolderId },
-      ...(params.destinationFileName && { name: params.destinationFileName }),
+  operation: {
+    input: (params) => ({
+      accessToken: params.accessToken,
+      driveId: params.driveId ?? null,
+      fileId: params.fileId,
+      destinationFolderId: params.destinationFolderId,
+      destinationDriveId: params.destinationDriveId ?? null,
+      destinationFileName: params.destinationFileName ?? null,
     }),
   },
 
-  transformResponse: async (response: Response, params?: OneDriveToolParams) => {
-    if (response.status !== 202) {
-      const data = await response.json().catch(() => ({}))
-      throw new Error(data.error?.message || 'Failed to start OneDrive copy')
-    }
-
-    const monitorUrl = response.headers.get('location') || undefined
-
-    logger.info('OneDrive copy accepted for async processing', {
-      fileId: params?.fileId,
-      monitorUrl,
-    })
-
-    return {
-      success: true,
-      output: {
-        sourceFileId: params?.fileId || '',
-        name: params?.destinationFileName,
-        monitorUrl,
-      },
-    }
+  transformResponse: async (response) => {
+    const data = await response.json()
+    if (!data.success) throw new Error(data.error || 'Failed to start OneDrive copy')
+    return data
   },
 
   outputs: {
@@ -93,7 +79,8 @@ export const copyTool: ToolConfig<OneDriveToolParams, OneDriveCopyResponse> = {
     monitorUrl: {
       type: 'string',
       description:
-        'URL to poll for the status of the asynchronous copy operation (copy completes in the background)',
+        'URL to poll with Get Copy Status for the asynchronous copy (completes in the background). Absent if Graph accepted the copy without one',
+      optional: true,
     },
   },
 }

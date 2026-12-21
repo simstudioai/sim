@@ -187,10 +187,9 @@ function UnavailableSearchConnection({
 const OAUTH_MESSAGES = {
   ...CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
   denied: 'Authorization was canceled. Nothing was connected.',
-  permissions_required: 'All requested permissions are required to connect this account.',
-  configuration_changed: 'This credential option changed. Reload the page and try again.',
-  unavailable: 'Account authorization is temporarily unavailable. Please try again.',
-  failed: 'Account authorization did not complete. Please try again.',
+  configuration_changed: 'This connection changed. Reload the page and try again.',
+  unavailable: 'Account authorization is temporarily unavailable. Try again.',
+  failed: 'Failed to connect your account. Try again.',
   other_option: 'This link only connects the account shown here.',
 } as const
 
@@ -242,12 +241,10 @@ export default async function CredentialGroupEnrollmentPage({
   const explainLinkProblem = async (fallbackMessage?: string) => (
     <EnrollmentLinkProblem
       token={token}
-      outcome={
-        await explainCredentialGroupEnrollmentLink.execute({
-          principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
-          input: { invitationToken: token },
-        })
-      }
+      outcome={await explainCredentialGroupEnrollmentLink.execute({
+        principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
+        input: { invitationToken: token },
+      })}
       signedInEmail={session.user.email}
       callbackUrl={callbackUrl}
       fallbackMessage={fallbackMessage}
@@ -361,13 +358,13 @@ export default async function CredentialGroupEnrollmentPage({
   const notification =
     !focused && connectedMcpServerId
       ? {
-          message: `${connectedMcpServer?.name ?? 'MCP server'} connected successfully.`,
+          message: `${connectedMcpServer?.name ?? 'MCP server'} connected.`,
           variant: 'success' as const,
         }
       : connectedOptionId &&
           (!focused || (connectedOptionId === focusedOption?.id && focusedConnected))
         ? {
-            message: `${connectedOption ? getCredentialGroupProviderService(connectedOption.provider).name : 'Account'} connected successfully.`,
+            message: `${connectedOption ? getCredentialGroupProviderService(connectedOption.provider).name : 'Account'} connected.`,
             variant: 'success' as const,
           }
         : oauthMessage
@@ -425,8 +422,8 @@ export default async function CredentialGroupEnrollmentPage({
                           <span key={`${account.email}-${account.grantedAt}`} className='au:block'>
                             {account.email}
                             {account.status === 'connected'
-                              ? ' — Connected'
-                              : ' — Reconnect needed'}
+                              ? ' · Connected'
+                              : ' · Reconnect needed'}
                           </span>
                         ))
                       : 'Not connected'

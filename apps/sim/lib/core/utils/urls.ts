@@ -1,7 +1,8 @@
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { env, getEnv } from '@/lib/core/config/env'
-import { getBlacklistedProvidersFromEnv, isHosted, isProd } from '@/lib/core/config/env-flags'
+import { isHosted, isProd } from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 
 /** Canonical base URL for the public-facing marketing site. No trailing slash. */
 export const SITE_URL = SIM_SITE_URL
@@ -271,7 +272,7 @@ export function isOllamaReachable(): boolean {
   return !isHosted || Boolean(env.OLLAMA_URL)
 }
 
-/** Whether Ollama can serve a model here: {@link isOllamaReachable}, and not blacklisted. */
+/** Whether Ollama can serve a model here: {@link isOllamaReachable}, and not hidden by the deployment. */
 export function isOllamaAvailable(): boolean {
-  return !getBlacklistedProvidersFromEnv().includes('ollama') && isOllamaReachable()
+  return !isModelProviderHidden('ollama') && isOllamaReachable()
 }

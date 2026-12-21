@@ -11,8 +11,8 @@ import {
   getSplunkEntries,
   getSplunkPaging,
   mapSavedSearchEntry,
-  SPLUNK_CONNECTION_PARAMS,
   savedSearchFieldQuery,
+  SPLUNK_CONNECTION_PARAMS,
 } from '@/tools/splunk/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -77,7 +77,6 @@ export const listSavedSearchesTool: ToolConfig<
 
   errorExtractor: ErrorExtractorId.SPLUNK_ERRORS,
 
-  /** `total`/`offset` inline by necessity — see the note on `runSearchTool.outputs`. */
   outputs: {
     savedSearches: {
       type: 'array',

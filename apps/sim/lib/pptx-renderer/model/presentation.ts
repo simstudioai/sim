@@ -3,11 +3,12 @@
  * (themes, masters, layouts, slides) into a single PresentationData structure.
  */
 
+import { findLayoutPlaceholder, findMasterPlaceholder } from '@/lib/pptx-renderer/model/placeholder'
 import { parseRels, type RelEntry, resolveRelTarget } from '../parser/rel-parser'
 import { emuToPx } from '../parser/units'
 import { parseXml, type SafeXmlNode } from '../parser/xml-parser'
 import type { PptxFiles } from '../parser/zip-parser'
-import { type LayoutData, type PlaceholderEntry, parseLayout } from './layout'
+import { type LayoutData, parseLayout } from './layout'
 import { type MasterData, parseMaster } from './master'
 import type { Position, Size } from './nodes/base-node'
 import { parseSlide, type SlideData, type SlideNode } from './slide'
@@ -271,28 +272,6 @@ export function buildPresentation(files: PptxFiles): PresentationData {
 // Placeholder Position Inheritance
 
 /**
- * Extract placeholder info (type, idx) from a raw placeholder XML node
- * stored in layout/master.
- */
-function getPhInfo(phNode: SafeXmlNode): { type?: string; idx?: number } {
-  // Try nvSpPr > nvPr > ph, or nvPicPr > nvPr > ph
-  for (const wrapper of ['nvSpPr', 'nvPicPr', 'nvGrpSpPr', 'nvGraphicFramePr', 'nvCxnSpPr']) {
-    const nvWrapper = phNode.child(wrapper)
-    if (nvWrapper.exists()) {
-      const nvPr = nvWrapper.child('nvPr')
-      const ph = nvPr.child('ph')
-      if (ph.exists()) {
-        const type = ph.attr('type')
-        const idxStr = ph.attr('idx')
-        const idx = idxStr !== undefined ? Number(idxStr) : undefined
-        return { type, idx: idx !== undefined && !Number.isNaN(idx) ? idx : undefined }
-      }
-    }
-  }
-  return {}
-}
-
-/**
  * Extract xfrm position/size from a raw placeholder XML node.
  */
 function getPhXfrm(phNode: SafeXmlNode): { position: Position; size: Size } | undefined {
@@ -314,81 +293,6 @@ function getPhXfrm(phNode: SafeXmlNode): { position: Position; size: Size } | un
     }
   }
   return undefined
-}
-
-/**
- * Find a matching placeholder node by type and idx.
- * Matching rules (based on OOXML spec):
- * 1. Exact match on type AND idx
- * 2. Match on type only (if idx is undefined or not found)
- * 3. For "body" type, also check idx match only
- */
-function findMatchingPlaceholder(
-  placeholders: SafeXmlNode[],
-  type?: string,
-  idx?: number
-): SafeXmlNode | undefined {
-  let typeMatch: SafeXmlNode | undefined
-
-  for (const ph of placeholders) {
-    const info = getPhInfo(ph)
-
-    // Exact match (type + idx)
-    if (type !== undefined && info.type === type && idx !== undefined && info.idx === idx) {
-      return ph
-    }
-
-    // Type-only match
-    if (type !== undefined && info.type === type) {
-      if (!typeMatch) typeMatch = ph
-    }
-
-    // idx-only match (for body/content placeholders that may omit type)
-    if (idx !== undefined && info.idx === idx && type === undefined && info.type === undefined) {
-      return ph
-    }
-  }
-
-  // For placeholders without type (defaults to "body"), match by idx
-  if (type === undefined && idx !== undefined) {
-    for (const ph of placeholders) {
-      const info = getPhInfo(ph)
-      if (info.idx === idx) return ph
-    }
-  }
-
-  return typeMatch
-}
-
-/**
- * Find a matching layout placeholder (PlaceholderEntry); use entry.absoluteXfrm when present.
- */
-function findMatchingLayoutPlaceholder(
-  placeholders: PlaceholderEntry[],
-  type?: string,
-  idx?: number
-): PlaceholderEntry | undefined {
-  let typeMatch: PlaceholderEntry | undefined
-
-  for (const entry of placeholders) {
-    const info = getPhInfo(entry.node)
-
-    if (type !== undefined && info.type === type && idx !== undefined && info.idx === idx) {
-      return entry
-    }
-    if (type !== undefined && info.type === type && !typeMatch) {
-      typeMatch = entry
-    }
-    if (idx !== undefined && info.idx === idx && type === undefined && info.type === undefined) {
-      return entry
-    }
-  }
-  if (type === undefined && idx !== undefined) {
-    for (const entry of placeholders) {
-      if (getPhInfo(entry.node).idx === idx) return entry
-    }
-  }
-  return typeMatch
 }
 
 /**
@@ -429,12 +333,11 @@ function resolveNodesPlaceholders(
 
     if (!node.placeholder) continue
 
-    const { type, idx } = node.placeholder
     const sizeIsEmpty = node.size.w === 0 && node.size.h === 0
     const positionLooksDefault = node.position.y < 5 // y=0 or near top → use layout position
 
     if (layout) {
-      const layoutMatch = findMatchingLayoutPlaceholder(layout.placeholders, type, idx)
+      const layoutMatch = findLayoutPlaceholder(layout.placeholders, node.placeholder)
       if (layoutMatch) {
         const xfrm = layoutMatch.absoluteXfrm ?? getPhXfrm(layoutMatch.node)
         if (xfrm) {
@@ -459,7 +362,7 @@ function resolveNodesPlaceholders(
     }
 
     if (master) {
-      const match = findMatchingPlaceholder(master.placeholders, type, idx)
+      const match = findMasterPlaceholder(master.placeholders, node.placeholder)
       if (match) {
         const xfrm = getPhXfrm(match)
         if (xfrm) {

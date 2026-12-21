@@ -16,9 +16,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
+import { generateApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { dispatchMcpOperation } from '@/lib/api/mcp/dispatch'
 import type { V2McpOperationName } from '@/lib/api/mcp/generated/v2-operations'
-import { generateApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import {
@@ -32,6 +32,7 @@ import '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/uploads/route'
 import '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/uploads/[uploadId]/parts/route'
 import '@/app/api/v2/tables/imports/route'
 import '@/app/api/v2/tables/imports/[importId]/parts/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 /** Deliberately not the public app URL: the CLI can only reach the origin it was configured with. */
 const CLI_ENDPOINT = 'http://sim-internal.test:3400'
@@ -152,6 +153,7 @@ function viaCli(fixture: Fixture) {
     userId: fixture.aliceId,
     workspaceId: fixture.workspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return async (call: TransferCall) => {
     const url = new URL(call.path, CLI_ENDPOINT)

@@ -122,6 +122,7 @@ export class DesktopExecutor {
   private readonly queues = new Map<string, Promise<void>>()
   private reconciling: Promise<void> | null = null
   private reconcileAgain = false
+  private inboxReadFailed = false
   private paused = false
   private disposed = false
   private busy = false
@@ -213,6 +214,11 @@ export class DesktopExecutor {
     }
   }
 
+  /** Whether the last inbox read failed, so the next one should come soon. */
+  get lastInboxReadFailed(): boolean {
+    return this.inboxReadFailed
+  }
+
   /**
    * Reads the inbox and acts on it. Concurrent requests coalesce: one more read runs after the
    * current one, so a doorbell that rings mid-read is never lost.
@@ -271,7 +277,9 @@ export class DesktopExecutor {
     let items: DesktopInboxItem[]
     try {
       items = await this.options.client.listInbox()
+      this.inboxReadFailed = false
     } catch (error) {
+      this.inboxReadFailed = true
       this.noteRequestFailure('Could not read the desktop inbox', error)
       return
     }

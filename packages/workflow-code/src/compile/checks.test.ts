@@ -1143,7 +1143,7 @@ describe('hints that name the fix', () => {
     const [refused] = findings(result, 'E_UNSUPPORTED_SYNTAX')
     expect(refused?.message).toBe('URL holds a value, not a block.')
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
-      'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
+      'URL names a value, not a block: write the value here.'
     )
   })
 
@@ -1164,10 +1164,10 @@ describe('hints that name the fix', () => {
       sdkMajor: 1,
     })
     expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
-      "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+      "Only a const of literals can be named here; write this value where it's used."
     )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
-      'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
+      'URL names a value, not a block: write the value here.'
     )
   })
 
@@ -1185,7 +1185,7 @@ describe('hints that name the fix', () => {
       sdkMajor: 1,
     })
     expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
-      "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+      "Only a const of literals can be named here; write this value where it's used."
     )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint ?? '').not.toContain('is a const')
   })
@@ -1195,7 +1195,7 @@ describe('hints that name the fix', () => {
       ["const table = 'us' + 'ers'", "const a = api('A', { url: table })"].join('\n')
     )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
-      'table is a const that holds a value, which a workflow file cannot name: write the value here.'
+      'table names a value, not a block: write the value here.'
     )
   })
 

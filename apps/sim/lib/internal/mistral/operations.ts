@@ -47,11 +47,14 @@ export interface MistralOperationContext {
   /** Exact page count already measured by the trusted knowledge PDF splitter. */
   expectedPages?: number
   headers: Headers
+  /** Whether the key is the customer's own, as resolved by trusted ingestion code. */
+  isBYOK?: boolean
   maxResponseBytes?: number
   requestId: string
   signal?: AbortSignal
   trustedCaller?: 'knowledge-ingestion'
   userId?: string
+  workspaceId: string | undefined
 }
 
 function fileSizeError(): MistralOperationError {
@@ -95,7 +98,7 @@ async function buildInlineDocument(
   if (!base64) {
     const denied = await assertToolFileAccess(
       userFile.key,
-      context.userId ?? '',
+      { userId: context.userId ?? '', workspaceId: context.workspaceId },
       context.requestId,
       logger
     )
@@ -167,7 +170,7 @@ async function buildUrlDocument(
     }
     const resolution = await resolveInternalFileUrl(
       filePath,
-      context.userId ?? '',
+      { userId: context.userId ?? '', workspaceId: context.workspaceId },
       context.requestId,
       logger
     )
@@ -346,6 +349,7 @@ async function executeMistralParseWithinDeadline(
     {
       expectedPages: trustedPages ?? prepared?.expectedPages,
       maxAdmissionWaitMs: context.trustedCaller === 'knowledge-ingestion' ? 5000 : undefined,
+      isBYOK: context.isBYOK,
     }
   )
   context.signal?.throwIfAborted()

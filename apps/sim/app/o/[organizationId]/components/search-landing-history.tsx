@@ -5,7 +5,7 @@ import { Chip, cn, toast } from '@sim/emcn'
 import { Clock } from '@sim/emcn/icons'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
-import { useClearSearchHistory, useSearchHistory } from '@/hooks/queries/search-history'
+import { useClearSearchHistory, useSearchHistory } from '@/ee/sim-search/hooks/search-history'
 
 interface SearchLandingHistoryProps {
   organizationId: string
@@ -72,8 +72,8 @@ export function SearchLandingHistory({
                 {sources.length > 0 ? (
                   sources.map((source) => <SourceCard key={source.url} source={source} dense />)
                 ) : (
-                  <p className='px-2 py-2 text-[var(--text-tertiary)] text-small'>
-                    Sources you open will appear here.
+                  <p className='px-2 py-2 text-small text-[var(--text-tertiary)]'>
+                    No recently viewed sources
                   </p>
                 )}
               </div>
@@ -94,8 +94,8 @@ export function SearchLandingHistory({
                     </div>
                   ))
                 ) : (
-                  <p className='px-2 py-2 text-[var(--text-tertiary)] text-small'>
-                    Your recent searches will appear here.
+                  <p className='px-2 py-2 text-small text-[var(--text-tertiary)]'>
+                    No recent searches
                   </p>
                 )}
               </div>
@@ -103,8 +103,8 @@ export function SearchLandingHistory({
           </section>
         )}
         {history.isError && (
-          <div className='mt-6 flex items-center gap-2 px-4 text-[var(--text-tertiary)] text-small'>
-            Recent activity couldn’t load.
+          <div className='mt-6 flex items-center gap-2 px-4 text-small text-[var(--text-tertiary)]'>
+            Failed to load recent activity
             <Chip onClick={() => void history.refetch()} disabled={history.isFetching}>
               Try again
             </Chip>

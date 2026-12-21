@@ -1,3 +1,4 @@
+import { isValidEmailSyntax } from '@sim/utils/string'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -52,10 +53,9 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
     return <InvalidRequest />
   }
 
-  // Force a DB-backed session read (bypass the cookie cache). A cache-only
-  // session can outlive its DB row after a sign-out/revoke; a fresh read
-  // sends the user to re-login instead of rendering a confirm screen whose
-  // token mint is doomed to fail.
+  // A database read even if the session cookie cache is turned back on, so a
+  // revoked session goes to sign-in instead of a confirm screen whose token
+  // mint is doomed to fail.
   const hdrs = await headers()
   const session = await enforceTwoFactorRequirement(
     await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })
@@ -63,11 +63,15 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
   if (!session?.user) {
     const callbackUrl = buildDesktopAuthPath(state, port)
     // The app passes along the sign-in method the user already picked there,
-    // so the browser does not ask again. Anything unknown or unavailable falls
-    // back to the full login page.
+    // and for SSO the email they entered, so the browser does not ask again.
+    // Anything unknown or unavailable falls back to the full login page.
     const provider = params.provider
     if (provider === 'sso' && isSsoEnabled) {
-      redirect(`/sso?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+      const ssoParams = new URLSearchParams({ callbackUrl })
+      if (typeof params.email === 'string' && isValidEmailSyntax(params.email)) {
+        ssoParams.set('email', params.email)
+      }
+      redirect(`/sso?${ssoParams.toString()}`)
     }
     if (provider === 'google' || provider === 'github' || provider === 'microsoft') {
       const { googleAvailable, githubAvailable, microsoftAvailable } =

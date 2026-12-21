@@ -1,54 +1,62 @@
+import { queueTableRows, schemaMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import {
-  permissionGroupScopeMock,
-  permissionGroupScopeMockFns,
-} from '@sim/testing/mocks/permission-group-scope.mock'
+  permissionGroupsResolveMock,
+  permissionGroupsResolveMockFns,
+} from '@sim/testing/mocks/permission-groups-resolve.mock'
 import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import {
-  workspacesUtilsMock,
-  workspacesUtilsMockFns,
-} from '@sim/testing/mocks/workspaces-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   getDetail: vi.fn(),
   getDetails: vi.fn(),
+  listCandidates: vi.fn(),
 }))
 
-vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)
 vi.mock('@/lib/workspaces/public-queries', () => ({
   getPublicWorkspaceDetail: hoisted.getDetail,
   getPublicWorkspaceDetails: hoisted.getDetails,
+  listPersonalKeyWorkspaceCandidates: hoisted.listCandidates,
 }))
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
-vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
+vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
-import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import {
+  DEFAULT_PERMISSION_GROUP_CONFIG,
+  type PermissionGroupConfig,
+} from '@/lib/permission-groups/fields'
 import { listPublicWorkspaces } from '@/lib/workspaces/application/list-public-workspaces'
 
 const mocks = {
   ...hoisted,
-  listAccessible: workspacesUtilsMockFns.mockListAccessibleWorkspaceRowsForUser,
+  resolveConfigs: permissionGroupsResolveMockFns.mockResolveUserPermissionConfigsForWorkspaces,
 }
 
-const workspace = (id: string, name: string, allowPersonalApiKeys: boolean, day: number) => ({
+const workspace = (id: string, name: string, day: number) => ({
   id,
   name,
   organizationId: 'org-1',
-  allowPersonalApiKeys,
   createdAt: new Date(`2026-01-${String(day).padStart(2, '0')}T00:00:00Z`),
   updatedAt: new Date(`2026-02-${String(day).padStart(2, '0')}T00:00:00Z`),
 })
 
+/** Governs each workspace with the config `configFor` names for it. */
+function governWith(configFor: (workspaceId: string) => PermissionGroupConfig | null) {
+  mocks.resolveConfigs.mockImplementation(
+    async (_userId: string, _organizationId: string, workspaceIds: readonly string[]) =>
+      new Map(workspaceIds.map((id) => [id, configFor(id)]))
+  )
+}
+
 describe('listPublicWorkspaces', () => {
   beforeEach(() => {
-    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
+    governWith(() => null)
     mocks.getDetail.mockImplementation(async (id: string) => ({
       id,
       name: id,
@@ -76,23 +84,14 @@ describe('listPublicWorkspaces', () => {
   })
 
   it('filters workspace-specific personal-credential restrictions before pagination', async () => {
-    mocks.listAccessible.mockResolvedValue([
-      {
-        workspace: workspace('workspace-a', 'Alpha', true, 1),
-        permissionType: 'read',
-        viaOrgAdmin: false,
-      },
-      {
-        workspace: workspace('workspace-b', 'Beta', true, 2),
-        permissionType: 'read',
-        viaOrgAdmin: false,
-      },
+    mocks.listCandidates.mockResolvedValue([
+      workspace('workspace-a', 'Alpha', 1),
+      workspace('workspace-b', 'Beta', 2),
     ])
-    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
-      async (_userId: string, workspaceId: string) =>
-        workspaceId === 'workspace-a'
-          ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, disablePersonalApiKeys: true }
-          : DEFAULT_PERMISSION_GROUP_CONFIG
+    governWith((workspaceId) =>
+      workspaceId === 'workspace-a'
+        ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, disablePersonalApiKeys: true }
+        : DEFAULT_PERMISSION_GROUP_CONFIG
     )
 
     const result = await listPublicWorkspaces.execute({
@@ -105,23 +104,14 @@ describe('listPublicWorkspaces', () => {
   })
 
   it('filters the Sim CLI by each workspace cli capability', async () => {
-    mocks.listAccessible.mockResolvedValue([
-      {
-        workspace: workspace('workspace-a', 'Alpha', true, 1),
-        permissionType: 'read',
-        viaOrgAdmin: false,
-      },
-      {
-        workspace: workspace('workspace-b', 'Beta', true, 2),
-        permissionType: 'read',
-        viaOrgAdmin: false,
-      },
+    mocks.listCandidates.mockResolvedValue([
+      workspace('workspace-a', 'Alpha', 1),
+      workspace('workspace-b', 'Beta', 2),
     ])
-    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
-      async (_userId: string, workspaceId: string) =>
-        workspaceId === 'workspace-a'
-          ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableCliAccess: true }
-          : DEFAULT_PERMISSION_GROUP_CONFIG
+    governWith((workspaceId) =>
+      workspaceId === 'workspace-a'
+        ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableCliAccess: true }
+        : DEFAULT_PERMISSION_GROUP_CONFIG
     )
 
     const result = await listPublicWorkspaces.execute({
@@ -142,19 +132,13 @@ describe('listPublicWorkspaces', () => {
   it.each(['sim-cli', 'partner-app'])(
     'filters restricted OAuth workspaces before paginating for %s',
     async (clientId) => {
-      mocks.listAccessible.mockResolvedValue(
-        ['workspace-a', 'workspace-b'].map((id, index) => ({
-          workspace: workspace(id, id, true, index + 1),
-          permissionType: 'read',
-          viaOrgAdmin: false,
-        }))
+      mocks.listCandidates.mockResolvedValue(
+        ['workspace-a', 'workspace-b'].map((id, index) => workspace(id, id, index + 1))
       )
-      permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
-        async (_userId: string, workspaceId: string) => ({
-          ...DEFAULT_PERMISSION_GROUP_CONFIG,
-          disableOAuthAppAccess: workspaceId === 'workspace-a',
-        })
-      )
+      governWith((workspaceId) => ({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableOAuthAppAccess: workspaceId === 'workspace-a',
+      }))
       const input = { sortBy: 'name', sortOrder: 'asc', limit: 1, offset: 0 } as const
       const result = await listPublicWorkspaces.execute({
         principal: {
@@ -180,6 +164,32 @@ describe('listPublicWorkspaces', () => {
     }
   )
 
+  it('omits workspaces whose group does not allow the OAuth app', async () => {
+    mocks.listCandidates.mockResolvedValue(
+      ['workspace-a', 'workspace-b'].map((id, index) => workspace(id, id, index + 1))
+    )
+    governWith((workspaceId) => ({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      allowedOAuthApps: workspaceId === 'workspace-a' ? ['claude'] : ['https://partner.example'],
+    }))
+    const client = [{ redirectUris: ['https://partner.example/cb'] }]
+    queueTableRows(schemaMock.oauthClient, client)
+
+    const result = await listPublicWorkspaces.execute({
+      principal: {
+        kind: 'oauth_access_token',
+        userId: 'user-1',
+        clientId: 'partner-app',
+        tokenId: 'token-1',
+        scopes: ['api:read'],
+        expiresAt: new Date('2099-01-01T00:00:00Z'),
+      },
+      input: { sortBy: 'name', sortOrder: 'asc', limit: 10, offset: 0 },
+    })
+
+    expect(result.workspaces.map(({ id }) => id)).toEqual(['workspace-b'])
+  })
+
   it('limits a workspace key to its bound active workspace', async () => {
     workspaceContextMockFns.mockLoadActiveWorkspaceApplicationContext.mockResolvedValue({
       workspaceId: 'workspace-bound',
@@ -194,6 +204,6 @@ describe('listPublicWorkspaces', () => {
     })
 
     expect(result.workspaces.map(({ id }) => id)).toEqual(['workspace-bound'])
-    expect(mocks.listAccessible).not.toHaveBeenCalled()
+    expect(mocks.listCandidates).not.toHaveBeenCalled()
   })
 })

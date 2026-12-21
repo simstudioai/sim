@@ -26,6 +26,8 @@ const checkpointSchema = z.object({
   listingFailures: listingFailuresSchema.nullable().default(null),
   imageExtractionsAdmitted: z.number().int().nonnegative().default(0),
   imagesDeferred: z.boolean().default(false),
+  /** The connector's own state for the page at `cursor`. A version that predates it drops it. */
+  listingState: z.record(z.string(), z.unknown()).nullable().default(null),
   changeCursor: z
     .string()
     .max(512 * 1024)
@@ -76,6 +78,7 @@ export function beginListingCheckpoint(input: {
     listingFailures: null,
     imageExtractionsAdmitted: 0,
     imagesDeferred: false,
+    listingState: null,
     changeCursor: input.changeCursor ?? null,
     incrementalSince: input.incrementalSince?.toISOString() ?? null,
     forceRehydrate: input.forceRehydrate ?? false,
@@ -110,6 +113,7 @@ export async function runResumableListing(input: {
   ) => Promise<undefined | boolean>
   saveCheckpoint: (checkpoint: ListingCheckpoint) => Promise<void>
 }): Promise<ListingCheckpoint> {
+  /* eslint-disable oxc/no-accumulating-spread -- callees may keep each checkpoint; keys fixed, pages capped by maxPages */
   let checkpoint = input.checkpoint
   let restartedExpiredCursor = false
   const cursors = new Set<string>()
@@ -120,6 +124,7 @@ export async function runResumableListing(input: {
     input.syncContext.syncRunId = checkpoint.generationId
     input.syncContext.totalDocsFetched = checkpoint.listedCount
     input.syncContext.fullSync = checkpoint.fullSync
+    input.syncContext.listingState = checkpoint.listingState ?? undefined
     let response: ExternalDocumentList
     try {
       response = await input.connectorConfig.listDocuments(
@@ -148,6 +153,7 @@ export async function runResumableListing(input: {
         contentFailures: false,
         permissionFailures: false,
         listingFailures: null,
+        listingState: null,
       }
       await input.saveCheckpoint(checkpoint)
       cursors.clear()
@@ -168,8 +174,8 @@ export async function runResumableListing(input: {
       response.listingFailures != null ||
       Boolean(
         input.syncContext.listingCapped ||
-          input.syncContext.listingTruncated ||
-          input.syncContext.reconciliationUnsafe
+        input.syncContext.listingTruncated ||
+        input.syncContext.reconciliationUnsafe
       )
     if (response.listingFailures !== undefined) {
       checkpoint.listingFailures =
@@ -191,6 +197,7 @@ export async function runResumableListing(input: {
     const next: ListingCheckpoint = {
       ...checkpoint,
       cursor: response.nextCursor ?? null,
+      listingState: response.listingState ?? null,
       complete: !response.hasMore,
       listedCount:
         checkpoint.listedCount + (response.permissionsOnly ? 0 : response.documents.length),
@@ -201,5 +208,6 @@ export async function runResumableListing(input: {
     if (checkpoint.cursor) cursors.add(checkpoint.cursor)
     if (checkpoint.resumeAt) break
   }
+  /* eslint-enable oxc/no-accumulating-spread */
   return checkpoint
 }

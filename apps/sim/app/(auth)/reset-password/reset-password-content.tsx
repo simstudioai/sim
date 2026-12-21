@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -11,7 +11,7 @@ import { SetNewPasswordForm } from '@/app/(auth)/reset-password/reset-password-f
 
 const logger = createLogger('ResetPasswordPage')
 
-function ResetPasswordContent() {
+export default function ResetPasswordPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
@@ -25,9 +25,7 @@ function ResetPasswordContent() {
     text: '',
   })
 
-  const tokenError = !token
-    ? 'Invalid or missing reset token. Please request a new password reset link.'
-    : null
+  const tokenError = !token ? 'This reset link is invalid. Request a new one.' : null
 
   const handleResetPassword = async (password: string) => {
     if (!token) return
@@ -44,7 +42,7 @@ function ResetPasswordContent() {
 
       setStatusMessage({
         type: 'success',
-        text: 'Password reset successful! Redirecting to login...',
+        text: 'Password reset. Redirecting to sign in...',
       })
 
       setTimeout(() => {
@@ -63,7 +61,7 @@ function ResetPasswordContent() {
 
   return (
     <div className='au:space-y-[var(--auth-group-gap)]'>
-      <AuthHeader title='Reset your password' description='Enter a new password for your account' />
+      <AuthHeader title='Reset your password' />
 
       <SetNewPasswordForm
         token={token}
@@ -73,19 +71,7 @@ function ResetPasswordContent() {
         statusMessage={tokenError ?? statusMessage.text}
       />
 
-      <AuthNavPrompt href='/login' linkLabel='Back to login' />
+      <AuthNavPrompt href='/login' linkLabel='Back to sign in' />
     </div>
-  )
-}
-
-export default function ResetPasswordPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className='au:flex au:min-h-[320px] au:items-center au:justify-center'>Loading…</div>
-      }
-    >
-      <ResetPasswordContent />
-    </Suspense>
   )
 }

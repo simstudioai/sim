@@ -150,7 +150,7 @@ function OracleDatabaseAccountForm({
       setError(
         isApiClientError(error) && error.code === 'duplicate_display_name'
           ? 'A credential with that name already exists. Choose a different display name.'
-          : 'Could not verify the Oracle Database connection. Check the connection details, network access, and database permissions.'
+          : 'Failed to verify the Oracle Database connection. Check the connection details, network access, and database permissions.'
       )
     }
   }

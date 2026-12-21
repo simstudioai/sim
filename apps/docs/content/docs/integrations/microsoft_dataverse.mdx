@@ -116,6 +116,8 @@ Create a new record in a Microsoft Dataverse table. Requires the entity set name
 | --------- | ---- | ----------- |
 | `recordId` | string | The ID of the created record |
 | `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `success` | boolean | Whether the record was created successfully |
 
 </ReferenceDetails>
@@ -264,6 +266,7 @@ Execute a FetchXML query against a Microsoft Dataverse table. FetchXML supports 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `records` | array | Array of Dataverse records. Each record has dynamic columns based on the table schema. |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `count` | number | Number of records returned in the current page |
 | `fetchXmlPagingCookie` | string | Paging cookie for retrieving the next page of results |
 | `moreRecords` | boolean | Whether more records are available beyond the current page |
@@ -322,6 +325,8 @@ Retrieve a single record from a Microsoft Dataverse table by its ID. Supports $s
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `recordId` | string | The record primary key ID \(auto-detected from response\) |
 | `success` | boolean | Whether the record was retrieved successfully |
 
@@ -353,6 +358,7 @@ Query and list records from a Microsoft Dataverse table. Supports OData query op
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `records` | array | Array of Dataverse records. Each record has dynamic columns based on the table schema. |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `count` | number | Number of records returned in the current page |
 | `totalCount` | number | Total number of matching records server-side \(requires $count=true\) |
 | `nextLink` | string | URL for the next page of results |
@@ -444,7 +450,9 @@ Update an existing record in a Microsoft Dataverse table. Only send the columns 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `recordId` | string | The ID of the updated record |
-| `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+| `record` | object | The updated record \(only when returnRecord is true\) |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -499,6 +507,8 @@ Create or update a record in a Microsoft Dataverse table. If a record with the g
 | `recordId` | string | The ID of the upserted record |
 | `created` | boolean | True if the record was created, false if updated |
 | `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>

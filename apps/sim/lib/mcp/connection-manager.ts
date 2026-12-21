@@ -1,4 +1,4 @@
-import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { createLogger } from '@sim/logger'
 /**
  * MCP Connection Manager
  *
@@ -10,11 +10,10 @@ import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.ser
  * Servers that do not support `listChanged` fall back to the existing
  * stale-time cache approach — no persistent connection is kept.
  */
-
-import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { isTest } from '@/lib/core/config/env-flags'
+import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { McpClient } from '@/lib/mcp/client'
 import { validateMcpDomain, validateMcpServerSsrf } from '@/lib/mcp/domain-check'
 import { getOrCreateOauthRow, loadPreregisteredClient, SimMcpOauthProvider } from '@/lib/mcp/oauth'

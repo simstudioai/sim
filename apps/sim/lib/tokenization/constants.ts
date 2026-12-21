@@ -101,6 +101,11 @@ export const TOKENIZATION_CONFIG = {
       confidence: 'low',
       supportedMethods: ['fallback'],
     },
+    bedrock: {
+      avgCharsPerToken: 4,
+      confidence: 'medium',
+      supportedMethods: ['heuristic', 'fallback'],
+    },
   } satisfies Record<string, ProviderTokenizationConfig>,
 
   fallback: {

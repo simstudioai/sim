@@ -1,7 +1,9 @@
 import type { OrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
 import {
+  admitsPersonalApiKey,
   type AuthorizingUseCase,
   defineAuthorizedWorkspaceUseCase,
+  ForbiddenOperationError,
   type PrincipalForOperation,
   recordProjectedUseCaseAuditEntries,
   requireAllowedWorkspacePrincipal,
@@ -9,6 +11,7 @@ import {
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { recordOperationRefusal, type RefusalTarget } from '@/lib/core/application/refusal-audit'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import {
   OrchestrationError,
@@ -16,8 +19,8 @@ import {
 } from '@/lib/core/orchestration/types'
 import {
   type KnowledgeAuthorizationContext,
-  type KnowledgeResourceAuthorizationContext,
   knowledgeDelegationPolicy,
+  type KnowledgeResourceAuthorizationContext,
 } from '@/lib/knowledge/application/authorization'
 import type { ScopedKnowledgeOperation } from '@/lib/knowledge/application/operations'
 
@@ -35,8 +38,19 @@ function requireKnowledgePrincipal<O extends ScopedKnowledgeOperation>(
   principal: Principal,
   operation: O
 ): asserts principal is KnowledgePrincipalForOperation<O> {
-  if (principal.kind !== 'organization_delegated')
+  if (principal.kind !== 'organization_delegated') {
+    /**
+     * Which form applies is known only once the context is. A personal key that covers just the
+     * organization form passes here; the funnel of the resolved form checks its scope again.
+     */
+    if (
+      principal.kind === 'personal_api_key' &&
+      operation.principalKinds.includes(principal.kind) &&
+      admitsPersonalApiKey(principal, operation.organizationOperation)
+    )
+      return
     return requireAllowedWorkspacePrincipal(principal, operation)
+  }
   if (
     !operation.organizationOperation.principalKinds.includes('organization_delegated') ||
     !operation.organizationOperation.delegatedServices?.includes(principal.serviceId)
@@ -145,15 +159,13 @@ export function defineAuthorizedKnowledgeUseCase<
    * Resolves and authorizes the context every branch below shares, so `authorize`
    * and `execute` cannot drift apart. An organization base is fully authorized
    * here; a workspace base still owes the workspace funnel, which the returned
-   * scope tells the caller to run.
+   * scope tells the caller to run. Only `execute` passes `onRefused`: `authorize`
+   * is a question, not an attempt.
    */
-  async function resolveAuthorizedContext({
-    principal,
-    input,
-  }: {
-    principal: Principal
-    input: I
-  }): Promise<
+  async function resolveAuthorizedContext(
+    { principal, input }: { principal: Principal; input: I },
+    onRefused?: (error: unknown, target?: RefusalTarget) => void
+  ): Promise<
     | {
         scope: 'organization'
         principal: KnowledgePrincipalForOperation<O>
@@ -165,14 +177,24 @@ export function defineAuthorizedKnowledgeUseCase<
         context: WorkspaceContext
       }
   > {
-    requireKnowledgePrincipal(principal, definition.operation)
+    try {
+      requireKnowledgePrincipal(principal, definition.operation)
+    } catch (error) {
+      onRefused?.(error)
+      throw error
+    }
     const context = await definition.resolveContext({ principal, input })
     if (context.organizationId) {
-      await authorizeOrganizationOperation(
-        principal,
-        definition.operation.organizationOperation,
-        context
-      )
+      try {
+        await authorizeOrganizationOperation(
+          principal,
+          definition.operation.organizationOperation,
+          context
+        )
+      } catch (error) {
+        onRefused?.(error, { workspaceId: null, organizationId: context.organizationId })
+        throw error
+      }
       return {
         scope: 'organization',
         principal,
@@ -221,7 +243,9 @@ export function defineAuthorizedKnowledgeUseCase<
       })
     },
     async execute({ principal, input, request }) {
-      const resolved = await resolveAuthorizedContext({ principal, input })
+      const recordRefusal = (error: unknown, target?: RefusalTarget) =>
+        recordOperationRefusal({ error, principal, operation: definition.operation, target })
+      const resolved = await resolveAuthorizedContext({ principal, input }, recordRefusal)
       if (resolved.scope === 'workspace') {
         return workspaceUseCase.execute({
           principal: resolved.principal,
@@ -235,18 +259,27 @@ export function defineAuthorizedKnowledgeUseCase<
         context: resolved.context,
         request,
       }
-      return runWithOutboundOrganization(resolved.context.organizationId, () =>
-        runDeclaredContentOperation(
-          definition.operation,
-          resolved.principal,
-          () => definition.execute(executionContext),
-          async (result) => {
-            const resultContext = { ...executionContext, result }
-            recordOrganizationAudit(resultContext, resolved.context.organizationId)
-            await definition.afterSuccess?.(resultContext)
-          }
+      const { organizationId } = resolved.context
+      try {
+        return await runWithOutboundOrganization(organizationId, () =>
+          runDeclaredContentOperation(
+            definition.operation,
+            resolved.principal,
+            () => definition.execute(executionContext),
+            async (result) => {
+              const resultContext = { ...executionContext, result }
+              recordOrganizationAudit(resultContext, organizationId)
+              await definition.afterSuccess?.(resultContext)
+            }
+          )
         )
-      )
+      } catch (error) {
+        /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
+        if (error instanceof ForbiddenOperationError) {
+          recordRefusal(error, { workspaceId: null, organizationId })
+        }
+        throw error
+      }
     },
   }
 }

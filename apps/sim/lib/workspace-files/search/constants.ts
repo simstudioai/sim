@@ -4,8 +4,8 @@ export const FILE_SEARCH_MAX_QUERY_LENGTH = 512
 
 /**
  * Caps the analyzer's bookkeeping strings so a bounded repeat cannot expand a
- * short pattern into a large intermediate. Only {@link FILE_SEARCH_MIN_QUERY_LENGTH}
- * characters are ever needed, so truncating past this loses no decision.
+ * short pattern into a large intermediate. A truncated literal is still one every
+ * match contains, so truncating past this loses no candidate.
  */
 export const FILE_SEARCH_PATTERN_LITERAL_CAP = 512
 export const FILE_SEARCH_PATTERN_MAX_REPEAT = 1000
@@ -13,6 +13,12 @@ export const FILE_SEARCH_PATTERN_MAX_DEPTH = 20
 
 /** Total search deadline, including patterns whose literals cannot provide a selective trigram probe. */
 export const FILE_SEARCH_STATEMENT_TIMEOUT_MS = 10 * 1000
+/**
+ * How long a transaction outlives its statement deadline by default. PostgreSQL 17 terminates the
+ * whole session on a transaction timeout, and that timer starts before the statement's, so with
+ * equal limits it wins and the caller sees a dropped connection instead of a canceled statement.
+ */
+export const FILE_SEARCH_TRANSACTION_GRACE_MS = 5 * 1000
 export const FILE_SEARCH_LOCK_TIMEOUT_MS = 5 * 1000
 /** A rendered file's bytes are already fetched, so a contended requeue gives up rather than stall the read. */
 export const FILE_SEARCH_ARTIFACT_READY_LOCK_TIMEOUT_MS = 1000
@@ -44,7 +50,13 @@ export const FILE_SEARCH_QUERY_GLOBAL_CONCURRENCY = 5000
 export const FILE_SEARCH_QUERY_WORKSPACE_CONCURRENCY = 20
 export const FILE_SEARCH_QUEUE_MAX_PENDING = 100
 export const FILE_SEARCH_QUEUE_TIMEOUT_MS = 5000
-export const FILE_SEARCH_CANDIDATE_LITERAL_CHARS = 3
+/**
+ * Code points each long-line fragment repeats from the end of the one before it. Stored chunks fix
+ * it: every build was written with it, so lookups assume it.
+ */
+export const FILE_SEARCH_FRAGMENT_OVERLAP_CHARS = 2
+/** The longest literal sure to lie whole in one fragment wherever it falls. */
+export const FILE_SEARCH_CANDIDATE_LITERAL_CHARS = FILE_SEARCH_FRAGMENT_OVERLAP_CHARS + 1
 export const FILE_SEARCH_BUILD_LEASE_MS = 20 * 60 * 1000
 export const FILE_SEARCH_CLEANUP_BATCH_ROWS = 1000
 export const FILE_SEARCH_CLEANUP_BATCH_BUILDS = 100

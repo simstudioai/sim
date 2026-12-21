@@ -74,7 +74,7 @@ export function WorkflowInputMapper({
 
   if (!workflowId) {
     return (
-      <div className='rounded-md border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] p-4 text-center text-[var(--text-muted)] text-sm'>
+      <div className='rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-4 text-center text-sm text-[var(--text-muted)]'>
         Select a workflow to configure its inputs
       </div>
     )
@@ -82,7 +82,7 @@ export function WorkflowInputMapper({
 
   if (isLoading) {
     return (
-      <div className='flex items-center justify-center rounded-md border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] p-8'>
+      <div className='flex items-center justify-center rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-8'>
         <Loader className='size-5 text-[var(--text-muted)]' animate />
       </div>
     )
@@ -90,8 +90,8 @@ export function WorkflowInputMapper({
 
   if (inputFields.length === 0) {
     return (
-      <div className='rounded-md border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] p-4 text-center text-[var(--text-muted)] text-sm'>
-        This workflow has no custom input fields
+      <div className='rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-4 text-center text-sm text-[var(--text-muted)]'>
+        This workflow has no inputs
       </div>
     )
   }

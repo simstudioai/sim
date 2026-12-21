@@ -38,17 +38,13 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
+import { actionableApiKeyError, READ_ONLY_API_KEY_DENIED } from '@/lib/api-key/policy-messages'
 import {
   mcpJsonRpcNotificationSchema,
   mcpJsonRpcRequestSchema,
   mcpServeRouteParamsSchema,
   mcpToolCallParamsSchema,
 } from '@/lib/api/contracts/mcp'
-import {
-  API_KEY_EXPIRED,
-  PERSONAL_KEY_DENIED,
-  READ_ONLY_API_KEY_DENIED,
-} from '@/lib/api-key/policy-messages'
 import { type AuthResult, checkHybridAuth } from '@/lib/auth/hybrid'
 import {
   InvalidOAuthAccessTokenError,
@@ -67,6 +63,7 @@ import {
   type BillingAttributionSnapshot,
   resolveBillingAttribution,
 } from '@/lib/billing/core/attribution'
+import { userCredentialRefusalError } from '@/lib/core/application'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -495,6 +492,7 @@ async function getServer(serverId: string) {
       workspaceId: workflowMcpServer.workspaceId,
       isPublic: workflowMcpServer.isPublic,
       createdBy: workflowMcpServer.createdBy,
+      workspaceOrganizationId: workspace.organizationId,
       workspaceAllowsPersonalApiKeys: workspace.allowPersonalApiKeys,
       workspaceBilledAccountUserId: workspace.billedAccountUserId,
     })
@@ -504,7 +502,8 @@ async function getServer(serverId: string) {
       and(
         eq(workflowMcpServer.id, serverId),
         isNull(workflowMcpServer.deletedAt),
-        isNull(workspace.archivedAt)
+        isNull(workspace.archivedAt),
+        isNull(workspace.retiredAt)
       )
     )
     .limit(1)
@@ -608,7 +607,9 @@ async function authorizeMcpServeRequest(
   if (server.isPublic) {
     // The public-API gate, checked per request so a revocation reaches servers already public.
     try {
-      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId)
+      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId, {
+        grants: false,
+      })
     } catch (error) {
       if (!(error instanceof PublicApiNotAllowedError)) throw error
       return {
@@ -631,9 +632,8 @@ async function authorizeMcpServeRequest(
     }
   }
   if (!auth.success || !auth.userId) {
-    const expired = auth.error === API_KEY_EXPIRED
     return {
-      response: unauthorizedResponse(server.id, false, expired ? API_KEY_EXPIRED : undefined),
+      response: unauthorizedResponse(server.id, false, actionableApiKeyError(auth.error)),
     }
   }
   if (!auth.principal) {
@@ -657,14 +657,20 @@ async function authorizeMcpServeRequest(
 
   /**
    * The in-process execution service receives the resolved actor, not the
-   * caller's original credential type, so enforce the workspace personal-key
-   * policy at this authenticated MCP boundary. OAuth tokens are the same
-   * authorization class as personal keys.
+   * caller's original credential type, and this route never enters the
+   * workspace funnel, so it applies the funnel's credential checks here. OAuth
+   * tokens are the same authorization class as personal keys.
    */
-  const isUserCredential = isUserCredentialPrincipal(auth.principal)
-  if (isUserCredential && !server.workspaceAllowsPersonalApiKeys) {
-    return {
-      response: NextResponse.json({ error: PERSONAL_KEY_DENIED }, { status: 403 }),
+  const { principal } = auth
+  const isUserCredential = isUserCredentialPrincipal(principal)
+  if (isUserCredential) {
+    const refusal = await userCredentialRefusalError(principal, {
+      workspaceId: server.workspaceId,
+      workspaceOrganizationId: server.workspaceOrganizationId,
+      allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
+    })
+    if (refusal) {
+      return { response: NextResponse.json({ error: refusal.message }, { status: 403 }) }
     }
   }
 
@@ -672,7 +678,7 @@ async function authorizeMcpServeRequest(
     executeAuthContext: {
       userId: auth.userId,
       useAuthenticatedUserAsActor: isUserCredential,
-      principal: auth.principal,
+      principal,
     },
   }
 }

@@ -180,6 +180,7 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'https://www.googleapis.com/auth/admin.directory.group.readonly': 'View Google Workspace groups',
   'https://www.googleapis.com/auth/admin.directory.group.member.readonly':
     'View Google Workspace group memberships',
+  'https://www.googleapis.com/auth/apps.groups.settings': 'Manage Google Workspace group settings',
   'https://www.googleapis.com/auth/chat.spaces.readonly':
     'View Google Chat spaces you are a member of',
   'https://www.googleapis.com/auth/chat.messages.readonly':
@@ -188,6 +189,21 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
     'Create and manage Google Meet meeting spaces created by Sim',
   'https://www.googleapis.com/auth/meetings.space.readonly':
     'View information about your Google Meet conferences',
+  'https://www.googleapis.com/auth/admin.directory.user':
+    'Create, update, suspend, and delete Google Workspace users and their aliases',
+  'https://www.googleapis.com/auth/admin.directory.user.security':
+    'Sign users out, revoke app access, turn off 2-Step Verification, and invalidate backup codes',
+  'https://www.googleapis.com/auth/admin.directory.orgunit':
+    'Manage Google Workspace organizational units',
+  'https://www.googleapis.com/auth/apps.licensing': 'Assign and remove Google product licenses',
+  'https://www.googleapis.com/auth/admin.datatransfer':
+    'Transfer ownership of user data between Google Workspace users',
+  'https://www.googleapis.com/auth/admin.reports.audit.readonly':
+    'View Google Workspace audit logs',
+  'https://www.googleapis.com/auth/admin.directory.device.mobile.readonly':
+    'View the mobile devices Google Workspace manages',
+  'https://www.googleapis.com/auth/admin.directory.device.chromeos.readonly':
+    'View the ChromeOS devices enrolled in Google Workspace',
   'https://www.googleapis.com/auth/cloud-platform': 'View and manage all Google Cloud data',
 
   // Confluence scopes
@@ -285,6 +301,9 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'data.records:read': 'Read records',
   'data.records:write': 'Create, edit, and delete records',
   'schema.bases:read': 'View bases and tables',
+  'schema.bases:write': 'Create and change tables and fields',
+  'data.recordComments:read': 'View comments on records',
+  'data.recordComments:write': 'Create, edit, and delete comments on records',
   'webhook:manage': 'Create, view, and delete base webhooks and read their payloads',
 
   // Jira scopes
@@ -393,11 +412,15 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'Mail.Read': 'Read your email',
   'Mail.Send': 'Send emails',
   'Calendars.ReadWrite': 'Read and manage Outlook calendar events',
+  'MailboxSettings.Read': 'Read your automatic replies, inbox rules, and categories',
+  'MailboxSettings.ReadWrite': 'Manage your automatic replies, inbox rules, and categories',
+  'Contacts.ReadWrite': 'Read and manage your Outlook contacts',
   'Files.Read': 'Read OneDrive files',
   'Files.ReadWrite': 'Read and write OneDrive files',
   'Files.Read.All': 'Read all files you can access, including SharePoint libraries',
   'Files.ReadWrite.All': 'Read and write files you have access to, including SharePoint libraries',
   'Tasks.ReadWrite': 'Read and manage Planner tasks',
+  'Notes.ReadWrite': 'Read, create, edit, and delete your OneNote notebooks, sections, and pages',
   'Sites.Read.All': 'Read documents and list items in all SharePoint sites',
   'Sites.ReadWrite.All':
     'Create, edit, and delete documents and list items in all SharePoint sites',
@@ -422,6 +445,10 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'DeviceManagementManagedDevices.PrivilegedOperations.All':
     'Perform remote Intune device actions, including syncing, rebooting, locking, and retiring devices',
   'Policy.Read.All': 'Read conditional access and other policies',
+  'User-PasswordProfile.ReadWrite.All': 'Set user passwords',
+  'User.DeleteRestore.All': 'Delete and restore users',
+  'IdentityRiskyUser.Read.All': 'Read risky users',
+  'IdentityRiskyUser.ReadWrite.All': 'Dismiss and confirm user risk',
 
   // Reddit scopes
   identity: 'View your Reddit username and signup date',
@@ -631,6 +658,39 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
   ramp: {
     'users:read': 'View Ramp users and roles',
   },
+  autodesk: {
+    openid: 'Confirm your Autodesk identity and email address',
+    'data:read': 'View your files, folders, and project data',
+    'data:write': 'Update and delete your files, folders, and project data',
+    'data:create': 'Upload files and create folders and items',
+    'data:search': 'Search your project data',
+    'account:read': 'View hubs, accounts, projects, and members you have access to',
+    'viewables:read': 'View design viewables such as derivatives and thumbnails',
+    'code:all': 'Create and run Design Automation work items',
+    'bucket:create': 'Create storage buckets',
+    'bucket:read': 'View storage buckets and their objects',
+    'bucket:delete': 'Delete storage buckets',
+  },
+  bamboohr: {
+    'public.user': 'Act with your own BambooHR permissions',
+    employee: 'View non-sensitive employee information',
+    'employee.write': 'Create and update non-sensitive employee information',
+    'employee:job': 'View employee job information',
+    'employee:job.write': 'Update employee job information',
+    employee_directory: 'View the employee directory',
+    field: 'View fields, tables, and lists',
+    report: 'Run reports and query datasets',
+    user: 'View BambooHR users',
+    webhooks: 'View webhooks Sim created',
+    'webhooks.write': 'Create and delete webhooks',
+    time_off: 'View time off balances, types, and who is out',
+    'time_off:requests': 'View time off requests',
+    'time_off:requests.write': 'Request, edit, approve, deny, cancel, and comment on time off',
+    'employee:file': 'View and download employee files',
+    'employee:file.write': 'Upload employee files',
+    'hiring:applications': 'View job openings and applications',
+    'hiring:applications.write': 'Change application statuses and comment on applications',
+  },
   /**
    * Word documents are ordinary drive items, so the integration asks for the
    * generic Files permissions. The shared labels name OneDrive specifically,
@@ -643,6 +703,9 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
     'Files.Read.All': 'Read Word documents you can access, including SharePoint libraries',
     'Files.ReadWrite.All':
       'Read, create, and edit Word documents you have access to, including SharePoint libraries',
+  },
+  'microsoft-teams': {
+    'Files.ReadWrite': 'Upload files you attach to Teams messages to your OneDrive',
   },
   bitbucket: {
     account: 'View your Bitbucket account and workspace memberships',
@@ -942,6 +1005,19 @@ export function getMissingRequiredScopes(
   }
 
   return missing
+}
+
+/**
+ * The scopes a tool needs that a connection to its provider may lack and still be valid: those it
+ * declares beyond the provider's `defaultToolScopes`. Empty for a provider that declares none.
+ */
+export function getAdditionalToolScopes(
+  oauth: { provider: string; requiredScopes?: string[] } | undefined
+): string[] {
+  if (!oauth?.requiredScopes) return []
+  const defaultScopes = getServiceConfigByProviderId(oauth.provider)?.defaultToolScopes
+  if (!defaultScopes) return []
+  return oauth.requiredScopes.filter((scope) => !defaultScopes.includes(scope))
 }
 
 /**

@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
-  peopleDirectoryScimChange as change,
   peopleDirectoryEntry as entry,
   peopleDirectoryIssue as issue,
-  scimConnection,
+  peopleDirectoryScimChange as change,
   peopleDirectorySync as sync,
+  scimConnection,
 } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq, sql } from 'drizzle-orm'
@@ -21,7 +21,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { oktaDirectoryHost } from '@/lib/people/provider-import'
-import { lockProfiles } from '@/lib/people/repository'
+import { countDirectoryPeopleWithoutManager, lockProfiles } from '@/lib/people/repository'
 import { CLEARED_RUN, RELEASED, runDirectorySync } from '@/lib/people/sync/runner'
 import { pendingScimChange, scimSyncPaused } from '@/lib/people/sync/scim-changes'
 import { discardStage } from '@/lib/people/sync/stage'
@@ -88,7 +88,10 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     .from(sync)
     .where(eq(sync.organizationId, organizationId))
   if (!row) return null
-  const summary = await issueSummary(organizationId)
+  const [summary, peopleWithoutManager] = await Promise.all([
+    issueSummary(organizationId),
+    countDirectoryPeopleWithoutManager(organizationId),
+  ])
   const now = Date.now()
   const nextSyncAt =
     row.changedAt && row.changedAt < row.nextSyncAt ? row.changedAt : row.nextSyncAt
@@ -117,6 +120,7 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     lastError: row.lastError,
     nextSyncAt: row.paused ? null : nextSyncAt.toISOString(),
     peopleCount: summary.peopleCount,
+    peopleWithoutManager,
     unmatchedManagers: row.unmatchedManagers,
     issueCounts: {
       resolved: summary.resolved,

@@ -239,7 +239,13 @@ describe('invitation batch application boundary', () => {
         failed: [{ email: 'other@example.com', error: expect.stringMatching(/invitation/i) }],
       })
       expect(mocks.workspaceSend).toHaveBeenCalledTimes(1)
-      expect(mocks.config).toHaveBeenLastCalledWith('admin-user', 'workspace', 'org-target', db)
+      expect(mocks.config).toHaveBeenLastCalledWith(
+        'admin-user',
+        'workspace',
+        'org-target',
+        { grants: true },
+        db
+      )
     })
 
     it.each([
@@ -251,15 +257,16 @@ describe('invitation batch application boundary', () => {
     ] as const)(
       'rechecks $0.kind admission using the locked transaction after allowed preflight',
       async (principal, restriction) => {
-        const tx = new Proxy(db, {})
+        const tx = new Proxy(await db.transaction(async (lockedTx) => lockedTx), {})
         const write = vi.fn()
         mocks.workspaceSend.mockImplementationOnce(
           async (input: Parameters<typeof createWorkspaceInvitation>[0]) => {
-            mocks.config.mockImplementation(async (_user, _workspace, _organization, executor) =>
-              executor === tx ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...restriction } : null
+            mocks.config.mockImplementation(
+              async (_user, _workspace, _organization, _options, executor) =>
+                executor === tx ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...restriction } : null
             )
             expect(input.validateLockedWorkspace).toBeTypeOf('function')
-            await input.validateLockedWorkspace?.(tx, lockedWorkspace)
+            await input.validateLockedWorkspace?.(tx, lockedWorkspace, 'invite')
             write()
             return invitation
           }
@@ -283,12 +290,18 @@ describe('invitation batch application boundary', () => {
           tx,
           { forUpdate: true }
         )
-        expect(mocks.config).toHaveBeenLastCalledWith('admin-user', 'workspace', 'org-target', tx)
+        expect(mocks.config).toHaveBeenLastCalledWith(
+          'admin-user',
+          'workspace',
+          'org-target',
+          { grants: true },
+          tx
+        )
       }
     )
 
     it('refuses a plan disabled after preflight using the locked billing context', async () => {
-      const tx = new Proxy(db, {})
+      const tx = new Proxy(await db.transaction(async (lockedTx) => lockedTx), {})
       const write = vi.fn()
       mocks.invitePolicy.mockResolvedValueOnce({
         allowed: false,
@@ -300,7 +313,7 @@ describe('invitation batch application boundary', () => {
       mocks.workspaceSend.mockImplementationOnce(
         async (input: Parameters<typeof createWorkspaceInvitation>[0]) => {
           expect(input.validateLockedWorkspace).toBeTypeOf('function')
-          await input.validateLockedWorkspace?.(tx, lockedWorkspace)
+          await input.validateLockedWorkspace?.(tx, lockedWorkspace, 'invite')
           write()
           return invitation
         }
@@ -344,6 +357,7 @@ describe('invitation batch application boundary', () => {
 const delegated = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'admin-user',
   organizationId: 'org-target',
   delegationId: 'invites',
@@ -403,6 +417,7 @@ describe('workspace invitation delegation', () => {
   const actor = {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'admin-user',
     workspaceId: 'workspace',
     delegationId: 'workspace-invites',

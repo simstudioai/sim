@@ -5,7 +5,10 @@ import { Chip } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { isApiClientError } from '@/lib/api/client/errors'
-import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
+import {
+  type BooleanPermissionGroupConfigKey,
+  pageAccessConfig,
+} from '@/lib/permission-groups/features'
 import { FilesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/files-empty-state'
 import { KnowledgeEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/knowledge-empty-state'
 import { TablesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/tables-empty-state'
@@ -58,7 +61,10 @@ export function PermissionAccessBoundary({
     refetchOnWindowFocus: true,
   })
   const discovery = useWorkspaceAccessRequestFeatures()
-  const blocked = policy.data?.config?.[configKey] === true
+  const blocked =
+    pageAccessConfig(policy.data?.config, policy.data?.managesPersonalApiKeys ?? false)?.[
+      configKey
+    ] === true
   const entry = discovery.data?.entries.find(
     (candidate) => candidate.target.kind === 'feature' && candidate.target.configKey === configKey
   )
@@ -84,7 +90,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Checking access'
-        description='Loading your organization access policy.'
+        description='Loading your permissions...'
         action={navigationAction}
       />
     )
@@ -115,7 +121,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Checking access'
-        description='Loading your organization access policy.'
+        description='Loading your permissions...'
         action={navigationAction}
       />
     )
@@ -153,7 +159,7 @@ export function PermissionAccessBoundary({
         discovery.data.enabled && entry?.state === 'requestable'
           ? entry.pendingRequestId
             ? 'Your request is pending.'
-            : 'Ask an administrator for access.'
+            : 'Ask an admin for access.'
           : entry?.state === 'requestable' && !discovery.data.enabled
             ? 'Access requests are paused for your organization.'
             : (entry?.reason ?? 'Your organization restricts this feature.')
@@ -165,6 +171,7 @@ export function PermissionAccessBoundary({
             target={entry.target}
             label={entry.label}
             pendingRequestId={entry.pendingRequestId}
+            pendingRequestByAnother={entry.pendingRequestByAnother}
             variant='primary'
           />
         ) : undefined

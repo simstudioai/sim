@@ -8,6 +8,7 @@ export const knowledgeDeleteDocumentTool: InternalToolConfig<any, KnowledgeDelet
     description: 'Delete a document from a knowledge base',
     version: '1.0.0',
     effect: 'write',
+    contentUse: 'none',
 
     params: {
       knowledgeBaseId: {

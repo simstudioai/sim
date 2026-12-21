@@ -4,7 +4,7 @@
 
 import { hostname } from 'node:os'
 import type { Attributes, Context, Link, SpanKind } from '@opentelemetry/api'
-import { DiagConsoleLogger, DiagLogLevel, diag, TraceFlags, trace } from '@opentelemetry/api'
+import { diag, DiagConsoleLogger, DiagLogLevel, trace, TraceFlags } from '@opentelemetry/api'
 import type {
   ReadableSpan,
   Sampler,
@@ -143,7 +143,7 @@ class MothershipOriginSpanProcessor implements SpanProcessor {
 async function initializeOpenTelemetry() {
   try {
     if (isTelemetryDisabled()) {
-      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED=1')
+      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED')
       return
     }
 
@@ -186,9 +186,8 @@ async function initializeOpenTelemetry() {
 
     const { NodeSDK } = await import('@opentelemetry/sdk-node')
     const { defaultResource, resourceFromAttributes } = await import('@opentelemetry/resources')
-    const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION, ATTR_DEPLOYMENT_ENVIRONMENT } = await import(
-      '@opentelemetry/semantic-conventions/incubating'
-    )
+    const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION, ATTR_DEPLOYMENT_ENVIRONMENT } =
+      await import('@opentelemetry/semantic-conventions/incubating')
     const { otlpExporterProxyOptions } = await import('@/lib/core/network/proxy-agent.server')
     const exporterProxyOptions = otlpExporterProxyOptions()
     const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-http')
@@ -196,9 +195,8 @@ async function initializeOpenTelemetry() {
     const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics')
     const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-http')
     const { BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs')
-    const { BatchSpanProcessor, TraceIdRatioBasedSampler, SamplingDecision } = await import(
-      '@opentelemetry/sdk-trace'
-    )
+    const { BatchSpanProcessor, TraceIdRatioBasedSampler, SamplingDecision } =
+      await import('@opentelemetry/sdk-trace')
 
     // Drops Next framework spans, inherits SAMPLED from business
     // parents, and re-samples business roots fresh (don't delegate to
@@ -402,10 +400,15 @@ export async function register() {
   const { reportSandboxConfiguration } = await import('@/lib/core/config/env-capabilities.server')
   reportSandboxConfiguration()
 
+  const { reportDeploymentSettings } = await import('@/lib/core/config/deployment-settings-check')
+  reportDeploymentSettings(process.env)
+  const { reportAllowedModelProviders } = await import('@/providers/allowlist.server')
+  reportAllowedModelProviders()
+
   await initializeOpenTelemetry()
 
-  const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
-  reportAccountTokenSealing()
+  const { reportSecretSealing } = await import('@sim/db/sealed-text')
+  reportSecretSealing()
 
   const shutdownPostHog = async () => {
     try {
@@ -438,11 +441,13 @@ export async function register() {
   const { startServiceUsageReplay } = await import('./lib/mothership/billing/service-delivery')
   startServiceUsageReplay()
 
-  const { startAbandonedRunTakeover } = await import(
-    '@/lib/mothership/request/application/abandoned-runs'
-  )
+  const { startAbandonedRunTakeover } =
+    await import('@/lib/mothership/request/application/abandoned-runs')
   startAbandonedRunTakeover()
 
   const { startMemberActivityRecorder } = await import('@/lib/organizations/member-activity/record')
   startMemberActivityRecorder()
+
+  const { startContentUseRecorder } = await import('@/lib/content-use/record')
+  startContentUseRecorder()
 }

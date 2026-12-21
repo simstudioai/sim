@@ -12,7 +12,7 @@
  *     schema entry, constrained to its kind
  *   the self-hosting environment-variables page — its Required table lists the required settings
  *
- * Dependency-free (no YAML parser) for the same reason as `check-cron-parity.ts`: it runs where
+ * Dependency-free (no YAML parser) for the same reason as `check-crontab.ts`: it runs where
  * nothing else is installed, and each file's relevant shape is fixed.
  */
 import { readFileSync } from 'node:fs'

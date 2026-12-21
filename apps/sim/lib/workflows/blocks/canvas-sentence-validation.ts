@@ -329,7 +329,7 @@ function resolveVisibility(
     subBlock.showWhenEnvSet ||
     subBlock.showWhenFeature ||
     subBlock.hideWhenHosted ||
-    subBlock.hideWhenEnvSet
+    subBlock.hideWhenDeploymentSupplies
   ) {
     return { kind: 'unknown' }
   }

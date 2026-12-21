@@ -21,13 +21,14 @@ export const OrganizationBlock: BlockConfig = {
   description:
     'Search your organization’s sources and people directory, find who knows a topic, and list your own chat history and activity',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, find who knows a topic with Search Experts, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, find who knows a topic with Search Experts, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access. When your own Slack bot starts the run, that is the person who mentioned or messaged the bot, once they have connected their Slack account to Sim. A run without a person, such as a schedule, fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
   - Search Experts finds who knows a topic, ranked by what people did on matching items; use Search People to look someone up by name or role.
   - List My Activity covers only the run's person's own activity, newest first; use Search with involving to find what a colleague did.
-  - Runs started by a schedule, a webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it.
+  - In a workflow your own Slack bot starts, this searches as the person who mentioned the bot or sent it a direct message. They must have connected their Slack account to Sim, and the bot needs permission to read message history where they asked. Other channel messages, reactions, buttons and slash commands have no person to search as.
+  - Runs started by a schedule, any other webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it, or a Slack run anyone resumed by hand.
   - Results are returned to the workflow and appear in its run logs, which other workspace members can read. Pass on only what the workflow needs.
   `,
   bgColor: '#2563EB',
@@ -42,7 +43,12 @@ export const OrganizationBlock: BlockConfig = {
           { text: 'in', field: 'source' },
         ],
         read_document: [{ text: 'Read', field: 'documentId', core: true }],
-        search_people: ['Find people', { text: 'matching', field: 'query' }],
+        search_people: [
+          'Find people',
+          { text: 'matching', field: 'query' },
+          { text: ', counted by', field: 'groupBy' },
+          { text: ', changed since', field: 'changedSince' },
+        ],
         list_my_chat_history: [
           'List my questions to Sim',
           { text: 'since', field: 'historyStartDate' },
@@ -272,10 +278,97 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'costCenter',
+      title: 'Cost Center',
+      type: 'short-input',
+      placeholder: 'Part of a cost center',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'division',
+      title: 'Division',
+      type: 'short-input',
+      placeholder: 'Part of a division',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'employeeType',
+      title: 'Employee Type',
+      type: 'short-input',
+      placeholder: 'An employee type, such as Contractor',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
       id: 'managerPersonId',
       title: 'Manager Person ID',
       type: 'short-input',
       placeholder: 'A personId, to list their direct reports',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'underPersonId',
+      title: 'Under Person ID',
+      type: 'short-input',
+      placeholder: 'A personId, to list everyone under them',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'startedAfter',
+      title: 'Started On or After',
+      type: 'short-input',
+      placeholder: '2026-01-01',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'startedBefore',
+      title: 'Started On or Before',
+      type: 'short-input',
+      placeholder: '2026-03-31',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'groupBy',
+      title: 'Count By',
+      type: 'dropdown',
+      options: [
+        { label: 'None', id: '' },
+        { label: 'Department', id: 'department' },
+        { label: 'Division', id: 'division' },
+        { label: 'Cost Center', id: 'costCenter' },
+        { label: 'Employee Type', id: 'employeeType' },
+        { label: 'Location', id: 'location' },
+        { label: 'Time Zone', id: 'timezone' },
+        { label: 'Manager', id: 'manager' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'changedSince',
+      title: 'Changed Since',
+      type: 'short-input',
+      placeholder: 'An ISO datetime, such as 2026-12-01T00:00:00Z, to list changes since then',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'changeKinds',
+      title: 'Change Kinds',
+      type: 'dropdown',
+      multiSelect: true,
+      options: [
+        { label: 'Joined', id: 'joined' },
+        { label: 'Changed', id: 'changed' },
+      ],
+      placeholder: 'All changes',
       condition: { field: 'operation', value: 'search_people' },
       mode: 'advanced',
     },
@@ -361,7 +454,32 @@ export const OrganizationBlock: BlockConfig = {
     title: { type: 'string', description: 'Search People: part of a job title' },
     department: { type: 'string', description: 'Search People: part of a department' },
     location: { type: 'string', description: 'Search People: part of a location' },
+    costCenter: { type: 'string', description: 'Search People: part of a cost center' },
+    division: { type: 'string', description: 'Search People: part of a division' },
+    employeeType: { type: 'string', description: 'Search People: this employee type' },
     managerPersonId: { type: 'string', description: 'Search People: list this person’s reports' },
+    underPersonId: {
+      type: 'string',
+      description: 'Search People: list everyone under this person at any depth',
+    },
+    startedAfter: {
+      type: 'string',
+      description: 'Search People: only people who started on or after this date (YYYY-MM-DD)',
+    },
+    startedBefore: {
+      type: 'string',
+      description: 'Search People: only people who started on or before this date (YYYY-MM-DD)',
+    },
+    groupBy: {
+      type: 'string',
+      description:
+        'Search People: count people by this field or by manager instead of listing them',
+    },
+    changedSince: {
+      type: 'string',
+      description: 'Search People: list directory changes since this ISO datetime',
+    },
+    changeKinds: { type: 'array', description: 'Search People: only these kinds of change' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search or activity listing' },
     historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
@@ -389,6 +507,39 @@ export const OrganizationBlock: BlockConfig = {
     },
     people: { type: 'array', description: 'Search People: matching people' },
     person: { type: 'json', description: 'Search People: the one matching person' },
+    changes: {
+      type: 'array',
+      description: 'Search People: directory changes since Changed Since, newest first',
+    },
+    counts: {
+      type: 'json',
+      description: 'Search People: the number of directory changes of each kind',
+    },
+    groups: {
+      type: 'array',
+      description: 'Search People with Count By: each value and its count, largest first',
+      items: {
+        type: 'json',
+        properties: {
+          value: { type: 'string', description: 'The value, in its most common spelling' },
+          count: { type: 'number', description: 'People with this value' },
+          personId: { type: 'string', description: 'Count By Manager: the manager’s personId' },
+        },
+      },
+    },
+    unset: { type: 'number', description: 'Search People with Count By: people with no value' },
+    other: {
+      type: 'json',
+      description: 'Search People with Count By: values past the first 50, and their people',
+      properties: {
+        values: { type: 'number', description: 'Values past the first 50' },
+        people: { type: 'number', description: 'People with those values' },
+      },
+    },
+    withoutStartDate: {
+      type: 'number',
+      description: 'Search People with start dates: people left out for having no start date',
+    },
     nextCursor: {
       type: 'string',
       description:
@@ -400,7 +551,8 @@ export const OrganizationBlock: BlockConfig = {
     },
     total: {
       type: 'number',
-      description: 'List My Chat History: questions in the window, on the first page only',
+      description:
+        'List My Chat History: questions in the window, on the first page only; Search People with Count By: people matching',
     },
     note: { type: 'string', description: 'Search People and Search Experts: guidance' },
     window: {

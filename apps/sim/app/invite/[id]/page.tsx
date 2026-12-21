@@ -6,6 +6,7 @@ import InviteLoading from '@/app/invite/[id]/loading'
 
 export const metadata: Metadata = {
   title: 'Invite',
+  referrer: 'no-referrer',
   robots: { index: false },
 }
 

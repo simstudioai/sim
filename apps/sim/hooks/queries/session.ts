@@ -26,8 +26,8 @@ async function fetchSession(
 /**
  * Refreshes the canonical session cache from server truth.
  *
- * Better Auth's cookie cache may still contain the pre-mutation session, so
- * mutation flows that can change session fields must bypass it before updating
+ * Mutation flows that can change session fields read it fresh, bypassing Better
+ * Auth's session cookie cache should it ever be turned back on, before updating
  * the shared React Query entry.
  */
 export async function refreshSessionQuery(queryClient: QueryClient): Promise<AppSession> {

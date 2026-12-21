@@ -74,7 +74,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
           >
             All workspaces
           </Chip>
-          <span className='text-[var(--text-body)] text-small'>
+          <span className='text-small text-[var(--text-body)]'>
             {summary.data?.workspace?.name ?? 'Workspace activity'}
           </span>
         </div>
@@ -116,11 +116,11 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
           </div>
           {breakdown.isError ? (
             <SettingsEmptyState variant='inline'>
-              Couldn't load the breakdown.{' '}
+              Failed to load the breakdown.{' '}
               <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
             </SettingsEmptyState>
           ) : !breakdown.data ? (
-            <SettingsEmptyState variant='inline'>Loading breakdown…</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>Loading breakdown...</SettingsEmptyState>
           ) : breakdown.data.rows.length === 0 ? (
             <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
           ) : (
@@ -145,7 +145,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
                   Previous
                 </Chip>
                 <span
-                  className='text-[var(--text-muted)] text-caption tabular-nums'
+                  className='text-caption text-[var(--text-muted)] tabular-nums'
                   aria-live='polite'
                 >
                   {activityPage + 1}

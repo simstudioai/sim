@@ -14,6 +14,7 @@
 
 import type { ClientCredentialAccountOption } from '@/lib/credentials/client-credential-accounts/descriptors'
 import { DEFAULT_HEX_HOST, HEX_HOST_PATTERN } from '@/tools/hex/utils'
+import { JUMPCLOUD_REGIONS } from '@/tools/jumpcloud/utils'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
 import { NEW_RELIC_REGIONS } from '@/tools/new_relic/utils'
@@ -163,8 +164,7 @@ export const TOKEN_AUTH_METHOD = 'token' as const
 
 /** A token provider's sign-in modes: the pasted token (the default) or its client-credentials grant. */
 export type TokenServiceAccountAuthMethod =
-  | typeof TOKEN_AUTH_METHOD
-  | typeof CLIENT_CREDENTIALS_AUTH_METHOD
+  typeof TOKEN_AUTH_METHOD | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
 /** Whether a descriptor field belongs to the given sign-in mode. */
 export function tokenFieldBelongsToAuthMethod(
@@ -192,6 +192,8 @@ export const PIPEDRIVE_SERVICE_ACCOUNT_PROVIDER_ID = 'pipedrive-service-account'
 export const CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID =
   'claude-platform-service-account' as const
 export const SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID = 'snowflake-service-account' as const
+export const FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID = 'freshservice-service-account' as const
+export const BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID = 'bamboohr-service-account' as const
 export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
 export const GAUGE_SERVICE_ACCOUNT_PROVIDER_ID = 'gauge-service-account' as const
@@ -203,6 +205,7 @@ export const SERVICENOW_SERVICE_ACCOUNT_PROVIDER_ID = 'servicenow-service-accoun
 export const SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID = 'supabase-service-account' as const
 export const INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID = 'infisical-service-account' as const
 export const OKTA_SERVICE_ACCOUNT_PROVIDER_ID = 'okta-service-account' as const
+export const JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID = 'jumpcloud-service-account' as const
 export const DEVIN_SERVICE_ACCOUNT_PROVIDER_ID = 'devin-service-account' as const
 export const EMAILBISON_SERVICE_ACCOUNT_PROVIDER_ID = 'emailbison-service-account' as const
 export const UPSTASH_SERVICE_ACCOUNT_PROVIDER_ID = 'upstash-service-account' as const
@@ -308,10 +311,12 @@ export const AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID = 'affinity-service-account' a
 export const TAVILY_SERVICE_ACCOUNT_PROVIDER_ID = 'tavily-service-account' as const
 export const AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID = 'amplitude-service-account' as const
 export const KALSHI_SERVICE_ACCOUNT_PROVIDER_ID = 'kalshi-service-account' as const
+export const DUO_SERVICE_ACCOUNT_PROVIDER_ID = 'duo-service-account' as const
 export const SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID = 'splunk-service-account' as const
 export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-account' as const
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
+export const IRU_SERVICE_ACCOUNT_PROVIDER_ID = 'iru-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -350,6 +355,7 @@ export type TokenServiceAccountProviderId =
   | typeof SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof OKTA_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DEVIN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EMAILBISON_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof UPSTASH_SERVICE_ACCOUNT_PROVIDER_ID
@@ -392,6 +398,8 @@ export type TokenServiceAccountProviderId =
   | typeof PULSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EXTEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUB_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CURSOR_SERVICE_ACCOUNT_PROVIDER_ID
@@ -447,11 +455,13 @@ export type TokenServiceAccountProviderId =
   | typeof TAVILY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof KALSHI_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof DUO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof QDRANT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof IRU_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -794,6 +804,58 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/flow',
     helpText:
       'Copy your API key, API host, and workspace identifier from Settings → API & MCP in Flow.',
+  },
+  [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Freshservice',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Freshservice API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Freshservice domain',
+        placeholder: 'acme.freshservice.com',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://support.freshservice.com/support/solutions/articles/50000000306',
+    helpText:
+      'In Freshservice, open your profile picture, then Profile settings, and copy the API key. The key acts with the role of the agent it belongs to, so use a dedicated agent. Custom domains do not work.',
+    invalidCredentialsHelp:
+      'Freshservice rejected this connection. Check the API key, and that the domain is your account at freshservice.com, such as acme.freshservice.com.',
+  },
+  [BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'BambooHR',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your BambooHR API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Company domain',
+        placeholder: 'mycompany',
+        secret: false,
+        hintPattern: /^[a-z0-9-]+(\.bamboohr\.com)?$/i,
+        hintMessage: 'Your company domain is the mycompany in mycompany.bamboohr.com.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/bamboohr-service-account',
+    helpText:
+      'In BambooHR, click your name in the lower left corner, then API Keys, and add a key. The key acts with the access level of the user who created it, so use a dedicated user.',
+    invalidCredentialsHelp:
+      'BambooHR rejected this connection. Check the API key and that the company domain is the mycompany in mycompany.bamboohr.com. After repeated bad keys BambooHR pauses API access for a while, so wait before trying again.',
   },
   [CODA_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: CODA_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -1175,9 +1237,9 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl: 'https://docs.sim.ai/integrations/hex',
     helpText:
-      'Sim checks the token by listing projects, so it needs Read projects access. Leave the host as app.hex.tech unless your workspace signs in at another hex.tech address, such as eu.hex.tech.',
+      'Use a personal access token or a workspace token. Leave the host as app.hex.tech unless your workspace signs in at another hex.tech address, such as eu.hex.tech.',
     invalidCredentialsHelp:
-      'Hex rejected this token. Check that it is active, has Read projects access, and belongs to the workspace host you entered.',
+      'Hex rejected this token. Check that it is active and belongs to the workspace host you entered.',
   },
   [HUGGINGFACE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HUGGINGFACE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -2536,6 +2598,42 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     invalidCredentialsHelp:
       'Okta rejected this token. Check that it is active, was created in this Okta org, and that the domain is your Okta-hosted domain (okta.com, oktapreview.com, okta-emea.com, okta-gov.com, or trexcloud.com).',
   },
+  [JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'JumpCloud',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your JumpCloud API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Region',
+        placeholder: 'Select a region',
+        secret: false,
+        options: JUMPCLOUD_REGIONS.options,
+        defaultValue: JUMPCLOUD_REGIONS.defaultRegion,
+        hintMessage:
+          'us (default), eu, or in: the region your JumpCloud organization is hosted in.',
+      },
+      {
+        id: 'providerWorkspaceId',
+        label: 'Organization ID',
+        placeholder: 'Only for multi-tenant (MSP) admins',
+        secret: false,
+        optional: true,
+      },
+    ],
+    docsUrl: 'https://jumpcloud.com/support/jumpcloud-apis',
+    helpText:
+      "Use an admin API key (it starts with jca_) or a service account API key; requests act with that key's permissions. Service accounts that use a client secret are not supported. An Admin with Billing must turn on API access for the admin first. Choose the region your organization is hosted in. Multi-tenant admins also enter the organization ID to manage.",
+    invalidCredentialsHelp:
+      'JumpCloud rejected this key. Check that it has not expired or been revoked, that API access is turned on for the admin, that the region matches your organization, and that any organization ID is one the key can manage.',
+  },
   [INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Infisical',
@@ -2577,12 +2675,12 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     tokenNoun: 'API key',
     connectNoun: 'API key',
     fields: [
-      { id: 'apiToken', label: 'API key', placeholder: 'Paste your project API key', secret: true },
+      { id: 'apiToken', label: 'API key', placeholder: 'sb_secret_...', secret: true },
       { id: 'domain', label: 'Project ID', placeholder: 'abcdefghijklmnopqrst', secret: false },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/supabase',
     helpText:
-      'Use a key from Project Settings > API Keys. A secret or service_role key bypasses row-level security; an anon or publishable key is limited by your policies.',
+      'Use a secret key (sb_secret_...) from Project Settings > API Keys, or a legacy service_role key. A publishable or anon key works only where your row-level security and storage policies allow, and cannot run Introspect.',
     invalidCredentialsHelp:
       "Supabase rejected this key. Check that it belongs to the project you entered and hasn't been revoked.",
   },
@@ -2686,9 +2784,9 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl: 'https://docs.sim.ai/integrations/servicenow',
     helpText:
-      "Use a dedicated integration user with the roles your workflows need and without multi-factor authentication. Enter your instance's https URL, like acme.service-now.com or a custom instance URL. The instance must be reachable from the internet.",
+      "Use a dedicated integration user with the roles your workflows need and without multi-factor authentication. Enter your instance's https URL, like acme.service-now.com or a custom instance URL. The instance must be reachable from the internet. ServiceNow plans to retire password sign-in for APIs, so prefer OAuth client credentials.",
     invalidCredentialsHelp:
-      'ServiceNow rejected this username and password. Check the instance URL, and that the user is active, not locked out, and not required to use multi-factor authentication.',
+      'ServiceNow rejected this username and password. Check the instance URL, and that the user is active, not locked out, not required to use multi-factor authentication, and still allowed to sign in with a password: when Basic Auth Restriction is on, an admin must make it a web service access only account or grant it the snc_basic_auth_api_access role.',
     clientCredentials: {
       label: 'OAuth client credentials',
       tokenLabel: 'Username and password',
@@ -2761,6 +2859,37 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Kalshi, open Account Settings > Profile Settings > API Keys and create a key, then paste its key ID and the private key Kalshi shows only once. Ed25519 and RSA keys both work. The key can trade for your account, so share this credential only with people who may place orders.',
     invalidCredentialsHelp:
       'Kalshi rejected this key. Check that the key ID and private key belong to the same API key, that the key has not been deleted, and that you pasted the whole private key file.',
+  },
+  [DUO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: DUO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Duo',
+    tokenNoun: 'secret key',
+    connectNoun: 'application keys',
+    fields: [
+      {
+        id: 'providerWorkspaceId',
+        label: 'Integration key',
+        placeholder: 'DIXXXXXXXXXXXXXXXXXX',
+        secret: false,
+      },
+      {
+        id: 'apiToken',
+        label: 'Secret key',
+        placeholder: 'Paste the secret key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'API hostname',
+        placeholder: 'api-xxxxxxxx.duosecurity.com',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://duo.com/docs/adminapi#first-steps',
+    helpText:
+      'In the Duo Admin Panel, add an Admin API application to manage users and phones, or an Auth API application to send pushes, then paste its three values. They use different keys, so connect each one separately.',
+    invalidCredentialsHelp:
+      'Duo rejected these keys. Check that all three values come from the same Admin API or Auth API application. An Admin API application also needs Grant read information, Grant resource - Read, or Grant read log, and must allow requests from Sim.',
   },
   [SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -2886,6 +3015,31 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'For Qdrant Cloud, create a database API key on the cluster and enter the cluster URL with its port (6333). For a self-hosted instance, enter the key set as its service API key and a URL Sim can reach.',
     invalidCredentialsHelp:
       'Qdrant rejected this API key. Check that the key belongs to this cluster or instance and has not expired.',
+  },
+  [IRU_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: IRU_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Iru',
+    tokenNoun: 'API token',
+    connectNoun: 'API token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API token',
+        placeholder: 'Paste your Iru API token',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'API URL',
+        placeholder: 'https://yourcompany.api.kandji.io',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://docs.iru.com/en/iru/api/iru-api-overview',
+    helpText:
+      'In Iru (formerly Kandji), open Access > API tokens, create a token, and tick the endpoints this workflow needs, including Device list. Enter the API URL shown on the same page, such as https://yourcompany.api.kandji.io, https://yourcompany.api.eu.kandji.io, or https://yourcompany.api.iru.com.',
+    invalidCredentialsHelp:
+      'Iru rejected this token. Check that the token is active and that the API URL is the one shown with it under Access > API tokens: a wrong subdomain is refused the same way as a wrong token.',
   },
 }
 

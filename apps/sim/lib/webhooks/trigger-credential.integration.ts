@@ -4,7 +4,7 @@
  * or kind must never resolve here.
  */
 import { db } from '@sim/db'
-import { credential, user, workspace } from '@sim/db/schema'
+import { account, credential, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
@@ -19,6 +19,10 @@ const credentials = {
   otherWorkspaceMonaco: generateId(),
   granola: generateId(),
   gmailServiceAccount: generateId(),
+  bamboohrOAuth: generateId(),
+  bamboohrApiKey: generateId(),
+  otherWorkspaceBamboohrApiKey: generateId(),
+  freshservice: generateId(),
 }
 
 beforeAll(async () => {
@@ -47,14 +51,37 @@ beforeAll(async () => {
     providerId,
     createdBy: owner,
   })
-  await db
-    .insert(credential)
-    .values([
-      serviceAccount(credentials.monaco, 'monaco-service-account'),
-      serviceAccount(credentials.otherWorkspaceMonaco, 'monaco-service-account', otherWorkspaceId),
-      serviceAccount(credentials.granola, 'granola-service-account'),
-      serviceAccount(credentials.gmailServiceAccount, 'google-email'),
-    ])
+  const bamboohrAccountId = generateId()
+  await db.insert(account).values({
+    id: bamboohrAccountId,
+    accountId: 'bamboohr:v1:acme:connection',
+    providerId: 'bamboohr',
+    userId: owner,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await db.insert(credential).values([
+    serviceAccount(credentials.monaco, 'monaco-service-account'),
+    serviceAccount(credentials.otherWorkspaceMonaco, 'monaco-service-account', otherWorkspaceId),
+    serviceAccount(credentials.granola, 'granola-service-account'),
+    serviceAccount(credentials.gmailServiceAccount, 'google-email'),
+    serviceAccount(credentials.bamboohrApiKey, 'bamboohr-service-account'),
+    serviceAccount(
+      credentials.otherWorkspaceBamboohrApiKey,
+      'bamboohr-service-account',
+      otherWorkspaceId
+    ),
+    serviceAccount(credentials.freshservice, 'freshservice-service-account'),
+    {
+      id: credentials.bamboohrOAuth,
+      workspaceId,
+      type: 'oauth' as const,
+      displayName: 'bamboohr',
+      providerId: 'bamboohr',
+      accountId: bamboohrAccountId,
+      createdBy: owner,
+    },
+  ])
 })
 
 afterAll(async () => {
@@ -82,5 +109,19 @@ describe('resolveTriggerCredentialId', () => {
     expect(
       await resolveTriggerCredentialId(credentials.gmailServiceAccount, workspaceId, 'gmail')
     ).toBeNull()
+  })
+
+  it.each([
+    ['an OAuth account', credentials.bamboohrOAuth],
+    ['a service account', credentials.bamboohrApiKey],
+  ])('resolves %s of the service for a trigger that takes either kind', async (_case, id) => {
+    expect(await resolveTriggerCredentialId(id, workspaceId, 'bamboohr', 'any')).toBe(id)
+  })
+
+  it.each([
+    ["another workspace's service account", credentials.otherWorkspaceBamboohrApiKey],
+    ["another provider's service account", credentials.freshservice],
+  ])('refuses %s for a trigger that takes either kind', async (_case, id) => {
+    expect(await resolveTriggerCredentialId(id, workspaceId, 'bamboohr', 'any')).toBeNull()
   })
 })

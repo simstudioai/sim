@@ -28,7 +28,10 @@ export interface DesktopExecutorTiming {
   protocolVersion: number
   leaseMs: number
   leaseRenewMs: number
+  /** The inbox pull while the doorbell is down. */
   reconcileMs: number
+  /** The inbox pull while the doorbell is open; `reconcileMs` from a Sim that predates it. */
+  connectedReconcileMs: number
 }
 
 export type DesktopInboxItem =
@@ -112,6 +115,9 @@ export function parseRegistration(body: unknown): DesktopExecutorTiming | null {
     leaseMs: body.leaseMs,
     leaseRenewMs: body.leaseRenewMs,
     reconcileMs: body.reconcileMs,
+    connectedReconcileMs: positiveInteger(body.connectedReconcileMs)
+      ? body.connectedReconcileMs
+      : body.reconcileMs,
   }
 }
 

@@ -55,6 +55,7 @@ import {
 } from '@/lib/mothership/chat/lifecycle'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import { buildCopilotRequestPayload } from '@/lib/mothership/chat/payload'
+import { checkTurn, loadChatPolicy, restrictTurn } from '@/lib/mothership/chat/policy'
 import { processContextsServer } from '@/lib/mothership/chat/process-contents'
 import { resolveResourceAttachmentContexts } from '@/lib/mothership/chat/resource-attachments'
 import {
@@ -173,6 +174,7 @@ const ChatMessageSchema = z
         /** Optional: shells that predate it are all macOS. */
         platform: z.enum(DESKTOP_PLATFORMS).optional(),
         computerUseAppCommands: z.boolean().optional(),
+        browserSavedLogins: z.boolean().optional(),
         terminals: z
           .array(
             z.object({
@@ -300,6 +302,7 @@ type UnifiedChatBranch =
         computerUse?: boolean
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
+        browserSavedLogins?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -344,6 +347,7 @@ type UnifiedChatBranch =
         computerUse?: boolean
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
+        browserSavedLogins?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -432,12 +436,14 @@ async function resolveAgentContexts(params: {
       agentContexts = await processContextsServer(
         contexts as ChatContext[],
         userId,
+        true,
         message,
         workspaceId,
         chatId,
         resolvedSecretTraceRegistry,
         organizationId,
-        requestMode
+        requestMode,
+        browserAvailable
       )
     } catch (error) {
       logger.error('Failed to process contexts', error, { requestId })
@@ -448,6 +454,7 @@ async function resolveAgentContexts(params: {
     ...(await resolveResourceAttachmentContexts({
       resourceAttachments,
       userId,
+      userIsActing: true,
       workspaceId,
       organizationId,
       chatId,
@@ -644,6 +651,7 @@ async function resolveBranch(params: {
           computerUse: payloadParams.computerUse,
           desktopPlatform: payloadParams.desktopPlatform,
           computerUseAppCommands: payloadParams.computerUseAppCommands,
+          browserSavedLogins: payloadParams.browserSavedLogins,
           terminals: payloadParams.terminals,
           browserSessions: payloadParams.browserSessions,
         }),
@@ -710,6 +718,7 @@ async function resolveBranch(params: {
         computerUse: payloadParams.computerUse,
         desktopPlatform: payloadParams.desktopPlatform,
         computerUseAppCommands: payloadParams.computerUseAppCommands,
+        browserSavedLogins: payloadParams.browserSavedLogins,
         terminals: payloadParams.terminals,
         browserSessions: payloadParams.browserSessions,
       }),
@@ -914,7 +923,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         (await isWorkspaceCapabilityWithheld(
           authenticatedUserId,
           branch.workspaceId,
-          chatCapability
+          chatCapability,
+          { grants: true }
         ))
       ) {
         activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 403)
@@ -992,6 +1002,24 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 404)
           activeOtelRoot.finish('error')
           return NextResponse.json({ error: 'Chat not found' }, { status: 404 })
+        }
+      }
+      /** Only a chat about a meeting is restricted, and its type says so: no other pays to read it. */
+      const chatPolicy =
+        currentChat?.type === 'meeting' ? await loadChatPolicy(currentChat.id) : null
+      if (chatPolicy) {
+        try {
+          checkTurn({
+            mode: body.mode,
+            attachments:
+              (body.fileAttachments?.length ?? 0) +
+              (body.resourceAttachments?.length ?? 0) +
+              (body.contexts?.length ?? 0),
+          })
+        } catch (refusal) {
+          activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 400)
+          activeOtelRoot.finish('error')
+          return createBadRequestResponse(getErrorMessage(refusal))
         }
       }
       if (body.mode !== 'assistant')
@@ -1103,6 +1131,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           return processContextsServer(
             normalizedContexts as ChatContext[],
             authenticatedUserId,
+            true,
             body.message
           )
         }
@@ -1162,15 +1191,18 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       if (
         branch.kind === 'organization' &&
         actualChatId &&
+        !chatPolicy &&
         (body.mode === 'assistant' ||
           (await isKnowledgeMemberAccessAvailable({ organizationId: branch.organizationId })))
       ) {
         workspaceContext = await loadCopilotSearchIntegrations({
           userId: authenticatedUserId,
+          userIsActing: true,
           organizationId: branch.organizationId,
           chatId: actualChatId,
           messageId: userMessageId,
           signal: req.signal,
+          actionAccountScope: body.mode === 'assistant' ? 'organization' : 'workspace',
         })
       }
       const turnContexts = agentContexts
@@ -1178,6 +1210,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         executionContext.assistantSearch = body.assistantSearch
 
       executionContext.userPermission = userPermission ?? undefined
+      executionContext.chatPolicy = chatPolicy
       const invocation = authoringInvocation({ chatId: actualChatId, workspaceId })
       if (invocation)
         executionContext.copilotResourceAdmission = createCopilotResourceAdmission({
@@ -1226,6 +1259,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 computerUse: body.desktopCapabilities?.computerUse === true,
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
+                browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1256,6 +1290,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 computerUse: body.desktopCapabilities?.computerUse === true,
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
+                browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1276,7 +1311,10 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           : body.clientCapabilities
             ? body.clientCapabilities.includes('workflow-tool-pickup')
             : true
-      const requestPayload = { ...preparedPayload, protocolVersion: PROTOCOL_VERSION }
+      const requestPayload = {
+        ...(chatPolicy ? restrictTurn(chatPolicy, preparedPayload) : preparedPayload),
+        protocolVersion: PROTOCOL_VERSION,
+      }
       const lease = actualChatId ? getLocalChatStreamLease(actualChatId, userMessageId) : undefined
       const runController = lease ? { id: runId, token: lease.value } : undefined
       let admittedRun: Awaited<ReturnType<typeof admitChatTurn.execute>> | undefined
@@ -1355,6 +1393,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         otelRoot: activeOtelRoot,
         orchestrateOptions: {
           userId: authenticatedUserId,
+          userIsActing: true,
           ...(branch.kind === 'workflow' ? { workflowId: branch.workflowId } : {}),
           ...(workspaceId ? { workspaceId } : {}),
           ...(branch.kind === 'organization' ? { organizationId: branch.organizationId } : {}),

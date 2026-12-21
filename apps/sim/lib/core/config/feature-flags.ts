@@ -72,6 +72,18 @@ const FEATURE_FLAGS = {
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
   },
+  meetings: {
+    description:
+      'Enable meeting notes: the Meetings page, recording in Sim Desktop, and meetings in Search. ' +
+      'Supports organization rollout; disabled by default.',
+    fallback: 'MEETINGS',
+  },
+  'meetings-included': {
+    description:
+      'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
+      'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
+    fallback: null,
+  },
   'mothership-model-selector': {
     description:
       'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
@@ -94,6 +106,15 @@ const FEATURE_FLAGS = {
       'targeting for setup, personal connections, and bot execution. Off-AppConfig falls back ' +
       'to SLACK_SEARCH_SHARED_APP.',
     fallback: 'SLACK_SEARCH_SHARED_APP',
+  },
+  'gitlab-combined-group-search': {
+    description:
+      'Search an organization’s administrator-managed GitLab group sources with CSV permissions ' +
+      'that share a host, token and settings as one account: one instance-wide request per ' +
+      'collection instead of one per group. Results follow each group’s daily import for project ' +
+      'moves and grants. Supports organization rollout; disabled by default. ' +
+      'Off-AppConfig falls back to GITLAB_COMBINED_GROUP_SEARCH.',
+    fallback: 'GITLAB_COMBINED_GROUP_SEARCH',
   },
   'trigger-eu-region': {
     description:
@@ -119,14 +140,6 @@ const FEATURE_FLAGS = {
       'modes use workspaceId; workspace retrieval defaults may additionally use user/admin ' +
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
-  },
-  'isolated-vm-local-workers': {
-    description:
-      'Kill switch: run JavaScript sandbox workers as local child processes even where ' +
-      'IVM_REMOTE_WORKER_URL names a dedicated worker host. Global on/off only; off by default, ' +
-      'so a configured host is used unless this is turned on. AppConfig-only: when AppConfig is ' +
-      'unreachable the host stays in use.',
-    fallback: null,
   },
   'organization-activity-rollup-reads': {
     description:
@@ -212,9 +225,14 @@ async function evaluate(
  * flag's on/off state from its registered fallback secret ({@link fallbackFlags}).
  */
 export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
+  return (await readFeatureFlags()) ?? fallbackFlags()
+}
+
+/** The flag document, or null where AppConfig is the source of truth and has never been read. */
+async function readFeatureFlags(): Promise<FeatureFlagsConfig | null> {
   if (!isAppConfigEnabled) return fallbackFlags()
 
-  const value = await fetchAppConfigProfile(
+  return await fetchAppConfigProfile(
     {
       application: env.APPCONFIG_APPLICATION as string,
       environment: env.APPCONFIG_ENVIRONMENT as string,
@@ -223,8 +241,6 @@ export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
     parseGateConfig,
     { shareWithTriggerRuns: true }
   )
-
-  return value ?? fallbackFlags()
 }
 
 /** Resolve a single flag for a context. Admin status is resolved internally from `userId`. */
@@ -234,4 +250,16 @@ export async function isFeatureEnabled(
 ): Promise<boolean> {
   const flags = await getFeatureFlags()
   return evaluate(flags[flag], ctx)
+}
+
+/**
+ * A flag for a decision that must not be made on a guess: null when the document could not be
+ * read, where {@link isFeatureEnabled} would answer from the fallback.
+ */
+export async function isFeatureKnownEnabled(
+  flag: FeatureFlagName,
+  ctx: FeatureFlagContext = {}
+): Promise<boolean | null> {
+  const flags = await readFeatureFlags()
+  return flags && evaluate(flags[flag], ctx)
 }

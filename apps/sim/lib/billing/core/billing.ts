@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { organization, subscription, subscriptionSponsorship, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/subscription'
@@ -18,7 +19,7 @@ import {
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
-import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { billingPolicy, type BillingPolicySponsorship } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getFreeTierAllowance,
@@ -42,6 +43,29 @@ interface GetOrganizationSubscriptionOptions {
   executor?: DbClient | DbOrTx
   /** Row-lock the selected entitlement inside a caller-owned transaction. */
   forUpdate?: boolean
+  /**
+   * Row-lock it `FOR SHARE` instead: the entitlement cannot change until commit, while other
+   * readers that only need it to hold still run side by side. Ignored with `forUpdate`.
+   */
+  forShare?: boolean
+}
+
+/** Each listed organization's entitled subscriptions with their sponsorship, newest first. */
+function selectEntitledOrganizationSubscriptions(
+  executor: DbClient | DbOrTx,
+  organizationIds: string[]
+) {
+  return executor
+    .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
+    .from(subscription)
+    .leftJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
+    .where(
+      and(
+        inArray(subscription.referenceId, organizationIds),
+        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+      )
+    )
+    .orderBy(desc(subscription.periodStart), desc(subscription.id))
 }
 
 /**
@@ -62,24 +86,14 @@ export async function getOrganizationSubscription(
   organizationId: string,
   options: GetOrganizationSubscriptionOptions = {}
 ) {
-  const { onError = 'return-null', executor = db, forUpdate = false } = options
+  const { onError = 'return-null', executor = db, forUpdate = false, forShare = false } = options
   try {
-    const query = executor
-      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
-      .from(subscription)
-      .leftJoin(
-        subscriptionSponsorship,
-        eq(subscriptionSponsorship.subscriptionId, subscription.id)
-      )
-      .where(
-        and(
-          eq(subscription.referenceId, organizationId),
-          inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-        )
-      )
-      .orderBy(desc(subscription.periodStart), desc(subscription.id))
-      .limit(1)
-    const orgSubs = forUpdate ? await query.for('update', { of: subscription }) : await query
+    const query = selectEntitledOrganizationSubscriptions(executor, [organizationId]).limit(1)
+    const orgSubs = forUpdate
+      ? await query.for('update', { of: subscription })
+      : forShare
+        ? await query.for('share', { of: subscription })
+        : await query
 
     return orgSubs.length > 0 ? orgSubs[0] : null
   } catch (error) {
@@ -88,6 +102,44 @@ export async function getOrganizationSubscription(
       throw error
     }
     return null
+  }
+}
+
+/** Organizations one batched lookup reads per statement: bounds its bind parameters. */
+const ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE = 1_000
+
+type OrganizationSubscription = NonNullable<Awaited<ReturnType<typeof getOrganizationSubscription>>>
+
+/**
+ * {@link getOrganizationSubscription} for many organizations, one statement per
+ * {@link ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE}, keyed by organization id: each one's newest
+ * entitled subscription, or `null`. Every organization maps to `null` when the read fails under
+ * the default `onError`.
+ */
+export async function getOrganizationSubscriptionsByIds(
+  organizationIds: readonly string[],
+  options: Pick<GetOrganizationSubscriptionOptions, 'onError' | 'executor'> = {}
+): Promise<Map<string, OrganizationSubscription | null>> {
+  const { onError = 'return-null', executor = db } = options
+  const byOrganization = new Map<string, OrganizationSubscription | null>(
+    organizationIds.map((id) => [id, null])
+  )
+  if (byOrganization.size === 0) return byOrganization
+  const ids = [...byOrganization.keys()]
+  try {
+    for (const chunk of chunkArray(ids, ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE)) {
+      const rows = await selectEntitledOrganizationSubscriptions(executor, chunk)
+      for (const row of rows) {
+        if (!byOrganization.get(row.referenceId)) byOrganization.set(row.referenceId, row)
+      }
+    }
+    return byOrganization
+  } catch (error) {
+    logger.error('Error getting organization subscriptions', { error, organizationIds: ids })
+    if (onError === 'throw') {
+      throw error
+    }
+    return new Map(ids.map((id) => [id, null]))
   }
 }
 

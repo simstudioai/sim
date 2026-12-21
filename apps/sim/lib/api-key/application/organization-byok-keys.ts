@@ -10,11 +10,6 @@ import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
 import {
-  byokKeyLimitMessage,
-  isByokEndpointProvider,
-  maxByokKeysForProvider,
-} from '@/lib/api/contracts/byok-keys'
-import {
   byokKeyOperations,
   type OrganizationByokOperation,
   type OrganizationByokPrincipal,
@@ -27,10 +22,16 @@ import {
 } from '@/lib/api-key/byok-endpoint'
 import { isOrganizationBYOKEntitled } from '@/lib/api-key/byok-entitlement'
 import {
+  byokKeyLimitMessage,
+  isByokEndpointProvider,
+  maxByokKeysForProvider,
+} from '@/lib/api/contracts/byok-keys'
+import {
   defineAuthorizedWorkspaceUseCase,
   ForbiddenOperationError,
   type OperationUseCase,
 } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -78,6 +79,49 @@ function requireOrganizationByokPrincipal(
   }
 }
 
+async function authorizeOrganizationByok(
+  principal: Principal,
+  operation: OrganizationByokOperation,
+  organizationId: string
+): Promise<{
+  principal: OrganizationByokPrincipal
+  context: OrganizationByokAuthorizationContext
+}> {
+  requireOrganizationByokPrincipal(principal, operation)
+
+  const actorUserId = requirePrincipalSubjectUserId(principal)
+  const membership =
+    principal.kind === 'organization_delegated'
+      ? await authorizeOrganizationOperation(principal, operation, { organizationId })
+      : (
+          await db
+            .select({ role: member.role })
+            .from(member)
+            .where(and(eq(member.organizationId, organizationId), eq(member.userId, actorUserId)))
+            .limit(1)
+        )[0]
+
+  if (!membership) {
+    throw new ForbiddenOperationError(
+      'ORGANIZATION_MEMBERSHIP_REQUIRED',
+      'Not a member of the requested organization'
+    )
+  }
+  if (!operation.organizationRoles.some((role) => role === membership.role)) {
+    throw new ForbiddenOperationError(
+      'ORGANIZATION_ADMIN_REQUIRED',
+      'Organization admin or owner role required'
+    )
+  }
+  if (operation.entitlement === 'required' && !(await isOrganizationBYOKEntitled(organizationId))) {
+    throw new ForbiddenOperationError(
+      'ORGANIZATION_PLAN_REQUIRED',
+      'An active organization plan is required for organization BYOK'
+    )
+  }
+  return { principal, context: { organizationId, actorUserId } }
+}
+
 function defineAuthorizedOrganizationByokUseCase<
   const O extends OrganizationByokOperation,
   I extends { organizationId: string },
@@ -86,53 +130,12 @@ function defineAuthorizedOrganizationByokUseCase<
   return {
     operation: definition.operation,
     async execute({ principal, input, request }) {
-      requireOrganizationByokPrincipal(principal, definition.operation)
-
-      const actorUserId = requirePrincipalSubjectUserId(principal)
-      const membership =
-        principal.kind === 'organization_delegated'
-          ? await authorizeOrganizationOperation(principal, definition.operation, input)
-          : (
-              await db
-                .select({ role: member.role })
-                .from(member)
-                .where(
-                  and(
-                    eq(member.organizationId, input.organizationId),
-                    eq(member.userId, actorUserId)
-                  )
-                )
-                .limit(1)
-            )[0]
-
-      if (!membership) {
-        throw new ForbiddenOperationError(
-          'ORGANIZATION_MEMBERSHIP_REQUIRED',
-          'Not a member of the requested organization'
-        )
-      }
-      if (!definition.operation.organizationRoles.some((role) => role === membership.role)) {
-        throw new ForbiddenOperationError(
-          'ORGANIZATION_ADMIN_REQUIRED',
-          'Organization admin or owner role required'
-        )
-      }
-      if (
-        definition.operation.entitlement === 'required' &&
-        !(await isOrganizationBYOKEntitled(input.organizationId))
-      ) {
-        throw new ForbiddenOperationError(
-          'ORGANIZATION_PLAN_REQUIRED',
-          'An active organization plan is required for organization BYOK'
-        )
-      }
-
-      return definition.execute({
-        principal,
-        input,
-        context: { organizationId: input.organizationId, actorUserId },
-        request,
-      })
+      const { operation } = definition
+      const target = { workspaceId: null, organizationId: input.organizationId }
+      const authorized = await withRefusalAudit({ principal, operation, target }, () =>
+        authorizeOrganizationByok(principal, operation, input.organizationId)
+      )
+      return definition.execute({ ...authorized, input, request })
     },
   }
 }
@@ -182,9 +185,8 @@ async function projectOrganizationByokKey(
   try {
     const { decrypted } = await decryptSecret(key.encryptedApiKey)
     maskedKey = maskByokApiKey(decrypted)
-  } catch (error) {
+  } catch {
     logger.error('Failed to decrypt organization BYOK key for display', {
-      error,
       organizationId,
       providerId: key.providerId,
       keyId: key.id,

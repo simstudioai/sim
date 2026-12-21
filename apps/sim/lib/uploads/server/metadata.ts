@@ -9,7 +9,7 @@ import {
   isWorkspaceScopedContext,
   type StorageContext,
 } from '@/lib/uploads/shared/types'
-import { inferContextFromKey } from '@/lib/uploads/utils/file'
+import { extractWorkspaceIdFromStorageKey, inferContextFromKey } from '@/lib/uploads/utils/file'
 
 const logger = createLogger('FileMetadata')
 
@@ -300,31 +300,35 @@ export async function getFileMetadataByKey(
 }
 
 /**
- * Resolve the storage context a stored object must be read and authorized under.
- * This is the sanctioned way to ask that question — `inferContextFromKey` alone
- * answers only bucket and tenancy (see its contract).
+ * Resolve the storage context a stored object must be read and authorized under, and the workspace
+ * that owns it. This is the sanctioned way to ask either question: `inferContextFromKey` alone
+ * answers only the bucket (see its contract).
  *
- * The two layers divide as follows. The key prefix is authoritative for *where
- * the bytes live*: it is written server-side at upload and cannot be forged to
- * change tenant. `workspace_files.context` is authoritative for *which module
- * owns the object*: it too is server-authored, but unlike the key it is mutable,
- * which it has to be — `materialize_file` promotes a chat attachment to a
- * workspace file by flipping that column, and rewriting the storage key on every
- * such transition would mean copying the bytes to say the same thing twice.
+ * The key is authoritative for *where the bytes live*: it is written server-side at upload and
+ * never changes. The `workspace_files` row is authoritative for *who owns the object*: it too is
+ * server-authored, but unlike the key it is mutable, which it has to be. `materialize_file`
+ * promotes a chat attachment to a workspace file by flipping `context`, and moving a file to
+ * another workspace changes `workspace_id`; rewriting the storage key on either would mean copying
+ * the bytes to say the same thing twice.
  *
- * So only the `workspace/` prefix is ambiguous — it carries the two
- * `WORKSPACE_SCOPED_CONTEXTS` — and only it costs a lookup. Every other prefix
- * maps to exactly one module and returns immediately.
+ * So only the `workspace/` prefix is ambiguous (it carries the two `WORKSPACE_SCOPED_CONTEXTS`, and
+ * names the workspace the bytes were uploaded to), and only it costs a lookup. Every other prefix
+ * maps to exactly one module and names no owner here.
  *
- * An unbound key keeps its inferred context: absent metadata is not evidence of
- * anything, and the caller's own not-found handling is the right answer.
+ * An unbound key is answered from the key alone: absent metadata is not evidence of anything, and
+ * the caller's own not-found handling is the right answer.
  */
-export async function resolveStoredFileContext(key: string): Promise<StorageContext> {
+export async function resolveStoredFileOwner(
+  key: string
+): Promise<{ context: StorageContext; workspaceId: string | undefined }> {
   const inferred = inferContextFromKey(key)
-  if (inferred !== 'workspace') return inferred
+  if (inferred !== 'workspace') return { context: inferred, workspaceId: undefined }
 
   const metadata = await getFileMetadataByKey(key)
-  return isWorkspaceScopedContext(metadata?.context) ? metadata.context : inferred
+  return {
+    context: isWorkspaceScopedContext(metadata?.context) ? metadata.context : inferred,
+    workspaceId: metadata?.workspaceId ?? extractWorkspaceIdFromStorageKey(key) ?? undefined,
+  }
 }
 
 /**

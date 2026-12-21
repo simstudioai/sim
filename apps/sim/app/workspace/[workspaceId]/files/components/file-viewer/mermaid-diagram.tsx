@@ -3,6 +3,7 @@
 import { memo, useEffect, useState } from 'react'
 import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
+import { truncate } from '@sim/utils/string'
 import { useTheme } from 'next-themes'
 import {
   mermaidWorkflowCss,
@@ -41,27 +42,38 @@ function cacheSvg(key: string, value: string): void {
   svgCache.set(key, value)
 }
 
+/** Some Mermaid errors quote the whole definition, which the preview already shows below. */
+const MAX_ERROR_LENGTH = 500
+
 function MermaidSourcePreview({
   definition,
   isRendering,
-  status,
+  error,
 }: {
   definition: string
   isRendering: boolean
-  status?: string
+  error?: string
 }) {
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
-      <div className='flex items-center justify-between border-[var(--border)] border-b bg-[var(--surface-3)] px-3 py-1.5'>
+      <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
         <span className='text-[11px] text-[var(--text-tertiary)]'>mermaid</span>
-        {(isRendering || status) && (
+        {(isRendering || error) && (
           <span className='text-[11px] text-[var(--text-muted)]'>
-            {isRendering ? 'Rendering…' : status}
+            {isRendering ? 'Rendering...' : 'Invalid diagram'}
           </span>
         )}
       </div>
+      {error && (
+        <pre
+          role='alert'
+          className='m-0 border-b border-[var(--border)] px-4 py-2 font-mono text-caption break-words whitespace-pre-wrap text-[var(--text-error)]'
+        >
+          {error}
+        </pre>
+      )}
       <div className='code-editor-theme bg-[var(--surface-5)]'>
-        <pre className='m-0 overflow-x-auto whitespace-pre p-4 font-mono text-[var(--text-primary)] text-small leading-[1.6]'>
+        <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
           <code>{definition}</code>
         </pre>
       </div>
@@ -71,7 +83,7 @@ function MermaidSourcePreview({
 
 /**
  * Renders a Mermaid definition to an SVG diagram, lazy-loading the (heavy) `mermaid` library on
- * first use. Falls back to the source (with an "Invalid diagram" status) on a parse/render error.
+ * first use. Falls back to the source (with the parser's message) on a parse/render error.
  * Shared by the file preview (`.mmd` files, zoomable) and the rich markdown editor's ` ```mermaid `
  * code block (inline).
  */
@@ -175,7 +187,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           if (isStreaming) {
             setError(null)
           } else {
-            setError(toError(err).message || 'Failed to render diagram')
+            setError(truncate(toError(err).message || 'Failed to render diagram', MAX_ERROR_LENGTH))
             setSvg(null)
             setRenderedKey(null)
           }
@@ -198,9 +210,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   }, [trimmedDefinition, isStreaming, mermaidTheme, cacheKey])
 
   if (error) {
-    return (
-      <MermaidSourcePreview definition={definition} isRendering={false} status='Invalid diagram' />
-    )
+    return <MermaidSourcePreview definition={definition} isRendering={false} error={error} />
   }
 
   if (svg && renderedKey === cacheKey) {

@@ -102,6 +102,21 @@ export const selectorManifest = {
   'asana.workspaces': providerSelector([], { detail: true }),
   'attio.lists': providerSelector([], { detail: true }),
   'attio.objects': providerSelector([], { detail: true }),
+  'autodesk.folders': providerSelector(['hubId', 'projectId'], {
+    readiness: { all: ['oauthCredential', 'hubId', 'projectId'] },
+    detail: true,
+  }),
+  'autodesk.hubs': providerSelector([], { detail: true }),
+  'autodesk.issueTypes': providerSelector(['projectId'], {
+    readiness: { all: ['oauthCredential', 'projectId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
+  'autodesk.projects': providerSelector(['hubId'], {
+    readiness: { all: ['oauthCredential', 'hubId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'bigquery.datasets': providerSelector(['projectId', 'impersonateUserEmail'], {
     readiness: { all: ['oauthCredential', 'projectId'] },
     listMode: 'paginated',
@@ -266,6 +281,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'jama.itemTypes': providerSelector(['projectId'], { listMode: 'paginated' }),
+  'qualys.jobs': providerSelector([], {
+    listMode: 'paginated',
+    detail: true,
+    unknownDetail: true,
+  }),
   'foundry.ontologies': providerSelector([], { detail: true, unknownDetail: true }),
   'foundry.objectTypes': foundrySelector(['ontology']),
   'foundry.actionTypes': foundrySelector(['ontology']),
@@ -308,6 +328,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'pipedrive.pipelines': providerSelector([], { detail: true }),
+  'sharepoint.drives': providerSelector(['siteId'], {
+    readiness: { all: ['oauthCredential', 'siteId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'sharepoint.lists': providerSelector(['siteId'], {
     readiness: { all: ['oauthCredential', 'siteId'] },
     listMode: 'paginated',
@@ -373,12 +398,26 @@ export const selectorManifest = {
     listMode: 'paginated',
     detail: true,
   }),
+  'microsoft.onenote.notebooks': providerSelector([], { listMode: 'paginated', detail: true }),
+  'microsoft.onenote.sections': providerSelector(['notebookId'], {
+    readiness: { all: ['oauthCredential', 'notebookId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
+  'microsoft.onenote.pages': providerSelector(['sectionId'], {
+    readiness: { all: ['oauthCredential', 'sectionId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'microsoft.planner': providerSelector(['planId'], {
     readiness: { all: ['oauthCredential', 'planId'] },
     listMode: 'paginated',
     detail: true,
   }),
-  'onedrive.files': providerSelector(['mimeType'], { listMode: 'paginated', detail: true }),
+  'onedrive.files': providerSelector(['mimeType', 'driveId'], {
+    listMode: 'paginated',
+    detail: true,
+  }),
   'onedrive.folders': providerSelector(['driveId'], { listMode: 'paginated', detail: true }),
   'sharepoint.sites': providerSelector([], {
     listMode: 'paginated',

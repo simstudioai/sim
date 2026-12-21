@@ -10,8 +10,8 @@ import {
   pausedExecutions,
   tableRowExecutions,
   userTableRows as userTableRowsTable,
-  workflowDeploymentVersion,
   workflow as workflowTable,
+  workflowDeploymentVersion,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapEachWithConcurrency, mapWithConcurrency } from '@sim/utils/concurrency'
@@ -21,6 +21,7 @@ import {
   getPostgresErrorCode,
   toError,
 } from '@sim/utils/errors'
+import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, gt, inArray, notInArray, or, sql } from 'drizzle-orm'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
@@ -46,6 +47,8 @@ import type {
 const logger = createLogger('WorkflowGroupScheduler')
 
 const TABLE_CANCELLATION_BATCH_SIZE = 100
+/** Rows one row-set cancel covers, and tombstones one insert writes: bounds its bind parameters. */
+const ROW_SET_CANCEL_CHUNK_SIZE = 1_000
 const TABLE_CANCELLATION_MAX_ROWS = 5_000
 const TABLE_CANCELLATION_CONCURRENCY = 10
 const TABLE_TRIGGER_CANCELLATION_MAX_RUNS = 5_000
@@ -56,13 +59,11 @@ import { USER_TABLE_ROWS_SQL_NAME } from '@/lib/table/constants'
 import { areGroupDepsSatisfied, areOutputsFilled, isExecInFlight } from '@/lib/table/deps'
 import { resolveTableDispatchConcurrency } from '@/lib/table/dispatch-concurrency'
 import type { DispatchLimit, DispatchMode } from '@/lib/table/dispatcher'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { buildFilterClause } from '@/lib/table/sql'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
 
-export {
-  getUnmetGroupDeps,
-  optimisticallyScheduleNewlyEligibleGroups,
-} from '@/lib/table/deps'
+export { getUnmetGroupDeps, optimisticallyScheduleNewlyEligibleGroups } from '@/lib/table/deps'
 
 /**
  * Per-(row, group) eligibility for both the auto-fire reactor and manual
@@ -200,6 +201,8 @@ export interface ScheduleOpts {
    *  with no gate by simply not thinking about one; see
    *  {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 /** Pure eligibility filter + payload building. Shared by the auto-fire path
@@ -244,6 +247,7 @@ export function buildPendingRuns(
         workspaceId: table.workspaceId,
         executionId: generateId(),
         capabilityGovernedUserId: opts.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: opts.capabilityGovernedHoldsGrants,
       })
     }
   }
@@ -359,6 +363,10 @@ export function cellCancelKey(tableId: string, rowId: string, groupId: string): 
   return `${tableId}:${rowId}:${groupId}`
 }
 
+function cellKey(rowId: string, groupId: string): string {
+  return `${rowId}\u0000${groupId}`
+}
+
 /** Trigger.dev tags stamped on every `workflow-group-cell` run so tag-based
  *  cancel (`runs.list({ tag })` + `runs.cancel(id)`) can target a specific
  *  cell or table without needing per-cell jobIds. */
@@ -465,6 +473,8 @@ export interface WorkflowGroupCellPayload {
    *  deliberate `null` both read as "ungated", so the compiler is what makes a
    *  caller state which one it means. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export type QueuedWorkflowGroupCellPayload = Omit<
@@ -490,6 +500,9 @@ export const TABLE_CONCURRENCY_LIMIT = 20
  * the cells on rows matching it — a filtered "select all" must not stop
  * work on rows outside its scope, so like the per-row form it leaves
  * active dispatches running (their in-flight checks skip cancelled cells).
+ * Pass `rowIds` (without `rowId`) to cancel a set of rows exactly as the
+ * per-row form cancels one, with one dispatch read, in-flight scan and
+ * tombstone write for the whole set.
  */
 export async function cancelWorkflowGroupRuns(
   tableId: string,
@@ -501,14 +514,17 @@ export async function cancelWorkflowGroupRuns(
     /** Set by a manual run cancelling prior work: its own already-inserted
      *  dispatch must survive the table-wide dispatch cancel. */
     spareDispatchId?: string
+    /** The per-row form for many rows at once; ignored when `rowId` is set. */
+    rowIds?: string[]
   }
 ): Promise<number> {
+  const scopedRowIds = rowId ? [rowId] : options?.rowIds
+  if (scopedRowIds?.length === 0) return 0
   const { getTableById } = await import('@/lib/table/service')
-  const { updateRow } = await import('@/lib/table/rows/service')
+  const { updateRow, writeRowExecutionsPatches } = await import('@/lib/table/rows/service')
   const { getJobQueue } = await import('@/lib/core/async-jobs/config')
-  const { listActiveDispatches, markActiveDispatchesCancelled } = await import(
-    '@/lib/table/dispatcher'
-  )
+  const { listActiveDispatches, markActiveDispatchesCancelled } =
+    await import('@/lib/table/dispatcher')
 
   const table = await getTableById(tableId)
   if (!table) throw new OrchestrationError('not_found', 'Table not found')
@@ -519,7 +535,7 @@ export async function cancelWorkflowGroupRuns(
   // Filter-scoped cancel stops only dispatches with that exact filter scope
   // (its own run); whole-table or differently-scoped dispatches keep running —
   // their cells cancelled below are skipped via `cancelledAt > requestedAt`.
-  if (!rowId) {
+  if (!scopedRowIds) {
     const cancelledDispatches = await markActiveDispatchesCancelled(tableId, {
       scopeFilter: options?.filter,
       spareExcludedRowIds: options?.excludeRowIds,
@@ -538,32 +554,52 @@ export async function cancelWorkflowGroupRuns(
     : new Set(allGroups.map((g) => g.id))
   if (groupIds.size === 0) return 0
 
+  // A row holds at most one in-flight cell per targeted group, and the scan below fully cancels
+  // (jobs, paused runs) at most TABLE_CANCELLATION_MAX_ROWS cells. Size row-set chunks so none
+  // can pass that cap, as no single-row call could.
+  if (!rowId && scopedRowIds && scopedRowIds.length > 1) {
+    const rowsPerCall = Math.min(
+      ROW_SET_CANCEL_CHUNK_SIZE,
+      Math.max(1, Math.floor(TABLE_CANCELLATION_MAX_ROWS / groupIds.size))
+    )
+    if (scopedRowIds.length > rowsPerCall) {
+      let cancelled = 0
+      for (const rowIds of chunkArray(scopedRowIds, rowsPerCall)) {
+        cancelled += await cancelWorkflowGroupRuns(tableId, undefined, { ...options, rowIds })
+      }
+      return cancelled
+    }
+  }
+
   // Per-row Stop on a row the dispatcher hasn't reached yet has no sidecar
   // entry to cancel — the dispatcher would later walk to that row, see no
   // exec, classify eligible, and re-fire. Pre-write `cancelled` tombstones
   // for active-dispatch in-scope groups so the existing `cancelledAt >
   // dispatch.requestedAt` filter in `dispatcherStep` catches them. Skip
   // when there's no active dispatch (nothing to outrun).
-  let aheadOfCursorTombstones: Array<{ groupId: string; workflowId: string }> = []
-  if (rowId) {
-    const activeDispatches = await listActiveDispatches(tableId)
-    const relevant = activeDispatches.filter((d) => {
-      if (d.scope.rowIds && !d.scope.rowIds.includes(rowId)) return false
-      return d.scope.groupIds.some((gid) => groupIds.has(gid))
+  const aheadOfCursorTombstones: Array<{ rowId: string; groupId: string; workflowId: string }> = []
+  if (scopedRowIds) {
+    const activeDispatches = (await listActiveDispatches(tableId)).flatMap((d) => {
+      // Intersection of targeted groups with this dispatch's scope — only these groups are at
+      // risk of being re-fired by an in-progress dispatch.
+      const atRisk = d.scope.groupIds.filter((gid) => groupIds.has(gid))
+      if (atRisk.length === 0) return []
+      return [{ rowIds: d.scope.rowIds ? new Set(d.scope.rowIds) : null, atRisk }]
     })
-    if (relevant.length > 0) {
-      // Intersection of targeted groups with active-dispatch scopes — only
-      // these groups are at risk of being re-fired by an in-progress dispatch.
+    const workflowIdByGroup = new Map(allGroups.map((g) => [g.id, g.workflowId]))
+    for (const scopedRowId of scopedRowIds) {
       const atRisk = new Set<string>()
-      for (const d of relevant) {
-        for (const gid of d.scope.groupIds) {
-          if (groupIds.has(gid)) atRisk.add(gid)
-        }
+      for (const d of activeDispatches) {
+        if (d.rowIds && !d.rowIds.has(scopedRowId)) continue
+        for (const gid of d.atRisk) atRisk.add(gid)
       }
-      aheadOfCursorTombstones = Array.from(atRisk).map((gid) => ({
-        groupId: gid,
-        workflowId: allGroups.find((g) => g.id === gid)?.workflowId ?? '',
-      }))
+      for (const gid of atRisk) {
+        aheadOfCursorTombstones.push({
+          rowId: scopedRowId,
+          groupId: gid,
+          workflowId: workflowIdByGroup.get(gid) ?? '',
+        })
+      }
     }
   }
 
@@ -579,11 +615,13 @@ export async function cancelWorkflowGroupRuns(
   ]
   if (rowId) {
     inFlightFilters.push(eq(tableRowExecutions.rowId, rowId))
+  } else if (scopedRowIds) {
+    inFlightFilters.push(inArray(tableRowExecutions.rowId, scopedRowIds))
   } else if (options?.excludeRowIds?.length) {
     // Select-all minus deselections: the deselected rows' cells keep running.
     inFlightFilters.push(notInArray(tableRowExecutions.rowId, options.excludeRowIds))
   }
-  if (!rowId && options?.filter) {
+  if (!scopedRowIds && options?.filter) {
     // Filter-scoped cancel: only cells on rows matching the filter. Semi-join
     // against the tenant's rows — the in-flight sidecar set is small, so the
     // jsonb predicate is evaluated on few rows.
@@ -602,7 +640,7 @@ export async function cancelWorkflowGroupRuns(
             .where(
               and(
                 eq(userTableRowsTable.tableId, tableId),
-                eq(userTableRowsTable.workspaceId, table.workspaceId),
+                tableInWorkspace(tableId, table.workspaceId),
                 filterClause
               )
             )
@@ -618,14 +656,19 @@ export async function cancelWorkflowGroupRuns(
     jobIds: string[]
     cancelledCount: number
   }
-  const tagSweepPromise = isTriggerDevEnabled
-    ? cancelCellRunsByTags(rowId ? [`rowId:${rowId}`] : [`tableId:${tableId}`])
-    : Promise.resolve()
+  // One sweep per row: each lists that row's tagged runs, as the per-row form does.
+  const tagSweepPromise = !isTriggerDevEnabled
+    ? Promise.resolve()
+    : scopedRowIds
+      ? mapWithConcurrency(scopedRowIds, TABLE_CANCELLATION_CONCURRENCY, (scopedRowId) =>
+          cancelCellRunsByTags([`rowId:${scopedRowId}`])
+        )
+      : cancelCellRunsByTags([`tableId:${tableId}`])
   let cursor: { rowId: string; groupId: string } | undefined
   let processedCount = 0
   let cancelledCount = 0
   let reachedEnd = false
-  const handledGroupIds = new Set<string>()
+  const handledCells = new Set<string>()
 
   while (processedCount < TABLE_CANCELLATION_MAX_ROWS) {
     const pageFilters = [...inFlightFilters]
@@ -682,7 +725,7 @@ export async function cancelWorkflowGroupRuns(
       if (prev.jobId) existing.jobIds.push(prev.jobId)
       existing.executionsPatch[executionRow.groupId] = buildCancelledExecution(prev)
       existing.cancelledCount++
-      handledGroupIds.add(executionRow.groupId)
+      handledCells.add(cellKey(executionRow.rowId, executionRow.groupId))
       byRow.set(executionRow.rowId, existing)
     }
     const mutations = Array.from(byRow.values())
@@ -696,9 +739,8 @@ export async function cancelWorkflowGroupRuns(
         workflowId: executionRow.workflowId,
       }))
     if (pausedCancellations.length > 0) {
-      const { PauseResumeManager } = await import(
-        '@/lib/workflows/executor/human-in-the-loop-manager'
-      )
+      const { PauseResumeManager } =
+        await import('@/lib/workflows/executor/human-in-the-loop-manager')
       await mapWithConcurrency(
         pausedCancellations,
         TABLE_CANCELLATION_CONCURRENCY,
@@ -735,35 +777,52 @@ export async function cancelWorkflowGroupRuns(
       }
     )
 
-    // Every row's jobs were cancelled above, so every row gets its cancellation write even when
-    // one fails; otherwise rows after the failure would stay "running" with no job behind them.
-    await mapEachWithConcurrency(mutations, TABLE_CANCELLATION_CONCURRENCY, async (mutation) => {
-      try {
-        const updated = await updateRow(
-          {
-            tableId,
-            rowId: mutation.rowId,
-            data: {},
-            /** No cell values are written, so there is nothing to stamp. */
-            secretProvenance: undefined,
-            workspaceId: table.workspaceId,
-            executionsPatch: mutation.executionsPatch,
-            /** A cancellation stamp writes no cell values and fires no enrichment. */
-            capabilityGovernedUserId: null,
-          },
-          table,
-          `wfgrp-cancel-${mutation.rowId}`
-        )
-        if (!updated) throw new Error('Authoritative cancellation write was rejected')
-      } catch (error) {
-        const rowNotFound = findCause(
-          error,
-          (cause): cause is TableRowNotFoundError => cause instanceof TableRowNotFoundError
-        )
-        if (rowNotFound) return
-        throw error
-      }
-    })
+    // One transaction writes the whole page's cancellations. If it fails, every row's jobs were
+    // still cancelled above, so each row gets its own write, every row attempted even
+    // when one fails; otherwise rows after the failure would stay "running" with no job behind them.
+    try {
+      await writeRowExecutionsPatches({
+        tableId,
+        workspaceId: table.workspaceId,
+        patches: mutations.map(({ rowId: mutatedRowId, executionsPatch }) => ({
+          rowId: mutatedRowId,
+          executionsPatch,
+        })),
+      })
+    } catch (batchError) {
+      logger.warn('Batched cancellation write failed; writing each row on its own', {
+        tableId,
+        error: toError(batchError).message,
+      })
+      await mapEachWithConcurrency(mutations, TABLE_CANCELLATION_CONCURRENCY, async (mutation) => {
+        try {
+          const updated = await updateRow(
+            {
+              tableId,
+              rowId: mutation.rowId,
+              data: {},
+              /** No cell values are written, so there is nothing to stamp. */
+              secretProvenance: undefined,
+              workspaceId: table.workspaceId,
+              executionsPatch: mutation.executionsPatch,
+              /** A cancellation stamp writes no cell values and fires no enrichment. */
+              capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
+            },
+            table,
+            `wfgrp-cancel-${mutation.rowId}`
+          )
+          if (!updated) throw new Error('Authoritative cancellation write was rejected')
+        } catch (error) {
+          const rowNotFound = findCause(
+            error,
+            (cause): cause is TableRowNotFoundError => cause instanceof TableRowNotFoundError
+          )
+          if (rowNotFound) return
+          throw error
+        }
+      })
+    }
     cancelledCount += mutations.reduce((total, mutation) => total + mutation.cancelledCount, 0)
 
     if (inFlightRows.length < pageSize) {
@@ -809,43 +868,51 @@ export async function cancelWorkflowGroupRuns(
   // tombstones for groups that don't (the dispatcher hasn't reached them
   // yet, so there's nothing to cancel — but without a tombstone the
   // dispatcher would still re-fire when its cursor walks to this row).
-  if (rowId && aheadOfCursorTombstones.length > 0) {
-    const needsTombstone = aheadOfCursorTombstones.filter((t) => !handledGroupIds.has(t.groupId))
-    if (needsTombstone.length > 0) {
-      const now = new Date()
-      // Each tombstone is its own write: one failing must not leave the rest unwritten.
+  const needsTombstone = aheadOfCursorTombstones.filter(
+    (t) => !handledCells.has(cellKey(t.rowId, t.groupId))
+  )
+  if (needsTombstone.length > 0) {
+    const now = new Date()
+    const tombstoneValues = needsTombstone.map((tombstone) => ({
+      tableId,
+      rowId: tombstone.rowId,
+      groupId: tombstone.groupId,
+      status: 'cancelled',
+      executionId: null,
+      jobId: null,
+      workflowId: tombstone.workflowId,
+      error: 'Cancelled',
+      runningBlockIds: [],
+      blockErrors: {},
+      cancelledAt: now,
+      updatedAt: now,
+    }))
+    const insertTombstones = (values: typeof tombstoneValues) =>
+      db
+        .insert(tableRowExecutions)
+        .values(values)
+        .onConflictDoNothing({
+          target: [tableRowExecutions.rowId, tableRowExecutions.groupId],
+        })
+    const isDeletedRow = (error: unknown) =>
+      getPostgresErrorCode(error) === '23503' &&
+      getPostgresConstraintName(error) === TABLE_ROW_EXECUTIONS_ROW_FK
+    try {
+      for (const chunk of chunkArray(tombstoneValues, ROW_SET_CANCEL_CHUNK_SIZE)) {
+        await insertTombstones(chunk)
+      }
+    } catch {
+      // One bad tombstone (a row deleted since the scan) fails the whole insert: write each on
+      // its own so the rest still land, skipping deleted rows and throwing the first other error.
       await mapEachWithConcurrency(
-        needsTombstone,
+        tombstoneValues,
         TABLE_CANCELLATION_CONCURRENCY,
         async (tombstone) => {
           try {
-            await db
-              .insert(tableRowExecutions)
-              .values({
-                tableId,
-                rowId,
-                groupId: tombstone.groupId,
-                status: 'cancelled',
-                executionId: null,
-                jobId: null,
-                workflowId: tombstone.workflowId,
-                error: 'Cancelled',
-                runningBlockIds: [],
-                blockErrors: {},
-                cancelledAt: now,
-                updatedAt: now,
-              })
-              .onConflictDoNothing({
-                target: [tableRowExecutions.rowId, tableRowExecutions.groupId],
-              })
-          } catch (error) {
-            if (
-              getPostgresErrorCode(error) === '23503' &&
-              getPostgresConstraintName(error) === TABLE_ROW_EXECUTIONS_ROW_FK
-            ) {
-              return
-            }
-            throw error
+            await insertTombstones([tombstone])
+          } catch (rowError) {
+            if (isDeletedRow(rowError)) return
+            throw rowError
           }
         }
       )
@@ -953,6 +1020,8 @@ export async function runWorkflowColumn(opts: {
    *  has no acting person (workspace key, schedule, auto-fire). Required, and
    *  never defaulted from `triggeredByUserId`; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }): Promise<{ dispatchId: string | null; shouldSignalRowsChanged: boolean }> {
   const {
     tableId,
@@ -966,6 +1035,7 @@ export async function runWorkflowColumn(opts: {
     limit,
     triggeredByUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   } = opts
   const isManualRun = opts.isManualRun ?? true
   // Empty `rowIds` array means "scope explicitly empty" — auto-fire callers
@@ -1042,6 +1112,7 @@ export async function runWorkflowColumn(opts: {
     isManualRun,
     triggeredByUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   })
 
   try {
@@ -1071,15 +1142,13 @@ export async function runWorkflowColumn(opts: {
         })
         shouldSignalRowsChanged ||= cancelled > 0
       } else {
-        // Per-row cancel — sequential so we don't fan out N parallel
-        // markActiveDispatchesCancelled calls (it's a no-op when rowId is set,
-        // but each call still touches the DB).
-        for (const rowId of rowIds) {
-          const cancelled = await cancelWorkflowGroupRuns(tableId, rowId, {
-            groupIds: targetGroupIds,
-          })
-          shouldSignalRowsChanged ||= cancelled > 0
-        }
+        // Per-row cancel for the selected rows, in one pass: no dispatch cancel, so other
+        // rows' dispatches keep running.
+        const cancelled = await cancelWorkflowGroupRuns(tableId, undefined, {
+          groupIds: targetGroupIds,
+          rowIds,
+        })
+        shouldSignalRowsChanged ||= cancelled > 0
       }
     }
 
@@ -1192,11 +1261,14 @@ export interface CellResumeContext {
    * reads back `undefined`, which the resume worker normalizes to `null`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 interface PausedMetadataPatch {
   /** Read back from jsonb, so a pause written before a field existed lacks it. */
-  cellContext?: Partial<CellResumeContext> & Omit<CellResumeContext, 'capabilityGovernedUserId'>
+  cellContext?: Partial<CellResumeContext> &
+    Omit<CellResumeContext, 'capabilityGovernedUserId' | 'capabilityGovernedHoldsGrants'>
   [key: string]: unknown
 }
 
@@ -1248,6 +1320,7 @@ export async function findCellContextByExecutionId(
       ...stored,
       /** A pause stashed before the subject was carried is an ungated resume. */
       capabilityGovernedUserId: stored.capabilityGovernedUserId ?? null,
+      capabilityGovernedHoldsGrants: stored.capabilityGovernedHoldsGrants ?? false,
     }
   } catch (err) {
     logger.error(`Failed to read cell context for executionId=${executionId}:`, err)

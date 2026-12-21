@@ -1,12 +1,11 @@
-{{- if .Values.tests.enabled }}
+{{- if and .Values.tests.enabled (or .Values.app.enabled .Values.realtime.enabled) }}
 apiVersion: v1
 kind: Pod
 metadata:
   name: {{ include "sim.fullname" . }}-test-connection
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: test
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "test") | nindent 4 }}
     simstudio.ai/component-group: helm-test
   annotations:
     "helm.sh/hook": test
@@ -37,7 +36,9 @@ spec:
             done
             echo "OK: $1"
           }
+          {{- if .Values.app.enabled }}
           probe "http://{{ include "sim.fullname" . }}-app:{{ .Values.app.service.port }}/"
+          {{- end }}
           {{- if .Values.realtime.enabled }}
           probe "http://{{ include "sim.fullname" . }}-realtime:{{ .Values.realtime.service.port }}/health"
           {{- end }}

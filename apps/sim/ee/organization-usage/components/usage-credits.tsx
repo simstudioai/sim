@@ -116,10 +116,10 @@ export function UsageCredits({
     >
       <div className='flex flex-col gap-1.5'>
         <div className='flex h-7 items-baseline gap-2 whitespace-nowrap'>
-          <span className='text-[var(--text-body)] text-lg tabular-nums'>
+          <span className='text-lg text-[var(--text-body)] tabular-nums'>
             {current ? used.toLocaleString() : '—'}
           </span>
-          <span className='text-[var(--text-muted)] text-caption'>
+          <span className='text-caption text-[var(--text-muted)]'>
             {used === 1 ? 'credit' : 'credits'}
           </span>
           {delta !== null && (
@@ -157,7 +157,7 @@ export function UsageCredits({
                 style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
               />
             </div>
-            <span className='text-[var(--text-muted)] text-caption tabular-nums'>
+            <span className='text-caption text-[var(--text-muted)] tabular-nums'>
               {`${Math.round((used / limit) * 100)}% of ${limit.toLocaleString()}`}
             </span>
           </div>
@@ -166,7 +166,7 @@ export function UsageCredits({
       <ChartFrame
         height={CHART_HEIGHT}
         loading={isLoading || (!overview && !isError)}
-        error={isError ? "Couldn't load credits." : undefined}
+        error={isError ? 'Failed to load credits' : undefined}
         onRetry={onRetry}
       >
         <BarChart

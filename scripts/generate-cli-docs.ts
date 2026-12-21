@@ -162,8 +162,7 @@ const GROUP_DOCUMENTATION: Record<string, GroupDocumentation> = {
     ],
   },
   'permission-groups': {
-    description:
-      'Manage organization permission groups, their configuration, and member assignments.',
+    description: 'Manage organization permission groups, their configuration, and workspaces.',
     notes: [
       'Use the linked API request schema for the supported `--config` keys. Supplied arrays replace their entire lists; omitted settings remain unchanged on update.',
     ],
@@ -349,7 +348,6 @@ const GROUP_SECTIONS: Record<string, readonly CommandSection[]> = {
   ],
   'permission-groups': [
     { title: 'Group configuration', prefixes: ['list', 'get', 'create', 'update'] },
-    { title: 'Member assignments', prefixes: ['members'] },
     { title: 'Delete groups', prefixes: ['delete'] },
   ],
   skills: [
@@ -494,11 +492,12 @@ const LEGACY_COMMAND_ANCHORS: Record<string, string> = {
 
 /**
  * Reference-page anchors a renamed command keeps, so links to the spelling it
- * shipped under still land on it. `workspaces members` became a group whose
- * default subcommand is `list`.
+ * shipped under still land on it. `workspaces members` and
+ * `organizations workspaces` became groups whose default subcommand is `list`.
  */
 const LEGACY_REFERENCE_ANCHORS: Record<string, string> = {
   'workspaces members list': 'sim-workspaces-members',
+  'organizations workspaces list': 'sim-organizations-workspaces',
 }
 
 const VERB_ORDER = [
@@ -1407,8 +1406,7 @@ function main(): void {
     fs.writeFileSync(path.join(OUTPUT_DIR, name), content)
   }
   console.log(
-    `Wrote ${expected.size} files to ${path.relative(ROOT, OUTPUT_DIR)}` +
-      (stale.length > 0 ? `, removed ${stale.length} orphaned` : '')
+    `Wrote ${expected.size} files to ${path.relative(ROOT, OUTPUT_DIR)}${stale.length > 0 ? `, removed ${stale.length} orphaned` : ''}`
   )
 }
 

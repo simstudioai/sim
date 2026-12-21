@@ -131,6 +131,42 @@ const PATH_REDIRECTS: DocsRedirect[] = [
     destination: '/platform/self-hosting/reference-architectures',
     permanent: true,
   },
+  // self-hosting pages merged into the guide that now covers each topic
+  {
+    source: '/platform/self-hosting/architecture',
+    destination: '/platform/self-hosting',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/verify',
+    destination: '/platform/self-hosting/production',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/:slug(redis|object-storage)',
+    destination: '/platform/self-hosting/storage',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/email',
+    destination: '/platform/self-hosting/authentication',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/local-models',
+    destination: '/platform/self-hosting/chat',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/search',
+    destination: '/platform/self-hosting/integrations-oauth',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/:slug(background-jobs|observability)',
+    destination: '/platform/self-hosting/scaling',
+    permanent: true,
+  },
   // mothership/* renamed to chat/* — the surface is "Chat", the agent is "Sim"
   { source: '/mothership', destination: '/chat', permanent: true },
   { source: '/mothership/:path*', destination: '/chat/:path*', permanent: true },
@@ -482,6 +518,90 @@ const PATH_REDIRECTS: DocsRedirect[] = [
   {
     source: '/api-reference/workflows/getJobStatus',
     destination: '/api-reference/workflow-runs/getWorkflowRunV2',
+    permanent: false,
+  },
+
+  /**
+   * Model comparisons dropped when one of their models was retired
+   * (`MODEL_COMPARISON_PAIRS` refuses retired models). A pair whose model the
+   * provider now routes to a named successor lands on the same comparison with
+   * that successor; any other lands on the retired model's own page, which stays
+   * published and names the model it runs on now. Neither is the same page, so
+   * both are 307s.
+   */
+  {
+    source: '/models/compare/claude-opus-5-5-vs-gemini-4-argon',
+    destination: '/models/compare/claude-opus-5-5-vs-gemini-4-carbon',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-gemini-4-argon',
+    destination: '/models/compare/claude-sonnet-5-5-vs-gemini-4-carbon',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gemini-4-argon-vs-deepseek-v4-pro',
+    destination: '/models/compare/gemini-4-carbon-vs-deepseek-v4-pro',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gemini-4-argon-vs-gemini-3-8-flash',
+    destination: '/models/compare/gemini-4-carbon-vs-gemini-3-8-flash',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gemini-4-argon-vs-grok-4-7',
+    destination: '/models/compare/gemini-4-carbon-vs-grok-4-7',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-6-astra-vs-gemini-4-argon',
+    destination: '/models/compare/gpt-6-astra-vs-gemini-4-carbon',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-6-sol-vs-gemini-4-argon',
+    destination: '/models/compare/gpt-6-sol-vs-gemini-4-carbon',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-5-vs-gpt-5-mini',
+    destination: '/models/openai/gpt-5',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-5-vs-gpt-4-1',
+    destination: '/models/openai/gpt-5',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-5-vs-claude-sonnet-4-6',
+    destination: '/models/openai/gpt-5',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-5-vs-gemini-2-5-pro',
+    destination: '/models/openai/gpt-5',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gpt-5-mini-vs-gemini-2-5-flash',
+    destination: '/models/openai/gpt-5-mini',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gemini-3-1-pro-preview-vs-gemini-2-5-pro',
+    destination: '/models/google/gemini-2-5-pro',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gemini-2-5-pro-vs-gemini-2-5-flash',
+    destination: '/models/google/gemini-2-5-pro',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/gemini-2-5-flash-vs-gemini-2-5-flash-lite',
+    destination: '/models/google/gemini-2-5-flash',
     permanent: false,
   },
 ]

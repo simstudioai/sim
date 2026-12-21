@@ -253,6 +253,11 @@ const v2KnowledgeDocumentSummarySchema = v2KnowledgeDocumentCoreSchema
     createdAt: nullableWireDateSchema
       .describe('ISO 8601 timestamp when the document was uploaded, or null.')
       .meta({ format: 'date-time', examples: ['2025-06-18T16:45:00Z'] }),
+    lastUsedAt: nullableWireDateSchema
+      .describe(
+        'ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.'
+      )
+      .meta({ format: 'date-time', examples: ['2025-07-02T09:15:00Z'] }),
   })
   .meta({
     id: 'V2KnowledgeDocumentSummary',
@@ -1643,11 +1648,10 @@ const MAX_V2_BULK_KNOWLEDGE_DOCUMENTS = 100
 /**
  * Bulk document body.
  *
- * `enable` and `disable` only. A bulk `delete` is deliberately absent: the
- * underlying bulk operation records no semantic audit, so a public bulk delete
- * would remove a knowledge base's documents leaving no `DOCUMENT_DELETED`
- * entries, while `DELETE /api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}` audits
- * every single deletion. Delete documents one request at a time.
+ * `enable` and `disable` only. A bulk `delete` is deliberately absent: it is
+ * audited as a single count, while
+ * `DELETE /api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}` audits
+ * every deletion by name. Delete documents one request at a time.
  */
 const v2BulkKnowledgeDocumentsBodySchema = z
   .object({
@@ -1800,6 +1804,11 @@ export const v2KnowledgeConnectorSchema = z
       .int()
       .nonnegative()
       .describe('Number of consecutive synchronization failures.'),
+    restorableUntil: v2TimestampSchema
+      .nullable()
+      .describe(
+        "For a connector deleted while the organization's retention policy held its documents: when they are deleted unless it is restored first. Null for a connected connector."
+      ),
     createdAt: v2TimestampSchema.describe('Time the connector was created.'),
     updatedAt: v2TimestampSchema.describe('Time the connector was last updated.'),
   })
@@ -1896,6 +1905,13 @@ const v2KnowledgeConnectorSortFields = ['connectorType', 'createdAt', 'updatedAt
 
 export const v2ListKnowledgeConnectorsQuerySchema = v2KnowledgeConnectorWorkspaceQuerySchema
   .extend({
+    state: z
+      .enum(['live', 'restorable'])
+      .optional()
+      .default('live')
+      .describe(
+        'Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).'
+      ),
     ...v2SortFields(v2KnowledgeConnectorSortFields, {
       sortBy: 'createdAt',
       sortOrder: 'desc',
@@ -2023,12 +2039,37 @@ const v2KnowledgeConnectorDeleteDataSchema = z
     deleted: z.literal(true).describe('Whether the connector was deleted.'),
     documentsDeleted: z.number().int().nonnegative().describe('Connector documents deleted.'),
     documentsKept: z.number().int().nonnegative().describe('Connector documents retained.'),
+    restorableUntil: nullableWireDateSchema.describe(
+      "When the retained documents are deleted unless the connector is restored first. Null when the organization's retention policy does not hold them, so they remain as standalone documents."
+    ),
   })
   .strict()
   .meta({
     id: 'V2KnowledgeConnectorDeleteData',
     title: 'Knowledge connector deletion data',
     description: 'Connector deletion acknowledgement and affected document counts.',
+  })
+
+const v2KnowledgeConnectorRestoreDataSchema = z
+  .object({
+    id: z.string().min(1).describe('Restored connector identifier.'),
+    restored: z
+      .literal(true)
+      .describe(
+        'Always true: the connector is connected, whether this request or an earlier one restored it.'
+      ),
+    status: z
+      .string()
+      .min(1)
+      .describe(
+        'Connector status after the restore; a restored connector is `active` until its next sync starts.'
+      ),
+  })
+  .strict()
+  .meta({
+    id: 'V2KnowledgeConnectorRestoreData',
+    title: 'Knowledge connector restore data',
+    description: 'Acknowledgement that a disconnected connector and its documents were restored.',
   })
 
 const v2KnowledgeConnectorSyncDataSchema = z
@@ -2132,6 +2173,15 @@ const v2RestoreKnowledgeBaseBodySchema = z
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
   })
   .strict()
+
+export const v2RestoreKnowledgeConnectorContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore',
+  params: v2KnowledgeConnectorParamsSchema,
+  query: noInputSchema,
+  body: v2RestoreKnowledgeBaseBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2KnowledgeConnectorRestoreDataSchema) },
+})
 
 /**
  * Restore is idempotent: restoring a knowledge base that is already active

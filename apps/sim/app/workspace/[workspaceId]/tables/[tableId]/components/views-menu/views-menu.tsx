@@ -9,8 +9,8 @@ import {
   chipVariants,
   cn,
   OverflowText,
-  POPOVER_ANIMATION_CLASSES,
   Popover,
+  POPOVER_ANIMATION_CLASSES,
   PopoverAnchor,
   PopoverContent,
   PopoverDivider,
@@ -213,13 +213,13 @@ export const ViewsMenu = memo(function ViewsMenu({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDeleteTargetId(null)
         }}
-        srTitle='Delete View'
-        title='Delete View'
+        srTitle='Delete view'
+        title='Delete view'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: deleteTarget?.name ?? 'this view', bold: true },
           '? ',
-          { text: 'This action cannot be undone.', error: true },
+          { text: 'This cannot be undone.', error: true },
         ]}
         confirm={{
           label: 'Delete',
@@ -304,7 +304,7 @@ function ViewRow({ label, isActive, onSelect, defaultState, actions }: ViewRowPr
                 className={cn(
                   'pointer-events-none opacity-0 transition-[background-color,color,opacity] group-focus-within/view:pointer-events-auto group-hover/view:pointer-events-auto',
                   action.disabledReason
-                    ? 'cursor-default hover-hover:bg-transparent group-focus-within/view:opacity-40 group-hover/view:opacity-40'
+                    ? 'cursor-default group-focus-within/view:opacity-40 group-hover/view:opacity-40 hover-hover:bg-transparent'
                     : 'group-focus-within/view:opacity-100 group-hover/view:opacity-100'
                 )}
               >

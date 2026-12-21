@@ -2,9 +2,9 @@ import {
   assertProjectBackfillDatabase,
   assignProjectBackfillBatch,
   discoverProjectBackfill,
+  projectBackfillBatchSize,
   ProjectBackfillBusy,
   ProjectBackfillConflict,
-  projectBackfillBatchSize,
   projectBackfillDatabaseId,
   readProjectGroupingReviews,
   verifyProjectBackfill,
@@ -116,7 +116,7 @@ export const projectMembershipMigration: ScriptMigration = {
       const failed: string[] = []
       let assigned = 0
       let batches = 0
-      for (let position = 0; position < pending.length; ) {
+      for (let position = 0; position < pending.length;) {
         await assertSession()
         const items = [pending[position++]]
         const batchSize = projectBackfillBatchSize(items[0].family)

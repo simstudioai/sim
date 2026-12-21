@@ -26,6 +26,7 @@ vi.mock('@/ee/access-requests/lib/settings', () => ({
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { permissionAccessRequestOutboxHandlers } from '@/ee/access-requests/lib/notifications'
 
@@ -41,6 +42,8 @@ const request = {
   workspaceId: 'workspace-one',
   status: 'pending',
   membershipId: '[null,"grant-one"]',
+  filedByUserId: null as string | null,
+  decidedBy: null as string | null,
 }
 const adminEvent = 'permission-access-request.notify-admin'
 const createdHandler =
@@ -48,6 +51,8 @@ const createdHandler =
 const decidedHandler =
   permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_DECIDED_EVENT]
 const adminHandler = permissionAccessRequestOutboxHandlers[adminEvent]
+const filerHandler =
+  permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT]
 
 function context(): OutboxEventContext {
   return {
@@ -227,5 +232,65 @@ describe('access request requester notifications', () => {
     await decidedHandler({ requestId: request.id }, context())
 
     expect(mockSend).not.toHaveBeenCalled()
+  })
+})
+
+describe('access request filer notifications', () => {
+  const filed = { filedByUserId: 'filer' }
+  const filerEventInserted = () =>
+    dbChainMockFns.values.mock.calls.some(
+      ([values]) =>
+        (values as { eventType?: string }).eventType ===
+        PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT
+    )
+
+  it('does not ask the filer to review the request they filed', async () => {
+    queueWorkspaceRequest(filed)
+    queueTableRows(user, [{ email: 'filer@example.com' }])
+    queueTableRows(member, [{ id: 'filer-membership' }])
+
+    await adminHandler({ requestId: request.id, recipientUserId: 'filer' }, context())
+
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('tells the filer once when another administrator decides', async () => {
+    queueWorkspaceRequest({ ...filed, status: 'fulfilled', decidedBy: 'other-admin' })
+    queueTableRows(user, [{ email: 'requester@example.com' }])
+
+    await decidedHandler({ requestId: request.id }, context())
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith({
+      id: `${PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT}:${request.id}`,
+      eventType: PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
+      payload: { requestId: request.id },
+    })
+    expect(dbChainMockFns.onConflictDoNothing).toHaveBeenCalledWith({ target: outboxEvent.id })
+
+    mockRender.mockClear()
+    mockSend.mockClear()
+    queueTableRows(permissionAccessRequest, [
+      { ...request, ...filed, status: 'fulfilled', decidedBy: 'other-admin' },
+    ])
+    queueTableRows(user, [{ email: 'filer@example.com' }])
+    queueTableRows(member, [{ id: 'filer-membership' }])
+
+    await filerHandler({ requestId: request.id }, context())
+
+    expect(mockRender).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'filed-decided' })
+    )
+    expect(mockSend).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: 'filer@example.com' })
+    )
+  })
+
+  it('does not tell the filer about a decision they made themselves', async () => {
+    queueWorkspaceRequest({ ...filed, status: 'declined', decidedBy: 'filer' })
+    queueTableRows(user, [{ email: 'requester@example.com' }])
+
+    await decidedHandler({ requestId: request.id }, context())
+
+    expect(filerEventInserted()).toBe(false)
   })
 })

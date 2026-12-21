@@ -1,4 +1,3 @@
-import { getErrorMessage } from '@sim/utils/errors'
 import { vi } from 'vitest'
 
 interface MockOrchestrationFailure {
@@ -10,7 +9,7 @@ interface MockOrchestrationFailure {
 type MockAccessDenial = { ok: false; status: number; capability?: string }
 
 type MockTableAccessPrincipal =
-  | { kind: 'user'; userId: string }
+  | { kind: 'user'; userId: string; grants?: boolean }
   | { kind: 'workspace_api_key'; keyCreatorUserId: string }
 
 const ORCHESTRATION_ERROR_CODES = new Set([
@@ -72,8 +71,8 @@ function errorResponse(message: string, status: number, details?: unknown): Resp
  * `tableLockErrorResponse` (423 for any `Error` named `TableLockedError`, else `null`),
  * `orchestrationErrorResponse` / `orchestrationOutcomeErrorResponse` (real status map and message
  * rule; an error is "classified" when it or its `cause` chain carries a known orchestration `code`),
- * `rootErrorMessage`, `csvProxyBodyCapResponse`, `multipartErrorResponse`,
- * `capabilityGovernedUserId`, `accessError`, `errorResponse`, `badRequestResponse`,
+ * `csvProxyBodyCapResponse`, `multipartErrorResponse`,
+ * `capabilityGovernedUserId`, `userTableAccessPrincipal` (a person acting for themselves), `accessError`, `errorResponse`, `badRequestResponse`,
  * `unauthorizedResponse`, `forbiddenResponse`, `notFoundResponse`.
  * `tableFilterError` returns `null` (the filter is valid). `checkAccess` is a bare `vi.fn()`.
  *
@@ -87,11 +86,6 @@ function errorResponse(message: string, status: number, details?: unknown): Resp
 export const tableRouteUtilsMockFns = {
   mockTableLockErrorResponse: vi.fn((error: unknown): Response | null => lockResponse(error)),
   mockTableFilterError: vi.fn((_filter: unknown, _columns: unknown): Response | null => null),
-  mockRootErrorMessage: vi.fn((error: unknown): string => {
-    let current: unknown = error
-    while (current instanceof Error && current.cause instanceof Error) current = current.cause
-    return getErrorMessage(current, String(current))
-  }),
   mockOrchestrationErrorResponse: vi.fn((error: unknown): Response | null => {
     const locked = lockResponse(error)
     if (locked) return locked
@@ -136,6 +130,13 @@ export const tableRouteUtilsMockFns = {
   mockCapabilityGovernedUserId: vi.fn((principal: MockTableAccessPrincipal): string | null =>
     principal.kind === 'user' ? principal.userId : null
   ),
+  mockUserTableAccessPrincipal: vi.fn(
+    (_auth: unknown, userId: string): MockTableAccessPrincipal => ({
+      kind: 'user',
+      userId,
+      grants: true,
+    })
+  ),
   mockCheckAccess: vi.fn(),
   mockAccessError: vi.fn(
     (result: MockAccessDenial, _requestId?: string, _context?: string): Response => {
@@ -154,17 +155,17 @@ export const tableRouteUtilsMockFns = {
     }
   ),
   mockErrorResponse: vi.fn(errorResponse),
-  mockBadRequestResponse: vi.fn(
-    (message: string, details?: unknown): Response => errorResponse(message, 400, details)
+  mockBadRequestResponse: vi.fn((message: string, details?: unknown): Response =>
+    errorResponse(message, 400, details)
   ),
-  mockUnauthorizedResponse: vi.fn(
-    (message = 'Authentication required'): Response => errorResponse(message, 401)
+  mockUnauthorizedResponse: vi.fn((message = 'Authentication required'): Response =>
+    errorResponse(message, 401)
   ),
-  mockForbiddenResponse: vi.fn(
-    (message = 'Access denied'): Response => errorResponse(message, 403)
+  mockForbiddenResponse: vi.fn((message = 'Access denied'): Response =>
+    errorResponse(message, 403)
   ),
-  mockNotFoundResponse: vi.fn(
-    (message = 'Resource not found'): Response => errorResponse(message, 404)
+  mockNotFoundResponse: vi.fn((message = 'Resource not found'): Response =>
+    errorResponse(message, 404)
   ),
 }
 
@@ -181,12 +182,12 @@ export const tableRouteUtilsMock = {
   CSV_IMPORT_PROXY_BODY_CAP_BYTES: 10 * 1024 * 1024,
   tableLockErrorResponse: tableRouteUtilsMockFns.mockTableLockErrorResponse,
   tableFilterError: tableRouteUtilsMockFns.mockTableFilterError,
-  rootErrorMessage: tableRouteUtilsMockFns.mockRootErrorMessage,
   orchestrationErrorResponse: tableRouteUtilsMockFns.mockOrchestrationErrorResponse,
   orchestrationOutcomeErrorResponse: tableRouteUtilsMockFns.mockOrchestrationOutcomeErrorResponse,
   csvProxyBodyCapResponse: tableRouteUtilsMockFns.mockCsvProxyBodyCapResponse,
   multipartErrorResponse: tableRouteUtilsMockFns.mockMultipartErrorResponse,
   capabilityGovernedUserId: tableRouteUtilsMockFns.mockCapabilityGovernedUserId,
+  userTableAccessPrincipal: tableRouteUtilsMockFns.mockUserTableAccessPrincipal,
   checkAccess: tableRouteUtilsMockFns.mockCheckAccess,
   accessError: tableRouteUtilsMockFns.mockAccessError,
   errorResponse: tableRouteUtilsMockFns.mockErrorResponse,

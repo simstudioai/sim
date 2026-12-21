@@ -29,7 +29,7 @@ import { GET } from '@/app/api/providers/litellm/models/route'
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 const { mockResolveEffectiveWorkspacePermission } = workspaceAuthzMockFns
 const { mockValidateUrlWithDNS, mockCreatePinnedFetchWithDispatcher } = inputValidationMockFns
 
@@ -52,7 +52,6 @@ describe('GET /api/providers/litellm/models', () => {
     mockFetch.mockReset()
     mockPinnedFetch.mockReset()
     setEnv({ LITELLM_BASE_URL: undefined, LITELLM_API_KEY: undefined })
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     mockGetBYOKKey.mockReset()
     mockGetBYOKKey.mockResolvedValue({

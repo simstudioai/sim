@@ -6,6 +6,7 @@ import { EmbeddingsIcon } from '@/components/icons'
  * catalog data may cross this boundary.
  */
 import {
+  DEFAULT_BEDROCK_EMBEDDING_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   EMBEDDING_CATALOG_PROVIDERS,
   EMBEDDING_MODELS,
@@ -16,11 +17,12 @@ import {
   normalizeOpenRouterEmbeddingModelId,
 } from '@/lib/embeddings/openrouter-models'
 import type { EmbeddingTaskType } from '@/lib/embeddings/types'
-import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
+import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 
 export const EMBEDDING_BLOCK_PROVIDERS = [
   ...EMBEDDING_CATALOG_PROVIDERS,
+  'bedrock',
   'openrouter',
   'ollama',
 ] as const
@@ -34,6 +36,7 @@ const TOOL_ID_BY_PROVIDER: Record<EmbeddingBlockProvider, string> = {
   cohere: 'embeddings_cohere',
   mistral: 'embeddings_mistral',
   ollama: 'embeddings_ollama',
+  bedrock: 'embeddings_bedrock',
 }
 
 const PROVIDER_LABELS: Record<EmbeddingBlockProvider, string> = {
@@ -43,10 +46,22 @@ const PROVIDER_LABELS: Record<EmbeddingBlockProvider, string> = {
   cohere: 'Cohere',
   mistral: 'Mistral',
   ollama: 'Ollama',
+  bedrock: 'AWS Bedrock',
 }
 
 /** Providers whose models are the deployment's to install, not Sim's to catalogue. */
 const KEYLESS_PROVIDERS = ['ollama'] as const satisfies readonly EmbeddingBlockProvider[]
+
+/**
+ * Explicit `undefined`s, not omissions: the executor merges a provider's params
+ * over the saved inputs, so AWS keys saved while Bedrock was selected would
+ * otherwise ride along into another provider's request.
+ */
+const CLEARED_BEDROCK_PARAMS = {
+  bedrockAccessKeyId: undefined,
+  bedrockSecretKey: undefined,
+  bedrockRegion: undefined,
+} as const
 
 const TASK_TYPE_LABELS: Record<EmbeddingTaskType, string> = {
   document: 'Document',
@@ -74,6 +89,16 @@ const MODEL_SUB_BLOCKS: SubBlockConfig[] = EMBEDDING_CATALOG_PROVIDERS.map((prov
     condition: { field: 'provider', value: provider },
     dependsOn: ['provider'],
   }
+})
+
+MODEL_SUB_BLOCKS.push({
+  id: 'model',
+  title: 'Model',
+  type: 'dropdown',
+  options: getModelsForProvider('bedrock').map((id) => ({ label: EMBEDDING_MODELS[id].label, id })),
+  value: () => DEFAULT_BEDROCK_EMBEDDING_MODEL,
+  condition: { field: 'provider', value: 'bedrock' },
+  dependsOn: ['provider'],
 })
 
 MODEL_SUB_BLOCKS.push({
@@ -164,8 +189,8 @@ export const EmbeddingsBlock: BlockConfig = {
   description: 'Generate embeddings',
   authMode: AuthMode.ApiKey,
   longDescription:
-    'Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, and Mistral embedding models, plus embedding models on a self-hosted Ollama.',
-  category: 'tools',
+    'Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.',
+  category: 'blocks',
   integrationType: IntegrationType.AI,
   docsLink: 'https://docs.sim.ai/integrations/embeddings',
   bgColor: '#7B4DFF',
@@ -215,7 +240,11 @@ export const EmbeddingsBlock: BlockConfig = {
       placeholder: 'Enter your provider API key',
       password: true,
       required: true,
-      condition: { field: 'provider', value: [...KEYLESS_PROVIDERS, 'openrouter'], not: true },
+      condition: {
+        field: 'provider',
+        value: [...KEYLESS_PROVIDERS, 'bedrock', 'openrouter'],
+        not: true,
+      },
       connectionDroppable: false,
       hideWhenHosted: true,
     },
@@ -229,6 +258,41 @@ export const EmbeddingsBlock: BlockConfig = {
       condition: { field: 'provider', value: 'openrouter' },
       connectionDroppable: false,
     },
+    /**
+     * The same ids the agent block's Bedrock fields use. Hidden while empty when
+     * the deployment lends its own AWS credentials (an IAM role in GovCloud, for
+     * one), and then the call needs no keys; keys a block holds still sign.
+     */
+    {
+      id: 'bedrockAccessKeyId',
+      title: 'AWS Access Key ID',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Access Key ID',
+      connectionDroppable: false,
+      required: true,
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
+      condition: { field: 'provider', value: 'bedrock' },
+    },
+    {
+      id: 'bedrockSecretKey',
+      title: 'AWS Secret Access Key',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Secret Access Key',
+      connectionDroppable: false,
+      required: true,
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
+      condition: { field: 'provider', value: 'bedrock' },
+    },
+    {
+      id: 'bedrockRegion',
+      title: 'AWS Region',
+      type: 'short-input',
+      placeholder: 'Defaults to the deployment Region',
+      connectionDroppable: false,
+      condition: { field: 'provider', value: 'bedrock' },
+    },
   ],
   tools: {
     access: [
@@ -238,6 +302,7 @@ export const EmbeddingsBlock: BlockConfig = {
       'embeddings_cohere',
       'embeddings_mistral',
       'embeddings_ollama',
+      'embeddings_bedrock',
     ],
     config: {
       /**
@@ -293,6 +358,38 @@ export const EmbeddingsBlock: BlockConfig = {
             openRouterApiKey: undefined,
             taskType: undefined,
             dimensions: undefined,
+            ...CLEARED_BEDROCK_PARAMS,
+          }
+        }
+
+        /**
+         * Bedrock signs with AWS credentials, so the other providers' keys are
+         * cleared and the AWS fields forwarded. Titan has no task conditioning.
+         */
+        if (provider === 'bedrock') {
+          const savedModel = params.model as string | undefined
+          const model =
+            savedModel && EMBEDDING_MODELS[savedModel]?.provider === 'bedrock'
+              ? savedModel
+              : DEFAULT_BEDROCK_EMBEDDING_MODEL
+          const requested =
+            params.dimensions !== undefined && params.dimensions !== ''
+              ? Number(params.dimensions)
+              : undefined
+          return {
+            input: params.input,
+            model,
+            apiKey: undefined,
+            openRouterApiKey: undefined,
+            taskType: undefined,
+            dimensions:
+              requested !== undefined &&
+              EMBEDDING_MODELS[model]?.supportedDimensions?.includes(requested)
+                ? requested
+                : undefined,
+            bedrockAccessKeyId: params.bedrockAccessKeyId,
+            bedrockSecretKey: params.bedrockSecretKey,
+            bedrockRegion: params.bedrockRegion,
           }
         }
 
@@ -316,6 +413,7 @@ export const EmbeddingsBlock: BlockConfig = {
             model,
             taskType: undefined,
             dimensions: undefined,
+            ...CLEARED_BEDROCK_PARAMS,
           }
         }
 
@@ -351,6 +449,7 @@ export const EmbeddingsBlock: BlockConfig = {
           model,
           taskType,
           dimensions,
+          ...CLEARED_BEDROCK_PARAMS,
         }
       },
     },
@@ -366,6 +465,9 @@ export const EmbeddingsBlock: BlockConfig = {
       type: 'string',
       description: 'OpenRouter API key',
     },
+    bedrockAccessKeyId: { type: 'string', description: 'AWS access key ID for Bedrock' },
+    bedrockSecretKey: { type: 'string', description: 'AWS secret access key for Bedrock' },
+    bedrockRegion: { type: 'string', description: 'AWS Region for Bedrock' },
   },
   outputs: {
     embeddings: { type: 'json', description: 'Generated embeddings' },
@@ -377,100 +479,3 @@ export const EmbeddingsBlock: BlockConfig = {
 }
 
 export { TOOL_ID_BY_PROVIDER }
-
-export const EmbeddingsBlockMeta = {
-  tags: ['llm', 'vector-search'],
-  url: 'https://docs.sim.ai/integrations/embeddings',
-  templates: [
-    {
-      icon: EmbeddingsIcon,
-      title: 'Document embedding pipeline',
-      prompt:
-        'Build a workflow that watches a files folder, chunks each new document, generates embeddings, and upserts vectors into Pinecone with rich metadata for retrieval.',
-      modules: ['files', 'knowledge-base', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['automation', 'sync'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Knowledge base re-embedder',
-      prompt:
-        'Create a scheduled workflow that finds documents whose embeddings are stale, regenerates them, and re-upserts the vectors into Pinecone so retrieval stays current.',
-      modules: ['scheduled', 'knowledge-base', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['automation', 'sync', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Semantic duplicate detector',
-      prompt:
-        'Build a workflow that reads new rows from a table, generates an embedding for each, compares them against existing rows by cosine similarity, and flags near-duplicates in an evaluation table.',
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['engineering', 'analysis', 'vector-search'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Product catalog semantic search',
-      prompt:
-        'Create a workflow that embeds each product description from a table, upserts the vectors into Pinecone, and lets an incoming query return the closest matching products by similarity.',
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'marketing',
-      tags: ['marketing', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Semantic ticket deduplication',
-      prompt:
-        'Build a workflow that embeds each new support ticket, searches a Pinecone index of past tickets for near-duplicates, and links the new ticket to the matching thread instead of opening a fresh one.',
-      modules: ['agent', 'workflows'],
-      category: 'support',
-      tags: ['support', 'automation', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'FAQ semantic router',
-      prompt:
-        'Create a workflow that embeds an incoming question, compares it against embedded FAQ entries to find the closest match, and returns the canned answer when similarity is high or escalates to an agent when it is not.',
-      modules: ['agent', 'workflows'],
-      category: 'support',
-      tags: ['support', 'automation', 'vector-search'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Embedding-based content clustering',
-      prompt:
-        'Build a scheduled workflow that pulls recent feedback from a table, generates embeddings for each entry, clusters them by semantic similarity, and writes the themed groups with representative quotes back to a summary table.',
-      modules: ['scheduled', 'tables', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['analysis', 'automation', 'vector-search'],
-    },
-  ],
-  skills: [
-    {
-      name: 'embed-text',
-      description:
-        'Generate an embedding vector for a piece of text to use in semantic search or similarity.',
-      content:
-        '# Embed Text\n\nConvert text into an embedding vector.\n\n## Steps\n1. Take the input text. If it is long, ensure it fits the model context; otherwise chunk it first.\n2. Choose a provider and model — text-embedding-3-small for cost-efficient general use, gemini-embedding-001 for the highest retrieval quality, embed-v4.0 for multilingual work, or codestral-embed for code. Keep the model consistent with any existing vectors it will be compared against.\n3. Set the task type to Query or Document when the model supports it, so the vector is conditioned for how it will be used.\n4. Generate the embedding.\n\n## Output\nReturn the embedding vector, the provider and model used, the dimensionality, and token usage. Vectors are only comparable when they come from the same model at the same dimensionality.',
-    },
-    {
-      name: 'embed-documents-for-retrieval',
-      description:
-        'Chunk and embed a set of documents so they can be upserted into a vector store for retrieval.',
-      content:
-        '# Embed Documents for Retrieval\n\nPrepare documents for semantic retrieval by chunking and embedding them.\n\n## Steps\n1. Split each document into reasonably sized chunks with light overlap so context is preserved.\n2. Embed each chunk with a single consistent model, using the Document task type where the model supports it.\n3. Pair each vector with its source metadata (document ID, chunk index, title) ready for upsert into the vector store.\n\n## Output\nReturn the embeddings with their associated metadata, the model used, and the dimensionality. Report how many chunks were produced and flag any chunk that failed to embed.',
-    },
-    {
-      name: 'find-semantic-duplicates',
-      description:
-        'Embed items and compare vectors by cosine similarity to flag near-duplicate content.',
-      content:
-        '# Find Semantic Duplicates\n\nDetect items that mean the same thing even when worded differently.\n\n## Steps\n1. Embed each candidate item with the same model and dimensionality used for the existing set.\n2. Compare each new vector against existing vectors using cosine similarity.\n3. Flag pairs above a similarity threshold (e.g. 0.9) as likely duplicates; treat lower scores as distinct.\n\n## Output\nReturn the flagged duplicate pairs with their similarity scores, sorted highest first, so they can be merged or deduplicated.',
-    },
-  ],
-} as const satisfies BlockMeta

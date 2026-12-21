@@ -2,6 +2,13 @@ import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { z } from 'zod'
 import { ORGANIZATION_SETTINGS_ITEMS } from '@/components/settings/navigation'
 import {
+  listOrganizationByokKeys,
+  readInheritedByokStatus,
+} from '@/lib/api-key/application/organization-byok-keys'
+import { listPersonalApiKeys } from '@/lib/api-key/application/personal-api-keys'
+import { listWorkspaceApiKeys } from '@/lib/api-key/application/workspace-api-keys'
+import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-keys'
+import {
   type MothershipSettingsInput,
   mothershipSettingsInputSchema,
 } from '@/lib/api/contracts/mothership-settings'
@@ -10,22 +17,10 @@ import {
   updateOrganizationSessionPolicyBodySchema,
 } from '@/lib/api/contracts/organization'
 import { updateUserProfileBodySchema } from '@/lib/api/contracts/user'
-import {
-  listOrganizationByokKeys,
-  readInheritedByokStatus,
-} from '@/lib/api-key/application/organization-byok-keys'
-import { listPersonalApiKeys } from '@/lib/api-key/application/personal-api-keys'
-import { listWorkspaceApiKeys } from '@/lib/api-key/application/workspace-api-keys'
-import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-keys'
 import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
-import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getOrganizationAccountsSettings } from '@/lib/credential-groups/application/organization-accounts'
-import { projectDataDrainForTool } from '@/lib/data-drains/application/tool-projection'
-import { listDataDrains } from '@/lib/data-drains/application/use-cases'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
-import { listSlackSearchInstallations } from '@/lib/knowledge/application/slack-search/installations'
-import { projectSlackSearchSettingsForTool } from '@/lib/knowledge/application/slack-search/settings-projection'
 import {
   resolveSettingsContext,
   type SettingsContext,
@@ -79,6 +74,11 @@ import {
   updateWorkspaceIdentity,
   workspaceIdentityPatchSchema,
 } from '@/lib/workspaces/application/update-workspace'
+import { listDataDrains } from '@/ee/data-drains/application/drains'
+import { projectDataDrainForTool } from '@/ee/data-drains/application/tool-projection'
+import { getOrganizationUsageSummary } from '@/ee/organization-usage/application/get-organization-usage-summary'
+import { listSlackSearchInstallations } from '@/ee/slack-search/application/installations'
+import { projectSlackSearchSettingsForTool } from '@/ee/slack-search/application/settings-projection'
 
 interface SettingAdapter {
   get(context: SettingsContext): Promise<unknown>
@@ -92,6 +92,11 @@ function organizationInput(context: SettingsContext) {
   if (!context.organizationId) throw new OrchestrationError('not_found', 'Organization not found')
   return { organizationId: context.organizationId }
 }
+
+/** Shortening how long meetings are kept deletes them for good, so only the settings page does it. */
+const dataRetentionPatchSchema = updateOrganizationDataRetentionBodySchema
+  .omit({ meetingTranscriptRetentionHours: true, deletedMeetingRetentionHours: true })
+  .strict()
 
 /** Closed adapters call the same application operations as Settings; no route proxy or metadata patch. */
 const adapters: Record<string, SettingAdapter> = {
@@ -277,7 +282,7 @@ const adapters: Record<string, SettingAdapter> = {
       ).data,
   },
   'organization/data-retention': {
-    schema: updateOrganizationDataRetentionBodySchema.strict(),
+    schema: dataRetentionPatchSchema,
     get: (context) =>
       getOrganizationDataRetention.execute({
         principal: context.principal,
@@ -289,7 +294,7 @@ const adapters: Record<string, SettingAdapter> = {
           principal: context.principal,
           input: {
             ...organizationInput(context),
-            settings: updateOrganizationDataRetentionBodySchema.strict().parse(changes),
+            settings: dataRetentionPatchSchema.parse(changes),
           },
         })
       ).data,

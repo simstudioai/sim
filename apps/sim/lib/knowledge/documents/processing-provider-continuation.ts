@@ -1,8 +1,8 @@
 import { backoffWithJitter } from '@sim/utils/retry'
 import type { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
 import {
-  type DocumentProcessingContinuation,
   dispatchDocumentProcessingContinuation,
+  type DocumentProcessingContinuation,
 } from '@/lib/knowledge/documents/processing-continuation-dispatch'
 import {
   createDocumentProcessingContinuationToken,

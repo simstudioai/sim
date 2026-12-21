@@ -24,10 +24,10 @@ import {
   CLIENT_CREDENTIALS_AUTH_METHOD,
   getTokenServiceAccountErrorMessage,
   isTokenServiceAccountFieldRequired,
+  tokenFieldBelongsToAuthMethod,
   type TokenServiceAccountAuthMethod,
   type TokenServiceAccountDescriptor,
   type TokenServiceAccountField,
-  tokenFieldBelongsToAuthMethod,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import { ClientCredentialsFields } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/client-credentials-fields'
 import { withBrandIcon } from '@/blocks/brand-icon'
@@ -266,7 +266,9 @@ function TokenServiceAccountModalForm({
         getTokenServiceAccountErrorMessage(
           descriptor,
           code,
-          onSubmitCredentials ? getErrorMessage(err, 'Could not save this connection.') : undefined,
+          onSubmitCredentials
+            ? getErrorMessage(err, 'Failed to save connection. Try again.')
+            : undefined,
           authMethod ?? undefined
         )
       )

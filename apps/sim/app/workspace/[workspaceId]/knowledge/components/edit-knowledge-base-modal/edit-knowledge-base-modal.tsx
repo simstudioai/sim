@@ -111,8 +111,8 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
   const isDirty = name !== initialName || description !== initialDescription
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Edit Knowledge Base'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Edit Knowledge Base</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Edit knowledge base'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Edit knowledge base</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='input'
@@ -134,27 +134,27 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
           error={descriptionError ?? undefined}
         />
         {chunkingConfig && (
-          <ChipModalField type='custom' title='Chunking Configuration'>
+          <ChipModalField type='custom' title='Chunking'>
             <div className='grid grid-cols-3 gap-2'>
               <div className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                <p className='text-[var(--text-tertiary)] text-xs leading-tight'>Max Size</p>
-                <p className='text-[var(--text-primary)] text-sm'>
+                <p className='text-xs leading-tight text-[var(--text-tertiary)]'>Max size</p>
+                <p className='text-sm text-[var(--text-primary)]'>
                   {chunkingConfig.maxSize.toLocaleString()}
-                  <span className='ml-0.5 text-[var(--text-tertiary)] text-xs'>tokens</span>
+                  <span className='ml-0.5 text-xs text-[var(--text-tertiary)]'>tokens</span>
                 </p>
               </div>
               <div className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                <p className='text-[var(--text-tertiary)] text-xs leading-tight'>Min Size</p>
-                <p className='text-[var(--text-primary)] text-sm'>
+                <p className='text-xs leading-tight text-[var(--text-tertiary)]'>Min size</p>
+                <p className='text-sm text-[var(--text-primary)]'>
                   {chunkingConfig.minSize.toLocaleString()}
-                  <span className='ml-0.5 text-[var(--text-tertiary)] text-xs'>chars</span>
+                  <span className='ml-0.5 text-xs text-[var(--text-tertiary)]'>chars</span>
                 </p>
               </div>
               <div className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                <p className='text-[var(--text-tertiary)] text-xs leading-tight'>Overlap</p>
-                <p className='text-[var(--text-primary)] text-sm'>
+                <p className='text-xs leading-tight text-[var(--text-tertiary)]'>Overlap</p>
+                <p className='text-sm text-[var(--text-primary)]'>
                   {chunkingConfig.overlap.toLocaleString()}
-                  <span className='ml-0.5 text-[var(--text-tertiary)] text-xs'>tokens</span>
+                  <span className='ml-0.5 text-xs text-[var(--text-tertiary)]'>tokens</span>
                 </p>
               </div>
             </div>

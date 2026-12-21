@@ -23,10 +23,10 @@ import {
 } from '@sim/terminal-protocol'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import {
-  Terminal as HeadlessTerminal,
   type IBuffer,
   type IBufferCell,
   type IBufferLine,
+  Terminal as HeadlessTerminal,
 } from '@xterm/headless'
 import { readProcessCwd } from '@/main/terminal/process-cwd'
 import { spawnTerminalPty, type TerminalPty } from '@/main/terminal/pty'
@@ -197,6 +197,12 @@ export function stripAnsi(value: string): string {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 }
 
+/** Whether `output` has drawn any text. An escape sequence still arriving at its end is not text. */
+function hasDrawnText(output: string): boolean {
+  const complete = output.replace(/\u001b(?:\[[0-9;?]*[ -/]*|\][^\u0007\u001b]*\u001b?)?$/, '')
+  return stripAnsi(complete).trim().length > 0
+}
+
 /**
  * Keeps the head and tail of oversized output. A long build log's useful parts
  * are the start and the failure at the end; the middle is filler.
@@ -276,9 +282,16 @@ interface PendingCommand {
 
 /** How long a new shell gets to reach its first prompt. */
 export interface ShellStartupBounds {
-  /** From spawn, to begin the startup files we generated; a shell that has not by then never will. */
+  /**
+   * From the first text on its screen, to begin the startup files we generated: they announce
+   * themselves before anything else, so a shell that shows a prompt without them never ran them. A
+   * blank screen says nothing, since a cold Windows machine can take over 10 s to launch a shell.
+   */
   unstartedMs: number
-  /** From the moment they began, for those startup files to reach a prompt. */
+  /**
+   * From the moment they began, for those startup files to reach a prompt; and from spawn, for a
+   * shell to show anything at all.
+   */
   startingMs: number
 }
 
@@ -366,6 +379,8 @@ export class TerminalSession {
   private shellIntegration = false
   /** When the shell began the startup files we generated, or null while it has not. */
   private startupBegunAt: number | null = null
+  /** When text first showed on the screen; the escape codes ConPTY sends by itself are not text. */
+  private firstTextAt: number | null = null
   /** When the shell was spawned, in epoch milliseconds; nothing typed into it starts before. */
   readonly spawnedAt = Date.now()
   private altScreen = false
@@ -591,10 +606,10 @@ export class TerminalSession {
 
   /**
    * Resolves once the shell reaches its first prompt with integration live, or once it is clear
-   * it will not: it never began our startup files within `bounds.unstartedMs` of spawning, it is
-   * still running them `bounds.startingMs` after they began, it exited, or `signal` stopped the
-   * wait. A shell's startup files take a while, and longer on a busy machine, so a command issued
-   * soon after spawn would otherwise be refused when the shell is merely early.
+   * it will not: it never began our startup files within `bounds`, it is still running them
+   * `bounds.startingMs` after they began, it exited, or `signal` stopped the wait. A shell's
+   * startup files take a while, and longer on a busy machine, so a command issued soon after spawn
+   * would otherwise be refused when the shell is merely early.
    */
   waitForShellIntegration(
     bounds: ShellStartupBounds,
@@ -609,7 +624,7 @@ export class TerminalSession {
         if (readiness === null) {
           const deadline =
             this.startupBegunAt === null
-              ? this.spawnedAt + bounds.unstartedMs
+              ? this.unstartedDeadline(bounds)
               : this.startupBegunAt + bounds.startingMs
           timer = setTimeout(check, Math.max(0, deadline - Date.now()))
           return
@@ -630,11 +645,17 @@ export class TerminalSession {
     if (this.disposed) return 'exited'
     const now = Date.now()
     if (this.startupBegunAt === null) {
-      return !this.instrumented || now - this.spawnedAt >= bounds.unstartedMs
-        ? 'not-instrumented'
-        : null
+      return !this.instrumented || now >= this.unstartedDeadline(bounds) ? 'not-instrumented' : null
     }
     return now - this.startupBegunAt >= bounds.startingMs ? 'starting' : null
+  }
+
+  /** When a shell that has not begun our startup files is taken never to. */
+  private unstartedDeadline(bounds: ShellStartupBounds): number {
+    const blankUntil = this.spawnedAt + bounds.startingMs
+    return this.firstTextAt === null
+      ? blankUntil
+      : Math.min(this.firstTextAt + bounds.unstartedMs, blankUntil)
   }
 
   /**
@@ -942,6 +963,12 @@ export class TerminalSession {
       this.applyMarker(marker)
     })
     enteredFullScreen = this.applyText(text.slice(from)) || enteredFullScreen
+    // Judged on all output so far, since a read can end inside an escape sequence.
+    if (this.firstTextAt === null && hasDrawnText(this.scrollback)) {
+      this.firstTextAt = Date.now()
+      this.notifyReadinessWaiters()
+    }
+
     // Judged once the whole read is applied: a program that opened and closed the alternate
     // screen and finished within it already has its result, and one that left it is not holding it.
     if (enteredFullScreen && this.pendingCommand?.capturing && this.altScreen) {

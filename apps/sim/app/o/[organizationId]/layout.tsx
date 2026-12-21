@@ -5,19 +5,18 @@ import { redirect } from 'next/navigation'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
 import { getSession } from '@/lib/auth'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
-import { canUseBenchmarks } from '@/lib/benchmarks/config'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
-import { isMothershipModelSelectorEnabled } from '@/lib/mothership/feature-flags'
-import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
+import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { canBrowsePeople } from '@/lib/people/feature-flag'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'
-import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
+import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { OrganizationAccessDenied } from '@/app/o/[organizationId]/components/organization-access-denied'
 import { OrganizationSidebar } from '@/app/o/[organizationId]/components/organization-sidebar'
 import { SimLinkOrganizationProvider } from '@/app/o/[organizationId]/links/sim-link-organization-provider'
@@ -36,9 +35,9 @@ const logger = createLogger('OrganizationLayout')
 
 /**
  * The organization surface: the viewer's own view of one organization, outside
- * any workspace. Requires membership and an available organization chat surface.
- * Non-members get an explicit denial; members outside the rollout retain
- * workspace settings, including when following a saved organization link.
+ * any workspace. Requires membership; non-members get an explicit denial. Each
+ * feature (Home, Search, Meetings, People, Links) appears only where it is on, so
+ * an organization with none of them is its workspaces and settings.
  */
 export default async function OrganizationLayout({
   children,
@@ -66,21 +65,11 @@ export default async function OrganizationLayout({
   if (!context) {
     return <OrganizationAccessDenied />
   }
-  const peopleEnabledLookup = canBrowsePeople(organizationId, context.viewer.role)
-  const simLinksEnabledLookup = isSimLinksEnabled(organizationId)
-  if (
-    !context.mothershipAvailable &&
-    !context.searchAccess.memberScoped &&
-    !(await peopleEnabledLookup) &&
-    !(await simLinksEnabledLookup)
-  )
-    redirect(WORKSPACE_SETTINGS_PATH)
-
   const [
     ,
     modelSelectorEnabled,
     dashboardsEnabled,
-    benchmarkEnabled,
+    planEnabled,
     workflowTestsEnabled,
     changelogEnabled,
     projectsEnabled,
@@ -96,15 +85,15 @@ export default async function OrganizationLayout({
     ),
     isMothershipModelSelectorEnabled(),
     isDashboardsEnabled(organizationId),
-    canUseBenchmarks(session.user.id).catch(() => {
-      logger.warn('Could not resolve benchmark navigation access')
+    isPlanModeEnabled(session.user.id).catch(() => {
+      logger.warn('Could not resolve Plan mode access')
       return false
     }),
     isWorkflowTestsEnabled(organizationId),
     isChangelogEnabled(organizationId),
     isProjectsEnabled(),
-    simLinksEnabledLookup,
-    peopleEnabledLookup,
+    isSimLinksEnabled(organizationId),
+    canBrowsePeople(organizationId, session.user.id, context.viewer.role),
     resolveSimLinkOrganization({
       kind: 'session',
       userId: session.user.id,
@@ -121,8 +110,8 @@ export default async function OrganizationLayout({
           'workflow-tests': workflowTestsEnabled,
           changelog: changelogEnabled,
           'mothership-model-selector': modelSelectorEnabled,
-          'mothership-plan-mode': benchmarkEnabled,
-          'mothership-memory-spaces': benchmarkEnabled,
+          'mothership-plan-mode': planEnabled,
+          'mothership-memory-spaces': planEnabled,
           projects: projectsEnabled,
         }}
       >
@@ -136,9 +125,9 @@ export default async function OrganizationLayout({
                   <WorkspaceChrome
                     sidebar={
                       <OrganizationSidebar
-                        benchmarkEnabled={benchmarkEnabled}
                         simLinksEnabled={simLinksEnabled}
                         peopleEnabled={peopleEnabled}
+                        meetingsEnabled={context.meetingsAvailable}
                       />
                     }
                     initialSidebarCollapsed={initialSidebarCollapsed}

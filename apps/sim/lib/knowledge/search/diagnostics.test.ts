@@ -1,17 +1,25 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { Server } from '@modelcontextprotocol/sdk/server/index.js'
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { createDeferred } from '@sim/testing/helpers'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
+import { ResponseAborted } from 'next/dist/server/web/spec-extension/adapters/next-request'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   describeSearchRequest,
   documentKindLabel,
   measureSearchStage,
   recordSearchProviderResult,
   withSearchDiagnostics,
+  withSearchDiagnosticScope,
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 
@@ -198,6 +206,7 @@ describe('search pipeline diagnostics', () => {
     })
     expect(shape).toEqual({
       queryTermCount: 3,
+      nativeQueryTermCount: 2,
       sortBy: 'newest',
       dateWindowDays: 14.5,
       nativeQueries: [
@@ -225,6 +234,29 @@ describe('search pipeline diagnostics', () => {
       ],
     })
     expect(JSON.stringify(shape)).not.toContain('private')
+  })
+
+  it('counts the words of native queries sent without a plain query', () => {
+    expect(
+      describeSearchRequest({
+        query: '',
+        nativeQueries: [
+          { provider: 'gitlab', query: 'retry backoff jitter' },
+          { provider: 'slack', query: 'incident' },
+        ],
+      })
+    ).toMatchObject({ queryTermCount: 0, nativeQueryTermCount: 4 })
+  })
+
+  it('stamps the IDs of the run a search serves on its summary', async () => {
+    const run = { organizationId: 'org', workspaceId: 'ws', workflowId: 'wf', executionId: 'ex' }
+    await withSearchDiagnosticScope(run, () =>
+      withSearchDiagnostics({ surface: 'workflow' }, async () => {})
+    )
+    expect(logs.info).toHaveBeenLastCalledWith(
+      'Knowledge search completed',
+      expect.objectContaining({ ...run, surface: 'workflow', outcome: 'success' })
+    )
   })
 
   it('keeps a document kind only when it is a bounded token', () => {
@@ -262,5 +294,64 @@ describe('search pipeline diagnostics', () => {
     ])
     const logged = JSON.stringify(logs.info.mock.calls)
     for (const error of failures) expect(logged).not.toContain(error.message)
+  })
+
+  it('tells a caller disconnect, a cancellation, a timeout, and an egress refusal apart', async () => {
+    /** A real MCP request to a server that never answers, ended by `end`. */
+    const mcpFailure = async (end: { reason?: unknown; timeout?: number }) => {
+      const server = new Server({ name: 'stalled', version: '1' }, { capabilities: { tools: {} } })
+      server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }))
+      server.setRequestHandler(CallToolRequestSchema, () => new Promise<never>(() => {}))
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+      await server.connect(serverSide)
+      const client = new Client({ name: 'search', version: '1' })
+      await client.connect(clientSide)
+      const controller = new AbortController()
+      const call = client
+        .callTool({ name: 'search', arguments: {} }, undefined, {
+          signal: controller.signal,
+          ...(end.timeout ? { timeout: end.timeout } : {}),
+        })
+        .then(
+          () => undefined,
+          (error: unknown) => error
+        )
+      if (!end.timeout) controller.abort(end.reason)
+      const error = await call
+      await client.close()
+      await server.close()
+      return error
+    }
+    const failures = [
+      new ResponseAborted(),
+      await mcpFailure({ reason: new ResponseAborted() }),
+      await mcpFailure({ reason: new DOMException('private', 'AbortError') }),
+      await mcpFailure({ reason: new DOMException('private', 'TimeoutError') }),
+      await mcpFailure({ timeout: 1 }),
+      new OutboundRoutingError('GATEWAY_UNAVAILABLE'),
+      new TypeError('fetch failed', { cause: new OutboundRoutingError('ROUTE_BLOCKED') }),
+      new NativeSearchError('rate_limited', 'private', 30, 429, 'provider_rate_limited'),
+    ]
+    for (const error of failures)
+      await expect(
+        withSearchDiagnostics({ operation: 'search_workspace' }, async () => {
+          throw error
+        })
+      ).rejects.toBe(error)
+    const summaries = logs.info.mock.calls
+      .filter(([message]) => message === 'Knowledge search completed')
+      .slice(-failures.length)
+      .map(([, fields]) => fields?.failure)
+    expect(summaries).toEqual([
+      { reason: 'cancelled' },
+      { reason: 'cancelled', code: -32001 },
+      { reason: 'aborted', code: -32001 },
+      { reason: 'timeout', code: -32001 },
+      { reason: 'timeout', code: -32001 },
+      { reason: 'outbound_routing', code: 'GATEWAY_UNAVAILABLE' },
+      { reason: 'outbound_routing', causeCode: 'ROUTE_BLOCKED' },
+      { reason: 'provider_rate_limited', httpStatus: 429, retryAfterSeconds: 30 },
+    ])
+    expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private')
   })
 })

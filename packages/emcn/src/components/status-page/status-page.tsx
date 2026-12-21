@@ -24,11 +24,11 @@ export function StatusPageContent({
     <div className='flex w-full max-w-[410px] flex-col items-center gap-3 text-center'>
       <h1
         id={titleId}
-        className='text-balance text-[40px] text-[var(--text-primary)] leading-[110%] tracking-[-0.02em]'
+        className='text-[40px] leading-[110%] tracking-[-0.02em] text-balance text-[var(--text-primary)]'
       >
         {title}
       </h1>
-      <p className='text-[var(--text-body)] text-lg'>{description}</p>
+      <p className='text-lg text-[var(--text-body)]'>{description}</p>
       <div className='mt-3 flex w-full flex-wrap items-center justify-center gap-2'>{children}</div>
       {detail}
     </div>

@@ -58,6 +58,7 @@ export const executeS3Tool: InternalToolOperationHandler = async (request) => {
     requestId,
     signal,
     userId: context.userId,
+    workspaceId: context.workspaceId,
   }
   switch (toolId) {
     case 's3_copy_object':

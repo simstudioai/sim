@@ -9,7 +9,6 @@ import {
   member,
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -27,11 +26,14 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/credentials/[credentialId]/members/route'
 import '@/app/api/v2/credentials/[credentialId]/members/[userId]/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
 const workspaceId = generateId()
 const otherWorkspaceId = generateId()
+const restrictedWorkspaceId = generateId()
+const workspaceIds = [workspaceId, otherWorkspaceId, restrictedWorkspaceId]
 const adminId = generateId()
 const teammateId = generateId()
 const writerId = generateId()
@@ -40,6 +42,7 @@ const coAdminId = generateId()
 const restrictedAdminId = generateId()
 const credentialId = generateId()
 const serviceAccountCredentialId = generateId()
+const restrictedCredentialId = generateId()
 const userIds = [adminId, teammateId, writerId, outsiderId, coAdminId, restrictedAdminId]
 
 function chat(userId: string, chatWorkspaceId = workspaceId, targetCredentialId = credentialId) {
@@ -47,6 +50,7 @@ function chat(userId: string, chatWorkspaceId = workspaceId, targetCredentialId 
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return (path: string, init?: { method: string; body?: unknown }) =>
     withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>
@@ -64,13 +68,13 @@ function chat(userId: string, chatWorkspaceId = workspaceId, targetCredentialId 
 
 const query = `?workspaceId=${workspaceId}`
 
-function activeGrantsFor(userId: string) {
+function activeGrantsFor(userId: string, grantCredentialId = credentialId) {
   return db
     .select({ role: credentialMember.role })
     .from(credentialMember)
     .where(
       and(
-        eq(credentialMember.credentialId, credentialId),
+        eq(credentialMember.credentialId, grantCredentialId),
         eq(credentialMember.userId, userId),
         eq(credentialMember.status, 'active')
       )
@@ -108,7 +112,7 @@ describe('chat-delegated credential sharing', () => {
     )
     await insertWorkspaceFixture(
       db,
-      [workspaceId, otherWorkspaceId].map((id) => ({
+      workspaceIds.map((id) => ({
         id,
         name: 'Credential sharing fixture',
         ownerId: adminId,
@@ -123,7 +127,8 @@ describe('chat-delegated credential sharing', () => {
           [adminId, workspaceId, 'admin'],
           [adminId, otherWorkspaceId, 'admin'],
           [coAdminId, workspaceId, 'admin'],
-          [restrictedAdminId, workspaceId, 'admin'],
+          [restrictedAdminId, restrictedWorkspaceId, 'admin'],
+          [teammateId, restrictedWorkspaceId, 'write'],
           [teammateId, workspaceId, 'write'],
           [writerId, workspaceId, 'write'],
           [outsiderId, otherWorkspaceId, 'write'],
@@ -163,6 +168,25 @@ describe('chat-delegated credential sharing', () => {
       displayName: 'Service account fixture',
       createdBy: adminId,
     })
+    const restrictedAccountId = generateId()
+    await db.insert(account).values({
+      id: restrictedAccountId,
+      userId: restrictedAdminId,
+      providerId: 'slack',
+      accountId: generateId(),
+      accessToken: 'fixture-access',
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.insert(credential).values({
+      id: restrictedCredentialId,
+      type: 'oauth',
+      workspaceId: restrictedWorkspaceId,
+      accountId: restrictedAccountId,
+      providerId: 'slack',
+      displayName: 'Restricted Slack fixture',
+      createdBy: restrictedAdminId,
+    })
     const groupId = generateId()
     await db.insert(permissionGroup).values({
       id: groupId,
@@ -174,20 +198,14 @@ describe('chat-delegated credential sharing', () => {
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),
       permissionGroupId: groupId,
-      workspaceId,
+      workspaceId: restrictedWorkspaceId,
       organizationId,
-    })
-    await db.insert(permissionGroupMember).values({
-      id: generateId(),
-      permissionGroupId: groupId,
-      organizationId,
-      userId: restrictedAdminId,
     })
   })
 
   afterAll(async () => {
     await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId))
-    await deleteWorkspaceFixture(db, inArray(workspace.id, [workspaceId, otherWorkspaceId]))
+    await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
     await db.delete(organization).where(eq(organization.id, organizationId))
     await db.delete(user).where(inArray(user.id, userIds))
   })
@@ -317,22 +335,23 @@ describe('chat-delegated credential sharing', () => {
     expect(await activeGrantsFor(coAdminId)).toEqual([{ role: 'admin' }])
   })
 
-  it('refuses an admin whose permission group withholds integration management', async () => {
-    const asRestricted = chat(restrictedAdminId)
+  it('refuses an admin where the permission group withholds integration management', async () => {
+    const asRestricted = chat(restrictedAdminId, restrictedWorkspaceId, restrictedCredentialId)
+    const restrictedQuery = `?workspaceId=${restrictedWorkspaceId}`
     const blocked = {
       error: { code: 'FORBIDDEN', details: { code: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' } },
     }
 
-    const listed = await asRestricted(query)
+    const listed = await asRestricted(restrictedQuery)
     expect(listed.status).toBe(403)
     expect(await listed.json()).toMatchObject(blocked)
 
-    const shared = await asRestricted(query, {
+    const shared = await asRestricted(restrictedQuery, {
       method: 'POST',
       body: { userId: teammateId, role: 'member' },
     })
     expect(shared.status).toBe(403)
     expect(await shared.json()).toMatchObject(blocked)
-    expect(await activeGrantsFor(teammateId)).toEqual([])
+    expect(await activeGrantsFor(teammateId, restrictedCredentialId)).toEqual([])
   })
 })

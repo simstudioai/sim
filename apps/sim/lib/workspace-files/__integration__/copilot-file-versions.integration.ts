@@ -8,7 +8,6 @@ import {
   auditLog,
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -60,6 +59,7 @@ import '@/app/api/v2/files/[fileId]/versions/[version]/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/content/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/revert/route'
 import '@/app/api/v2/files/[fileId]/versions/[version]/text/route'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 
 const ORIGIN = 'http://localhost:3000'
 const SECRET = 'SYNTHETIC_CHAT_VERSION_SECRET'
@@ -147,7 +147,12 @@ describe('chat-delegated file version history', () => {
     registry?: ResolvedSecretTraceRegistry,
     layers: { observer?: boolean; invocationScope?: boolean } = {}
   ): typeof fetch {
-    const invocation = { userId, workspaceId: fixture.workspaceId, chatId: generateId() }
+    const invocation = {
+      userId,
+      workspaceId: fixture.workspaceId,
+      chatId: generateId(),
+      secretAuthority: runSecretAuthority({ userId }),
+    }
     const transport =
       layers.observer === false
         ? createScopedCliTransport(ORIGIN, invocation)
@@ -357,7 +362,7 @@ describe('chat-delegated file version history', () => {
     expect((await versionRows(fixture.fileId)).map((row) => row.version)).toEqual([1, 2, 3])
   })
 
-  it('refuses a member whose permission group withholds the Files module', async () => {
+  it('refuses a member when the workspace permission group withholds the Files module', async () => {
     const fixture = await seedVersionedFile()
     const groupId = generateId()
     await db.insert(permissionGroup).values({
@@ -372,12 +377,6 @@ describe('chat-delegated file version history', () => {
       permissionGroupId: groupId,
       workspaceId: fixture.workspaceId,
       organizationId: fixture.organizationId,
-    })
-    await db.insert(permissionGroupMember).values({
-      id: generateId(),
-      permissionGroupId: groupId,
-      organizationId: fixture.organizationId,
-      userId: fixture.bobId,
     })
 
     const response = await chatTransport(
@@ -511,7 +510,12 @@ describe('chat-delegated file version history', () => {
     it('refuses a Chat download before streaming any bytes', async () => {
       const fixture = await seedVersionedFile()
       const principal = createCopilotChatPrincipal(
-        { userId: fixture.bobId, workspaceId: fixture.workspaceId, chatId: generateId() },
+        {
+          userIsActing: true,
+          userId: fixture.bobId,
+          workspaceId: fixture.workspaceId,
+          chatId: generateId(),
+        },
         WORKSPACE_FILES_DELEGATION_AUDIENCE
       )
 

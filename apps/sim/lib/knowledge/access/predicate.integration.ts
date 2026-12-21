@@ -18,9 +18,8 @@ const { drizzle } = await import('drizzle-orm/postgres-js')
 const schema = await import('@sim/db/schema')
 const { persistDocumentAcls } = await import('@/lib/knowledge/connectors/sync-persistence')
 const { leaseTransaction } = await import('@/lib/knowledge/connectors/sync-lock')
-const { mergeMirroredAcls, hideUnlistedDocuments } = await import(
-  '@/lib/knowledge/connectors/mirrored-acls'
-)
+const { mergeMirroredAcls, hideUnlistedDocuments } =
+  await import('@/lib/knowledge/connectors/mirrored-acls')
 const { PgDialect } = await import('drizzle-orm/pg-core')
 const { knowledgeAccessCondition } = await import('@/lib/knowledge/access/predicate')
 const { confluencePageAcl } = await import('@/lib/knowledge/access/confluence-permissions')
@@ -54,7 +53,8 @@ describe('knowledge ACLs in PostgreSQL', () => {
       ALTER TABLE knowledge_connector ADD COLUMN credential_id text,
         ADD COLUMN access_rewrite_pending boolean NOT NULL DEFAULT false,
         ADD COLUMN source_config json NOT NULL DEFAULT '{}',
-        ADD COLUMN credential_group_id text, ADD COLUMN credential_group_option_id text;
+        ADD COLUMN credential_group_id text, ADD COLUMN credential_group_option_id text,
+        ADD COLUMN restorable_until timestamp(3);
       ALTER TABLE credential ADD COLUMN revoked_at timestamp, ADD COLUMN credential_group_option_id text;
       ALTER TABLE credential_group ADD COLUMN options jsonb NOT NULL DEFAULT '[]';
       ALTER TABLE credential_group_enrollment ADD COLUMN user_id text;

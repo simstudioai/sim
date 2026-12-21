@@ -10,12 +10,12 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Rippling](https://www.rippling.com/) to read workforce data, manage organizational resources and custom objects, and configure custom apps and pages. Connect with a saved Rippling API token. Reporting actions start a report run and retrieve its result; Create Draft Hires submits employees to the onboarding flow.
+Use [Rippling](https://www.rippling.com/) to read workforce data, manage organizational resources and custom objects, and configure custom apps and pages. Connect with a saved Rippling API token. Reporting actions start a report run and retrieve its result; Create Draft Hires submits employees to the onboarding flow. List Worker Changes returns hires, field changes, and offboardings recorded since a given time; it is in beta and needs Rippling's Worker Changes API entitlement and the `worker-changes.read` scope. The leave actions read leave requests, balances, and types with the matching `leave-*.read` scopes.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
 
-Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires.
+Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires. Read worker change events (hires, changes, offboardings) and leave requests, balances, and types.
 
 ## Actions
 
@@ -39,21 +39,6 @@ List all workers with optional filtering and pagination
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `workers` | array | List of workers |
-|   ↳ `job_function_id` | string | Job function ID |
-|   ↳ `pay_schedule_id` | string | Pay schedule ID |
-|   ↳ `original_start_date` | string | Original start date |
-|   ↳ `work_schedule` | json | Work schedule |
-|   ↳ `compensation_grade` | json | Compensation grade |
-|   ↳ `user` | json | Expanded user \(expand=user\) |
-|   ↳ `manager` | json | Expanded manager \(expand=manager\) |
-|   ↳ `legal_entity` | json | Expanded legal entity \(expand=legal_entity\) |
-|   ↳ `employment_type` | json | Expanded employment type \(expand=employment_type\) |
-|   ↳ `compensation` | json | Expanded compensation \(expand=compensation\) |
-|   ↳ `department` | json | Expanded department \(expand=department\) |
-|   ↳ `teams` | json | Expanded teams, when requested via expand |
-|   ↳ `level` | json | Expanded level, when requested via expand |
-|   ↳ `job_function` | json | Expanded job function, when requested via expand |
-|   ↳ `business_partners` | json | Expanded business partners, when requested via expand |
 |   ↳ `id` | string | Worker ID |
 |   ↳ `created_at` | string | Record creation date |
 |   ↳ `updated_at` | string | Record update date |
@@ -86,6 +71,21 @@ List all workers with optional filtering and pagination
 |   ↳ `termination_details` | json | Termination details |
 |   ↳ `custom_fields` | json | Custom fields \(expandable\) |
 |   ↳ `country_fields` | json | Country-specific fields |
+|   ↳ `job_function_id` | string | Job function ID |
+|   ↳ `pay_schedule_id` | string | Pay schedule ID |
+|   ↳ `original_start_date` | string | Original start date |
+|   ↳ `work_schedule` | json | Work schedule |
+|   ↳ `compensation_grade` | json | Compensation grade |
+|   ↳ `user` | json | Expanded user \(expand=user\) |
+|   ↳ `manager` | json | Expanded manager \(expand=manager\) |
+|   ↳ `legal_entity` | json | Expanded legal entity \(expand=legal_entity\) |
+|   ↳ `employment_type` | json | Expanded employment type \(expand=employment_type\) |
+|   ↳ `compensation` | json | Expanded compensation \(expand=compensation\) |
+|   ↳ `department` | json | Expanded department \(expand=department\) |
+|   ↳ `teams` | json | Expanded teams, when requested via expand |
+|   ↳ `level` | json | Expanded level, when requested via expand |
+|   ↳ `job_function` | json | Expanded job function, when requested via expand |
+|   ↳ `business_partners` | json | Expanded business partners, when requested via expand |
 | `totalCount` | number | Number of items returned |
 | `nextLink` | string | Link to next page of results |
 | `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
@@ -157,6 +157,415 @@ Get a specific worker by ID
 | `level` | json | Expanded level, when requested via expand |
 | `job_function` | json | Expanded job function, when requested via expand |
 | `business_partners` | json | Expanded business partners, when requested via expand |
+| `__meta` | json | Metadata including redacted_fields |
+
+</ReferenceDetails>
+
+### Rippling List Worker Changes
+
+List worker change events (hires, field changes, scheduled changes, offboardings), optionally only those saved since a time. Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `since` | string | No | Only events Rippling saved or approved at or after this ISO 8601 date-time \(applied_on, UTC when no offset is given\) |
+| `workerId` | string | No | Only events for this worker ID |
+| `eventType` | string | No | Only events of this type: HIRE, CHANGE, SCHEDULED_CHANGE, OFFBOARD, SCHEDULED_OFFBOARD, IMPORT, UNDO, or EFFECTIVE_DATE_AMENDMENT |
+| `fieldKey` | string | No | Only events that changed this field \(a field_key from List Worker Change Fields, e.g. title\) |
+| `expand` | string | No | Comma-separated objects to expand: worker, changed_by |
+| `cursor` | string | No | Pagination cursor: the nextCursor output of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workerChanges` | array | Worker change events |
+|   ↳ `id` | string | Change event ID \(not the worker ID\) |
+|   ↳ `created_at` | string | Record creation date |
+|   ↳ `updated_at` | string | Record update date |
+|   ↳ `referenced_transaction_id` | string | For amendments or undos, the ID of the change event being modified |
+|   ↳ `worker_id` | string | Worker affected by the change |
+|   ↳ `worker` | json | Current worker object, including terminated workers \(expand=worker\) |
+|   ↳ `changed_by_id` | string | User who made the change; null for system-initiated events |
+|   ↳ `changed_by` | json | The user who made the change \(expand=changed_by\) |
+|   ↳ `applied_on` | string | When Rippling saved or approved the change \(UTC\) |
+|   ↳ `effective_on` | string | When the change takes effect \(UTC\); can be in the future |
+|   ↳ `event_type` | string | HIRE, CHANGE, SCHEDULED_CHANGE, OFFBOARD, SCHEDULED_OFFBOARD, IMPORT, UNDO, or EFFECTIVE_DATE_AMENDMENT |
+|   ↳ `import_type` | string | INITIAL or HISTORICAL, for IMPORT events |
+|   ↳ `reason_code` | string | Structured transition reason, such as PROMOTION |
+|   ↳ `changes` | array | Field-level changes captured by the event |
+|     ↳ `field_key` | string | Field key |
+|     ↳ `field_display_name` | string | UI label for the field |
+|     ↳ `value_type` | string | STRING, NUMBER, BOOLEAN, DATE, DATETIME, CURRENCY, ENUM, or REFERENCE |
+|     ↳ `display_type` | string | VISIBLE, or REDACTED when the token cannot read the field \(values are null\) |
+|     ↳ `from_value` | string | Value before the change, as display text |
+|     ↳ `to_value` | string | Value after the change, as display text |
+| `totalCount` | number | Number of items returned |
+| `nextLink` | string | Link to next page of results |
+| `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
+
+</ReferenceDetails>
+
+### Rippling Get Worker Change
+
+Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes and may ignore it here.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `id` | string | Yes | Change event ID, the id of an event from List Worker Changes |
+| `expand` | string | No | Comma-separated objects to expand: worker, changed_by |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Change event ID \(not the worker ID\) |
+| `created_at` | string | Record creation date |
+| `updated_at` | string | Record update date |
+| `referenced_transaction_id` | string | For amendments or undos, the ID of the change event being modified |
+| `worker_id` | string | Worker affected by the change |
+| `worker` | json | Current worker object, including terminated workers \(expand=worker\) |
+| `changed_by_id` | string | User who made the change; null for system-initiated events |
+| `changed_by` | json | The user who made the change \(expand=changed_by\) |
+| `applied_on` | string | When Rippling saved or approved the change \(UTC\) |
+| `effective_on` | string | When the change takes effect \(UTC\); can be in the future |
+| `event_type` | string | HIRE, CHANGE, SCHEDULED_CHANGE, OFFBOARD, SCHEDULED_OFFBOARD, IMPORT, UNDO, or EFFECTIVE_DATE_AMENDMENT |
+| `import_type` | string | INITIAL or HISTORICAL, for IMPORT events |
+| `reason_code` | string | Structured transition reason, such as PROMOTION |
+| `changes` | array | Field-level changes captured by the event |
+|   ↳ `field_key` | string | Field key |
+|   ↳ `field_display_name` | string | UI label for the field |
+|   ↳ `value_type` | string | STRING, NUMBER, BOOLEAN, DATE, DATETIME, CURRENCY, ENUM, or REFERENCE |
+|   ↳ `display_type` | string | VISIBLE, or REDACTED when the token cannot read the field \(values are null\) |
+|   ↳ `from_value` | string | Value before the change, as display text |
+|   ↳ `to_value` | string | Value after the change, as display text |
+
+</ReferenceDetails>
+
+### Rippling List Worker Change Fields
+
+List the worker fields that can appear in worker change events, with their keys, types, and categories. Beta: needs the Worker Changes API entitlement from Rippling and the worker-change-fields.read scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cursor` | string | No | Pagination cursor: the nextCursor output of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workerChangeFields` | array | Fields that can appear in worker change events |
+|   ↳ `field_key` | string | Field key, usable as the field key filter |
+|   ↳ `field_display_name` | string | UI label for the field |
+|   ↳ `category` | string | PERSONAL, JOB, COMPENSATION, BENEFITS, CUSTOM, or COUNTRY_SPECIFIC |
+|   ↳ `value_type` | string | STRING, NUMBER, BOOLEAN, DATE, DATETIME, CURRENCY, ENUM, or REFERENCE |
+| `totalCount` | number | Number of items returned |
+| `nextLink` | string | Link to next page of results |
+| `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
+
+</ReferenceDetails>
+
+### Rippling List Leave Requests
+
+List time-off requests with their status, dates, and leave type. Needs the leave-requests.read scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter on worker_id, requester_id, reviewer_id, status, leave_policy_id, or leave_type_id \(e.g. status eq 'APPROVED'\) |
+| `expand` | string | No | Comma-separated objects to expand, up to 10: worker, requester, reviewer, leave_type, or a nested field such as worker.manager |
+| `orderBy` | string | No | Sort by id, created_at, or updated_at; append " desc" for descending \(e.g. updated_at desc\) |
+| `limit` | number | No | Results per page, 1-100 \(default 50\) |
+| `cursor` | string | No | Pagination cursor: the nextCursor output of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `leaveRequests` | array | Leave requests |
+|   ↳ `id` | string | Leave request ID |
+|   ↳ `created_at` | string | Record creation date |
+|   ↳ `updated_at` | string | Record update date |
+|   ↳ `worker_id` | string | Worker taking the leave |
+|   ↳ `worker` | json | Expanded worker \(expand=worker\) |
+|   ↳ `requester_id` | string | Worker who made the request |
+|   ↳ `requester` | json | Expanded requester \(expand=requester\) |
+|   ↳ `status` | string | PENDING, APPROVED, REJECTED, or CANCELED |
+|   ↳ `start_date` | string | Start date |
+|   ↳ `start_time` | string | Start time |
+|   ↳ `end_date` | string | End date |
+|   ↳ `end_time` | string | End time |
+|   ↳ `comments` | string | Comments on the request |
+|   ↳ `number_of_minutes_requested` | number | Minutes requested |
+|   ↳ `leave_policy_id` | string | Leave policy ID |
+|   ↳ `leave_type_id` | string | Leave type ID |
+|   ↳ `leave_event_id` | string | Leave event ID, if any |
+|   ↳ `leave_type` | json | Expanded leave type \(expand=leave_type\) |
+|   ↳ `reason_for_leave` | string | Reason for the leave |
+|   ↳ `reviewer_id` | string | Worker who reviewed the request |
+|   ↳ `reviewer` | json | Expanded reviewer \(expand=reviewer\) |
+|   ↳ `reviewed_at` | string | When the request was reviewed |
+|   ↳ `days_take_off` | array | Each date off and the minutes taken off that day |
+|     ↳ `date` | string | Date of the day off |
+|     ↳ `number_of_minutes_taken_off` | number | Minutes taken off that day |
+|   ↳ `is_managed_by_external_system` | boolean | Whether the request is managed by an external system |
+| `totalCount` | number | Number of items returned |
+| `nextLink` | string | Link to next page of results |
+| `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
+| `__meta` | json | Metadata including redacted_fields |
+
+</ReferenceDetails>
+
+### Rippling Get Leave Request
+
+Get one time-off request with its status, dates, and leave type. Needs the leave-requests.read scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `id` | string | Yes | Leave request ID |
+| `expand` | string | No | Comma-separated objects to expand, up to 10: worker, requester, reviewer, leave_type, or a nested field such as worker.manager |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Leave request ID |
+| `created_at` | string | Record creation date |
+| `updated_at` | string | Record update date |
+| `worker_id` | string | Worker taking the leave |
+| `worker` | json | Expanded worker \(expand=worker\) |
+| `requester_id` | string | Worker who made the request |
+| `requester` | json | Expanded requester \(expand=requester\) |
+| `status` | string | PENDING, APPROVED, REJECTED, or CANCELED |
+| `start_date` | string | Start date |
+| `start_time` | string | Start time |
+| `end_date` | string | End date |
+| `end_time` | string | End time |
+| `comments` | string | Comments on the request |
+| `number_of_minutes_requested` | number | Minutes requested |
+| `leave_policy_id` | string | Leave policy ID |
+| `leave_type_id` | string | Leave type ID |
+| `leave_event_id` | string | Leave event ID, if any |
+| `leave_type` | json | Expanded leave type \(expand=leave_type\) |
+| `reason_for_leave` | string | Reason for the leave |
+| `reviewer_id` | string | Worker who reviewed the request |
+| `reviewer` | json | Expanded reviewer \(expand=reviewer\) |
+| `reviewed_at` | string | When the request was reviewed |
+| `days_take_off` | array | Each date off and the minutes taken off that day |
+|   ↳ `date` | string | Date of the day off |
+|   ↳ `number_of_minutes_taken_off` | number | Minutes taken off that day |
+| `is_managed_by_external_system` | boolean | Whether the request is managed by an external system |
+| `__meta` | json | Metadata including redacted_fields |
+
+</ReferenceDetails>
+
+### Rippling Create Leave Request
+
+Create a time-off request for a worker. A PENDING request goes through the approval chain; an APPROVED one records leave that was already approved and needs PTO admin or leave request manager access to the worker. Not idempotent: a retry can create a second request. Needs the leave-requests.read-write scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workerId` | string | Yes | ID of the worker taking the leave |
+| `status` | string | No | PENDING \(default\) or APPROVED |
+| `startDate` | string | Yes | First day of leave \(YYYY-MM-DD\) |
+| `endDate` | string | Yes | Last day of leave \(YYYY-MM-DD\) |
+| `requesterId` | string | No | ID of the worker submitting the request, if not the worker taking the leave |
+| `startTime` | string | No | Start time on the start date, for a partial-day leave |
+| `endTime` | string | No | End time on the end date, for a partial-day leave |
+| `startDateCustomHours` | number | No | Hours to take off on the start date, for a partial-day leave |
+| `endDateCustomHours` | number | No | Hours to take off on the end date, for a partial-day leave |
+| `leaveTypeId` | string | No | Leave type ID from List Leave Types; set this or leavePolicyId |
+| `leavePolicyId` | string | No | Leave policy ID; set this or leaveTypeId |
+| `leaveEventId` | string | No | Leave event the request belongs to, if any |
+| `reasonForLeave` | string | No | Reason for the leave |
+| `comments` | string | No | Comments on the request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Leave request ID |
+| `created_at` | string | Record creation date |
+| `updated_at` | string | Record update date |
+| `worker_id` | string | Worker taking the leave |
+| `worker` | json | Expanded worker \(expand=worker\) |
+| `requester_id` | string | Worker who made the request |
+| `requester` | json | Expanded requester \(expand=requester\) |
+| `status` | string | PENDING, APPROVED, REJECTED, or CANCELED |
+| `start_date` | string | Start date |
+| `start_time` | string | Start time |
+| `end_date` | string | End date |
+| `end_time` | string | End time |
+| `comments` | string | Comments on the request |
+| `number_of_minutes_requested` | number | Minutes requested |
+| `leave_policy_id` | string | Leave policy ID |
+| `leave_type_id` | string | Leave type ID |
+| `leave_event_id` | string | Leave event ID, if any |
+| `leave_type` | json | Expanded leave type \(expand=leave_type\) |
+| `reason_for_leave` | string | Reason for the leave |
+| `reviewer_id` | string | Worker who reviewed the request |
+| `reviewer` | json | Expanded reviewer \(expand=reviewer\) |
+| `reviewed_at` | string | When the request was reviewed |
+| `days_take_off` | array | Each date off and the minutes taken off that day |
+|   ↳ `date` | string | Date of the day off |
+|   ↳ `number_of_minutes_taken_off` | number | Minutes taken off that day |
+| `is_managed_by_external_system` | boolean | Whether the request is managed by an external system |
+| `__meta` | json | Metadata including redacted_fields |
+
+</ReferenceDetails>
+
+### Rippling Update Leave Request
+
+Edit a pending time-off request, or change its status: APPROVED or REJECTED approves or rejects a pending request (needs PTO admin or leave request manager access to the worker), CANCELED cancels one that was not rejected. Approve, reject or cancel on its own, with workerId, startDate and endDate set to the request's current values; PENDING can go with other edits. Once a request is approved, rejected or canceled only its comments can change. Needs the leave-requests.read-write scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `id` | string | Yes | Leave request ID |
+| `workerId` | string | No | ID of the worker taking the leave; required by Rippling on a status change |
+| `status` | string | No | New status: PENDING, APPROVED, REJECTED, or CANCELED |
+| `startDate` | string | No | First day of leave \(YYYY-MM-DD\) |
+| `endDate` | string | No | Last day of leave \(YYYY-MM-DD\) |
+| `startTime` | string | No | Start time on the start date, for a partial-day leave |
+| `endTime` | string | No | End time on the end date, for a partial-day leave |
+| `startDateCustomHours` | number | No | Hours to take off on the start date, for a partial-day leave |
+| `endDateCustomHours` | number | No | Hours to take off on the end date, for a partial-day leave |
+| `leaveTypeId` | string | No | Leave type ID from List Leave Types; set this or leavePolicyId |
+| `leavePolicyId` | string | No | Leave policy ID; set this or leaveTypeId |
+| `leaveEventId` | string | No | Leave event the request belongs to, if any |
+| `reasonForLeave` | string | No | Reason for the leave |
+| `comments` | string | No | Comments on the request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Leave request ID |
+| `created_at` | string | Record creation date |
+| `updated_at` | string | Record update date |
+| `worker_id` | string | Worker taking the leave |
+| `worker` | json | Expanded worker \(expand=worker\) |
+| `requester_id` | string | Worker who made the request |
+| `requester` | json | Expanded requester \(expand=requester\) |
+| `status` | string | PENDING, APPROVED, REJECTED, or CANCELED |
+| `start_date` | string | Start date |
+| `start_time` | string | Start time |
+| `end_date` | string | End date |
+| `end_time` | string | End time |
+| `comments` | string | Comments on the request |
+| `number_of_minutes_requested` | number | Minutes requested |
+| `leave_policy_id` | string | Leave policy ID |
+| `leave_type_id` | string | Leave type ID |
+| `leave_event_id` | string | Leave event ID, if any |
+| `leave_type` | json | Expanded leave type \(expand=leave_type\) |
+| `reason_for_leave` | string | Reason for the leave |
+| `reviewer_id` | string | Worker who reviewed the request |
+| `reviewer` | json | Expanded reviewer \(expand=reviewer\) |
+| `reviewed_at` | string | When the request was reviewed |
+| `days_take_off` | array | Each date off and the minutes taken off that day |
+|   ↳ `date` | string | Date of the day off |
+|   ↳ `number_of_minutes_taken_off` | number | Minutes taken off that day |
+| `is_managed_by_external_system` | boolean | Whether the request is managed by an external system |
+| `__meta` | json | Metadata including redacted_fields |
+
+</ReferenceDetails>
+
+### Rippling List Leave Balances
+
+List the time off each worker has left per leave type. Needs the leave-balances.read scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter on worker_id or leave_type_id \(e.g. worker_id eq '&lt;worker ID&gt;'\) |
+| `expand` | string | No | Comma-separated objects to expand, up to 10: worker, leave_type, or a nested worker field such as worker.user |
+| `orderBy` | string | No | Sort by id, created_at, or updated_at; append " desc" for descending \(e.g. updated_at desc\) |
+| `limit` | number | No | Results per page, 1-100 \(default 50\) |
+| `cursor` | string | No | Pagination cursor: the nextCursor output of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `leaveBalances` | array | Leave balances |
+|   ↳ `id` | string | Leave balance ID |
+|   ↳ `created_at` | string | Record creation date |
+|   ↳ `updated_at` | string | Record update date |
+|   ↳ `worker_id` | string | Worker ID |
+|   ↳ `worker` | json | Expanded worker \(expand=worker\) |
+|   ↳ `leave_type_id` | string | Leave type ID |
+|   ↳ `leave_type` | json | Expanded leave type \(expand=leave_type\) |
+|   ↳ `is_balance_unlimited` | boolean | Whether the balance is unlimited |
+|   ↳ `balance_including_future_requests` | number | Balance including future requests \(null when unlimited\) |
+|   ↳ `balance_excluding_future_requests` | number | Balance excluding future requests \(null when unlimited\) |
+|   ↳ `balance_including_future_requests_in_days` | number | Balance in days including future requests \(null when unlimited\) |
+|   ↳ `balance_excluding_future_requests_in_days` | number | Balance in days excluding future requests \(null when unlimited\) |
+| `totalCount` | number | Number of items returned |
+| `nextLink` | string | Link to next page of results |
+| `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
+| `__meta` | json | Metadata including redacted_fields |
+
+</ReferenceDetails>
+
+### Rippling List Leave Types
+
+List the company leave types, such as vacation or sick leave. Needs the leave-types.read scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter on name \(e.g. name eq 'Vacation'\) |
+| `orderBy` | string | No | Sort by id, created_at, or updated_at; append " desc" for descending \(e.g. updated_at desc\) |
+| `limit` | number | No | Results per page, 1-100 \(default 50\) |
+| `cursor` | string | No | Pagination cursor: the nextCursor output of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `leaveTypes` | array | Leave types |
+|   ↳ `id` | string | Leave type ID |
+|   ↳ `created_at` | string | Record creation date |
+|   ↳ `updated_at` | string | Record update date |
+|   ↳ `type` | string | The type of leave |
+|   ↳ `name` | string | Leave type name |
+|   ↳ `description` | string | Leave type description |
+|   ↳ `is_paid` | boolean | Whether the leave is paid |
+|   ↳ `is_managed_by_external_system` | boolean | Whether the leave is managed by an external system |
+| `totalCount` | number | Number of items returned |
+| `nextLink` | string | Link to next page of results |
+| `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
 | `__meta` | json | Metadata including redacted_fields |
 
 </ReferenceDetails>
@@ -933,9 +1342,6 @@ List all business partners
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `businessPartners` | array | List of businessPartners |
-|   ↳ `business_partner_group` | json | Expanded business partner group \(expand=business_partner_group\) |
-|   ↳ `worker` | json | Expanded worker \(expand=worker\) |
-|   ↳ `client_group` | json | Expanded client group \(expand=client_group\) |
 |   ↳ `id` | string | Business partner ID |
 |   ↳ `created_at` | string | Record creation date |
 |   ↳ `updated_at` | string | Record update date |
@@ -943,6 +1349,9 @@ List all business partners
 |   ↳ `worker_id` | string | Worker ID |
 |   ↳ `client_group_id` | string | Client group ID |
 |   ↳ `client_group_member_count` | number | Client group member count |
+|   ↳ `business_partner_group` | json | Expanded business partner group \(expand=business_partner_group\) |
+|   ↳ `worker` | json | Expanded worker \(expand=worker\) |
+|   ↳ `client_group` | json | Expanded client group \(expand=client_group\) |
 | `totalCount` | number | Number of items returned |
 | `nextLink` | string | Link to next page of results |
 | `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
@@ -1047,13 +1456,13 @@ List all business partner groups
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `businessPartnerGroups` | array | List of businessPartnerGroups |
-|   ↳ `default_business_partner` | json | Expanded default business partner \(expand=default_business_partner\) |
 |   ↳ `id` | string | Business partner group ID |
 |   ↳ `created_at` | string | Record creation date |
 |   ↳ `updated_at` | string | Record update date |
 |   ↳ `name` | string | Group name |
 |   ↳ `domain` | string | Domain \(HR, IT, FINANCE, RECRUITING, OTHER\) |
 |   ↳ `default_business_partner_id` | string | Default business partner ID |
+|   ↳ `default_business_partner` | json | Expanded default business partner \(expand=default_business_partner\) |
 | `totalCount` | number | Number of items returned |
 | `nextLink` | string | Link to next page of results |
 | `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |

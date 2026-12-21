@@ -21,6 +21,7 @@ import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, gt, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -33,8 +34,8 @@ import {
 import {
   addOutboxEventSourceOperationId,
   enqueueOrReschedulePendingOutboxEvent,
-  type OutboxHandler,
   outboxEventHasSourceOperationId,
+  type OutboxHandler,
   outboxPayloadHasSourceOperationId,
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
@@ -47,10 +48,10 @@ import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { deleteCustomBlock } from '@/lib/workflows/custom-blocks/operations'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
-  type CrossOrgForkEdge,
   cleanupSourceOrganizationArtifactsTx,
   collectWorkspaceCredentialSummary,
   countRetentionRulesForWorkspace,
+  type CrossOrgForkEdge,
   findAttachedPermissionGroups,
   findCrossOrgForkEdges,
   findInboundSourceOrgCustomBlockUsage,
@@ -66,7 +67,10 @@ import {
   mergeInvitationRole,
   partitionInvitationGrantsForWorkspaceMove,
 } from '@/lib/workspaces/invitation-migration-plan'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('AdminWorkspaceMove')
 
@@ -427,8 +431,7 @@ function parseAdminWorkspaceMoveOperationPayload(
       sourceOrganizationId: auditRecord.sourceOrganizationId as string | null | undefined,
       unpublishedCustomBlocks:
         (auditRecord.unpublishedCustomBlocks as
-          | Array<{ id: string; type: string; name: string }>
-          | undefined) ?? [],
+          Array<{ id: string; type: string; name: string }> | undefined) ?? [],
       detachedPermissionGroupIds: (auditRecord.detachedPermissionGroupIds as string[]) ?? [],
     },
   }
@@ -1086,6 +1089,11 @@ export async function moveWorkspaceToOrganization(params: {
          * `FOR KEY SHARE` on it. See the module header of
          * `lib/billing/storage/tracking.ts`.
          */
+        /**
+         * Moving ends a retirement, so a departed member's leftovers are handed over first. Before
+         * the workspace row lock below, in the project-then-workspace order archiving takes.
+         */
+        await handOverRetiredWorkspacesTx(tx, [params.workspaceId])
         const [workspaceRow] = await tx
           .select({
             id: workspace.id,
@@ -1394,6 +1402,12 @@ export async function moveWorkspaceToOrganization(params: {
               sourceOrganizationId,
             })
           : { detachedPermissionGroupIds: [] }
+        if (sourceOrganizationId)
+          await cancelPendingAccessRequestsTx(tx, {
+            organizationId: sourceOrganizationId,
+            workspaceIds: [params.workspaceId],
+            reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+          })
 
         await transferWorkspaceProjects(
           tx,
@@ -1412,6 +1426,8 @@ export async function moveWorkspaceToOrganization(params: {
             },
           ]
         )
+
+        if (sourceOrganizationId) await clearDepartedUnlimitedOverridesTx(tx, sourceOrganizationId)
 
         // Private graph contents stay with their original organization when a workspace moves.
         await tx

@@ -209,9 +209,9 @@ export const SupabaseBlock: BlockConfig = {
     },
     {
       id: 'apiKey',
-      title: 'Service Role Secret',
+      title: 'Secret Key',
       type: 'short-input',
-      placeholder: 'Your Supabase service role secret key',
+      placeholder: 'sb_secret_... (or a legacy service_role key)',
       password: true,
       required: true,
     },
@@ -1389,7 +1389,10 @@ Return ONLY the PostgREST filter expression - no explanations, no markdown, no e
     projectId: { type: 'string', description: 'Supabase project identifier' },
     table: { type: 'string', description: 'Database table name' },
     select: { type: 'string', description: 'Columns to return (comma-separated, defaults to *)' },
-    apiKey: { type: 'string', description: 'Service role secret key' },
+    apiKey: {
+      type: 'string',
+      description: 'Secret key (sb_secret_...) or legacy service_role key',
+    },
     data: { type: 'json', description: 'Row data' },
     filter: { type: 'string', description: 'PostgREST filter syntax' },
     orderBy: { type: 'string', description: 'Sort column' },
@@ -1563,14 +1566,14 @@ export const SupabaseBlockMeta = {
       description:
         'Read rows from a Supabase table with PostgREST filters, ordering, and pagination.',
       content:
-        '# Query Supabase Table Rows\n\nFetch records from a Supabase table using PostgREST filters so downstream steps work with exactly the rows they need.\n\n## Steps\n1. Use the Get Many Rows operation with the project ID, service role secret, and target table.\n2. Set Select Columns to the fields you need (for example id,name,email) instead of returning every column.\n3. Add a PostgREST Filter such as status=eq.active or created_at=gte.2024-01-01 to narrow the result set.\n4. Set Order By (for example created_at DESC) plus Limit and Offset for predictable pagination.\n5. For a single record use Get a Row with a filter like id=eq.123.\n\n## Output\nReturn the matched rows as structured JSON. Note how many rows came back and surface the key fields each consumer needs.',
+        '# Query Supabase Table Rows\n\nFetch records from a Supabase table using PostgREST filters so downstream steps work with exactly the rows they need.\n\n## Steps\n1. Use the Get Many Rows operation with the project ID, secret key, and target table.\n2. Set Select Columns to the fields you need (for example id,name,email) instead of returning every column.\n3. Add a PostgREST Filter such as status=eq.active or created_at=gte.2024-01-01 to narrow the result set.\n4. Set Order By (for example created_at DESC) plus Limit and Offset for predictable pagination.\n5. For a single record use Get a Row with a filter like id=eq.123.\n\n## Output\nReturn the matched rows as structured JSON. Note how many rows came back and surface the key fields each consumer needs.',
     },
     {
       name: 'upsert-record',
       description:
         'Insert a new Supabase row or update it if it already exists in one idempotent call.',
       content:
-        '# Upsert a Supabase Record\n\nWrite a record without first checking whether it exists, so repeated runs stay idempotent.\n\n## Steps\n1. Choose the Upsert a Row operation with the project ID, service role secret, and table.\n2. Provide the Data as a JSON object whose keys match the table columns, including the conflict key (such as id or email).\n3. Supabase inserts the row when the conflict key is new and updates the existing row otherwise.\n4. For a guaranteed new row use Create a Row instead; for a known existing row use Update a Row with a filter like id=eq.123.\n\n## Output\nConfirm whether the row was inserted or updated and report the resulting record fields back to the caller.',
+        '# Upsert a Supabase Record\n\nWrite a record without first checking whether it exists, so repeated runs stay idempotent.\n\n## Steps\n1. Choose the Upsert a Row operation with the project ID, secret key, and table.\n2. Provide the Data as a JSON object whose keys match the table columns, including the conflict key (such as id or email).\n3. Supabase inserts the row when the conflict key is new and updates the existing row otherwise.\n4. For a guaranteed new row use Create a Row instead; for a known existing row use Update a Row with a filter like id=eq.123.\n\n## Output\nConfirm whether the row was inserted or updated and report the resulting record fields back to the caller.',
     },
     {
       name: 'semantic-vector-search',
@@ -1589,7 +1592,7 @@ export const SupabaseBlockMeta = {
       name: 'invoke-edge-function',
       description: 'Call a deployed Supabase Edge Function over HTTP and use its JSON response.',
       content:
-        '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, service role secret, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
+        '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, secret key, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
     },
   ],
 } as const satisfies BlockMeta

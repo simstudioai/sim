@@ -24,6 +24,7 @@ import { USER_TABLE_ROWS_SQL_NAME } from '@/lib/table/constants'
 import { isExecCancelledAfter } from '@/lib/table/deps'
 import { appendTableEvent } from '@/lib/table/events'
 import { type DbExecutor, type DbTransaction, withSeqscanOff } from '@/lib/table/planner'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { updateTableRowsWithDerivedSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import { buildFilterClause } from '@/lib/table/sql'
 import type {
@@ -102,6 +103,8 @@ export interface DispatchRow {
    *  has no acting person. Deliberately not `triggeredByUserId` — see the
    *  column comment on `table_run_dispatches`. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
   requestedAt: Date
   /** Set when the dispatch reached `complete`; null while it is still active. */
   completedAt: Date | null
@@ -162,7 +165,7 @@ export async function bulkClearWorkflowGroupCells(input: {
     )
     const filters: SQL[] = [
       eq(userTableRows.tableId, tableId),
-      eq(userTableRows.workspaceId, workspaceId),
+      tableInWorkspace(tableId, workspaceId),
     ]
     if (rowScope) filters.push(inArray(userTableRows.id, rowScope))
     if (excluded) filters.push(notInArray(userTableRows.id, excluded))
@@ -180,7 +183,7 @@ export async function bulkClearWorkflowGroupCells(input: {
           SELECT ${userTableRows.id}
           FROM ${userTableRows}
           WHERE ${userTableRows.tableId} = ${tableId}
-            AND ${userTableRows.workspaceId} = ${workspaceId}
+            AND ${tableInWorkspace(tableId, workspaceId)}
         )`,
       ]
       if (rowScope) execFilters.push(inArray(tableRowExecutions.rowId, rowScope))
@@ -208,7 +211,7 @@ export async function bulkClearWorkflowGroupCells(input: {
       )`
       const filters: SQL[] = [
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         reRunnable,
       ]
       if (rowScope) filters.push(inArray(userTableRows.id, rowScope))
@@ -231,7 +234,7 @@ export async function bulkClearWorkflowGroupCells(input: {
           SELECT ${userTableRows.id}
           FROM ${userTableRows}
           WHERE ${userTableRows.tableId} = ${tableId}
-            AND ${userTableRows.workspaceId} = ${workspaceId}
+            AND ${tableInWorkspace(tableId, workspaceId)}
         )`,
       ]
       if (rowScope) execFilters.push(inArray(tableRowExecutions.rowId, rowScope))
@@ -260,6 +263,8 @@ export async function insertDispatch(input: {
    * `null`; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }): Promise<string> {
   const id = `tdsp_${generateId().replace(/-/g, '')}`
   await db.insert(tableRunDispatches).values({
@@ -278,6 +283,7 @@ export async function insertDispatch(input: {
     isManualRun: input.isManualRun,
     triggeredByUserId: input.triggeredByUserId ?? null,
     capabilityGovernedUserId: input.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: input.capabilityGovernedHoldsGrants,
   })
   return id
 }
@@ -349,6 +355,7 @@ function toDispatchRow(row: typeof tableRunDispatches.$inferSelect): DispatchRow
     isManualRun: row.isManualRun,
     triggeredByUserId: row.triggeredByUserId,
     capabilityGovernedUserId: row.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: row.capabilityGovernedHoldsGrants,
     requestedAt: row.requestedAt,
     completedAt: row.completedAt,
     cancelledAt: row.cancelledAt,
@@ -638,6 +645,7 @@ export async function dispatcherStep(
     groupIds: dispatch.scope.groupIds,
     mode: dispatch.mode,
     capabilityGovernedUserId: dispatch.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: dispatch.capabilityGovernedHoldsGrants,
   }).map((p) => ({
     ...p,
     dispatchId,
@@ -821,6 +829,15 @@ async function completeDispatch(dispatch: DispatchRow, cursor: number): Promise<
   })
 }
 
+/**
+ * Ends a dispatch from outside its own step (a cell that found its workspace retired), with the
+ * same completion event the step publishes, so the client drops it from the running list.
+ */
+export async function completeDispatchFromCell(dispatchId: string): Promise<void> {
+  const dispatch = await readDispatch(dispatchId)
+  if (dispatch) await completeDispatch(dispatch, dispatch.cursor)
+}
+
 /** Pre-batch stamp: write each targeted cell as `pending` (no executionId)
  *  before firing the batch so the renderer shows the cell as in-flight
  *  immediately. The cell-task overwrites with `running` (and its own
@@ -851,6 +868,7 @@ async function stampQueuedForBatch(
              * actorless auto-fire with no gate at all.
              */
             capabilityGovernedUserId: runOpts.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: runOpts.capabilityGovernedHoldsGrants,
           },
         }
       )
@@ -1088,6 +1106,7 @@ export async function cancelStaleDispatches(
     isManualRun: row.isManualRun,
     triggeredByUserId: row.triggeredByUserId,
     capabilityGovernedUserId: row.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: row.capabilityGovernedHoldsGrants,
     requestedAt: row.requestedAt,
     completedAt: row.completedAt,
     cancelledAt: row.cancelledAt,
@@ -1172,6 +1191,7 @@ export async function markActiveDispatchesCancelled(
     isManualRun: row.isManualRun,
     triggeredByUserId: row.triggeredByUserId,
     capabilityGovernedUserId: row.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: row.capabilityGovernedHoldsGrants,
     requestedAt: row.requestedAt,
     completedAt: row.completedAt,
     cancelledAt: row.cancelledAt,

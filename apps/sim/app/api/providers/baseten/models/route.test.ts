@@ -22,7 +22,7 @@ const STATIC_MODELS = getStaticProviderModels('baseten').map((model) => model.id
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 const { mockResolveEffectiveWorkspacePermission } = workspaceAuthzMockFns
 
 function setEnvKey(value: string | undefined): void {
@@ -41,7 +41,6 @@ describe('GET /api/providers/baseten/models', () => {
     mockFetch = vi.fn()
     vi.stubGlobal('fetch', mockFetch)
 
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)

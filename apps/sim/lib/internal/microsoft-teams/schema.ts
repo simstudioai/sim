@@ -27,3 +27,27 @@ export const microsoftTeamsWriteChannelInputSchema = z.object({
 
 export type MicrosoftTeamsWriteChatInput = z.infer<typeof microsoftTeamsWriteChatInputSchema>
 export type MicrosoftTeamsWriteChannelInput = z.infer<typeof microsoftTeamsWriteChannelInputSchema>
+
+export const microsoftTeamsCreateChatInputSchema = z.object({
+  accessToken: z.string().min(1, 'Access token is required'),
+  chatType: z.enum(['oneOnOne', 'group']),
+  members: z.string().min(1, 'At least one member is required'),
+  topic: z.string().optional().nullable(),
+})
+
+export const microsoftTeamsCreateChannelInputSchema = z.object({
+  accessToken: z.string().min(1, 'Access token is required'),
+  teamId: z.string().min(1, 'Team ID is required'),
+  displayName: z
+    .string()
+    .trim()
+    .min(1, 'Channel name is required')
+    .max(50, 'Channel name must be 50 characters or fewer'),
+  description: z.string().optional().nullable(),
+  membershipType: z.enum(['standard', 'private']).optional().nullable(),
+})
+
+export type MicrosoftTeamsCreateChatInput = z.infer<typeof microsoftTeamsCreateChatInputSchema>
+export type MicrosoftTeamsCreateChannelInput = z.infer<
+  typeof microsoftTeamsCreateChannelInputSchema
+>

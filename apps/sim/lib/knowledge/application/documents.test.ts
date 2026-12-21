@@ -19,24 +19,24 @@ import {
   knowledgeDocumentsServiceMock,
   knowledgeDocumentsServiceMockFns,
 } from '@sim/testing/mocks/knowledge-documents-service.mock'
+import { knowledgeProcessingOutboxEventMock } from '@sim/testing/mocks/knowledge-processing-outbox-event.mock'
 import {
   knowledgeTagsServiceMock,
   knowledgeTagsServiceMockFns,
 } from '@sim/testing/mocks/knowledge-tags-service.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   performSingleUpload: vi.fn(),
   performBulkUpload: vi.fn(),
-  markTimedOut: vi.fn(),
   retryProcessing: vi.fn(),
   generateKnowledgeBaseFileKey: vi.fn(),
 }))
@@ -53,10 +53,14 @@ vi.mock('@/lib/knowledge/documents/service', () => knowledgeDocumentsServiceMock
 
 vi.mock('@/lib/knowledge/tags/service', () => knowledgeTagsServiceMock)
 
+vi.mock(
+  '@/lib/knowledge/documents/processing-outbox-event',
+  () => knowledgeProcessingOutboxEventMock
+)
+
 vi.mock('@/lib/knowledge/orchestration/documents', () => ({
   performUploadKnowledgeDocument: hoisted.performSingleUpload,
   performUploadKnowledgeDocuments: hoisted.performBulkUpload,
-  performMarkKnowledgeDocumentTimedOut: hoisted.markTimedOut,
   performRetryKnowledgeDocumentProcessing: hoisted.retryProcessing,
 }))
 
@@ -452,6 +456,7 @@ describe('knowledge document application use cases', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: 'shared-user',
           workspaceId: 'workspace-a',
           delegationId: 'tool-call-1',
@@ -495,6 +500,7 @@ describe('knowledge document application use cases', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: 'shared-user',
           workspaceId: 'workspace-1',
           delegationId: 'tool-call-1',

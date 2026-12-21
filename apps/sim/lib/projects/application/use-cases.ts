@@ -19,6 +19,10 @@ import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery
 import { projectOperations } from '@/lib/projects/application/operations'
 import { archiveProjectInTransaction, finishProjectArchive } from '@/lib/projects/lifecycle'
 import { requireProjectApiEnabled } from '@/lib/projects/rollout.server'
+import {
+  isManagedWorkspaceDeletionRefused,
+  MANAGED_WORKSPACE_DELETION_REFUSED,
+} from '@/lib/workspaces/managed'
 
 type ProjectInput = ProjectAuthorizationInput & { projectId: string }
 /** Reads see one consistent snapshot without locking the rows writers need. */
@@ -192,7 +196,19 @@ export const archiveProject: OperationUseCase<
         input,
         'hold'
       )
-      const effects = await archiveProjectInTransaction(tx, context.record.id)
+      if (
+        await isManagedWorkspaceDeletionRefused(
+          requirePrincipalSubjectUserId(principal),
+          { projectId: context.record.id },
+          tx
+        )
+      ) {
+        throw new OrchestrationError('forbidden', MANAGED_WORKSPACE_DELETION_REFUSED)
+      }
+      const effects = await archiveProjectInTransaction(tx, context.record.id, {
+        kind: 'user',
+        id: requirePrincipalSubjectUserId(principal),
+      })
       return { context, effects }
     })
     if (!result.context.record.archivedAt)

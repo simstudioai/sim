@@ -202,7 +202,6 @@ export const DELETE = defineInternalJsonRoute({
         ? {
             membershipType: 'external',
             workspaceAccessRevoked: result.removal.workspaceAccessRevoked,
-            permissionGroupsRevoked: result.removal.permissionGroupsRevoked,
             credentialMembershipsRevoked: result.removal.credentialMembershipsRevoked,
             pendingInvitationsCancelled: result.removal.pendingInvitationsCancelled,
           }

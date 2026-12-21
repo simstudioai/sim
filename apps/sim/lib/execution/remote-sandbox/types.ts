@@ -232,6 +232,8 @@ export interface SandboxCodeResult {
   stdout: string
   stderr: string
   error?: SandboxCodeError
+  /** The code process's exit code, when the run failed as a process with one. */
+  exitCode?: number
   /** The provider stopped the code runner because its supplied execution budget elapsed. */
   timedOut?: boolean
   /** The provider ended execution for an infrastructure reason, not a user-program outcome. */

@@ -1,8 +1,13 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import type { CredentialGroupEnrollmentPrincipal, Principal } from '@sim/auth/principal'
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
-import type { OperationUseCase } from '@/lib/core/application'
+import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  OrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import {
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -62,6 +67,7 @@ interface AuthorizedCredentialGroupEnrollmentUseCaseDefinition<O, I, C, R> {
     input: I
     context: C
     linkOptionId: string | null
+    request?: OrchestrationRequestContext
   }): Promise<R>
 }
 
@@ -120,9 +126,11 @@ function defineAuthorizedCredentialGroupEnrollmentUseCase<
     async authorize({ principal, input }) {
       await authorize(principal, input)
     },
-    async execute({ principal, input }) {
+    async execute({ principal, input, request }) {
       const authorized = await authorize(principal, input)
-      return withResourceOutboundScope(authorized.context, () => definition.execute(authorized))
+      return withResourceOutboundScope(authorized.context, () =>
+        definition.execute({ ...authorized, request })
+      )
     },
   }
 }
@@ -230,6 +238,41 @@ async function completeEnrollment(
   return completion?.completed ?? null
 }
 
+/**
+ * Records an account someone connected through an invitation, in the log of the organization or
+ * workspace that invited them. The provider returned them here, so the request is their own client's.
+ */
+function recordAccountConnected(connection: {
+  operation: ApplicationOperation
+  principal: CredentialGroupEnrollmentPrincipal
+  context: PublicCredentialGroupEnrollmentIdentity
+  request?: OrchestrationRequestContext
+  created: boolean
+  credentialId: string
+  displayName: string
+  metadata: Record<string, string>
+}): void {
+  const { operation, principal, context, created, displayName } = connection
+  recordAudit({
+    workspaceId: context.workspaceId ?? null,
+    actorId: principal.userId,
+    action: created ? AuditAction.CREDENTIAL_CREATED : AuditAction.CREDENTIAL_RECONNECTED,
+    resourceType: AuditResourceType.CREDENTIAL,
+    resourceId: connection.credentialId,
+    resourceName: displayName,
+    description: `${created ? 'Connected' : 'Reconnected'} account "${displayName}"`,
+    metadata: {
+      ...connection.metadata,
+      ...resourceScopeFields(resourceScopeFromOwner(context)),
+      credentialGroupId: context.credentialGroupId,
+      enrollmentId: context.enrollmentId,
+      operation: operation.id,
+      actor: resolvePrincipalAuditAttribution(principal).actor,
+    },
+    request: connection.request,
+  })
+}
+
 interface PublicCredentialGroupOAuthInput {
   invitationToken: string
   optionId: string
@@ -323,9 +366,19 @@ export const completePublicCredentialGroupOAuth = defineAuthorizedCredentialGrou
     principal: CredentialGroupEnrollmentPrincipal
     input: CompletePublicCredentialGroupOAuthInput
   }) => resolveOAuthAttemptContext(principal, input.attempt),
-  async execute({ principal, input, context, linkOptionId }) {
+  async execute({ principal, input, context, linkOptionId, request }) {
     requireInvitationToken(principal, input.attempt.invitationToken)
     const completion = await completeCredentialGroupOAuth(context.oauth, input.attempt, input.code)
+    recordAccountConnected({
+      operation: credentialGroupEnrollmentOperations.completeOAuth,
+      principal,
+      context,
+      request,
+      created: completion.created,
+      credentialId: completion.credentialId,
+      displayName: completion.displayName,
+      metadata: { providerId: completion.providerId, credentialType: 'managed_oauth' },
+    })
     if (context.organizationId)
       await fireCredentialGroupTrigger({
         event: completion.created ? 'credential_added' : 'credential_reconnected',
@@ -412,7 +465,7 @@ export const completePublicCredentialGroupMcpOAuth =
         throw new OrchestrationError('conflict', 'MCP setup changed. Start authorization again.')
       return { ...identity, oauth }
     },
-    async execute({ principal, input, context }) {
+    async execute({ principal, input, context, request }) {
       requireInvitationToken(principal, input.attempt.invitationToken)
       const completion = await completeCredentialGroupMcpOAuth(
         context.oauth,
@@ -422,6 +475,20 @@ export const completePublicCredentialGroupMcpOAuth =
         input.attempt.configurationFingerprint,
         input.attempt.connectionIntent
       )
+      recordAccountConnected({
+        operation: credentialGroupEnrollmentOperations.completeMcpOAuth,
+        principal,
+        context,
+        request,
+        created: completion.created,
+        credentialId: completion.connectionId,
+        displayName: completion.displayName,
+        metadata: {
+          providerId: context.oauth.server.connectorId,
+          mcpServerId: completion.mcpServerId,
+          credentialType: 'managed_mcp',
+        },
+      })
       if (context.organizationId)
         await fireCredentialGroupTrigger({
           event: completion.created ? 'credential_added' : 'credential_reconnected',

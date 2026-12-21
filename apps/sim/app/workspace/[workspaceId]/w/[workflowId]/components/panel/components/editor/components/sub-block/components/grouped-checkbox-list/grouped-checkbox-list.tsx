@@ -24,12 +24,12 @@ interface SelectedCountDisplayProps {
 
 function SelectedCountDisplay({ noneSelected, allSelected, count }: SelectedCountDisplayProps) {
   if (noneSelected) {
-    return <span className='truncate text-[var(--text-muted)] text-sm'>None selected</span>
+    return <span className='truncate text-sm text-[var(--text-muted)]'>None selected</span>
   }
   if (allSelected) {
-    return <span className='truncate text-[var(--text-primary)] text-sm'>All selected</span>
+    return <span className='truncate text-sm text-[var(--text-primary)]'>All selected</span>
   }
-  return <span className='truncate text-[var(--text-primary)] text-sm'>{count} selected</span>
+  return <span className='truncate text-sm text-[var(--text-primary)]'>{count} selected</span>
 }
 
 interface GroupedCheckboxListProps {
@@ -118,13 +118,13 @@ export function GroupedCheckboxList({
         disabled={disabled}
         onClick={() => setOpen(true)}
         className={cn(
-          'flex w-full cursor-pointer justify-between rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] font-sans text-[var(--text-primary)] text-sm focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-[var(--surface-5)]',
+          'flex w-full cursor-pointer justify-between rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-[var(--surface-5)]',
           'hover-hover:bg-[var(--surface-active)]'
         )}
       >
         <span className='flex flex-1 items-center gap-2 truncate text-[var(--text-muted)]'>
           <ManageWorkspace className='size-4 shrink-0 opacity-50' />
-          <span className='truncate'>Configure PII Types</span>
+          <span className='truncate'>Configure PII types</span>
         </span>
         <SelectedCountDisplay
           noneSelected={noneSelected}
@@ -132,15 +132,11 @@ export function GroupedCheckboxList({
           count={selectedValues.length}
         />
       </Button>
-      <ChipModal open={open} onOpenChange={setOpen} srTitle='Select PII Types to Detect' size='lg'>
-        <ChipModalHeader onClose={() => setOpen(false)}>Select PII Types to Detect</ChipModalHeader>
+      <ChipModal open={open} onOpenChange={setOpen} srTitle='Select PII types to detect' size='lg'>
+        <ChipModalHeader onClose={() => setOpen(false)}>Select PII types to detect</ChipModalHeader>
         <ChipModalBody onWheel={(e) => e.stopPropagation()}>
-          <ChipModalField
-            type='custom'
-            title='PII types'
-            hint='Choose which types of personally identifiable information to detect and block.'
-          >
-            <div className='flex items-center justify-between border-[var(--border)] border-b pb-3'>
+          <ChipModalField type='custom' title='PII types'>
+            <div className='flex items-center justify-between border-b border-[var(--border)] pb-3'>
               <div className='flex items-center gap-2'>
                 <Checkbox
                   id='select-all'
@@ -158,7 +154,7 @@ export function GroupedCheckboxList({
                   htmlFor='select-all'
                   className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
                 >
-                  Select all entities
+                  Select all
                 </label>
               </div>
               <Button variant='ghost' onClick={handleClear} disabled={disabled || noneSelected}>
@@ -171,7 +167,7 @@ export function GroupedCheckboxList({
             <div className='flex flex-col gap-6'>
               {Object.entries(groupedOptions).map(([groupName, groupOptions]) => (
                 <div key={groupName}>
-                  <h3 className='mb-3 text-muted-foreground text-xs uppercase tracking-wider'>
+                  <h3 className='mb-3 text-xs tracking-wider text-muted-foreground uppercase'>
                     {groupName}
                   </h3>
                   <div className='flex flex-col gap-3'>

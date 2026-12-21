@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined, isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -6,14 +7,14 @@ import {
   getSailPointErrorMessage,
   readTotalCount,
   type SailPointAuth,
+  sailpointFetch,
   type SailPointFetchResult,
   type SailPointHosts,
-  sailpointFetch,
 } from '@/lib/internal/sailpoint/client'
 import type { SailPointInput } from '@/lib/internal/sailpoint/schema'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -26,6 +27,7 @@ export interface SailPointOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 type InputRecord = SailPointInput & Record<string, unknown>
@@ -44,8 +46,10 @@ type ResourceKey =
   | 'source'
   | 'task'
 type ResultKind =
+  | 'account-task'
   | 'aggregate'
   | 'count'
+  | 'lifecycle-state'
   | 'list'
   | 'request-access'
   | 'search'
@@ -67,6 +71,12 @@ const RESOURCE_KEYS = new Set<ResultKind>([
   'source',
   'task',
 ])
+
+const ACCOUNT_STATE_ACTIONS = {
+  sailpoint_disable_account: 'disable',
+  sailpoint_enable_account: 'enable',
+  sailpoint_unlock_account: 'unlock',
+} as const
 
 function queryString(params: Record<string, unknown>): string {
   const query = new URLSearchParams()
@@ -210,6 +220,30 @@ function outputForResult(result: SailPointFetchResult, kind: ResultKind): Respon
     return Response.json({ success: true, output: { [kind]: result.data } })
   }
 
+  if (kind === 'account-task') {
+    const body = toRecordOrNull(result.data)
+    return Response.json({
+      success: true,
+      output: {
+        accepted: true,
+        status: result.status,
+        taskId: toStringOrNull(body?.id),
+      },
+    })
+  }
+
+  if (kind === 'lifecycle-state') {
+    const body = toRecordOrNull(result.data)
+    return Response.json({
+      success: true,
+      output: {
+        accepted: true,
+        status: result.status,
+        accountActivityId: toStringOrNull(body?.accountActivityId),
+      },
+    })
+  }
+
   if (kind === 'request-access') {
     if (!isRecordLike(result.data)) {
       return failureResponse('SailPoint returned an invalid access-request response', 502)
@@ -268,7 +302,7 @@ async function executeLoad(
 
     const denied = await assertToolFileAccess(
       userFile.key,
-      context.userId,
+      { userId: context.userId, workspaceId: context.workspaceId },
       context.requestId,
       logger
     )
@@ -726,6 +760,78 @@ export async function executeSailPointOperation(
         'write'
       )
     }
+    case 'sailpoint_disable_account':
+    case 'sailpoint_enable_account':
+    case 'sailpoint_unlock_account': {
+      const action = ACCOUNT_STATE_ACTIONS[input.operation]
+      const body = filterUndefined({
+        forceProvisioning: input.forceProvisioning,
+        unlockIDNAccount:
+          input.operation === 'sailpoint_unlock_account' ? input.unlockIdnAccount : undefined,
+      })
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/accounts/v1/${encodeId(input.id, 'id')}/${action}`,
+          init: jsonRequest(body),
+        }),
+        'account-task'
+      )
+    }
+    case 'sailpoint_remove_account':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/accounts/v1/${encodeId(input.id, 'id')}/remove`,
+          init: { method: 'POST' },
+        }),
+        'account-task'
+      )
+    case 'sailpoint_disable_identity':
+    case 'sailpoint_enable_identity': {
+      const action = input.operation === 'sailpoint_disable_identity' ? 'disable' : 'enable'
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identities-accounts/v1/${encodeId(input.id, 'id')}/${action}`,
+          init: { method: 'POST' },
+        }),
+        'write'
+      )
+    }
+    case 'sailpoint_list_identity_profiles':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identity-profiles/v1${queryString({ filters: input.filters, sorters: input.sorters, limit: input.limit, offset: input.offset, count: input.count })}`,
+          init: { method: 'GET' },
+        }),
+        'list'
+      )
+    case 'sailpoint_list_lifecycle_states':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identity-profiles/v1/${encodeId(input.identityProfileId, 'identityProfileId')}/lifecycle-states${queryString({ sorters: input.sorters, limit: input.limit, offset: input.offset, count: input.count })}`,
+          init: { method: 'GET' },
+        }),
+        'list'
+      )
+    case 'sailpoint_set_lifecycle_state':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identities/v1/${encodeId(input.identityId, 'identityId')}/set-lifecycle-state`,
+          init: jsonRequest({ lifecycleStateId: input.lifecycleStateId }),
+        }),
+        'lifecycle-state'
+      )
     case 'sailpoint_get_task_status':
       return executeRequest(
         credentials,

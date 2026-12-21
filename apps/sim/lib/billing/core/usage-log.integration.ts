@@ -34,8 +34,8 @@ import {
   getBillingPeriodUsageCostByUser,
   getBillingPeriodWorkflowRunCountWithinBudget,
   getStampedPeriodRangeUsageCostByUser,
-  type RecordCumulativeUsageParams,
   recordCumulativeUsage,
+  type RecordCumulativeUsageParams,
 } from '@/lib/billing/core/usage-log'
 import { claimTerminalPeriod } from '@/lib/billing/cycle-close'
 
@@ -135,12 +135,17 @@ describe('Cumulative billing with PostgreSQL', () => {
         source text NOT NULL, description text NOT NULL, metadata jsonb,
         cost numeric NOT NULL, event_key text, billing_entity_type text,
         billing_entity_id text, billing_period_start timestamp, billing_period_end timestamp,
-        workspace_id text, workflow_id text, execution_id text,
+        workspace_id text, workflow_id text, execution_id text, budget_workspace_id text,
         created_at timestamp NOT NULL DEFAULT now()
       );
       CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
       WHERE event_key IS NOT NULL;
+      CREATE TABLE usage_log_cost_rollup_state (id text PRIMARY KEY, backfill_completed_at timestamptz, reads_enabled boolean NOT NULL DEFAULT false);
       CREATE TABLE driver_probe (id text PRIMARY KEY);
+      CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
+      CREATE TABLE workspace_usage_budget (
+        workspace_id text PRIMARY KEY, organization_id text NOT NULL, usage_limit numeric NOT NULL
+      );
       CREATE TABLE subscription (
         id text PRIMARY KEY, period_start timestamp, period_end timestamp,
         last_closed_period_start timestamp, allowance_period_start timestamp, allowance_seats integer, allowance_seat_months numeric, metadata json

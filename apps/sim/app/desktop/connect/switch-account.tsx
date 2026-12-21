@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { type AuthButtonProps, AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton as Chip, type AuthButtonProps } from '@sim/auth-ui'
 import { signOut } from '@/lib/auth/client'
 
 interface SwitchAccountProps {
@@ -37,9 +37,9 @@ export function SwitchAccount({ returnTo, variant = 'primary' }: SwitchAccountPr
   return (
     <Chip variant={variant} disabled={status === 'working'} onClick={() => void switchAccount()}>
       {status === 'working'
-        ? 'Signing out…'
+        ? 'Signing out...'
         : status === 'error'
-          ? 'Could not sign out — try again'
+          ? 'Failed to sign out. Try again.'
           : 'Switch account'}
     </Chip>
   )

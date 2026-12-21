@@ -51,7 +51,7 @@ export function TestRunPicker({ workspaceId, name, detail }: TestRunPickerProps)
             <RunDot run={run} />
             <DropdownMenuItemLabel label={runLabel(run, run.id === latestId)} />
             <span className='ml-auto flex shrink-0 items-center gap-1.5'>
-              <span className='text-[var(--text-muted)] text-caption'>{runResult(run)}</span>
+              <span className='text-caption text-[var(--text-muted)]'>{runResult(run)}</span>
               {run.version === 'draft' && (
                 <Badge variant='gray-secondary' size='sm'>
                   Draft

@@ -5,6 +5,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds, isEmailBlocked } from '@/lib/auth/ban'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
 import {
@@ -12,7 +13,7 @@ import {
   buildPersistedUserMessage,
   type PersistedFileAttachment,
 } from '@/lib/mothership/chat/persisted-message'
-import { chatPubSub } from '@/lib/mothership/chat-status'
+import { markStandInChat } from '@/lib/mothership/chat/stand-in'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import * as agentmail from '@/lib/mothership/inbox/agentmail-client'
@@ -29,6 +30,7 @@ import {
   getUserEntityPermissions,
   type PermissionType,
 } from '@/lib/workspaces/permissions/utils'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { getWorkspaceBilledAccountUserId } from '@/lib/workspaces/utils'
 
 const logger = createLogger('InboxExecutor')
@@ -69,6 +71,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       inboxProviderId: workspace.inboxProviderId,
       inboxSecretScope: workspace.inboxSecretScope,
       inboxMountedSecrets: workspace.inboxMountedSecrets,
+      retiredAt: workspace.retiredAt,
     })
     .from(workspace)
     .where(eq(workspace.id, inboxTask.workspaceId))
@@ -80,6 +83,11 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       workspaceId: inboxTask.workspaceId,
     })
     await markTaskFailed(taskId, 'Workspace not found')
+    return
+  }
+
+  if (ws.retiredAt) {
+    await markTaskFailed(taskId, WORKSPACE_RETIRED_MESSAGE)
     return
   }
 
@@ -161,6 +169,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
         message: titleInput,
         model: 'claude-opus-4-8',
         userId,
+        userIsActing: actor.secretActorUserId !== null,
         workspaceId: ws.id,
       })
         .then(async (title) => {
@@ -263,6 +272,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       ...(context.length > 0 ? { context } : {}),
     }
 
+    if (chatId && actor.secretActorUserId === null) await markStandInChat(chatId)
     const result = await runHeadlessCopilotLifecycle(requestPayload, {
       userId,
       workspaceId: ws.id,
@@ -273,6 +283,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       billingAttribution,
       ...(userPermission ? { userPermission } : {}),
       secretActorUserId: actor.secretActorUserId,
+      userIsActing: actor.secretActorUserId !== null,
       secretMountPolicy,
     })
 
@@ -412,10 +423,10 @@ interface InboxExecutionActor {
  * An unattributed message resolves to the workspace owner so the run has a real
  * user for billing and workspace reads, and the owner is typically an admin. Left
  * alone, that hands an allowlisted external correspondent the owner's write
- * authority: `create_workflow` and `edit_workflow` gate on
- * `requiredPermission: 'write'`, and `run_workflow` is gated by the headless
- * client-fallback bar in `executeTool` — it carries no catalog permission of its
- * own. A workflow built or run through any of them executes with
+ * authority: workflow edits through `sim_cli` need the write role, and
+ * `run_workflow` is gated by the headless client-fallback bar in `executeTool` —
+ * it carries no catalog permission of its own. A workflow built or run through
+ * either executes with
  * `enforceCredentialAccess`, resolving the owner's workspace *and personal*
  * secrets. That is the same reach `secretActorUserId: null` already refuses for a
  * direct mount, so refusing it here keeps one answer rather than two.

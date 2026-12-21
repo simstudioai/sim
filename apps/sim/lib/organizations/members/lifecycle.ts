@@ -2,10 +2,13 @@ import { member, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq, isNull } from 'drizzle-orm'
-import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationUserMutationLocks,
+  type OrganizationLockMode,
+} from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
 import { stopRunsWithoutWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 
@@ -44,11 +47,22 @@ export interface SuspendMemberResult {
  */
 export async function suspendMemberTx(
   tx: DbTransaction,
-  params: { userId: string; organizationId: string; source: SuspensionSource }
+  params: {
+    userId: string
+    organizationId: string
+    source: SuspensionSource
+    /**
+     * `shared` is enough: suspension changes one person, its owner guard reads a role only the
+     * exclusive lock changes, and it is ordered against that person's run admissions by their
+     * user row. A caller already holding the lock shared must pass it, never upgrade.
+     */
+    organizationLock?: OrganizationLockMode
+  }
 ): Promise<SuspendMemberResult> {
   await acquireOrganizationUserMutationLocks(tx, {
     userId: params.userId,
     organizationIds: [params.organizationId],
+    organizationLock: params.organizationLock,
   })
 
   const [membership] = await tx
@@ -70,10 +84,7 @@ export async function suspendMemberTx(
     .where(and(eq(user.id, params.userId), isNull(user.suspendedAt)))
     .returning({ id: user.id })
 
-  const sessions = await revokeUserSessionsTx(tx, {
-    userId: params.userId,
-    organizationId: params.organizationId,
-  })
+  const sessions = await revokeUserSessionsTx(tx, { userId: params.userId })
 
   const stoppedRuns = await stopLiveRunsTx(tx, { userId: params.userId })
   return { suspended: Boolean(updated), sessionsRevoked: sessions.revoked, stoppedRuns }

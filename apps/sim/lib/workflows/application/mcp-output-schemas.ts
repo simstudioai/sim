@@ -140,28 +140,27 @@ export async function snapshotMcpToolOutputSchemas(
     )
   )
 
-  let next = blocks
+  /** Copied on the first snapshot, so an edit that records none returns `blocks` itself. */
+  let next: Record<string, BlockState> | undefined
   for (const { blockId, server, tool } of targets) {
     const declared = discovered.get(server)?.find((candidate) => candidate.name === tool)
     if (!declared) continue
-    const block = next[blockId]
+    const block = (next ?? blocks)[blockId]
     if (!block) continue
     const snapshot: unknown = createMcpToolOutputSnapshot(server, tool, declared.outputSchema)
-    next = {
-      ...next,
-      [blockId]: {
-        ...block,
-        subBlocks: {
-          ...block.subBlocks,
-          [MCP_TOOL_OUTPUT_SCHEMA_SUBBLOCK]: {
-            id: MCP_TOOL_OUTPUT_SCHEMA_SUBBLOCK,
-            type: 'code',
-            // Stored as the JSON object it is, like the editor's `_toolSchema`; `SubBlockState` types only scalar field values.
-            value: snapshot as SubBlockState['value'],
-          },
+    next ??= { ...blocks }
+    next[blockId] = {
+      ...block,
+      subBlocks: {
+        ...block.subBlocks,
+        [MCP_TOOL_OUTPUT_SCHEMA_SUBBLOCK]: {
+          id: MCP_TOOL_OUTPUT_SCHEMA_SUBBLOCK,
+          type: 'code',
+          // Stored as the JSON object it is, like the editor's `_toolSchema`; `SubBlockState` types only scalar field values.
+          value: snapshot as SubBlockState['value'],
         },
       },
     }
   }
-  return next
+  return next ?? blocks
 }

@@ -13,7 +13,7 @@ vi.mock(
 import { workspaceFileOwnerAdapter } from '@/lib/mothership/file-owners/workspace'
 
 const readMetadata = readWorkspaceFileMetadataMockFns.mockReadWorkspaceFileMetadata
-const ingress = { userId: 'user', workspaceId: 'workspace', chatId: 'chat' }
+const ingress = { userId: 'user', userIsActing: true, workspaceId: 'workspace', chatId: 'chat' }
 
 beforeEach(() => {
   readMetadata.mockReset()

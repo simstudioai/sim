@@ -7,7 +7,6 @@ import {
   type ManagedMcpToolSnapshot,
   mcpServers,
 } from '@sim/db/schema'
-import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import {
@@ -19,7 +18,7 @@ import {
   resourceScopeCondition,
   sameResourceScopeCondition,
 } from '@/lib/core/resource-scope.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { resolveAccountWrite } from '@/lib/credential-groups/account-rules'
 import type { OrganizationCredentialType } from '@/lib/credential-groups/credential-types'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
@@ -32,9 +31,10 @@ import {
 import type { ManagedMcpAccountIdentity } from '@/lib/credential-groups/mcp-account-identity'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const MANAGED_MCP_TOKEN_SET_TYPE = 'managed-mcp-oauth-token-set' as const
@@ -71,15 +71,18 @@ export interface ManagedMcpRuntimeCredential {
   workspaceId: string
   tokenVersion: string
   tokens: OAuthTokens
+  /** When the stored access token stops working; null when the server gave no lifetime. */
+  accessTokenExpiresAt: Date | null
   tools: ManagedMcpToolSnapshot[]
 }
 
 export class ManagedMcpCredentialError extends Error {
   constructor(
     message: string,
-    readonly statusCode: 401 | 403 | 404 | 500
+    readonly statusCode: 401 | 403 | 404 | 500,
+    options?: ErrorOptions
   ) {
-    super(message)
+    super(message, options)
     this.name = 'ManagedMcpCredentialError'
   }
 }
@@ -112,8 +115,7 @@ export async function encryptManagedMcpTokens(
 
 async function decryptManagedMcpEnvelope(encrypted: string): Promise<ManagedMcpTokenEnvelope> {
   try {
-    const { decrypted } = await decryptSecret(encrypted)
-    const parsed: unknown = JSON.parse(decrypted)
+    const parsed = await decryptSecretJson(encrypted)
     if (!parsed || typeof parsed !== 'object') throw new Error('Invalid token envelope')
     const envelope = parsed as Record<string, unknown>
     if (
@@ -135,10 +137,9 @@ async function decryptManagedMcpEnvelope(encrypted: string): Promise<ManagedMcpT
         : {}),
     }
   } catch (error) {
-    throw new ManagedMcpCredentialError(
-      `Managed MCP credential token data is invalid: ${getErrorMessage(error)}`,
-      500
-    )
+    throw new ManagedMcpCredentialError('Managed MCP credential token data is invalid', 500, {
+      cause: error,
+    })
   }
 }
 
@@ -229,6 +230,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
       status: credential.managedOauthStatus,
       encryptedTokens: credential.encryptedOauthTokenSet,
       tools: credential.mcpTools,
+      accessTokenExpiresAt: credential.accessTokenExpiresAt,
       oauthConfigVersion: credential.mcpOauthConfigVersion,
       serverOauthConfigVersion: mcpServers.oauthConfigVersion,
       grantedAt: credential.grantedAt,
@@ -313,6 +315,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
     tokenVersion: row.encryptedTokens,
     grantedAt: row.grantedAt,
     tokens: envelope.tokens,
+    accessTokenExpiresAt: row.accessTokenExpiresAt,
     tools: row.tools,
   }
 }
@@ -562,6 +565,9 @@ export async function saveManagedMcpRuntimeTokens(
       .returning({ id: credential.id })
     if (updated.length !== 1) {
       throw new ManagedMcpCredentialError('Managed MCP credential grant changed', 401)
+    }
+    if (!tokens) {
+      await enqueueConnectionReconnectNotices(tx, { kind: 'managed', ids: [credentialId] })
     }
     return encryptedOauthTokenSet
   })

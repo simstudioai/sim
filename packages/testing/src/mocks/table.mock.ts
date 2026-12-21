@@ -117,13 +117,11 @@ export const tableMockFns = {
   mockRemapGroupColumnRefs: vi.fn(),
   mockBuildColumnIdByName,
   mockBuildColumnNameById,
-  mockBuildIdByName: vi.fn(
-    (schema: { columns: readonly MockColumnRef[] }): Map<string, string> =>
-      mockBuildColumnIdByName(schema.columns)
+  mockBuildIdByName: vi.fn((schema: { columns: readonly MockColumnRef[] }): Map<string, string> =>
+    mockBuildColumnIdByName(schema.columns)
   ),
-  mockBuildNameById: vi.fn(
-    (schema: { columns: readonly MockColumnRef[] }): Map<string, string> =>
-      mockBuildColumnNameById(schema.columns)
+  mockBuildNameById: vi.fn((schema: { columns: readonly MockColumnRef[] }): Map<string, string> =>
+    mockBuildColumnNameById(schema.columns)
   ),
   mockRemapViewConfigColumnRefs: vi.fn(),
   mockRowDataNameToId: vi.fn(

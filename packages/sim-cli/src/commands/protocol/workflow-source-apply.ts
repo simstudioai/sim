@@ -67,8 +67,8 @@ import {
   markdownCell,
   printRefusal,
   refusedExitCode,
-  SUMMARY_ROWS,
   shellWord,
+  SUMMARY_ROWS,
   summaryFileFlag,
   summaryFileOption,
   summaryMarker,
@@ -91,11 +91,11 @@ import {
 import { printSideEffects } from './workflow-run-follow'
 import {
   type NamedTestRun,
-  type RunOutcome,
-  type RunRequest,
   readRuns,
   runFlags,
   runLabel,
+  type RunOutcome,
+  type RunRequest,
   runTests,
 } from './workflow-test-runs'
 
@@ -574,7 +574,7 @@ async function deployStep(
         command: deployCommand,
         reason:
           primerSurface() === 'chat'
-            ? `The workflow is deployed and its draft now differs from the live version: test the draft with sim_cli (\`workflows run ${data.workflowId} --dry --input '{…}'\`), then deploy it if that run completed.`
+            ? `The workflow is deployed and its draft now differs from the live version: test the draft with sim_cli (\`workflows run ${data.workflowId} --dry --trigger <name> --input '{…}'\`), then deploy it if that run completed.`
             : `The workflow is deployed and its draft now differs from the live version: deploy to make the change live (or ${options.verb} with --deploy).${options.testedDeploy ? ` The draft is untested: \`${options.testedDeploy}\` tests and deploys it in one step.` : ''}`,
       },
     }

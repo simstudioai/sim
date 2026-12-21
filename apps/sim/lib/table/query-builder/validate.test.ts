@@ -114,8 +114,7 @@ describe('validatePredicate — leaves that would silently widen a bulk write', 
 })
 
 /**
- * The copilot's `query_user_table` catalog entry still advertises the legacy
- * `$`-grammar, so the agent sends `{ status: { $eq: 'x' } }`. That shape hit
+ * An agent writing the legacy `$`-grammar sends `{ status: { $eq: 'x' } }`. That shape hit
  * `validateLeaf` with `field: undefined` and came back as
  * `Unknown filter column "undefined"` — a message that sends an LLM retrying
  * column names instead of switching grammars.

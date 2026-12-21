@@ -4,8 +4,8 @@ import type {
 } from '@/tools/revenuecat/types'
 import {
   extractSubscriber,
-  SUBSCRIBER_OUTPUT,
   shapeSubscriber,
+  SUBSCRIBER_OUTPUT,
   throwIfRevenueCatError,
 } from '@/tools/revenuecat/types'
 import type { ToolConfig } from '@/tools/types'

@@ -42,20 +42,20 @@ Common five-field cron expressions:
 
 Each Schedule block receives a separate schedule record with its own expression and failure counter. A workflow can have several Schedule triggers.
 
-Deployment starts the configured schedules. Updating deployment uses the new schedule configuration; undeploying removes the schedule registrations. A queued job checks the registration before starting, while an already-executing run is separate from new starts.
+Deployment starts the configured schedules. Updating deployment uses the new schedule configuration; undeploying removes the schedule registrations. A run waiting to start checks that its schedule still exists; a run already in progress is not stopped.
 
-Self-hosted deployments need an external scheduler calling the authenticated schedule endpoint. See [background jobs](/platform/self-hosting/background-jobs) for setup and verification.
+Self-hosted deployments need an external scheduler calling the authenticated schedule endpoint. See [background jobs](/platform/self-hosting/scaling#background-jobs) for setup and verification.
 
 ## Automatic disabling
 
 A schedule disables after 100 consecutive failures. A successful run resets the counter. Sim also turns a schedule off right away when a run can't be authenticated or authorized, the workflow is gone, the schedule is no longer valid, or the run needs a paid plan.
 
-The block shows a disabled badge with the reason; fix the cause, then use the badge to reactivate it. The schedule APIs return the reason as `disabledReason`, and the schedule's creator and the workspace admins get an email. To react in a workflow, use the **Schedule Disabled** event of [Sim Workspace Events](/workflows/triggers/sim).
+The block shows a disabled badge with the reason; fix the cause, then use the badge to reactivate it. The schedule APIs return the reason as `disabledReason`, and the schedule's creator and the workspace Admins get an email. To react in a workflow, use the **Schedule Disabled** event of [Sim Workspace Events](/workflows/triggers/sim).
 
-When execution admission is rate-limited with HTTP `429`, the schedule defers the attempt for five minutes without counting it as a workflow failure. Other failure classes, including repeated usage-limit refusals, can contribute to automatic disabling. Scheduled runs remain subject to the deployment's execution policy.
+When a scheduled run is refused by a rate limit (HTTP `429`), the schedule tries again five minutes later without counting it as a failure. Other failure classes, including repeated usage-limit refusals, can contribute to automatic disabling. Scheduled runs remain subject to the deployment's execution policy.
 
 ## Related docs
 
 - [How workflows run](/workflows/how-it-runs)
 - [Deployment](/workflows/deployment)
-- [Self-hosted background jobs](/platform/self-hosting/background-jobs)
+- [Self-hosted background jobs](/platform/self-hosting/scaling#background-jobs)

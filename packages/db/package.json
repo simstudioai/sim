@@ -5,7 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=20.0.0"
   },
   "exports": {
@@ -25,9 +25,33 @@
       "types": "./pool-profiles.ts",
       "default": "./pool-profiles.ts"
     },
+    "./organization-api-key-scopes": {
+      "types": "./organization-api-key-scopes.ts",
+      "default": "./organization-api-key-scopes.ts"
+    },
+    "./personal-api-key-scopes": {
+      "types": "./personal-api-key-scopes.ts",
+      "default": "./personal-api-key-scopes.ts"
+    },
     "./sealed-text": {
       "types": "./sealed-text.ts",
       "default": "./sealed-text.ts"
+    },
+    "./sealed-json": {
+      "types": "./sealed-json.ts",
+      "default": "./sealed-json.ts"
+    },
+    "./audit-organization-backfill": {
+      "types": "./audit-organization-backfill.ts",
+      "default": "./audit-organization-backfill.ts"
+    },
+    "./sealed-json-backfill": {
+      "types": "./sealed-json-backfill.ts",
+      "default": "./sealed-json-backfill.ts"
+    },
+    "./sealing-targets": {
+      "types": "./sealing-targets.ts",
+      "default": "./sealing-targets.ts"
     },
     "./legacy-owner-claim-offers": {
       "types": "./legacy-owner-claim-offers.ts",
@@ -41,6 +65,14 @@
     "./testing/explain": {
       "types": "./testing/explain.ts",
       "default": "./testing/explain.ts"
+    },
+    "./testing/statements": {
+      "types": "./testing/statements.ts",
+      "default": "./testing/statements.ts"
+    },
+    "./testing/access-grant-fixtures": {
+      "types": "./testing/access-grant-fixtures.ts",
+      "default": "./testing/access-grant-fixtures.ts"
     },
     "./testing/test-infrastructure": {
       "types": "./testing/test-infrastructure.ts",
@@ -58,15 +90,11 @@
     "db:reconcile-fork-kb-file-ownership": "bun --env-file=.env run ./scripts/reconcile-fork-kb-file-ownership.ts",
     "db:reconcile-workspace-storage": "bun --env-file=.env run ./scripts/reconcile-workspace-storage.ts",
     "db:backfill-issued-subscription-offers": "bun --env-file=.env run ./scripts/backfill-issued-subscription-offers.ts",
-    "db:seal-account-tokens": "bun --env-file=.env run ./scripts/seal-account-tokens.ts",
+    "db:seal-workflow-secrets": "bun --env-file=.env run ./scripts/seal-workflow-secrets.ts",
     "db:purge-search-projection": "bun --no-env-file ./scripts/purge-search-projection.ts",
     "db:studio": "bunx drizzle-kit studio --config=./drizzle.config.ts",
     "test": "vitest run",
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "type-check": "bun check"
   },
   "dependencies": {
     "@sim/logger": "workspace:*",
@@ -77,10 +105,9 @@
   },
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.5.0",
     "@types/node": "24.19.2",
     "drizzle-kit": "0.31.11",
-    "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   }
 }

@@ -91,6 +91,12 @@ vi.mock('@/lib/logs/projection', async (importOriginal) => {
       viewer.hidesTraceSpans
         ? { hideTraceSpans: true, hideCostInfo: false }
         : actual.resolveLogFieldProjection(...args),
+    resolveViewerLogFieldProjection: async (
+      ...args: Parameters<typeof actual.resolveViewerLogFieldProjection>
+    ) =>
+      viewer.hidesTraceSpans
+        ? { hideTraceSpans: true, hideCostInfo: false }
+        : actual.resolveViewerLogFieldProjection(...args),
   }
 })
 
@@ -117,8 +123,8 @@ import { materializeExecutionData } from '@/lib/logs/execution/trace-store'
 import { AGENT_MEMORY_RETRIEVAL_TOOL_ID } from '@/lib/memory/retrieval-tool-types'
 import { WorkflowTestSession } from '@/lib/workflow-tests/session'
 import {
-  type ExecuteManualWorkflowInput,
   executeManualWorkflowFromBlockOperation,
+  type ExecuteManualWorkflowInput,
   executeManualWorkflowOperation,
 } from '@/lib/workflows/application/execute-manual-workflow'
 import { readWorkflowRun } from '@/lib/workflows/application/read-workflow-run'

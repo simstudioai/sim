@@ -2,6 +2,7 @@ import type { Readable } from 'node:stream'
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
+  CopyObjectCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -323,6 +324,21 @@ export async function headS3Object(
     }
     throw error
   }
+}
+
+/** Copies an object to another key of the same bucket inside S3 (`CopyObject`, up to 5 GB). */
+export async function copyS3Object(
+  sourceKey: string,
+  targetKey: string,
+  config: S3Config
+): Promise<void> {
+  await getS3Client().send(
+    new CopyObjectCommand({
+      Bucket: config.bucket,
+      Key: targetKey,
+      CopySource: `${config.bucket}/${encodeURIComponent(sourceKey)}`,
+    })
+  )
 }
 
 /** Deletes an upload object only if it is still the version the caller inspected. */

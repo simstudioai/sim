@@ -1,8 +1,6 @@
 'use client'
 
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -15,8 +13,8 @@ import {
   Button,
   Calendar,
   ChipCombobox,
-  type ComboboxOption,
   cn,
+  type ComboboxOption,
   Library,
   OverflowText,
   Popover,
@@ -30,11 +28,7 @@ import { formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import type {
-  WorkflowLogDetail,
-  WorkflowLogRow,
-  WorkflowLogSummary,
-} from '@/lib/api/contracts/logs'
+import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
 import { formatDateShort } from '@/lib/core/utils/date-display'
@@ -68,10 +62,6 @@ import {
   Resource,
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  SnapshotBoundary,
-  SnapshotModalFallback,
-} from '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/snapshot-boundary'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
 import { useSearchState } from '@/app/workspace/[workspaceId]/logs/hooks/use-search-state'
@@ -93,7 +83,7 @@ import {
   useCancelExecution,
   useDashboardStats,
   useLogByExecutionId,
-  useLogDetail,
+  useLogPanelDetail,
   useLogSnapshotUpdates,
   useLogsSnapshot,
   useNewLogCount,
@@ -101,10 +91,11 @@ import {
 } from '@/hooks/queries/logs'
 import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
 import { useDebounce } from '@/hooks/use-debounce'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
-import { Dashboard, LogDetails, LogRowContextMenu } from './components'
+import { Dashboard, LogDetails, LogRowContextMenu, RunPreview } from './components'
 import {
   formatDate,
   getDisplayStatus,
@@ -118,23 +109,18 @@ import {
   workflowEditorPath,
 } from './utils'
 
-/**
- * Lazy per the code-splitting rule in `sim-imports.md`: the snapshot renders the workflow
- * preview canvas, whose graph is ~7.6 MB of source (the editor's sub-block components and
- * the generated tool metadata). Both render sites are gated on client-only state (a preview
- * selection / an opened detail), so the chunk is fetched on first use, never during SSR or
- * hydration. The now-dead barrel re-export is deleted — with no `sideEffects: false`, a
- * leftover re-export would silently defeat this split.
- */
-const ExecutionSnapshot = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot'
-  ).then((m) => ({ default: m.ExecutionSnapshot }))
-)
-
 const LOGS_PER_PAGE = 50 as const
 const LIVE_REFRESH_INTERVAL_MS = 10_000 as const
-const ACTIVE_RUN_DETAIL_REFRESH_MS = 3_000 as const
+/**
+ * How long a row stepped to by keyboard stays selected before its detail is read, so stepping
+ * through rows reads only the row the user stops on.
+ */
+const STEPPED_DETAIL_SETTLE_MS = 250
+/**
+ * How long after the pointer enters a row its detail is prefetched; a sweep across rows reads only
+ * the last row it entered.
+ */
+const HOVER_PREFETCH_DWELL_MS = 150
 
 const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'workflow', header: 'Workflow' },
@@ -145,9 +131,13 @@ const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'duration', header: 'Duration' },
 ]
 
+const LOG_COLUMNS_WITHOUT_COST = LOG_COLUMNS.filter((column) => column.id !== 'cost')
+
 interface LogSelectionState {
   selectedLogId: string | null
   isSidebarOpen: boolean
+  /** Whether the selection was last moved by keyboard stepping rather than opened directly. */
+  isStepping: boolean
 }
 
 type LogSelectionAction =
@@ -163,15 +153,17 @@ function logSelectionReducer(
   switch (action.type) {
     case 'TOGGLE_LOG':
       if (state.selectedLogId === action.logId && state.isSidebarOpen) {
-        return { selectedLogId: null, isSidebarOpen: false }
+        return { selectedLogId: null, isSidebarOpen: false, isStepping: false }
       }
-      return { selectedLogId: action.logId, isSidebarOpen: true }
+      return { selectedLogId: action.logId, isSidebarOpen: true, isStepping: false }
     case 'SELECT_LOG':
-      return { ...state, selectedLogId: action.logId }
+      return { ...state, selectedLogId: action.logId, isStepping: true }
     case 'CLOSE_SIDEBAR':
-      return { selectedLogId: null, isSidebarOpen: false }
+      return { selectedLogId: null, isSidebarOpen: false, isStepping: false }
     case 'TOGGLE_SIDEBAR':
-      return state.selectedLogId ? { ...state, isSidebarOpen: !state.isSidebarOpen } : state
+      return state.selectedLogId
+        ? { ...state, isSidebarOpen: !state.isSidebarOpen, isStepping: false }
+        : state
     default:
       return state
   }
@@ -230,13 +222,6 @@ function getTriggerIcon(
   return TriggerIcon
 }
 
-function activeRunRefetchInterval(query: { state: { data?: WorkflowLogDetail } }) {
-  const status = query.state.data?.status
-  return status === 'running' || status === 'pending' || status === 'redacting'
-    ? ACTIVE_RUN_DETAIL_REFRESH_MS
-    : false
-}
-
 /**
  * Logs page component displaying workflow execution history.
  * Supports filtering, search, live updates, and detailed log inspection.
@@ -269,10 +254,12 @@ export default function Logs() {
   const setViewMode = useFilterStore((s) => s.setViewMode)
   const isDashboardView = viewMode === 'dashboard'
 
-  const [{ selectedLogId, isSidebarOpen }, dispatch] = useReducer(logSelectionReducer, {
+  const [{ selectedLogId, isSidebarOpen, isStepping }, dispatch] = useReducer(logSelectionReducer, {
     selectedLogId: null,
     isSidebarOpen: false,
+    isStepping: false,
   })
+  const settledLogId = useDebounce(selectedLogId, STEPPED_DETAIL_SETTLE_MS)
 
   const [executionId, setExecutionId] = useQueryState(executionIdParam.key, executionIdParam.parser)
   const [pendingExecutionId, setPendingExecutionId] = useState<string | null>(() => executionId)
@@ -282,7 +269,7 @@ export default function Logs() {
    * orchestrator must clear it when the panel closes so a lingering `?tab=trace`
    * never carries over to the next log opened from the list.
    */
-  const [, setLogDetailsTab] = useQueryState(logDetailsTabParam.key, {
+  const [logDetailsTab, setLogDetailsTab] = useQueryState(logDetailsTabParam.key, {
     ...logDetailsTabParam.parser,
     ...logDetailsTabUrlKeys,
   })
@@ -320,6 +307,9 @@ export default function Logs() {
     onClear: onClearSort,
   } = useUrlSort(logSortParams, logFilterUrlKeys)
   const userPermissions = useUserPermissionsContext()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canExport = isCapabilityAllowed('logs.export')
+  const canViewCost = isCapabilityAllowed('logs.cost')
 
   const [contextMenuOpen, setContextMenuOpen] = useState(false)
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
@@ -329,13 +319,13 @@ export default function Logs() {
 
   const queryClient = useQueryClient()
 
-  const selectedDetailQuery = useLogDetail(selectedLogId ?? undefined, workspaceId, {
-    enabled: isSidebarOpen,
-    refetchInterval: activeRunRefetchInterval,
-  })
-
-  const previewDetailQuery = useLogDetail(previewLogId ?? undefined, workspaceId, {
-    refetchInterval: activeRunRefetchInterval,
+  const [isExecutionSnapshotOpen, setIsExecutionSnapshotOpen] = useState(false)
+  const selectedDetailQuery = useLogPanelDetail(selectedLogId ?? undefined, workspaceId, {
+    enabled: isSidebarOpen && (!isStepping || settledLogId === selectedLogId),
+    showsTraceContent:
+      isCapabilityAllowed('logs.trace_spans') &&
+      (logDetailsTab === 'trace' || isExecutionSnapshotOpen),
+    previewLogId,
   })
 
   const logFilters = useMemo(
@@ -411,11 +401,24 @@ export default function Logs() {
   const selectedLogFromList = selectedLogIndex >= 0 ? logs[selectedLogIndex] : null
   const selectedLog = selectedDetailQuery.data ?? selectedLogFromList ?? null
 
+  const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handleLogHover = useCallback(
     (rowId: string) => {
-      prefetchLogDetail(queryClient, rowId, workspaceId)
+      if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+      // The open row is already read by the panel, in whichever shape it shows.
+      if (rowId === selectedLogIdRef.current && isSidebarOpenRef.current) return
+      hoverPrefetchTimerRef.current = setTimeout(() => {
+        hoverPrefetchTimerRef.current = null
+        prefetchLogDetail(queryClient, rowId, workspaceId)
+      }, HOVER_PREFETCH_DWELL_MS)
     },
     [queryClient, workspaceId]
+  )
+  useEffect(
+    () => () => {
+      if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current)
+    },
+    []
   )
 
   useFolders(workspaceId)
@@ -514,8 +517,8 @@ export default function Logs() {
   }, [writeExecutionId])
 
   /**
-   * Strip the `tab` param whenever the detail panel transitions from open to
-   * closed — by the X button, toggling the same row, or the keyboard — so
+   * Strip the `tab` param and close the run snapshot whenever the detail panel transitions from
+   * open to closed — by the X button, toggling the same row, or the keyboard — so
    * reopening another log starts on overview rather than inheriting the closed
    * log's tab. Guarded on a prior-open ref so an initial deep-linked `?tab=` is
    * preserved (the panel isn't open yet on first mount).
@@ -527,6 +530,7 @@ export default function Logs() {
     } else if (wasSidebarOpenRef.current) {
       wasSidebarOpenRef.current = false
       setLogDetailsTab(null)
+      setIsExecutionSnapshotOpen(false)
     }
   }, [isSidebarOpen, setLogDetailsTab])
 
@@ -615,7 +619,7 @@ export default function Logs() {
       await retryExecution.mutateAsync({ workflowId, executionId })
       toast.success('Retry started')
     } catch {
-      toast.error('Failed to retry execution')
+      toast.error('Failed to retry run')
     }
   }, [])
 
@@ -832,6 +836,8 @@ export default function Logs() {
       onRetryExecution={handleRetrySidebarExecution}
       isRetryPending={retryExecution.isPending}
       onActiveTabChange={handleActiveTabChange}
+      isExecutionSnapshotOpen={isExecutionSnapshotOpen}
+      onExecutionSnapshotOpenChange={setIsExecutionSnapshotOpen}
     />
   )
 
@@ -933,8 +939,8 @@ export default function Logs() {
     []
   )
   const suggestionEngine = useMemo(
-    () => new SearchSuggestions(workflowsData, foldersData, triggersData),
-    [workflowsData, foldersData, triggersData]
+    () => new SearchSuggestions(workflowsData, foldersData, triggersData, canViewCost),
+    [workflowsData, foldersData, triggersData, canViewCost]
   )
 
   const handleFiltersChange = useCallback(
@@ -1018,7 +1024,7 @@ export default function Logs() {
             )}
             {sections.map((section) => (
               <div key={section.title}>
-                <div className='px-3 py-1.5 text-[var(--text-tertiary)] text-caption uppercase tracking-wide'>
+                <div className='px-3 py-1.5 text-caption tracking-wide text-[var(--text-tertiary)] uppercase'>
                   {section.title}
                 </div>
                 {section.suggestions.map((suggestion) => {
@@ -1042,8 +1048,8 @@ export default function Logs() {
         ) : (
           <div className='py-1'>
             {suggestionType === 'filters' && (
-              <div className='px-3 py-1.5 text-[var(--text-tertiary)] text-caption uppercase tracking-wide'>
-                SUGGESTED FILTERS
+              <div className='px-3 py-1.5 text-caption tracking-wide text-[var(--text-tertiary)] uppercase'>
+                Suggested filters
               </div>
             )}
             {suggestions.map((suggestion, index) => (
@@ -1094,14 +1100,14 @@ export default function Logs() {
       options: [
         { id: 'date', label: 'Date' },
         { id: 'duration', label: 'Duration' },
-        { id: 'cost', label: 'Cost' },
+        ...(canViewCost ? [{ id: 'cost', label: 'Cost' }] : []),
         { id: 'status', label: 'Status' },
       ],
       active: activeSort,
       onSort,
       onClear: onClearSort,
     }),
-    [activeSort, onSort, onClearSort]
+    [activeSort, canViewCost, onSort, onClearSort]
   )
 
   const searchConfig = useMemo<SearchConfig>(
@@ -1140,12 +1146,16 @@ export default function Logs() {
 
   const headerActions = useMemo<ResourceAction[]>(
     () => [
-      {
-        text: 'Export',
-        icon: Download,
-        onSelect: handleExport,
-        disabled: !userPermissions.canEdit || isExporting || !hasExportableLogs,
-      },
+      ...(canExport
+        ? [
+            {
+              text: 'Export',
+              icon: Download,
+              onSelect: handleExport,
+              disabled: !userPermissions.canEdit || isExporting || !hasExportableLogs,
+            },
+          ]
+        : []),
       getLogsRefreshAction({
         newLogCount: isDashboardView ? 0 : newLogCount,
         hasUpdates: !isDashboardView && hasSnapshotUpdates,
@@ -1171,6 +1181,7 @@ export default function Logs() {
       isVisuallyRefreshing,
       handleRefresh,
       handleExport,
+      canExport,
       userPermissions.canEdit,
       isExporting,
       hasExportableLogs,
@@ -1196,7 +1207,7 @@ export default function Logs() {
         />
         {isDashboardView ? (
           <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
-            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-6'>
+            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6'>
               <Dashboard
                 stats={dashboardStatsQuery.data}
                 isLoading={dashboardStatsQuery.isLoading}
@@ -1210,7 +1221,7 @@ export default function Logs() {
           <Resource.Table
             apiRef={resourceTableRef}
             virtualized
-            columns={LOG_COLUMNS}
+            columns={canViewCost ? LOG_COLUMNS : LOG_COLUMNS_WITHOUT_COST}
             rows={rows}
             emptyState={showEmptyState ? <LogsEmptyState /> : undefined}
             selectedRowId={selectedLogId}
@@ -1246,22 +1257,8 @@ export default function Logs() {
         hasActiveFilters={filtersActive}
       />
 
-      {previewLogId !== null && previewDetailQuery.data?.executionId && (
-        <SnapshotBoundary
-          key={previewDetailQuery.data.executionId}
-          isOpen
-          onLoadError={handleClosePreview}
-        >
-          <Suspense fallback={<SnapshotModalFallback isOpen onClose={handleClosePreview} />}>
-            <ExecutionSnapshot
-              executionId={previewDetailQuery.data.executionId}
-              traceSpans={previewDetailQuery.data.executionData?.traceSpans}
-              isModal
-              isOpen={previewLogId !== null}
-              onClose={handleClosePreview}
-            />
-          </Suspense>
-        </SnapshotBoundary>
+      {previewLogId !== null && (
+        <RunPreview logId={previewLogId} workspaceId={workspaceId} onClose={handleClosePreview} />
       )}
     </>
   )
@@ -1424,7 +1421,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
   return (
     <div className='flex w-[240px] flex-col gap-4 p-3'>
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Status</span>
+        <span className='text-small text-[var(--text-muted)]'>Status</span>
         <ChipCombobox
           options={statusOptions}
           multiSelect
@@ -1450,7 +1447,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Workflow</span>
+        <span className='text-small text-[var(--text-muted)]'>Workflow</span>
         <ChipCombobox
           options={workflowOptions}
           multiSelect
@@ -1475,7 +1472,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Folder</span>
+        <span className='text-small text-[var(--text-muted)]'>Folder</span>
         <ChipCombobox
           options={folderOptions}
           multiSelect
@@ -1493,7 +1490,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Trigger</span>
+        <span className='text-small text-[var(--text-muted)]'>Trigger</span>
         <ChipCombobox
           options={triggerOptions}
           multiSelect
@@ -1511,7 +1508,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Time Range</span>
+        <span className='text-small text-[var(--text-muted)]'>Time range</span>
         <div className='relative'>
           <ChipCombobox
             options={TIME_RANGE_OPTIONS}
@@ -1556,7 +1553,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
           onClick={handleClearFilters}
           className='h-[32px] w-full rounded-md'
         >
-          Clear All Filters
+          Clear all filters
         </Button>
       )}
     </div>
@@ -1596,14 +1593,14 @@ function SuggestionButton({
       <div className='flex w-full items-center justify-between gap-3'>
         <OverflowText label={suggestion.label} className='flex-1 text-small' />
         {showCategory && suggestion.value !== suggestion.label && (
-          <div className='shrink-0 font-mono text-[var(--text-muted)] text-xs'>
+          <div className='shrink-0 font-mono text-xs text-[var(--text-muted)]'>
             {suggestion.category === 'workflow' || suggestion.category === 'folder'
               ? `${suggestion.category}:`
               : ''}
           </div>
         )}
         {!showCategory && suggestion.description && (
-          <div className='shrink-0 text-[var(--text-muted)] text-xs'>{suggestion.value}</div>
+          <div className='shrink-0 text-xs text-[var(--text-muted)]'>{suggestion.value}</div>
         )}
       </div>
     </Button>

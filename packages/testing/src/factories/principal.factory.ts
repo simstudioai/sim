@@ -6,6 +6,8 @@ import type {
   WorkspaceApiKeyPrincipal,
 } from '@sim/auth/principal'
 
+type CopilotDelegatedPrincipal = Extract<SubjectDelegatedPrincipal, { serviceId: 'copilot' }>
+
 /**
  * Fixed issue time for delegated principals, so assertions and snapshots stay
  * deterministic. Pair with {@link TEST_PRINCIPAL_EXPIRES_AT}.
@@ -29,7 +31,10 @@ export function createSessionPrincipal(
   return { kind: 'session', userId: 'user-1', sessionId: 'session-1', ...overrides }
 }
 
-/** A personal-API-key principal. Defaults: `user-1` / `key-1`, write access. */
+/**
+ * A personal-API-key principal. Defaults: `user-1` / `key-1`, write access, and every scope its access
+ * allows, as a key from before scopes holds.
+ */
 export function createPersonalApiKeyPrincipal(
   overrides: Partial<PersonalApiKeyPrincipal> = {}
 ): PersonalApiKeyPrincipal {
@@ -38,6 +43,10 @@ export function createPersonalApiKeyPrincipal(
     userId: 'user-1',
     keyId: 'key-1',
     access: 'write',
+    scopes:
+      overrides.access === 'read'
+        ? ['api:read', 'search:read', 'assistant:use']
+        : ['api:read', 'api:write', 'search:read', 'assistant:use'],
     ...overrides,
   }
 }
@@ -59,9 +68,9 @@ export function createWorkspaceApiKeyPrincipal(
  * A subject-delegated principal (Sim's Chat agent, or realtime) acting for a
  * user. Defaults: `copilot` for `user-1` in `workspace-1`, delegation
  * `delegation-1`, audience `sim:test`, issued {@link TEST_PRINCIPAL_ISSUED_AT},
- * expiring {@link TEST_PRINCIPAL_EXPIRES_AT} (each fixture gets its own `Date`
- * copies, so mutating one cannot leak into another). Pass `audience` whenever
- * the code under test checks it.
+ * expiring {@link TEST_PRINCIPAL_EXPIRES_AT}, minted for its subject's own turn (each fixture gets
+ * its own `Date` copies, so mutating one cannot leak into another). Pass `audience` whenever the
+ * code under test checks it.
  *
  * @example
  * ```ts
@@ -69,12 +78,13 @@ export function createWorkspaceApiKeyPrincipal(
  * ```
  */
 export function createDelegatedPrincipal(
-  overrides: Partial<SubjectDelegatedPrincipal> = {}
-): SubjectDelegatedPrincipal {
+  overrides: Partial<CopilotDelegatedPrincipal> = {}
+): CopilotDelegatedPrincipal {
   return {
     kind: 'delegated',
     serviceId: 'copilot',
     subjectUserId: 'user-1',
+    userIsActing: true,
     workspaceId: 'workspace-1',
     delegationId: 'delegation-1',
     audience: 'sim:test',

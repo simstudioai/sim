@@ -44,16 +44,16 @@ import {
   deliveredEnterpriseMetadata,
   deriveEnterpriseOperationStatus,
   type EnterpriseInvitePeoplePayload,
-  type EnterpriseMetadataSyncPayload,
-  type EnterpriseOperationStatus,
-  type EnterpriseProvisionPayload,
-  type EnterpriseProvisionRequest,
   enterpriseInvitePeoplePayloadSchema,
   enterpriseMemberReconciliationPayloadSchema,
   enterpriseMetadataIntentMatchesStripeSubscription,
   enterpriseMetadataIntentProviderAccepted,
+  type EnterpriseMetadataSyncPayload,
   enterpriseMetadataSyncPayloadSchema,
+  type EnterpriseOperationStatus,
+  type EnterpriseProvisionPayload,
   enterpriseProvisionPayloadSchema,
+  type EnterpriseProvisionRequest,
   enterpriseWorkspaceMovePayloadSchema,
   parseEnterpriseProvisionPayload,
   SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION,
@@ -76,11 +76,11 @@ import {
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
   getIssuanceSeatRequirement,
+  isNonterminalSubscriptionStatus,
   type IssuanceInvitationSource,
   type IssuanceSeatRequirement,
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
-  isNonterminalSubscriptionStatus,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataString,
   normalizeIssuanceSelection,
@@ -118,8 +118,8 @@ import {
   deferOutboxHandler,
   enqueueOutboxEvent,
   type OutboxEventContext,
-  type OutboxHandler,
   outboxEventHasSourceOperationId,
+  type OutboxHandler,
 } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
@@ -321,7 +321,7 @@ export interface EnterpriseIssuancePreflight {
     defaultSelectedIds: string[]
     defaultSelectedWorkspaces: Array<{ id: string; name: string; archived: boolean }>
     includesAllEligible: boolean
-    limit: number
+    limit: typeof MAX_ISSUANCE_WORKSPACE_SELECTION
   }
   billingPreview: {
     reportingPeriod: {
@@ -2635,6 +2635,8 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
   const contextForInvitation = await prepareWorkspaceInvitationContext({
     workspaceIds,
     inviterId: owner.id,
+    /** Provisioning invites for the owner; the owner is not acting. */
+    inviterHoldsGrants: false,
     inviterName: owner.name || owner.email,
     inviterEmail: owner.email,
     auditActor,

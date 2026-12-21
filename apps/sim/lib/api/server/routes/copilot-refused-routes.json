@@ -35,6 +35,51 @@
     "operation": "organizations.read"
   },
   {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/access-grants",
+    "operation": "access_grants.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/access-grants",
+    "operation": "access_grants.create"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]",
+    "operation": "access_grants.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]",
+    "operation": "access_grants.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]",
+    "operation": "access_grants.delete"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members",
+    "operation": "access_grants.members.add"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]",
+    "operation": "access_grants.members.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]",
+    "operation": "access_grants.members.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/access-grants/holders",
+    "operation": "access_grants.item_holders"
+  },
+  {
     "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/access-requests",
     "operation": "access_requests.create"
@@ -80,6 +125,11 @@
     "operation": "access_requests.update_settings"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/assistant",
+    "operation": "knowledge.chat"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/invitations",
     "operation": "organizations.invitations.list"
@@ -111,6 +161,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/meetings",
+    "operation": "organization.meetings.list"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/meetings/[meetingId]",
+    "operation": "organization.meetings.get"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript",
+    "operation": "organization.meetings.transcript.read"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/members",
     "operation": "organizations.members.list"
   },
@@ -123,6 +188,11 @@
     "method": "DELETE",
     "path": "/api/v2/organizations/[organizationId]/members/[userId]",
     "operation": "organizations.members.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/members/[userId]/effective-access",
+    "operation": "access_grants.effective_access"
   },
   {
     "method": "GET",
@@ -160,24 +230,24 @@
     "operation": "permission_groups.delete"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move",
+    "operation": "organization.retired_workspaces.items.move"
+  },
+  {
     "method": "GET",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members",
-    "operation": "permission_groups.members.list"
+    "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report",
+    "operation": "organization.retired_workspaces.report.read"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items",
+    "operation": "organization.retired_workspaces.report.read"
   },
   {
     "method": "POST",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members",
-    "operation": "permission_groups.members.add"
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]",
-    "operation": "permission_groups.members.remove"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk",
-    "operation": "permission_groups.members.bulk_add"
+    "path": "/api/v2/organizations/[organizationId]/search",
+    "operation": "knowledge.search"
   },
   {
     "method": "GET",
@@ -231,6 +301,16 @@
   },
   {
     "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search/sources/discoveries",
+    "operation": "knowledge.search.sources.discovery.start"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]",
+    "operation": "knowledge.search.sources.discovery.read"
+  },
+  {
+    "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/search/sources/prepare",
     "operation": "knowledge.search.sources.prepare"
   },
@@ -271,6 +351,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.update"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/usage/breakdown",
     "operation": "organization_usage.breakdown.read"
   },
@@ -286,8 +376,68 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks",
+    "operation": "organizations.webhooks.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks",
+    "operation": "organizations.webhooks.create"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.delete"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries",
+    "operation": "organizations.webhooks.deliveries.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver",
+    "operation": "organizations.webhooks.deliveries.redeliver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret",
+    "operation": "organizations.webhooks.rotate_secret"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/workspaces",
     "operation": "organizations.workspaces.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/workspaces",
+    "operation": "organizations.workspaces.create"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit",
+    "operation": "organization_workspace_budgets.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit",
+    "operation": "organization_workspace_budgets.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit",
+    "operation": "organization_workspace_budgets.update"
   },
   {
     "method": "GET",
@@ -325,6 +475,11 @@
     "operation": "workspaces.list_public"
   },
   {
+    "method": "PUT",
+    "path": "/api/v2/workspaces/[workspaceId]/members/[userId]",
+    "operation": "workspaces.members.set"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/workspaces/[workspaceId]/source",
     "operation": "workspaces.source.read"
@@ -348,5 +503,10 @@
     "method": "POST",
     "path": "/api/v2/workspaces/[workspaceId]/source/plan",
     "operation": "workspaces.source.plan"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/workspaces/[workspaceId]/usage-limit",
+    "operation": "workspace_budgets.read"
   }
 ]

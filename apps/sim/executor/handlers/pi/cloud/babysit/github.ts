@@ -578,7 +578,7 @@ async function postThreadReply(
   const result = await executeTool(
     'github_reply_review_thread',
     { threadId: decision.threadId, body: decision.reply, apiKey: params.githubToken },
-    { signal }
+    { signal, auditRun: params.auditRun }
   )
   return result.success
 }
@@ -661,7 +661,7 @@ export async function replyAndResolveBabysitThreads(
       const result = await executeTool(
         'github_resolve_review_thread',
         { threadId: decision.threadId, apiKey: params.githubToken },
-        { signal }
+        { signal, auditRun: params.auditRun }
       )
       if (result.success) resolvedThreadIds.push(decision.threadId)
       else resolveFailures.push(decision.threadId)
@@ -701,7 +701,7 @@ export async function requestBabysitReview(
           body: mention,
           apiKey: params.githubToken,
         },
-        { signal }
+        { signal, auditRun: params.auditRun }
       )
       if (
         result.success &&

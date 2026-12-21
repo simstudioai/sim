@@ -1,0 +1,30 @@
+{
+  "namespace": "qualys",
+  "methods": {
+    "count_assets": "countAssets",
+    "get_asset": "getAsset",
+    "get_cve_scores": "getCveScores",
+    "get_kb_vulnerabilities": "getVulnerabilityDetails",
+    "list_host_detections": "listHostDetections",
+    "list_hosts": "listHosts",
+    "mtg_get_job_results": "getMitigationJobResults",
+    "mtg_list_jobs": "listMitigationJobs",
+    "pm_create_job_progress_report": "createJobProgressReport",
+    "pm_download_report": "downloadReport",
+    "pm_get_job": "getPatchJob",
+    "pm_get_job_results": "getPatchJobResults",
+    "pm_get_patches": "getPatchDetails",
+    "pm_get_remediation_insights": "getRemediationInsights",
+    "pm_list_assets": "listPatchAssets",
+    "pm_list_job_runs": "listPatchJobRuns",
+    "pm_list_jobs": "listPatchJobs",
+    "pm_list_patches": "listPatches",
+    "pm_list_reports": "listReports",
+    "search_assets": "searchAssets"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

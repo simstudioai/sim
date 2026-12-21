@@ -36,6 +36,31 @@ describe('withRouteHandler', () => {
     expect(seen[0]).toEqual(expect.objectContaining({ callChain: ['wf-1', 'wf-2'] }))
   })
 
+  it.each([
+    ['/api/auth/reset-password/live-token', '/api/auth/reset-password/[redacted]'],
+    [
+      '/api/credential-groups/enroll/live-token/oauth/option-1',
+      '/api/credential-groups/enroll/[redacted]/oauth/option-1',
+    ],
+    [
+      '/api/mothership/sandbox/live-token/api/v2/files',
+      '/api/mothership/sandbox/[redacted]/api/v2/files',
+    ],
+    ['/api/files/public/live-token', '/api/files/public/[redacted]'],
+    ['/api/auth/reset-password', '/api/auth/reset-password'],
+  ])('logs %s as %s, so a credential in the path never reaches the logs', async (path, logged) => {
+    const seen: unknown[] = []
+    vi.mocked(loggerMock.runWithRequestContext).mockImplementationOnce((context, fn) => {
+      seen.push(context)
+      return fn()
+    })
+    const handler = withRouteHandler(async () => NextResponse.json({ ok: true }))
+
+    await handler(new NextRequest(`http://localhost${path}`), undefined)
+
+    expect(seen[0]).toEqual(expect.objectContaining({ path: logged }))
+  })
+
   it('classifies errors after a client disconnect without using the unhandled fallback', async () => {
     routeHandlerLogger?.info.mockClear()
     routeHandlerLogger?.error.mockClear()

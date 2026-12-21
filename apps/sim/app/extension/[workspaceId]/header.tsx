@@ -45,7 +45,7 @@ export function ExtensionHeader({
   const [historyElement, setHistoryElement] = useState<HTMLDivElement | null>(null)
   const historyEdges = useScrollEdges(historyElement)
   return (
-    <header className='flex shrink-0 items-center gap-1 border-[var(--border)] border-b px-3 py-2'>
+    <header className='flex shrink-0 items-center gap-1 border-b border-[var(--border)] px-3 py-2'>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Chip rightIcon={ChevronDown} className='mr-auto min-w-0'>
@@ -98,7 +98,7 @@ export function ExtensionHeader({
         >
           {isPending || error || !chats?.length ? (
             <DropdownMenuItem disabled>
-              {isPending ? 'Loading chats…' : error ? 'Chat history unavailable' : 'No chats yet'}
+              {isPending ? 'Loading chats...' : error ? 'Failed to load chats' : 'No chats yet'}
             </DropdownMenuItem>
           ) : (
             chats.slice(0, 50).map((chat) => (

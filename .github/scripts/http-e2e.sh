@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access|project-files|markdown-viewer|workflow-code-ui|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|sso-oidc|mobile|public-routes>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,18 +21,25 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access|project-files|markdown-viewer|workflow-code-ui|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|sso-oidc|mobile|public-routes>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
-# install them while it waits for the production build rather than after it.
+# install them while it waits for the production build rather than after it. `--browser-engine` prints
+# the engine whose system packages the group needs, or nothing.
 case "$group" in
   scim) group_browsers=(chromium) ;;
-  assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
+  assistant-actions|organization-search|workflow-code-ui|sign-in-lockout) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
+  markdown-viewer-chromium) group_browsers=(--only-shell chromium) ;;
+  markdown-viewer-webkit) group_browsers=(--only-shell webkit) ;;
   *) group_browsers=() ;;
 esac
+if [ "${2:-}" = --browser-engine ]; then
+  if [ "${#group_browsers[@]}" -gt 0 ]; then echo "${group_browsers[-1]}"; fi
+  exit 0
+fi
 if [ "${2:-}" = --install-browsers ]; then
   if [ "${#group_browsers[@]}" -gt 0 ]; then
     exec bash "$GITHUB_WORKSPACE/.github/scripts/install-playwright.sh" "${group_browsers[@]}"
@@ -136,6 +143,36 @@ start_app() {
   fi
   server_pid=$!
   wait_ready "$server_pid" "$local_app_url/api/health" "$label app"
+  if [ "$app_server" = start ]; then warm_app "$label"; fi
+}
+
+# warm_app <label>: `next start` loads each server bundle on its first request (next.config.ts
+# turns off preloadEntriesOnStart), and on a runner the page, server-rendering and route bundles
+# each block the event loop for seconds while they load, after /api/health already answers.
+# Without this, a suite's first page load pays for all of them inside its first assertion's wait.
+# The sign-in page, the session route and an organization page load them, untimed, before a suite
+# starts. The proxy sends an organization page request without a session cookie to a bare /login
+# before any page code runs, so that request carries a cookie the proxy only checks is present.
+# The organization layout then rejects the session and redirects to sign-in with a callbackUrl
+# back to the page, which proves the page's bundles loaded.
+warm_app() {
+  local path response
+  for path in /login /api/auth/get-session; do
+    if ! curl --silent --output /dev/null --max-time 120 "$local_app_url$path"; then
+      echo "::error::Local $1 app did not answer $path while loading its server bundles."
+      exit 1
+    fi
+  done
+  if ! response=$(curl --silent --include --max-time 120 \
+    --cookie 'better-auth.session_token=warm-up' "$local_app_url/o/warm-up/search"); then
+    echo "::error::Local $1 app did not answer an organization page while loading its bundles."
+    exit 1
+  fi
+  if ! grep -qF 'callbackUrl=%2Fo%2Fwarm-up' <<< "$response"; then
+    echo "::error::Local $1 app answered the organization page before its layout ran:"
+    head -n 20 <<< "$response"
+    exit 1
+  fi
 }
 
 # start_realtime <name> <port>: the Socket.IO server the app's browser clients connect to, so pages
@@ -254,16 +291,16 @@ case "$group" in
     ;;
 
   # Self-hosted, so runs are not admitted through hosted billing's usage reservation.
-  stop-after)
+  workflow-stop-after)
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export CRON_SECRET=stop-after-e2e-local-cron-secret
     export INTERNAL_API_SECRET=stop-after-http-ci-local-secret-at-least-32-characters
     export DB_TX_TRIPWIRE=throw
     export NEXT_PUBLIC_CHAT_DISABLED=true
-    start_app stop-after 3018 workflow record-http-status
+    start_app workflow-stop-after 3018 workflow record-http-status
     STOP_AFTER_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     STOP_AFTER_E2E_DATABASE_URL="$DATABASE_URL" \
-    STOP_AFTER_E2E_REPORT_PATH="$report_dir/stop-after-http-report.json" \
+    STOP_AFTER_E2E_REPORT_PATH="$report_dir/workflow-stop-after-http-report.json" \
     STOP_AFTER_E2E_CRON_SECRET="$CRON_SECRET" \
       bun run test:workflow-stop-after:e2e
     ;;
@@ -293,7 +330,7 @@ case "$group" in
         ASSISTANT_ACTIONS_E2E_REPORT_PATH="$report_dir/assistant-actions-ui-report.json" \
           bun --no-env-file scripts/test-assistant-actions-e2e.ts
         ;;
-      # The 500,000-identity import uploads 700 parts in order, so it runs beside the browser
+      # The 500,000-identity import uploads 300 parts in order, so it runs beside the browser
       # suite rather than ahead of it.
       search-permissions)
         GITLAB_CSV_E2E_BASE_URL="$local_app_url" \
@@ -307,22 +344,28 @@ case "$group" in
         ORGANIZATION_SEARCH_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
         ORGANIZATION_SEARCH_E2E_REPORT_PATH="$report_dir/organization-search-ui-report.json" \
           bun --no-env-file scripts/test-organization-search-e2e.ts
+        ORG_COMPOSER_E2E_BASE_URL="$local_app_url" \
+        ORG_COMPOSER_E2E_DATABASE_URL="$DATABASE_URL" \
+        ORG_COMPOSER_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+        ORG_COMPOSER_E2E_REPORT_PATH="$report_dir/organization-composer-requests-report.json" \
+          bun --no-env-file scripts/test-organization-composer-requests-e2e.ts
         ;;
     esac
     ;;
 
-  browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access)
+  browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access)
     extension_group=all
-    case "$group" in
-      browser-extension-native) extension_group=native ;;
-      browser-extension-navigation) extension_group=navigation ;;
-      browser-extension-composer) extension_group=composer ;;
-      browser-extension-access) extension_group=access ;;
-    esac
+    if [ "$group" != browser-extension ]; then extension_group=${group#browser-extension-}; fi
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export SIM_LINKS=true
     export API_ENCRYPTION_KEY="$ENCRYPTION_KEY"
+    # Self-hosted Sim shows Chat only with a Chat key. Intercepted runs use a fixture key; live Chat
+    # (EXTENSION_APP_E2E_LIVE_CHAT=1) keeps the real one. Direct transport skips the checkpoint
+    # receiver, which would otherwise poll the hosted Mothership.
+    export COPILOT_API_KEY="${COPILOT_API_KEY:-browser-extension-e2e-ci-local-copilot-key}"
+    export MOTHERSHIP_SIM_TRANSPORT=direct
+    export INTERNAL_API_SECRET=browser-extension-http-ci-local-secret-at-least-32-characters
     start_browser_install "$group" "${group_browsers[@]}"
     extension_identity=$(bun - <<'JS'
       import { generateKeyPairSync, createHash } from 'node:crypto'
@@ -353,19 +396,23 @@ JS
       bun --no-env-file scripts/test-project-files-e2e.ts
     ;;
 
-  markdown-viewer)
+  # CI runs each browser as its own group, on its own app and database.
+  markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit)
+    markdown_browser=${group#markdown-viewer}
+    markdown_browser=${markdown_browser#-}
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=markdown-viewer-http-ci-local-secret-at-least-32-characters
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3027 SOCKET_SERVER_URL=http://127.0.0.1:3027
-    start_browser_install markdown-viewer "${group_browsers[@]}"
-    start_app markdown-viewer 3026 'Markdown viewer' record-http-status
-    start_realtime markdown-viewer 3027
+    start_browser_install "$group" "${group_browsers[@]}"
+    start_app "$group" 3026 'Markdown viewer' record-http-status
+    start_realtime "$group" 3027
     wait_for_browsers
+    MARKDOWN_VIEWER_E2E_BROWSER="$markdown_browser" \
     MARKDOWN_VIEWER_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     MARKDOWN_VIEWER_E2E_DATABASE_URL="$DATABASE_URL" \
     MARKDOWN_VIEWER_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-    MARKDOWN_VIEWER_E2E_REPORT_PATH="$report_dir/markdown-viewer-ui-report.json" \
+    MARKDOWN_VIEWER_E2E_REPORT_PATH="$report_dir/$group-ui-report.json" \
       bun run test:markdown-viewer:e2e
     ;;
 
@@ -387,11 +434,50 @@ JS
       bun run test:workflow-code-ui:e2e
     ;;
 
+  # The production build, so Better Auth's own sign-in limiter is on as it is for users.
+  sign-in-lockout)
+    app_server=start
+    export NEXT_PUBLIC_FORCE_HOSTED=false
+    # /sso and /verify show their forms only with these on. No code is ever delivered.
+    export SSO_ENABLED=true EMAIL_VERIFICATION_ENABLED=true
+    export SMTP_HOST=127.0.0.1 SMTP_PORT=1025
+    start_browser_install sign-in-lockout "${group_browsers[@]}"
+    start_app sign-in-lockout 3030 'sign-in lockout' record-http-status
+    wait_for_browsers
+    SIGN_IN_LOCKOUT_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    SIGN_IN_LOCKOUT_E2E_DATABASE_URL="$DATABASE_URL" \
+    SIGN_IN_LOCKOUT_E2E_REPORT_PATH="$report_dir/sign-in-lockout-ui-report.json" \
+      bun run test:sign-in-lockout:e2e
+    ;;
+
+  # The production build, self-hosted so the loopback IdP is a reachable configured endpoint.
+  # TRUSTED_ORIGINS is Better Auth's allowance for an internal IdP's token, userinfo and JWKS URLs.
+  sso-oidc)
+    app_server=start
+    sso_idp_port=3033
+    export NEXT_PUBLIC_FORCE_HOSTED=false
+    export SSO_ENABLED=true
+    export ORGANIZATIONS_ENABLED=true
+    export TRUSTED_ORIGINS="http://127.0.0.1:$sso_idp_port"
+    export INTERNAL_API_SECRET=sso-oidc-http-ci-local-secret-at-least-32-characters
+    start_app sso-oidc 3032 'SSO OIDC' record-http-status
+    SSO_OIDC_E2E_BASE_URL="$local_app_url" \
+    SSO_OIDC_E2E_DATABASE_URL="$DATABASE_URL" \
+    SSO_OIDC_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    SSO_OIDC_E2E_IDP_PORT="$sso_idp_port" \
+    SSO_OIDC_E2E_REPORT_PATH="$report_dir/sso-oidc-e2e-report.json" \
+      bun run test:sso-oidc:e2e
+    ;;
+
   # MOBILE_E2E_BROWSER (chromium or webkit) narrows the job to one browser; unset runs both.
   mobile)
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=mobile-http-ci-local-secret-at-least-32-characters
+    # Self-hosted Sim shows Chat only with a Chat key; the suite uses seeded conversations, not a real
+    # Mothership. Direct transport skips the checkpoint receiver, which would poll the hosted one.
+    export COPILOT_API_KEY=mobile-e2e-ci-local-copilot-key
+    export MOTHERSHIP_SIM_TRANSPORT=direct
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3025 SOCKET_SERVER_URL=http://127.0.0.1:3025
     read -ra browsers <<< "${MOBILE_E2E_BROWSER:-chromium webkit}"
     if [ "${PLAYWRIGHT_WEBKIT_WS_ENDPOINT+x}" = x ]; then

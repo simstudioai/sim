@@ -12,6 +12,14 @@ import { env } from '@/lib/core/config/env'
 
 const logger = createLogger('AdminAuth')
 
+/** The deployment has no `ADMIN_API_KEY`, so the whole Admin API is off. */
+export class AdminApiNotConfiguredError extends InternalUnauthenticatedError {
+  constructor() {
+    super('Admin API is not configured')
+    this.name = 'AdminApiNotConfiguredError'
+  }
+}
+
 /** Shared authentication for Admin routes and operation adapters. */
 export const adminApiAuth = {
   async authenticate(request: NextRequest): Promise<AdminPrincipal> {
@@ -31,7 +39,7 @@ export const adminApiAuth = {
 
 async function authenticateAdminHeaders(request: NextRequest): Promise<AdminPrincipal> {
   // Unsetting the deployment key turns off the whole Admin API, issued service credentials included.
-  if (!env.ADMIN_API_KEY) throw new InternalUnauthenticatedError('Admin API is not configured')
+  if (!env.ADMIN_API_KEY) throw new AdminApiNotConfiguredError()
   // Decides alone when present: an Authorization header beside it may belong to a fronting proxy.
   const rootKey = request.headers.get('x-admin-key')
   if (rootKey) {

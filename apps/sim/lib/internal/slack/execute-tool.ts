@@ -80,6 +80,7 @@ export const executeSlackTool: InternalToolOperationHandler<InternalToolOperatio
     requestId: request.requestId,
     signal: request.signal,
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
   }
 
   switch (request.toolId) {

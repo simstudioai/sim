@@ -27,6 +27,11 @@ vi.mock('@/lib/auth/session-response', () => ({
 
 vi.mock('@/lib/workspaces/create', () => ({
   createWorkspace: mockCreateWorkspace,
+  defaultWorkspaceName: (userName: string) => `${userName}'s Workspace`,
+}))
+
+vi.mock('@/lib/workspaces/member-workspaces/provision', () => ({
+  ensureViewerMemberWorkspace: vi.fn().mockResolvedValue(false),
 }))
 
 vi.mock('@/lib/workspaces/list', () => ({
@@ -82,9 +87,9 @@ describe('POST /api/workspaces capability refusal', () => {
   })
 
   /**
-   * After account deletion the browser's cached session cookie stays valid for
-   * a few minutes, and the next list load finds no workspaces and tries to
-   * create the default one for a user who no longer exists.
+   * When the account is deleted while a list load is in flight, the load finds
+   * no workspaces and tries to create the default one for a user who no longer
+   * exists.
    */
   it('answers a default-workspace insert for a deleted user with 401', async () => {
     mockGetSession.mockResolvedValue({ user: { id: 'user-1', name: 'Gone' } })

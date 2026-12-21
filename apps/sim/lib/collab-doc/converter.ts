@@ -1,5 +1,5 @@
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
-import { getSchema } from '@tiptap/core'
+import { getSchema, type JSONContent } from '@tiptap/core'
 import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model'
 import {
   initProseMirrorDoc,
@@ -90,9 +90,18 @@ export function markdownToYDoc(markdown: string): Y.Doc {
 
 /** Project a collaborative {@link Y.Doc}'s BODY back to markdown (no frontmatter). */
 export function yDocToMarkdown(ydoc: Y.Doc): string {
+  return blocksToMarkdown(yDocToBlocks(ydoc))
+}
+
+/** A collaborative {@link Y.Doc}'s body as the editor's own document, to take apart by block. */
+export function yDocToBlocks(ydoc: Y.Doc): JSONContent {
+  return yDocToProsemirrorJSON(ydoc, COLLAB_DOC_FIELD)
+}
+
+/** The markdown of an editor document, or of some of its blocks. */
+export function blocksToMarkdown(doc: JSONContent): string {
   ensureDomForTipTap()
-  const json = yDocToProsemirrorJSON(ydoc, COLLAB_DOC_FIELD)
-  return serializeDocToMarkdown(json)
+  return serializeDocToMarkdown(doc)
 }
 
 /**

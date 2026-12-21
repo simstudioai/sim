@@ -24,10 +24,7 @@ export const jiraCommentUpdatedTrigger: TriggerConfig = {
     triggerId: 'jira_comment_updated',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('comment_updated'),
-    extraFields: buildJiraExtraFields(
-      'jira_comment_updated',
-      'Filter which comment updates trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_comment_updated', true),
   }),
 
   outputs: buildCommentOutputs(),

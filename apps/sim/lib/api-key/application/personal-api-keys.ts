@@ -1,28 +1,23 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import {
-  type ApiKeyAccess,
-  type Principal,
-  resolvePrincipalAuditAttribution,
-} from '@sim/auth/principal'
+import { type ApiKeyAccess, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { apiKey, user } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
+import { listAvailablePersonalKeyScopes } from '@/lib/api-key/application/personal-key-scopes'
 import { getApiKeyDisplayFormat } from '@/lib/api-key/auth'
+import { readPersonalKeyScopes } from '@/lib/api-key/principal'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { assertOperationCapability, type OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent } from '@/lib/posthog/server'
 import type { UserAccountOperation } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
 
-function definePersonalKeyOperation<const Id extends string>(
-  id: Id,
-  capability: 'api_keys.manage' | 'none'
-) {
+function definePersonalKeyOperation<const Id extends string>(id: Id) {
   const operation = {
     id,
-    capability,
+    capability: 'none',
     principalKinds: Object.freeze(['session', 'delegated', 'organization_delegated'] as const),
     delegationAudience: 'sim:settings',
   } satisfies UserAccountOperation
@@ -31,26 +26,17 @@ function definePersonalKeyOperation<const Id extends string>(
 }
 
 export const personalApiKeyOperations = {
-  list: definePersonalKeyOperation('api_keys.personal.list', 'api_keys.manage'),
-  /** permission-group-exempt: a person must retain the ability to revoke their own credentials. */
-  revoke: definePersonalKeyOperation('api_keys.personal.revoke', 'none'),
+  // permission-group-exempt: a person must be able to see their own credentials, whatever their group withholds; creating one is checked where it is created
+  list: definePersonalKeyOperation('api_keys.personal.list'),
+  // permission-group-exempt: a person must retain the ability to revoke their own credentials
+  revoke: definePersonalKeyOperation('api_keys.personal.revoke'),
 } as const
-
-async function authorizePersonalKeys(principal: Principal, operation: UserAccountOperation) {
-  const userId = await authorizeAccountPreferences(principal, operation)
-  if (
-    operation.capability === 'api_keys.manage' &&
-    (await isCapabilityWithheldForUser(userId, 'api_keys.manage'))
-  ) {
-    throw new OrchestrationError('forbidden', capabilityRefusal('api_keys.manage'))
-  }
-  return userId
-}
 
 interface PersonalApiKeyMetadata {
   id: string
   name: string
   access: ApiKeyAccess
+  scopes: PersonalApiKeyScope[] | null
   createdAt: Date
   lastUsed: Date | null
   expiresAt: Date | null
@@ -61,28 +47,34 @@ interface PersonalApiKeyMetadata {
 export const listPersonalApiKeys: OperationUseCase<
   typeof personalApiKeyOperations.list,
   Record<string, never>,
-  { keys: PersonalApiKeyMetadata[] }
+  { keys: PersonalApiKeyMetadata[]; availableScopes: PersonalApiKeyScope[] }
 > = {
   operation: personalApiKeyOperations.list,
   async execute({ principal }) {
-    const userId = await authorizePersonalKeys(principal, personalApiKeyOperations.list)
-    const keys = await db
-      .select({
-        id: apiKey.id,
-        name: apiKey.name,
-        access: apiKey.access,
-        key: apiKey.key,
-        createdAt: apiKey.createdAt,
-        lastUsed: apiKey.lastUsed,
-        expiresAt: apiKey.expiresAt,
-      })
-      .from(apiKey)
-      .where(and(eq(apiKey.userId, userId), eq(apiKey.type, 'personal')))
-      .orderBy(apiKey.createdAt)
+    const userId = await authorizeAccountPreferences(principal, personalApiKeyOperations.list)
+    const [availableScopes, keys] = await Promise.all([
+      listAvailablePersonalKeyScopes(userId),
+      db
+        .select({
+          id: apiKey.id,
+          name: apiKey.name,
+          access: apiKey.access,
+          scopes: apiKey.scopes,
+          key: apiKey.key,
+          createdAt: apiKey.createdAt,
+          lastUsed: apiKey.lastUsed,
+          expiresAt: apiKey.expiresAt,
+        })
+        .from(apiKey)
+        .where(and(eq(apiKey.userId, userId), eq(apiKey.type, 'personal')))
+        .orderBy(apiKey.createdAt),
+    ])
     return {
+      availableScopes,
       keys: await Promise.all(
-        keys.map(async ({ key, ...metadata }) => ({
+        keys.map(async ({ key, scopes, ...metadata }) => ({
           ...metadata,
+          scopes: scopes && readPersonalKeyScopes({ access: metadata.access, scopes }),
           displayKey: await getApiKeyDisplayFormat(key),
         }))
       ),
@@ -98,7 +90,7 @@ export const revokePersonalApiKey: OperationUseCase<
 > = {
   operation: personalApiKeyOperations.revoke,
   async execute({ principal, input, request }) {
-    const userId = await authorizePersonalKeys(principal, personalApiKeyOperations.revoke)
+    const userId = await authorizeAccountPreferences(principal, personalApiKeyOperations.revoke)
     const [actor] = await db
       .select({ name: user.name, email: user.email })
       .from(user)
@@ -111,6 +103,7 @@ export const revokePersonalApiKey: OperationUseCase<
       )
       .returning({ id: apiKey.id, name: apiKey.name })
     if (!deleted) throw new OrchestrationError('not_found', 'API key not found')
+    const organization = await memberOrganizationMetadata(userId)
     recordAudit({
       workspaceId: null,
       actorId: userId,
@@ -124,6 +117,7 @@ export const revokePersonalApiKey: OperationUseCase<
       metadata: {
         operation: personalApiKeyOperations.revoke.id,
         actor: resolvePrincipalAuditAttribution(principal).actor,
+        ...organization,
       },
       request,
     })

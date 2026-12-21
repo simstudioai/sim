@@ -2,8 +2,8 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type BackgroundWorkItem,
-  type GetWorkspaceBackgroundWorkResponse,
   getWorkspaceBackgroundWorkContract,
+  type GetWorkspaceBackgroundWorkResponse,
 } from '@/lib/api/contracts/workspace-fork'
 
 export const backgroundWorkKeys = {
@@ -53,6 +53,7 @@ export function useWorkspaceBackgroundWork(workspaceId?: string) {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: Boolean(workspaceId),
     staleTime: BACKGROUND_WORK_STALE_TIME,
+    // rq-lint-allow: reapStaleBackgroundWork fails rows active past STALE_ACTIVE_MS
     refetchInterval: (query) =>
       (query.state.data?.pages ?? []).some((page) => page.items.some(isActive)) ? 5_000 : false,
     refetchOnWindowFocus: true,

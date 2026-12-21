@@ -522,6 +522,41 @@ describe('retryWithExponentialBackoff retry budget', () => {
   })
 })
 
+describe('retryWithExponentialBackoff dropped connections', () => {
+  it('retries a request whose server closes the socket before responding', async () => {
+    let requests = 0
+    const server = createServer((req, res) => {
+      requests++
+      if (requests === 1) {
+        req.socket.destroy()
+        return
+      }
+      res.end('ok')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as AddressInfo
+    const dispatcher = new Agent()
+    try {
+      const body = await retryWithExponentialBackoff(async (signal) => {
+        const response = await dispatcher.request({
+          origin: `http://127.0.0.1:${port}`,
+          path: '/',
+          method: 'GET',
+          signal,
+        })
+        return response.body.text()
+      }, FAST_RETRY)
+
+      expect(body).toBe('ok')
+      expect(requests).toBe(2)
+    } finally {
+      await dispatcher.close()
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+})
+
 describe('secureFetchWithRetry', () => {
   beforeEach(() => {
     mockSecureFetchWithValidation.mockReset()

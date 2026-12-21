@@ -14,10 +14,10 @@ export {
   forbiddenErrorDetails,
 } from '@/lib/core/application/forbidden'
 export {
+  admitsPersonalApiKey,
   credentialApiScopes,
   InsufficientScopeError,
   OAuthAccessTokenExpiredError,
-  ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application/oauth-authorization'
 export {
@@ -34,6 +34,7 @@ export type {
 } from '@/lib/core/application/workspace-authorization'
 export {
   authorizeWorkspaceOperation,
+  capabilityGovernedPrincipalSubject,
   capabilityGovernedPrincipalUserId,
   DelegatedServiceAuthorizationError,
   DelegatedWorkspaceAuthorizationError,
@@ -44,8 +45,10 @@ export {
   requireAllowedWorkspacePrincipal,
   requireCurrentHumanRole,
   requireUserCredentialCapabilities,
+  userCredentialRefusalError,
   WorkspaceApiKeyAuthorizationError,
   WorkspaceApiKeyScopeAuthorizationError,
+  workspaceCapabilitySubject,
 } from '@/lib/core/application/workspace-authorization'
 export {
   defineWorkspaceOperation,

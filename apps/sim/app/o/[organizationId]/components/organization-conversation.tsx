@@ -10,7 +10,6 @@ import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
-import { useSession } from '@/lib/auth/client'
 import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   getMothershipAttachmentPreviewUrl,
@@ -30,10 +29,6 @@ import { OrganizationLanding } from '@/app/o/[organizationId]/components/organiz
 import { Composer } from '@/app/o/[organizationId]/home/components/composer'
 import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/app/o/[organizationId]/search/search-params'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
 import {
@@ -69,6 +64,10 @@ import type {
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { mentionifyIntegrations } from '@/blocks/integration-matcher'
+import {
+  organizationSearchParsers,
+  organizationSearchUrlKeys,
+} from '@/ee/sim-search/components/search/search-params'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { type PrepareChatSubmission, useComposerSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
@@ -111,8 +110,8 @@ interface OrganizationConversationProps {
 
 /** Shared conversation surface; the destination fixes its intent before the first turn. */
 export function OrganizationConversation(props: OrganizationConversationProps) {
-  const { organization, searchAccess, canBuild, mothershipAvailable } = useOrganizationContext()
-  const { data: session } = useSession()
+  const { organization, viewer, searchAccess, canBuild, mothershipAvailable } =
+    useOrganizationContext()
   const isClient = useHydrated()
   const isRestoredChatEntry = useRestoredChatEntry({ chatId: props.chatId })
   if (
@@ -120,12 +119,11 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
     (props.requestMode === 'assistant' ? !searchAccess.memberScoped : !canBuild)
   )
     return null
-  if (isRestoredChatEntry || !isClient || !session?.user?.id)
-    return <HomeFallback header={props.header} />
+  if (isRestoredChatEntry || !isClient) return <HomeFallback header={props.header} />
   return (
     <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
       <OrganizationConversationContent
-        key={`${session.user.id}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
+        key={`${viewer.userId}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
         {...props}
       />
     </SourceOpenSurfaceProvider>
@@ -142,10 +140,12 @@ function OrganizationConversationContent({
   onSummaryConsumed,
   panelOptions,
 }: OrganizationConversationProps) {
-  const { organization, canBuild } = useOrganizationContext()
+  const {
+    organization,
+    canBuild,
+    viewer: { userId },
+  } = useOrganizationContext()
   const compact = Boolean(panelOptions)
-  const { data: session } = useSession()
-  const userId = session?.user?.id
   const planEnabled = useFeatureFlag('mothership-plan-mode')
   const [planning, setPlanning] = useState(false)
   const requestMode =
@@ -251,7 +251,7 @@ function OrganizationConversationContent({
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error('This resource has no workspace address.')
+      toast.error('Failed to open this resource')
       return
     }
     const destination = panelOptions ? window.open('about:blank', '_blank') : null
@@ -272,7 +272,7 @@ function OrganizationConversationContent({
       const resource = await fetchWorkspaceResourceRef(queryClient, ref.workspaceId, ref)
       if (!resource) {
         destination?.close()
-        toast.error(`Couldn't find "${ref.title}" in its workspace`)
+        toast.error(`"${ref.title}" was not found in its workspace`)
         return
       }
       if (destination) {
@@ -290,7 +290,7 @@ function OrganizationConversationContent({
       } else addResource({ ...resource, workspaceId: ref.workspaceId })
     } catch {
       destination?.close()
-      toast.error(`Couldn't open "${ref.title}". Check your access and try again.`)
+      toast.error(`Failed to open "${ref.title}". Check your access and try again.`)
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)
@@ -298,7 +298,7 @@ function OrganizationConversationContent({
   const files = useFileAttachments({
     fileDropTarget: compact ? fileDropTarget : undefined,
     disabled: submission.pending,
-    userId: session?.user?.id,
+    userId,
     organizationId: organization.id,
     requestMode,
     initialAttachments: initialDraft?.fileAttachments,
@@ -540,7 +540,7 @@ function OrganizationConversationContent({
             onSendQueuedMessage={chat.sendNow}
             onEditQueuedMessage={editQueuedMessage}
             onCancelQueueEdit={chat.cancelQueueEdit}
-            userId={session?.user?.id}
+            userId={userId}
             chatId={chat.resolvedChatId}
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}

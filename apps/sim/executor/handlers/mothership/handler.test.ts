@@ -47,13 +47,13 @@ const PRIVATE_PROVENANCE = {
 const {
   mockBuildAuthHeaders,
   mockBuildAPIUrl,
-  mockDiscoverMcpServerToolsAsExecutor,
+  mockDiscoverMcpToolsForOperation,
   mockExtractAPIErrorMessage,
   mockReadUserFileContent,
 } = vi.hoisted(() => ({
   mockBuildAuthHeaders: vi.fn(),
   mockBuildAPIUrl: vi.fn(),
-  mockDiscoverMcpServerToolsAsExecutor: vi.fn(),
+  mockDiscoverMcpToolsForOperation: vi.fn(),
   mockExtractAPIErrorMessage: vi.fn(),
   mockReadUserFileContent: vi.fn(),
 }))
@@ -66,7 +66,7 @@ vi.mock(
 )
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mockDiscoverMcpServerToolsAsExecutor,
+  discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
 vi.mock('@/executor/utils/http', () => ({
@@ -467,6 +467,40 @@ describe('MothershipBlockHandler', () => {
     expect(JSON.stringify(result.execution.output)).not.toContain('encrypted-secret')
   })
 
+  it.each([
+    { stamped: 'held their grants', capabilityGovernedHoldsGrants: true, acting: true },
+    { stamped: 'did not hold their grants', capabilityGovernedHoldsGrants: false, acting: false },
+  ])(
+    "signs a table cell run's subject as acting only when the write that stamped it $stamped",
+    async ({ capabilityGovernedHoldsGrants, acting }) => {
+      context.principal = {
+        kind: 'system',
+        serviceId: 'table',
+        workspaceId: 'workspace-1',
+        workflowId: 'workflow-1',
+      }
+      context.metadata = {
+        ...context.metadata,
+        capabilityGovernedUserId: 'user-1',
+        capabilityGovernedHoldsGrants,
+      }
+      /** A parent Sim Chat turn's signed claim, which this block must decide afresh. */
+      const parentClaim = { actingUserId: 'parent-user' }
+      context.executorDelegationOrigin = {
+        workflowId: 'workflow-1',
+        subjectUserId: 'user-1',
+        executionId: 'execution-1',
+        ...parentClaim,
+      }
+      fetchMock.mockResolvedValue(createJsonResponse({ content: 'done', toolCalls: [] }))
+
+      await handler.execute(context, block, { prompt: 'Hello' })
+
+      const call = authInternalMockFns.mockGenerateInternalDelegationToken.mock.calls.at(-1)
+      expect(call?.[0].actingUserId).toBe(acting ? 'user-1' : undefined)
+    }
+  )
+
   it('rejects execution before the internal request when billing attribution is missing', async () => {
     context.metadata.billingAttribution = undefined
 
@@ -540,7 +574,7 @@ describe('MothershipBlockHandler', () => {
     'rejects an invalid variable mode before making requests: %s',
     async (mode) => {
       block.canonicalModes = { '0:agentToolUsageControl': 'advanced' }
-      mockDiscoverMcpServerToolsAsExecutor.mockClear()
+      mockDiscoverMcpToolsForOperation.mockClear()
       await expect(
         handler.execute(context, block, {
           prompt: 'Use tools',
@@ -554,7 +588,7 @@ describe('MothershipBlockHandler', () => {
         })
       ).rejects.toThrow('mode must resolve to Auto, Force, or None')
       expect(fetchMock).not.toHaveBeenCalled()
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
     }
   )
 

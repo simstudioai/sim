@@ -5,15 +5,18 @@ import type {
   OAuthTokens,
 } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { generateId } from '@sim/utils/id'
+import { getMcpOauthClientMetadataUrl } from '@/lib/mcp/oauth/client-metadata'
 import {
-  getMcpOauthClientMetadataUrl,
-  getMcpOauthRedirectUrl,
-} from '@/lib/mcp/oauth/client-metadata'
+  assertPinnedOauthOrigin,
+  type PinnableOauthProvider,
+  pinnedClientAuthentication,
+} from '@/lib/mcp/oauth/origin-pin'
 import {
   McpOauthRedirectRequired,
   type PreregisteredClient,
   withPinnedIssuer,
 } from '@/lib/mcp/oauth/provider'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { clearClient, type McpOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 
 interface ManagedMcpOauthProviderInit {
@@ -27,7 +30,7 @@ interface ManagedMcpOauthProviderInit {
 }
 
 /** Shares server client registration while keeping grant tokens scoped to one enrollment. */
-export class ManagedMcpOauthProvider implements OAuthClientProvider {
+export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   private readonly clientRow: McpOauthRow
   private readonly serverUrl: string
   private readonly preregistered?: PreregisteredClient
@@ -35,6 +38,9 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   private currentTokens?: OAuthTokens
   private currentState?: string
   private currentCodeVerifier?: string
+  readonly isOriginPinned: boolean
+  /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
+  addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
 
   constructor({
     clientRow,
@@ -50,6 +56,8 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
     this.currentTokens = tokens
     this.currentCodeVerifier = codeVerifier
     this.onSaveTokens = onSaveTokens
+    this.isOriginPinned = preregistered?.authorizationOrigin !== undefined
+    this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
 
   /** Deployment registrations may restrict consent even when discovery advertises more tools. */
@@ -113,11 +121,20 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
-    await this.onSaveTokens(tokens)
-    this.currentTokens = tokens
+    // A token response may leave `scope` out to mean what was asked for, or on a refresh what
+    // was held. A pinned registration's grant is read for its scopes, so the record is kept.
+    const scope = this.currentTokens?.scope ?? this.preregistered?.scope
+    const saved = this.isOriginPinned && !tokens.scope && scope ? { ...tokens, scope } : tokens
+    await this.onSaveTokens(saved)
+    this.currentTokens = saved
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
+    assertPinnedOauthOrigin(
+      authorizationUrl,
+      this.preregistered?.authorizationOrigin,
+      'authorization endpoint'
+    )
     throw new McpOauthRedirectRequired(authorizationUrl.toString())
   }
 
@@ -135,6 +152,9 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   async invalidateCredentials(
     scope: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery'
   ): Promise<void> {
+    // The SDK asks for 'all' when the server refuses the client itself. A pinned client is the
+    // organization's static registration, which discarding a person's grant cannot repair.
+    if (scope === 'all' && this.isOriginPinned) return
     if (scope === 'all' || scope === 'client') {
       await clearClient(this.clientRow.id)
       this.clientRow.clientInformation = null

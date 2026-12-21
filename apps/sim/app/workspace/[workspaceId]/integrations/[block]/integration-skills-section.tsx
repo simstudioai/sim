@@ -92,7 +92,7 @@ export function IntegrationSkillsSection({
       if (isSkillNameConflictError(error)) {
         toast.error(`"${skill.name}" is already in this workspace`)
       } else {
-        toast.error(`Failed to add "${skill.name}" — please try again`)
+        toast.error(`Failed to add "${skill.name}". Try again.`)
       }
     } finally {
       inFlight.delete(skill.name)

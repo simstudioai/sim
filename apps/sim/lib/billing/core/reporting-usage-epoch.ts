@@ -27,18 +27,22 @@ export const SHARED_READ_TIMEOUT_MS = 250
 export const PREFIX_CUTOFF_LAG_MS = 5 * 60_000
 
 /**
- * The age past which a topped-up row may sit inside a stored prefix, so its top-up discards the
- * payer's prefixes. A minute short of {@link PREFIX_CUTOFF_LAG_MS}: every cutoff is at least the
- * lag behind its reader's clock, and the margin covers skew between that clock, this one, and
- * the database's that stamped the row. A younger row is still in every tail.
+ * The age past which a topped-up row may sit inside a stored prefix, so its top-up marks the
+ * payer's prefixes topped up. A minute short of {@link PREFIX_CUTOFF_LAG_MS}: every cutoff is at
+ * least the lag behind its reader's clock, and the margin covers skew between that clock, this
+ * one, and the database's that stamped the row. A younger row is still in every tail.
  */
-const TOP_UP_INVALIDATES_AFTER_MS = PREFIX_CUTOFF_LAG_MS - 60_000
+const TOP_UP_MARKS_AFTER_MS = PREFIX_CUTOFF_LAG_MS - 60_000
+
+/** No stored prefix, of any shape, is kept longer than this. */
+export const LONGEST_PREFIX_RETAIN_MS = 24 * 60 * 60_000
 
 /**
- * How long a bumped prefix epoch is kept. Every prefix written before the bump has expired well
- * before this, so the epoch reading as absent again afterwards cannot revive one.
+ * How long a bumped prefix epoch is kept. Every prefix written before the bump has expired before
+ * this, since none outlives {@link LONGEST_PREFIX_RETAIN_MS}, so the epoch reading as absent again
+ * afterwards cannot revive one.
  */
-const PREFIX_EPOCH_RETAIN_MS = 60 * 60_000
+const PREFIX_EPOCH_RETAIN_MS = LONGEST_PREFIX_RETAIN_MS + 60 * 60_000
 
 /**
  * One value for every payer: a prefix is served only while the epoch it was summed under is
@@ -46,7 +50,11 @@ const PREFIX_EPOCH_RETAIN_MS = 60 * 60_000
  */
 export const SHARED_PREFIX_EPOCH_KEY = `usage:reporting:${SHARED_KEY_VERSION}:prefix-epoch`
 
-/** Like {@link SHARED_PREFIX_EPOCH_KEY}, for one payer's prefixes only. */
+/**
+ * One payer's top-up mark. Unlike {@link SHARED_PREFIX_EPOCH_KEY}, replacing it does not discard
+ * the payer's prefixes, which a top-up leaves lower bounds: a prefix summed under an earlier value
+ * is served as topped up and refreshed early.
+ */
 export function payerPrefixEpochKey(entity: BillingEntity): string {
   return `${SHARED_PREFIX_EPOCH_KEY}:${entity.type}:${entity.id}`
 }
@@ -81,7 +89,7 @@ async function replaceEpoch(epochKey: string): Promise<void> {
  * rows cascade away. Call it once that write has committed: a refresh that read the old epoch
  * stores its prefix under it, where nothing reads it, and one that reads the new epoch sums after
  * the deletion. Best effort: a bump that fails, times out, or finds Redis not ready leaves the
- * deleted usage counted until the stored prefixes expire, and is logged.
+ * deleted usage counted until the stored prefixes are next refreshed or expire, and is logged.
  */
 export async function invalidateReportingUsagePrefixes(): Promise<void> {
   try {
@@ -94,16 +102,16 @@ export async function invalidateReportingUsagePrefixes(): Promise<void> {
 }
 
 /**
- * Discards the payer's stored prefixes when a committed top-up raised a row old enough to sit
- * inside one, so the next read sums the window again and sees the top-up as soon as an uncached
- * read would. Like {@link invalidateReportingUsagePrefixes}, a refresh racing it stores under
- * the epoch it read, where nothing reads it once this lands. Fire-and-forget and best effort: a
- * failed bump leaves the top-up unseen until the payer's prefixes expire.
+ * Marks the payer's stored prefixes topped up when a committed top-up raised a row old enough to
+ * sit inside one, so they are summed again soon (`TOPPED_UP_PREFIX_REFRESH_AFTER_MS` in the
+ * reporting usage cache) while still being served. A refresh racing it stores under the epoch it
+ * read, so it is marked topped up too once this lands. Fire-and-forget and best effort: a failed
+ * bump leaves the top-up unseen until the payer's prefixes are next refreshed or expire.
  */
-export function invalidatePayerPrefixesForTopUp(entity: BillingEntity, rowCreatedAt: Date): void {
-  if (rowCreatedAt.getTime() >= Date.now() - TOP_UP_INVALIDATES_AFTER_MS) return
+export function markPayerPrefixesToppedUp(entity: BillingEntity, rowCreatedAt: Date): void {
+  if (rowCreatedAt.getTime() >= Date.now() - TOP_UP_MARKS_AFTER_MS) return
   replaceEpoch(payerPrefixEpochKey(entity)).catch((error) => {
-    logger.warn('Shared reporting usage payer prefix invalidation failed', {
+    logger.warn('Shared reporting usage payer top-up mark failed', {
       payerType: entity.type,
       error: getErrorMessage(error),
     })

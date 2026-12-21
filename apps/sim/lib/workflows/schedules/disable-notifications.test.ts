@@ -30,7 +30,7 @@ emailTemplatesMockFns.mockRenderScheduleDisabledEmail.mockImplementation(() =>
 )
 emailTemplatesMockFns.mockGetEmailSubject.mockImplementation(() => 'A schedule was turned off')
 
-const getUsersWithPermissionsMock = permissionsMockFns.mockGetUsersWithPermissions
+const findWorkspaceMembersMock = permissionsMockFns.mockFindWorkspaceMembers
 
 const WORKFLOW_SCHEDULE_ROW = {
   sourceType: 'workflow',
@@ -62,7 +62,7 @@ afterAll(() => {
 describe('notifyScheduleAutoDisabled', () => {
   beforeEach(() => {
     resetDbChainMock()
-    getUsersWithPermissionsMock.mockResolvedValue([])
+    findWorkspaceMembersMock.mockResolvedValue([])
   })
 
   it('raises the schedule_disabled workspace event for a workflow schedule', async () => {
@@ -105,7 +105,7 @@ describe('notifyScheduleAutoDisabled', () => {
 
   it('raises the event but sends no email when the caller has used up its email budget', async () => {
     queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
-    getUsersWithPermissionsMock.mockResolvedValue([admin('admin@example.com')])
+    findWorkspaceMembersMock.mockResolvedValue([admin('admin@example.com')])
 
     await notifyScheduleAutoDisabled({
       scheduleId: 's-1',
@@ -140,7 +140,7 @@ describe('notifyScheduleAutoDisabled', () => {
   it('emails the creator and the workspace admins, one send per address', async () => {
     queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
     queueTableRows(schemaMock.user, [CREATOR])
-    getUsersWithPermissionsMock.mockResolvedValue([
+    findWorkspaceMembersMock.mockResolvedValue([
       admin('admin-a@example.com'),
       admin('admin-b@example.com'),
     ])
@@ -158,7 +158,7 @@ describe('notifyScheduleAutoDisabled', () => {
   it('sends once when the creator is also a workspace admin', async () => {
     queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
     queueTableRows(schemaMock.user, [CREATOR])
-    getUsersWithPermissionsMock.mockResolvedValue([admin('CREATOR@example.com')])
+    findWorkspaceMembersMock.mockResolvedValue([admin('CREATOR@example.com')])
 
     await notifyScheduleAutoDisabled({ scheduleId: 's-1', reason: 'consecutive_failures' })
 
@@ -183,7 +183,7 @@ describe('notifyScheduleAutoDisabled', () => {
   it('caps the fan-out at 20 recipients', async () => {
     queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
     queueTableRows(schemaMock.user, [CREATOR])
-    getUsersWithPermissionsMock.mockResolvedValue(
+    findWorkspaceMembersMock.mockResolvedValue(
       Array.from({ length: 40 }, (_, i) => admin(`admin-${i}@example.com`))
     )
 
@@ -198,7 +198,7 @@ describe('notifyScheduleAutoDisabled', () => {
   it('keeps sending after one recipient fails', async () => {
     queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
     queueTableRows(schemaMock.user, [CREATOR])
-    getUsersWithPermissionsMock.mockResolvedValue([admin('admin-a@example.com')])
+    findWorkspaceMembersMock.mockResolvedValue([admin('admin-a@example.com')])
     sendEmailSpy.mockRejectedValueOnce(new Error('smtp down'))
 
     await notifyScheduleAutoDisabled({ scheduleId: 's-1', reason: 'consecutive_failures' })
@@ -209,7 +209,7 @@ describe('notifyScheduleAutoDisabled', () => {
   it('still emails the creator when the admin lookup fails', async () => {
     queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
     queueTableRows(schemaMock.user, [CREATOR])
-    getUsersWithPermissionsMock.mockRejectedValue(new Error('db down'))
+    findWorkspaceMembersMock.mockRejectedValue(new Error('db down'))
 
     await expect(
       notifyScheduleAutoDisabled({ scheduleId: 's-1', reason: 'consecutive_failures' })

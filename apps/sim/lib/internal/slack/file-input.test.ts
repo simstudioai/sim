@@ -44,6 +44,7 @@ describe('resolveSlackAttachmentFiles', () => {
         requestId: 'request-1',
         signal: controller.signal,
         userId: 'user-1',
+        workspaceId: 'workspace-1',
       },
       async (file) => {
         contents.push(file.buffer.toString())
@@ -54,14 +55,14 @@ describe('resolveSlackAttachmentFiles', () => {
     expect(mockAssertToolFileAccess).toHaveBeenNthCalledWith(
       1,
       'workspace/file-1',
-      'user-1',
+      { userId: 'user-1', workspaceId: 'workspace-1' },
       'request-1',
       logger
     )
     expect(mockAssertToolFileAccess).toHaveBeenNthCalledWith(
       2,
       'execution/file-2',
-      'user-1',
+      { userId: 'user-1', workspaceId: 'workspace-1' },
       'request-1',
       logger
     )
@@ -85,6 +86,7 @@ describe('resolveSlackAttachmentFiles', () => {
           logger,
           requestId: 'request-1',
           userId: 'user-1',
+          workspaceId: 'workspace-1',
         },
         async () => {}
       )

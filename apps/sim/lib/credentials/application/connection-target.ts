@@ -1,5 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { workspaceCapabilitySubject } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getCredentialActorContext } from '@/lib/credentials/access'
@@ -55,14 +55,12 @@ export async function resolveCredentialConnectionTarget(params: {
      * governs both branches; this narrower one is asserted where the act
      * actually is personal.
      */
-    const governedUserId = capabilityGovernedPrincipalUserId(principal)
-    if (governedUserId) {
-      await assertWorkspaceCapability(
-        governedUserId,
-        context.workspaceId,
-        'credentials.personal',
-        context.workspaceOrganizationId
-      )
+    const subject = workspaceCapabilitySubject(principal)
+    if (subject) {
+      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'credentials.personal', {
+        grants: subject.grants,
+        organizationId: context.workspaceOrganizationId,
+      })
     }
     return {
       provider: requireAvailableOAuthCredentialProvider(catalog, providerId),

@@ -1,12 +1,20 @@
+import { useState } from 'react'
 import {
   ChipModalBody,
   ChipModalDescription,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalSurface,
+  cn,
 } from '@sim/emcn'
 import { createRoot } from 'react-dom/client'
-import { initializeShellPage, mountShellModal, shellWindow } from '@/renderer/shell'
+import {
+  cardDrawsShadow,
+  cardRoom,
+  initializeShellPage,
+  mountShellModal,
+  shellWindow,
+} from '@/renderer/shell'
 import type { ShellDialogConfiguration } from '@/shared/shell'
 import '@/renderer/shell.css'
 
@@ -15,7 +23,8 @@ interface ShellDialogProps {
 }
 
 function ShellDialog({ configuration }: ShellDialogProps) {
-  const { text, buttons, defaultId, cancelId } = configuration
+  const { text, buttons, defaultId, cancelId, staysOpen } = configuration
+  const [pressed, setPressed] = useState(false)
   const primaryId = buttons.length === 1 ? 0 : buttons.findIndex((_, index) => index !== cancelId)
   const respond = (response: number) => shellWindow?.respond(response)
   const close = () => respond(cancelId)
@@ -27,7 +36,8 @@ function ShellDialog({ configuration }: ShellDialogProps) {
       aria-modal='true'
       aria-labelledby='dialog-title'
       aria-describedby={text ? 'dialog-message' : undefined}
-      className='max-h-screen'
+      className={cn(cardDrawsShadow && 'shadow-overlay')}
+      style={{ maxHeight: `calc(100vh - ${cardRoom.height}px)` }}
     >
       <ChipModalHeader
         onClose={close}
@@ -50,7 +60,17 @@ function ShellDialog({ configuration }: ShellDialogProps) {
         }}
         secondaryActions={buttons.flatMap((label, index) =>
           index !== primaryId && index !== cancelId
-            ? [{ label, onClick: () => respond(index) }]
+            ? [
+                index === staysOpen?.button
+                  ? {
+                      label: pressed ? staysOpen.pressedLabel : label,
+                      onClick: () => {
+                        setPressed(true)
+                        respond(index)
+                      },
+                    }
+                  : { label, onClick: () => respond(index) },
+              ]
             : []
         )}
       />

@@ -3,6 +3,7 @@ import { db } from '@sim/db'
 import { uploadSession } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import sharp from 'sharp'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -43,7 +44,7 @@ export async function createOrganizationAssistantAttachment(
   principal: Principal,
   input: CreateOrganizationAssistantAttachmentInput
 ) {
-  const context = await authorizeOrganizationOperation(
+  const context = await authorizeOrganizationAttempt(
     principal,
     organizationAttachmentOperation,
     input

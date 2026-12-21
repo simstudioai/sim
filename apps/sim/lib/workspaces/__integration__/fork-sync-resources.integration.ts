@@ -3,6 +3,7 @@ import { db } from '@sim/db'
 import {
   auditLog,
   document,
+  documentReview,
   embedding,
   folder,
   knowledgeBase,
@@ -22,6 +23,8 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
+import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
   createChild,
   createdWorkspaceIds,
@@ -95,6 +98,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
       userId,
       workspaceId: sourceWorkspaceId,
       chatId: generateId(),
+      secretAuthority: NO_SECRET_AUTHORITY,
     })
     try {
       await db
@@ -649,6 +653,38 @@ describe('authorized fork and sync against PostgreSQL', () => {
       expect(allowed.docIdMap.get(fixture.source.id)).toBe(placeholder.id)
     }
   )
+
+  it('keeps the mapping of a target a review archived without queueing a copy over it', async () => {
+    const fixture = await seedKnowledgeCopy()
+    const plan = () =>
+      db.transaction((tx) =>
+        planForkMappedKbDocumentCopies({
+          tx,
+          sourceWorkspaceId: fixture.sourceWorkspaceId,
+          resolver: (kind, id) =>
+            kind === 'knowledge-base' && id === fixture.sourceId ? fixture.childId : null,
+          referencedDocumentIds: [fixture.source.id],
+          alreadyCopiedSourceDocIds: new Set(),
+          now: new Date(),
+        })
+      )
+    const childDocId = (await plan()).docIdMap.get(fixture.source.id) ?? ''
+    const unfilled = await plan()
+    expect(unfilled.documents.map((entry) => entry.childDocId)).toEqual([childDocId])
+
+    const archivedAt = new Date()
+    await db
+      .update(document)
+      .set({ storageKey: `kb/fork-${childDocId}`, fileSize: 10, archivedAt })
+      .where(eq(document.id, childDocId))
+    await db
+      .insert(documentReview)
+      .values({ documentId: childDocId, knowledgeBaseId: fixture.childId, archivedAt })
+    const reviewed = await plan()
+    expect(reviewed.documents).toEqual([])
+    expect(reviewed.docIdMap.get(fixture.source.id)).toBe(childDocId)
+    expect(reviewed.mappingEntries).toHaveLength(1)
+  })
 
   it.each(['source', 'target', 'target during copy', 'ordinary'] as const)(
     'checks retired Search admission for queued content with %s',

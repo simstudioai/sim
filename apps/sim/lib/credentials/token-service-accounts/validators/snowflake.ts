@@ -4,11 +4,11 @@ import { tenantPrincipal, userPrincipal } from '@/lib/credentials/principal'
 import {
   fetchProvider,
   isHostNotFound,
-  type ProviderResponse,
   parseProviderJson,
+  type ProviderResponse,
   readProviderErrorSnippet,
-  TokenServiceAccountValidationError,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import type {
   TokenServiceAccountFields,

@@ -16,17 +16,20 @@ import {
   type AsyncTerminalCompletionSnapshot,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { getAsyncToolCall, upsertAsyncToolCall } from '@/lib/mothership/async-runs/repository'
+import { isToolAllowed } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS,
   COPILOT_WORKFLOW_TOOL_NO_VIEWER_GRACE_MS,
   DESKTOP_TOOL_PICKUP_GRACE_MS,
+  STORED_RESULT_READ_MS,
 } from '@/lib/mothership/constants'
 import {
   MothershipStreamV1ToolExecutor,
   MothershipStreamV1ToolOutcome,
   type MothershipStreamV1ToolResultPayload,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
@@ -46,9 +49,9 @@ import {
   capToToolDeadline,
   frameToolDeadlineAt,
   frameWorkflowWaitMs,
+  toDeadlineDate,
   TOOL_DEADLINE_BEFORE_START_MESSAGE,
   TOOL_DEADLINE_EXCEEDED_MESSAGE,
-  toDeadlineDate,
   toolDeadlinePassed,
   toolStartWindowClosed,
 } from '@/lib/mothership/request/tools/deadline'
@@ -57,12 +60,14 @@ import {
   executeToolAndReport,
   failPendingToolCall,
   failUnstartedToolCall,
+  refuseToolCall,
 } from '@/lib/mothership/request/tools/executor'
 import {
   runGatedToolExecution,
   TOOL_AWAITING_APPROVAL_STATUS,
   toolCallNeedsApproval,
 } from '@/lib/mothership/request/tools/permission'
+import { waitForUserAnswer } from '@/lib/mothership/request/tools/wait-for-user'
 import { raceWorkflowToolClientPickup } from '@/lib/mothership/request/tools/workflow-client-fallback'
 import type {
   ExecutionContext,
@@ -73,8 +78,8 @@ import type {
 } from '@/lib/mothership/request/types'
 import { getToolEntry, isSimExecuted } from '@/lib/mothership/tool-executor'
 import { readCallActivity, readFrameActivity } from '@/lib/mothership/tools/activity'
-import { isToolHiddenInUi } from '@/lib/mothership/tools/client/hidden-tools'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
+import { isToolHiddenInUi } from '@/lib/mothership/tools/client/hidden-tools'
 import {
   isBackgroundDesktopToolCall,
   isClaimedOnPickup,
@@ -296,6 +301,17 @@ export async function prePersistClientExecutableToolCall(
     return
   }
 
+  // The server refuses it as it would run it, so nothing asks the person about it or hands it to them.
+  if (
+    !(await isToolAllowed(
+      data.execName ?? data.toolName,
+      execContext ?? { chatId: context.chatId }
+    ))
+  ) {
+    if (data.status === TOOL_AWAITING_APPROVAL_STATUS) data.status = undefined
+    return
+  }
+
   const ui = getToolCallUI(data)
   const catalogEntry = getToolEntry(data.toolName)
   const isInternal = ui.internal === true || catalogEntry?.internal === true
@@ -304,8 +320,7 @@ export async function prePersistClientExecutableToolCall(
     execContext.organizationId &&
     isAssistantIntegrationTool(getToolMetadata(data.execName ?? data.toolName))
   let assistantAction:
-    | Awaited<ReturnType<typeof prepareOrganizationAssistantAction.execute>>
-    | undefined
+    Awaited<ReturnType<typeof prepareOrganizationAssistantAction.execute>> | undefined
   let assistantBinding: AssistantActionBinding | undefined
   let assistantRefusal: OrchestrationError | null = null
   if (assistantOperation) {
@@ -612,8 +627,20 @@ function stampToolCallBlockEnd(
   }
 }
 
-/** How long a client wait lasts at least: enough to read a result the client already saved. */
-const STORED_RESULT_READ_MS = 5_000
+const ALREADY_WAITING_FOR_USER_MESSAGE =
+  'Already waiting for the user. Wait for that answer instead of asking again.'
+
+/**
+ * Whether an earlier call of this run still waits on the user: one Done button at a time. Only an
+ * earlier one counts, so two waits dispatched together never refuse each other.
+ */
+function isWaitingForUserElsewhere(context: StreamingContext, toolCallId: string): boolean {
+  for (const call of context.toolCalls.values()) {
+    if (call.id === toolCallId) return false
+    if (call.name === WAIT_FOR_USER_TOOL && call.status === 'executing') return true
+  }
+  return false
+}
 
 /**
  * The completion a client wait reports for a call Sim settled itself: whatever the settlement
@@ -775,7 +802,7 @@ async function handleCallPhase(
   const readPath = typeof args?.path === 'string' ? args.path : undefined
   if (toolName === 'read' && readPath?.startsWith('internal/')) return
 
-  const { clientExecutable, simExecutable, internal, inbandOwned } = ui
+  const { clientExecutable, simExecutable, internal } = ui
   const catalogEntry = getToolEntry(toolName)
   const isInternal = internal || catalogEntry?.internal === true
   // The frame's executor is authoritative over the static catalog: a backend-executed
@@ -783,12 +810,7 @@ async function handleCallPhase(
   // sim-routed — the worker runs some legacy-named tools in-process, and a stale-catalog
   // dispatch raced them with a second, handlerless execution ("No handler for tool").
   const staticSimExecuted = isSimExecuted(toolName) && data.executor !== 'go'
-  // The worker executes inband-owned calls itself via /api/copilot/tools/execute
-  // (background lanes, and the main lane while background agents run); the
-  // event exists only to draw the row. Dispatching it here would run the
-  // tool a second time, racing the in-band execution on mutations.
-  const willDispatch =
-    !isInternal && !inbandOwned && (staticSimExecuted || simExecutable || clientExecutable)
+  const willDispatch = !isInternal && (staticSimExecuted || simExecutable || clientExecutable)
   logger.info('Tool call routing decision', {
     toolCallId,
     toolName,
@@ -800,7 +822,6 @@ async function handleCallPhase(
     simExecutable,
     staticSimExecuted,
     internal: isInternal,
-    inbandOwned,
     hasPendingPromise: context.pendingToolPromises.has(toolCallId),
     existingStatus: existing?.status,
     willDispatch,
@@ -1049,6 +1070,11 @@ async function dispatchToolExecution(
     return fireToolExecution()
   }
 
+  if (!(await isToolAllowed(toolCall.execName ?? toolName, execContext))) {
+    registerPendingToolPromise(context, toolCallId, fireToolExecution())
+    return
+  }
+
   const assistantAction =
     execContext.requestMode === 'assistant' &&
     execContext.organizationId &&
@@ -1181,6 +1207,35 @@ async function dispatchToolExecution(
             abortSignal: options.abortSignal,
             registry: execContext.resolvedSecretTraceRegistry,
           })
+        } else if (
+          toolName === WAIT_FOR_USER_TOOL &&
+          isWaitingForUserElsewhere(context, toolCallId)
+        ) {
+          // The worker refuses a second wait in the same step after its frame already reached Sim.
+          await refuseToolCall(toolCallId, context, execContext, ALREADY_WAITING_FOR_USER_MESSAGE)
+          completion = settledClientCompletion(toolCall)
+        } else if (toolName === WAIT_FOR_USER_TOOL) {
+          // Only a run can be resumed by the user's answer.
+          completion = !context.runId
+            ? errorCompletion('Waiting for the user needs a chat run.')
+            : await waitForUserAnswer({
+                ...(execContext.chatId
+                  ? {
+                      chat: {
+                        chatId: execContext.chatId,
+                        userId: execContext.userId,
+                        workspaceId: execContext.workspaceId,
+                        organizationId: execContext.organizationId,
+                      },
+                    }
+                  : {}),
+                toolCallId,
+                runId: context.runId,
+                userId: execContext.userId,
+                timeoutMs,
+                abortSignal: options.abortSignal,
+                registry: execContext.resolvedSecretTraceRegistry,
+              })
         } else {
           completion = await waitForClientToolCompletion({
             toolCallId,

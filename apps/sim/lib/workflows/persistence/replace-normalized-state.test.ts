@@ -56,6 +56,7 @@ function input(overrides: Record<string, unknown> = {}) {
     workspaceId: 'workspace-1',
     attributedUserId: 'user-1',
     subjectUserId: 'user-1',
+    subjectHoldsGrants: true,
     state: { blocks: { 'block-1': BLOCK }, edges: [] },
     ...overrides,
   } as Parameters<typeof replaceWorkflowNormalizedState>[0]
@@ -114,7 +115,7 @@ describe('replaceWorkflowNormalizedState', () => {
     expect(mockSave).toHaveBeenCalledWith(
       'workflow-1',
       expect.objectContaining({ blocks: PREPARED.blocks, edges: PREPARED.edges }),
-      { workspaceId: 'workspace-1', subjectUserId: 'user-1' },
+      { workspaceId: 'workspace-1', subjectUserId: 'user-1', subjectHoldsGrants: true },
       expect.anything()
     )
     expect(mocks.prepare).toHaveBeenCalledBefore(mockSave)

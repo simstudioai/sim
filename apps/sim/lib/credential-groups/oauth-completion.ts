@@ -7,7 +7,8 @@ export const CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES = {
     'In GitHub Settings → Emails, verify your primary email address, then try again.',
   github_email_access_denied:
     'GitHub did not allow access to your email addresses. Ask an admin to check that the GitHub App has Email addresses: Read-only permission, then authorize the app again.',
-  permissions_required: 'All requested permissions are required to connect this account.',
+  permissions_required:
+    'Not every requested permission was granted. Connect again and allow every permission, including any checkboxes.',
   configuration_changed: 'The connection settings changed. Try connecting your account again.',
   account_already_connected:
     'This account is already connected. To add a different one, sign in to it with the provider first, then try again.',

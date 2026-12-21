@@ -167,6 +167,11 @@ function buildParameterSchema(
       : buildFileReferenceParameterSchema(param)
   }
 
+  if (param.schema) {
+    const declaredSchema: SchemaProperty = {}
+    return Object.assign(declaredSchema, param.schema, { description: param.description || '' })
+  }
+
   // `json` and `any` params take arrays as often as objects, so they carry no
   // `type`: an `object` claim would contradict their descriptions and make a
   // validating runtime reject a correct array argument.
@@ -842,8 +847,8 @@ export function getSubBlocksForToolInput(
       // Skip trigger-mode-only subblocks
       if (isTriggerModeSubBlock(sb)) continue
 
-      // Hide tool API key fields when running on hosted Sim or when env var is set
-      if (isSubBlockHidden(sb)) continue
+      // Hide fields the deployment supplies itself: tool API keys on hosted Sim, provider credentials it lends
+      if (isSubBlockHidden(sb, { values })) continue
 
       // A field the deployment has switched off is not offerable here either —
       // the canvas already hides it, and offering it in tool-input lets an author

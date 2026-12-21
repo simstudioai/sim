@@ -1,5 +1,9 @@
-import { savedCredentialTokenParam } from '@/tools/shared/saved-credentials'
-import type { ToolConfig } from '@/tools/types'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import {
+  savedCredentialTokenParam,
+  SERVICENOW_CREDENTIAL_OAUTH,
+} from '@/tools/shared/saved-credentials'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 type ServiceNowParams = ToolConfig['params']
 
@@ -16,6 +20,12 @@ export const SERVICENOW_CREDENTIAL_PARAMS = {
     description: 'Token type injected by the executor from the selected ServiceNow credential',
   },
 } satisfies ServiceNowParams
+
+/** The credential policy and error format every ServiceNow tool that calls the instance directly shares. */
+export const SERVICENOW_TOOL_BASE = {
+  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+} as const satisfies Pick<ToolConfig, 'oauth' | 'errorExtractor'>
 
 /** Instance URL plus Basic Auth credentials, shared by every ServiceNow tool. */
 export const authParams: ServiceNowParams = {
@@ -152,6 +162,23 @@ export const additionalFieldsParam: ServiceNowParams = {
   },
 }
 
+/** What every Table API list reports about its page. */
+export const listMetadataProperties = {
+  recordCount: { type: 'number', description: 'Number of records returned' },
+  totalCount: {
+    type: 'number',
+    description:
+      'Records matching the query, from the X-Total-Count header; null when the instance does not send it',
+    nullable: true,
+  },
+  nextOffset: {
+    type: 'number',
+    description:
+      "Offset of the next page, from the Link header's next link; null when the instance sends none. A page can hold fewer records than the limit while more follow, so a short page is not proof of the end.",
+    nullable: true,
+  },
+} satisfies Record<string, OutputProperty>
+
 /** Standard list-shaped outputs. */
 export const recordListOutputs: ToolConfig['outputs'] = {
   records: {
@@ -162,9 +189,7 @@ export const recordListOutputs: ToolConfig['outputs'] = {
   metadata: {
     type: 'json',
     description: 'Operation metadata',
-    properties: {
-      recordCount: { type: 'number', description: 'Number of records returned' },
-    },
+    properties: listMetadataProperties,
   },
 }
 
@@ -184,3 +209,13 @@ export const recordOutputs: ToolConfig['outputs'] = {
     },
   },
 }
+
+/** The `ignoredFields` output a Change Management API create or update reports, read by `transformChangeRecordWrite`. */
+export const SERVICENOW_CHANGE_WRITE_OUTPUTS = {
+  ignoredFields: {
+    type: 'array',
+    description:
+      "Names of the passed fields ServiceNow did not apply because they are read-only or do not exist (from the response's __meta.ignoredFields)",
+    items: { type: 'string', description: 'Field name' },
+  },
+} satisfies Record<string, OutputProperty>

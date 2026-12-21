@@ -11,9 +11,8 @@ import { resolveLogFolderScope } from '@/lib/logs/folder-scope'
 import {
   assertLogCostQueryAllowed,
   type LogFieldProjection,
-  logProjectionSubjectUserId,
   projectExecutionData,
-  resolveLogFieldProjection,
+  resolvePrincipalLogFieldProjection,
 } from '@/lib/logs/projection'
 import type { LogFilters } from '@/lib/logs/public-filters'
 import {
@@ -74,10 +73,9 @@ export const listPublicLogs = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: logDelegationAuthorization(),
   execute: async ({ principal, input, context }): Promise<ListPublicLogsResult> => {
     /**
-     * Attribution and the projection subject in one value: a workspace API key
-     * authorizes as the workspace and represents no user, so it resolves to
-     * `undefined` and reads the page whole. Substituting the key's creator would
-     * apply a bystander's group to every caller of a shared credential.
+     * The person the page is materialized for: a workspace API key represents
+     * no user, so it resolves to `undefined`, never the key's creator. The
+     * projection below holds the key to its workspace's group.
      */
     const viewerUserId = resolvePrincipalSubjectUserId(principal)
 
@@ -90,11 +88,7 @@ export const listPublicLogs = defineAuthorizedWorkspaceUseCase({
      * case, rather than in the v2 presenter, so the withholding cannot be lost
      * by a second surface reading the same list.
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     /**
      * Refused after the workspace role check above and before the read below:

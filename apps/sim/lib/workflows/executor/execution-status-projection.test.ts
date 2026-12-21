@@ -80,7 +80,7 @@ function readRun(viewerUserId: string | null | undefined) {
     selectedOutputs: [BLOCK_ID],
     workspaceId: 'workspace-1',
     workspaceOrganizationId: 'organization-1',
-    viewerUserId,
+    viewer: viewerUserId == null ? viewerUserId : { userId: viewerUserId, grants: true },
   })
 }
 
@@ -137,7 +137,7 @@ function readProjectedRun(viewerUserId: string | null | undefined, selectedOutpu
     selectedOutputs,
     workspaceId: 'workspace-1',
     workspaceOrganizationId: 'organization-1',
-    viewerUserId,
+    viewer: viewerUserId == null ? viewerUserId : { userId: viewerUserId, grants: true },
   })
 }
 
@@ -181,13 +181,33 @@ describe('run-detail field projection', () => {
     expect(JSON.stringify(status)).not.toContain('a customer address')
   })
 
-  /**
-   * A workspace API key authorizes as the workspace and represents no user, so
-   * its caller resolves to no subject. Substituting the key's creator would apply
-   * a bystander's group to every caller of a shared credential — which is why
-   * this asserts the resolver is never reached, not merely that the run came back
-   * whole.
-   */
+  it("withholds from a workspace API key what its workspace's group hides", async () => {
+    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      hideCostInfo: true,
+    })
+    queueCompletedRun()
+
+    const status = await getWorkflowExecutionStatus({
+      workflowId: 'workflow-1',
+      executionId: 'execution-1',
+      includeOutput: true,
+      selectedOutputs: [BLOCK_ID],
+      workspaceId: 'workspace-1',
+      workspaceOrganizationId: 'organization-1',
+      viewer: { userId: null, grants: false },
+    })
+
+    expect(status?.cost).toBeNull()
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+      null,
+      'workspace-1',
+      'organization-1',
+      { grants: false }
+    )
+  })
+
+  /** An executor delegation carries a role and no capabilities, so no group is resolved for it. */
   it('reads whole and resolves no group for a subjectless caller', async () => {
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,

@@ -37,7 +37,6 @@ import type { ChatDetail } from '@/hooks/queries/deployments'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useIdentifierValidation } from './hooks'
 import {
-  getPasswordHelperText,
   getPasswordPlaceholder,
   hasExistingPassword,
   isPasswordRequired,
@@ -143,9 +142,9 @@ export function ChatDeploy({
     const newErrors: FormErrors = {}
 
     if (!formData.identifier.trim()) {
-      newErrors.identifier = 'Identifier is required'
+      newErrors.identifier = 'URL is required'
     } else if (!IDENTIFIER_PATTERN.test(formData.identifier)) {
-      newErrors.identifier = 'Identifier can only contain lowercase letters, numbers, and hyphens'
+      newErrors.identifier = 'URL can only contain lowercase letters, numbers, and hyphens'
     }
 
     if (!formData.title.trim()) {
@@ -153,7 +152,7 @@ export function ChatDeploy({
     }
 
     if (isPasswordRequired(formData.authType, formData.password, existingPassword)) {
-      newErrors.password = 'Password is required when using password protection'
+      newErrors.password = 'Password is required'
     } else if (formData.authType === 'password' && isWhitespaceOnlyPassword(formData.password)) {
       newErrors.password = 'Password cannot contain only whitespace'
     }
@@ -162,11 +161,11 @@ export function ChatDeploy({
       (formData.authType === 'email' || formData.authType === 'sso') &&
       formData.emails.length === 0
     ) {
-      newErrors.emails = `At least one email or domain is required when using ${formData.authType === 'sso' ? 'SSO' : 'email'} access control`
+      newErrors.emails = 'Add at least one email or domain'
     }
 
     if (formData.selectedOutputBlocks.length === 0) {
-      newErrors.outputBlocks = 'Please select at least one output block'
+      newErrors.outputBlocks = 'Select at least one output'
     }
 
     setErrors(newErrors)
@@ -235,7 +234,7 @@ export function ChatDeploy({
 
       if (!isIdentifierValid && formData.identifier !== existingChat?.identifier) {
         newTab?.close()
-        setError('identifier', 'Please wait for identifier validation to complete')
+        setError('identifier', 'Wait for the URL check to finish')
         return
       }
 
@@ -314,7 +313,7 @@ export function ChatDeploy({
       onDeploymentComplete?.()
     } catch (error: unknown) {
       logger.error('Failed to delete chat:', error)
-      setError('general', getErrorMessage(error) || 'An unexpected error occurred while deleting')
+      setError('general', getErrorMessage(error) || 'Failed to delete chat')
     } finally {
       setShowDeleteConfirmation(false)
     }
@@ -338,7 +337,7 @@ export function ChatDeploy({
         className='-mx-1 space-y-4 px-1'
       >
         {errors.general && (
-          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-[var(--text-error)] text-small'>
+          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
             <TriangleAlert className='size-4 shrink-0' />
             <span>{errors.general}</span>
           </div>
@@ -367,7 +366,7 @@ export function ChatDeploy({
               disabled={chatSubmitting}
             />
             {errors.title && (
-              <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>{errors.title}</p>
+              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{errors.title}</p>
             )}
           </div>
 
@@ -377,7 +376,7 @@ export function ChatDeploy({
               workflowId={workflowId}
               selectedOutputs={formData.selectedOutputBlocks}
               onOutputSelect={(values) => updateField('selectedOutputBlocks', values)}
-              placeholder='Select which block outputs to use'
+              placeholder='Select outputs'
               disabled={chatSubmitting}
               size='md'
               variant='chip'
@@ -385,7 +384,7 @@ export function ChatDeploy({
               disablePortal
             />
             {errors.outputBlocks && (
-              <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>
+              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
                 {errors.outputBlocks}
               </p>
             )}
@@ -443,9 +442,6 @@ export function ChatDeploy({
               disabled={chatSubmitting}
               className='min-h-[80px] resize-none'
             />
-            <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
-              This message will be displayed when users first open the chat
-            </p>
           </div>
 
           <button
@@ -462,9 +458,9 @@ export function ChatDeploy({
         onOpenChange={setShowPasswordChangeConfirmation}
         srTitle='Change deployment password'
         title='Change deployment password?'
-        text='Are you sure you want to change the password for this deployment?'
+        text='The chat will be redeployed with the new password.'
         confirm={{
-          label: 'Change Password and Redeploy',
+          label: 'Change password and redeploy',
           onClick: handleConfirmPasswordChange,
           variant: 'primary',
           pending: chatSubmitting,
@@ -475,17 +471,17 @@ export function ChatDeploy({
       <ChipConfirmModal
         open={showDeleteConfirmation}
         onOpenChange={setShowDeleteConfirmation}
-        srTitle='Delete Chat'
-        title='Delete Chat'
+        srTitle='Delete chat'
+        title='Delete chat'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: existingChat?.title || 'this chat', bold: true },
           '? ',
           {
-            text: `This will remove the chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" and make it unavailable to all users.`,
+            text: `The chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" will stop working for everyone.`,
             error: true,
           },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',
@@ -580,7 +576,7 @@ function IdentifierInput({
           error && 'border-[var(--text-error)]'
         )}
       >
-        <div className='flex items-center whitespace-nowrap bg-[var(--surface-5)] pr-1.5 pl-2 text-[var(--text-secondary)] text-sm'>
+        <div className='flex items-center bg-[var(--surface-5)] pr-1.5 pl-2 text-sm whitespace-nowrap text-[var(--text-secondary)]'>
           {getDomainPrefix()}
         </div>
         <div className='relative flex-1'>
@@ -597,7 +593,7 @@ function IdentifierInput({
             )}
           />
           {isChecking ? (
-            <div className='-translate-y-1/2 absolute top-1/2 right-2'>
+            <div className='absolute top-1/2 right-2 -translate-y-1/2'>
               <Loader className='size-4 text-[var(--text-tertiary)]' animate />
             </div>
           ) : (
@@ -606,36 +602,32 @@ function IdentifierInput({
             value !== originalIdentifier && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <div className='-translate-y-1/2 absolute top-1/2 right-2'>
+                  <div className='absolute top-1/2 right-2 -translate-y-1/2'>
                     <Check className='size-4 text-[var(--brand-accent)]' />
                   </div>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
-                  <span>Name is available</span>
+                  <span>URL is available</span>
                 </Tooltip.Content>
               </Tooltip.Root>
             )
           )}
         </div>
       </div>
-      {error && <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>{error}</p>}
-      <p className='mt-[6.5px] truncate text-[var(--text-secondary)] text-xs'>
-        {isEditingExisting && value ? (
-          <>
-            Live at:{' '}
-            <a
-              href={fullUrl}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-[var(--text-primary)] hover-hover:underline'
-            >
-              {displayUrl}
-            </a>
-          </>
-        ) : (
-          'The unique URL path where your chat will be accessible'
-        )}
-      </p>
+      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
+      {isEditingExisting && value && (
+        <p className='mt-[6.5px] truncate text-xs text-[var(--text-secondary)]'>
+          Live at:{' '}
+          <a
+            href={fullUrl}
+            target='_blank'
+            rel='noopener noreferrer'
+            className='text-[var(--text-primary)] hover-hover:underline'
+          >
+            {displayUrl}
+          </a>
+        </p>
+      )}
     </div>
   )
 }
@@ -690,17 +682,18 @@ function AuthSelector({
     onPasswordChange(value)
   }
 
-  const { config: permissionConfig } = usePermissionConfig()
-  const allowedAuthTypes = permissionConfig.allowedChatDeployAuthTypes
+  const { config: permissionConfig, isCapabilityAllowed } = usePermissionConfig()
 
   const ssoAvailable =
-    features.sso || savedAuthType === 'sso' || (allowedAuthTypes?.includes('sso') ?? false)
+    features.sso ||
+    savedAuthType === 'sso' ||
+    (permissionConfig.allowedChatDeployAuthTypes?.includes('sso') ?? false)
   const baseAuthOptions: AuthType[] = ssoAvailable
     ? ['public', 'password', 'email', 'sso']
     : ['public', 'password', 'email']
 
   const authOptions = baseAuthOptions.filter(
-    (type) => allowedAuthTypes === null || allowedAuthTypes.includes(type) || type === savedAuthType
+    (type) => isCapabilityAllowed('deploy.chat.auth_mode', type) || type === savedAuthType
   )
 
   useEffect(() => {
@@ -742,13 +735,15 @@ function AuthSelector({
             }
           />
           {canRevealPassword && revealPasswordMutation.isError && (
-            <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>
+            <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
               Failed to load the current password
             </p>
           )}
-          <p className='mt-[6.5px] text-[var(--text-secondary)] text-xs'>
-            {getPasswordHelperText(hasExistingPassword)}
-          </p>
+          {hasExistingPassword && (
+            <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
+              Leave empty to keep the current password
+            </p>
+          )}
         </div>
       )}
 
@@ -769,7 +764,7 @@ function AuthSelector({
         </div>
       )}
 
-      {error && <p className='mt-[6.5px] text-[var(--text-error)] text-caption'>{error}</p>}
+      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
     </div>
   )
 }

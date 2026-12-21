@@ -31,6 +31,7 @@ export async function uploadWhatsAppMedia({
   accessToken,
   phoneNumberId,
   userId,
+  workspaceId,
   requestId,
   signal,
 }: {
@@ -38,6 +39,7 @@ export async function uploadWhatsAppMedia({
   accessToken: string
   phoneNumberId: string
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }): Promise<UploadWhatsAppMediaResult> {
@@ -45,7 +47,12 @@ export async function uploadWhatsAppMedia({
   const userFile = processSingleFileToUserFile(file, requestId, logger)
   if (!userFile) return { ok: false, error: 'No valid file provided for upload', status: 400 }
 
-  const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    requestId,
+    logger
+  )
   if (denied) return { ok: false, response: denied }
   signal?.throwIfAborted()
 

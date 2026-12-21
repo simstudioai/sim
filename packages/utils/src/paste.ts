@@ -38,10 +38,7 @@ export interface TextPasteAdmissionInput {
 }
 
 type TextPasteRejectionReason =
-  | 'pasted-bytes'
-  | 'pasted-characters'
-  | 'result-bytes'
-  | 'result-characters'
+  'pasted-bytes' | 'pasted-characters' | 'result-bytes' | 'result-characters'
 
 export type TextPasteAdmission =
   | {
@@ -169,9 +166,13 @@ export function assessTextPaste(input: TextPasteAdmissionInput): TextPasteAdmiss
       limit: input.maxResultCharacters,
     }
   }
+  // A replacement can fit the document budget while exceeding a smaller
+  // clipboard budget. Only skip measuring bytes when both limits are safe.
   if (
     input.maxResultBytes !== undefined &&
     resultCharacters !== undefined &&
+    (input.maxPastedBytes === undefined ||
+      isGuaranteedWithinUtf8Limit(pastedText.length, input.maxPastedBytes)) &&
     isGuaranteedWithinUtf8Limit(resultCharacters, input.maxResultBytes)
   ) {
     return { accepted: true, resultCharacters }

@@ -14,35 +14,18 @@
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-gcp.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-gcp.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+#     --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set app.env.CRON_SECRET="$CRON_SECRET" \
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD"
 #
-# Choosing a secret strategy
-# --------------------------
-# Pick one of three modes — see helm/sim/README.md for details.
-#
-#   1. Inline (default below): set values directly in app.env. The chart
-#      writes every key into a chart-managed Secret. Simplest, but stores
-#      plaintext in your values file.
-#
-#   2. existingSecret: pre-create a Kubernetes Secret out-of-band and
-#      reference it via app.secrets.existingSecret.name. You are
-#      responsible for ensuring the Secret contains every key your app
-#      needs (BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET,
-#      OPENAI_API_KEY, ...). The chart-managed Secret is not rendered in
-#      this mode, so anything missing from your Secret will be empty at
-#      runtime.
-#
-#   3. External Secrets Operator (ESO): sync from Google Secret Manager
-#      via the External Secrets Operator. Map every key via
-#      externalSecrets.remoteRefs.app.<KEY>. The chart fails template
-#      rendering if a key is set in app.env but not mapped — see the
-#      commented ESO block at the bottom of this file.
+# The --set flags above pass secrets inline. For production keep them out of Helm with a
+# pre-created Secret or the External Secrets Operator (e.g. Google Secret Manager); see
+# https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores
 
 # Global configuration
 global:
@@ -50,42 +33,27 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
   # Uncomment and customize based on your GKE node labels:
   # nodeSelector:
   #   cloud.google.com/gke-nodepool: "default-pool"
-  
+
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
-  
-  # Production URLs (REQUIRED - update with your actual domain names)
-  env:
-    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
-    NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
-    
-    # Security settings (REQUIRED - pass with --set or an external secret manager;
-    # the install fails while any is empty). Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: ""
-    ENCRYPTION_KEY: ""
-    INTERNAL_API_SECRET: ""
-    CRON_SECRET: ""
 
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional but recommended
-    
-    NODE_ENV: "production"
-    NEXT_TELEMETRY_DISABLED: "1"
-    
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, API_ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET
+  # are REQUIRED: pass them with --set (see Install above) or a secret manager; the install
+  # fails while any is empty. Generate each with: openssl rand -hex 32.
+  env:
+    # Production URLs (REQUIRED - update with your actual domain names)
+    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
+    # Realtime is served on the app host under /socket.io, so NEXT_PUBLIC_SOCKET_URL stays unset.
+
     # Google Cloud Storage Configuration (RECOMMENDED for production)
     # Create GCS buckets in your project and grant the Workload Identity
     # service account roles/storage.objectAdmin on them. Signed-URL generation
@@ -104,19 +72,15 @@ app:
     # GMAIL_SENDER: "noreply@yourdomain.com"
     # FROM_EMAIL_ADDRESS: "Sim <noreply@yourdomain.com>"
 
-# Realtime service
+# Realtime service. Safe to scale past 1 replica: Socket.IO bridges cross-pod events
+# through its Redis adapter. Sim requires Redis — the chart bundles it unless you set
+# redis.enabled=false and supply REDIS_URL yourself.
 realtime:
-  enabled: true
-  # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter. Sim requires Redis — the chart bundles it unless you set
-  # redis.enabled=false and supply REDIS_URL yourself.
-  replicaCount: 1
-
   # Node selector for realtime pods
   # Uncomment and customize based on your GKE node labels:
   # nodeSelector:
   #   cloud.google.com/gke-nodepool: "default-pool"
-  
+
   resources:
     limits:
       memory: "4Gi"
@@ -124,16 +88,9 @@ realtime:
     requests:
       memory: "2Gi"
       cpu: "500m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
-    NODE_ENV: "production"
 
 # Database migrations
 migrations:
-  enabled: true
-  
   resources:
     limits:
       memory: "2Gi"
@@ -144,18 +101,14 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
-
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized machine types):
   # nodeSelector:
   #   cloud.google.com/gke-nodepool: "database-pool"
-  
-  # Database authentication (REQUIRED - set secure credentials)
+
   auth:
-    password: ""  # Set via --set flag or external secret manager
     database: simstudio
-  
+
   # Resource allocation optimized for GKE
   resources:
     limits:
@@ -164,96 +117,52 @@ postgresql:
     requests:
       memory: "2Gi"
       cpu: "1000m"
-  
+
   # Persistent storage using Google Cloud Persistent Disk
   persistence:
-    enabled: true
     storageClass: "standard-rwo"
     size: 50Gi
-  # SSL/TLS configuration (requires cert-manager to be installed)
-  tls:
-    enabled: false  # Set to true if cert-manager is installed
   # PostgreSQL performance tuning for GCP infrastructure
   config:
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
 
-# Ollama AI models with GPU acceleration (GCP GPU instances)
-# Set ollama.enabled: false if you don't need local AI models
-ollama:
-  enabled: false
-  # GPU node targeting - uncomment and customize for GPU node pools
-  # Recommended: T4 or V100 GPU instances
-  # nodeSelector:
-  #   cloud.google.com/gke-nodepool: "gpu-pool"
-  #   cloud.google.com/gke-accelerator: "nvidia-tesla-t4"
-  
-  tolerations:
-    - key: "nvidia.com/gpu"
-      operator: "Equal"
-      value: "present"
-      effect: "NoSchedule"
-  
-  # GPU resource allocation for AI model serving
-  gpu:
-    enabled: true
-  resources:
-    limits:
-      memory: "16Gi"
-      cpu: "4000m"
-      nvidia.com/gpu: "1"
-    requests:
-      memory: "8Gi"
-      cpu: "2000m"
-  
-  # High-performance SSD storage for AI models
-  persistence:
-    enabled: true
-    storageClass: "premium-rwo"
-  env:
-    NVIDIA_DRIVER_CAPABILITIES: "all"
-    OLLAMA_LOAD_TIMEOUT: "-1"
-    OLLAMA_KEEP_ALIVE: "-1"
-    OLLAMA_DEBUG: "1"
+# Ollama (local models) is off by default. To run it on a GKE GPU node pool (e.g. T4),
+# set ollama.enabled, ollama.gpu.enabled, and ollama.nodeSelector / ollama.tolerations
+# to match the pool (GKE taints GPU nodes nvidia.com/gpu=present:NoSchedule); see values.yaml.
 
 # Ingress using Google Cloud Load Balancer
 ingress:
   enabled: true
   className: gce
-  
+
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null  # Drop the chart's nginx default; allow-http below keeps traffic on HTTPS
     kubernetes.io/ingress.class: gce
     kubernetes.io/ingress.global-static-ip-name: "simstudio-ip"
     networking.gke.io/managed-certificates: "simstudio-ssl-cert"
     kubernetes.io/ingress.allow-http: "false"
-  
+
   # Main application
   app:
     host: simstudio.acme.com
-  # Realtime service
-  realtime:
-    host: simstudio-ws.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
-  
+
   # TLS comes from the GKE ManagedCertificate referenced by the
   # networking.gke.io/managed-certificates annotation above. The chart does NOT
   # create that resource — create it once before installing (the certificate
   # provisions automatically after DNS resolves; allow ~15-30 minutes):
   #
-  #   kubectl create namespace sim
+  #   kubectl create namespace simstudio
   #   cat <<'EOF' | kubectl apply -f -
   #   apiVersion: networking.gke.io/v1
   #   kind: ManagedCertificate
   #   metadata:
   #     name: simstudio-ssl-cert
-  #     namespace: sim
+  #     namespace: simstudio
   #   spec:
   #     domains:
   #       - simstudio.acme.com
-  #       - simstudio-ws.acme.com
   #   EOF
   #
   # Keep the chart's secret-based TLS off with GCE managed certificates — an
@@ -265,8 +174,9 @@ ingress:
 # Pod disruption budget for high availability
 podDisruptionBudget:
   enabled: true
-  maxUnavailable: 1  
-  unhealthyPodEvictionPolicy: AlwaysAllow 
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+
 # Network policies
 networkPolicy:
   enabled: true
@@ -294,7 +204,6 @@ affinity:
 
 # Service Account with Workload Identity integration
 serviceAccount:
-  create: true
   annotations:
     iam.gke.io/gcp-service-account: "simstudio@your-project-id.iam.gserviceaccount.com"
 
@@ -303,7 +212,7 @@ serviceAccount:
 # GOOGLE_APPLICATION_CREDENTIALS overrides Workload Identity/ADC).
 # If you do use a key file, create the Secret first or every pod is stuck in
 # ContainerCreating on the missing volume:
-#   kubectl -n sim create secret generic google-service-account-key \
+#   kubectl -n simstudio create secret generic google-service-account-key \
 #     --from-file=key.json=/path/to/service-account-key.json
 #
 # extraEnvVars:
@@ -319,35 +228,3 @@ serviceAccount:
 #   - name: google-cloud-key
 #     mountPath: /var/secrets/google
 #     readOnly: true
-# -----------------------------------------------------------------------------
-# External Secrets Operator (ESO) — recommended for production on GCP
-# -----------------------------------------------------------------------------
-# To switch from inline secrets to ESO:
-#   1. Install external-secrets in the cluster (https://external-secrets.io).
-#   2. Create a ClusterSecretStore backed by Google Secret Manager and bind
-#      Workload Identity from this namespace's ServiceAccount.
-#   3. Remove entries from app.env above (or leave them and the chart will
-#      fail-fast naming each unmapped key).
-#   4. Uncomment the block below and replace the paths with the names of the
-#      secrets in your project.
-#
-# externalSecrets:
-#   enabled: true
-#   secretStoreRef:
-#     name: "gcp-secret-store"          # name of your ClusterSecretStore
-#     kind: "ClusterSecretStore"
-#   remoteRefs:
-#     app:
-#       BETTER_AUTH_SECRET:  "sim-better-auth-secret"
-#       ENCRYPTION_KEY:      "sim-encryption-key"
-#       INTERNAL_API_SECRET: "sim-internal-api-secret"
-#       CRON_SECRET:         "sim-cron-secret"
-#       API_ENCRYPTION_KEY:  "sim-api-encryption-key"
-#       # Provider keys typical for a GCP deployment. Vertex AI auth is
-#       # usually handled by Workload Identity, so VERTEX_CREDENTIALS is
-#       # only needed when running outside the GCP credential chain.
-#       OPENAI_API_KEY:      "sim-openai-api-key"
-#       # ANTHROPIC_API_KEY: "sim-anthropic-api-key"
-#       # VERTEX_CREDENTIALS: "sim-vertex-credentials-json"
-#     postgresql:
-#       password: "sim-postgresql-password"

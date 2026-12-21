@@ -256,8 +256,10 @@ describe('the customer usage limit', () => {
 
     const result = await updateOrganizationUsageLimit(org.id, 1_000)
 
-    expect(result).toMatchObject({ success: false })
-    expect(result.error).toContain('210,000 credits')
+    expect(result).toMatchObject({
+      success: false,
+      error: expect.stringContaining('210,000 credits'),
+    })
   })
 
   it('is stored apart from the enforced limit once a self-serve customer raises it', async () => {
@@ -270,7 +272,7 @@ describe('the customer usage limit', () => {
 
     const result = await updateOrganizationUsageLimit(org.id, 2_500)
 
-    expect(result).toEqual({ success: true })
+    expect(result).toMatchObject({ success: true, limit: 2_500 })
     const [row] = await db
       .select({
         orgUsageLimit: organization.orgUsageLimit,

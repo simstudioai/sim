@@ -293,7 +293,7 @@ describe('workspace update operations', () => {
 
     it('cannot reach the full workspace update as a delegated principal', async () => {
       const principal = createTrustedCopilotPrincipal(
-        { userId: adminId, workspaceId, delegationId: generateId() },
+        { userIsActing: true, userId: adminId, workspaceId, delegationId: generateId() },
         { audience: 'sim:settings', ttlMs: 60_000 }
       )
       await expect(

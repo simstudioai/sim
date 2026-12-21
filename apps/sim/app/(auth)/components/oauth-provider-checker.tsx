@@ -4,6 +4,7 @@ import {
   isGoogleAuthDisabled,
   isMicrosoftAuthDisabled,
 } from '@/lib/core/config/env-flags'
+import { microsoftSignInProviderOptions } from '@/lib/credentials/microsoft-endpoints'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 
 export async function getOAuthProviderStatus() {
@@ -14,7 +15,9 @@ export async function getOAuthProviderStatus() {
     !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) && !isGoogleAuthDisabled
 
   const microsoftAvailable =
-    !!(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) && !isMicrosoftAuthDisabled
+    !!(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) &&
+    !isMicrosoftAuthDisabled &&
+    microsoftSignInProviderOptions() !== null
 
   return { githubAvailable, googleAvailable, microsoftAvailable }
 }
@@ -25,9 +28,7 @@ export async function getOAuthProviderStatus() {
  * account), or not at all. Microsoft is left out: it links only when Entra asserts the domain.
  */
 export type EmailVerificationRoute =
-  | { kind: 'code' }
-  | { kind: 'sign_in'; providers: string[] }
-  | { kind: 'none' }
+  { kind: 'code' } | { kind: 'sign_in'; providers: string[] } | { kind: 'none' }
 
 /** Resolves on the server which {@link EmailVerificationRoute} this deployment offers. */
 export async function resolveEmailVerificationRoute(): Promise<EmailVerificationRoute> {

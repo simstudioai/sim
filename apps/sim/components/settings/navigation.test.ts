@@ -82,7 +82,7 @@ describe('settings navigation boundaries', () => {
 
     expect(parseAccountPath('general', null)).toBe('general')
     expect(parseAccountPath('/account/settings/billing/credit-usage', null)).toBe('billing')
-    expect(parseAccountPath('/account/settings/apikeys', null)).toBe('api-keys')
+    expect(parseAccountPath('/account/settings/apikeys', null)).toBe('personal-api-keys')
     expect(parseAccountPath('/account/settings/not-a-section', null)).toBeNull()
     expect(parseAccountPath('/account/settings', 'general')).toBe('general')
   })
@@ -188,6 +188,7 @@ describe('settings navigation boundaries', () => {
 
     expect(items.map(({ id }) => id)).toEqual([
       'teammates',
+      'byok',
       'workflow-mcp-servers',
       'recently-deleted',
       'forks',
@@ -197,12 +198,28 @@ describe('settings navigation boundaries', () => {
     ])
   })
 
+  it('offers Sandboxes on self-hosted only when the deployment runs them, never as an upgrade', () => {
+    const offers = (deployment: DeploymentShape) =>
+      resolveWorkspaceNavigation({
+        permission: 'admin',
+        permissionConfig: {},
+        entitlements: { ...ALL_ENTITLEMENTS, sandboxes: false },
+        deployment,
+      }).some(({ id }) => id === 'sandboxes')
+
+    expect(offers(SELF_HOSTED)).toBe(false)
+    expect(offers({ ...SELF_HOSTED, features: { ...SELF_HOSTED.features, sandboxes: true } })).toBe(
+      true
+    )
+    expect(offers(HOSTED)).toBe(true)
+  })
+
   it('uses server-aligned mutation permissions for workspace settings', () => {
     const writer = { canEdit: true, canAdmin: false }
     expect(canMutateWorkspaceSettingsSection('custom-tools', writer)).toBe(true)
     expect(canMutateWorkspaceSettingsSection('mcp', writer)).toBe(true)
     expect(canMutateWorkspaceSettingsSection('recently-deleted', writer)).toBe(true)
-    expect(canMutateWorkspaceSettingsSection('workflow-mcp-servers', writer)).toBe(true)
+    expect(canMutateWorkspaceSettingsSection('workflow-mcp-servers', writer)).toBe(false)
     expect(canMutateWorkspaceSettingsSection('api-keys', writer)).toBe(false)
     expect(canMutateWorkspaceSettingsSection('inbox', writer)).toBe(false)
   })

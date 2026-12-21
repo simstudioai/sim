@@ -69,10 +69,10 @@ import {
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
   TOKEN_AUTH_METHOD,
   TOKEN_SERVICE_ACCOUNT_SECRET_TYPE,
+  tokenFieldBelongsToAuthMethod,
   type TokenServiceAccountAuthMethod,
   type TokenServiceAccountDescriptor,
   type TokenServiceAccountField,
-  tokenFieldBelongsToAuthMethod,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import {

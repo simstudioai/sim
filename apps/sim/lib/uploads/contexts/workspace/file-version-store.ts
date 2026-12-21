@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
   type WorkspaceFileRow,
-  type WorkspaceFileVersionRow,
-  type WorkspaceFileVersionSource,
   workspaceFiles,
   workspaceFileVersion,
+  type WorkspaceFileVersionRow,
+  type WorkspaceFileVersionSource,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import {
@@ -15,16 +15,16 @@ import {
   isNotNull,
   lt,
   notInArray,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   numberKey,
   resumeKeyset,
 } from '@/lib/api/list-query'
@@ -388,9 +388,7 @@ async function insertVersion(
 
 /** The outcome of deleting one version; a deleted version's key is released after commit. */
 export type WorkspaceFileVersionDeletion =
-  | { status: 'deleted'; key: string }
-  | { status: 'not_found' }
-  | { status: 'newest' }
+  { status: 'deleted'; key: string } | { status: 'not_found' } | { status: 'newest' }
 
 /**
  * Deletes one superseded version. The newest row is never deleted: it is either the current version

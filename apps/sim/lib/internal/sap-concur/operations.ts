@@ -16,8 +16,8 @@ import {
 } from '@/lib/internal/sap-concur/client'
 import type { SapConcurApiInput, SapConcurUploadInput } from '@/lib/internal/sap-concur/schema'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
@@ -55,6 +55,7 @@ export interface SapConcurOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 export interface SapConcurOperationErrorBody {
@@ -200,7 +201,12 @@ async function resolveUploadFile(
     })
   }
   const userFile = userFiles[0]
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   context.signal?.throwIfAborted()
   if (denied) throw await operationErrorFromResponse(denied)
 

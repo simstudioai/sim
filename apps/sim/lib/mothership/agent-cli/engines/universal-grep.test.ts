@@ -411,6 +411,21 @@ describe('tools world', () => {
     )
   })
 
+  it('keeps its matches when the catalog exceeds the search limit', async () => {
+    mockListCatalogTools.mockResolvedValueOnce({
+      entries: [{ id: 'slack_send', name: 'Send message', description: 'Post to Slack' }],
+      hasMore: true,
+    })
+    const runtime = {
+      ...runtimeWith({}),
+      principal: { kind: 'session', userId: 'user-1', sessionId: 's-1' } as const,
+    }
+    const result = await runEngine('grep', ['Slack'], runtime, { scope: 'tools' })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('tools/slack_send:')
+    expect(result.stderr).toContain('catalog exceeds the search limit')
+  })
+
   it('pages the catalog through the client when no principal is present', async () => {
     const requested: string[] = []
     const runtime = runtimeWith(
@@ -757,7 +772,7 @@ describe('search lifecycle and coverage', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('reports a capped listing and lower-bound count', async () => {
+  function cappedSecretsRuntime(): { runtime: AgentCliRuntime; calls: () => number } {
     let calls = 0
     const runtime = runtimeWith({})
     runtime.client = {
@@ -766,13 +781,26 @@ describe('search lifecycle and coverage', () => {
         return { data: [{ name: `KEY_${calls}` }], nextCursor: `page-${calls}` } as T
       },
     }
+    return { runtime, calls: () => calls }
+  }
+
+  it('reports a capped listing and lower-bound count', async () => {
+    const { runtime, calls } = cappedSecretsRuntime()
     const result = await runEngine('grep', ['^name: KEY_'], runtime, {
       scope: 'secrets',
       count: true,
     })
-    expect(calls).toBe(50)
+    expect(calls()).toBe(50)
     expect(result.stdout).toBe('50 (secrets=50)')
     expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain('50 pages')
+  })
+
+  it('keeps the matches it read when a listing reaches the page cap', async () => {
+    const { runtime } = cappedSecretsRuntime()
+    const result = await runEngine('grep', ['^name: KEY_'], runtime, { scope: 'secrets' })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('KEY_')
     expect(result.stderr).toContain('50 pages')
   })
 

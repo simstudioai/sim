@@ -106,6 +106,11 @@ vi.mock(
   })
 )
 
+vi.mock(
+  '@/app/workspace/[workspaceId]/settings/components/browser/components/site-choices/site-choices',
+  () => ({ SiteChoices: () => null })
+)
+
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
 
 libDesktopMockFns.mockGetDesktopBridge.mockImplementation(() => mockBridge.current ?? undefined)
