@@ -2,16 +2,18 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { asyncJobsMock, asyncJobsMockFns } from '@sim/testing/mocks/async-jobs.mock'
 import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
+import {
+  slackSearchInstallationMock,
+  slackSearchInstallationMockFns,
+} from '@sim/testing/mocks/slack-search-installation.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const hoisted = vi.hoisted(() => ({ installation: vi.fn(), publish: vi.fn() }))
+const hoisted = vi.hoisted(() => ({ publish: vi.fn() }))
 vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
 vi.mock('@/lib/core/async-jobs', () => asyncJobsMock)
 vi.mock('@/lib/internal/slack/client', () => ({ requestSlackApi: hoisted.publish }))
-vi.mock('@/lib/credentials/slack-search-installation', () => ({
-  findSlackSearchInstallation: hoisted.installation,
-}))
+vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 vi.mock('@/ee/slack-search/application/repository', () => ({
   loadSlackSearchCredential: async () => ({ version: 'v1', botToken: 'private-bot-token' }),
 }))
@@ -23,6 +25,7 @@ import { slackSearchHomeViewKey } from '@/ee/slack-search/lib/home'
 
 const mocks = {
   ...hoisted,
+  installation: slackSearchInstallationMockFns.mockFindSlackSearchInstallation,
   enqueue: asyncJobsMockFns.mockJobQueue.enqueue,
 }
 

@@ -1,22 +1,22 @@
 import { admissionGateMock, admissionGateMockFns } from '@sim/testing/mocks/admission-gate.mock'
 import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import {
+  slackSearchInstallationMock,
+  slackSearchInstallationMockFns,
+} from '@sim/testing/mocks/slack-search-installation.mock'
+import {
   webhooksProcessorMock,
   webhooksProcessorMockFns,
 } from '@sim/testing/mocks/webhooks-processor.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch, mockFindInstallation } =
-  vi.hoisted(() => ({
-    mockHandleChallenge: vi.fn(),
-    mockVerifySignature: vi.fn(),
-    mockDispatchSearch: vi.fn(),
-    mockFindInstallation: vi.fn(),
-  }))
-
-vi.mock('@/lib/credentials/slack-search-installation', () => ({
-  findSlackSearchInstallation: mockFindInstallation,
+const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch } = vi.hoisted(() => ({
+  mockHandleChallenge: vi.fn(),
+  mockVerifySignature: vi.fn(),
+  mockDispatchSearch: vi.fn(),
 }))
+
+vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 
 vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockDispatchSearch }))
 
@@ -33,6 +33,8 @@ vi.mock('@/lib/webhooks/providers/slack', () => ({
 }))
 
 import { POST } from '@/app/api/webhooks/slack/custom/[credentialId]/route'
+
+const mockFindInstallation = slackSearchInstallationMockFns.mockFindSlackSearchInstallation
 
 const { mockParseWebhookBody, mockFindWebhooksByRoutingKey, mockDispatchResolvedWebhookTarget } =
   webhooksProcessorMockFns

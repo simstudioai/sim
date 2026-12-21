@@ -44,12 +44,16 @@ export function OrganizationProvider({ children, context }: OrganizationProvider
             : undefined
         }
       >
-        <SourceHistoryProvider
-          organizationId={context.searchAccess.memberScoped ? context.organization.id : undefined}
-          userId={session?.user?.id}
-        >
-          {children}
-        </SourceHistoryProvider>
+        {context.searchAccess.memberScoped ? (
+          <SourceHistoryProvider
+            organizationId={context.organization.id}
+            userId={session?.user?.id}
+          >
+            {children}
+          </SourceHistoryProvider>
+        ) : (
+          children
+        )}
       </SocketProvider>
     </OrganizationContextValue.Provider>
   )

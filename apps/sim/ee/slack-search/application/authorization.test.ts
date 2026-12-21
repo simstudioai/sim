@@ -4,30 +4,36 @@ import {
   knowledgeAvailabilityMock,
   knowledgeAvailabilityMockFns,
 } from '@sim/testing/mocks/knowledge-availability.mock'
+import {
+  slackSearchInstallationMock,
+  slackSearchInstallationMockFns,
+} from '@sim/testing/mocks/slack-search-installation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  installation: vi.fn(),
+const hoisted = vi.hoisted(() => ({
   credential: vi.fn(),
   replacement: vi.fn(),
   appAvailable: vi.fn(),
 }))
-vi.mock('@/lib/credentials/slack-search-installation', () => ({
-  findSlackSearchInstallation: mocks.installation,
-}))
+vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 vi.mock('@/ee/slack-search/application/repository', () => ({
-  loadSlackSearchCredential: mocks.credential,
+  loadSlackSearchCredential: hoisted.credential,
 }))
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 vi.mock('@/ee/slack-search/lib/shared-app', () => ({
-  requireSlackSearchAppAvailable: mocks.appAvailable,
-  findSharedSlackSearchInstallation: mocks.replacement,
+  requireSlackSearchAppAvailable: hoisted.appAvailable,
+  findSharedSlackSearchInstallation: hoisted.replacement,
 }))
 
 import {
   authorizeSlackSearchInstallation,
   authorizeSlackSearchRedirect,
 } from '@/ee/slack-search/application/authorization'
+
+const mocks = {
+  ...hoisted,
+  installation: slackSearchInstallationMockFns.mockFindSlackSearchInstallation,
+}
 
 const principal: SlackInstallationPrincipal = {
   kind: 'slack_installation',
