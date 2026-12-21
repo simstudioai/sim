@@ -75,6 +75,10 @@ const ADD_RESOURCE_EXCLUDED_TYPES: readonly MothershipResourceType[] = [
 
 const EMPTY_TERMINAL_TABS: TerminalTabState[] = []
 
+function idsOf(resources: readonly MothershipResource[]): Set<string> {
+  return new Set(resources.map(getChatResourceSelectionId))
+}
+
 /**
  * Returns the id of the nearest resource to `idx` that is in `filter`
  * (or any resource if `filter` is null). Returns undefined if nothing qualifies.
@@ -446,15 +450,18 @@ export function ResourceTabs({
         .filter((target) => target.type === 'terminal')
         .map((target) => terminalIdFromResourceId(target.id))
       if (!(await confirmTerminalClose(terminalIds))) return
-      // Closing the shown tab moves to its neighbour, right then left, so the
-      // strip does not fall back to its last tab and jump. For a desktop tab
-      // this is also the neighbour the desktop app itself picks.
-      if (!isMulti && activeId === getChatResourceSelectionId(resource)) {
-        const sameKind = new Set(
-          resources.filter((r) => r.type === resource.type).map(getChatResourceSelectionId)
-        )
+      // Closing the shown tab moves to its nearest open neighbour, right then
+      // left, so the strip does not fall back to its last tab and jump. For a
+      // desktop tab this is also the neighbour the desktop app itself picks.
+      const closingIds = idsOf(targets)
+      const active = targets.find((r) => getChatResourceSelectionId(r) === activeId)
+      if (active) {
+        const remaining = resources.filter((r) => !closingIds.has(getChatResourceSelectionId(r)))
+        const sameKind = remaining.filter((r) => r.type === active.type)
+        const activeIndex = resources.indexOf(active)
         const nextId =
-          findNearestId(resources, index, sameKind) ?? findNearestId(resources, index, null)
+          findNearestId(resources, activeIndex, idsOf(sameKind)) ??
+          findNearestId(resources, activeIndex, idsOf(remaining))
         if (nextId) selectResource(nextId)
       }
       // A browser tab's page is closed natively and its resource dropped at
@@ -475,13 +482,12 @@ export function ResourceTabs({
         }
       }
       // Clear stale selection and anchor for all removed targets
-      const removedIds = new Set(targets.map(getChatResourceSelectionId))
       setSelectedIds((prev) => {
         const next = new Set(prev)
-        for (const removedId of removedIds) next.delete(removedId)
+        for (const removedId of closingIds) next.delete(removedId)
         return next
       })
-      if (anchorIdRef.current && removedIds.has(anchorIdRef.current)) {
+      if (anchorIdRef.current && closingIds.has(anchorIdRef.current)) {
         anchorIdRef.current = null
       }
     },

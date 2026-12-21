@@ -32,6 +32,10 @@ import {
   tableDetailUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/search-params'
 import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
+import { MOTHERSHIP_WIDTH } from '@/stores/constants'
+
+/** Narrowest chat area that holds the conversation and the panel at their own minimum widths. */
+const SIDE_BY_SIDE_MIN_WIDTH = MOTHERSHIP_WIDTH.CHAT_MIN + MOTHERSHIP_WIDTH.MIN
 
 /** URL selection and event attention are installed before the chat starts streaming. */
 export function useResourcePanelController() {
@@ -92,8 +96,37 @@ export function useResourcePanelController() {
   }, [])
   const [resourceCollapseOwnedByUser, setResourceCollapseOwnedByUser] = useState(false)
   const resourceSelectionOwnedByUserRef = useRef(false)
+  /** Whether the chat area has room for the panel beside the conversation; re-measured as it resizes. */
+  const [panelFits, setPanelFits] = useState(true)
+  const panelFitsRef = useRef(panelFits)
+  const chatAreaRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const measure = () => {
+      const fits = element.getBoundingClientRect().width >= SIDE_BY_SIDE_MIN_WIDTH
+      panelFitsRef.current = fits
+      setPanelFits(fits)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
+  /** Agent activity opens the panel only where it fits; a narrower chat marks the toggle instead. */
   function handleResourceEvent(resourceId: string, options?: ResourceEventOptions) {
+    presentResourceEvent(resourceId, options, panelFitsRef.current)
+  }
+
+  /** A live page or shell may need the user, such as to sign in, so it opens at any desktop width. */
+  function handleDesktopTabEvent(resourceId: string, options?: ResourceEventOptions) {
+    presentResourceEvent(resourceId, options, true)
+  }
+
+  function presentResourceEvent(
+    resourceId: string,
+    options: ResourceEventOptions | undefined,
+    mayOpen: boolean
+  ) {
     const activeResourceId = effectiveActiveResourceIdRef.current
     const presentation = resolveResourceEventPresentation({
       activeResourceId,
@@ -104,7 +137,7 @@ export function useResourcePanelController() {
       selectionOwnedByUser: resourceSelectionOwnedByUserRef.current,
     })
 
-    const keepChatVisible = isMobileViewport() && isResourceCollapsedRef.current
+    const keepChatVisible = isResourceCollapsedRef.current && (isMobileViewport() || !mayOpen)
     if (presentation.revealPanel && !keepChatVisible) setResourceCollapsed(false)
     if (presentation.markActivity || keepChatVisible) {
       setResourceActivityIds((current) => new Set(current).add(resourceId))
@@ -144,7 +177,10 @@ export function useResourcePanelController() {
     setResourceCollapseOwnedByUser,
     resourceSelectionOwnedByUserRef,
     effectiveActiveResourceIdRef,
+    panelFits,
+    chatAreaRef,
     onResourceEvent: handleResourceEvent,
+    onDesktopTabEvent: handleDesktopTabEvent,
   }
 }
 
@@ -185,7 +221,8 @@ export function useChatResourcePanel(
     setResourceCollapseOwnedByUser,
     resourceSelectionOwnedByUserRef,
     effectiveActiveResourceIdRef,
-    onResourceEvent: handleResourceEvent,
+    panelFits,
+    onDesktopTabEvent,
   } = controller
   const { mothershipRef, handleResizePointerDown, handleResizeKeyDown, handleResizeFocus } =
     useMothershipResize(desktopScopeId, { userId, collapsed: isResourceCollapsed })
@@ -235,7 +272,7 @@ export function useChatResourcePanel(
     addResource,
     removeResource,
     selectResource: selectResourceFromUser,
-    onResourceEvent: handleResourceEvent,
+    onResourceEvent: onDesktopTabEvent,
   }
 
   const addResourceFromUser = useCallback(
@@ -291,6 +328,7 @@ export function useChatResourcePanel(
     if (
       isCompactLayout ||
       isMobileViewport() ||
+      !panelFits ||
       !(resources.length > 0 && isResourceCollapsedRef.current) ||
       resourceCollapseOwnedByUser
     ) {
@@ -300,7 +338,7 @@ export function useChatResourcePanel(
     setSkipResourceTransition(true)
     const id = requestAnimationFrame(() => setSkipResourceTransition(false))
     return () => cancelAnimationFrame(id)
-  }, [isCompactLayout, resources, resourceCollapseOwnedByUser, setResourceCollapsed])
+  }, [isCompactLayout, panelFits, resources, resourceCollapseOwnedByUser, setResourceCollapsed])
 
   useEffect(() => {
     if (resources.length === 0 && !isResourceCollapsedRef.current) {
@@ -322,6 +360,7 @@ export function useChatResourcePanel(
       resources.length > 0 &&
       !resourceCollapseOwnedByUser &&
       !isCompactLayout &&
+      panelFits &&
       isResourceCollapsed,
     desktopTabResourceOptions,
     mothershipRef,
