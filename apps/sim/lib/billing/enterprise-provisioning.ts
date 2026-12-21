@@ -93,6 +93,7 @@ import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
+import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
   ensureSponsorshipCoupon,
@@ -1893,11 +1894,7 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   if (record.ownerRole !== 'owner')
     throw new Error('Issuance owner no longer owns the organization')
 
-  const [memberCount] = await db
-    .select({ value: count() })
-    .from(member)
-    .where(eq(member.organizationId, request.organizationId))
-  if (request.seats < (memberCount?.value ?? 0)) {
+  if (request.seats < (await countMemberSeats(db, request.organizationId))) {
     throw new Error('Enterprise seat capacity is below current internal membership')
   }
 

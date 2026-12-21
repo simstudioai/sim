@@ -38,8 +38,8 @@ async function offersSearchPeople(
   return message.method === 'tools/list' && canLookUpPeople(principal, organizationId)
 }
 
-function mcpAuth(resource: string) {
-  return mcpCredentialAuth({ resource, allowUnboundApiTokens: true })
+function mcpAuth(resource: string, organizationId: string) {
+  return mcpCredentialAuth({ resource, allowUnboundApiTokens: true }, organizationId)
 }
 
 export function createKnowledgeMcpHandlers() {
@@ -51,7 +51,7 @@ export function createKnowledgeMcpHandlers() {
       const admission = await admitV2Request(
         request,
         knowledgeOperations.readSearchIndex.organizationOperation,
-        mcpAuth(resource),
+        mcpAuth(resource, params.organizationId),
         v2RateLimits.publicApi
       )
       if (!admission.success) return withSearchMcpAuthChallenge(admission.response, resource)
@@ -100,7 +100,7 @@ export function createKnowledgeMcpHandlers() {
       const admission = await admitV2Request(
         request,
         knowledgeOperations.readSearchIndex.organizationOperation,
-        mcpAuth(resource),
+        mcpAuth(resource, params.organizationId),
         v2RateLimits.publicApi
       )
       if (!admission.success) return withSearchMcpAuthChallenge(admission.response, resource)

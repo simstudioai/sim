@@ -5,6 +5,7 @@ import {
   foldedEmail,
   invitation,
   member,
+  type MemberSeatClass,
   permissions,
   scimConnection,
   ssoProvider,
@@ -66,6 +67,8 @@ interface SuccessfulAdmission {
   providerId: string
   userName?: string
   userEmail?: string
+  /** The class a provisioned member joined with. */
+  seatClass?: MemberSeatClass
   organizationSubscriptionId?: string
 }
 
@@ -100,6 +103,7 @@ async function runAdmissionTransaction(
         domain: ssoProvider.domain,
         domainVerified: ssoProvider.domainVerified,
         jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+        jitSeatClass: ssoProvider.jitSeatClass,
         organizationId: ssoProvider.organizationId,
       })
       .from(ssoProvider)
@@ -289,6 +293,7 @@ async function runAdmissionTransaction(
       userId,
       organizationId: provider.organizationId,
       role: 'member',
+      seatClass: provider.jitSeatClass,
       organizationLock: 'shared',
       ...seatPolicy,
     })
@@ -307,6 +312,7 @@ async function runAdmissionTransaction(
 
     return {
       ...attribution,
+      seatClass: provider.jitSeatClass,
       ...(seatPolicy.organizationSubscriptionId
         ? { organizationSubscriptionId: seatPolicy.organizationSubscriptionId }
         : {}),
@@ -341,6 +347,7 @@ async function runProvisioningPostCommitEffects(
       metadata: {
         memberId: admission.result.memberId,
         memberRole: 'member',
+        seatClass: admission.seatClass,
         operation: ssoJitAdmissionOperation.id,
         source: 'sso_jit',
         providerId: admission.providerId,

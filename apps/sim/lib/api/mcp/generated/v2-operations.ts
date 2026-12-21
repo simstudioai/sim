@@ -909,7 +909,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateOrganizationInvitationContract,
     summary: 'Create organization invitation',
     description:
-      'Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan and available seat are required when billing is enabled. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan is required when billing is enabled, and an available seat unless the invitee joins Search-only. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/invitations/route').then(
@@ -3446,7 +3446,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationMemberContract,
     summary: 'Update organization member',
     description:
-      'Change a member’s organization role. Requires organization Admin access. The owner’s role and memberships managed by an identity provider cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Change a member’s organization role, seat class, or both together. Requires organization Admin access. The owner, and the role of a member managed by an identity provider, cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/route').then(

@@ -5,8 +5,9 @@ import {
   toPrincipalActor,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { user } from '@sim/db/schema'
+import { type MemberSeatClass, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { normalizeEmail } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
 import {
@@ -81,6 +82,8 @@ export interface SendInvitationBatchInput {
   emails: string[]
   permission?: 'admin' | 'write' | 'read'
   membership?: InvitationMembership
+  /** Only for an organization invitation, one with no workspaces. Defaults to `platform`. */
+  seatClass?: MemberSeatClass
 }
 
 interface SendInvitationBatchResult {
@@ -178,6 +181,12 @@ async function executeInvitationBatch(
   if (organizationOnly && (!input.organizationId || input.membership === 'external')) {
     throw new WorkspaceInvitationError({
       message: 'An organization member invitation requires an organization.',
+      status: 400,
+    })
+  }
+  if (!organizationOnly && isSearchOnlySeat(input.seatClass)) {
+    throw new WorkspaceInvitationError({
+      message: 'Search-only members can’t be added to workspaces. Invite them without a workspace.',
       status: 400,
     })
   }
@@ -432,6 +441,7 @@ async function executeInvitationBatch(
           organizationId: organizationContext.organizationId,
           email,
           role: input.membership === 'admin' ? 'admin' : 'member',
+          seatClass: input.seatClass,
         },
         request,
       })

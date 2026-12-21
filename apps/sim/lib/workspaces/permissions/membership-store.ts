@@ -37,6 +37,7 @@ import {
 import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revocation'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
 import {
   assertAnotherExplicitWorkspaceAdmin,
   findInheritedRoleViolation,
@@ -249,6 +250,7 @@ export async function setWorkspaceMembershipTx(
   if (!targetMember || !target) {
     throw new OrchestrationError('not_found', 'User is not a member of this organization')
   }
+  assertSeatClassAllowsWorkspaces(targetMember.seatClass)
   /**
    * May take the permission-group lock ahead of the target's `permissions` row below. Safe: any
    * other writer of that row is already serialized with this one, by the workspace row locked

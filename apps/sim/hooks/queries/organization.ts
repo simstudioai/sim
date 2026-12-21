@@ -4,6 +4,7 @@ import {
   hashKey,
   type InfiniteData,
   infiniteQueryOptions,
+  type QueryClient,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -34,7 +35,7 @@ import {
   transferOwnershipContract,
   updateOrganizationContract,
   updateOrganizationDefaultMemberUsageLimitContract,
-  updateOrganizationMemberRoleContract,
+  updateOrganizationMemberContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
@@ -322,6 +323,32 @@ export function useUpdateOrganizationUsageLimit() {
   })
 }
 
+/** Everything a change to a member's workspace access and seat shows up in. */
+function invalidateMemberAccess(queryClient: QueryClient, organizationId: string) {
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.detail(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.billing(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.memberUsage(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.subscription(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.roster(organizationId),
+  })
+  queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
+  queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+  queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
+  queryClient.invalidateQueries({ queryKey: invitationListsKey })
+  /** Leaving the organization takes a person off its grants. */
+  queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
+}
+
 /**
  * Remove member mutation
  */
@@ -339,53 +366,34 @@ export function useRemoveMember() {
         params: { id: orgId, memberId },
       })
     },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.detail(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.billing(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.memberUsage(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.subscription(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.roster(variables.orgId),
-      })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-      queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
-      queryClient.invalidateQueries({ queryKey: invitationListsKey })
-      /** Leaving the organization takes a person off its grants. */
-      queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
-    },
+    onSettled: (_data, _error, variables) => invalidateMemberAccess(queryClient, variables.orgId),
   })
 }
 
-interface UpdateMemberRoleParams {
+type UpdateMemberParams = ContractBodyInput<typeof updateOrganizationMemberContract> & {
   orgId: string
   userId: string
-  role: ContractBodyInput<typeof updateOrganizationMemberRoleContract>['role']
 }
 
-export function useUpdateOrganizationMemberRole() {
+/** Changes a member's organization role, their seat class, or both. */
+export function useUpdateOrganizationMember() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ orgId, userId, role }: UpdateMemberRoleParams) => {
-      return requestJson(updateOrganizationMemberRoleContract, {
+    mutationFn: async ({ orgId, userId, ...body }: UpdateMemberParams) => {
+      return requestJson(updateOrganizationMemberContract, {
         params: { id: orgId, memberId: userId },
-        body: { role },
+        body,
       })
     },
     onError: (error) => {
-      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
+      toast.error('Failed to update member', { description: getErrorMessage(error, 'Try again.') })
     },
     onSettled: (_data, _error, variables) => {
+      if (variables.seatClass !== undefined) {
+        invalidateMemberAccess(queryClient, variables.orgId)
+        return
+      }
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
       })

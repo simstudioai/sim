@@ -11,8 +11,10 @@ import {
   credential,
   invitation,
   member,
+  type MemberSeatClass,
   organization,
   permissions,
+  retiredWorkspaceItemOutcome,
   subscription as subscriptionTable,
   subscriptionSponsorship,
   user,
@@ -20,12 +22,12 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import {
   and,
-  count,
   desc,
   eq,
   getTableColumns,
@@ -50,8 +52,12 @@ import {
   setOrgMemberUsageLimit,
 } from '@/lib/billing/organizations/member-limits'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
-import { reassignOrganizationSharedResourcesTx } from '@/lib/billing/organizations/resource-handoff'
+import {
+  findOrganizationSharedResourceSuccessor,
+  reassignOrganizationSharedResourcesTx,
+} from '@/lib/billing/organizations/resource-handoff'
 import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
+import { countMemberSeats, memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import { isPaid, sqlIsPro } from '@/lib/billing/plan-helpers'
 import { changeOrganizationWorkspaceBilledAccountsInTx } from '@/lib/billing/storage/payer-transfer'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
@@ -83,6 +89,7 @@ import {
   revokePersonalApiKeysTx,
   revokeUserSessionsTx,
 } from '@/lib/organizations/members/revocation'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 import { reassignOrganizationProjects } from '@/lib/projects/membership'
 import {
   handoffProjectsForOrganizationDepartureTx,
@@ -90,6 +97,7 @@ import {
 } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { stopMemberImports } from '@/lib/source-import/membership'
+import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
 import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
@@ -353,7 +361,7 @@ export async function restoreUserProSubscription(userId: string): Promise<Restor
     const organizationMemberships = await tx
       .select({ organizationId: member.organizationId })
       .from(member)
-      .where(eq(member.userId, userId))
+      .where(and(eq(member.userId, userId), memberUsesSeat))
     if (organizationMemberships.length > 0) {
       const paidOrganizationSubscriptions = await tx
         .select({ plan: subscriptionTable.plan })
@@ -400,7 +408,8 @@ export async function restoreUserProSubscription(userId: string): Promise<Restor
 
 export interface PauseProForOrgCoverageResult {
   /**
-   * True when an entitled paid organization covers this user — regardless of
+   * True when an entitled paid organization covers this user, which it does not do for its
+   * Search-only members — regardless of
    * whether this call changed any state (the personal Pro may already be
    * pausing). Callers gate coverage-dependent behavior on this, never on
    * `paused`, so repeated invocations stay consistent.
@@ -453,7 +462,7 @@ export async function pauseProSubscriptionForOrgCoverage(
     const memberships = await tx
       .select({ organizationId: member.organizationId })
       .from(member)
-      .where(eq(member.userId, userId))
+      .where(and(eq(member.userId, userId), memberUsesSeat))
     if (memberships.length === 0) return
 
     const organizationSubscriptions = await tx
@@ -652,20 +661,77 @@ type MembershipAdditionFailureCode =
   | 'already-in-other-organization'
   | 'no-seats-available'
 
+interface OrganizationDeparture {
+  tx: DbTransaction
+  userId: string
+  organizationId: string
+  workspaceIds: string[]
+  /**
+   * `ends` for a member who leaves. `stays` for one who loses only the workspaces: what they own in
+   * the organization itself (Sim links, chat attachments) stays theirs, and no notice says that
+   * they left. `none` for an outside collaborator.
+   */
+  membership: 'ends' | 'stays' | 'none'
+}
+
+/**
+ * Starts the retention of a departing member's workspaces that were already retired and kept
+ * because they were still a member, rather than leaving it already spent. Returns them.
+ */
+async function restartKeptWorkspaceRetentionTx(
+  tx: DbTransaction,
+  {
+    userId,
+    organizationId,
+    workspaceIds,
+    retiredAt,
+  }: { userId: string; organizationId: string; workspaceIds: string[]; retiredAt: Date }
+): Promise<string[]> {
+  const kept = await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.memberUserId, userId),
+        isNotNull(workspace.retiredAt),
+        isNull(workspace.archivedAt),
+        inArray(workspace.id, workspaceIds)
+      )
+    )
+    .for('no key update')
+  const ids = kept.map((row) => row.id)
+  if (ids.length === 0) return ids
+  /** Items already moved out follow this retirement; an earlier one keeps its own records. */
+  await tx
+    .update(retiredWorkspaceItemOutcome)
+    .set({ retiredAt })
+    .where(
+      and(
+        inArray(retiredWorkspaceItemOutcome.sourceWorkspaceId, ids),
+        sql`${retiredWorkspaceItemOutcome.retiredAt} = (SELECT kept.retired_at FROM ${workspace} AS kept WHERE kept.id = ${retiredWorkspaceItemOutcome.sourceWorkspaceId})`
+      )
+    )
+  await tx
+    .update(workspace)
+    .set({ retiredAt, updatedAt: retiredAt })
+    .where(inArray(workspace.id, ids))
+  return ids
+}
+
 async function reassignOwnedOrganizationResourcesTx({
   tx,
   userId,
   organizationId,
   workspaceIds,
-}: {
-  tx: DbTransaction
-  userId: string
-  organizationId: string
-  workspaceIds: string[]
-}) {
+  membership,
+}: OrganizationDeparture) {
   /** Project gates precede the workspace owner rewrite, the order file writers lock in. */
   if (workspaceIds.length > 0) await lockProjectsForResourceDepartureTx(tx, workspaceIds)
-  const ownerId = await reassignOrganizationSharedResourcesTx(tx, organizationId, userId)
+  const ownerId =
+    membership === 'stays'
+      ? await findOrganizationSharedResourceSuccessor(tx, organizationId, userId, true)
+      : await reassignOrganizationSharedResourcesTx(tx, organizationId, userId)
   if (!ownerId) return { retiredWorkspaceIds: [] as string[] }
 
   await reassignOrganizationProjects(tx, {
@@ -683,6 +749,15 @@ async function reassignOwnedOrganizationResourcesTx({
    * read-only, and is restored if they rejoin (see `workspace.retiredAt`). It keeps naming them.
    */
   const retiredAt = new Date()
+  const restarted =
+    membership === 'ends'
+      ? await restartKeptWorkspaceRetentionTx(tx, {
+          userId,
+          organizationId,
+          workspaceIds,
+          retiredAt,
+        })
+      : []
   const newlyRetired = await tx
     .update(workspace)
     .set({ retiredAt, updatedAt: retiredAt })
@@ -695,12 +770,14 @@ async function reassignOwnedOrganizationResourcesTx({
       )
     )
     .returning({ id: workspace.id })
-  await announceRetiredWorkspacesTx(tx, {
-    organizationId,
-    memberUserId: userId,
-    retiredAt,
-    workspaceIds: newlyRetired.map((row) => row.id),
-  })
+  if (membership !== 'stays') {
+    await announceRetiredWorkspacesTx(tx, {
+      organizationId,
+      memberUserId: userId,
+      retiredAt,
+      workspaceIds: [...restarted, ...newlyRetired.map((row) => row.id)],
+    })
+  }
   /**
    * Every retired workspace of theirs, including one still retired from an earlier departure
    * whose restore had not run yet when they left again: none of them is handed over.
@@ -763,6 +840,50 @@ async function reassignOwnedOrganizationResourcesTx({
   return { retiredWorkspaceIds }
 }
 
+/**
+ * Ends a person's access to the organization's workspaces, handing what they own there to the
+ * organization owner. Holds the locks of {@link withInvitationSafeOrganizationAccessMutation}.
+ *
+ * A retired member workspace is not handed over: it runs nothing and is restored whole if they
+ * come back, so their resources, credentials and skills in it stay theirs until an admin transfers
+ * or deletes it, or their account is deleted.
+ */
+export async function endOrganizationWorkspaceAccessTx(
+  departure: OrganizationDeparture
+): Promise<{ workspaceAccessRevoked: number; credentialMembershipsRevoked: number }> {
+  const { tx, userId, workspaceIds } = departure
+  const { retiredWorkspaceIds } = await reassignOwnedOrganizationResourcesTx(departure)
+  if (workspaceIds.length === 0) {
+    return { workspaceAccessRevoked: 0, credentialMembershipsRevoked: 0 }
+  }
+  const handedOverWorkspaceIds = workspaceIds.filter(
+    (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
+  )
+  const handoff = await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
+    tx,
+    workspaceIds: handedOverWorkspaceIds,
+    departingUserId: userId,
+  })
+  if (handoff.unresolved.length > 0) throw new WorkspaceBillingAccountRemovalError()
+  const deletedPermissions = await tx
+    .delete(permissions)
+    .where(
+      and(
+        eq(permissions.userId, userId),
+        eq(permissions.entityType, 'workspace'),
+        inArray(permissions.entityId, workspaceIds)
+      )
+    )
+    .returning({ id: permissions.id })
+  const credentialMembershipsRevoked = await revokeWorkspaceCredentialMembershipsTx(
+    tx,
+    handedOverWorkspaceIds,
+    userId
+  )
+  await removeWorkspaceSkillMembershipsTx(tx, handedOverWorkspaceIds, userId)
+  return { workspaceAccessRevoked: deletedPermissions.length, credentialMembershipsRevoked }
+}
+
 interface MembershipValidationResult {
   canAdd: boolean
   reason?: string
@@ -775,6 +896,80 @@ interface MembershipValidationResult {
   }
 }
 
+const NO_SEATS_MESSAGE = 'No available organization seats'
+const NO_PAID_SUBSCRIPTION_MESSAGE = 'No active paid organization subscription found'
+
+/** The organization's entitled subscription, or the named one of them. */
+function selectEntitledSubscription(
+  tx: DbTransaction,
+  organizationId: string,
+  subscriptionId: string | undefined
+) {
+  return tx
+    .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
+    .from(subscriptionTable)
+    .leftJoin(
+      subscriptionSponsorship,
+      eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+    )
+    .where(
+      and(
+        eq(subscriptionTable.referenceId, organizationId),
+        inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
+        subscriptionId ? eq(subscriptionTable.id, subscriptionId) : undefined
+      )
+    )
+    .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
+    .limit(1)
+}
+
+/**
+ * Whether every seat under `seatCap` is used. The seat lock is held from the count until commit,
+ * so no other admission counts before this one's seat is visible; only the writes that take the
+ * seat may follow it.
+ */
+async function isSeatCapReachedTx(
+  tx: DbTransaction,
+  organizationId: string,
+  seatCap: Awaited<ReturnType<typeof resolveSeatCap>>
+): Promise<boolean> {
+  if (seatCap.kind === 'baseline') return false
+  await acquireOrganizationSeatLock(tx, organizationId)
+  return (await countMemberSeats(tx, organizationId)) >= seatCap.seats
+}
+
+/**
+ * Lets a current member start using a seat, by the rules a join is admitted under, or refuses as a
+ * join would be. The caller holds the organization and per-user locks, and commits the seat in the
+ * same transaction. Pauses the member's personal Pro, which the organization now covers, and
+ * queues their member workspace: a new one, or the retired one they had.
+ */
+export async function admitMemberToSeatTx(
+  tx: DbTransaction,
+  { userId, organizationId }: { userId: string; organizationId: string }
+): Promise<void> {
+  if (isBillingEnabled) {
+    const { skipSeatValidation, organizationSubscriptionId } =
+      await resolveOrganizationSeatPolicyTx(tx, organizationId)
+    const [subscription] = await selectEntitledSubscription(
+      tx,
+      organizationId,
+      organizationSubscriptionId
+    )
+    if (!subscription || !isPaid(subscription.plan)) {
+      throw new OrchestrationError('conflict', NO_PAID_SUBSCRIPTION_MESSAGE)
+    }
+    if (
+      !skipSeatValidation &&
+      (await isSeatCapReachedTx(tx, organizationId, await resolveSeatCap(subscription, tx)))
+    ) {
+      throw new OrchestrationError('conflict', NO_SEATS_MESSAGE)
+    }
+    await applyPaidOrgJoinBillingTx(tx, userId, organizationId)
+  }
+  await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
+}
+
 /**
  * Transaction-enlisted invitation acceptance path. Membership, personal-Pro
  * handling, invitation status, and workspace permissions all commit or roll
@@ -782,12 +977,19 @@ interface MembershipValidationResult {
  */
 export async function ensureUserInOrganizationTx(
   tx: DbTransaction,
-  params: AddMemberParams
+  params: AddMemberParams & {
+    /**
+     * `search` joins without a seat, a member workspace, or any change to the person's own plan.
+     * Defaults to `platform`; someone who is already a member keeps the class they have.
+     */
+    seatClass?: MemberSeatClass
+  }
 ): Promise<EnsureMemberResult> {
   const {
     userId,
     organizationId,
     role,
+    seatClass = 'platform',
     skipBillingLogic = false,
     skipSeatValidation = false,
     organizationSubscriptionId,
@@ -798,6 +1000,8 @@ export async function ensureUserInOrganizationTx(
     proCancelledAtPeriodEnd: false,
   }
 
+  assertRoleFitsSeatClass(role, seatClass)
+  const searchOnly = isSearchOnlySeat(seatClass)
   await acquireOrganizationUserMutationLocks(tx, {
     userId,
     organizationIds: [organizationId],
@@ -865,24 +1069,7 @@ export async function ensureUserInOrganizationTx(
   const validatesSeats = isBillingEnabled && !skipSeatValidation
   const [organizationSubscription] =
     validatesSeats || !skipBillingLogic
-      ? await tx
-          .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
-          .from(subscriptionTable)
-          .leftJoin(
-            subscriptionSponsorship,
-            eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
-          )
-          .where(
-            and(
-              eq(subscriptionTable.referenceId, organizationId),
-              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
-              organizationSubscriptionId
-                ? eq(subscriptionTable.id, organizationSubscriptionId)
-                : undefined
-            )
-          )
-          .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
-          .limit(1)
+      ? await selectEntitledSubscription(tx, organizationId, organizationSubscriptionId)
       : []
 
   let seatCap: Awaited<ReturnType<typeof resolveSeatCap>> | undefined
@@ -892,39 +1079,33 @@ export async function ensureUserInOrganizationTx(
         success: false,
         alreadyMember: false,
         failureCode: 'no-seats-available',
-        error: 'No active paid organization subscription found',
+        error: NO_PAID_SUBSCRIPTION_MESSAGE,
         billingActions: emptyBillingActions,
       }
     }
 
-    seatCap = await resolveSeatCap(organizationSubscription, tx)
+    if (!searchOnly) seatCap = await resolveSeatCap(organizationSubscription, tx)
   }
 
   /** Read before any seat is taken, so the seat-ordered section below is only the count and the writes. */
   const queuesMemberWorkspace =
-    organizationRow.memberWorkspacesEnabled ||
-    (await hasRetiredMemberWorkspace(tx, organizationId, userId))
+    !searchOnly &&
+    (organizationRow.memberWorkspacesEnabled ||
+      (await hasRetiredMemberWorkspace(tx, organizationId, userId)))
   const joinsPaidOrganization =
-    !skipBillingLogic && Boolean(organizationSubscription && isPaid(organizationSubscription.plan))
+    !searchOnly &&
+    !skipBillingLogic &&
+    Boolean(organizationSubscription && isPaid(organizationSubscription.plan))
 
   // Acceptance validates only committed members. Pending invitations never
   // reserve Enterprise capacity; serialized acceptances consume seats one by one.
-  if (seatCap && seatCap.kind !== 'baseline') {
-    // Held from this count until commit, so no other admission counts before
-    // this one's member row is visible. Only the writes below follow it.
-    await acquireOrganizationSeatLock(tx, organizationId)
-    const [memberCountRow] = await tx
-      .select({ value: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId))
-    if ((memberCountRow?.value ?? 0) >= seatCap.seats) {
-      return {
-        success: false,
-        alreadyMember: false,
-        failureCode: 'no-seats-available',
-        error: 'No available organization seats',
-        billingActions: emptyBillingActions,
-      }
+  if (seatCap && (await isSeatCapReachedTx(tx, organizationId, seatCap))) {
+    return {
+      success: false,
+      alreadyMember: false,
+      failureCode: 'no-seats-available',
+      error: NO_SEATS_MESSAGE,
+      billingActions: emptyBillingActions,
     }
   }
 
@@ -934,8 +1115,10 @@ export async function ensureUserInOrganizationTx(
     userId,
     organizationId,
     role,
+    seatClass,
     createdAt: new Date(),
   })
+  if (searchOnly) await revokeSearchOnlyMemberAccessTx(tx, { organizationId, userId })
   /** Creates their member workspace, or restores the one they left behind whatever the setting. */
   if (queuesMemberWorkspace) {
     await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
@@ -1036,6 +1219,7 @@ async function applyPaidOrgJoinBillingTx(
  * subscription upsert, effective-limit update, provisioning completion, and
  * existing-member Pro handling in one transaction prevents a partially
  * applied Enterprise entitlement when Stripe retries a failed delivery.
+ * A Search-only member's own plan is left alone.
  *
  * The caller must hold the organization mutation lock before invoking this
  * helper so a concurrent member removal cannot fall between the member census
@@ -1048,6 +1232,10 @@ export async function reapplyPaidOrgJoinBillingForExistingMemberTx(
   options: { sourceOperationId?: string } = {}
 ): Promise<PaidOrgJoinBillingActions> {
   await acquireUserBillingIdentityLock(tx, userId)
+  const membership = await getUserOrganization(userId, tx)
+  if (isSearchOnlySeat(membership?.seatClass)) {
+    return { proUsageSnapshotted: false, proCancelledAtPeriodEnd: false }
+  }
   const [orgSub] = await tx
     .select({ plan: subscriptionTable.plan })
     .from(subscriptionTable)
@@ -1278,7 +1466,7 @@ export async function transferUserBetweenOrganizations(
       },
       async (tx, { workspaceIds, invitationIds }) => {
         const [sourceMembership] = await tx
-          .select({ id: member.id, role: member.role })
+          .select({ id: member.id, role: member.role, seatClass: member.seatClass })
           .from(member)
           .where(
             and(
@@ -1346,50 +1534,14 @@ export async function transferUserBetweenOrganizations(
           tx
         )
 
-        let workspaceAccessRevoked = 0
-        let credentialMembershipsRevoked = 0
-        /**
-         * A retired member workspace is not handed over: it runs nothing and is restored whole if
-         * they rejoin, so their resources, credentials and skills in it stay theirs until an admin
-         * transfers or deletes it, or their account is deleted.
-         */
-        const { retiredWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
-          tx,
-          userId: params.userId,
-          organizationId: params.sourceOrganizationId,
-          workspaceIds,
-        })
-        const handedOverWorkspaceIds = workspaceIds.filter(
-          (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
-        )
-        if (workspaceIds.length > 0) {
-          const resourceOwnershipReassignment =
-            await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
-              tx,
-              workspaceIds: handedOverWorkspaceIds,
-              departingUserId: params.userId,
-            })
-          if (resourceOwnershipReassignment.unresolved.length > 0) {
-            throw new WorkspaceBillingAccountRemovalError()
-          }
-          const deletedPermissions = await tx
-            .delete(permissions)
-            .where(
-              and(
-                eq(permissions.userId, params.userId),
-                eq(permissions.entityType, 'workspace'),
-                inArray(permissions.entityId, workspaceIds)
-              )
-            )
-            .returning({ id: permissions.id })
-          workspaceAccessRevoked = deletedPermissions.length
-          credentialMembershipsRevoked = await revokeWorkspaceCredentialMembershipsTx(
+        const { workspaceAccessRevoked, credentialMembershipsRevoked } =
+          await endOrganizationWorkspaceAccessTx({
             tx,
-            handedOverWorkspaceIds,
-            params.userId
-          )
-          await removeWorkspaceSkillMembershipsTx(tx, handedOverWorkspaceIds, params.userId)
-        }
+            userId: params.userId,
+            organizationId: params.sourceOrganizationId,
+            workspaceIds,
+            membership: 'ends',
+          })
         /**
          * After the handoff: deleting a workspace locks its project and row before it cancels its
          * invitations and requests, so cancelling them first here would deadlock with it.
@@ -1432,6 +1584,8 @@ export async function transferUserBetweenOrganizations(
           userId: params.userId,
           organizationId: params.destinationOrganizationId,
           role: params.role,
+          /** Making them an admin there gives a Search-only member a seat. */
+          seatClass: isOrgAdminRole(params.role) ? 'platform' : sourceMembership.seatClass,
           skipSeatValidation: destinationSeatPolicy.skipSeatValidation ?? false,
         })
         if (!added.success || !added.memberId || added.alreadyMember) {
@@ -1583,20 +1737,14 @@ export async function removeUserFromOrganization(
         await removeOrganizationMemberFromAccessGrants(tx, organizationId, userId)
         await clearOrgMemberUnlimitedOverrideTx(tx, organizationId, userId)
 
-        /**
-         * A retired member workspace is not handed over: it runs nothing and is restored whole if
-         * they rejoin, so their resources, credentials and skills in it stay theirs until an admin
-         * transfers or deletes it, or their account is deleted.
-         */
-        const { retiredWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
-          tx,
-          userId,
-          organizationId,
-          workspaceIds,
-        })
-        const handedOverWorkspaceIds = workspaceIds.filter(
-          (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
-        )
+        const { workspaceAccessRevoked, credentialMembershipsRevoked } =
+          await endOrganizationWorkspaceAccessTx({
+            tx,
+            userId,
+            organizationId,
+            workspaceIds,
+            membership: 'ends',
+          })
         /**
          * Leaving ends live access at once: sessions go with the membership,
          * and any directory
@@ -1611,18 +1759,6 @@ export async function removeUserFromOrganization(
           ...(await stopLiveRunsTx(tx, { userId, organizationId })),
           ...(await stopLiveRunsTx(tx, { userId, workspaceIds })),
         ]
-
-        if (workspaceIds.length > 0) {
-          const resourceOwnershipReassignment =
-            await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
-              tx,
-              workspaceIds: handedOverWorkspaceIds,
-              departingUserId: userId,
-            })
-          if (resourceOwnershipReassignment.unresolved.length > 0) {
-            throw new WorkspaceBillingAccountRemovalError()
-          }
-        }
 
         /**
          * After the handoff: deleting a workspace locks its project and row before it cancels its
@@ -1655,40 +1791,11 @@ export async function removeUserFromOrganization(
         })
         if (revokePersonalApiKeys) await revokeUserOAuthGrants(userId, tx)
 
-        if (workspaceIds.length === 0) {
-          return {
-            skipped: false as const,
-            workspaceIdsToRevoke: [] as string[],
-            // Nothing to capture: the member's ledger rows stay stamped to
-            // this org's period and are billed at its cycle close.
-            usageCaptured: 0,
-            credentialMembershipsRevoked: 0,
-            pendingInvitationsCancelled: cancelledInvitations.length,
-            stoppedRuns,
-          }
-        }
-
-        const deletedPerms = await tx
-          .delete(permissions)
-          .where(
-            and(
-              eq(permissions.userId, userId),
-              eq(permissions.entityType, 'workspace'),
-              inArray(permissions.entityId, workspaceIds)
-            )
-          )
-          .returning({ entityId: permissions.entityId })
-
-        const credentialMembershipsRevoked = await revokeWorkspaceCredentialMembershipsTx(
-          tx,
-          handedOverWorkspaceIds,
-          userId
-        )
-        await removeWorkspaceSkillMembershipsTx(tx, handedOverWorkspaceIds, userId)
-
         return {
           skipped: false as const,
-          workspaceIdsToRevoke: deletedPerms.map((row) => row.entityId),
+          workspaceAccessRevoked,
+          // Nothing to capture: the member's ledger rows stay stamped to
+          // this org's period and are billed at its cycle close.
           usageCaptured: 0,
           credentialMembershipsRevoked,
           pendingInvitationsCancelled: cancelledInvitations.length,
@@ -1707,7 +1814,7 @@ export async function removeUserFromOrganization(
     }
 
     billingActions.usageCaptured = result.usageCaptured
-    billingActions.workspaceAccessRevoked = result.workspaceIdsToRevoke.length
+    billingActions.workspaceAccessRevoked = result.workspaceAccessRevoked
     billingActions.pendingInvitationsCancelled = result.pendingInvitationsCancelled
 
     // The departed member's session-policy fallbacks must stop resolving to
@@ -1718,7 +1825,7 @@ export async function removeUserFromOrganization(
       organizationId,
       userId,
       memberId,
-      workspaceAccessRevoked: result.workspaceIdsToRevoke.length,
+      workspaceAccessRevoked: result.workspaceAccessRevoked,
       credentialMembershipsRevoked: result.credentialMembershipsRevoked,
       pendingInvitationsCancelled: result.pendingInvitationsCancelled,
     })
@@ -1864,6 +1971,7 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
           userId,
           organizationId,
           workspaceIds,
+          membership: 'none',
         })
         const handedOverWorkspaceIds = workspaceIds.filter(
           (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
@@ -2055,7 +2163,7 @@ export async function transferOrganizationOwnership(
       }
 
       const [newOwnerMember] = await tx
-        .select({ id: member.id, role: member.role })
+        .select({ id: member.id, role: member.role, seatClass: member.seatClass })
         .from(member)
         .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
         .limit(1)
@@ -2063,6 +2171,7 @@ export async function transferOrganizationOwnership(
       if (!newOwnerMember) {
         throw new Error('Target user is not a member of this organization')
       }
+      assertRoleFitsSeatClass('owner', newOwnerMember.seatClass)
 
       await tx.update(member).set({ role: 'admin' }).where(eq(member.id, currentOwnerMember.id))
 
@@ -2330,11 +2439,17 @@ export async function isSoleOwnerOfPaidOrganization(userId: string): Promise<{
 export async function getUserOrganization(
   userId: string,
   executor: DbOrTx = db
-): Promise<{ organizationId: string; role: string; memberId: string } | null> {
+): Promise<{
+  organizationId: string
+  role: string
+  memberId: string
+  seatClass: MemberSeatClass
+} | null> {
   const [memberRecord] = await executor
     .select({
       organizationId: member.organizationId,
       role: member.role,
+      seatClass: member.seatClass,
       memberId: member.id,
     })
     .from(member)

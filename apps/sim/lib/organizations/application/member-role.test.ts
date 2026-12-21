@@ -75,12 +75,11 @@ describe('organization role update', () => {
       await expect(updateOrganizationMember.execute({ principal, input })).resolves.toEqual({
         member: expect.objectContaining({ id: 'member-id', userId: 'target-user', role: 'admin' }),
         previousRole: 'member',
-        changed: true,
+        seatClassChanged: false,
       })
       expect(mocks.lock).toHaveBeenCalledBefore(mocks.scim)
       expect(mocks.scim).toHaveBeenCalledBefore(mocks.change)
       expect(mocks.change).toHaveBeenCalledWith(expect.anything(), {
-        actorUserId: 'actor',
         organizationId: 'org',
         userId: 'target-user',
         role: 'admin',

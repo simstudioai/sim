@@ -128,7 +128,12 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
         ),
         resolveKnowledgeAccessAvailability({ organizationId: context.organizationId }),
       ])
-      chatAccess = projectOrganizationChatAccess({ role: context.role, config, searchAccess })
+      chatAccess = projectOrganizationChatAccess({
+        role: context.role,
+        seatClass: context.seatClass,
+        config,
+        searchAccess,
+      })
     }
     return {
       ...organization,

@@ -111,7 +111,9 @@ beforeEach(() => {
   m.completion.mockResolvedValue(null)
   m.providerCatalog.mockResolvedValue([])
   queueTableRows(user, [{ emailVerified: true }])
-  organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation.mockResolvedValue(undefined)
+  organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation.mockResolvedValue({
+    seatClass: 'platform',
+  })
   m.sources.mockResolvedValue({ sources: [source], nextCursor: null })
   mockListOrganizationSearchApprovals.mockResolvedValue(
     new Map([

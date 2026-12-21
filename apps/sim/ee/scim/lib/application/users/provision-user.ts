@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import type { ScimUserAttributes } from '@sim/db/schema'
+import type { MemberSeatClass, ScimUserAttributes } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
 import { auth } from '@/lib/auth'
@@ -65,6 +65,7 @@ export interface ProvisionScimUserResult {
   subscriptionId: string | undefined
   organizationId: string
   emailChanged: boolean
+  seatClass: MemberSeatClass
   resource: ReturnType<typeof toUserResource>
 }
 
@@ -177,6 +178,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
      * inactive create, which suspends the member: see `suspendMemberTx` for why shared suffices.
      */
     const organizationLock: OrganizationLockMode = 'shared'
+    const seatClass = context.connection.settings.defaultSeatClass ?? 'platform'
     try {
       provisioned = await scimTransaction(async (tx) => {
         await acquireOrganizationUserMutationLocks(tx, {
@@ -240,6 +242,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
           userId,
           organizationId: context.organizationId,
           role: 'member',
+          seatClass,
           organizationLock,
           ...seatPolicy,
         })
@@ -295,6 +298,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
       ...result,
       userId,
       createdAccount,
+      seatClass,
       organizationId: context.organizationId,
     }
   },
@@ -313,7 +317,11 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
             resourceType: AuditResourceType.ORGANIZATION,
             resourceId: result.organizationId,
             description: 'Joined the organization through directory provisioning',
-            metadata: { memberRole: 'member', scimUserId: result.scimUserId },
+            metadata: {
+              memberRole: 'member',
+              seatClass: result.seatClass,
+              scimUserId: result.scimUserId,
+            },
           },
         ]
       : []),

@@ -663,7 +663,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
   ],
   organizationSearchHistory: ['organizationId', 'userId', 'sources', 'queries'],
-  member: ['id', 'userId', 'organizationId', 'role', 'createdAt'],
+  member: ['id', 'userId', 'organizationId', 'role', 'seatClass', 'createdAt'],
   memberProfile: [
     'memberId',
     'title',
@@ -825,6 +825,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'organizationId',
     'membershipIntent',
     'role',
+    'seatClass',
     'status',
     'token',
     'expiresAt',
@@ -1715,6 +1716,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'organizationId',
     'domainVerified',
     'jitProvisioningEnabled',
+    'jitSeatClass',
   ],
   ssoDomain: [
     'id',

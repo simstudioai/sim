@@ -4304,6 +4304,7 @@ export type CreateOrganizationInvitationQuery = Record<string, never>
 export type CreateOrganizationInvitationBody = {
   email: string
   role?: 'member' | 'admin'
+  seatClass?: 'platform' | 'search'
 }
 
 type CreateOrganizationInvitationResponseRef0 = {
@@ -4311,6 +4312,7 @@ type CreateOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -9096,6 +9098,7 @@ type GetOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -9594,7 +9597,7 @@ type GetRetiredWorkspaceReportResponseRef0 = {
   name: string
   memberUserId: string | null
   retiredAt: string
-  deletesAt: string
+  deletesAt: string | null
   deletedAt: string | null
   counts: {
     workflow: {
@@ -10734,6 +10737,7 @@ export type GetSsoProviderResponse = {
     oidcConfig: string | null
     samlConfig: string | null
     jitProvisioningEnabled: boolean
+    jitSeatClass: 'platform' | 'search'
     domainVerified: boolean
     isPrimary: boolean
   }
@@ -14047,6 +14051,7 @@ type ListOrganizationInvitationsResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -14103,6 +14108,7 @@ type ListOrganizationMembersResponseRef0 = {
   name: string
   email: string
   role: 'owner' | 'admin' | 'member'
+  seatClass: 'platform' | 'search'
   joinedAt: string
 }
 
@@ -15068,6 +15074,7 @@ export type ListSsoProvidersResponse = {
     oidcConfig: string | null
     samlConfig: string | null
     jitProvisioningEnabled: boolean
+    jitSeatClass: 'platform' | 'search'
     domainVerified: boolean
     isPrimary: boolean
   }>
@@ -19476,6 +19483,7 @@ type ResendOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -20336,6 +20344,7 @@ export type SaveSsoProviderBody =
       issuer: string
       domain: string
       jitProvisioningEnabled?: boolean
+      jitSeatClass?: 'platform' | 'search'
       mapping?: {
         id?: string
         email?: string
@@ -20358,6 +20367,7 @@ export type SaveSsoProviderBody =
       issuer: string
       domain: string
       jitProvisioningEnabled?: boolean
+      jitSeatClass?: 'platform' | 'search'
       mapping?: {
         id?: string
         email?: string
@@ -21676,7 +21686,8 @@ export type UpdateOrganizationMemberParams = {
 export type UpdateOrganizationMemberQuery = Record<string, never>
 
 export type UpdateOrganizationMemberBody = {
-  role: 'member' | 'admin'
+  role?: 'member' | 'admin'
+  seatClass?: 'platform' | 'search'
 }
 
 type UpdateOrganizationMemberResponseRef0 = {
@@ -21684,6 +21695,7 @@ type UpdateOrganizationMemberResponseRef0 = {
   name: string
   email: string
   role: 'owner' | 'admin' | 'member'
+  seatClass: 'platform' | 'search'
   joinedAt: string
 }
 
@@ -24695,6 +24707,13 @@ export const V2_OPERATIONS = {
         default: 'member',
         describe:
           'Organization role to offer. Defaults to member; grants no workspace-specific permissions.',
+      },
+      seatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        default: 'platform',
+        describe:
+          'What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`.',
       },
     },
   },
@@ -32338,6 +32357,12 @@ export const V2_OPERATIONS = {
         describe:
           'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
       },
+      jitSeatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        describe:
+          'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
+      },
       mapping: {
         kind: 'object',
         default: { id: 'sub', email: 'email', name: 'name', image: 'picture' },
@@ -32461,6 +32486,12 @@ export const V2_OPERATIONS = {
             describe:
               'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
           },
+          jitSeatClass: {
+            kind: 'enum',
+            values: ['platform', 'search'] as const,
+            describe:
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
+          },
           mapping: {
             kind: 'object',
             default: { id: 'sub', email: 'email', name: 'name', image: 'picture' },
@@ -32530,6 +32561,12 @@ export const V2_OPERATIONS = {
             default: true,
             describe:
               'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
+          },
+          jitSeatClass: {
+            kind: 'enum',
+            values: ['platform', 'search'] as const,
+            describe:
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
           },
           mapping: {
             kind: 'object',
@@ -33527,9 +33564,14 @@ export const V2_OPERATIONS = {
     body: {
       role: {
         kind: 'enum',
-        required: true,
         values: ['member', 'admin'] as const,
         describe: 'New organization role. Ownership transfers use a separate operation.',
+      },
+      seatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        describe:
+          "New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
       },
     },
   },

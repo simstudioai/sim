@@ -1,7 +1,8 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { copilotChats } from '@sim/db/schema'
+import { copilotChats, type MemberSeatClass } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -37,8 +38,17 @@ export interface FirstPartyQuery {
 /** A document Sim holds, with the place in it that matched. */
 type FirstPartyDocument = NativeDocument & { position?: number | undefined }
 
+/** Who is asking, as the search was authorized. */
+export interface FirstPartyAsker {
+  principal: Principal
+  owner: ResourceOwner
+  seatClass: MemberSeatClass | undefined
+}
+
 export interface FirstPartySource {
   id: FirstPartySearchSourceId
+  /** Set for what Search-only access leaves out: a Search-only member has no such source. */
+  requiresSeat?: true
   /** How to read what this source returns, for a search that returned some of it. */
   guidance: string
   isAvailable(organizationId: string): Promise<boolean>
@@ -111,9 +121,9 @@ async function readPrivateChat(chatId: string, userId: string, organizationId: s
  */
 async function readerOf(
   source: FirstPartySource,
-  principal: Principal,
-  owner: ResourceOwner
+  { principal, owner, seatClass }: FirstPartyAsker
 ): Promise<FirstPartyReader | null> {
+  if (source.requiresSeat && isSearchOnlySeat(seatClass)) return null
   if (!owner.organizationId || !(await source.isAvailable(owner.organizationId))) return null
   return firstPartyReader(principal, owner)
 }
@@ -128,8 +138,7 @@ interface FirstPartySearchResult {
 
 /** Searches every available source, or the one the filters name. A source that fails only adds nothing. */
 export async function searchFirstParty(
-  principal: Principal,
-  owner: ResourceOwner,
+  asker: FirstPartyAsker,
   query: Omit<FirstPartyQuery, 'timeoutMs'>,
   signal: AbortSignal
 ): Promise<FirstPartySearchResult> {
@@ -144,7 +153,7 @@ export async function searchFirstParty(
   await Promise.all(
     SOURCES.filter(({ id }) => !named || named === id).map(async (source) => {
       try {
-        const reader = await waitWithAbort(readerOf(source, principal, owner), deadline)
+        const reader = await waitWithAbort(readerOf(source, asker), deadline)
         if (!reader) return
         result.searched.push(source.id)
         const found = await waitWithAbort(
@@ -168,21 +177,19 @@ export async function searchFirstParty(
 
 /** The sources a search for this person includes, beside their connected accounts. */
 export async function availableFirstParty(
-  principal: Principal,
-  owner: ResourceOwner
+  asker: FirstPartyAsker
 ): Promise<FirstPartySearchSourceId[]> {
-  const readers = await Promise.all(SOURCES.map((source) => readerOf(source, principal, owner)))
+  const readers = await Promise.all(SOURCES.map((source) => readerOf(source, asker)))
   return SOURCES.flatMap(({ id }, index) => (readers[index] ? [id] : []))
 }
 
 /** The document a reference names, as the person may read it now. */
 export async function readFirstParty(
-  principal: Principal,
-  owner: ResourceOwner,
+  asker: FirstPartyAsker,
   reference: FirstPartyReference
 ): Promise<NativeDocument> {
   const source = SOURCES.find(({ id }) => id === reference.source)
-  const reader = source && (await readerOf(source, principal, owner))
+  const reader = source && (await readerOf(source, asker))
   if (!reader) throw new OrchestrationError('not_found', 'Document not found')
   return source.read(reader, reference)
 }

@@ -69,6 +69,11 @@ interface ArchiveWorkspaceOptions {
    */
   retiredBefore?: Date
   /**
+   * Asked in the transaction before any project or workspace row is locked, so it may take a
+   * membership lock and hold its answer until commit; false archives nothing.
+   */
+  isStillDue?: (tx: DbTransaction) => Promise<boolean>
+  /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
    * the delivery; without it the runs stop on run control's next read.
@@ -135,6 +140,7 @@ export async function archiveWorkspace(
 
   const outcome = await db.transaction(async (tx) => {
     await lockPendingWorkspaceInvitations(tx, workspaceId)
+    if (options.isStillDue && !(await options.isStillDue(tx))) return null
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx

@@ -20,10 +20,12 @@ import { ArrowLeft, ChevronDown, Eye, EyeOff } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { SsoProviderView, SsoRegistrationBody } from '@/lib/api/contracts/auth'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { REDACTED_MARKER } from '@/lib/core/security/redaction'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
@@ -188,6 +190,18 @@ const DEFAULT_FORM_DATA = {
   tokenEndpoint: '',
   jwksEndpoint: '',
   jitProvisioningEnabled: true,
+  jitSeatClass: 'platform' as SeatClass,
+}
+
+type SeatClass = NonNullable<SsoProviderView['jitSeatClass']>
+
+function firstSignInText(isAutomatic: boolean, seatClass: SeatClass): string {
+  if (!isAutomatic) {
+    return 'Invite or provision new members before they sign in. Existing members keep their access.'
+  }
+  return seatClass === 'search'
+    ? 'New users join as Members with Sim Search only and use no seat.'
+    : 'New users join as Members and use a seat. Grant workspace access separately.'
 }
 
 interface SsoProviderSettingsProps {
@@ -219,6 +233,7 @@ export function SsoProviderSettings({
   onMakePrimary,
 }: SsoProviderSettingsProps) {
   const existingJitProvisioningEnabled = existingProvider?.jitProvisioningEnabled ?? true
+  const { instanceOrganization } = useDeploymentShape()
   const configureSSOMutation = useConfigureSSO()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -364,6 +379,7 @@ export function SsoProviderSettings({
               domain: formData.domain,
               orgId: organizationId,
               jitProvisioningEnabled: formData.jitProvisioningEnabled,
+              jitSeatClass: formData.jitSeatClass,
               mapping: {
                 id: formData.mapId.trim() || OIDC_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || OIDC_DEFAULT_MAPPING.email,
@@ -394,6 +410,7 @@ export function SsoProviderSettings({
               domain: formData.domain,
               orgId: organizationId,
               jitProvisioningEnabled: formData.jitProvisioningEnabled,
+              jitSeatClass: formData.jitSeatClass,
               mapping: {
                 id: formData.mapId.trim() || SAML_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || SAML_DEFAULT_MAPPING.email,
@@ -523,6 +540,7 @@ export function SsoProviderSettings({
         tokenEndpoint,
         jwksEndpoint,
         jitProvisioningEnabled: existingProvider.jitProvisioningEnabled ?? true,
+        jitSeatClass: existingProvider.jitSeatClass ?? 'platform',
       }
       setFormData(snapshot)
       setOriginalFormData(snapshot)
@@ -637,9 +655,10 @@ export function SsoProviderSettings({
               {existingJitProvisioningEnabled ? 'Automatic' : 'Invite only'}
             </p>
             <p className='text-caption text-[var(--text-muted)]'>
-              {existingJitProvisioningEnabled
-                ? 'New users join as Members and use a seat. Grant workspace access separately.'
-                : 'Invite or provision new members before they sign in. Existing members keep their access.'}
+              {firstSignInText(
+                existingJitProvisioningEnabled,
+                existingProvider?.jitSeatClass ?? 'platform'
+              )}
             </p>
           </SettingRow>
         </SettingsSection>
@@ -1208,11 +1227,19 @@ export function SsoProviderSettings({
                 ]}
               />
               <p className='text-caption text-[var(--text-muted)]'>
-                {formData.jitProvisioningEnabled
-                  ? 'New users join as Members and use a seat. Grant workspace access separately.'
-                  : 'Invite or provision new members before they sign in. Existing members keep their access.'}
+                {firstSignInText(formData.jitProvisioningEnabled, formData.jitSeatClass)}
               </p>
             </SettingRow>
+            {formData.jitProvisioningEnabled && !instanceOrganization && (
+              <SettingRow label='Access for new members'>
+                <ChipSwitch
+                  value={formData.jitSeatClass}
+                  onChange={(value) => handleInputChange('jitSeatClass', value)}
+                  aria-label='Access for new SSO members'
+                  options={SEAT_CLASS_OPTIONS}
+                />
+              </SettingRow>
+            )}
           </SettingsSection>
         </fieldset>
       </form>

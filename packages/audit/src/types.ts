@@ -256,6 +256,7 @@ export const AuditAction = {
   ORG_MEMBER_ADDED: 'org_member.added',
   ORG_MEMBER_REMOVED: 'org_member.removed',
   ORG_MEMBER_ROLE_CHANGED: 'org_member.role_changed',
+  ORG_MEMBER_SEAT_CLASS_CHANGED: 'org_member.seat_class_changed',
   ORG_MEMBER_USAGE_LIMIT_CHANGED: 'org_member.usage_limit_changed',
   ORG_DEFAULT_MEMBER_USAGE_LIMIT_CHANGED: 'organization.default_member_usage_limit_changed',
   ORG_MEMBER_PROFILE_UPDATED: 'org_member.profile_updated',
