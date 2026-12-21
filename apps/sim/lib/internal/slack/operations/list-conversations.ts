@@ -11,6 +11,7 @@ import {
   assertSlackApiSuccess,
   requireSlackString,
   resolveSlackAccessToken,
+  slackApiError,
 } from '@/tools/slack/utils'
 
 type SlackConversation = SlackListChannelsResponse['output']['channels'][number]
@@ -115,7 +116,7 @@ export const executeSlackListConversationsOperation: InternalToolOperationImplem
   )
   const cursor =
     params.cursor === undefined ? undefined : requireSlackString(params.cursor, 'Pagination cursor')
-  const { data } = await requestSlackApi({
+  const { data, status, retryAfterMs } = await requestSlackApi({
     accessToken,
     method: 'conversations.list',
     httpMethod: 'GET',
@@ -127,6 +128,8 @@ export const executeSlackListConversationsOperation: InternalToolOperationImplem
     },
     signal,
   })
+  /** Slack's own code, as callers have always been told it, now with how long it asked to wait. */
+  if (status === 429) throw slackApiError('ratelimited', 'ratelimited', retryAfterMs)
   const parsed = slackListConversationsResponseSchema.parse(data)
   assertSlackApiSuccess(parsed, 'Failed to list conversations from Slack')
   if (!parsed.channels) {

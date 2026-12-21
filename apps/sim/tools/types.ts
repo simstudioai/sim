@@ -125,6 +125,8 @@ export interface ToolResponse {
    * status — a provider's 404 must never become the workflow API's status.
    */
   statusCode?: number
+  /** How long the provider that refused a call asked to be left alone, from its rate-limit headers. */
+  retryAfterMs?: number
   resources?: MothershipResource[] // Resources to auto-open/show in UI
   largeValueKeys?: string[]
   fileKeys?: string[]
