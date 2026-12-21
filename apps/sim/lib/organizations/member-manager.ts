@@ -30,6 +30,8 @@ export async function updateOrganizationMemberRecord(input: {
   role?: 'member' | 'admin' | 'owner'
   seatClass?: MemberSeatClass
   actorUserId: string
+  /** Who the seat change's audit entry names. */
+  auditActor: AuditActor
 }) {
   const { organizationId, userId, role, seatClass } = input
 
@@ -99,7 +101,7 @@ export async function updateOrganizationMemberRecord(input: {
       await reconcileOrganizationSeats({
         organizationId,
         reason: 'member-seat-class-changed',
-        actorId: input.actorUserId,
+        actor: { userId: input.actorUserId, audit: input.auditActor },
       })
     } catch (error) {
       logger.error('Failed to reconcile seats after a seat class change', { organizationId, error })

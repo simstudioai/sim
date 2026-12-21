@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import type { MemberSeatClass } from '@sim/db/schema'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { getOrganizationTransferCredentialDependencies } from '@/lib/billing/organizations/membership'
@@ -17,9 +17,11 @@ import {
 export const updateOrganizationMember = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.updateMember,
   execute: ({
+    principal,
     input,
     context,
   }: {
+    principal: Principal
     input: {
       organizationId: string
       userId: string
@@ -27,7 +29,12 @@ export const updateOrganizationMember = defineAuthorizedOrganizationUseCase({
       seatClass?: MemberSeatClass
     }
     context: { userId: string }
-  }) => updateOrganizationMemberRecord({ ...input, actorUserId: context.userId }),
+  }) =>
+    updateOrganizationMemberRecord({
+      ...input,
+      actorUserId: context.userId,
+      auditActor: resolvePrincipalAuditAttribution(principal),
+    }),
   projectAudit: ({ input, result }) => {
     const target = {
       targetUserId: input.userId,
