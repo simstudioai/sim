@@ -16,6 +16,7 @@ import postgres, { type Sql } from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 const databaseUrl = readTestDatabaseUrl()
+const drizzleKitCli = fileURLToPath(new URL('bin.cjs', import.meta.resolve('drizzle-kit')))
 
 /**
  * Runs a CLI with pipes. A spawn failure or timeout throws with the command, how long it ran, and
@@ -88,13 +89,17 @@ ${source}`
     )
   }
 
-  /** Exercise the patched CLI with pipes, never a terminal or canned prompt answers. */
+  /**
+   * Exercise the patched CLI with pipes, never a terminal or canned prompt answers. Launch it the
+   * way `scripts/push.ts` does, with Bun: `bunx` follows the bin's `node` shebang instead, a
+   * runtime and launcher production never uses.
+   */
   function push(args = ['--force'], renameMode: string | undefined = 'create') {
     return run(
-      'bunx',
+      'bun',
       [
-        '--no-install',
-        'drizzle-kit',
+        '--no-env-file',
+        drizzleKitCli,
         'push',
         '--config',
         join(directory, 'drizzle.config.ts'),
