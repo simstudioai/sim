@@ -54,7 +54,7 @@ export async function LiveShell({
       if (moved) redirect(moved)
       return <AccessDenied />
     }
-    return <SurfaceUnavailable />
+    return <SurfaceUnavailable fullPage />
   }
 
   const { organization } = surface

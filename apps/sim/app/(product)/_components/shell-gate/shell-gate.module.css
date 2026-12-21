@@ -10,6 +10,14 @@
   min-block-size: 100dvh;
 }
 
+/* In the shell it fills the pane, so its message centers there on every page: a scrolling page's
+ * slot (Home, Connect) gives it no height of its own. */
+@container shell-pane (height > 0) {
+  .gate {
+    min-block-size: 100cqb;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

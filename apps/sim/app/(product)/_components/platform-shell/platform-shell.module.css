@@ -52,6 +52,8 @@
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* The pane's own size, so a page-level state fills the pane whichever slot holds the page. */
+  container: shell-pane / size;
 }
 /* Below 75rem the page's heading would sit under the floating sidebar opener, so it clears it: the
  * opener's inset plus its height. */

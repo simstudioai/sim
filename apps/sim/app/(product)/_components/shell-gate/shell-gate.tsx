@@ -44,11 +44,15 @@ export function AccessDenied() {
   )
 }
 
-export function SurfaceUnavailable() {
+interface SurfaceUnavailableProps {
+  fullPage?: boolean
+}
+
+export function SurfaceUnavailable({ fullPage }: SurfaceUnavailableProps) {
   const router = useRouter()
   return (
     <ShellGate
-      fullPage
+      fullPage={fullPage}
       title='Something went wrong'
       description='Sim could not load your organization. Please try again.'
     >
