@@ -181,6 +181,7 @@ export function useResourcePanelController() {
     resourceSelectionOwnedByUserRef,
     effectiveActiveResourceIdRef,
     panelFits,
+    panelFitsRef,
     chatAreaRef,
     onResourceEvent: handleResourceEvent,
     onDesktopTabEvent: handleDesktopTabEvent,
@@ -225,6 +226,7 @@ export function useChatResourcePanel(
     resourceSelectionOwnedByUserRef,
     effectiveActiveResourceIdRef,
     panelFits,
+    panelFitsRef,
     onDesktopTabEvent,
   } = controller
   const { mothershipRef, handleResizePointerDown, handleResizeKeyDown, handleResizeFocus } =
@@ -337,10 +339,13 @@ export function useChatResourcePanel(
   }, [resolvedChatId, setResourceCollapsed, setResourceCollapseOwnedByUser])
 
   useEffect(() => {
+    // The ref is measured while the chat area mounts, before this first runs, so a chat that opens
+    // with its resources already loaded is judged by its real width; the state re-runs it on resize.
     if (
       isCompactLayout ||
       isMobileViewport() ||
       !panelFits ||
+      !panelFitsRef.current ||
       !(resources.length > 0 && isResourceCollapsedRef.current) ||
       resourceCollapseOwnedByUser
     ) {

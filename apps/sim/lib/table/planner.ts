@@ -1,6 +1,5 @@
 import { db } from '@sim/db'
 import { sql } from 'drizzle-orm'
-import { timeoutLiteral } from '@/lib/table/timeout-literal'
 
 export type DbExecutor = typeof db | DbTransaction
 export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -23,8 +22,9 @@ const READ_LOCK_TIMEOUT_MS = 3_000
  *
  * `set_config(name, value, is_local => true)` is exactly `SET LOCAL` — transaction-scoped, dying
  * with the commit, and reverting the same way on a savepoint rollback — but it is a function call,
- * so several fit in one `SELECT`. The values are inlined by {@link timeoutLiteral}: the driver
- * describes a statement with bound parameters before it runs it, a second round trip.
+ * so several fit in one `SELECT`. It also takes the values as bound parameters, which `SET LOCAL`
+ * cannot. That is the reason they must be one statement rather than semicolon-joined: a bound
+ * parameter forces the extended protocol, which rejects multiple commands per message.
  *
  * The guards are the first statement in the transaction, so an invalid value aborts it before
  * `fn(trx)` can run — there is no path where a read proceeds unguarded.
@@ -37,8 +37,8 @@ async function setReadGuards(trx: DbTransaction, seqscanOff: boolean): Promise<v
   const seqscan = seqscanOff ? sql`, set_config('enable_seqscan', 'off', true)` : sql``
   await trx.execute(sql`
     select
-      set_config('statement_timeout', ${timeoutLiteral(READ_STATEMENT_TIMEOUT_MS)}, true),
-      set_config('lock_timeout', ${timeoutLiteral(READ_LOCK_TIMEOUT_MS)}, true)${seqscan}
+      set_config('statement_timeout', ${`${READ_STATEMENT_TIMEOUT_MS}ms`}, true),
+      set_config('lock_timeout', ${`${READ_LOCK_TIMEOUT_MS}ms`}, true)${seqscan}
   `)
 }
 

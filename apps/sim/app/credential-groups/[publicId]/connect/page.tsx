@@ -111,10 +111,10 @@ export default async function CredentialGroupConnectPage({
       slackHref={slackHref}
     />
   )
-  const verifyEmail = async () => (
+  const verifyEmail = async (email: string) => (
     <VerifyEmail
       callbackUrl={callbackUrl}
-      verification={await resolveEmailVerificationRoute()}
+      verification={await resolveEmailVerificationRoute(email)}
       slackHref={slackHref}
     />
   )
@@ -124,7 +124,7 @@ export default async function CredentialGroupConnectPage({
     case 'sign_in':
       return redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
     case 'verify_email':
-      return verifyEmail()
+      return verifyEmail(session.email)
   }
   switch (startError) {
     case 'rate_limited':
@@ -174,7 +174,7 @@ export default async function CredentialGroupConnectPage({
         />
       )
     case 'verify_email':
-      return verifyEmail()
+      return verifyEmail(session.email)
     case 'different_email':
       return (
         <DifferentEmail

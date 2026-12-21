@@ -567,7 +567,6 @@ async function executeDownload(
 
 export interface WindchillOperationContext {
   principal: BoundWorkflowExecutionDelegatedPrincipal
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   requestId: string
   signal?: AbortSignal

@@ -51,6 +51,11 @@ describe('ZoomInfo operations', () => {
     )
   })
 
+  it('passes several company IDs through to scoop enrichment as ZoomInfo documents', async () => {
+    await run('zoominfo_enrich_scoops', { companyId: '344589814, 346572700' })
+    expect(sentAttributes()).toEqual({ companyId: '344589814, 346572700' })
+  })
+
   it('reads loosely written switches and sort orders', async () => {
     await run('zoominfo_search_contacts', {
       excludePartialProfiles: 'True',

@@ -661,7 +661,7 @@ Enrich up to 25 contacts in one request with verified emails, phone numbers, job
 |       ↳ `revenueRange` | string | Revenue range for a company |
 |       ↳ `id` | number | Unique ZoomInfo ID |
 |       ↳ `revenue` | string | Company revenue \(e.g., 400 Million\) |
-|       ↳ `revenueNumeric` | number | Company revenue expressed numerically \(e.g |
+|       ↳ `revenueNumeric` | number | Company revenue as a number, e.g. 400000000 |
 |       ↳ `ranking` | array | Company ranking list \(e.g., Fortune 500 and so on\) |
 |       ↳ `division` | string | Contact primary division name at current place of employment |
 |   ↳ `meta` | object | Details about how the record was matched |
@@ -674,7 +674,7 @@ Enrich up to 25 contacts in one request with verified emails, phone numbers, job
 |       ↳ `emailAddress` | string | The primary email address for the contact \(format: example@example.com\) |
 |       ↳ `phone` | string | The direct dial or mobile phone number for the contact |
 |       ↳ `jobTitle` | string | The professional job title of the contact at their current place of employment |
-|       ↳ `hashedEmail` | string | A cryptographically hashed version of the contact's email address \(supporting MD5, SHA1, SHA256, and SHA512\) for secure matching without exposing |
+|       ↳ `hashedEmail` | string | Hashed email address \(MD5, SHA1, SHA256, or SHA512\) used to match the contact without exposing the plain address |
 |       ↳ `externalURL` | string | Associated social media and professional network profile URLs for the contact \(e.g., LinkedIn, Twitter, Facebook\) |
 |       ↳ `lastUpdatedDateAfter` | string | The date after which the contact's profile was last updated \(uses YYYY-MM-DD format\) |
 |       ↳ `validDateAfter` | string | The date after which the contact's profile was last validated \(uses YYYY-MM-DD format\) |

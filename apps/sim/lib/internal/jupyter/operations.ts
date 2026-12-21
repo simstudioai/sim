@@ -36,7 +36,6 @@ export interface JupyterOperationContext {
 export interface JupyterUploadOperationContext extends JupyterOperationContext {
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
 }
 

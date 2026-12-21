@@ -30,6 +30,7 @@ import { PPTX_SHIM_JS } from '@/lib/uploads/documents/pptx-shim'
 import {
   type DocumentSourceLanguage,
   iterateDocumentFileReferences,
+  mayReferenceFiles,
 } from '@/lib/uploads/documents/references'
 import { xlsxRecalcScript } from '@/lib/uploads/documents/xlsx-recalc'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
@@ -1103,8 +1104,9 @@ export async function resolveServableDocBytes(args: {
 
   if (workspaceId) {
     if (!isDocSandboxEnabled) {
+      const filePrincipal = mayReferenceFiles(source) ? await reader() : null
       return compileDocInLegacySandbox(
-        { source, fileName, workspaceId, ownerKey, signal, filePrincipal: await reader() },
+        { source, fileName, workspaceId, ownerKey, signal, filePrincipal },
         fmt
       )
     }
@@ -1141,14 +1143,11 @@ export async function resolveServableDocBytes(args: {
   if (!format) throw new DocCompileUserError('Document is still being generated', { pending: true })
 
   const cacheKey = sha256Hex(`${ext}${source}${workspaceId ?? ''}`)
+  const dependsOnReferencedFiles = collectReferencedFileIds(source, 'javascript').size > 0
   const cached = compiledDocCache.get(cacheKey)
   // An entry built from other files is reused only where its reader can be checked.
   if (cached && !cached.contributingFiles?.length) {
-    return {
-      buffer: cached.buffer,
-      contentType: format.contentType,
-      dependsOnReferencedFiles: touchesReferencedFiles(source, 0, 'javascript'),
-    }
+    return { buffer: cached.buffer, contentType: format.contentType, dependsOnReferencedFiles }
   }
 
   const compiled = await runSandboxTask(
@@ -1157,9 +1156,5 @@ export async function resolveServableDocBytes(args: {
     { ownerKey, signal }
   )
   compiledCacheSet(cacheKey, compiled)
-  return {
-    buffer: compiled,
-    contentType: format.contentType,
-    dependsOnReferencedFiles: touchesReferencedFiles(source, 0, 'javascript'),
-  }
+  return { buffer: compiled, contentType: format.contentType, dependsOnReferencedFiles }
 }
