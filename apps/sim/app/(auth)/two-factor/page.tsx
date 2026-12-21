@@ -1,7 +1,5 @@
-import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
-import TwoFactorLoading from '@/app/(auth)/two-factor/loading'
 import { TwoFactorForm } from '@/app/(auth)/two-factor/two-factor-form'
 
 export const metadata: Metadata = {
@@ -17,9 +15,5 @@ export default async function TwoFactorPage() {
   const cookieStore = await cookies()
   const hasPendingChallenge = PENDING_CHALLENGE_COOKIES.some((name) => cookieStore.has(name))
 
-  return (
-    <Suspense fallback={<TwoFactorLoading />}>
-      <TwoFactorForm hasPendingChallenge={hasPendingChallenge} />
-    </Suspense>
-  )
+  return <TwoFactorForm hasPendingChallenge={hasPendingChallenge} />
 }

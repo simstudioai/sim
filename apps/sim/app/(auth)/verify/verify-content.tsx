@@ -1,10 +1,8 @@
 'use client'
 
-import { Suspense } from 'react'
 import { AuthCodeEntry } from '@sim/auth-ui'
 import { POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthNavPrompt } from '@/app/(auth)/components'
-import VerifyLoading from '@/app/(auth)/verify/loading'
 import { useVerification } from '@/app/(auth)/verify/use-verification'
 
 interface VerifyContentProps {
@@ -13,15 +11,11 @@ interface VerifyContentProps {
   isEmailVerificationEnabled: boolean
 }
 
-function VerificationForm({
+export function VerifyContent({
   hasEmailService,
   isProduction,
   isEmailVerificationEnabled,
-}: {
-  hasEmailService: boolean
-  isProduction: boolean
-  isEmailVerificationEnabled: boolean
-}) {
+}: VerifyContentProps) {
   const {
     otp,
     email,
@@ -86,21 +80,5 @@ function VerificationForm({
         </div>
       )}
     </div>
-  )
-}
-
-export function VerifyContent({
-  hasEmailService,
-  isProduction,
-  isEmailVerificationEnabled,
-}: VerifyContentProps) {
-  return (
-    <Suspense fallback={<VerifyLoading />}>
-      <VerificationForm
-        hasEmailService={hasEmailService}
-        isProduction={isProduction}
-        isEmailVerificationEnabled={isEmailVerificationEnabled}
-      />
-    </Suspense>
   )
 }

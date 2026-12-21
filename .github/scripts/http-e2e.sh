@@ -438,6 +438,9 @@ JS
   sign-in-lockout)
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
+    # /sso and /verify show their forms only with these on. No code is ever delivered.
+    export SSO_ENABLED=true EMAIL_VERIFICATION_ENABLED=true
+    export SMTP_HOST=127.0.0.1 SMTP_PORT=1025
     start_browser_install sign-in-lockout "${group_browsers[@]}"
     start_app sign-in-lockout 3030 'sign-in lockout' record-http-status
     wait_for_browsers
