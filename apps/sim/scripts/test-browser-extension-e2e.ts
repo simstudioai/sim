@@ -2197,6 +2197,8 @@ try {
             .text.includes('ORCHID-482')
         )
         await expect(attachments()).toHaveCount(0)
+        // Leaving before the panel reads its answer makes the send unconfirmed, and it goes out again.
+        await expect(frame().getByText('QA admission rejected', { exact: false })).toBeVisible()
       } finally {
         await shell.unroute('**/api/mothership/chat')
       }
@@ -3450,6 +3452,8 @@ try {
     if (!userId) return
     const owner = userId
     await sql.begin(async (tx) => {
+      /** The app locks a sender's account before their chat; deleting the account last would reverse that. */
+      await tx`select id from "user" where id in (${owner}, ${otherUserId}) order by id for update`
       await tx`delete from workspace where id=${hostedWorkspaceId}`
       await tx`delete from project where id=${hostProjectId}`
       await tx`delete from organization where id in (${organizationId}, ${otherOrganizationId})`

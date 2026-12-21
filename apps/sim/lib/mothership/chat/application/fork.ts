@@ -26,6 +26,7 @@ import {
 } from '@/lib/mothership/chat/fork-worker'
 import { loadCopilotChatMessages } from '@/lib/mothership/chat/lifecycle'
 import { listedConfig } from '@/lib/mothership/chat/listing'
+import { lockChatOwnersTx } from '@/lib/mothership/chat/lock-owners'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import {
   publishedFileRefMaps,
@@ -159,6 +160,8 @@ export const forkChat = defineAuthorizedChatUseCase({
 
       /** Publish only after both the file bytes and the worker conversation are prepared. */
       await db.transaction(async (tx) => {
+        /** A workspace chat's workspace is locked just below, in the stronger mode that check needs. */
+        await lockChatOwnersTx(tx, { userId, organizationId: parent.organizationId })
         if (parent.workspaceId) {
           const currentWorkspace = await lockActiveWorkspace(tx, parent.workspaceId)
           if (currentWorkspace.organizationId !== context.workspaceOrganizationId)
