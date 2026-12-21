@@ -51,6 +51,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 | 2026-12-18 | A small section header's icon actions (the sidebar's sort and +) sit `--gap-item` apart, as the sidebar's search and collapse do; labelled actions in a default header keep `--gap-icon` (the design owner: "sort and + … needed to be matching styling with the search and close sidebar gap", SIM-1585). |
 | 2026-12-21 | Every way back reads Back (the design owner: "The way back in a Settings sub-view reads as the parent page's name, like "Custom tools". Change it to "Back""): `DetailHeader` renders the page frame's `DirectoryBack`, its arrow and size included, so a Settings sub-view's Back matches a details page's, and no caller names the parent |
 | 2026-12-21 | Requests leads with its policy (the design owner, on the recommendation to move it: "You already have suggestions so just do them"): Allow requests sits above the list it governs, and the list waits for the policy's read so nothing moves when it lands |
+| 2026-12-21 | Command K leads with the sidebar's destinations, Home first, then This page, Workspaces and Chats, and ends on Settings; its field keeps the search glyph in Tab's search mode (the design owner: "the home should always be at the top of the command k", "ensure settings is on the bottom", "make it just search same as it was before the tab swap") |
 
 ## Phase 1 — Repo cleanup (brief L25–66)
 

@@ -26,9 +26,10 @@ interface CommandMenuProps {
 }
 
 /**
- * Command K: the platform's pages, workspaces and chats, filtered as the viewer types. Tab switches
- * it to Sim Search and searches the text at once, as Enter does on text none of them match; the
- * links list with Copy link and Summarize.
+ * Command K: the sidebar's destinations with Home first, the page's own commands, workspaces and
+ * chats, then Settings last, filtered as the viewer types. Tab switches it to Sim Search and searches
+ * the text at once, as Enter does on text none of them match; the links list with Copy link and
+ * Summarize.
  */
 export function CommandMenu({
   open,
@@ -105,6 +106,7 @@ export function CommandMenu({
             : undefined
         }
         groups={[
+          { items: destinations },
           {
             label: 'This page',
             items: pageCommands.map((item) => ({
@@ -112,22 +114,6 @@ export function CommandMenu({
               label: item.label,
               value: `${COMMAND_PREFIX}${item.id}`,
             })),
-          },
-          {
-            /** Settings is no sidebar destination (L199), but the palette reaches it after Home. */
-            items: destinations.flatMap((item) =>
-              item.id === 'home'
-                ? [
-                    item,
-                    {
-                      id: 'settings',
-                      label: 'Settings',
-                      icon: 'I116' as const,
-                      value: surfaceHref(scope, '/settings'),
-                    },
-                  ]
-                : [item]
-            ),
           },
           {
             label: 'Workspaces',
@@ -144,6 +130,17 @@ export function CommandMenu({
               label: item.title,
               value: item.href ?? surfaceHref(scope, `/chat/${item.id}`),
             })),
+          },
+          {
+            // Settings is no sidebar destination (L199): it ends the palette, as it ends the sidebar.
+            items: [
+              {
+                id: 'settings',
+                label: 'Settings',
+                icon: 'I116',
+                value: surfaceHref(scope, '/settings'),
+              },
+            ],
           },
         ]}
       />

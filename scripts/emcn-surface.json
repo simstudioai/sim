@@ -8302,7 +8302,7 @@
       "src/components/collapsible/collapsible.module.css": "fbde1b95d6d5",
       "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
       "src/components/command-palette/command-palette.module.css": "49daef1df7c4",
-      "src/components/command-palette/command-palette.tsx": "063dabfe39fe",
+      "src/components/command-palette/command-palette.tsx": "45a3acd0228f",
       "src/components/data-display/data-display.module.css": "2e054a5aaa4f",
       "src/components/data-display/data-display.tsx": "14751a269d9e",
       "src/components/data-display/toolbar.shared.module.css": "7b3f7a6a064f",

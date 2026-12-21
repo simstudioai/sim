@@ -66,7 +66,9 @@ type Entry =
   | { kind: 'command'; id: string; label: string; command: Command }
   | { kind: 'result'; id: string; label: string; result: CommandResult }
 
+/** A rendered group, keyed by its place in the caller's list, since two groups may have no label. */
 interface EntryGroup {
+  key: string
   label?: string
   items: readonly Entry[]
 }
@@ -83,7 +85,8 @@ export function CommandPalette({ groups, label, onSelect, search }: CommandPalet
   const commandGroups: EntryGroup[] = searchMode
     ? []
     : groups
-        .map((group) => ({
+        .map((group, index) => ({
+          key: String(index),
           label: group.label,
           items: group.items
             .filter((item) => contains(item.label, query))
@@ -96,6 +99,7 @@ export function CommandPalette({ groups, label, onSelect, search }: CommandPalet
     searchMode && answered && search?.status === 'ready' && search.results.length > 0
       ? [
           {
+            key: 'results',
             label: 'Results',
             items: search.results.map(
               (result): Entry => ({ kind: 'result', id: result.id, label: result.label, result })
@@ -135,7 +139,7 @@ export function CommandPalette({ groups, label, onSelect, search }: CommandPalet
       itemToStringValue={(item) => item.label}
     >
       <div className={styles.field}>
-        <Icon name={searchMode ? 'I082' : 'I089'} />
+        <Icon name='I089' />
         <Autocomplete.Input
           ref={queryEdges}
           aria-label={label}
@@ -159,7 +163,7 @@ export function CommandPalette({ groups, label, onSelect, search }: CommandPalet
         className={styles.results}
       >
         {(group: EntryGroup) => (
-          <Autocomplete.Group key={group.label ?? ''} items={group.items} className={styles.group}>
+          <Autocomplete.Group key={group.key} items={group.items} className={styles.group}>
             {group.label && (
               <Autocomplete.GroupLabel className={popup.heading}>
                 {group.label}
