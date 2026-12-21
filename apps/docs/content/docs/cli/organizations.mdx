@@ -279,7 +279,7 @@ sim organizations members update <userId> [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--role <value>` | No | New organization role. Ownership transfers use a separate operation. Accepted values: `member`, `admin`. |
-| `--seat-class <value>` | No | New seat class. `platform` uses a seat; `search` is Sim Search only and uses none. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`. Accepted values: `platform`, `search`. |
+| `--seat-class <value>` | No | New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`. Accepted values: `platform`, `search`. |
 
 </CommandTable>
 
@@ -654,7 +654,7 @@ sim organizations invitations create [options]
 | `--organization <value>` | Yes | Organization identifier. |
 | `--email <value>` | Yes | Email address of the person to invite. |
 | `--role <value>` | No | Organization role to offer. Defaults to member; grants no workspace-specific permissions. Accepted values: `member`, `admin`. |
-| `--seat-class <value>` | No | What the invitee joins with. `platform` uses a seat; `search` is Sim Search only and uses none. Admins must be `platform`. Defaults to "platform". Accepted values: `platform`, `search`. |
+| `--seat-class <value>` | No | What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`. Defaults to "platform". Accepted values: `platform`, `search`. |
 
 </CommandTable>
 
@@ -1271,7 +1271,7 @@ sim organizations sso providers save [options]
 | `--domain <value>` | Yes | Email domain already verified by this organization. |
 | `--jit-provisioning-enabled` | No | Allow SSO sign-in to provision organization membership, subject to eligibility and available seats. Defaults to true. |
 | `--no-jit-provisioning-enabled` | No | Send --jit-provisioning-enabled as false. |
-| `--jit-seat-class <value>` | No | What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`. Accepted values: `platform`, `search`. |
+| `--jit-seat-class <value>` | No | What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`. Accepted values: `platform`, `search`. |
 | `--mapping <json\|@file>` | No | Identity-provider claims mapped to user fields. Defaults to &#123;"id":"sub","email":"email","name":"name","image":"picture"&#125;. (JSON, or @path / @- to read a file or stdin). |
 | `--client-id <value>` | Conditional | Identity provider client identifier. Available when providerType is oidc. Required when providerType is oidc. |
 | `--client-secret <value\|@file>` | Conditional | Write-only OIDC client secret; the redacted marker from providers get preserves an existing secret. Passing it inline exposes it to shell history and process listings. Required when --provider-type is oidc (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |

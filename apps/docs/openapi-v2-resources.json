@@ -9277,7 +9277,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "The new organization role, seat class, or both.",
+          "description": "Organization role or seat class to change; at least one is required.",
           "content": {
             "application/json": {
               "schema": {
@@ -30116,7 +30116,7 @@
           "seatClass": {
             "type": "string",
             "enum": ["platform", "search"],
-            "description": "`platform` uses a seat; `search` is Sim Search only and uses none."
+            "description": "`platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only."
           },
           "joinedAt": {
             "type": "string",
@@ -30206,14 +30206,14 @@
             "enum": ["member", "admin"]
           },
           "seatClass": {
-            "description": "New seat class. `platform` uses a seat; `search` is Sim Search only and uses none. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
+            "description": "New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
             "type": "string",
             "enum": ["platform", "search"]
           }
         },
         "additionalProperties": false,
         "title": "Update organization member body",
-        "description": "The new organization role, seat class, or both.",
+        "description": "Organization role or seat class to change; at least one is required.",
         "examples": [
           {
             "role": "admin"
@@ -30282,7 +30282,7 @@
           "seatClass": {
             "type": "string",
             "enum": ["platform", "search"],
-            "description": "What an internal invitee joins with. `platform` uses a seat; `search` is Sim Search only and uses none."
+            "description": "What an internal invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only."
           },
           "kind": {
             "type": "string",
@@ -30422,7 +30422,7 @@
           },
           "seatClass": {
             "default": "platform",
-            "description": "What the invitee joins with. `platform` uses a seat; `search` is Sim Search only and uses none. Admins must be `platform`.",
+            "description": "What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`.",
             "type": "string",
             "enum": ["platform", "search"]
           }
@@ -34815,7 +34815,7 @@
                 "jitSeatClass": {
                   "type": "string",
                   "enum": ["platform", "search"],
-                  "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none."
+                  "description": "What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only."
                 },
                 "domainVerified": {
                   "type": "boolean",
@@ -34923,7 +34923,7 @@
               "jitSeatClass": {
                 "type": "string",
                 "enum": ["platform", "search"],
-                "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none."
+                "description": "What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only."
               },
               "domainVerified": {
                 "type": "boolean",
@@ -35022,7 +35022,7 @@
                 "type": "boolean"
               },
               "jitSeatClass": {
-                "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.",
+                "description": "What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.",
                 "type": "string",
                 "enum": ["platform", "search"]
               },
@@ -35168,7 +35168,7 @@
                 "type": "boolean"
               },
               "jitSeatClass": {
-                "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.",
+                "description": "What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.",
                 "type": "string",
                 "enum": ["platform", "search"]
               },

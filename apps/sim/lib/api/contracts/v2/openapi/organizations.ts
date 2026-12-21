@@ -410,7 +410,7 @@ export const organizationOpenApiRoutes = [
         v2UpdateOrganizationMemberContract.body,
         'UpdateOrganizationMemberBody',
         'Update organization member body',
-        'The new organization role, seat class, or both.',
+        'Organization role or seat class to change; at least one is required.',
         [{ role: 'admin' }]
       ),
       response: documentedSchema(

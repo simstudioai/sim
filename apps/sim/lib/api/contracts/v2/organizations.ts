@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { connectorPermissionGrantsSchema } from '@/lib/api/contracts/knowledge/connector-permissions'
 import {
+  MEMBER_SEAT_CLASS_DESCRIPTION,
   memberSeatClassSchema,
   noInputSchema,
   nonEmptyIdSchema,
@@ -47,8 +48,6 @@ const v2OrganizationSchema = z
     description: 'An organization the acting user belongs to.',
   })
 
-const SEAT_CLASS_DESCRIPTION = '`platform` uses a seat; `search` is Sim Search only and uses none.'
-
 const v2OrganizationMemberSchema = z
   .object({
     userId: z
@@ -59,7 +58,7 @@ const v2OrganizationMemberSchema = z
     role: organizationRoleSchema.describe(
       'Organization role; separate from workspace permissions.'
     ),
-    seatClass: memberSeatClassSchema.describe(SEAT_CLASS_DESCRIPTION),
+    seatClass: memberSeatClassSchema.describe(MEMBER_SEAT_CLASS_DESCRIPTION),
     joinedAt: v2TimestampSchema.describe('When the user joined the organization.'),
   })
   .meta({
@@ -127,7 +126,7 @@ export const v2OrganizationInvitationSchema = z
     email: z.string().describe('Email address of the invitee.'),
     role: z.enum(['member', 'admin']).describe('Organization role offered to an internal invitee.'),
     seatClass: memberSeatClassSchema.describe(
-      `What an internal invitee joins with. ${SEAT_CLASS_DESCRIPTION}`
+      `What an internal invitee joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION}`
     ),
     kind: z
       .enum(['organization', 'workspace'])
@@ -211,7 +210,7 @@ const v2UpdateOrganizationMemberBodySchema = z
     seatClass: memberSeatClassSchema
       .optional()
       .describe(
-        `New seat class. ${SEAT_CLASS_DESCRIPTION} Switching to \`search\` ends the member's workspace access and hands what they own there to the organization owner; switching to \`platform\` returns \`409\` when no seat is available. Admins must be \`platform\`.`
+        `New seat class. ${MEMBER_SEAT_CLASS_DESCRIPTION} Switching to \`search\` ends the member's workspace access and hands what they own there to the organization owner; switching to \`platform\` returns \`409\` when no seat is available. Admins must be \`platform\`.`
       ),
   })
   .strict()
@@ -237,7 +236,7 @@ const v2CreateOrganizationInvitationBodySchema = z
     seatClass: memberSeatClassSchema
       .default('platform')
       .describe(
-        `What the invitee joins with. ${SEAT_CLASS_DESCRIPTION} Admins must be \`platform\`.`
+        `What the invitee joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION} Admins must be \`platform\`.`
       ),
   })
   .strict()

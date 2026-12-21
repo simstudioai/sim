@@ -24713,7 +24713,7 @@ export const V2_OPERATIONS = {
         values: ['platform', 'search'] as const,
         default: 'platform',
         describe:
-          'What the invitee joins with. `platform` uses a seat; `search` is Sim Search only and uses none. Admins must be `platform`.',
+          'What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`.',
       },
     },
   },
@@ -32361,7 +32361,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['platform', 'search'] as const,
         describe:
-          'What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.',
+          'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
       },
       mapping: {
         kind: 'object',
@@ -32490,7 +32490,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['platform', 'search'] as const,
             describe:
-              'What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.',
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
           },
           mapping: {
             kind: 'object',
@@ -32566,7 +32566,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['platform', 'search'] as const,
             describe:
-              'What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.',
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
           },
           mapping: {
             kind: 'object',
@@ -33571,7 +33571,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['platform', 'search'] as const,
         describe:
-          "New seat class. `platform` uses a seat; `search` is Sim Search only and uses none. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
+          "New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
       },
     },
   },

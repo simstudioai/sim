@@ -13,6 +13,7 @@ export function resolveServerDeploymentShape(): DeploymentShape {
   return {
     ...resolveDeploymentShape(),
     modelDefaults: resolveModelDefaults(),
+    /** The configured mode, not whether the organization exists yet: signing up creates it. */
     instanceOrganization: isInstanceOrganizationMode(),
   }
 }
