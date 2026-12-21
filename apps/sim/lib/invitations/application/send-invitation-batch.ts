@@ -20,6 +20,7 @@ import {
   authorizeOrganizationAttempt,
   withRefusalAudit,
 } from '@/lib/core/application/attempt-authorization'
+import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   authorizeWorkspaceOperation,
@@ -194,9 +195,13 @@ async function executeInvitationBatch(
         )
     }
     if (organizationOnly && input.organizationId) {
-      await authorizeOrganizationAttempt(principal, invitationAuthorityOperations.organization, {
-        organizationId: input.organizationId,
-      })
+      const { organizationId } = input
+      const target = { workspaceId: null, organizationId }
+      await withRefusalAudit({ principal, operation, target }, () =>
+        authorizeOrganizationOperation(principal, invitationAuthorityOperations.organization, {
+          organizationId,
+        })
+      )
     }
     for (const [workspaceId, context] of credentialContexts) {
       const target = { workspaceId, organizationId: context.workspaceOrganizationId }

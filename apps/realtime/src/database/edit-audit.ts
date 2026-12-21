@@ -1,18 +1,13 @@
 import { AuditAction, AuditResourceType, recordAuditRollup } from '@sim/audit'
-import {
-  BLOCK_OPERATIONS,
-  BLOCKS_OPERATIONS,
-  EDGE_OPERATIONS,
-  EDGES_OPERATIONS,
-  OPERATION_TARGETS,
-  VARIABLE_OPERATIONS,
-} from '@sim/realtime-protocol/constants'
 
 /** One person's edits to one workflow within this window become one audit entry. */
 const EDIT_WINDOW_MS = 5 * 60_000
 
-/** How many of each kind of change an edit made. Never what was changed. */
-type WorkflowEditCounts = Partial<
+/**
+ * How many of each kind of change an edit wrote, as counted by the code that wrote it. Never what
+ * was changed, and empty when it only changed the layout or wrote nothing.
+ */
+export type WorkflowEditCounts = Partial<
   Record<
     | 'blocksAdded'
     | 'blocksRemoved'
@@ -26,55 +21,6 @@ type WorkflowEditCounts = Partial<
     number
   >
 >
-
-/** Operations that only change how the canvas looks, which no reader of an audit log needs. */
-const LAYOUT_OPERATIONS = new Set<string>([
-  BLOCK_OPERATIONS.UPDATE_POSITION,
-  BLOCK_OPERATIONS.TOGGLE_HANDLES,
-  BLOCKS_OPERATIONS.BATCH_UPDATE_POSITIONS,
-  BLOCKS_OPERATIONS.BATCH_TOGGLE_HANDLES,
-])
-
-function countOf(list: unknown): number {
-  return Array.isArray(list) ? list.length : 0
-}
-
-/** The changes a persisted canvas operation made, or `null` when it only changed the layout. */
-export function countWorkflowEdits(
-  target: string,
-  operation: string,
-  payload: Record<string, unknown>
-): WorkflowEditCounts | null {
-  if (LAYOUT_OPERATIONS.has(operation)) return null
-
-  switch (target) {
-    case OPERATION_TARGETS.BLOCKS:
-      if (operation === BLOCKS_OPERATIONS.BATCH_ADD_BLOCKS) {
-        return {
-          blocksAdded: countOf(payload.blocks),
-          connectionsAdded: countOf(payload.edges),
-        }
-      }
-      if (operation === BLOCKS_OPERATIONS.BATCH_REMOVE_BLOCKS) {
-        return { blocksRemoved: countOf(payload.ids) }
-      }
-      return { blocksUpdated: countOf(payload.blockIds ?? payload.updates) }
-    case OPERATION_TARGETS.EDGE:
-      return operation === EDGE_OPERATIONS.ADD ? { connectionsAdded: 1 } : { connectionsRemoved: 1 }
-    case OPERATION_TARGETS.EDGES:
-      return operation === EDGES_OPERATIONS.BATCH_ADD_EDGES
-        ? { connectionsAdded: countOf(payload.edges) }
-        : { connectionsRemoved: countOf(payload.ids) }
-    case OPERATION_TARGETS.SUBBLOCK:
-      return { fieldsUpdated: countOf(payload.updates) || 1 }
-    case OPERATION_TARGETS.VARIABLE:
-      return operation === VARIABLE_OPERATIONS.ADD ? { variablesAdded: 1 } : { variablesRemoved: 1 }
-    case OPERATION_TARGETS.WORKFLOW:
-      return { graphReplacements: 1 }
-    default:
-      return { blocksUpdated: 1 }
-  }
-}
 
 /**
  * Records a person's canvas edit, merged with their other edits to the workflow. It only touches

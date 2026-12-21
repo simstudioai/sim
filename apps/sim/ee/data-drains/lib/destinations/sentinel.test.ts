@@ -160,6 +160,25 @@ describe('Sentinel ingestion', () => {
     expect(events.map((event) => event.Data)).toEqual([row, { ...row, truncatedFields: ['text'] }])
   })
 
+  it('fits a record whose many small fields together pass the limit, keeping who and when', async () => {
+    const wide = Object.fromEntries(
+      Array.from({ length: 100 }, (_, index) => [`field${index}`, 'x'.repeat(900)])
+    )
+    const kept = {
+      action: 'workflow.updated',
+      actorId: 'user-1',
+      createdAt: '2026-01-01T00:00:00Z',
+    }
+    await sentinelDestination
+      .openSession({ config, credentials })
+      .deliver(delivery([{ ...row, ...kept, ...wide }]))
+    const [event] = JSON.parse(network.mock.calls[1][2].body) as {
+      Data: Record<string, unknown>
+    }[]
+    expect(Buffer.byteLength(JSON.stringify(event.Data))).toBeLessThanOrEqual(64_000)
+    expect(event.Data).toMatchObject({ id: row.id, ...kept })
+  })
+
   it.each([
     'http://sim.eastus-1.ingest.monitor.azure.com',
     'https://sim.eastus-1.ingest.monitor.azure.com.attacker.example',

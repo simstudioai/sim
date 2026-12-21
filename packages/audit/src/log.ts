@@ -90,7 +90,7 @@ export interface AuditRequestContext {
 }
 
 /** Reads the {@link AuditRequestContext} of the request being served; empty outside a request. */
-export function ambientAuditContext(): AuditRequestContext {
+function ambientAuditContext(): AuditRequestContext {
   const ambient = getRequestContext()
   if (!ambient) return {}
   const { requestId, session, headers, auth } = ambient

@@ -161,6 +161,9 @@ async function main() {
       logger.error('Error during FileDocStore shutdown:', error)
     }
 
+    /** Again, for an edit that was still being saved when the drain ended. */
+    await flushAuditRollups()
+
     clearTimeout(shutdownTimer)
     logger.info('Socket.IO server closed')
     process.exit(0)

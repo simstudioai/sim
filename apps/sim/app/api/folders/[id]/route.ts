@@ -129,13 +129,15 @@ export const PUT = withRouteHandler(
         return NextResponse.json({ error: result.error }, { status })
       }
 
-      recordFolderUpdate({
-        workspaceId: existingFolder.workspaceId,
-        resourceType,
-        actor: session.user,
-        before: existingFolder,
-        after: result.folder,
-      })
+      if (result.previous) {
+        recordFolderUpdate({
+          workspaceId: existingFolder.workspaceId,
+          resourceType,
+          actor: session.user,
+          before: result.previous,
+          after: result.folder,
+        })
+      }
       logger.info('Updated folder:', { id, updates: parsed.data.body })
 
       return NextResponse.json({ folder: toFolderApi(result.folder) })

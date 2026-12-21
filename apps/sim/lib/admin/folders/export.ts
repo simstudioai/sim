@@ -114,21 +114,20 @@ export const exportAdminFolder = defineAdminUseCase(
       })
     )
 
-    audit({
-      workspaceId: folderData.workspaceId,
-      action: AuditAction.WORKFLOW_EXPORTED,
-      resourceType: AuditResourceType.FOLDER,
-      resourceId: folderId,
-      resourceName: folderData.name,
-      description: `Admin API exported folder "${folderData.name}"`,
-      metadata: {
-        format,
-        exportedCount: workflowExports.length,
-        workflowIds: workflowExports.map((exported) => exported.workflow.id),
-      },
-    })
+    const workflowIds = workflowExports.map((exported) => exported.workflow.id)
+    const auditExport = (exportedIds: string[]) =>
+      audit({
+        workspaceId: folderData.workspaceId,
+        action: AuditAction.WORKFLOW_EXPORTED,
+        resourceType: AuditResourceType.FOLDER,
+        resourceId: folderId,
+        resourceName: folderData.name,
+        description: `Admin API exported folder "${folderData.name}"`,
+        metadata: { format, exportedCount: exportedIds.length, workflowIds: exportedIds },
+      })
 
     if (format === 'json') {
+      auditExport(workflowIds)
       return {
         format,
         payload: {
@@ -141,14 +140,18 @@ export const exportAdminFolder = defineAdminUseCase(
       }
     }
 
+    const omittedIds = new Set<string>()
     const zipBlob = await exportFolderToZip(
       folderData.name,
       toZipWorkflowEntries(workflowExports),
-      subfolders
+      subfolders,
+      (_failure, workflowId) => omittedIds.add(workflowId)
     )
+    const archive = await zipBlob.arrayBuffer()
+    auditExport(workflowIds.filter((id) => !omittedIds.has(id)))
     return {
       format,
-      archive: await zipBlob.arrayBuffer(),
+      archive,
       filename: exportArchiveFilename(folderData.name),
     }
   },

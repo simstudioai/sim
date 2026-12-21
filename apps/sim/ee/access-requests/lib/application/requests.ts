@@ -549,20 +549,28 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
      * inviter withdraws a membership request as an admin of its workspace, and anyone else with
      * the organization's.
      */
-    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && row.workspaceId)
-      await assertWorkspaceAdmin(executor, callerUserId, row.workspaceId, row.organizationId)
+    const { workspaceId, organizationId } = row
+    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && workspaceId)
+      await withRefusalAudit(
+        {
+          principal,
+          operation: accessRequestOperations.cancel,
+          target: { workspaceId, organizationId },
+        },
+        () => assertWorkspaceAdmin(executor, callerUserId, workspaceId, organizationId)
+      )
     else if (filedForAnother)
       await withRefusalAudit(
         {
           principal,
           operation: accessRequestOperations.cancel,
-          target: { workspaceId: null, organizationId: row.organizationId },
+          target: { workspaceId: null, organizationId },
         },
         () =>
           authorizeOrganizationAuthority(
             principal,
             fileForMemberOperation,
-            { organizationId: row.organizationId },
+            { organizationId },
             { executor, forUpdate: true }
           )
       )

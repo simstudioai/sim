@@ -247,6 +247,8 @@ async function flushSubblockUpdate(
   pending: PendingSubblock,
   roomManager: IRoomManager
 ) {
+  /** Read with the value, since another writer can take over `pending` while this one saves. */
+  const { actorId } = pending
   const { blockId, subblockId, value, timestamp } = pending.latest
   const io = roomManager.io
 
@@ -356,7 +358,7 @@ async function flushSubblockUpdate(
         workflowId,
         workflowName: workflowRow.name,
         workspaceId: workflowRow.workspaceId,
-        actorId: pending.actorId,
+        actorId,
         counts: { fieldsUpdated: 1 },
       })
 

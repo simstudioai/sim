@@ -29,7 +29,9 @@ export const GET = defineInternalJsonRoute({
   },
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listDataDrains,
-  present: (rows) => ({ drains: rows.map(serializeDrain) }),
+  present: (rows) => ({
+    drains: rows.map((row) => ({ ...serializeDrain(row), failing: row.failing })),
+  }),
 })
 
 export const POST = defineInternalJsonRoute({

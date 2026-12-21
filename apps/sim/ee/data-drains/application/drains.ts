@@ -7,7 +7,7 @@ import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
-import { and, asc, desc, eq, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
@@ -32,6 +32,7 @@ import { getDestination } from '@/ee/data-drains/lib/destinations/registry'
 import { decryptCredentials, encryptCredentials } from '@/ee/data-drains/lib/encryption'
 import { enqueueDrain } from '@/ee/data-drains/lib/enqueue'
 import { createCredentialErrorRedactor } from '@/ee/data-drains/lib/errors'
+import { FAILING_RUN_THRESHOLD } from '@/ee/data-drains/lib/limits'
 import {
   createDataDrainBodySchema,
   type CreateDataDrainInput,
@@ -152,16 +153,33 @@ function duplicateName(): never {
 export const listDataDrains = defineDrainUseCase({
   operation: dataDrainOperations.list,
   async execute({ input }: Execution<OrganizationInput & { limit?: number }>) {
+    const recentRuns = db
+      .select({ status: dataDrainRuns.status })
+      .from(dataDrainRuns)
+      .where(and(eq(dataDrainRuns.drainId, dataDrains.id), ne(dataDrainRuns.status, 'running')))
+      .orderBy(desc(dataDrainRuns.startedAt))
+      .limit(FAILING_RUN_THRESHOLD)
+      .as('recent_runs')
+    const streak = db
+      .select({
+        failing:
+          sql<boolean>`count(*) = ${FAILING_RUN_THRESHOLD} and bool_and(${recentRuns.status} = 'failed')`.as(
+            'failing'
+          ),
+      })
+      .from(recentRuns)
+      .as('streak')
     const query = db
-      .select()
+      .select({ drain: dataDrains, failing: streak.failing })
       .from(dataDrains)
+      .crossJoinLateral(streak)
       .where(eq(dataDrains.organizationId, input.organizationId))
       .orderBy(asc(dataDrains.createdAt))
     const rows =
       input.limit === undefined
         ? await query
         : await query.limit(z.number().int().min(1).max(200).parse(input.limit))
-    return rows.map(publicDrain)
+    return rows.map(({ drain, failing }) => ({ ...publicDrain(drain), failing }))
   },
 })
 export const getDataDrain = defineDrainUseCase({

@@ -2,11 +2,13 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { scimConnection } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { recoverDeadLetteredProjections } from '@/ee/scim/lib/projection/deferred'
 import {
   findUsersNeedingProjection,
+  PROJECTION_BATCH_SIZE,
   projectionModeFor,
   reconcileUsersProjectionInBatches,
 } from '@/ee/scim/lib/projection/reconcile-user'
@@ -168,18 +170,19 @@ export async function reconcileConnection(connection: {
         scimUserIds: page.map((row) => row.id),
         mode,
       })
-      const delta = await reconcileUsersProjectionInBatches({
-        connectionId: connection.id,
-        organizationId: connection.organizationId,
-        scimUserIds: drifted,
-        mode,
-      })
-      if (delta.added.length > 0 || delta.raised.length > 0 || delta.removed.length > 0) {
-        correctedUserIds.push(...drifted)
+      /** One transaction per call, so a batch that fails leaves the committed ones counted. */
+      for (const scimUserIds of chunkArray(drifted, PROJECTION_BATCH_SIZE)) {
+        const delta = await reconcileUsersProjectionInBatches({
+          connectionId: connection.id,
+          organizationId: connection.organizationId,
+          scimUserIds,
+          mode,
+        })
+        correctedUserIds.push(...delta.changedUserIds)
+        report.grantsAdded += delta.added.length + delta.raised.length
+        report.grantsRemoved += delta.removed.length
       }
       report.reconciledUsers += page.length
-      report.grantsAdded += delta.added.length + delta.raised.length
-      report.grantsRemoved += delta.removed.length
       cursor = page[page.length - 1].orderKey
     }
 
@@ -189,7 +192,7 @@ export async function reconcileConnection(connection: {
     }
     return report
   } finally {
-    /** Recorded even when a later page failed: the pages before it are committed. */
+    /** Recorded even when a later batch failed: the batches before it are committed. */
     if (correctedUserIds.length > 0) {
       recordAudit({
         actorId: null,

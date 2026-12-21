@@ -323,7 +323,7 @@ async function handleWebhookDelivery(
       request,
       rawBody,
       requestId,
-      pathWebhooks.length > 1
+      webhooksForPath.length > 1
     )
     if (authError) {
       if (dispatchTargetCount > 1) {

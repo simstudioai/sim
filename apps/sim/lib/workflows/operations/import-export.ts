@@ -276,7 +276,7 @@ export async function exportFolderToZip(
   folderName: string,
   workflows: WorkflowExportData[],
   folders: FolderExportData[],
-  onWorkflowFailed?: (failure: FailedItem) => void
+  onWorkflowFailed?: (failure: FailedItem, workflowId: string) => void
 ): Promise<Blob> {
   const JSZip = await getJSZip()
   const zip = new JSZip()
@@ -304,10 +304,10 @@ export async function exportFolderToZip(
       zip.file(fullPath, exportWorkflowToJson(workflow))
     } catch (error) {
       logger.error(`Failed to export workflow ${workflow.workflow.id}:`, error)
-      onWorkflowFailed?.({
-        name: workflow.workflow.name,
-        reason: getErrorMessage(error, 'Try again.'),
-      })
+      onWorkflowFailed?.(
+        { name: workflow.workflow.name, reason: getErrorMessage(error, 'Try again.') },
+        workflow.workflow.id
+      )
     }
   }
 

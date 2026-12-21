@@ -72,7 +72,6 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     const { organizationId, policy } = input
     const existing = await requireAdminOrganization(organizationId, {
       name: organization.name,
-      sessionPolicySettings: organization.sessionPolicySettings,
     })
 
     /**
@@ -95,20 +94,25 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     }
 
     /** The policy and the clamp of issued sessions commit together. */
-    const updated = await db.transaction(async (tx) => {
+    const previous = await db.transaction(async (tx) => {
       const [row] = await tx
+        .select({ sessionPolicySettings: organization.sessionPolicySettings })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+        .for('no key update')
+      if (!row) return null
+      await tx
         .update(organization)
         .set({
           sessionPolicySettings: merged,
           updatedAt: new Date(),
         })
         .where(eq(organization.id, organizationId))
-        .returning({ id: organization.id })
-      if (!row) return null
       await eagerClampOrgSessions(organizationId, merged, tx)
       return row
     })
-    if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
+    if (!previous) throw new OrchestrationError('not_found', 'Organization not found')
 
     invalidateSessionPolicyCache(organizationId)
 
@@ -120,7 +124,7 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
       resourceId: organizationId,
       resourceName: existing.name,
       description: `Admin API updated the session policy for "${existing.name}"`,
-      metadata: { changes: auditChanges({ ...existing.sessionPolicySettings }, merged) },
+      metadata: { changes: auditChanges({ ...previous.sessionPolicySettings }, merged) },
       request,
     })
 
@@ -134,7 +138,6 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
     const { organizationId, enabled } = input
     const existing = await requireAdminOrganization(organizationId, {
       name: organization.name,
-      memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
     })
 
     /**
@@ -143,7 +146,7 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
      * queued by their join or walked by the backfill. Creation itself rechecks the plan, so a
      * downgrade that lands after this commit creates nothing.
      */
-    await db.transaction(async (tx) => {
+    const previous = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, organizationId)
       if (
         enabled &&
@@ -154,12 +157,16 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
           'Member workspaces are available on Enterprise plans only'
         )
       }
-      const [updated] = await tx
+      const [current] = await tx
+        .select({ memberWorkspacesEnabled: organization.memberWorkspacesEnabled })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+      if (!current) throw new OrchestrationError('not_found', 'Organization not found')
+      await tx
         .update(organization)
         .set({ memberWorkspacesEnabled: enabled, updatedAt: new Date() })
         .where(eq(organization.id, organizationId))
-        .returning({ id: organization.id })
-      if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
       if (enabled) {
         /**
          * Always a fresh walk from the first member: a pending walk's cursor may already be past
@@ -168,6 +175,7 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
          */
         await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_BACKFILL_EVENT, { organizationId })
       }
+      return current
     })
 
     recordAudit({
@@ -180,7 +188,7 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
       description: `Admin API turned member workspaces ${enabled ? 'on' : 'off'} for "${existing.name}"`,
       metadata: {
         changes: auditChanges(
-          { memberWorkspacesEnabled: existing.memberWorkspacesEnabled },
+          { memberWorkspacesEnabled: previous.memberWorkspacesEnabled },
           { memberWorkspacesEnabled: enabled }
         ),
       },

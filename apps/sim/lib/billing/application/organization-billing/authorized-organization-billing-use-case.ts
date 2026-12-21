@@ -19,6 +19,8 @@ interface AuthorizedOrganizationBillingContext {
 interface AuthorizedOrganizationBillingDefinition<O extends OrganizationBillingOperation, I, R> {
   operation: O
   organizationId(input: I): string
+  /** A narrower rule than administrator authority; its refusals are recorded like the rest. */
+  authorizeResource?(context: AuthorizedOrganizationBillingContext): void
   execute(args: {
     principal: OrganizationBillingPrincipal
     input: I
@@ -85,9 +87,11 @@ export function defineAuthorizedOrganizationBillingUseCase<
       const { operation } = definition
       const organizationId = definition.organizationId(input)
       const target = { workspaceId: null, organizationId }
-      const authorized = await withRefusalAudit({ principal, operation, target }, () =>
-        authorizeBillingRead(principal, operation, organizationId)
-      )
+      const authorized = await withRefusalAudit({ principal, operation, target }, async () => {
+        const authorization = await authorizeBillingRead(principal, operation, organizationId)
+        definition.authorizeResource?.(authorization.context)
+        return authorization
+      })
       return definition.execute({ ...authorized, input })
     },
   }

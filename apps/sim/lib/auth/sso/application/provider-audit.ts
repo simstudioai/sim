@@ -68,7 +68,9 @@ export function auditedSsoProvider(provider: AuditableSsoProvider): Record<strin
     for (const field of SAML_FIELDS) audited[field] = config[field] ?? null
     audited.attributeMapping = config.mapping ?? null
     audited.certificateFingerprints = certificateFingerprints(config.cert)
-    const metadata = toStringOrNull(toRecord(config.idpMetadata).metadata)
+    /** Older rows hold the metadata document itself instead of wrapping it in an object. */
+    const metadata =
+      toStringOrNull(config.idpMetadata) ?? toStringOrNull(toRecord(config.idpMetadata).metadata)
     audited.idpMetadataFingerprint = metadata ? sha256Hex(metadata) : null
   }
   return audited

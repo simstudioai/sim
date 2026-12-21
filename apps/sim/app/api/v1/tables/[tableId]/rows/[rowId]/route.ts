@@ -179,7 +179,7 @@ export const PATCH = withRouteHandler(async (request: NextRequest, context: RowR
     recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
       op: 'update',
       rowId: updatedRow.id,
-      rowsUpdated: 1,
+      rowsUpdated: Object.keys(patchData).length > 0 ? 1 : 0,
     })
     // Auto-dispatch for user edits is handled inside `updateRow` (mode: 'new').
     // Firing a second mode: 'incomplete' dispatch here would race with it AND

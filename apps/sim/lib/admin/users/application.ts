@@ -211,7 +211,11 @@ export const updateAdminUserBilling = defineAdminUseCase(
                 existingStats?.currentUsageLimit && Number(existingStats.currentUsageLimit),
               billingBlocked: existingStats?.billingBlocked ?? false,
             },
-            { currentUsageLimit, billingBlocked }
+            {
+              currentUsageLimit:
+                updateData.currentUsageLimit && Number(updateData.currentUsageLimit),
+              billingBlocked,
+            }
           ),
         },
       })

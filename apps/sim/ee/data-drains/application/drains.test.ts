@@ -168,12 +168,15 @@ describe('organization data drain application boundary', () => {
   })
   it('bounds list expansion and strips credentials before the tool projection', async () => {
     allow()
-    dbChainMockFns.limit.mockResolvedValueOnce([row])
+    dbChainMockFns.limit
+      .mockReturnValueOnce({ as: () => ({ status: 'status' }) })
+      .mockResolvedValueOnce([{ drain: row, failing: true }])
     const result = await listDataDrains.execute({
       principal,
       input: { organizationId: 'org', limit: 100 },
     })
     expect(dbChainMockFns.limit).toHaveBeenLastCalledWith(100)
+    expect(result[0]).toMatchObject({ id: 'drain', failing: true })
     expect(result[0]).not.toHaveProperty('destinationCredentials')
     expect(JSON.stringify(projectDataDrainForTool(result[0]))).not.toContain('secret')
   })

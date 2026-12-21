@@ -164,9 +164,6 @@ async function resolveBillingReadScope(
   if (!workspace) throw new OrchestrationError('not_found', 'Workspace not found')
 
   if (isUserCredentialPrincipal(principal)) {
-    if (!workspace.allowPersonalApiKeys) {
-      throw new PersonalApiKeysDisabledError()
-    }
     const target = { workspaceId, organizationId: workspace.workspaceOrganizationId }
     await withRefusalAudit({ principal, operation, target }, () =>
       authorizeUserCredentialBillingRead(principal, operation, workspace)
@@ -190,6 +187,7 @@ async function authorizeUserCredentialBillingRead(
   if (!permissionSatisfies(permission, operation.workspaceMinimumRole)) {
     throw new InsufficientWorkspacePermissionsError()
   }
+  if (!workspace.allowPersonalApiKeys) throw new PersonalApiKeysDisabledError()
   /**
    * permission-group-enforced: personal_api_key.use, cli.use — this path
    * resolves its own workspace scope instead of running through

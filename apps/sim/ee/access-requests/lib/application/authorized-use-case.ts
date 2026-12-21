@@ -181,7 +181,7 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
         },
         () => authorize(principal, input)
       )
-      const { organizationId } = initial.context
+      const { workspaceId, organizationId } = initial.context
       return runWithOutboundOrganization(organizationId, async () => {
         const recordAudit = (authorization: A, result: R) => {
           if (!definition.projectAudit) return
@@ -210,7 +210,14 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
                 ? await definition.lock({ ...call, executor })
                 : undefined
               if (organizationId) await acquireOrganizationMutationLock(executor, organizationId)
-              authorization = await authorize(principal, input, executor, initial)
+              authorization = await withRefusalAudit(
+                {
+                  principal,
+                  operation: definition.operation,
+                  target: { workspaceId, organizationId },
+                },
+                () => authorize(principal, input, executor, initial)
+              )
               return execute(authorization, executor, locked)
             },
             { label: definition.operation.id }

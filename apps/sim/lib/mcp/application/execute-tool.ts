@@ -164,17 +164,27 @@ export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult
   return { success: false, error: errorText || 'Tool execution failed' }
 }
 
-/**
- * One call sent to a shared MCP server. Every call is recorded, since only the server says whether
- * a tool reads or writes and Sim cannot check the claim.
- */
-function mcpToolAudit(
-  serverId: string,
-  toolName: string,
+/** One call sent to an MCP server. */
+interface SentMcpToolCall {
+  /** What the call named: a shared server, or a managed connection to one. */
+  targetId: string
+  serverId: string
+  toolName: string
   status: 'succeeded' | 'failed'
-): WorkspaceUseCaseAuditEntry {
+}
+
+/**
+ * The entry for one sent call. Every call is recorded, since only the server says whether a tool
+ * reads or writes and Sim cannot check the claim.
+ */
+export function mcpToolAudit({
+  targetId,
+  serverId,
+  toolName,
+  status,
+}: SentMcpToolCall): WorkspaceUseCaseAuditEntry {
   const outcome = status === 'failed' ? ' (failed)' : ''
-  const toolId = createMcpToolId(serverId, toolName)
+  const toolId = createMcpToolId(targetId, toolName)
   return {
     action: AuditAction.TOOL_EXECUTED,
     resourceType: AuditResourceType.TOOL,
@@ -239,7 +249,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     const call = {
       principal,
       workspaceId: context.workspaceId,
-      serverId: context.server.id,
+      targetId: context.server.id,
       name: input.toolName,
     }
     requireMcpOperationAccess(allowed, call)
@@ -297,7 +307,14 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
           context.workspaceId,
           principal,
           undefined,
-          [mcpToolAudit(context.server.id, input.toolName, status)]
+          [
+            mcpToolAudit({
+              targetId: context.server.id,
+              serverId: context.server.id,
+              toolName: input.toolName,
+              status,
+            }),
+          ]
         )
     }
     input.signal?.throwIfAborted()

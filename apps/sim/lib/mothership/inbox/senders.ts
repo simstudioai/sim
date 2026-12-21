@@ -16,18 +16,6 @@ export async function addInboxSender({
   label,
 }: InboxSenderChange & { email: string; label?: string }) {
   const normalizedEmail = email.toLowerCase()
-  const [existing] = await db
-    .select({ id: mothershipInboxAllowedSender.id })
-    .from(mothershipInboxAllowedSender)
-    .where(
-      and(
-        eq(mothershipInboxAllowedSender.workspaceId, workspaceId),
-        eq(mothershipInboxAllowedSender.email, normalizedEmail)
-      )
-    )
-    .limit(1)
-  if (existing) return null
-
   const [sender] = await db
     .insert(mothershipInboxAllowedSender)
     .values({
@@ -37,7 +25,12 @@ export async function addInboxSender({
       label: label || null,
       addedBy: actorId,
     })
+    .onConflictDoNothing({
+      target: [mothershipInboxAllowedSender.workspaceId, mothershipInboxAllowedSender.email],
+    })
     .returning()
+  if (!sender) return null
+
   recordAudit({
     workspaceId,
     actorId,

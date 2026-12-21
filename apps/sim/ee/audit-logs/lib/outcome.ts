@@ -1,4 +1,5 @@
 import { AuditAction } from '@sim/audit'
+import type { CopilotToolPermissionDecision } from '@sim/db/schema'
 import { toRecord } from '@sim/utils/object'
 
 export type AuditOutcome = 'success' | 'failure' | 'denied'
@@ -25,10 +26,19 @@ const RECORDED_OUTCOMES = new Map<unknown, AuditOutcome>([
   ['denied', 'denied'],
 ])
 
+/** The answer that refuses a tool call a chat asked to make. */
+const REFUSED_TOOL_CALL: CopilotToolPermissionDecision = 'skip'
+
 /** Whether what an entry records succeeded, failed, or was refused. */
 export function auditOutcome(entry: { action: string; metadata: unknown }): AuditOutcome {
   if (DENIED_ACTIONS.has(entry.action)) return 'denied'
   const metadata = toRecord(entry.metadata)
+  if (
+    entry.action === AuditAction.TOOL_PERMISSION_DECIDED &&
+    metadata.decision === REFUSED_TOOL_CALL
+  ) {
+    return 'denied'
+  }
   return (
     RECORDED_OUTCOMES.get(metadata.outcome) ??
     RECORDED_OUTCOMES.get(metadata.status) ??

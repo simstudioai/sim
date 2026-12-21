@@ -4,9 +4,15 @@ import { copilotChats } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
+import {
+  authorizeOrganizationAttempt,
+  withRefusalAudit,
+} from '@/lib/core/application/attempt-authorization'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
-import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
+import {
+  defineOrganizationOperation,
+  type OrganizationOperation,
+} from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
@@ -71,20 +77,29 @@ export async function requireOrganizationBuildPermission(context: {
     )
 }
 
+/** Authorizes a member's attempt on a chat in `input.mode`: Agent and Plan chats also need Build. */
+async function authorizeChatModeAttempt(
+  principal: Principal,
+  operation: OrganizationOperation,
+  input: OrganizationChatInput
+) {
+  const target = { workspaceId: null, organizationId: input.organizationId }
+  const context = await withRefusalAudit({ principal, operation, target }, async () => {
+    const membership = await authorizeOrganizationOperation(principal, operation, input)
+    if (input.mode === 'agent' || input.mode === 'plan')
+      await requireOrganizationBuildPermission(membership)
+    return membership
+  })
+  if (input.mode === 'plan' && !(await isPlanModeEnabled(context.userId)))
+    throw new OrchestrationError('not_found', 'Plan mode is unavailable')
+  return context
+}
+
 /** Rechecks current membership before exposing a private organization conversation. */
 export const authorizeOrganizationChat = {
   operation: organizationChatOperations.read,
   async execute({ principal, input }: { principal: Principal; input: OrganizationChatInput }) {
-    const context = await authorizeOrganizationAttempt(
-      principal,
-      organizationChatOperations.read,
-      input
-    )
-    if (input.mode === 'agent' || input.mode === 'plan')
-      await requireOrganizationBuildPermission(context)
-    if (input.mode === 'plan' && !(await isPlanModeEnabled(context.userId)))
-      throw new OrchestrationError('not_found', 'Plan mode is unavailable')
-    return context
+    return authorizeChatModeAttempt(principal, organizationChatOperations.read, input)
   },
 }
 
@@ -127,15 +142,11 @@ export const listOrganizationChats = {
 export const createOrganizationChat = {
   operation: organizationChatOperations.create,
   async execute({ principal, input }: { principal: Principal; input: OrganizationChatInput }) {
-    const context = await authorizeOrganizationAttempt(
+    const context = await authorizeChatModeAttempt(
       principal,
       organizationChatOperations.create,
       input
     )
-    if (input.mode === 'agent' || input.mode === 'plan')
-      await requireOrganizationBuildPermission(context)
-    if (input.mode === 'plan' && !(await isPlanModeEnabled(context.userId)))
-      throw new OrchestrationError('not_found', 'Plan mode is unavailable')
     return createOrganizationChatRecord(context, input.mode ?? 'assistant')
   },
 }

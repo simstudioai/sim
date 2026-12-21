@@ -30,4 +30,15 @@ describe('auditedSsoProvider', () => {
     expect(withCert([encoded]).certificateFingerprints).toEqual(audited.certificateFingerprints)
     expect(JSON.stringify(audited)).not.toContain(encoded)
   })
+
+  it('fingerprints metadata the same whether it is stored bare or wrapped', () => {
+    const fingerprint = (idpMetadata: unknown) =>
+      auditedSsoProvider({ ...provider, samlConfig: JSON.stringify({ idpMetadata }) })
+        .idpMetadataFingerprint
+
+    expect(fingerprint('<EntityDescriptor/>')).toEqual(expect.stringMatching(/^[0-9a-f]{64}$/))
+    expect(fingerprint('<EntityDescriptor/>')).toBe(
+      fingerprint({ metadata: '<EntityDescriptor/>' })
+    )
+  })
 })

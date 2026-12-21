@@ -296,11 +296,12 @@ export async function updatePermissionGroupRecord(
 export async function deletePermissionGroupRecord(organizationId: string, groupId: string) {
   return withPermissionGroupMutation(organizationId, async (tx) => {
     const group = await requirePermissionGroup(organizationId, groupId, tx)
+    const workspaces = await getGroupWorkspaces(groupId, tx)
     await tx
       .delete(permissionGroup)
       .where(
         and(eq(permissionGroup.id, groupId), eq(permissionGroup.organizationId, organizationId))
       )
-    return group
+    return { ...group, workspaceIds: workspaces.map((workspace) => workspace.id) }
   })
 }

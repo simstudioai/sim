@@ -139,8 +139,12 @@ async function loadCatalog(organizationId: string, actor: AccessGrantActor) {
   })
 }
 
-async function readGrant(organizationId: string, grantId: string): Promise<AccessGrantDetail> {
-  const grant = await readAccessGrantRecord(organizationId, grantId)
+async function readGrant(
+  organizationId: string,
+  grantId: string,
+  executor: DbOrTx = db
+): Promise<AccessGrantDetail> {
+  const grant = await readAccessGrantRecord(organizationId, grantId, executor)
   if (!grant) throw new OrchestrationError('not_found', 'Grant not found')
   return grant
 }
@@ -261,18 +265,17 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
     /** Items are re-expanded whenever they or the places change, so both are checked together. */
     const reexpand = Boolean(changes.items || changes.workspaceIds)
     const catalog = reexpand ? await loadCatalog(input.organizationId, actor) : null
-    const previous = await writeGrant(input.organizationId, async (tx) => {
-      const current = await readAccessGrantRecord(input.organizationId, input.grantId, tx)
-      if (!current) throw new OrchestrationError('not_found', 'Grant not found')
+    return writeGrant(input.organizationId, async (tx) => {
+      const previous = await readGrant(input.organizationId, input.grantId, tx)
       const items = catalog
         ? expandAccessGrantItems(
             changes.items ??
-              current.items.filter((item) => item.includedForKey === null).map((item) => item.key),
+              previous.items.filter((item) => item.includedForKey === null).map((item) => item.key),
             catalog,
             {
               limitedToWorkspaces: changes.workspaceIds
                 ? changes.workspaceIds.length > 0
-                : !current.appliesEverywhere,
+                : !previous.appliesEverywhere,
             }
           )
         : undefined
@@ -283,9 +286,8 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
         actor,
         filterUndefined({ ...changes, items })
       )
-      return current
+      return { grant: await readGrant(input.organizationId, input.grantId, tx), previous }
     })
-    return { grant: await readGrant(input.organizationId, input.grantId), previous }
   },
   projectAudit: ({ result: { grant, previous } }) => ({
     action: AuditAction.ACCESS_GRANT_UPDATED,
@@ -302,12 +304,11 @@ export const deleteAccessGrant = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireAccessControl,
   async execute({ input, principal }: OrganizationUseCaseContext<GrantInput>) {
     const actor = actorOf(principal)
-    const current = await readAccessGrantRecord(input.organizationId, input.grantId)
-    if (!current) throw new OrchestrationError('not_found', 'Grant not found')
-    await writeGrant(input.organizationId, (tx) =>
-      deleteAccessGrantRecord(tx, input.organizationId, input.grantId, actor)
-    )
-    return current
+    return writeGrant(input.organizationId, async (tx) => {
+      const deleted = await readGrant(input.organizationId, input.grantId, tx)
+      await deleteAccessGrantRecord(tx, input.organizationId, input.grantId, actor)
+      return deleted
+    })
   },
   projectAudit: ({ result }) => ({
     action: AuditAction.ACCESS_GRANT_DELETED,

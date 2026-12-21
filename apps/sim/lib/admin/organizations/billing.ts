@@ -94,7 +94,6 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
     const { organizationId, orgUsageLimit } = input
     const existing = await requireAdminOrganization(organizationId, {
       name: organization.name,
-      orgUsageLimit: organization.orgUsageLimit,
     })
 
     if (orgUsageLimit === undefined) {
@@ -102,11 +101,11 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
     }
 
     const newLimit = orgUsageLimit === null ? null : orgUsageLimit.toFixed(2)
-    const outcome = await setOrganizationUsageLimitAsAdmin({
+    const update = await setOrganizationUsageLimitAsAdmin({
       organizationId,
       orgUsageLimit: newLimit,
     })
-    if (outcome !== 'updated') {
+    if (update.outcome !== 'updated') {
       throw new OrchestrationError(
         'validation',
         `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
@@ -121,8 +120,8 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
       description: `Admin API changed the usage limit of "${existing.name}"`,
       metadata: {
         changes: auditChanges(
-          { orgUsageLimit: existing.orgUsageLimit && Number(existing.orgUsageLimit) },
-          { orgUsageLimit }
+          { orgUsageLimit: update.previousLimit && Number(update.previousLimit) },
+          { orgUsageLimit: newLimit && Number(newLimit) }
         ),
       },
     })

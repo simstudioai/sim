@@ -116,6 +116,7 @@ export const deletePermissionGroup = defineAuthorizedPermissionGroupUseCase({
     description: `Deleted permission group "${result.name}"`,
     metadata: {
       isDefault: result.isDefault,
+      workspaceIds: result.workspaceIds,
       changes: auditChanges(
         { ...parsePermissionGroupConfig(result.config) },
         { ...DEFAULT_PERMISSION_GROUP_CONFIG }

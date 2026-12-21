@@ -1,7 +1,19 @@
 import { isRecordLike } from '@sim/utils/object'
 
-/** Fields up to this size are always kept, so an id, an actor, or a timestamp is never dropped. */
-const ALWAYS_KEPT_FIELD_BYTES = 1024
+/** What a reader needs to place a record: which one it is, who acted, what they did, and when. */
+const IDENTIFYING_FIELD = /^action$|Id$|At$/
+
+/** An identifying field over this size is not a usable id, so a record may lose it like any other. */
+const IDENTIFYING_FIELD_MAX_BYTES = 1024
+
+/**
+ * Whether a record keeps the field at any size limit. The few it keeps are small, so a reduced
+ * record always fits and no record can stop its drain.
+ */
+function isAlwaysKept(name: string, bytes: number): boolean {
+  if (name === 'id' || name === 'truncatedFields') return true
+  return IDENTIFYING_FIELD.test(name) && bytes <= IDENTIFYING_FIELD_MAX_BYTES
+}
 
 export function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value) ?? '', 'utf8')
@@ -10,7 +22,7 @@ export function jsonBytes(value: unknown): number {
 /** The fields an oversized record may lose, given each field's size, largest first. */
 export function droppableFields(sizes: Record<string, number>): string[] {
   return Object.entries(sizes)
-    .filter(([name, bytes]) => name !== 'truncatedFields' && bytes > ALWAYS_KEPT_FIELD_BYTES)
+    .filter(([name, bytes]) => !isAlwaysKept(name, bytes))
     .sort(([, left], [, right]) => right - left)
     .map(([name]) => name)
 }
@@ -38,8 +50,7 @@ interface SerializedRecord<T> {
 /**
  * Serializes `record`, without its largest fields when it is over `maxBytes`, so one oversized
  * record is delivered reduced instead of stopping its drain. `serialize` adds whatever envelope the
- * destination wraps the record in. A record still over the limit is returned as it is, for the
- * caller to refuse.
+ * destination wraps the record in.
  */
 export function serializeWithin<T>(
   record: T,

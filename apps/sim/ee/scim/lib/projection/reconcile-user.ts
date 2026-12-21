@@ -57,6 +57,8 @@ export interface ProjectionDelta {
   removed: ProjectionGrant[]
   /** Workspace grants whose level changed in either direction. */
   raised: ProjectionGrant[]
+  /** Directory users for whom something above was added, removed or raised. */
+  changedUserIds: string[]
   /**
    * Chat runs the withdrawals stopped in the caller's transaction. Whoever owns that transaction
    * delivers their Stop with `deliverRunStops` once it commits.
@@ -65,7 +67,7 @@ export interface ProjectionDelta {
 }
 
 function emptyDelta(): ProjectionDelta {
-  return { added: [], removed: [], raised: [], stoppedRuns: [] }
+  return { added: [], removed: [], raised: [], changedUserIds: [], stoppedRuns: [] }
 }
 
 type ProjectionChanges = Omit<ProjectionDelta, 'stoppedRuns'>
@@ -74,6 +76,7 @@ function addChanges(total: ProjectionChanges, changes: ProjectionChanges): void 
   total.added.push(...changes.added)
   total.removed.push(...changes.removed)
   total.raised.push(...changes.raised)
+  total.changedUserIds.push(...changes.changedUserIds)
 }
 
 /**
@@ -516,6 +519,10 @@ async function reconcileUserProjection(
     else delta.added.push(grant)
   }
 
+  if (delta.added.length + delta.raised.length + delta.removed.length > 0) {
+    delta.changedUserIds.push(params.scimUserId)
+  }
+
   // Judged after every withdrawal and grant, so a run in a workspace this pass takes away and
   // gives back keeps going.
   delta.stoppedRuns = await stopRunsWithoutWorkspaceAccessTx(tx, record.userId, [...accessEndedIn])
@@ -658,7 +665,7 @@ export async function reconcileUsersProjectionInBatches(params: {
   scimUserIds: string[]
   mode?: ProjectionMode
 }): Promise<ProjectionChanges> {
-  const changes: ProjectionChanges = { added: [], removed: [], raised: [] }
+  const changes: ProjectionChanges = { added: [], removed: [], raised: [], changedUserIds: [] }
   const ids = [...new Set(params.scimUserIds)].sort()
   for (let start = 0; start < ids.length; start += PROJECTION_BATCH_SIZE) {
     const { stoppedRuns, ...batch } = await db.transaction((tx) =>

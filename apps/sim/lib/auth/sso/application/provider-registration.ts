@@ -622,6 +622,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           409,
           'An existing SSO provider cannot change protocols. Create a separate provider.'
         )
+      let clientSecretChanged = true
       if (existing?.oidcConfig && providerConfig.oidcConfig && body.providerType === 'oidc') {
         const current = toRecord(JSON.parse(existing.oidcConfig))
         if (body.clientSecret === REDACTED_MARKER) {
@@ -629,6 +630,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           if (!secret) return failSsoProvider(400, 'Re-enter your client secret.')
           providerConfig.oidcConfig.clientSecret = secret
         }
+        clientSecretChanged = current.clientSecret !== providerConfig.oidcConfig.clientSecret
         if (
           existing.issuer === issuer &&
           (current.tokenEndpointAuthentication === 'client_secret_basic' ||
@@ -689,6 +691,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           existing ? auditedSsoProvider(existing) : {},
           auditedSsoProvider(saved)
         ),
+        clientSecretChanged,
         providerId,
         providerType,
         message: `${providerType.toUpperCase()} provider ${existing ? 'updated' : 'registered'} successfully`,
@@ -711,8 +714,8 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       providerType: result.providerType,
       domain: normalizeSSODomain(input.domain),
       changes: result.auditedChanges,
-      ...(input.providerType === 'oidc'
-        ? { clientSecretChanged: input.clientSecret !== REDACTED_MARKER }
+      ...(result.providerType === 'oidc'
+        ? { clientSecretChanged: result.clientSecretChanged }
         : {}),
     },
   }),

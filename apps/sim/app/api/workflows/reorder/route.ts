@@ -42,29 +42,25 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
     }
 
     const workflowIds = updates.map((u) => u.id)
-    const existingWorkflows = await db
-      .select({
-        id: workflow.id,
-        name: workflow.name,
-        workspaceId: workflow.workspaceId,
-        locked: workflow.locked,
-        folderId: workflow.folderId,
-        archivedAt: workflow.archivedAt,
-      })
-      .from(workflow)
-      .where(inArray(workflow.id, workflowIds))
+    const { workflowsById, validUpdates } = await db.transaction(async (tx) => {
+      const existingWorkflows = await tx
+        .select({
+          id: workflow.id,
+          name: workflow.name,
+          workspaceId: workflow.workspaceId,
+          locked: workflow.locked,
+          folderId: workflow.folderId,
+          archivedAt: workflow.archivedAt,
+        })
+        .from(workflow)
+        .where(inArray(workflow.id, workflowIds))
 
-    const workflowsById = new Map(
-      existingWorkflows.filter((w) => w.workspaceId === workspaceId).map((w) => [w.id, w])
-    )
+      const workflowsById = new Map(
+        existingWorkflows.filter((w) => w.workspaceId === workspaceId).map((w) => [w.id, w])
+      )
+      const validUpdates = updates.filter((u) => workflowsById.has(u.id))
+      if (validUpdates.length === 0) return { workflowsById, validUpdates }
 
-    const validUpdates = updates.filter((u) => workflowsById.has(u.id))
-
-    if (validUpdates.length === 0) {
-      return NextResponse.json({ error: 'No valid workflows to update' }, { status: 400 })
-    }
-
-    await db.transaction(async (tx) => {
       const folders = await loadFolderLockTree(workspaceId, tx)
       for (const update of validUpdates) {
         const current = workflowsById.get(update.id)
@@ -123,7 +119,12 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
             .where(eq(workflow.id, id))
         }
       }
+      return { workflowsById, validUpdates }
     })
+
+    if (validUpdates.length === 0) {
+      return NextResponse.json({ error: 'No valid workflows to update' }, { status: 400 })
+    }
 
     recordWorkflowMoves({
       workspaceId,

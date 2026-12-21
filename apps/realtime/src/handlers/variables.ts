@@ -236,6 +236,8 @@ async function flushVariableUpdate(
   pending: PendingVariable,
   roomManager: IRoomManager
 ) {
+  /** Read with the value, since another writer can take over `pending` while this one saves. */
+  const { actorId, actorName } = pending
   const { variableId, field, value, timestamp } = pending.latest
   const io = roomManager.io
 
@@ -317,8 +319,8 @@ async function flushVariableUpdate(
         workflowId,
         workflowName: workflowRow.name,
         workspaceId: workflowRow.workspaceId,
-        actorId: pending.actorId,
-        actorName: pending.actorName,
+        actorId,
+        actorName,
         variableId,
         field,
       })

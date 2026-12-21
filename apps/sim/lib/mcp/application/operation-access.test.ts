@@ -67,7 +67,7 @@ describe('trusted MCP operation access', () => {
       requireMcpOperationAccess(allowed, {
         principal,
         workspaceId: 'workspace-1',
-        serverId: 'server-1',
+        targetId: 'server-1',
         name: 'write',
       })
     ).toThrow('not permitted')

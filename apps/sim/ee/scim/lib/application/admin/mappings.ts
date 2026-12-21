@@ -262,17 +262,22 @@ export const deleteScimGroupMapping = defineAuthorizedScimAdminUseCase({
   }: ScimAdminUseCaseArgs<{ organizationId: string; mappingId: string }>) {
     const connection = await requireConnection(context.organizationId)
 
-    const [mapping] = await db
-      .select({ ...MAPPING_COLUMNS, groupDisplayName: scimGroup.displayName })
+    const [found] = await db
+      .select({ groupDisplayName: scimGroup.displayName })
       .from(scimGroupMapping)
       .innerJoin(scimGroup, eq(scimGroup.id, scimGroupMapping.groupId))
       .where(
         and(eq(scimGroupMapping.id, input.mappingId), eq(scimGroup.connectionId, connection.id))
       )
       .limit(1)
-    if (!mapping) throw new OrchestrationError('not_found', 'Mapping not found')
+    if (!found) throw new OrchestrationError('not_found', 'Mapping not found')
 
-    await db.delete(scimGroupMapping).where(eq(scimGroupMapping.id, mapping.id))
+    const [deleted] = await db
+      .delete(scimGroupMapping)
+      .where(eq(scimGroupMapping.id, input.mappingId))
+      .returning(MAPPING_COLUMNS)
+    if (!deleted) throw new OrchestrationError('not_found', 'Mapping not found')
+    const mapping = { ...deleted, groupDisplayName: found.groupDisplayName }
 
     const reconciledUsers = await reconcileGroupMembers({
       connectionId: connection.id,

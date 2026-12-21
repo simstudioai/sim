@@ -5,7 +5,7 @@ import { Badge, ChipTag } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
-import type { DataDrain } from '@/lib/api/contracts/data-drains'
+import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
 import {
   dataDrainIdParam,
   dataDrainIdUrlKeys,
@@ -20,36 +20,17 @@ import {
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { DataDrainCreate } from '@/ee/data-drains/components/data-drain-create'
 import { DataDrainDetail } from '@/ee/data-drains/components/data-drain-detail'
-import { useDataDrainRuns, useDataDrains } from '@/ee/data-drains/hooks/data-drains'
+import { useDataDrains } from '@/ee/data-drains/hooks/data-drains'
 import { CADENCE_LABELS, DESTINATION_LABELS, SOURCE_LABELS } from '@/ee/data-drains/labels'
-import { FAILING_RUN_THRESHOLD, isFailingStreak } from '@/ee/data-drains/lib/limits'
 
 interface DataDrainsSettingsProps {
   organizationId: string
 }
 
-interface DrainBadgeProps {
-  organizationId: string
-  drain: DataDrain
-}
-
-/**
- * Marks a drain that is off or keeps failing. A healthy drain's last success is later than its last
- * run's start, so only a drain without one has its recent runs read.
- */
-function DrainBadge({ organizationId, drain }: DrainBadgeProps) {
-  const lastRunSucceeded =
-    drain.lastRunAt === null ||
-    (drain.lastSuccessAt !== null && drain.lastSuccessAt >= drain.lastRunAt)
-  /** One more than the threshold, because the newest run may still be going. */
-  const { data: runs } = useDataDrainRuns(
-    drain.enabled && !lastRunSucceeded ? organizationId : undefined,
-    drain.id,
-    FAILING_RUN_THRESHOLD + 1
-  )
+/** Marks a drain that is off or keeps failing. */
+function DrainBadge({ drain }: { drain: ListedDataDrain }) {
   if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
-  if (lastRunSucceeded) return null
-  return isFailingStreak((runs ?? []).filter((run) => run.status !== 'running')) ? (
+  return drain.failing ? (
     <Badge variant='red' size='sm' dot>
       Failing
     </Badge>
@@ -162,7 +143,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
               onClick={() => void setSelectedDrainId(drain.id)}
               clickLabel={`Open ${drain.name}`}
               navigable
-              badge={<DrainBadge organizationId={organizationId} drain={drain} />}
+              badge={<DrainBadge drain={drain} />}
             />
           ))}
           {filteredDrains.length === 0 && (

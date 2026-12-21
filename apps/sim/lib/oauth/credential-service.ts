@@ -51,6 +51,7 @@ import {
   parseTokenServiceAccountSecret,
   type TokenServiceAccountClientCredentialBlob,
 } from '@/lib/credentials/token-service-accounts/server'
+import type { DbTransaction } from '@/lib/db/types'
 import { CLEARED_REFRESH_REVOCATION, CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
   parseGitHubInstallationBinding,
@@ -1290,8 +1291,8 @@ function chainRowsFilter(accountId: string, slackTeamId: string | null) {
  * that no writer touched since `chainVersion` was read: a refresh that lost a race to a reconnect
  * (which may keep the same refresh token) or a newer rotation matches nothing and cannot mark the
  * live chain revoked. Leaves `updated_at` alone, so it stays the chain version. Recording again
- * restarts the re-probe window. The owner's reconnect email is queued in the same transaction,
- * except on a re-probe of a revocation already announced.
+ * restarts the re-probe window. The owner's reconnect email and the audit entries are written in
+ * the same transaction, except on a re-probe of a revocation already announced or audited.
  */
 async function recordRefreshRevocation(
   scope: { accountId: string; slackTeamId: string | null },
@@ -1300,7 +1301,7 @@ async function recordRefreshRevocation(
   chainVersion: Date | undefined
 ): Promise<boolean> {
   const revokedTokenHash = refreshTokenFingerprint(rejectedRefreshToken)
-  const newlyRevoked = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const chain = await tx
       .select({
         id: account.id,
@@ -1323,7 +1324,7 @@ async function recordRefreshRevocation(
       .orderBy(account.id)
       .for('no key update')
     const revoked = chain.filter((row) => row.refreshToken === rejectedRefreshToken)
-    if (revoked.length === 0) return null
+    if (revoked.length === 0) return false
 
     await tx
       .update(account)
@@ -1342,48 +1343,47 @@ async function recordRefreshRevocation(
       kind: 'account',
       ids: revoked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
     })
-    return revoked.flatMap((row) => (row.recordedHash === revokedTokenHash ? [] : [row.id]))
+    await auditRefreshFailures(
+      tx,
+      revoked.flatMap((row) => (row.recordedHash === revokedTokenHash ? [] : [row.id]))
+    )
+    return true
   })
-  if (!newlyRevoked) return false
-  /** Awaited: the revocation is recorded once, and a background run may end right after this fails. */
-  if (newlyRevoked.length > 0) await auditRefreshFailures(newlyRevoked)
-  return true
 }
 
 /** Records, wherever a credential uses one of these accounts, that it now needs reconnecting. */
-async function auditRefreshFailures(accountIds: string[]): Promise<void> {
-  try {
-    const affected = await db
-      .select({
-        id: credential.id,
-        displayName: credential.displayName,
-        providerId: credential.providerId,
-        workspaceId: credential.workspaceId,
-        organizationId: credential.organizationId,
-      })
-      .from(credential)
-      .where(inArray(credential.accountId, accountIds))
-    await Promise.all(
-      affected.map((row) =>
-        recordAuditOnce(generateId(), {
-          workspaceId: row.workspaceId,
-          actorId: null,
-          actorName: 'System',
-          detached: true,
-          action: AuditAction.CREDENTIAL_REFRESH_FAILED,
-          resourceType: AuditResourceType.CREDENTIAL,
-          resourceId: row.id,
-          resourceName: row.displayName,
-          description: `The provider refused to renew credential "${row.displayName}"`,
-          metadata: {
-            providerId: row.providerId,
-            ...(row.organizationId ? { organizationId: row.organizationId } : {}),
-          },
-        })
-      )
+async function auditRefreshFailures(tx: DbTransaction, accountIds: string[]): Promise<void> {
+  if (accountIds.length === 0) return
+  const affected = await tx
+    .select({
+      id: credential.id,
+      displayName: credential.displayName,
+      providerId: credential.providerId,
+      workspaceId: credential.workspaceId,
+      organizationId: credential.organizationId,
+    })
+    .from(credential)
+    .where(inArray(credential.accountId, accountIds))
+  for (const row of affected) {
+    await recordAuditOnce(
+      generateId(),
+      {
+        workspaceId: row.workspaceId,
+        actorId: null,
+        actorName: 'System',
+        detached: true,
+        action: AuditAction.CREDENTIAL_REFRESH_FAILED,
+        resourceType: AuditResourceType.CREDENTIAL,
+        resourceId: row.id,
+        resourceName: row.displayName,
+        description: `The provider refused to renew credential "${row.displayName}"`,
+        metadata: {
+          providerId: row.providerId,
+          ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+        },
+      },
+      tx
     )
-  } catch (error) {
-    logger.error('Failed to record credential refresh failures', { error: toError(error).message })
   }
 }
 

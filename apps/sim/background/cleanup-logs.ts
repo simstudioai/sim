@@ -516,6 +516,7 @@ async function cleanupExpiredLogs(
     label,
     budgets?.largeValues
   )
+  tally('largeValues', largeValueResults.largeValuesDeleted)
   logger.info(
     `execution_large_values: ${largeValueResults.largeValuesDeleted}/${largeValueResults.largeValuesTotal} deleted, ${largeValueResults.largeValuesDeleteFailed} failed`,
     { label }
@@ -526,6 +527,7 @@ async function cleanupExpiredLogs(
     label,
     budgets?.legacyLargeValues
   )
+  tally('largeValues', legacyLargeValueResults.largeValuesDeleted)
   logger.info(
     `legacy_execution_large_values: ${legacyLargeValueResults.largeValuesDeleted}/${legacyLargeValueResults.largeValuesTotal} deleted, ${legacyLargeValueResults.largeValuesDeleteFailed} failed`,
     { label }

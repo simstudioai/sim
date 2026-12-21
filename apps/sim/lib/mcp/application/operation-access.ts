@@ -165,14 +165,17 @@ export async function loadMcpOperationAccess(
   }
 }
 
-/** Refuses, and audits, an operation the saved block or agent does not let this caller run. */
+/**
+ * Refuses, and audits, an operation the saved block or agent does not let this caller run.
+ * `targetId` is what the call named: a shared server, or a managed connection to one.
+ */
 export function requireMcpOperationAccess(
   access: McpOperationAccess,
-  call: { principal: Principal; workspaceId: string; serverId: string; name: string }
+  call: { principal: Principal; workspaceId: string; targetId: string; name: string }
 ): void {
   if (access.allows(call.name)) return
   recordToolRefusal({
-    toolId: createMcpToolId(call.serverId, call.name),
+    toolId: createMcpToolId(call.targetId, call.name),
     reason: 'MCP_OPERATION_NOT_ALLOWED',
     context: { callerPrincipal: call.principal, workspaceId: call.workspaceId },
   })
