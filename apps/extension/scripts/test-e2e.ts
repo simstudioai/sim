@@ -44,7 +44,7 @@ let shortHostVisits = 0
 /** What the extension sent Sim about Meet speakers, and how; and whether Sim says it records. */
 const meetRequests: { body: unknown; session: boolean; origin: string | null }[] = []
 let meetRecording = true
-let meetFailing = false
+let meetGarbled = false
 /** How far the fixture's clock runs ahead of the browser's. */
 const SIM_AHEAD_MS = 90_000
 const fixture = Bun.serve({
@@ -58,7 +58,8 @@ const fixture = Bun.serve({
         session: request.headers.get('cookie')?.includes('fixture-session=present') === true,
         origin: request.headers.get('origin'),
       })
-      if (meetFailing) return new Response(null, { status: 503 })
+      // Such as a proxy's own page, which says nothing of whether Sim kept the turns.
+      if (meetGarbled) return new Response('<p>Please wait</p>')
       // Each answer takes a little longer or shorter than the last, as over a real network.
       const now = Date.now() + SIM_AHEAD_MS + (meetRequests.length % 3) * 40
       return Response.json({ recording: meetRecording, now })
@@ -177,6 +178,22 @@ try {
   // Pregrants isolate routing from consent.
   manifest.host_permissions.push(`${pageOrigin}/*`, 'https://meet.google.com/*')
   await writeFile(resolve(extensionPath, 'manifest.json'), JSON.stringify(manifest))
+  // Chrome's permission prompt cannot be answered here, so its event is raised by hand.
+  const keepPermissionListeners = () => {
+    const listeners: ((permissions: chrome.permissions.Permissions) => void)[] = []
+    Object.assign(globalThis, { permissionListeners: listeners })
+    const { onAdded } = chrome.permissions
+    const add = onAdded.addListener.bind(onAdded)
+    onAdded.addListener = (listener) => {
+      listeners.push(listener)
+      add(listener)
+    }
+  }
+  const workerBundle = resolve(extensionPath, 'background.js')
+  await writeFile(
+    workerBundle,
+    `(${keepPermissionListeners.toString()})();\n${await readFile(workerBundle, 'utf8')}`
+  )
   context = await chromium.launchPersistentContext(resolve(temporary, 'profile'), {
     channel: 'chromium',
     headless: true,
@@ -1467,12 +1484,39 @@ try {
         })
         await expect(toggle).toBeEnabled()
         await expect(toggle).toHaveAttribute('aria-checked', String(!on))
+        await panel.evaluate(() => {
+          document.body.dataset.meetAccess = 'not asked for'
+        })
+        await pointAt(toggle)
         await toggle.click()
-        await expect(toggle).toHaveAttribute('aria-checked', String(on))
-        await dialog.getByRole('button', { name: 'Close' }).click()
+        await expect(toggle)
+          .toHaveAttribute('aria-checked', String(on))
+          .catch(async (error: unknown) => {
+            const access = await panel.locator('body').getAttribute('data-meet-access')
+            throw new Error(
+              `The switch did not turn ${on ? 'on' : 'off'}; Meet access was ${access}. ${getErrorMessage(error)}`
+            )
+          })
+        const close = dialog.getByRole('button', { name: 'Close' })
+        await pointAt(close)
+        await close.click()
         await expect.poll(registered).toBe(on ? 1 : 0)
       }
       assert((await registered()) === 0, 'Meet speakers were read before being turned on')
+      await panel.evaluate(() => {
+        const request = chrome.permissions.request.bind(chrome.permissions)
+        chrome.permissions.request = (async (permissions: chrome.permissions.Permissions) => {
+          document.body.dataset.meetAccess = 'asked for and never answered'
+          try {
+            const granted = await request(permissions)
+            document.body.dataset.meetAccess = granted ? 'granted' : 'denied'
+            return granted
+          } catch (error) {
+            document.body.dataset.meetAccess = `refused with ${error}`
+            throw error
+          }
+        }) as typeof chrome.permissions.request
+      })
 
       // Synthesized from the Meet page structure anarlog's reader expects (fastrepl/anarlog,
       // meeting-speakers.js), not recorded from a live call.
@@ -1569,10 +1613,20 @@ try {
       assert(sentTurns().length > steady, 'Turns that keep coming were never sent')
       await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 6)
 
+      // Access to other sites has nothing to do with Meet, so what waits to be sent still goes.
+      await show(['#ben'], 'outline')
+      assert(sentTurns().length === steady + 6, 'The turn did not wait for its batch')
+      await worker.evaluate(() => {
+        const listeners = Reflect.get(globalThis, 'permissionListeners')
+        if (listeners.length === 0) throw new Error('Nothing listens for permissions')
+        for (const listener of listeners) listener({ origins: ['https://example.com/*'] })
+      })
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 7)
+
       // Not recording: the turns in hand are answered no, and nothing more goes until Sim is asked again.
       meetRecording = false
       await show(['#ben'], 'outline')
-      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 7)
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 8)
       const asked = meetRequests.length
       await show(['#cy .frame'], 'outline')
       await sleep(7_000)
@@ -1608,13 +1662,13 @@ try {
         'The copy reading before it was turned off kept reading'
       )
 
-      // A batch whose answer is lost goes again with the very same times, so Sim knows it, and no
-      // sooner for a turn that comes meanwhile.
+      // A batch whose answer cannot be read goes again with the very same times, so Sim knows it,
+      // and no sooner for a turn that comes meanwhile.
       const lost = sentTurns().length
-      meetFailing = true
+      meetGarbled = true
       await show(['#ben'], 'outline')
       await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(lost + 1)
-      meetFailing = false
+      meetGarbled = false
       const failed = meetRequests.length
       await show(['#cy'], 'outline')
       await sleep(7_000)

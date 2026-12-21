@@ -124,12 +124,14 @@ async function upload() {
       body: JSON.stringify({ turns }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     })
-    // Refused, as when signed out, is final; a busy or failing Sim may pass, so the turns wait.
-    answered = response.status < 500 && response.status !== 429
     if (response.ok) {
       const answer = meetSpeakersAnswerSchema.parse(await response.json())
       recording = answer.recording
       offsetMs = Math.round(answer.now - (sentAt + Date.now()) / 2)
+      answered = true
+    } else {
+      // Refused, as when signed out, is final; a busy or failing Sim may pass, so the turns wait.
+      answered = response.status < 500 && response.status !== 429
     }
   } catch {
     logger.warn('Could not send who Meet showed speaking')
@@ -167,24 +169,25 @@ const meetTabIds = async () =>
 
 /**
  * Reads Meet calls only while the person has turned it on and Chrome grants access to Meet. When
- * either `changed`, it starts reading the calls open now, or stops every copy already reading and
- * lets go of what waits to be sent, so that turning it on again asks Sim before sending a name.
+ * that changes, it starts reading the calls open now, or stops every copy already reading, and lets
+ * go of what waits to be sent, so that turning it on again asks Sim before sending a name. Chrome
+ * keeps the registered script while this worker is stopped, so it tells which of the two was last
+ * done; it changes last, so that a worker stopped halfway does it all again. An update leaves the
+ * copies already reading behind, so it takes a `restart` whether or not anything changed.
  */
-async function sync(changed: boolean) {
+async function sync(restart: boolean) {
   const [stored, allowed, registered] = await Promise.all([
     chrome.storage.local.get(MEET_SPEAKERS_KEY),
     chrome.permissions.contains({ origins: MEET_ORIGINS }),
     chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] }),
   ])
   enabled = stored[MEET_SPEAKERS_KEY] === true && allowed
-  if (enabled && registered.length === 0) {
-    await chrome.scripting.registerContentScripts([
-      { id: SCRIPT_ID, matches: MEET_ORIGINS, js: [SCRIPT_FILE], runAt: 'document_idle' },
-    ])
-  } else if (!enabled && registered.length > 0) {
-    await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] })
+  const wasEnabled = registered.length > 0
+  if (enabled === wasEnabled && !(enabled && restart)) {
+    // A worker that was stopped with turns waiting picks them up here.
+    await saveState(await readState())
+    return
   }
-  if (!changed) return
   await saveState(FRESH)
   if (enabled) {
     for (const tabId of await meetTabIds()) {
@@ -192,12 +195,18 @@ async function sync(changed: boolean) {
         .executeScript({ target: { tabId }, files: [SCRIPT_FILE] })
         .catch(() => undefined)
     }
+    if (!wasEnabled) {
+      await chrome.scripting.registerContentScripts([
+        { id: SCRIPT_ID, matches: MEET_ORIGINS, js: [SCRIPT_FILE], runAt: 'document_idle' },
+      ])
+    }
   } else {
     // Without access, Chrome no longer says which tabs are Meet, so every tab is told.
     for (const { id } of await chrome.tabs.query({})) {
       if (id !== undefined)
         void chrome.tabs.sendMessage(id, MEET_SPEAKERS_STOP_MESSAGE).catch(() => undefined)
     }
+    await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] })
   }
 }
 
@@ -207,15 +216,13 @@ async function sync(changed: boolean) {
  * recording, in batches, keeping nothing but the batch.
  */
 export function registerMeetSpeakers() {
-  const resync = (changed: boolean) => void serially(() => sync(changed))
-  resync(false)
-  // A worker stopped with turns waiting picks them up when it starts again.
-  void serially(async () => saveState(await readState()))
+  const resync = (restart = false) => void serially(() => sync(restart))
+  resync()
   chrome.runtime.onInstalled.addListener(() => resync(true))
-  chrome.permissions.onAdded.addListener(() => resync(true))
-  chrome.permissions.onRemoved.addListener(() => resync(true))
+  chrome.permissions.onAdded.addListener(() => resync())
+  chrome.permissions.onRemoved.addListener(() => resync())
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && MEET_SPEAKERS_KEY in changes) resync(true)
+    if (area === 'local' && MEET_SPEAKERS_KEY in changes) resync()
   })
   chrome.alarms.onAlarm.addListener(({ name }) => {
     if (name === ALARM) void serially(upload)
