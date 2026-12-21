@@ -606,6 +606,7 @@ async function runPostActivationWork(params: {
   context: OutboxEventContext
 }): Promise<DeferredOutboxHandlerResult | undefined> {
   await emitPostActivationSideEffects(params)
+  let unverifiedReasonChanged = false
   let activationFailure: Error | undefined
   const activationHasMore = await activatePendingWebhookSubscriptionsAfterActivation({
     request: new NextRequest(new URL('/api/webhooks', getBaseUrl())),
@@ -619,10 +620,19 @@ async function runPostActivationWork(params: {
     userId: params.payload.userId,
     requestId: params.payload.requestId,
     signal: params.context.signal,
+    isFinalAttempt: params.context.attempts + 1 >= params.context.maxAttempts,
+    onFailureChanged: () => {
+      unverifiedReasonChanged = true
+    },
   }).catch((error: unknown) => {
     activationFailure = toError(error)
     return false
   })
+  if (unverifiedReasonChanged) {
+    await notifySocketDeploymentChanged(params.payload.workflowId, {
+      signal: params.context.signal,
+    })
+  }
   await cleanupRetiredWebhooksForOperation({
     payload: params.payload,
     workflow: params.workflow,

@@ -59,6 +59,7 @@ export const GET = defineInternalJsonRoute({
       activeDeployment: result.activeDeployment,
       latestDeploymentAttempt: result.latestDeploymentAttempt,
       warnings: result.warnings,
+      unverifiedTriggers: result.unverifiedTriggers,
     }
   },
 })

@@ -15,6 +15,7 @@ import { capabilityDeniedBy, capabilityRefusalError } from '@/lib/permission-gro
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
+import { listUnverifiedTriggers } from '@/lib/webhooks/unverified-triggers'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
@@ -475,11 +476,17 @@ export const readWorkflowDeploymentStatus = defineAuthorizedWorkflowUseCase({
     const deploymentSummary = await getWorkflowDeploymentSummary(context.workflowId)
     const isDeployed = deploymentSummary.activeDeployment !== null
     const attemptStatus = deploymentSummary.latestDeploymentAttempt?.status
-    const [needsRedeployment, webhooks] = await Promise.all([
+    const [needsRedeployment, webhooks, unverifiedTriggers] = await Promise.all([
       isDeployed && attemptStatus !== 'preparing' && attemptStatus !== 'activating'
         ? checkNeedsRedeployment(context.workflowId)
         : false,
       isDeployed ? listDeployedWebhookUrls(context.workflowId) : [],
+      deploymentSummary.activeDeployment
+        ? listUnverifiedTriggers(
+            context.workflowId,
+            deploymentSummary.activeDeployment.deploymentVersionId
+          )
+        : [],
     ])
     return {
       workflow: context.workflow,
@@ -487,7 +494,12 @@ export const readWorkflowDeploymentStatus = defineAuthorizedWorkflowUseCase({
       isDeployed,
       needsRedeployment,
       webhooks,
+      unverifiedTriggers,
       ...deploymentSummary,
+      warnings: [
+        ...(deploymentSummary.warnings ?? []),
+        ...unverifiedTriggers.map(({ message }) => message),
+      ],
     }
   },
 })

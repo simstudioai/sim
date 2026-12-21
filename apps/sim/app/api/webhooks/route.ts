@@ -8,6 +8,7 @@ import { listWebhooksContract } from '@/lib/api/contracts/webhooks'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { readSubscriptionActivationFailure } from '@/lib/webhooks/subscription-activation'
 import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 const logger = createLogger('WebhooksAPI')
@@ -89,7 +90,19 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       logger.info(
         `Retrieved ${webhooks.length} webhooks for workflow ${workflowId} block ${blockId}`
       )
-      return NextResponse.json({ webhooks }, { status: 200 })
+      const now = new Date()
+      return NextResponse.json(
+        {
+          webhooks: webhooks.map((item) => ({
+            ...item,
+            webhook: {
+              ...item.webhook,
+              subscriptionActivationFailure: readSubscriptionActivationFailure(item.webhook, now),
+            },
+          })),
+        },
+        { status: 200 }
+      )
     }
 
     if (workflowId && !blockId) {

@@ -151,6 +151,10 @@ const deploymentVersionPatchBodySchema = deploymentVersionMetadataFieldsSchema
     }
   )
 
+const unverifiedTriggerSchema = z.object({ blockId: z.string(), message: z.string() })
+
+export type UnverifiedTrigger = z.output<typeof unverifiedTriggerSchema>
+
 const deploymentInfoResponseSchema = z.object({
   isDeployed: z.boolean(),
   deployedAt: z.string().nullable().optional(),
@@ -158,6 +162,8 @@ const deploymentInfoResponseSchema = z.object({
   needsRedeployment: z.boolean().optional(),
   isPublicApi: z.boolean().optional(),
   warnings: z.array(z.string()).optional(),
+  /** The live triggers their provider never confirmed; each message is also in `warnings`. */
+  unverifiedTriggers: z.array(unverifiedTriggerSchema).optional(),
   activeDeployment: activeDeploymentSummarySchema.nullable().optional(),
   latestDeploymentAttempt: deploymentOperationSummarySchema.nullable().optional(),
 })

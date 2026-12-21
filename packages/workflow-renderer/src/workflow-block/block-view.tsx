@@ -276,6 +276,8 @@ export interface WorkflowBlockViewProps {
   webhookDisabledReason?: string
   /** What clicking the disabled-webhook badge does, and the tooltip line that says so. */
   webhookBadgeAction?: { hint: string; onClick: () => void }
+  /** Why the provider never confirmed the live webhook; shows the badge, verbatim in its tooltip. */
+  webhookUnverifiedMessage?: string
 
   /** Selects this block in the editor panel. */
   onSelect?: () => void
@@ -376,6 +378,7 @@ export function WorkflowBlockView({
   isWebhookDisabled,
   webhookDisabledReason,
   webhookBadgeAction,
+  webhookUnverifiedMessage,
   onSelect,
   contentRef,
   actionBar,
@@ -921,6 +924,19 @@ export function WorkflowBlockView({
                   <p className='text-sm'>
                     {webhookBadgeAction?.hint ?? 'This webhook is disabled'}
                   </p>
+                </Tooltip.Content>
+              </Tooltip.Root>
+            )}
+
+            {webhookUnverifiedMessage && (
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <Badge variant='red' dot>
+                    unverified
+                  </Badge>
+                </Tooltip.Trigger>
+                <Tooltip.Content className='max-w-[300px]'>
+                  <p className='text-sm'>{webhookUnverifiedMessage}</p>
                 </Tooltip.Content>
               </Tooltip.Root>
             )}

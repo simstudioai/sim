@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import type { NextRequest } from 'next/server'
+import { createConcurrencyLimit } from '@/lib/core/utils/concurrency'
 import { PendingWebhookVerificationTracker } from '@/lib/webhooks/pending-verification'
 import {
   activateExternalWebhookSubscription,
@@ -8,6 +9,7 @@ import {
   createExternalWebhookSubscription,
 } from '@/lib/webhooks/provider-subscriptions'
 import { getProviderHandler } from '@/lib/webhooks/providers'
+import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import type { WebhookProviderHandler } from '@/lib/webhooks/providers/types'
 import { fingerprintDesiredWebhookRegistration } from '@/lib/webhooks/registration-identity'
 import {
@@ -19,14 +21,19 @@ import {
   listPendingWebhookSubscriptionActivations,
   listRetiredWebhookRegistrationsForCleanup,
   markWebhookSubscriptionActivated,
+  markWebhookSubscriptionActivationFailed,
   type PreparedWebhookCandidate,
   type PreparedWebhookRegistrationWork,
   prepareWebhookRegistrationIntents,
   type WebhookRegistrationOperationFence,
   type WebhookRegistrationRow,
 } from '@/lib/webhooks/registration-store'
+import type { SubscriptionActivationFailure } from '@/lib/webhooks/subscription-activation'
 
 const logger = createLogger('StableWebhookRegistration')
+
+/** Enough that a provider timing out leaves the other triggers time in the same attempt. */
+const ACTIVATION_CONCURRENCY = 5
 
 export interface StableDesiredWebhookRegistration {
   blockId: string
@@ -49,6 +56,7 @@ export interface StableWebhookRegistrationDependencies {
   listPendingActivations: typeof listPendingWebhookSubscriptionActivations
   getPendingActivation: typeof getPendingWebhookSubscriptionActivation
   markActivated: typeof markWebhookSubscriptionActivated
+  markActivationFailed: typeof markWebhookSubscriptionActivationFailed
   activateExternal: typeof activateExternalWebhookSubscription
   createExternal: typeof createExternalWebhookSubscription
   cleanupExternal: typeof cleanupExternalWebhook
@@ -63,6 +71,7 @@ const DEFAULT_DEPENDENCIES: StableWebhookRegistrationDependencies = {
   listPendingActivations: listPendingWebhookSubscriptionActivations,
   getPendingActivation: getPendingWebhookSubscriptionActivation,
   markActivated: markWebhookSubscriptionActivated,
+  markActivationFailed: markWebhookSubscriptionActivationFailed,
   activateExternal: activateExternalWebhookSubscription,
   createExternal: createExternalWebhookSubscription,
   cleanupExternal: cleanupExternalWebhook,
@@ -420,27 +429,79 @@ export async function cleanupRetiredWebhookRegistrationsAfterActivation(
   }
 }
 
-/** Activates prepared provider subscriptions only after their deployment is the live version. */
+/**
+ * Which fix a failed activation calls for, from the status the provider answered with. A failure
+ * without one blames nothing, since the provider may never have been called.
+ */
+function classifyActivationFailure(error: unknown): SubscriptionActivationFailure {
+  if (error instanceof WebhookDeploymentConfigurationError) return 'credential_rejected'
+  const status = error instanceof Error && 'status' in error ? error.status : undefined
+  if (typeof status !== 'number') return 'unverified'
+  if (status >= 500 || status === 429) return 'provider_error'
+  if (status === 401) return 'credential_rejected'
+  if (status === 403) return 'permission_denied'
+  if (status === 404) return 'subscription_missing'
+  /** Activation sends nothing a person typed, so any other refusal is of Sim's webhook URL. */
+  return 'endpoint_rejected'
+}
+
+/**
+ * Activates prepared provider subscriptions only after their deployment is the live version. Each
+ * trigger is tried on its own, so one that fails never holds back another. When this is the
+ * deployment's last attempt, a trigger that still fails keeps the reason for its owner to see.
+ * `onFailureChanged` runs whenever a recorded reason appears, changes or clears.
+ */
 export async function activatePendingWebhookSubscriptionsAfterActivation(
-  input: Omit<PrepareStableWebhookRegistrationsInput, 'desired'>,
+  input: Omit<PrepareStableWebhookRegistrationsInput, 'desired'> & {
+    isFinalAttempt: boolean
+    onFailureChanged: () => void
+  },
   dependencies: StableWebhookRegistrationDependencies = DEFAULT_DEPENDENCIES
 ): Promise<boolean> {
   input.signal?.throwIfAborted()
   const rows = await dependencies.listPendingActivations(input.fence)
-  for (const row of rows) {
+
+  const activate = async (row: WebhookRegistrationRow): Promise<void> => {
     input.signal?.throwIfAborted()
     const current = await dependencies.getPendingActivation({ ...input.fence, webhookId: row.id })
-    if (!current) continue
-    await dependencies.activateExternal(
-      input.request,
-      current,
-      input.workflow,
-      input.userId,
-      input.requestId,
-      { signal: input.signal }
-    )
+    if (!current) return
+    try {
+      await dependencies.activateExternal(
+        input.request,
+        current,
+        input.workflow,
+        input.userId,
+        input.requestId,
+        { signal: input.signal }
+      )
+    } catch (error) {
+      input.signal?.throwIfAborted()
+      if (input.isFinalAttempt) {
+        const changed = await dependencies.markActivationFailed({
+          fence: input.fence,
+          row: current,
+          failure: classifyActivationFailure(error),
+        })
+        if (changed) input.onFailureChanged()
+      }
+      throw new Error(`${current.provider ?? 'webhook'}: ${toError(error).message}`)
+    }
     input.signal?.throwIfAborted()
-    await dependencies.markActivated({ fence: input.fence, row: current })
+    const changed = await dependencies.markActivated({ fence: input.fence, row: current })
+    if (changed) input.onFailureChanged()
+  }
+
+  const limit = createConcurrencyLimit(ACTIVATION_CONCURRENCY)
+  const outcomes = await Promise.allSettled(rows.map((row) => limit(() => activate(row))))
+  input.signal?.throwIfAborted()
+  const failures = outcomes.flatMap((outcome) =>
+    outcome.status === 'rejected' ? [toError(outcome.reason)] : []
+  )
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `Failed to activate ${failures.length} webhook subscription(s): ${[...new Set(failures.map((failure) => failure.message))].join('; ')}`
+    )
   }
   return (await dependencies.listPendingActivations(input.fence)).length > 0
 }
