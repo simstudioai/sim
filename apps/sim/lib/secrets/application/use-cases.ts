@@ -3,6 +3,7 @@ import type { Principal } from '@sim/auth/principal'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatQuotedNameList } from '@sim/utils/string'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -789,11 +790,32 @@ async function requireWorkspaceEnvBatchAccess(params: {
   }
 }
 
-export interface UpsertWorkspaceEnvironmentInput extends WorkspaceEnvironmentInput {
-  variables: Record<string, string>
+const MAX_LISTED_NAMES = 3
+
+/** Refuses a save because names it expected to be unset already have a different value. */
+export class WorkspaceSecretsAlreadySetError extends OrchestrationError {
+  constructor(readonly alreadySet: string[]) {
+    const names = formatQuotedNameList(alreadySet, MAX_LISTED_NAMES)
+    super(
+      'conflict',
+      alreadySet.length === 1
+        ? `${names} already has a value that this page did not show. Save again to replace it. Anyone who can see its value will see what you save.`
+        : `${names} already have values that this page did not show. Save again to replace them. Anyone who can see their values will see what you save.`
+    )
+    this.name = 'WorkspaceSecretsAlreadySetError'
+  }
 }
 
-/** Sets several workspace secrets at once, all or none; an empty batch changes nothing. */
+export interface UpsertWorkspaceEnvironmentInput extends WorkspaceEnvironmentInput {
+  variables: Record<string, string>
+  /** Names in `variables` the caller has not seen a value for. */
+  expectUnset?: string[]
+}
+
+/**
+ * Sets several workspace secrets at once, all or none; an empty batch changes nothing. Refused with
+ * {@link WorkspaceSecretsAlreadySetError} when a name in `expectUnset` already has a different value.
+ */
 export const upsertWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase({
   operation: secretOperations.set,
   resolveContext: ({ input }: { input: UpsertWorkspaceEnvironmentInput }) =>
@@ -813,6 +835,7 @@ export const upsertWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCas
     const saved = await setWorkspaceSecrets({
       workspaceId: context.workspaceId,
       variables: input.variables,
+      expectUnset: input.expectUnset,
       userId,
     })
     if ('unwritable' in saved) {
@@ -826,6 +849,15 @@ export const upsertWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCas
         'SECRET_ADMIN_ACCESS_REQUIRED',
         'You must be an admin of these secrets to edit them'
       )
+    }
+    if ('alreadySet' in saved) {
+      logger.warn('Workspace env batch refused', {
+        workspaceId: context.workspaceId,
+        userId,
+        reason: 'already-set',
+        keys: saved.alreadySet,
+      })
+      throw new WorkspaceSecretsAlreadySetError(saved.alreadySet)
     }
     return { keys, totalKeys: saved.totalKeys }
   },

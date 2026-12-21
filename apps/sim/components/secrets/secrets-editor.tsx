@@ -24,6 +24,7 @@ import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { isValidEnvVarName } from '@/executor/constants'
+import { getAlreadySetNames } from '@/hooks/queries/environment'
 
 const logger = createLogger('SecretsManager')
 
@@ -192,6 +193,17 @@ function parseValidEnvVars(lines: string[]): UIEnvironmentVariable[] {
   return result
 }
 
+/** Shown under a row whose value was not saved because its name already has one. */
+function AlreadySetNote() {
+  return (
+    <div
+      className={cn(COL_SPAN_ALL, 'mt-[-4px] text-caption leading-tight text-[var(--text-error)]')}
+    >
+      Already has a value. Save again to replace it.
+    </div>
+  )
+}
+
 interface WorkspaceVariableRowProps {
   envKey: string
   value: string
@@ -202,6 +214,7 @@ interface WorkspaceVariableRowProps {
   canReveal: boolean
   /** Renaming creates a new key + deletes the old, so it also needs create access. */
   canRename: boolean
+  alreadySet: boolean
   onRenameStart: (key: string) => void
   onPendingKeyChange: (value: string) => void
   onRenameEnd: (key: string, value: string) => void
@@ -220,6 +233,7 @@ function WorkspaceVariableRow({
   canEdit,
   canReveal,
   canRename,
+  alreadySet,
   onRenameStart,
   onPendingKeyChange,
   onRenameEnd,
@@ -271,6 +285,7 @@ function WorkspaceVariableRow({
         onViewDetails={hasCredential && onViewDetails ? () => onViewDetails(envKey) : undefined}
         onDelete={canEdit && onDelete ? () => onDelete(envKey) : undefined}
       />
+      {alreadySet && <AlreadySetNote />}
     </div>
   )
 }
@@ -278,6 +293,7 @@ function WorkspaceVariableRow({
 interface NewWorkspaceVariableRowProps {
   envVar: UIEnvironmentVariable
   index: number
+  alreadySet: boolean
   onUpdate: (index: number, field: 'key' | 'value', value: string) => void
   onPaste?: (e: React.ClipboardEvent<HTMLInputElement>, index: number) => void
 }
@@ -285,6 +301,7 @@ interface NewWorkspaceVariableRowProps {
 function NewWorkspaceVariableRow({
   envVar,
   index,
+  alreadySet,
   onUpdate,
   onPaste,
 }: NewWorkspaceVariableRowProps) {
@@ -347,6 +364,7 @@ function NewWorkspaceVariableRow({
           {keyError}
         </div>
       )}
+      {alreadySet && <AlreadySetNote />}
     </div>
   )
 }
@@ -375,7 +393,12 @@ interface SecretsEditorProps {
     variables?: Record<string, { key: string; value: string }>
     save: (variables: Record<string, string>) => Promise<unknown>
   }
-  save: (changes: SecretChanges) => Promise<unknown>
+  /**
+   * `expectUnset` lists the `upsert` names this page has not shown a value for, so a save can refuse
+   * to replace one; {@link getAlreadySetNames} reads that refusal. Organization secrets ignore it.
+   * A save that stores `upsert` before `remove` calls `onUpserted` in between.
+   */
+  save: (changes: SecretChanges, expectUnset: string[], onUpserted: () => void) => Promise<unknown>
   isLoading: boolean
   isSaving: boolean
   /** Supports the existing workspace credential-picker deep link. */
@@ -402,6 +425,11 @@ export function SecretsEditor({
   const [envVars, setEnvVars] = useState<UIEnvironmentVariable[]>([])
   const [workspaceDraft, setWorkspaceDraft] = useState<{
     variables: Record<string, string>
+    /**
+     * What `variables` is compared with: the values this page has shown or stored, never one that
+     * arrived while its name was being edited.
+     */
+    saved: Record<string, string>
     rows: UIEnvironmentVariable[]
     /**
      * Names whose empty value in `variables` means "no value yet". Kept with the draft, so a
@@ -409,14 +437,23 @@ export function SecretsEditor({
      * row that can be renamed or deleted.
      */
     unset: ReadonlySet<string>
-  }>(() => ({ variables: {}, rows: [createEmptyEnvVar()], unset: new Set() }))
+    /** Names a save was refused for because they have a value, so saving again replaces it. */
+    alreadySet: ReadonlySet<string>
+  }>(() => ({
+    variables: {},
+    saved: {},
+    rows: [createEmptyEnvVar()],
+    unset: new Set(),
+    alreadySet: new Set(),
+  }))
   const workspaceVars = workspaceDraft.variables
+  const savedWorkspaceVars = workspaceDraft.saved
   const newWorkspaceRows = workspaceDraft.rows
   const unsetKeys = workspaceDraft.unset
+  const alreadySetKeys = workspaceDraft.alreadySet
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [pendingKeyValue, setPendingKeyValue] = useState<string>('')
-  const initialWorkspaceVarsRef = useRef<Record<string, string>>({})
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const initialVarsRef = useRef<UIEnvironmentVariable[]>([])
   const acknowledgedPersonalRef = useRef<{
@@ -501,7 +538,7 @@ export function SecretsEditor({
       if (!currentMap.has(key)) return true
     }
 
-    const before = initialWorkspaceVarsRef.current
+    const before = savedWorkspaceVars
     const after = workspaceVars
     const allKeys = new Set([...Object.keys(before), ...Object.keys(after)])
 
@@ -515,7 +552,7 @@ export function SecretsEditor({
     if (renamingKey && pendingKeyValue !== renamingKey) return true
 
     return false
-  }, [envVars, workspaceVars, newWorkspaceRows, renamingKey, pendingKeyValue])
+  }, [envVars, workspaceVars, savedWorkspaceVars, newWorkspaceRows, renamingKey, pendingKeyValue])
 
   const initialPersonalVariables = Object.fromEntries(
     initialVarsRef.current.filter((row) => row.key).map(({ key, value }) => [key, value])
@@ -567,8 +604,13 @@ export function SecretsEditor({
     if (!variables || hasChanges || isListSaving || acknowledgedWorkspaceRef.current === variables)
       return
     acknowledgedWorkspaceRef.current = variables
-    setWorkspaceDraft((current) => ({ ...current, variables, unset: loadedUnset }))
-    initialWorkspaceVarsRef.current = variables
+    setWorkspaceDraft((current) => ({
+      ...current,
+      variables,
+      saved: variables,
+      unset: loadedUnset,
+      alreadySet: new Set(),
+    }))
   }, [variables, loadedUnset, hasChanges, isListSaving])
 
   const scrollToBottom = useCallback(() => {
@@ -790,8 +832,9 @@ export function SecretsEditor({
     setEnvVars(structuredClone(initialVarsRef.current))
     setWorkspaceDraft((current) => ({
       ...current,
-      variables: { ...initialWorkspaceVarsRef.current },
+      variables: current.saved,
       rows: [createEmptyEnvVar()],
+      alreadySet: new Set(),
     }))
     setRenamingKey(null)
     setPendingKeyValue('')
@@ -799,8 +842,6 @@ export function SecretsEditor({
 
   const handleSave = async () => {
     if (isListSaving || hasIncompleteRows || hasConflicts || hasInvalidKeys) return
-
-    const mutations: Promise<unknown>[] = []
 
     const mergedWorkspaceVars = { ...workspaceVars }
     for (const row of newWorkspaceRows) {
@@ -812,16 +853,20 @@ export function SecretsEditor({
     const validVariables = Object.fromEntries(
       envVars.filter((v) => v.key).map(({ key, value }) => [key, value])
     )
-    const latestPersonalVariables = Object.fromEntries(
-      Object.values(personalEnvData ?? {}).map(({ key, value }) => [key, value])
-    )
+    // A loaded copy already taken in can be older than what was stored since, so it is not reused.
+    const latestPersonalVariables =
+      acknowledgedPersonalRef.current?.data === personalEnvData
+        ? initialPersonalVariables
+        : Object.fromEntries(
+            Object.values(personalEnvData ?? {}).map(({ key, value }) => [key, value])
+          )
     const personalVariablesToSave = applyVariableEdits(
       initialPersonalVariables,
       validVariables,
       latestPersonalVariables
     )
 
-    const before = initialWorkspaceVarsRef.current
+    const before = savedWorkspaceVars
     const after = mergedWorkspaceVars
     const toUpsert: Record<string, string> = {}
     const toDelete: string[] = []
@@ -851,26 +896,8 @@ export function SecretsEditor({
 
     const workspaceChanged = Object.keys(toUpsert).length > 0 || toDelete.length > 0
 
-    if (personalChanged && personal) {
-      mutations.push(personal.save(personalVariablesToSave))
-    }
-    if (workspaceChanged) {
-      mutations.push(save({ upsert: toUpsert, remove: toDelete }))
-    }
-
-    try {
-      const results = await Promise.allSettled(mutations)
-      const firstFailure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-      if (firstFailure) throw firstFailure.reason
-
+    const settlePersonal = () => {
       if (personalChanged) acknowledgedPersonalRef.current = { data: personalEnvData, hasPersonal }
-      if (workspaceChanged) acknowledgedWorkspaceRef.current = variables
-      const savedWorkspaceVars = applyVariableEdits(
-        before,
-        mergedWorkspaceVars,
-        variables ?? before
-      )
-      initialWorkspaceVarsRef.current = savedWorkspaceVars
       const savedPersonalRows = Object.entries(personalVariablesToSave).map(([key, value]) => ({
         key,
         value,
@@ -900,35 +927,87 @@ export function SecretsEditor({
           }))
         return [...rows, ...incompleteRows]
       })
+    }
 
-      const submittedRows = new Map(
-        newWorkspaceRows.filter((row) => row.key && row.value).map((row) => [row.id, row])
+    const settleWorkspace = (removed: string[]) => {
+      const submittedRowIds = new Set(
+        newWorkspaceRows.filter((row) => row.key && row.value).map((row) => row.id)
       )
+      const loaded = variables === acknowledgedWorkspaceRef.current ? undefined : variables
+      if (workspaceChanged) acknowledgedWorkspaceRef.current = variables
       setWorkspaceDraft((current) => {
-        const variables = { ...savedWorkspaceVars }
-        for (const submitted of submittedRows.values()) {
-          if (Object.hasOwn(workspaceVars, submitted.key))
-            setRecordValue(variables, submitted.key, workspaceVars[submitted.key])
-          else delete variables[submitted.key]
-        }
+        const draft = { ...current.variables }
         const rows: UIEnvironmentVariable[] = []
         for (const row of current.rows) {
-          if (submittedRows.has(row.id) && row.key && row.value)
-            setRecordValue(variables, row.key, row.value)
-          else rows.push(row)
+          if (!submittedRowIds.has(row.id) || !row.key || !row.value) rows.push(row)
+          // A later edit to the saved row of the same name wins over the row just submitted.
+          else if (current.variables[row.key] === workspaceVars[row.key])
+            setRecordValue(draft, row.key, row.value)
         }
+
+        const saved = { ...current.saved }
+        const unset = new Set(current.unset)
+        // Adopt a newer copy, except for names just stored or still being edited.
+        const keep = new Set([...Object.keys(toUpsert), ...removed, ...rows.map((row) => row.key)])
+        if (loaded) {
+          for (const name of new Set([...Object.keys(saved), ...Object.keys(loaded)])) {
+            if (keep.has(name) || draft[name] !== saved[name]) continue
+            for (const record of [draft, saved]) {
+              if (Object.hasOwn(loaded, name)) setRecordValue(record, name, loaded[name])
+              else delete record[name]
+            }
+            if (loadedUnset.has(name)) unset.add(name)
+            else unset.delete(name)
+          }
+        }
+        for (const [name, value] of Object.entries(toUpsert)) {
+          setRecordValue(saved, name, value)
+          unset.delete(name)
+        }
+        for (const name of removed) delete saved[name]
+
         return {
-          variables: applyVariableEdits(workspaceVars, current.variables, variables),
+          variables: draft,
+          saved,
           rows: rows.length > 0 ? rows : [createEmptyEnvVar()],
-          unset: new Set([...loadedUnset].filter((name) => savedWorkspaceVars[name] === '')),
+          unset,
+          alreadySet: new Set(),
         }
       })
-      if (mutations.length > 0) {
-        toast.success('Secrets saved')
-      }
-    } catch (error) {
-      logger.error('Failed to save environment variables:', error)
-      toast.error(getErrorMessage(error, 'Failed to save secrets'))
+    }
+
+    const expectUnset = Object.keys(toUpsert).filter(
+      (key) => (!Object.hasOwn(before, key) || unsetKeys.has(key)) && !alreadySetKeys.has(key)
+    )
+    let upserted = false
+    const [personalResult, workspaceResult] = await Promise.allSettled([
+      personalChanged && personal?.save(personalVariablesToSave),
+      workspaceChanged &&
+        save({ upsert: toUpsert, remove: toDelete }, expectUnset, () => {
+          upserted = true
+        }),
+    ])
+
+    if (personalResult.status === 'fulfilled') settlePersonal()
+    if (workspaceResult.status === 'fulfilled') settleWorkspace(toDelete)
+    else if (upserted) settleWorkspace([])
+
+    const errors = [personalResult, workspaceResult].flatMap((result): unknown[] =>
+      result.status === 'rejected' ? [result.reason] : []
+    )
+    for (const error of errors) logger.error('Failed to save environment variables:', error)
+    const refusal = errors.find((error) => getAlreadySetNames(error).length > 0)
+    const failure = errors.find((error) => error !== refusal)
+    if (failure) toast.error(getErrorMessage(failure, 'Failed to save secrets'))
+    if (refusal) {
+      setWorkspaceDraft((current) => ({
+        ...current,
+        alreadySet: new Set([...current.alreadySet, ...getAlreadySetNames(refusal)]),
+      }))
+      toast.error("Couldn't save workspace secrets", { description: getErrorMessage(refusal) })
+    }
+    if (errors.length === 0 && (personalChanged || workspaceChanged)) {
+      toast.success('Secrets saved')
     }
   }
 
@@ -1085,13 +1164,16 @@ export function SecretsEditor({
                         canEdit={canEditRow}
                         canReveal={canRevealRow}
                         canRename={!isUnset && canCreateWorkspaceSecret && canEditRow}
+                        alreadySet={alreadySetKeys.has(key) && value !== savedWorkspaceVars[key]}
                         onRenameStart={setRenamingKey}
                         onPendingKeyChange={setPendingKeyValue}
                         onRenameEnd={handleWorkspaceKeyRename}
                         onValueChange={handleWorkspaceValueChange}
                         onDelete={isUnset ? undefined : handleDeleteWorkspaceVar}
                         onViewDetails={access?.detailsHref ? handleViewDetails : undefined}
-                        placeholder={isUnset ? 'No value yet' : undefined}
+                        placeholder={
+                          isUnset && !alreadySetKeys.has(key) ? 'No value yet' : undefined
+                        }
                       />
                     )
                   })}
@@ -1104,6 +1186,7 @@ export function SecretsEditor({
                         key={row.id || originalIndex}
                         envVar={row}
                         index={originalIndex}
+                        alreadySet={alreadySetKeys.has(row.key)}
                         onUpdate={updateNewWorkspaceRow}
                         onPaste={handleWorkspacePaste}
                       />

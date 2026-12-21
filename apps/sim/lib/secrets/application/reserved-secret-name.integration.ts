@@ -3,7 +3,8 @@
  * and its creator becomes the record's admin. Against real PostgreSQL: whoever saves the first value
  * under someone else's reserved name becomes its only admin, through every surface that saves
  * secrets, and nothing the reserver set up or started before that save lets them see the value. The
- * person who reserved a name can still fill it and keep the admins they chose.
+ * person who reserved a name can still fill it and keep the admins they chose. A settings save that
+ * expects a name to have no value changes nothing once someone else has filled it.
  */
 import { db } from '@sim/db'
 import {
@@ -84,12 +85,19 @@ async function valueShownTo(userId: string, name: string): Promise<string | unde
   return (await environmentShownTo(userId)).workspace[name]
 }
 
-function saveInSettings(userId: string, variables: Record<string, string>) {
+async function saveInSettings(
+  userId: string,
+  variables: Record<string, string>,
+  expectUnset?: string[]
+): Promise<Response> {
   authMockFns.mockGetSession.mockResolvedValue({
     user: { id: userId },
     session: { id: generateId() },
   })
-  return PUT(createMockRequest('PUT', { variables }), createRouteContext({ id: workspaceId }))
+  return PUT(
+    createMockRequest('PUT', { variables, expectUnset }),
+    createRouteContext({ id: workspaceId })
+  )
 }
 
 function setSecret(principal: typeof admin, name: string, value: string) {
@@ -127,6 +135,21 @@ async function makeAdmin(name: string, userId: string) {
     .update(credentialMember)
     .set({ role: 'admin' })
     .where(and(eq(credentialMember.credentialId, id), eq(credentialMember.userId, userId)))
+}
+
+/** Resolves once at least `count` sessions wait for a lock that `blockerPid` holds. */
+async function untilBlocked(blockerPid: number, count: number) {
+  await vi.waitFor(
+    async () => {
+      const waiting = await db.execute<{ pid: number }>(sql`
+        SELECT pid FROM pg_stat_activity
+        WHERE datname = current_database()
+          AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))
+      `)
+      expect(waiting.length).toBeGreaterThanOrEqual(count)
+    },
+    { timeout: 5_000, interval: 25 }
+  )
 }
 
 /**
@@ -358,17 +381,7 @@ describe('workspace secret names reserved before they have a value', () => {
         const late = request(id)
         pending.push(late)
         void late.catch(() => undefined)
-        await vi.waitFor(
-          async () => {
-            const [waiting] = await db.execute<{ pid: number }>(sql`
-              SELECT pid FROM pg_stat_activity
-              WHERE datname = current_database()
-                AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))
-            `)
-            expect(waiting).toBeDefined()
-          },
-          { timeout: 5_000, interval: 25 }
-        )
+        await untilBlocked(blockerPid, 1)
         release.resolve()
         await save
 
@@ -386,6 +399,70 @@ describe('workspace secret names reserved before they have a value', () => {
       }
     }
   )
+
+  it('refuses a whole save that expects a name to be empty when a save ahead of it fills the name', async () => {
+    await reserveAsWriter(RESERVED)
+    const adminSave = { [RESERVED]: VALUE, OTHER_KEY: 'other-value' }
+    const held = createDeferred<number>()
+    const release = createDeferred<void>()
+    const pending: Promise<unknown>[] = []
+    try {
+      const holder = db.transaction(async (tx) => {
+        await lockWorkspaceEnvMap(tx, workspaceId)
+        const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+        held.resolve(connection.pid)
+        await release.promise
+      })
+      pending.push(holder)
+      void holder.catch((error: unknown) => held.reject(error))
+      const blockerPid = await held.promise
+
+      /** Lock waiters are served in order, so the reserver's save commits first. */
+      const first = saveInSettings(writerId, { [RESERVED]: 'writer-value' }, [RESERVED])
+      pending.push(first)
+      await untilBlocked(blockerPid, 1)
+      const second = saveInSettings(adminId, adminSave, [RESERVED, 'OTHER_KEY'])
+      pending.push(second)
+      await untilBlocked(blockerPid, 2)
+      release.resolve()
+
+      expect((await first).status).toBe(200)
+      const refusal = await second
+      expect(refusal.status).toBe(409)
+      expect(await refusal.json()).toEqual({
+        error: expect.stringContaining(`"${RESERVED}"`),
+        alreadySet: [RESERVED],
+        requestId: expect.any(String),
+      })
+    } finally {
+      release.resolve()
+      await Promise.allSettled(pending)
+    }
+
+    expect((await environmentShownTo(adminId)).workspace).toEqual({ [RESERVED]: 'writer-value' })
+
+    expect((await saveInSettings(adminId, adminSave, ['OTHER_KEY'])).status).toBe(200)
+    expect((await environmentShownTo(adminId)).workspace).toEqual(adminSave)
+  })
+
+  it('accepts a repeat of a save that landed without its caller hearing back', async () => {
+    const save = () => saveInSettings(adminId, { NEW_KEY: VALUE }, ['NEW_KEY'])
+    expect((await save()).status).toBe(200)
+
+    expect((await save()).status).toBe(200)
+  })
+
+  it('refuses, rather than fails, when the value in the way cannot be decrypted', async () => {
+    await db.insert(workspaceEnvironment).values({
+      id: generateId(),
+      workspaceId,
+      variables: { DAMAGED_KEY: 'not-ciphertext' },
+    })
+
+    const response = await saveInSettings(adminId, { DAMAGED_KEY: VALUE }, ['DAMAGED_KEY'])
+
+    expect(response.status).toBe(409)
+  })
 
   it('leaves the roles of a secret that already has a value when an admin changes it', async () => {
     await setSecret(writer, 'WRITER_KEY', 'first')

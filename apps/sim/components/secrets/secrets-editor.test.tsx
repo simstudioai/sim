@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
+import { ApiClientError } from '@/lib/api/client/errors'
 import type { SecretChanges } from '@/lib/organization-secrets/validation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -156,6 +157,43 @@ describe('shared secrets editor', () => {
             ? { RENAMED: 'submitted' }
             : { TOKEN: 'later' }
       )
+    }
+  )
+
+  it.each([
+    { edit: 'value change', row: 'value_TOKEN_', next: 'changed', undoRow: 'value_TOKEN_' },
+    { edit: 'rename', row: 'key_TOKEN_', next: 'RENAMED', undoRow: 'key_RENAMED_' },
+  ])(
+    'keeps a $edit undone during Save over a value refreshed before it',
+    async ({ edit, row, next, undoRow }) => {
+      const request = createDeferred<void>()
+      const persisted: Record<string, string> = { TOKEN: 'remote' }
+      const save = async ({ upsert, remove }: SecretChanges) => {
+        await request.promise
+        for (const key of remove) delete persisted[key]
+        Object.assign(persisted, upsert)
+      }
+      const enter = async (selector: string, value: string) => {
+        const field = container.querySelector<HTMLInputElement>(
+          `input[name^="workspace_env_${selector}"]`
+        )
+        if (!field) throw new Error(`Missing ${selector}`)
+        await change(field, value)
+        await act(async () => field.blur())
+      }
+      await render({ variables: { TOKEN: 'original' }, save })
+      await enter(row, next)
+      const refreshed = { variables: { TOKEN: 'remote' }, save }
+      await render(refreshed)
+      act(() => button('Save').click())
+      await render({ ...refreshed, isSaving: true })
+      await enter(undoRow, edit === 'rename' ? 'TOKEN' : 'original')
+      await act(async () => request.resolve())
+      await render(refreshed)
+
+      await act(async () => button('Save').click())
+
+      expect(persisted).toEqual({ TOKEN: 'original' })
     }
   )
 
@@ -503,10 +541,11 @@ describe('shared secrets editor', () => {
     const value = container.querySelector<HTMLInputElement>('input[data-input-type="value"]')!
     expect(value.className).toContain('[-webkit-text-security:disc]')
     await act(async () => button('Save')!.click())
-    expect(mocks.save).toHaveBeenCalledWith({
-      upsert: { TOKEN: 'test-only-value', SECOND: 'another-value' },
-      remove: [],
-    })
+    expect(mocks.save).toHaveBeenCalledWith(
+      { upsert: { TOKEN: 'test-only-value', SECOND: 'another-value' }, remove: [] },
+      ['TOKEN', 'SECOND'],
+      expect.any(Function)
+    )
   })
   it('keeps unsaved edits on query refresh and saves only changed keys', async () => {
     await render({ variables: { TOKEN: 'original', UNCHANGED: 'keep' } })
@@ -519,7 +558,11 @@ describe('shared secrets editor', () => {
       container.querySelector<HTMLInputElement>('input[name^="workspace_env_value_TOKEN"]')!.value
     ).toBe('edited')
     await act(async () => button('Save')!.click())
-    expect(mocks.save).toHaveBeenCalledWith({ upsert: { TOKEN: 'edited' }, remove: [] })
+    expect(mocks.save).toHaveBeenCalledWith(
+      { upsert: { TOKEN: 'edited' }, remove: [] },
+      [],
+      expect.any(Function)
+    )
   })
 
   describe('a name with no value yet', () => {
@@ -528,6 +571,17 @@ describe('shared secrets editor', () => {
       async ({ upsert, remove }: SecretChanges) => {
         for (const key of remove) delete persisted[key]
         Object.assign(persisted, upsert)
+      }
+    /** Refuses like the settings API: nothing is saved if a name expected to be empty is not. */
+    const refusingSaveInto =
+      (persisted: Record<string, string>) =>
+      async (changes: SecretChanges, expectUnset: string[]) => {
+        const alreadySet = expectUnset.filter((name) => Object.hasOwn(persisted, name))
+        if (alreadySet.length > 0) {
+          const message = 'refused'
+          throw new ApiClientError({ status: 409, message, body: { error: message, alreadySet } })
+        }
+        await saveInto(persisted)(changes)
       }
     function input(selector: string) {
       const found = container.querySelector<HTMLInputElement>(selector)
@@ -539,7 +593,9 @@ describe('shared secrets editor', () => {
       await render({ variables: { TOKEN: 'original' }, unsetNames: ['FILLED', 'UNTOUCHED'] })
       await change(input('input[name^="workspace_env_value_FILLED_"]'), 'first-value')
       await act(async () => button('Save').click())
-      expect(mocks.save.mock.calls).toEqual([[{ upsert: { FILLED: 'first-value' }, remove: [] }]])
+      expect(mocks.save.mock.calls).toEqual([
+        [{ upsert: { FILLED: 'first-value' }, remove: [] }, ['FILLED'], expect.any(Function)],
+      ])
       let left = false
       act(() =>
         useSettingsDirtyStore.getState().requestLeave(() => {
@@ -596,6 +652,97 @@ describe('shared secrets editor', () => {
         expect(persisted).toEqual({ TOKEN: 'edited', R: 'theirs' })
       }
     )
+
+    describe('that someone else fills before Save', () => {
+      const save = () => act(async () => button('Save').click())
+
+      it.each(['its row', 'its row, then a refresh shows it filled', 'a new row', 'a renamed row'])(
+        'keeps their value until a second Save of what was typed in %s',
+        async (entry) => {
+          const persisted: Record<string, string> = { TOKEN: 'original', R: 'theirs' }
+          const inItsRow = entry.startsWith('its row')
+          const page = {
+            variables: { TOKEN: 'original' },
+            unsetNames: inItsRow ? ['R'] : [],
+            save: refusingSaveInto(persisted),
+          }
+          await render(page)
+          if (inItsRow) await change(input('input[name^="workspace_env_value_R_"]'), 'mine')
+          else if (entry === 'a new row') {
+            await change(input('input[name^="new_workspace_key_"]'), 'R')
+            await change(input('input[name^="new_workspace_value_"]'), 'mine')
+          } else {
+            const key = input('input[name^="workspace_env_key_TOKEN_"]')
+            await change(key, 'R')
+            await act(async () => key.blur())
+          }
+          const refreshed = { ...page, variables: { ...persisted }, unsetNames: [] }
+          if (entry.includes('refresh')) await render(refreshed)
+
+          await save()
+          expect(persisted).toEqual({ TOKEN: 'original', R: 'theirs' })
+
+          await render(refreshed)
+          await save()
+          expect(persisted).toEqual(
+            entry === 'a renamed row' ? { R: 'original' } : { TOKEN: 'original', R: 'mine' }
+          )
+        }
+      )
+
+      it('still refuses a name filled after an earlier refusal named another', async () => {
+        const persisted: Record<string, string> = { FIRST: 'theirs' }
+        await render({ unsetNames: ['FIRST', 'SECOND'], save: refusingSaveInto(persisted) })
+        await change(input('input[name^="workspace_env_value_FIRST_"]'), 'mine')
+        await change(input('input[name^="workspace_env_value_SECOND_"]'), 'mine')
+        await save()
+        persisted.SECOND = 'theirs'
+
+        await save()
+        expect(persisted).toEqual({ FIRST: 'theirs', SECOND: 'theirs' })
+
+        await save()
+        expect(persisted).toEqual({ FIRST: 'mine', SECOND: 'mine' })
+      })
+
+      it.each(['Discard', 'another Save', 'a refresh'])(
+        'refuses again once %s shows the name without a value',
+        async (reset) => {
+          const persisted: Record<string, string> = { TOKEN: 'original', R: 'theirs' }
+          const page = { unsetNames: ['R'], save: refusingSaveInto(persisted) }
+          const row = 'input[name^="workspace_env_value_R_"]'
+          await render({ ...page, variables: { TOKEN: 'original' } })
+          await change(input(row), 'mine')
+          await save()
+
+          if (reset === 'Discard') await act(async () => button('Discard').click())
+          else await change(input(row), '')
+          if (reset === 'another Save') {
+            await change(input('input[name^="workspace_env_value_TOKEN_"]'), 'edited')
+            await save()
+          }
+          if (reset === 'a refresh') await render({ ...page, variables: { TOKEN: 'original' } })
+          await change(input(row), 'mine')
+          await save()
+
+          expect(persisted.R).toBe('theirs')
+        }
+      )
+    })
+
+    it('replaces on the first Save a value that another Save brought into view', async () => {
+      const persisted: Record<string, string> = { TOKEN: 'original', R: 'theirs' }
+      const save = refusingSaveInto(persisted)
+      await render({ variables: { TOKEN: 'original' }, unsetNames: ['R'], save })
+      await change(input('input[name^="workspace_env_value_TOKEN_"]'), 'edited')
+      await render({ variables: { TOKEN: 'original', R: 'theirs' }, unsetNames: [], save })
+      await act(async () => button('Save').click())
+      await change(input('input[name^="workspace_env_value_R_"]'), 'mine')
+
+      await act(async () => button('Save').click())
+
+      expect(persisted).toEqual({ TOKEN: 'edited', R: 'mine' })
+    })
 
     it('refuses to rename a saved secret onto it', async () => {
       const persisted: Record<string, string> = { TOKEN: 'original' }
