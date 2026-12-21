@@ -29,9 +29,13 @@ query() {
 # A staging or main push that lands one pull request (on main, the release) is the commit its
 # merge-queue `ci` run checked, and that run chose its suites from the diff against the commit the
 # push replaced, so it already covers everything this deployment adds. Admit it without waiting for validation to repeat it.
-# Anything else waits for validation below, which still runs on every push: a push landing a
-# group (the head's run chose suites from the previous entry only), a direct push, a listing
-# that failed or did not parse.
+# Anything else waits for validation below: a push landing a group (the head's run chose suites
+# from the previous entry only), a direct push, a listing that failed or did not parse.
+#
+# With QUEUE_RUN_ONLY=true the script only reports that admission as `queue_run=<id>` (empty when
+# none qualifies) and never waits: validation.yml skips its own run on exactly the pushes this
+# admits, and runs on every push it would otherwise wait for.
+queue_run=''
 if [ "$GITHUB_REF_NAME" = staging ] || [ "$GITHUB_REF_NAME" = main ]; then
   queue_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs" --method GET \
     -f event=merge_group -f head_sha="$GITHUB_SHA" -F per_page=100 |
@@ -52,10 +56,16 @@ if [ "$GITHUB_REF_NAME" = staging ] || [ "$GITHUB_REF_NAME" = main ]; then
         and .conclusion == "success"
         and (.id | type == "number" and . > 0 and floor == .)))
     | first | .id // empty') || queue_run=''
-  if [ -n "$queue_run" ]; then
-    echo "Merge queue run $queue_run passed for $GITHUB_SHA."
-    exit 0
-  fi
+fi
+
+if [ "${QUEUE_RUN_ONLY:-}" = true ]; then
+  echo "queue_run=$queue_run"
+  exit 0
+fi
+
+if [ -n "$queue_run" ]; then
+  echo "Merge queue run $queue_run passed for $GITHUB_SHA."
+  exit 0
 fi
 
 # GitHub's filtered run listing can lag a push by minutes, and can briefly return a page that

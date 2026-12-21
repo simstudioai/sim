@@ -44,6 +44,7 @@ interface GateOptions {
   listStatus?: number
   terminalStatus?: number
   watchStatus?: number
+  queueRunOnly?: boolean
 }
 
 /** Executes the real admission shell and jq against independent CLI response fixtures. */
@@ -109,6 +110,7 @@ function runGate(options: GateOptions = {}) {
         LIST_STATUS: String(options.listStatus ?? 0),
         TERMINAL_STATUS: String(options.terminalStatus ?? 0),
         WATCH_STATUS: String(options.watchStatus ?? 0),
+        QUEUE_RUN_ONLY: options.queueRunOnly ? 'true' : '',
       },
       timeout: 3_000,
     }
@@ -362,5 +364,52 @@ describe('independent push-validation admission', () => {
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('WATCH 101')
     expect(result.stdout).not.toContain('Merge queue run')
+  })
+})
+
+describe('queue-run lookup for validation.yml', () => {
+  const passedQueue = { total_count: 1, workflow_runs: [queueRun()] }
+
+  it('reports the single-entry merge-queue run push-checks admits, without polling validation', () => {
+    const result = runGate({ queueRunOnly: true, queue: passedQueue })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toBe('queue_run=201\n')
+  })
+
+  // Validation skipping a push that push-checks then waits on would admit a deploy on a run that
+  // checked nothing; waiting here would make validation wait for itself.
+  it.each([
+    [
+      'a group entry queued behind another pull request',
+      {
+        queue: {
+          total_count: 1,
+          workflow_runs: [
+            queueRun({ head_branch: `gh-readonly-queue/staging/pr-7-${'d'.repeat(40)}` }),
+          ],
+        },
+      },
+    ],
+    [
+      'a failed merge-queue run',
+      { queue: { total_count: 1, workflow_runs: [queueRun({ conclusion: 'failure' })] } },
+    ],
+    ['a truncated merge-queue listing', { queue: { total_count: 2, workflow_runs: [queueRun()] } }],
+    ['a failed merge-queue listing', { queue: passedQueue, queueStatus: 45 }],
+    ['no pre-push commit', { queue: passedQueue, pushBefore: '' }],
+    [
+      'a push to another branch',
+      {
+        ref: 'dev',
+        queue: {
+          total_count: 1,
+          workflow_runs: [queueRun({ head_branch: `gh-readonly-queue/dev/pr-7-${before}` })],
+        },
+      },
+    ],
+  ])('reports no queue run and never waits with %s', (_name, options) => {
+    const result = runGate({ ...options, queueRunOnly: true })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toBe('queue_run=\n')
   })
 })

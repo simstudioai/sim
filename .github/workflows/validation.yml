@@ -8,8 +8,39 @@ permissions:
   contents: read
 
 jobs:
+  # A staging push that lands one pull request is the exact commit its passed merge-queue `ci` run
+  # checked, and push-checks in ci.yml already admits that deploy on the queue run. Validation skips
+  # those pushes rather than repeat the suites on the same commit. It still runs in full on every
+  # push that push-checks waits for (a grouped landing, a direct push, a failed or unparseable
+  # listing) and on every main push, so each release keeps one full run. A failure here runs checks.
+  queue-run:
+    name: queue-run
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      id: ${{ steps.find.outputs.queue_run }}
+    steps:
+      - name: Checkout admission gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Find this commit's passed single-entry merge-queue run
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          QUEUE_RUN_ONLY: 'true'
+        run: bash .github/scripts/wait-for-push-checks.sh >> "$GITHUB_OUTPUT"
+
   checks:
     name: checks
+    needs: queue-run
+    if: ${{ !cancelled() && needs.queue-run.outputs.id == '' }}
     # `actions: read` and `checks: read` let each e2e job watch this run's build (e2e) job.
     permissions:
       contents: read
