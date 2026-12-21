@@ -24,6 +24,14 @@ export const invitationOperations = {
     principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
     oauthScope: 'api:write',
   }),
+  /**
+   * permission-group-exempt: an invitee reads what was sent to their own address, not a resource a group governs.
+   */
+  listMine: defineOperation({
+    id: 'invitations.mine.list',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
 } as const
 
 /** Authority branches are fixed; invitation admission capabilities are checked after authority. */

@@ -65,11 +65,13 @@ interface ViewInvitationsModalProps {
  * including the desktop app. Accepting closes the modal and navigates into
  * the joined workspace; declining keeps it open for the remaining rows. A refusal
  * for an unverified email closes it, because its overlay covers the toast that
- * offers to verify.
+ * offers to verify. When the server withholds the rows until the email is verified,
+ * it sends only how many invitations wait, so the modal offers to verify and come back here.
  */
 export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModalProps) {
   const invitationsQuery = useMyPendingInvitations(open)
-  const invitations = invitationsQuery.data ?? []
+  const invitations = invitationsQuery.data?.invitations ?? []
+  const withheldCount = invitationsQuery.data?.withheldCount ?? 0
   const acceptInvitation = useAcceptMyInvitation()
   const declineInvitation = useDeclineMyInvitation()
   const router = useRouter()
@@ -132,6 +134,12 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
           />
         ) : invitationsQuery.isPending ? (
           <SettingsEmptyState variant='inline'>Loading invitations...</SettingsEmptyState>
+        ) : withheldCount > 0 ? (
+          <SettingsEmptyState variant='inline'>
+            {withheldCount === 1
+              ? 'Verify your email to see your invitation'
+              : `Verify your email to see your ${withheldCount} invitations`}
+          </SettingsEmptyState>
         ) : invitations.length === 0 ? (
           <SettingsEmptyState variant='inline'>No pending invitations</SettingsEmptyState>
         ) : (
@@ -223,13 +231,24 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
           })
         )}
       </ChipModalBody>
-      {invitations.length === 0 && (
+      {withheldCount > 0 ? (
+        <ChipModalFooter
+          onCancel={() => onOpenChange(false)}
+          primaryAction={{
+            label: 'Verify email',
+            onClick: () =>
+              router.push(
+                buildVerifyEmailPath(`${window.location.pathname}${window.location.search}`)
+              ),
+          }}
+        />
+      ) : invitations.length === 0 ? (
         <ChipModalFooter
           defaultAction='dismiss'
           cancelLabel='Done'
           onCancel={() => onOpenChange(false)}
         />
-      )}
+      ) : null}
     </ChipModal>
   )
 }

@@ -190,7 +190,7 @@ function getInviteError(code: string): InviteError {
     },
     'email-not-verified': {
       code: 'email-not-verified',
-      message: 'Verify your email address to accept this invitation.',
+      message: 'Verify your email address to continue.',
     },
     'workspace-not-found': {
       code: 'workspace-not-found',
@@ -522,7 +522,9 @@ export default function Invite({ registrationDisabled }: InviteProps) {
           <InviteStatusCard
             type='warning'
             title='Verify your email'
-            description={error.message}
+            description={
+              invitation ? error.message : 'Verify your email address to see this invitation.'
+            }
             icon='mail'
             actions={[
               {
