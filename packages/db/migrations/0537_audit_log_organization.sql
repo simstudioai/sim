@@ -1,0 +1,1 @@
+ALTER TABLE "audit_log" ADD COLUMN "organization_id" text;

@@ -7445,6 +7445,13 @@ export const auditLog = pgTable(
   {
     id: text('id').primaryKey(),
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'set null' }),
+    /**
+     * The organization the entry belonged to when it was written. Stays put when its workspace moves
+     * to another organization, and holds no reference so it outlives the organization too. Null for
+     * an entry in no organization and for one written before the column; nothing reads it until those
+     * are filled in.
+     */
+    organizationId: text('organization_id'),
     actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
     action: text('action').notNull(),
     resourceType: text('resource_type').notNull(),

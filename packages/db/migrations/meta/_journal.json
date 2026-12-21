@@ -3753,6 +3753,13 @@
       "when": 1797810000002,
       "tag": "0536_meeting_speaker_app_names",
       "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797828237430,
+      "tag": "0537_audit_log_organization",
+      "breakpoints": true
     }
   ]
 }
