@@ -3082,6 +3082,21 @@ describe('first-party browser sessions', () => {
     expect(destination.setAudioMuted).toHaveBeenCalledWith(true)
   })
 
+  it('keeps a password the user entered struck when the tab gets a new view', () => {
+    const session = initialize()
+    const original = session.addAutomationTab().view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    agentSecrets.rememberUserEntry('picked-secret', original, 'https://login.example')
+    try {
+      const replacement = session.tabForNavigation(original, `${origin}/home`)
+      expect(replacement).not.toBe(original)
+      // The tab keeps its title, which no address of it needs to have carried.
+      expect(agentSecrets.redact('Welcome picked-secret', replacement)).toBe('Welcome [redacted]')
+    } finally {
+      agentSecrets.clear()
+    }
+  })
+
   it('keeps a password the user entered struck in the tab a cross-session address opens', () => {
     const session = initialize()
     const original = session.addAutomationTab(`${origin}/home`).view.webContents

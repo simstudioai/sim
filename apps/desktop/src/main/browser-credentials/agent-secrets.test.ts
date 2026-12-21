@@ -311,20 +311,39 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(SECRET, quiet.contents)).toBe('[redacted]')
   })
 
-  it('follow an address that carried them into the tab that takes it over', () => {
+  it('follow an address that carried them into the tab it opens in', () => {
     const secrets = new AgentSecrets()
     const { contents, fire } = page()
     const next = page(2, 'https://other.example/')
     secrets.rememberUserEntry(SECRET, contents, 'https://example.com', '1')
     secrets.rememberUserEntry('never-in-address', contents, 'https://example.com', '2')
     const url = `https://other.example/?p=${encodeURIComponent(SECRET)}`
-    secrets.carryInAddress(contents, next.contents, [url])
+    secrets.carryInAddress(contents, next.contents, url)
     fire('destroyed')
     next.fire('did-navigate', {}, url)
     expect(secrets.redact(url, next.contents)).toBe('https://other.example/?p=[redacted]')
     expect(secrets.redact('never-in-address', next.contents)).toBe('never-in-address')
     next.fire('destroyed')
     expect(secrets.redact(url, next.contents)).toBe(url)
+  })
+
+  it('move with their tab into the view that replaces its page, and last as long there', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    const view = page(2, '')
+    const url = `https://example.com/?p=${encodeURIComponent(SECRET)}`
+    secrets.rememberUserEntry(SECRET, contents, 'https://example.com', '1')
+    fire('did-navigate', {}, url)
+    secrets.rememberUserEntry('never-in-address', contents, 'https://example.com', '2')
+    secrets.moveUserEntries(contents, view.contents)
+    fire('destroyed')
+    view.fire('did-navigate', {}, 'https://example.com/')
+    expect(secrets.redact('Welcome never-in-address', view.contents)).toBe('Welcome [redacted]')
+    view.fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact('Welcome never-in-address', view.contents)).toBe(
+      'Welcome never-in-address'
+    )
+    expect(secrets.redact(url, view.contents)).toBe('https://example.com/?p=[redacted]')
   })
 
   it('strike a long pasted password as entered', () => {

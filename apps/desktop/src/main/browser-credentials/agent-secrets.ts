@@ -171,16 +171,26 @@ export class AgentSecrets {
   }
 
   /**
-   * Keeps every password the user entered in `from` that one of `urls` carries struck in `to`
-   * until that tab closes, whatever happens to the field it was entered in. `to` is the tab itself
-   * as it navigates, the view that takes over its history, or a tab its page opens.
+   * Keeps every password the user entered in `from` that `url` carries struck in `to` until that
+   * tab closes, whatever happens to the field it was entered in. `to` is the tab itself as it
+   * navigates, or a tab its page opens.
    */
-  carryInAddress(from: WebContents, to: WebContents, urls: string[]): void {
+  carryInAddress(from: WebContents, to: WebContents, url: string): void {
     const entries = [...this.userEntries.values()].filter((entry) => entry.contents === from)
     for (const entry of entries) {
       const key = `${to.id}:address:${entry.secret}`
-      if (this.userEntries.has(key) || !urls.some((url) => this.carries(url, entry))) continue
+      if (this.userEntries.has(key) || !this.carries(url, entry)) continue
       this.addUserEntry(key, { ...entry, contents: to, inAddress: true })
+    }
+  }
+
+  /** Hands everything the user entered in a tab to the view that replaces its page. */
+  moveUserEntries(from: WebContents, to: WebContents): void {
+    // Oldest first, so the page limit still drops the oldest.
+    for (const [key, entry] of [...this.userEntries.entries()].reverse()) {
+      if (entry.contents !== from) continue
+      this.userEntries.delete(key)
+      this.addUserEntry(key.replace(`${from.id}:`, `${to.id}:`), { ...entry, contents: to })
     }
   }
 
@@ -259,7 +269,7 @@ export class AgentSecrets {
     }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {
-      this.carryInAddress(contents, contents, [url])
+      this.carryInAddress(contents, contents, url)
       const origin = normalizeOrigin(url)
       forgetUnless((entry) => entry.inAddress || entry.origin === origin)
     })
@@ -276,7 +286,7 @@ export class AgentSecrets {
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return
-      this.carryInAddress(contents, contents, [url])
+      this.carryInAddress(contents, contents, url)
       if (!this.watches(contents) || !this.contains(url)) return
       const clean = new URL(url)
       clean.search = ''

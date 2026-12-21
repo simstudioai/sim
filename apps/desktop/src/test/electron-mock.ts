@@ -246,7 +246,6 @@ function createWebContentsMock() {
       canGoBack: vi.fn(() => false),
       canGoForward: vi.fn(() => false),
       getActiveIndex: vi.fn(() => 0),
-      getAllEntries: vi.fn(() => []),
       goBack: vi.fn(),
       goForward: vi.fn(),
     },
