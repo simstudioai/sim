@@ -25,6 +25,7 @@ import { materializeLargeValueRef } from '@/lib/execution/payloads/store'
 import { ExecutionResourceLimitError } from '@/lib/execution/resource-errors'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { isGeneratedDocumentSourceType } from '@/lib/uploads/utils/file'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { UserFile } from '@/executor/types'
 
 const INLINE_BASE64_JSON_OVERHEAD_BYTES = 512 * 1024
@@ -169,6 +170,8 @@ export interface Base64HydrationOptions {
    * what the run can read.
    */
   principal?: Principal
+  /** Who embedded files are read as; the `principal` by default. A run passes its own reader. */
+  reader?: FileReader
   logger?: Logger
   maxBytes?: number
   /**
@@ -381,20 +384,10 @@ async function resolveBase64(
 ): Promise<{
   base64: string | null
   contributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
+  /** Whether the bytes were rendered against other files, read as this reader. */
+  dependsOnReferencedFiles?: boolean
 }> {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BASE64_BYTES
-
-  if (file.base64) {
-    const base64Bytes = Buffer.byteLength(file.base64, 'base64')
-    if (base64Bytes > maxBytes) {
-      logger.warn(
-        `Skipping existing base64 for ${file.name} (decoded ${base64Bytes} exceeds ${maxBytes})`,
-        { requestId: options.requestId }
-      )
-      return { base64: null }
-    }
-    return { base64: file.base64 }
-  }
 
   const allowUnknownSize = options.allowUnknownSize ?? false
   const hasStableStorageKey = Boolean(file.key)
@@ -433,6 +426,7 @@ async function resolveBase64(
       allowLargeValueWorkflowScope: options.allowLargeValueWorkflowScope,
       userId: options.userId,
       principal: options.principal,
+      reader: options.reader,
       encoding: 'base64',
       maxBytes,
       maxSourceBytes: options.maxSourceBytes,
@@ -440,6 +434,7 @@ async function resolveBase64(
     return {
       base64: result.content,
       ...(result.contributingFiles ? { contributingFiles: result.contributingFiles } : {}),
+      dependsOnReferencedFiles: result.dependsOnReferencedFiles,
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'DocCompileUserError') {
@@ -456,24 +451,34 @@ async function hydrateUserFile(
   state: HydrationState,
   logger: Logger
 ): Promise<UserFile> {
-  if (!file.base64) {
-    try {
-      await assertUserFileContentAccess(file, {
-        requestId: options.requestId,
-        workspaceId: options.workspaceId,
-        workflowId: options.workflowId,
-        executionId: options.executionId,
-        largeValueExecutionIds: options.largeValueExecutionIds,
-        fileKeys: options.fileKeys,
-        allowLargeValueWorkflowScope: options.allowLargeValueWorkflowScope,
-        userId: options.userId,
-        principal: options.principal,
-        logger,
-      })
-    } catch (error) {
-      logger.warn('Skipping unauthorized file base64', error, { requestId: options.requestId })
-      return stripBase64(file)
-    }
+  /** Inline bytes are kept as they are; the cache holds only bytes read from storage. */
+  if (file.base64) {
+    const maxBytes = options.maxBytes ?? DEFAULT_MAX_BASE64_BYTES
+    const base64Bytes = Buffer.byteLength(file.base64, 'base64')
+    if (base64Bytes <= maxBytes) return file
+    logger.warn(
+      `Skipping existing base64 for ${file.name} (decoded ${base64Bytes} exceeds ${maxBytes})`,
+      { requestId: options.requestId }
+    )
+    return stripBase64(file)
+  }
+
+  try {
+    await assertUserFileContentAccess(file, {
+      requestId: options.requestId,
+      workspaceId: options.workspaceId,
+      workflowId: options.workflowId,
+      executionId: options.executionId,
+      largeValueExecutionIds: options.largeValueExecutionIds,
+      fileKeys: options.fileKeys,
+      allowLargeValueWorkflowScope: options.allowLargeValueWorkflowScope,
+      userId: options.userId,
+      principal: options.principal,
+      logger,
+    })
+  } catch (error) {
+    logger.warn('Skipping unauthorized file base64', error, { requestId: options.requestId })
+    return stripBase64(file)
   }
 
   const needsContributorVerification =
@@ -491,7 +496,11 @@ async function hydrateUserFile(
     return { ...file, base64: cached }
   }
 
-  const { base64, contributingFiles } = await resolveBase64(file, options, logger)
+  const { base64, contributingFiles, dependsOnReferencedFiles } = await resolveBase64(
+    file,
+    options,
+    logger
+  )
   if (!base64) {
     return stripBase64(file)
   }
@@ -500,7 +509,8 @@ async function hydrateUserFile(
     await options.onServableFileContributors?.(file, contributingFiles)
   }
 
-  await state.cache.set(file, base64, state.cacheTtlSeconds)
+  /** A render against other files varies by reader, even if it embedded none: not cached by key. */
+  if (!dependsOnReferencedFiles) await state.cache.set(file, base64, state.cacheTtlSeconds)
   return { ...file, base64 }
 }
 

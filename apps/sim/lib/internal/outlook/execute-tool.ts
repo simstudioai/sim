@@ -23,6 +23,7 @@ import {
   executeOutlookSend,
   type OutlookMailOperationContext,
 } from '@/lib/internal/outlook/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import { parseInternalOperationInput } from '@/lib/internal/tool-operations/parse-contract-input'
 import { parseInternalToolInput } from '@/lib/internal/tool-operations/parse-input'
@@ -75,6 +76,7 @@ export const executeOutlookTool: InternalToolOperationHandler<InternalToolOperat
     signal,
     userId: context.userId,
     workspaceId: context.workspaceId,
+    fileReader: createToolFileReader(context),
   }
   switch (toolId) {
     case 'outlook_get_attachment': {

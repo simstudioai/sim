@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { UptimeRobotOperationError } from '@/lib/internal/uptimerobot/errors'
 import { createUptimeRobotPsp, updateUptimeRobotPsp } from '@/lib/internal/uptimerobot/operations'
@@ -45,6 +46,7 @@ export const executeUptimeRobotTool: InternalToolOperationHandler = async (reque
     const context = {
       userId: request.context.userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       requestId: request.requestId,
       signal: request.signal,
     }

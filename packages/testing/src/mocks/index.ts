@@ -503,6 +503,10 @@ export {
   reactQueryMockFns,
 } from './react-query.mock'
 export {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from './read-workspace-file-content.mock'
+export {
   readWorkspaceFileMetadataMock,
   readWorkspaceFileMetadataMockFns,
 } from './read-workspace-file-metadata.mock'

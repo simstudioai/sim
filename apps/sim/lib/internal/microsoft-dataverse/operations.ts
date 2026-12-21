@@ -8,6 +8,7 @@ import type { DataverseUploadFileInput } from '@/lib/internal/microsoft-datavers
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { getDataverseBaseUrl } from '@/tools/microsoft_dataverse/utils'
 
@@ -19,6 +20,8 @@ export interface DataverseOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -57,7 +60,7 @@ export async function executeDataverseUploadFile(
         userFile,
         context.requestId,
         logger,
-        { maxBytes: MAX_UPLOAD_BYTES, signal: context.signal }
+        { reader: context.fileReader, maxBytes: MAX_UPLOAD_BYTES, signal: context.signal }
       )
       buffer = downloaded.buffer
     } catch (error) {

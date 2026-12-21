@@ -70,6 +70,7 @@ import {
   type InternalToolFileResult,
 } from '@/lib/internal/tool-operations/file-result'
 import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type {
   AgiloftAsyncStatusResponse,
   AgiloftAttachmentInfoResponse,
@@ -93,6 +94,8 @@ export interface AgiloftOperationContext {
   requestId: string
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   signal?: AbortSignal
 }
 

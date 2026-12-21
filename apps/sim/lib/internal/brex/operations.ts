@@ -6,6 +6,7 @@ import type { BrexMatchReceiptInput, BrexUploadReceiptInput } from '@/lib/intern
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('BrexReceiptOperations')
@@ -14,6 +15,8 @@ const MAX_BREX_RECEIPT_BYTES = 50 * 1024 * 1024
 export interface BrexReceiptOperationContext {
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -38,6 +41,7 @@ async function executeReceipt(
   let fileBuffer: Buffer
   try {
     const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BREX_RECEIPT_BYTES,
       signal: context.signal,
     })

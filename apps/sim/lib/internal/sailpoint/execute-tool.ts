@@ -3,6 +3,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { executeSailPointOperation } from '@/lib/internal/sailpoint/operations'
 import { parseSailPointInput } from '@/lib/internal/sailpoint/schema'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
@@ -55,6 +56,7 @@ export const executeSailPointTool: InternalToolOperationHandler = async (request
       signal: request.signal,
       userId: request.context.userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return response

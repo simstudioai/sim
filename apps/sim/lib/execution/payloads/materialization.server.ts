@@ -32,11 +32,15 @@ import {
   downloadServableFileFromStorage,
   recordServableFileUse,
 } from '@/lib/uploads/utils/file.server'
-import { rebindWorkspaceFileDelegatedPrincipal } from '@/lib/workspace-files/application/delegated-principal'
+import {
+  bindWorkspaceFilePrincipal,
+  rebindWorkspaceFileDelegatedPrincipal,
+} from '@/lib/workspace-files/application/delegated-principal'
 import {
   readStoredWorkspaceFileRecordByKey,
   StoredWorkspaceFileUnavailableError,
 } from '@/lib/workspace-files/application/read-stored-workspace-file-record-by-key'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { UserFile } from '@/executor/types'
 
 const logger = createLogger('ExecutionPayloadMaterialization')
@@ -66,6 +70,8 @@ export interface ReadUserFileContentOptions extends ExecutionMaterializationCont
   length?: number
   chunked?: boolean
   encoding: 'base64' | 'text'
+  /** Who files embedded in this one are read as; the `principal` behind the read by default. */
+  reader?: FileReader
 }
 
 export interface ReadUserFileContentResult {
@@ -73,6 +79,8 @@ export interface ReadUserFileContentResult {
   contributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
   /** Subset transformed by the renderer; consumers apply their own admission policy. */
   renderedContributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
+  /** The bytes were rendered against other files, so another reader or a later read may get others. */
+  dependsOnReferencedFiles?: boolean
 }
 
 function getLogger(options: ExecutionMaterializationContext): Logger {
@@ -424,17 +432,26 @@ export async function readUserFileContentWithContributors(
   let buffer: Buffer | null = null
   let contributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] | undefined
   let renderedContributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] | undefined
+  let dependsOnReferencedFiles = false
   const log = getLogger(options)
   const requestId = options.requestId ?? generateRequestId()
 
+  const { principal, workspaceId } = options
   try {
     const servable = await downloadServableFileFromStorage(file, requestId, log, {
       maxBytes: maxSourceBytes,
+      reader:
+        options.reader ??
+        (() =>
+          principal && workspaceId
+            ? bindWorkspaceFilePrincipal(principal, workspaceId, requestId)
+            : null),
       // Recorded once the bytes pass every check below and are returned.
       recordUse: false,
     })
     buffer = servable.buffer
     renderedContributingFiles = servable.contributingFiles
+    dependsOnReferencedFiles = servable.dependsOnReferencedFiles === true
     contributingFiles = sourceIdentity
       ? [sourceIdentity, ...(servable.contributingFiles ?? [])]
       : servable.contributingFiles
@@ -476,6 +493,7 @@ export async function readUserFileContentWithContributors(
     content: options.encoding === 'base64' ? bufferToBase64(selected) : selected.toString('utf8'),
     ...(contributingFiles && contributingFiles.length > 0 ? { contributingFiles } : {}),
     ...(renderedContributingFiles?.length ? { renderedContributingFiles } : {}),
+    ...(dependsOnReferencedFiles ? { dependsOnReferencedFiles } : {}),
   }
 }
 

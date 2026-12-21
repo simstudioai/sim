@@ -11,6 +11,7 @@ import {
   autodeskOssDownloadInputSchema,
   autodeskOssUploadInputSchema,
 } from '@/lib/internal/autodesk-oss/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -25,6 +26,7 @@ export const executeAutodeskOssTool: InternalToolOperationHandler<
   const context = {
     userId: request.context.userId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     requestId: request.requestId,
     signal: request.signal,
   }

@@ -110,6 +110,7 @@ describe('file and message operation security', () => {
         signal: controller.signal,
         userId: 'user-1',
         workspaceId: 'workspace-1',
+        fileReader: () => null,
       }
     )
 
@@ -148,7 +149,12 @@ describe('file and message operation security', () => {
         content: 'hello',
         files: [FILE, secondFile],
       },
-      { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
+      {
+        requestId: 'request-1',
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+      }
     )
 
     expect(mockAssertToolFileAccess.mock.calls.map(([key]) => key)).toEqual([
@@ -178,6 +184,7 @@ describe('file and message operation security', () => {
           requestId: 'request-1',
           userId: 'user-1',
           workspaceId: 'workspace-1',
+          fileReader: () => null,
         }
       )
     ).rejects.toEqual(expect.objectContaining<LinqOperationError>({ status: 403 }))

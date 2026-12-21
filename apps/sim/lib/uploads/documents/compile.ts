@@ -39,6 +39,7 @@ import {
 } from '@/lib/workspace-files/application/admit-file-content'
 import { readWorkspaceFileContent } from '@/lib/workspace-files/application/read-workspace-file-content'
 import { readWorkspaceFileMetadata } from '@/lib/workspace-files/application/read-workspace-file-metadata'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import type { SandboxTaskId } from '@/sandboxes/registry'
 
@@ -349,8 +350,8 @@ interface LegacyCompileArgs {
   workspaceId: string
   ownerKey?: string
   signal?: AbortSignal
-  /** Who the compile reads for; absent for a server render that serves no principal's view. */
-  filePrincipal?: Principal
+  /** Who the compile reads for; with `null`, a document that reads another file does not compile. */
+  filePrincipal: Principal | null
 }
 
 interface CompileArgs extends LegacyCompileArgs {
@@ -827,8 +828,9 @@ async function compileDocInLegacySandbox(
   const cached = compiledDocCache.get(cacheKey)
   if (
     cached &&
-    (!args.filePrincipal ||
-      (await cachedBuildIsCurrent(cached, args.workspaceId, args.filePrincipal)))
+    (!cached.contributingFiles?.length ||
+      (args.filePrincipal &&
+        (await cachedBuildIsCurrent(cached, args.workspaceId, args.filePrincipal))))
   ) {
     return {
       buffer: cached.buffer,
@@ -851,7 +853,7 @@ async function compileDocInLegacySandbox(
     {
       ownerKey: args.ownerKey,
       signal: args.signal,
-      filePrincipal: args.filePrincipal,
+      filePrincipal: args.filePrincipal ?? undefined,
       onWorkspaceFileAccess: (identity) => {
         contributingFiles.set(`${identity.context}:${identity.fileId}:${identity.key}`, identity)
       },
@@ -927,20 +929,15 @@ export async function compileDoc(args: CompileArgs): Promise<CompiledDocResult> 
 }
 
 /**
- * Loads a dependency-bound compiled artifact. Public shares may also read a pre-cutover
- * source-keyed artifact. That fallback preserves already-public documents even when their
- * original inputs no longer resolve; it only reads an existing binary and never executes source.
+ * Loads a compiled artifact without compiling. A document that references other files, which only
+ * public shares load here, resolves to its published build or a pre-cutover source-keyed one. That
+ * fallback preserves already-public documents even when their original inputs no longer resolve.
  */
 async function loadCompiledDocByExt(
   workspaceId: string,
   source: string,
   ext: string,
-  options: CompiledDocReadOptions & {
-    allowLegacyReferencedArtifact?: boolean
-    allowPublishedReferencedArtifact?: boolean
-    filePrincipal?: Principal
-    sourceMime?: string
-  } = {}
+  options: CompiledDocReadOptions & { sourceMime?: string } = {}
 ): Promise<{
   buffer: Buffer
   contentType: string
@@ -954,59 +951,20 @@ async function loadCompiledDocByExt(
     source,
     getDocumentSourceLanguage(source, fmt, options.sourceMime)
   )
-  if (!options.filePrincipal) {
-    if (referencedFileIds.size === 0) {
-      const buffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
-      return buffer
-        ? {
-            buffer,
-            contentType: fmt.contentType,
-            artifactKey: compiledArtifactKey(workspaceId, source, fmt.ext),
-          }
-        : null
-    }
-    if (options.allowPublishedReferencedArtifact) {
-      const publishedBuffer = await loadPublishedCompiledDoc(
-        workspaceId,
-        source,
-        fmt.ext,
-        readOptions
-      )
-      if (publishedBuffer) return { buffer: publishedBuffer, contentType: fmt.contentType }
-    }
-    if (!options.allowLegacyReferencedArtifact) return null
-    const legacyBuffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
-    return legacyBuffer ? { buffer: legacyBuffer, contentType: fmt.contentType } : null
+  if (referencedFileIds.size === 0) {
+    const buffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
+    return buffer
+      ? {
+          buffer,
+          contentType: fmt.contentType,
+          artifactKey: compiledArtifactKey(workspaceId, source, fmt.ext),
+        }
+      : null
   }
-  const referencedImages = await resolveReferencedImages(
-    workspaceId,
-    options.filePrincipal,
-    referencedFileIds
-  )
-  const buffer = await loadCompiledDoc(
-    workspaceId,
-    source,
-    fmt.ext,
-    referencedImages.artifactIdentity,
-    readOptions
-  )
-  if (buffer)
-    return {
-      buffer,
-      contentType: fmt.contentType,
-      artifactKey: compiledArtifactKey(
-        workspaceId,
-        source,
-        fmt.ext,
-        referencedImages.artifactIdentity
-      ),
-      contributingFiles: referencedImageIdentities(referencedImages),
-    }
-  if (referencedImages.artifactIdentity && options.allowLegacyReferencedArtifact) {
-    const legacyBuffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
-    if (legacyBuffer) return { buffer: legacyBuffer, contentType: fmt.contentType }
-  }
-  return null
+  const publishedBuffer = await loadPublishedCompiledDoc(workspaceId, source, fmt.ext, readOptions)
+  if (publishedBuffer) return { buffer: publishedBuffer, contentType: fmt.contentType }
+  const legacyBuffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
+  return legacyBuffer ? { buffer: legacyBuffer, contentType: fmt.contentType } : null
 }
 
 function bufferStartsWith(buffer: Buffer, magic: Buffer): boolean {
@@ -1049,7 +1007,7 @@ export async function resolveServableDoc(
       workspaceId,
       storedBytes.toString('utf-8'),
       fmt.ext,
-      { ...options, allowLegacyReferencedArtifact: true, allowPublishedReferencedArtifact: true }
+      options
     )
     return artifact ? { kind: 'artifact', ...artifact } : { kind: 'unavailable' }
   } catch (error) {
@@ -1105,11 +1063,12 @@ export async function resolveServableDocBytes(args: {
   fileName: string
   sourceMime?: string
   workspaceId: string | undefined
-  filePrincipal?: Principal
+  /** Asked only for a document that may read other files. */
+  reader: FileReader
   ownerKey?: string
   signal?: AbortSignal
 }): Promise<CompiledDocResult> {
-  const { rawBuffer, fileName, sourceMime, workspaceId, filePrincipal, ownerKey, signal } = args
+  const { rawBuffer, fileName, sourceMime, workspaceId, reader, ownerKey, signal } = args
   const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase()
   const extNoDot = ext.replace(/^\./, '')
   const format = COMPILABLE_FORMATS[ext]
@@ -1145,7 +1104,7 @@ export async function resolveServableDocBytes(args: {
   if (workspaceId) {
     if (!isDocSandboxEnabled) {
       return compileDocInLegacySandbox(
-        { source, fileName, workspaceId, ownerKey, signal, filePrincipal },
+        { source, fileName, workspaceId, ownerKey, signal, filePrincipal: await reader() },
         fmt
       )
     }
@@ -1154,12 +1113,8 @@ export async function resolveServableDocBytes(args: {
       getDocumentSourceLanguage(source, fmt, sourceMime)
     )
     if (referencedFileIds.size > 0) {
+      const filePrincipal = await reader()
       if (!filePrincipal) {
-        const published = await loadCompiledDocByExt(workspaceId, source, extNoDot, {
-          allowPublishedReferencedArtifact: true,
-          sourceMime,
-        })
-        if (published) return { ...published, dependsOnReferencedFiles: true }
         throw new Error(
           'Referenced document resolution requires an authorized workspace file principal'
         )
@@ -1174,11 +1129,7 @@ export async function resolveServableDocBytes(args: {
         signal,
       })
     }
-    const stored = await loadCompiledDocByExt(workspaceId, source, extNoDot, {
-      allowLegacyReferencedArtifact: true,
-      filePrincipal,
-      sourceMime,
-    })
+    const stored = await loadCompiledDocByExt(workspaceId, source, extNoDot, { sourceMime })
     // Reached only where the source references nothing, so the artifact is keyed by the source
     // alone and cannot change while that source does not.
     if (stored) return { ...stored, dependsOnReferencedFiles: false }
@@ -1191,20 +1142,12 @@ export async function resolveServableDocBytes(args: {
 
   const cacheKey = sha256Hex(`${ext}${source}${workspaceId ?? ''}`)
   const cached = compiledDocCache.get(cacheKey)
-  if (cached) {
+  // An entry built from other files is reused only where its reader can be checked.
+  if (cached && !cached.contributingFiles?.length) {
     return {
       buffer: cached.buffer,
       contentType: format.contentType,
-      // The process-local cache is shared with compiles that DID carry a workspace, so a cached
-      // entry can hold contributor identities even though this call passed none.
-      dependsOnReferencedFiles: touchesReferencedFiles(
-        source,
-        cached.contributingFiles?.length ?? 0,
-        'javascript'
-      ),
-      ...(cached.contributingFiles && cached.contributingFiles.length > 0
-        ? { contributingFiles: cached.contributingFiles }
-        : {}),
+      dependsOnReferencedFiles: touchesReferencedFiles(source, 0, 'javascript'),
     }
   }
 

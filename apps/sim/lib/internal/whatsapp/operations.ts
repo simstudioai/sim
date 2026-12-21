@@ -25,6 +25,7 @@ import { uploadWhatsAppMedia } from '@/lib/internal/whatsapp/upload'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import { getExtensionFromMimeType } from '@/lib/uploads/utils/file'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { sanitizeFileName } from '@/executor/constants'
 import type { UserFile } from '@/executor/types'
 import {
@@ -43,6 +44,8 @@ export interface WhatsAppOperationContext {
   userId: string
   requestId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   workflowId?: string
   executionId?: string
   signal?: AbortSignal
@@ -131,6 +134,7 @@ export async function executeWhatsAppSendMedia(
         phoneNumberId: input.phoneNumberId,
         userId: context.userId,
         workspaceId: context.workspaceId,
+        fileReader: context.fileReader,
         requestId: context.requestId,
         signal: context.signal,
       })

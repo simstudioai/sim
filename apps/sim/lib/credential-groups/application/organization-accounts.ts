@@ -151,19 +151,21 @@ export function defineOrganizationAccountsUseCase<
           throw error
         })
         const audit = definition.projectAudit?.(result)
-        if (audit)
+        if (audit) {
+          const { actor, ...named } = resolvePrincipalAuditAttribution(principal)
           recordAudit({
             ...audit,
-            actorId: context.userId,
+            ...named,
             action: AuditAction.CREDENTIAL_GROUP_UPDATED,
             resourceType: AuditResourceType.CREDENTIAL_GROUP,
             metadata: {
               organizationId: context.organizationId,
               operation: definition.operation.id,
-              actor: resolvePrincipalAuditAttribution(principal).actor,
+              actor,
             },
             request,
           })
+        }
         await definition.afterSuccess?.({ result, context })
         return result
       })

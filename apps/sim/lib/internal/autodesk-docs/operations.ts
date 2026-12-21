@@ -24,6 +24,7 @@ import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import {
@@ -50,6 +51,8 @@ export interface AutodeskDocsOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 function tooLarge(bytes: number): AutodeskOperationError {
@@ -106,6 +109,7 @@ async function readSourceFile(
 ): Promise<Buffer> {
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_FILE_BYTES,
       signal: context.signal,
     })

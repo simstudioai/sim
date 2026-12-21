@@ -5,6 +5,7 @@ import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { DiscordOperationError } from '@/lib/internal/discord/errors'
 import { executeDiscordSendMessage } from '@/lib/internal/discord/operations'
 import { discordSendMessageInputSchema } from '@/lib/internal/discord/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationHandler,
@@ -59,6 +60,7 @@ export const executeDiscordTool: InternalToolOperationHandler<InternalToolOperat
       signal: request.signal,
       userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return isInternalToolFileResult(result) ? result : Response.json(result)

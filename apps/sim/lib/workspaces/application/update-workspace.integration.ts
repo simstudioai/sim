@@ -61,7 +61,13 @@ function patchWorkspace(id: string, body: Record<string, unknown>) {
 function chatSettings(userId: string, input: Record<string, unknown>, targetId = workspaceId) {
   return settingsServerTool.execute(
     { scope: 'workspace', ...input } as Parameters<typeof settingsServerTool.execute>[0],
-    { copilotToolExecution: true, userId, workspaceId: targetId, toolCallId: generateId() }
+    {
+      copilotToolExecution: true,
+      userId,
+      userIsActing: true,
+      workspaceId: targetId,
+      toolCallId: generateId(),
+    }
   )
 }
 

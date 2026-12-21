@@ -7,6 +7,7 @@ import {
   uploadAttachmentInputSchema,
   uploadDatasetFileInputSchema,
 } from '@/lib/internal/palantir-foundry/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import {
   datasetPath,
@@ -35,6 +36,7 @@ export const executePalantirFoundryTool: InternalToolOperationHandler = async (r
   const context = {
     userId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     requestId: request.requestId,
     signal: request.signal,
   }

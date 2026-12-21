@@ -290,6 +290,7 @@ async function answerSearchChat(
       message: query,
       userMessageId: messageId,
       userId,
+      userIsActing,
       organizationId,
       chatId,
       mode: 'assistant',

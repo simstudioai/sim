@@ -11,6 +11,7 @@ import {
 } from '@/lib/internal/autodesk-docs/schema'
 import { AutodeskOperationError } from '@/lib/internal/autodesk-oss/client'
 import { invalidInputResponse, oversizedInputResponse } from '@/lib/internal/autodesk-oss/responses'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -33,6 +34,7 @@ export const executeAutodeskDocsTool: InternalToolOperationHandler<
     signal: request.signal,
     userId: request.context.userId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
   }
   try {
     switch (request.toolId) {

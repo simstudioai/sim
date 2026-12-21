@@ -2150,9 +2150,6 @@
   "apps/sim/lib/workspace-files/application/update-workspace-file-content.test.ts": {
     "TS2345": 3
   },
-  "apps/sim/lib/workspace-files/page-document.server.test.ts": {
-    "TS2345": 4
-  },
   "apps/sim/lib/workspace-files/search/admission.test.ts": {
     "TS2550": 1
   },

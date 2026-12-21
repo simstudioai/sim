@@ -5,6 +5,7 @@ import {
   textractParseContract,
 } from '@/lib/api/contracts/tools/media/document-parse'
 import { getValidationErrorMessage } from '@/lib/api/server'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import {
   executeTextractAnalyzeExpense,
   executeTextractAnalyzeId,
@@ -55,6 +56,7 @@ export const executeTextractTool: InternalToolOperationHandler = async ({
     headers,
     userId: context.userId,
     workspaceId: context.workspaceId,
+    fileReader: createToolFileReader(context),
     requestId,
     signal,
   }
