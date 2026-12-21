@@ -82,8 +82,9 @@ let processHints: [string, string][] | undefined
 /**
  * The request's headers with any low-entropy hint Chromium did not add itself, or the same object
  * when none is missing. A hint the request already carries is kept, so Chromium stays the
- * authority wherever it does send them. One divergence: a cross-origin frame whose embedder's
- * Permissions-Policy withholds `ch-ua` still gets the hints on its navigation and worker scripts.
+ * authority wherever it does send them. One divergence: a request Chromium deliberately sent
+ * without them, such as one from a third-party frame or subresource under a `ch-ua`
+ * Permissions-Policy, gets them here anyway.
  */
 export function withClientHints(request: HintedRequest): Record<string, string> {
   const { requestHeaders } = request
