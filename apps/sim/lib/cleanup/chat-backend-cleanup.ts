@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { copilotChats, workflow, workspace } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -166,6 +166,46 @@ export async function enqueueAccountRemovalChatCleanupInTx(
     tx
   )
   await enqueueChatBackendCleanup(tx, { chatIds, files: [...preRead.files, ...newChatFiles] })
+}
+
+/**
+ * Locks every chat an account removal is about to cascade away, in id order. The sweep of orphaned
+ * runs locks many chats in that order, whatever their runs' status by then, and every controller
+ * locks its chat before its run; a removal that wrote a run first, or left some chats to the
+ * cascade's own order, would deadlock with them. The caller already holds the account and the
+ * workspaces. Chats on the account's workflows in workspaces that survive are left out: those
+ * workflows are handed over before the account goes.
+ */
+export async function lockAccountRemovalChatsTx(
+  tx: DbTransaction,
+  { userId, workspaceIds }: { userId: string; workspaceIds: string[] }
+): Promise<void> {
+  const chatId = { id: copilotChats.id }
+  /** Joined by id, not by an `or` across tables, so each branch uses its own index. */
+  const removed = tx
+    .select(chatId)
+    .from(copilotChats)
+    .where(or(eq(copilotChats.userId, userId), inArray(copilotChats.workspaceId, workspaceIds)))
+    .unionAll(
+      tx
+        .select(chatId)
+        .from(copilotChats)
+        .innerJoin(workflow, eq(workflow.id, copilotChats.workflowId))
+        .where(
+          or(
+            inArray(workflow.workspaceId, workspaceIds),
+            and(eq(workflow.userId, userId), isNull(workflow.workspaceId))
+          )
+        )
+    )
+  const locked = tx
+    .select(chatId)
+    .from(copilotChats)
+    .where(inArray(copilotChats.id, removed))
+    .orderBy(copilotChats.id)
+    .for('update')
+  /** Counted, so a person's thousands of chat ids are not sent back. */
+  await tx.execute(sql`SELECT count(*) FROM ${locked} AS locked`)
 }
 
 /**

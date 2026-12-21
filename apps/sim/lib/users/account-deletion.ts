@@ -41,6 +41,7 @@ import {
 } from '@/lib/billing/organizations/resource-handoff'
 import {
   enqueueAccountRemovalChatCleanupInTx,
+  lockAccountRemovalChatsTx,
   readAccountRemovalChats,
 } from '@/lib/cleanup/chat-backend-cleanup'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -829,6 +830,8 @@ export async function deleteUserAccount(
       true
     )
     if (executionBlockers.length) throw new AccountDeletionBlockedError(executionBlockers)
+    /** Before the stops below, which write the chats' runs. */
+    await lockAccountRemovalChatsTx(tx, { userId, workspaceIds: doomedWorkspaceIds })
     /**
      * A deleted person's Chat runs stop like their table runs below. Collected before the
      * workspace and user deletes cascade their rows away; delivered after commit.

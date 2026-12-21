@@ -60,6 +60,7 @@ import {
   SUPPORTED_SIM_TOOL_EXECUTION_VERSIONS,
   supportsSimToolExecution,
 } from '@/lib/mothership/async-runs/lifecycle'
+import { lockChatOwnersTx, readChatOwnersTx } from '@/lib/mothership/chat/lock-owners'
 import { TOOL_WATCHDOG_RESUME_GRACE_MS } from '@/lib/mothership/constants'
 import {
   traceMothershipQuery,
@@ -452,14 +453,22 @@ export async function createRunSegment(input: CreateRunSegmentInput) {
       [TraceAttr.CopilotRunProvider]: input.provider ?? undefined,
       [TraceAttr.CopilotRunStatus]: input.status ?? 'active',
     },
-    () => withRunAdmissionLock(input.userId, input.streamId, (tx) => insertRunSegment(tx, input))
+    () =>
+      withRunAdmissionLock(input.userId, input.streamId, async (tx) => {
+        /** The run references the owner it is given, and its chat's only when given none. */
+        const { workspaceId, organizationId } =
+          input.workspaceId || input.organizationId ? input : await readChatOwnersTx(tx, input)
+        await lockChatOwnersTx(tx, { workspaceId, organizationId })
+        return insertRunSegment(tx, input)
+      })
   )
 }
 
 /**
- * Caller holds the Stop/admission lock; its related chat writes commit with this run. The
- * chat row is read FOR SHARE, after that lock as chat admission takes it, so a soft delete
- * either commits first and this run starts stopped, or waits and then stops this run.
+ * Caller holds the Stop/admission lock and the chat's owners (`lockChatOwnersTx`); its related
+ * chat writes commit with this run. The chat row is read FOR SHARE, after those locks as chat
+ * admission takes it, so a soft delete either commits first and this run starts stopped, or waits
+ * and then stops this run.
  */
 export async function insertRunSegment(tx: RunAdmissionTransaction, input: CreateRunSegmentInput) {
   const [chat] = await tx

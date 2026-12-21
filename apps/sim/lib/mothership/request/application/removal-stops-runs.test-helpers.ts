@@ -26,6 +26,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, expect } from 'vitest'
 import { closeRedisConnection } from '@/lib/core/config/redis'
+import type { DbTransaction } from '@/lib/db/types'
 import { SIM_TOOL_EXECUTION_VERSION } from '@/lib/mothership/async-runs/lifecycle'
 import { createRunSegment } from '@/lib/mothership/async-runs/repository'
 import { chatPubSub } from '@/lib/mothership/chat-status'
@@ -81,14 +82,18 @@ export async function seedUser() {
 }
 
 /** A workspace its owner pays for, with each listed member granted access. */
-export async function seedWorkspace(ownerId: string, members: string[] = []) {
-  const id = generateId()
+export async function seedWorkspace(
+  ownerId: string,
+  members: string[] = [],
+  { id = generateId(), forkedFromWorkspaceId }: { id?: string; forkedFromWorkspaceId?: string } = {}
+) {
   workspaceIds.push(id)
   await insertWorkspaceFixture(db, {
     id,
     name: 'Run removal fixture',
     ownerId,
     billedAccountUserId: ownerId,
+    forkedFromWorkspaceId,
   })
   await db.insert(permissions).values(
     [ownerId, ...members].map((userId) => ({
@@ -260,19 +265,15 @@ export async function lockWaiterBehind(...blockers: number[]) {
   return waiter as number
 }
 
-/** Holds the chat row locked while `run` queues work behind it, then commits. */
-export async function whileHolding<T>(
-  chatId: string,
+/** Holds the locks `hold` takes while `run` queues work behind them, then commits. */
+export async function whileHoldingLock<T>(
+  hold: (tx: DbTransaction) => Promise<unknown>,
   run: (holder: number) => Promise<T>
 ): Promise<T> {
   const locked = createDeferred<number>()
   const release = createDeferred<void>()
   const holding = db.transaction(async (tx) => {
-    await tx
-      .select({ id: copilotChats.id })
-      .from(copilotChats)
-      .where(eq(copilotChats.id, chatId))
-      .for('update')
+    await hold(tx)
     const [backend] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
     locked.resolve(backend.pid)
     await release.promise
@@ -286,6 +287,17 @@ export async function whileHolding<T>(
     await holding
   }
 }
+
+/** Holds the chat row locked while `run` queues work behind it, then commits. */
+export const whileHolding = <T>(chatId: string, run: (holder: number) => Promise<T>) =>
+  whileHoldingLock(holdChat(chatId), run)
+
+export const holdChat = (chatId: string) => (tx: DbTransaction) =>
+  tx
+    .select({ id: copilotChats.id })
+    .from(copilotChats)
+    .where(eq(copilotChats.id, chatId))
+    .for('update')
 
 type DirectoryTarget = { workspaceId: string } | { role: 'admin' }
 
@@ -361,7 +373,7 @@ export const STOPPED = { status: 200, body: { stopped: true } }
 export const LIVE = { status: 200, body: { stopped: false } }
 
 /** Registers the suite's per-test reset and its cleanup; call inside the suite's `describe`. */
-export function useRemovalSuite(worker: StubWorker) {
+export function useRemovalSuite(worker: Omit<StubWorker, 'server'>) {
   workerStops = worker.stops
   beforeEach(() => {
     testStreams.clear()

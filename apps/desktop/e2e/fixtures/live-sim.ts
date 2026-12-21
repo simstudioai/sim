@@ -654,6 +654,8 @@ export class SimDatabase {
     try {
       if (this.userIds.length > 0)
         await this.sql.begin(async (tx) => {
+          /** Sim locks a sender's account before their chat; deleting the account last would reverse that. */
+          await tx`select id from "user" where id in ${tx(this.userIds)} order by id for update`
           await tx`delete from workspace where owner_id in ${tx(this.userIds)}`
           await tx`delete from project where owner_id in ${tx(this.userIds)}`
           await tx`delete from "user" where id in ${tx(this.userIds)}`
