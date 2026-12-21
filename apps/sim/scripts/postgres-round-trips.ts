@@ -5,8 +5,9 @@ import { createLogger } from '@sim/logger'
 /**
  * A TCP relay in front of a test Postgres that counts round trips: each time a client sends after
  * the server last spoke on that connection. It is the total over every connection, whether or not
- * they overlap, so it shows a query added or removed and not two queries run at once. Unlike a
- * duration it is the same on every machine.
+ * they overlap, so it shows a query added or removed and not two queries run at once. It barely
+ * depends on the machine, unlike a duration: only a client sending between two parts of one reply,
+ * or a new connection's handshake, can add to it.
  *
  * `GET /` on the control port returns the total so far. Point the app's `DATABASE_URL` at the
  * relay port to have its traffic counted.

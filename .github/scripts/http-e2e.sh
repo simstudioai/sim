@@ -284,6 +284,7 @@ case "$group" in
     ROUND_TRIPS_RELAY_PORT=5433 ROUND_TRIPS_CONTROL_PORT=5434 ROUND_TRIPS_DATABASE_URL="$DATABASE_URL" \
       bun --no-env-file scripts/postgres-round-trips.ts > "$round_trips_log" 2>&1 &
     round_trips_pid=$!
+    wait_ready "$round_trips_pid" http://127.0.0.1:5434 'Postgres round-trip relay'
     relay_database_url="${DATABASE_URL/:5432/:5433}"
     if [ "$relay_database_url" = "$DATABASE_URL" ]; then
       echo "::error::DATABASE_URL must name port 5432, so the app can be pointed at the relay."

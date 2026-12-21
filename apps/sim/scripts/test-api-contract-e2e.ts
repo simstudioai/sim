@@ -21,6 +21,9 @@ import postgres from 'postgres'
  * cursors by a placeholder. A path may cost fewer round trips than the fixture says, never more: a
  * new query on a hot path is a deliberate change to the fixture, not an accident.
  *
+ * When a change is meant to alter an answer or a count, copy the path's new value from `observed`
+ * in the report (the `e2e-reports-cli` artifact in CI) into the fixture.
+ *
  * `API_CONTRACT_E2E_RECORD=true` writes what it saw to the report without comparing, to record
  * the fixture from the code before a change.
  *
@@ -384,7 +387,7 @@ async function observePath(target: ApiPath): Promise<Record<string, Observation>
   return cases
 }
 
-function assertUnchanged(cases: Record<string, Observation>, expectedCases: unknown) {
+function assertUnchanged(name: string, cases: Record<string, Observation>, expectedCases: unknown) {
   assert(isRecordLike(expectedCases), 'The fixture does not have this path')
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(expectedCases).sort(), 'Callers differ')
   for (const [caller, { roundTrips, ...answer }] of Object.entries(cases)) {
@@ -395,6 +398,14 @@ function assertUnchanged(cases: Record<string, Observation>, expectedCases: unkn
     if (roundTrips === undefined) continue
     assert(typeof allowed === 'number', `${caller} has no recorded round trips`)
     assert(roundTrips <= allowed, `${caller} costs ${roundTrips} round trips, up from ${allowed}`)
+    if (roundTrips < allowed) {
+      logger.warn('A path got cheaper: lower its round trips in the fixture to keep the gain', {
+        path: name,
+        caller,
+        roundTrips,
+        allowed,
+      })
+    }
   }
 }
 
@@ -407,7 +418,7 @@ async function run() {
     await check(target.name, async () => {
       const cases = await observePath(target)
       observed[target.name] = cases
-      if (!recording) assertUnchanged(cases, fixture[target.name])
+      if (!recording) assertUnchanged(target.name, cases, fixture[target.name])
     })
   }
   if (recording) return
@@ -424,5 +435,11 @@ try {
   await mkdir(dirname(resolve(reportPath)), { recursive: true })
   await writeFile(reportPath, `${JSON.stringify({ checks, observed }, null, 2)}\n`)
 }
-if (checks.some(({ status }) => status === 'failed')) process.exit(1)
+if (checks.some(({ status }) => status === 'failed')) {
+  logger.error(
+    'If this change is intended, copy the new values from `observed` in the report into scripts/fixtures/api-contract.json',
+    { reportPath }
+  )
+  process.exit(1)
+}
 logger.info('API contract holds', { paths: Object.keys(observed).length, recording })
