@@ -802,6 +802,9 @@ describe('a large group mapped to a workspace', () => {
     }
     await push
     expect(seen.has('processing')).toBe(false)
+    /** A slow request can run out of budget and leave the rest to the worker; settle that event first. */
+    await drainDeferredProjections(directory)
+    expect(await grantedUsers(directory)).toEqual(userIdsOf(joining))
 
     /** A request that dies after its commit leaves the event pending, due within a worker tick. */
     inline.skipped = true
