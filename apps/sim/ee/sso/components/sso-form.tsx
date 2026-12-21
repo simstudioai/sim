@@ -31,6 +31,7 @@ import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { captureClientEvent } from '@/lib/posthog/client'
 import { DEFAULT_POST_AUTH_ROUTE } from '@/app/(auth)/auth-redirect'
 import { AuthFormMessage, AuthLegalFooter, AuthSubmitButton } from '@/app/(auth)/components'
+import { useHydrated } from '@/hooks/use-hydrated'
 
 const logger = createLogger('SSOForm')
 const SSO_SIGN_IN_ERROR = 'Failed to start SSO. Check your email and try again.'
@@ -66,6 +67,17 @@ const validateEmailField = (emailValue: string): string[] => {
   }
 
   return errors
+}
+
+/**
+ * The desktop app cancels the navigation to the provider URL and restarts the sign-in in the system
+ * browser, with the email prefilled from that URL's `login_hint`. Better Auth sets the hint only for
+ * OIDC, so a SAML URL gets it here. It is appended as text because a signed SAML request covers the
+ * exact encoding of its query.
+ */
+function withDesktopLoginHint(url: string, email: string): string {
+  if (!isDesktopApp() || new URL(url).searchParams.has('login_hint')) return url
+  return `${url}&login_hint=${encodeURIComponent(email)}`
 }
 
 interface SSOFormProps {
@@ -121,6 +133,11 @@ function SSOFormContent({
   const [emailErrors, setEmailErrors] = useState<string[]>([])
   const [showEmailValidationError, setShowEmailValidationError] = useState(false)
   const [isHandedOff, setIsHandedOff] = useState(false)
+  /**
+   * Until React handles the form, submitting it reloads `/sso` with the address in the URL and
+   * without the callback. A disabled button also stops Enter, even when a link prefilled the email.
+   */
+  const hydrated = useHydrated()
 
   /**
    * Derived during render rather than seeded into state from an effect: the
@@ -178,6 +195,12 @@ function SSOFormContent({
           callbackUrl: safeCallbackUrl,
           providerId: testProviderId,
         }),
+        fetchOptions: {
+          /** Runs before the client's own success hook, which navigates to `data.url`. */
+          onSuccess: ({ data }) => {
+            if (data?.url) data.url = withDesktopLoginHint(data.url, emailValue)
+          },
+        },
       })
 
       if (!result || result.error) {
@@ -276,7 +299,11 @@ function SSOFormContent({
             disabled={isLoading}
           />
         </AuthField>
-        <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO provider...'>
+        <AuthSubmitButton
+          loading={isLoading}
+          loadingLabel='Redirecting to SSO provider...'
+          disabled={!hydrated || email.trim().length === 0}
+        >
           Continue with SSO
         </AuthSubmitButton>
       </form>

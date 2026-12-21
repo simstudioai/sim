@@ -11,7 +11,7 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { IdempotencyService } from '@/lib/core/idempotency/service'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { credentialGroupOAuthAttemptPrincipal } from '@/lib/credential-groups/application/enrollment-auth'
 import { completePublicCredentialGroupMcpOAuth } from '@/lib/credential-groups/application/public-enrollment'
@@ -30,9 +30,9 @@ import {
   clearVerifier,
   loadOauthRowByState,
   loadPreregisteredClient,
-  type McpOauthCallbackReason,
   makeTimedStep,
   mcpAuthGuarded,
+  type McpOauthCallbackReason,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import { mcpService } from '@/lib/mcp/service'
@@ -141,8 +141,7 @@ async function answerManagedMcpCallback(params: ManagedMcpCallback): Promise<Nex
     throw error
   }
   if (own) return own
-  const { decrypted } = await decryptSecret(repeated)
-  const { status, headers, body }: ManagedMcpCallbackAnswer = JSON.parse(decrypted)
+  const { status, headers, body } = (await decryptSecretJson(repeated)) as ManagedMcpCallbackAnswer
   return new NextResponse(body || null, { status, headers })
 }
 
@@ -260,7 +259,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       await timedStep('clearState(provider_error)', 10_000, () =>
         clearState(initialRow.id, 'callback:provider_error')
       ).catch(() => {})
-    return respond(`Authorization failed: ${errorParam}`, false, 'provider_error', stateRowServerId)
+    return respond(
+      `Authorization failed: ${errorParam}`,
+      false,
+      errorParam === 'access_denied' ? 'provider_denied' : 'provider_error',
+      stateRowServerId
+    )
   }
   if (!state || !code) {
     return respond(

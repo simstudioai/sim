@@ -52,8 +52,7 @@ function columnMutationOptions({
   expectedWorkspaceId,
   tx,
 }: Pick<PerformUpdateTableColumnParams, 'expectedWorkspaceId' | 'tx'>):
-  | []
-  | [ColumnMutationOptions] {
+  [] | [ColumnMutationOptions] {
   if (!expectedWorkspaceId && !tx) return []
   return [{ ...(expectedWorkspaceId ? { expectedWorkspaceId } : {}), ...(tx ? { tx } : {}) }]
 }

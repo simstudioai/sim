@@ -150,7 +150,7 @@ function lexPython(code: string): PythonLexResult {
   const strings: PythonStringToken[] = []
   const comments: Array<[number, number]> = []
   let bracketDepth = 0
-  for (let index = 0; index < code.length; ) {
+  for (let index = 0; index < code.length;) {
     if (code[index] === '#') {
       const end = code.indexOf('\n', index)
       const commentEnd = end === -1 ? code.length : end
@@ -189,7 +189,7 @@ function lexNestedFStringStrings(code: string, token: PythonStringToken): Python
   let brackets = 0
   let inFormatSpec = false
   let comment = false
-  for (let index = contentStart; index < contentEnd; ) {
+  for (let index = contentStart; index < contentEnd;) {
     const character = code[index]
     if (comment) {
       if (character === '\n' || character === '\r') comment = false
@@ -293,13 +293,7 @@ function groupAdjacentStrings(
 }
 
 type FStringPosition =
-  | 'literal'
-  | 'expression'
-  | 'format'
-  | 'conversion'
-  | 'nested-string'
-  | 'comment'
-  | 'debug'
+  'literal' | 'expression' | 'format' | 'conversion' | 'nested-string' | 'comment' | 'debug'
 
 interface FStringExpressionState {
   depth: number

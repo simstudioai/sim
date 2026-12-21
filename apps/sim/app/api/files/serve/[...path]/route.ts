@@ -6,8 +6,8 @@ import { NextResponse } from 'next/server'
 import { fileServeParamsSchema, fileServeQuerySchema } from '@/lib/api/contracts/storage-transfer'
 import {
   concealCrossTenantResourceError,
-  InternalUnauthenticatedError,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { recordStorageKeyUse } from '@/lib/content-use/record'
@@ -42,6 +42,7 @@ import { fetchAuthorizedServableWorkspaceFileBuffer } from '@/lib/workspace-file
 import { finishFileDelivery } from '@/lib/workspace-files/application/finish-file-delivery'
 import { readWorkspaceFileRecordByKey } from '@/lib/workspace-files/application/read-workspace-file-record-by-key'
 import { streamAuthorizedWorkspaceFile } from '@/lib/workspace-files/application/stream-authorized-workspace-file'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { renderSimPageDocumentWithAssets } from '@/lib/workspace-files/page-document.server'
@@ -133,6 +134,7 @@ async function resolveServableBytes(params: {
   workspaceId: string | undefined
   options: ServeOptions
   ownerKey: string | undefined
+  reader: FileReader
   signal: AbortSignal | undefined
 }): Promise<ServableBytes> {
   // `raw` is the stored source, already bounded by the read that produced it, but it
@@ -160,9 +162,10 @@ async function resolveTransformedBytes(params: {
   workspaceId: string | undefined
   options: ServeOptions
   ownerKey: string | undefined
+  reader: FileReader
   signal: AbortSignal | undefined
 }): Promise<ServableBytes> {
-  const { buffer, filename, storageKey, workspaceId, options, ownerKey, signal } = params
+  const { buffer, filename, storageKey, workspaceId, options, ownerKey, reader, signal } = params
 
   // The pdf model for pages: a page file stores its SOURCE (frontmatter +
   // markdown + sim: fences) and serving compiles it to the rendered document,
@@ -173,7 +176,7 @@ async function resolveTransformedBytes(params: {
     const text = buffer.toString('utf8')
     if (isSimPageSource(text)) {
       const rendered = Buffer.from(
-        await renderSimPageDocumentWithAssets(text, { workspaceId }),
+        await renderSimPageDocumentWithAssets(text, { workspaceId, reader }),
         'utf8'
       )
       // Inlines the workspace images the page references, read at their CURRENT content.
@@ -198,6 +201,7 @@ async function resolveTransformedBytes(params: {
     fileName: filename,
     workspaceId,
     ownerKey,
+    reader,
     signal,
   })
   return {
@@ -468,10 +472,12 @@ export const GET = withRouteHandler(
       /** Only a session identifies a person; an internal token's user id reads as the workspace. */
       const knowledgeAccess =
         legacyAuthResult?.authType === AuthType.SESSION ? ('user' as const) : undefined
+      /** Likewise: a file another one embeds is read only as a signed-in person. */
+      const reader = () => legacyAuthResult?.principal ?? null
 
       const response = isUsingCloudStorage()
-        ? await handleCloudProxy(cloudKey, userId, options, request, owner, knowledgeAccess)
-        : await handleLocalFile(cloudKey, userId, options, request, owner, knowledgeAccess)
+        ? await handleCloudProxy(cloudKey, userId, options, request, owner, knowledgeAccess, reader)
+        : await handleLocalFile(cloudKey, userId, options, request, owner, knowledgeAccess, reader)
       // A person opening it is a use; an internal token may be indexing or processing it.
       if (knowledgeAccess && request.method !== 'HEAD' && response.status < 400)
         recordStorageKeyUse(storageContext, cloudKey)
@@ -633,7 +639,8 @@ async function handleLocalFile(
   options: ServeOptions,
   request: NextRequest,
   { context, workspaceId }: StoredFileOwner,
-  knowledgeAccess: KnowledgeFileAccess | undefined
+  knowledgeAccess: KnowledgeFileAccess | undefined,
+  reader: FileReader
 ): Promise<NextResponse> {
   const ownerKey = `user:${userId}`
   const { signal } = request
@@ -691,6 +698,7 @@ async function handleLocalFile(
       workspaceId,
       options,
       ownerKey,
+      reader,
       signal,
     })
 
@@ -722,7 +730,8 @@ async function handleCloudProxy(
   options: ServeOptions,
   request: NextRequest,
   { context, workspaceId }: StoredFileOwner,
-  knowledgeAccess: KnowledgeFileAccess | undefined
+  knowledgeAccess: KnowledgeFileAccess | undefined,
+  reader: FileReader
 ): Promise<NextResponse> {
   const ownerKey = `user:${userId}`
   const { signal } = request
@@ -784,6 +793,7 @@ async function handleCloudProxy(
       workspaceId,
       options,
       ownerKey,
+      reader,
       signal,
     })
 

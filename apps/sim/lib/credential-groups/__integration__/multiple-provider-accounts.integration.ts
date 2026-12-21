@@ -31,8 +31,8 @@ import {
   persistManagedMcpCredential,
 } from '@/lib/credentials/managed-mcp'
 import { decryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
-import { resolveSlackSearchMember } from '@/lib/knowledge/application/slack-search/identity'
 import { mcpService } from '@/lib/mcp/service'
+import { resolveSlackSearchMember } from '@/ee/slack-search/application/identity'
 
 const POLICY = {
   authorizationAppId: 'fixture-app',

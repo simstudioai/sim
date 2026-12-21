@@ -4,7 +4,7 @@ vi.mock('electron', () => import('@/test/electron-mock'))
 
 import type { ConfigStore, OriginValidation } from '@/main/config'
 import { createServerWindow, type ServerWindowDeps } from '@/main/server-window'
-import { dialog, BrowserWindow as MockBrowserWindow, session } from '@/test/electron-mock'
+import { BrowserWindow as MockBrowserWindow, dialog, session } from '@/test/electron-mock'
 
 const CURRENT = 'https://sim.example.com'
 const DEFAULT = 'https://www.sim.ai'

@@ -42,10 +42,7 @@ export const RESUME_FAILED_REASON = 'The resume failed. Open the run log for det
  * - `permanent`: retrying reads the same answer, so a person must step in now.
  */
 export type AutomaticResumeFailureKind =
-  | 'usage_limited'
-  | 'workspace_retired'
-  | 'transient'
-  | 'permanent'
+  'usage_limited' | 'workspace_retired' | 'transient' | 'permanent'
 
 export interface AutomaticResumeWaitingMetadata {
   contextId: string

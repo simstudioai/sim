@@ -1,7 +1,7 @@
 import { task } from '@trigger.dev/sdk'
 import {
-  type BackgroundRetryPolicy,
   backgroundRetryAttemptCeiling,
+  type BackgroundRetryPolicy,
   getBackgroundRetryDecision,
 } from '@/lib/core/errors/background-retry'
 import {

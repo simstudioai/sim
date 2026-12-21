@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyPiiStages } from '@/lib/guardrails/pii-entities'
-import { type RetentionState, retentionChanges } from '@/ee/data-retention/changes'
+import { retentionChanges, type RetentionState } from '@/ee/data-retention/changes'
 
 const state: RetentionState = {
   logDays: 'never',

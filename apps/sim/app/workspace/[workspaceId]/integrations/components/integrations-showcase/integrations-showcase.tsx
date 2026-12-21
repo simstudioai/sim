@@ -129,7 +129,7 @@ export function IntegrationsShowcase({ isTileVisible }: IntegrationsShowcaseProp
         </div>
       </div>
       <div
-        className='pointer-events-none absolute top-0 bottom-0 left-0 rounded-l-xl border border-[var(--border-muted)] border-r-0'
+        className='pointer-events-none absolute top-0 bottom-0 left-0 rounded-l-xl border border-r-0 border-[var(--border-muted)]'
         style={{ width: 'calc(100% - 192px)' }}
       />
       <svg

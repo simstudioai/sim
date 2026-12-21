@@ -194,7 +194,6 @@ export function getToolCallUI(data: MothershipStreamV1ToolCallDescriptor): {
   simExecutable: boolean
   internal: boolean
   hidden: boolean
-  inbandOwned: boolean
 } {
   const raw = toRecord(data.ui)
   return {
@@ -203,7 +202,6 @@ export function getToolCallUI(data: MothershipStreamV1ToolCallDescriptor): {
     simExecutable: data.executor === MothershipStreamV1ToolExecutor.sim,
     internal: raw.internal === true,
     hidden: raw.hidden === true,
-    inbandOwned: raw.inbandOwned === true,
   }
 }
 

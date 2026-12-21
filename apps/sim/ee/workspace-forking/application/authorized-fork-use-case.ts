@@ -4,6 +4,7 @@ import {
   defineAuthorizedWorkspaceUseCase,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import {
+  copilotInvocationSecretAuthority,
   isCopilotWorkspaceInvocation,
   markCopilotWorkspaceInvocation,
 } from '@/lib/core/application/copilot-workspace-invocation'
@@ -16,6 +17,7 @@ import type { WorkspaceOperation } from '@/lib/core/application/workspace-operat
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { assertForkingEnabled } from '@/ee/workspace-forking/lib/lineage/authz'
 import { type ForkEdge, resolveForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
@@ -102,20 +104,23 @@ async function authorizeOtherForkWorkspace(
   }
   let otherPrincipal = principal
   if (principal.kind === 'delegated') {
-    if (
-      !isCopilotWorkspaceInvocation(principal) ||
-      other.organizationId !== context.workspaceOrganizationId
-    ) {
+    const secretAuthority = copilotInvocationSecretAuthority(principal)
+    if (!secretAuthority || other.organizationId !== context.workspaceOrganizationId) {
       throw new OrchestrationError('not_found', 'Workspace not found in this organization')
     }
     otherPrincipal = Object.freeze({
       ...createCopilotChatPrincipal(
-        { userId: context.userId, workspaceId: other.id, chatId: principal.resourceScope?.chatId },
+        {
+          userId: context.userId,
+          userIsActing: secretAuthority.userIsActing,
+          workspaceId: other.id,
+          chatId: principal.resourceScope?.chatId,
+        },
         principal.audience
       ),
       expiresAt: principal.expiresAt,
     })
-    markCopilotWorkspaceInvocation(otherPrincipal)
+    markCopilotWorkspaceInvocation(otherPrincipal, secretAuthority)
   }
   await withinAuthorizedWorkspaceOperation(() =>
     authorizeWorkspaceOperation(otherPrincipal, operation, otherContext, {
@@ -124,7 +129,10 @@ async function authorizeOtherForkWorkspace(
   )
   if (principal.kind === 'delegated' && other.organizationId) {
     /** permission-group-enforced: copilot.use — explicit secondary targets retain their own agent access. */
-    await assertWorkspaceCapability(context.userId, other.id, 'copilot.use', other.organizationId)
+    await assertWorkspaceCapability(context.userId, other.id, 'copilot.use', {
+      grants: principalHoldsGrants(principal, context.userId),
+      organizationId: other.organizationId,
+    })
   }
   return otherPrincipal
 }

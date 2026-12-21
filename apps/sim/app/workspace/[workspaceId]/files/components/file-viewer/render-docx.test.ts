@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createDocx,
   IMAGE,
@@ -39,8 +39,10 @@ beforeEach(() => {
   )
 })
 
+afterEach(() => document.body.replaceChildren())
+
 async function render(parts: Parameters<typeof createDocx>[0]) {
-  return renderDocx(await createDocx(parts))
+  return renderDocx(await createDocx(parts), document.body)
 }
 
 /** What a reader sees on each page, with the blocks and cells apart. */
@@ -59,9 +61,9 @@ describe('pages of a document Word has laid out', () => {
     expect(
       await pageTexts({
         body: paragraph(
-          run('one') +
-            run('two', RENDERED) +
-            `<w:hyperlink r:id="link">${run('three')}${run('four', RENDERED)}</w:hyperlink>` +
+          `${
+            run('one') + run('two', RENDERED)
+          }<w:hyperlink r:id="link">${run('three')}${run('four', RENDERED)}</w:hyperlink>` +
             `<w:ins>${run('five', RENDERED)}</w:ins>`
         ),
       })
@@ -218,17 +220,248 @@ describe('pages of a document Word has laid out', () => {
   })
 })
 
-it('starts a page at each section and typed break when Word has recorded none', async () => {
-  expect(
-    await pageTexts({
-      body: [
-        paragraph(`${run('one')}<w:r>${EXPLICIT}</w:r>`),
-        paragraph(run('two'), section()),
-        paragraph(run('three'), section({ type: 'continuous' })),
-      ].join(''),
-      sectPr: section({ type: 'continuous' }),
+describe('pages of a document made by code', () => {
+  /**
+   * Every paragraph and row is 100 tall and the body starts at the top of the page. jsdom leaves the
+   * page's height and bottom margin in pt (792, 72), so a Letter page has 720 for the body: seven.
+   */
+  function stubLayout() {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.tagName === 'P' || this.tagName === 'TR' ? 100 : 0
     })
-  ).toEqual(['one', 'two', 'three', ''])
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      const siblings = Array.from(this.parentElement?.children ?? [])
+      return siblings
+        .slice(0, siblings.indexOf(this))
+        .reduce((top, sibling) => top + (sibling as HTMLElement).offsetHeight, 0)
+    })
+  }
+  const LETTER_WITH_MARGINS =
+    '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:bottom="1440" w:left="1440" w:right="1440" w:header="720" w:footer="720"/></w:sectPr>'
+  const paragraphs = (count: number, from = 1) =>
+    Array.from({ length: count }, (_, index) => paragraph(run(`p${from + index}`)))
+
+  it('end each page where its body is full', async () => {
+    stubLayout()
+    expect(await pageTexts({ body: paragraphs(16).join(''), sectPr: LETTER_WITH_MARGINS })).toEqual(
+      ['p1|p2|p3|p4|p5|p6|p7', 'p8|p9|p10|p11|p12|p13|p14', 'p15|p16']
+    )
+  })
+
+  it('move a heading kept with the next paragraph to the next page with it', async () => {
+    stubLayout()
+    const heading = paragraph(run('heading'), '<w:keepNext/>')
+    expect(
+      await pageTexts({
+        body: [...paragraphs(6), heading, ...paragraphs(2, 7)].join(''),
+        sectPr: LETTER_WITH_MARGINS,
+      })
+    ).toEqual(['p1|p2|p3|p4|p5|p6', 'heading|p7|p8'])
+  })
+
+  it('split a table between rows and repeat its header rows', async () => {
+    stubLayout()
+    const header = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cell(paragraph(run('head')))}</w:tr>`
+    const rows = Array.from({ length: 9 }, (_, index) => row(cell(paragraph(run(`r${index + 1}`)))))
+    expect(await pageTexts({ body: table(header, ...rows), sectPr: LETTER_WITH_MARGINS })).toEqual([
+      'head|r1|r2|r3|r4|r5|r6',
+      'head|r7|r8|r9',
+    ])
+  })
+
+  it('leave the document already on screen unstyled by the layout draft', async () => {
+    const shown = document.createElement('section')
+    shown.className = 'docx'
+    const text = document.createElement('span')
+    shown.append(text)
+    document.body.append(shown)
+    let shownFont: string | undefined
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      get: () => {
+        shownFont = getComputedStyle(text).fontFamily
+        return { ready: Promise.resolve() }
+      },
+    })
+
+    try {
+      await render({
+        styles: `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria"/></w:rPr></w:rPrDefault></w:docDefaults>`,
+        body: paragraph(run('one')),
+      })
+    } finally {
+      Reflect.deleteProperty(document, 'fonts')
+    }
+
+    expect(shownFont).toBeDefined()
+    expect(shownFont).not.toMatch(/Cambria/)
+  })
+
+  it('read a header image once for the layout draft and all pages', async () => {
+    const { pages } = await render({
+      header: IMAGE,
+      body: paragraph(`${run('one')}<w:r>${EXPLICIT}</w:r>`) + paragraph(run('two')),
+      sectPr:
+        '<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>',
+    })
+
+    expect(pages.map((page) => page.querySelector('img')?.getAttribute('src'))).toEqual(
+      Array(2).fill('blob:test/1')
+    )
+    expect(createdBlobUrls).toBe(1)
+  })
+
+  it('split a table between rows whose cells start with a nested table', async () => {
+    stubLayout()
+    const rows = Array.from({ length: 9 }, (_, index) =>
+      row(cell(table(row(cell(paragraph(run(`r${index + 1}`)))))))
+    )
+    expect(await pageTexts({ body: table(...rows), sectPr: LETTER_WITH_MARGINS })).toEqual([
+      'r1|r2|r3|r4|r5|r6|r7',
+      'r8|r9',
+    ])
+  })
+
+  it('start a page at each typed break and section, and share one with a continuous section', async () => {
+    expect(
+      await pageTexts({
+        body: [
+          paragraph(`${run('one')}<w:r>${EXPLICIT}</w:r>`),
+          paragraph(run('two'), section()),
+          paragraph(run('three'), section({ type: 'continuous' })),
+        ].join(''),
+        sectPr: section({ type: 'continuous' }),
+      })
+    ).toEqual(['one', 'two|three'])
+  })
+})
+
+describe('page numbers of a document', () => {
+  const complexField = (code: string, cached = '') =>
+    `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${cached && run(cached)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`
+  /** Three pages, each with the header. */
+  const headerTexts = async (header: string) => {
+    const { pages } = await render({
+      header,
+      body:
+        paragraph(run('one')) + paragraph(run('two', RENDERED)) + paragraph(run('three', RENDERED)),
+      sectPr:
+        '<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>',
+    })
+    return pages.map((page) => page.querySelector('header')?.textContent)
+  }
+
+  it('show each page its own number and the page count', async () => {
+    expect(
+      await headerTexts(
+        `<w:p>${run('Page ')}${complexField('PAGE', '9')}${run(' of ')}${complexField('NUMPAGES')}</w:p>`
+      )
+    ).toEqual(['Page 1 of 3', 'Page 2 of 3', 'Page 3 of 3'])
+  })
+
+  it('come from a simple field, and from field parts sharing a run with text', async () => {
+    expect(
+      await headerTexts(
+        `<w:p>${run('Page ')}<w:fldSimple w:instr="PAGE">${run('1')}</w:fldSimple><w:r><w:t>/</w:t><w:fldChar w:fldCharType="begin"/><w:instrText>NUMPAGES</w:instrText><w:fldChar w:fldCharType="separate"/><w:fldChar w:fldCharType="end"/></w:r></w:p>`
+      )
+    ).toEqual(['Page 1/3', 'Page 2/3', 'Page 3/3'])
+  })
+
+  it('restart the count where a section says, in its number format', async () => {
+    const numbered = (numbering: string) =>
+      `<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType ${numbering}/></w:sectPr>`
+    const { pages } = await render({
+      header: `<w:p>${complexField('PAGE', '9')}</w:p>`,
+      body:
+        paragraph(run('one')) +
+        paragraph(run('two', RENDERED), numbered('w:fmt="lowerRoman"')) +
+        paragraph(run('three')) +
+        paragraph(run('four', RENDERED)),
+      sectPr: numbered('w:start="1"'),
+    })
+
+    expect(pages.map((page) => page.querySelector('header')?.textContent)).toEqual([
+      'i',
+      'ii',
+      '1',
+      '2',
+    ])
+  })
+
+  it("write a field in its own number format over its section's", async () => {
+    const { pages } = await render({
+      header: `<w:p>${complexField('PAGE \\* ROMAN \\* MERGEFORMAT')}${run('-')}${complexField('PAGE \\* Arabic')}</w:p>`,
+      body: paragraph(run('one')) + paragraph(run('two', RENDERED)),
+      sectPr:
+        '<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType w:fmt="lowerLetter"/></w:sectPr>',
+    })
+
+    expect(pages.map((page) => page.querySelector('header')?.textContent)).toEqual(['I-1', 'II-2'])
+  })
+
+  it('number a section that starts partway down a page by its own count and format', async () => {
+    expect(
+      await pageTexts({
+        body: paragraph(run('one'), section()) + paragraph(`${run('two ')}${complexField('PAGE')}`),
+        sectPr:
+          '<w:sectPr><w:type w:val="continuous"/><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType w:start="5" w:fmt="upperRoman"/></w:sectPr>',
+      })
+    ).toEqual(['one|two V'])
+  })
+
+  it('point a page reference at the page of its bookmark', async () => {
+    const { pages } = await render({
+      body:
+        paragraph(
+          `<w:hyperlink w:anchor="_Toc1">${run('Results')}<w:r><w:tab/></w:r>${complexField('PAGEREF _Toc1 \\h')}</w:hyperlink>`
+        ) +
+        paragraph(
+          `<w:bookmarkStart w:id="1" w:name="_Toc1"/>${run('Results', RENDERED)}<w:bookmarkEnd w:id="1"/>`
+        ),
+    })
+
+    expect(pages[0].textContent).toMatch(/^Results\s2$/)
+  })
+})
+
+describe('default styles of a document', () => {
+  it('give text in a paragraph or table that names no style the default style', async () => {
+    const fonts = (name: string) => `<w:rPr><w:rFonts w:ascii="${name}" w:hAnsi="${name}"/></w:rPr>`
+    const { content } = await render({
+      styles: `<w:docDefaults><w:rPrDefault>${fonts('Cambria')}</w:rPrDefault></w:docDefaults>
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal">${fonts('Calibri')}</w:style>
+        <w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>`,
+      body: paragraph(run('body')) + table(row(cell(paragraph(run('cell'))))),
+    })
+    document.body.append(content)
+
+    const spans = Array.from(document.body.querySelectorAll('section span'))
+    expect(spans.map((span) => getComputedStyle(span).fontFamily.split(',')[0])).toEqual([
+      '"Calibri"',
+      '"Calibri"',
+    ])
+    expect(getComputedStyle(document.body.querySelector('td') as Element).paddingLeft).toBe('5.4pt')
+  })
+})
+
+describe('headers of a document', () => {
+  it('leave the first page of a section with a title page without the header of the others', async () => {
+    const { pages } = await render({
+      header: paragraph(run('header')),
+      body: paragraph(run('one')) + paragraph(run('two', RENDERED)),
+      sectPr:
+        '<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:pgSz w:w="12240" w:h="15840"/><w:titlePg/></w:sectPr>',
+    })
+
+    expect(pages.map((page) => page.querySelector('header')?.textContent ?? null)).toEqual([
+      null,
+      'header',
+    ])
+  })
 })
 
 describe('fonts of a document', () => {

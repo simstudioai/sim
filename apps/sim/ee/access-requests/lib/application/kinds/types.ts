@@ -9,6 +9,7 @@ import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import type { AccessRequestDecision } from '@/ee/access-requests/lib/schemas'
 import type { StoredAccessRequestTarget } from '@/ee/access-requests/lib/targets'
 import type {
+  AccessRequestOutcomeChoice,
   AccessRequestPreview,
   AccessRequestRecord,
   ResolveAccessRequestDecision,
@@ -45,6 +46,8 @@ export interface AccessRequestKindReviewArgs {
   target: StoredAccessRequestTarget
   actor: AccessRequestActor
   prepared: PreparedAccessRequestReview | null
+  /** What the reviewer chose for a permission request; `policy` when not given. */
+  choice?: AccessRequestOutcomeChoice
   /**
    * Given in a resolve, the transaction the apply runs in: the review locks what the apply reads
    * and writes, so none of it changes between the fingerprint check and the write.
@@ -81,17 +84,23 @@ interface AccessRequestKindReview {
 export interface AccessRequestKindResolver {
   /** Names the kind in a refusal of another kind's apply field. */
   label: string
-  /** The apply field this kind takes; null when apply takes none. */
-  applyField: AccessRequestApplyField | null
+  /** The apply fields this kind takes. */
+  applyFields: readonly AccessRequestApplyField[]
   prepare(
     row: StoredAccessRequest,
     target: StoredAccessRequestTarget
   ): Promise<PreparedAccessRequestReview>
-  /** Locks the platform orders ahead of the organization mutation lock, taken first in a resolve. */
+  /**
+   * Locks taken first in a resolve's apply, before the use case takes the organization mutation
+   * lock: those the platform orders before that lock, and the rows a kind must hold before the
+   * workspace row. Member rows rank after the organization mutation lock, so a kind that locks
+   * them here takes that lock itself first, as `lockApproverAndRequester` does.
+   */
   lock?(
     executor: DbTransaction,
     row: StoredAccessRequest,
-    target: StoredAccessRequestTarget
+    target: StoredAccessRequestTarget,
+    actor: AccessRequestActor
   ): Promise<AccessRequestKindLocks | undefined>
   /** Refuses an actor who may not decide the request at all, declining included. */
   assertMayResolve?(row: StoredAccessRequest, actor: AccessRequestActor): void

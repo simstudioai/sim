@@ -35,14 +35,12 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const {
   mockGetWorkspaceHostContextForViewer,
-  mockGetWorkspacePermissions,
   mockKnowledgePresenterList,
   mockListPinnedItemsForUser,
   mockListWorkspacesForViewer,
   mockListMothershipChats,
 } = vi.hoisted(() => ({
   mockGetWorkspaceHostContextForViewer: vi.fn(),
-  mockGetWorkspacePermissions: vi.fn(),
   mockKnowledgePresenterList: vi.fn(),
   mockListPinnedItemsForUser: vi.fn(),
   mockListWorkspacesForViewer: vi.fn(),
@@ -58,9 +56,6 @@ vi.mock('@/lib/pinned-items/queries', () => ({
   listPinnedItemsForUser: mockListPinnedItemsForUser,
 }))
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
-vi.mock('@/lib/workspaces/permissions/viewer', () => ({
-  getWorkspacePermissionsForAuthorizedViewer: mockGetWorkspacePermissions,
-}))
 vi.mock('@/lib/workflows/queries', () => workflowsQueriesMock)
 vi.mock('@/lib/workspaces/list', () => ({
   listWorkspacesForViewer: mockListWorkspacesForViewer,
@@ -142,7 +137,6 @@ describe('workspace list prefetches', () => {
     mockListPinnedItemsForUser.mockResolvedValue([])
     mockListWorkflowsForUser.mockResolvedValue([])
     mockGetUserProfile.mockResolvedValue({ id: USER_ID, name: 'Ada', email: 'a@b.c' })
-    mockGetWorkspacePermissions.mockResolvedValue({ users: [] })
     mockListMothershipChats.mockResolvedValue([])
     mockListWorkspacesForViewer.mockResolvedValue({
       workspaces: [],

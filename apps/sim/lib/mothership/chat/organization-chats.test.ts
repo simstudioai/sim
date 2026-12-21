@@ -48,6 +48,7 @@ vi.mock('@/lib/core/application/organization-authorization', () => organizationA
 const principal = () =>
   createTrustedOrganizationCopilotPrincipal(
     {
+      userIsActing: true,
       userId: 'member-1',
       organizationId: 'org-1',
       chatId: 'private-chat',
@@ -214,7 +215,7 @@ describe('organization Build admission', () => {
     async ({ role, billing, denied, allowed }) => {
       authorize.mockResolvedValue({ userId: 'member-1', organizationId: 'org-1', role })
       permissionConfig.mockResolvedValue({ disableWorkspaceCreation: denied })
-      setEnvFlags({ isBillingEnabled: billing, isMothershipBenchmarkEnabled: true })
+      setEnvFlags({ isBillingEnabled: billing, isMothershipPlanEnabled: true })
       dbChainMockFns.returning.mockResolvedValue([{ id: 'new-chat' }])
       for (const mode of ['agent', 'plan'] as const) {
         for (const operation of [authorizeOrganizationChat, createOrganizationChat]) {
@@ -229,7 +230,7 @@ describe('organization Build admission', () => {
         }
       }
       if (!allowed) expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-      expect(permissionConfig).toHaveBeenCalledWith('org-1')
+      expect(permissionConfig).toHaveBeenCalledWith('org-1', 'member-1')
     }
   )
   it('keeps Search and saved-history reads available without Build permission', async () => {

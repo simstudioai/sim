@@ -61,8 +61,7 @@ export interface AffinityGetCompanyParams extends AffinityAuthParams {
 }
 
 export interface AffinitySearchEntitiesParams
-  extends AffinityCursorParams,
-    AffinityTotalCountParams {
+  extends AffinityCursorParams, AffinityTotalCountParams {
   filters?: string | Record<string, unknown>
   sorts?: string | Record<string, unknown>[]
   searchTerm?: string
@@ -162,8 +161,7 @@ export interface AffinityGetListFieldDropdownOptionParams extends AffinityAuthPa
   dropdownOptionId: string
 }
 
-export interface AffinityUpdateListFieldDropdownOptionParams
-  extends AffinityGetListFieldDropdownOptionParams {
+export interface AffinityUpdateListFieldDropdownOptionParams extends AffinityGetListFieldDropdownOptionParams {
   text: string
   rank?: number
   color?: string
@@ -171,8 +169,7 @@ export interface AffinityUpdateListFieldDropdownOptionParams
   winRate?: number
 }
 
-export interface AffinityDeleteListFieldDropdownOptionParams
-  extends AffinityGetListFieldDropdownOptionParams {}
+export interface AffinityDeleteListFieldDropdownOptionParams extends AffinityGetListFieldDropdownOptionParams {}
 
 export interface AffinityListListEntriesParams extends AffinityCursorParams {
   listId: string
@@ -238,8 +235,7 @@ export interface AffinityListNotesParams extends AffinityFilterParams, AffinityT
 }
 
 export interface AffinityListTranscriptsParams
-  extends AffinityFilterParams,
-    AffinityTotalCountParams {}
+  extends AffinityFilterParams, AffinityTotalCountParams {}
 
 export interface AffinityCreateNoteParams extends AffinityAuthParams {
   type: string
@@ -279,8 +275,7 @@ export interface AffinityUpdateNoteParams extends AffinityNoteIdParams {
 export interface AffinityDeleteNoteParams extends AffinityNoteIdParams {}
 
 export interface AffinityNoteCollectionParams
-  extends AffinityFilterParams,
-    AffinityTotalCountParams {
+  extends AffinityFilterParams, AffinityTotalCountParams {
   noteId: string
 }
 
@@ -317,14 +312,12 @@ export interface AffinityListFieldValueChangesParams extends AffinityFilterParam
 }
 
 export interface AffinityListInferredConnectionsParams
-  extends AffinityCursorParams,
-    AffinityTotalCountParams {
+  extends AffinityCursorParams, AffinityTotalCountParams {
   filter: string
 }
 
 export interface AffinityListRemindersParams
-  extends AffinityFilterParams,
-    AffinityTotalCountParams {}
+  extends AffinityFilterParams, AffinityTotalCountParams {}
 
 export interface AffinityCreateReminderParams extends AffinityAuthParams {
   type: string
@@ -348,8 +341,7 @@ export interface AffinityGetTranscriptParams extends AffinityAuthParams {
 }
 
 export interface AffinityListTranscriptFragmentsParams
-  extends AffinityCursorParams,
-    AffinityTotalCountParams {
+  extends AffinityCursorParams, AffinityTotalCountParams {
   transcriptId: string
 }
 

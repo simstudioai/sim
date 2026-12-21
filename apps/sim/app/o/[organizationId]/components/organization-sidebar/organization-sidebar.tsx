@@ -50,13 +50,14 @@ const logger = createLogger('OrganizationSidebar')
  */
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
-interface OrganizationChatsProps
-  extends Omit<ComponentProps<typeof ChatsSection>, 'chats' | 'isLoading'> {
+interface OrganizationChatsProps extends Omit<
+  ComponentProps<typeof ChatsSection>,
+  'chats' | 'isLoading'
+> {
   organizationId: string
 }
 
 interface OrganizationSidebarProps {
-  benchmarkEnabled?: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
   meetingsEnabled?: boolean
@@ -77,7 +78,6 @@ function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps)
  * the chrome through {@link useSidebarChrome}.
  */
 export const OrganizationSidebar = memo(function OrganizationSidebar({
-  benchmarkEnabled = false,
   simLinksEnabled = false,
   peopleEnabled = false,
   meetingsEnabled = false,
@@ -105,7 +105,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
     mothershipAvailable: canUseHome,
-    benchmarkEnabled,
     simLinksEnabled,
     peopleEnabled,
     meetingsEnabled,
@@ -281,7 +280,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
                   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                   scrollFadeClass,
-                  'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+                  'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                 )}
                 {...scrollFadeAttributes(scrollEdges)}
               >

@@ -1,4 +1,5 @@
 import { PASTE_LIMITS } from '@sim/utils/paste'
+import { detectBomlessUtf16 } from '@/lib/file-parsers/utils'
 
 export const MAX_TEXT_PREVIEW_BYTES = PASTE_LIMITS.TEXT_EDITOR_BYTES
 
@@ -39,8 +40,15 @@ export function restoreByteOrderMark(text: string, encoding: FileTextEncoding | 
   return encoding === 'utf-8-bom' ? BYTE_ORDER_MARK + text : text
 }
 
-/** Decodes the whole file at once, so a character split between chunks is never read as invalid. */
+/**
+ * Decodes the whole file at once, so a character split between chunks is never read as invalid.
+ * UTF-16 without a byte order mark can pass for UTF-8, and the server refuses to change it as such.
+ */
 function decodeFileText(bytes: Uint8Array): FileText {
+  const unmarkedUtf16 = detectBomlessUtf16(bytes)
+  if (unmarkedUtf16) {
+    return { text: new TextDecoder(unmarkedUtf16).decode(bytes), encoding: 'unsupported' }
+  }
   try {
     return splitByteOrderMark(
       new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -62,6 +70,61 @@ function decodeUnsupportedText(bytes: Uint8Array): string {
   return isMarkedUtf8 || DECODED_NON_ASCII.test(utf8)
     ? utf8
     : new TextDecoder('windows-1252').decode(bytes)
+}
+
+/** Bytes read from the start of a file to tell whether it is text. */
+export const TEXT_SAMPLE_BYTES = 8192
+
+/**
+ * Whether a file's first bytes are text, by the rule git uses: binary data almost always holds a NUL
+ * byte within its first 8 KB, and text never does unless it is UTF-16, which starts with its byte
+ * order mark. Text in a legacy encoding counts, since {@link readFileText} shows it legibly; UTF-16
+ * without a mark does not, since its NUL bytes look like binary data.
+ */
+function isTextSample(sample: Uint8Array): boolean {
+  if ((sample[0] === 0xff && sample[1] === 0xfe) || (sample[0] === 0xfe && sample[1] === 0xff)) {
+    return true
+  }
+  return !sample.includes(0)
+}
+
+/** What a file's first bytes show it to be, for a file of no type the viewer knows. */
+export type FileSampleKind = 'text' | 'zip' | 'binary'
+
+/** A zip archive starts with a local file header, or with the end record when it is empty. */
+function isZipSample(sample: Uint8Array): boolean {
+  return (
+    sample[0] === 0x50 &&
+    sample[1] === 0x4b &&
+    ((sample[2] === 0x03 && sample[3] === 0x04) || (sample[2] === 0x05 && sample[3] === 0x06))
+  )
+}
+
+/** Tells a zip archive, such as a `.plugin` or `.skill` bundle, from text and other binary data. */
+export function sampleKind(sample: Uint8Array): FileSampleKind {
+  if (isZipSample(sample)) return 'zip'
+  return isTextSample(sample) ? 'text' : 'binary'
+}
+
+/** Reads at most `limit` bytes from the start of a response body and cancels the rest. */
+export async function readResponseSample(response: Response, limit: number): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array()
+  const reader = response.body.getReader()
+  const sample = new Uint8Array(limit)
+  let length = 0
+  try {
+    while (length < limit) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const take = Math.min(value.byteLength, limit - length)
+      sample.set(value.subarray(0, take), length)
+      length += take
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+  return sample.subarray(0, length)
 }
 
 /** Bounds decoded text; Content-Length measures wire bytes for encoded responses. */

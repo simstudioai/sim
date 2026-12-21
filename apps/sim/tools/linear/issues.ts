@@ -32,18 +32,17 @@ export const ISSUE_FIELDS = `
   cycle { id number name }
 `
 
-export interface LinearIssueNode
-  extends Omit<
-    LinearIssueRecord,
-    | 'teamId'
-    | 'teamName'
-    | 'projectId'
-    | 'projectName'
-    | 'cycleId'
-    | 'cycleNumber'
-    | 'cycleName'
-    | 'labels'
-  > {
+export interface LinearIssueNode extends Omit<
+  LinearIssueRecord,
+  | 'teamId'
+  | 'teamName'
+  | 'projectId'
+  | 'projectName'
+  | 'cycleId'
+  | 'cycleNumber'
+  | 'cycleName'
+  | 'labels'
+> {
   team?: { id: string; name: string } | null
   project?: { id: string; name: string } | null
   cycle?: { id: string; number: number; name: string | null } | null

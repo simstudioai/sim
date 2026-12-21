@@ -17,6 +17,7 @@ import { and, eq } from 'drizzle-orm'
 import { appendTableEvent } from '@/lib/table/events'
 import { TableRowNotFoundError } from '@/lib/table/rows/errors'
 import { writeExecutionsPatch } from '@/lib/table/rows/executions'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import {
   createTableRowSecretProvenanceFromEncryptedExecution,
   createUnknownTableRowSecretProvenance,
@@ -100,6 +101,7 @@ export async function writeWorkflowGroupState(
            * already actorless on both the meter and the gate.
            */
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         requestId,
@@ -120,7 +122,7 @@ export async function writeWorkflowGroupState(
           and(
             eq(userTableRows.id, rowId),
             eq(userTableRows.tableId, tableId),
-            eq(userTableRows.workspaceId, workspaceId)
+            tableInWorkspace(tableId, workspaceId)
           )
         )
         .limit(1)

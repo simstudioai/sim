@@ -12,10 +12,10 @@ import {
   checkWorkflowDir,
   readCheckDeclarations,
   reportCheck,
-  type StrictOptions,
   strictFlags,
   strictHelp,
   strictMode,
+  type StrictOptions,
   typeCheckWorkspace,
   workspaceWorkflowKeys,
 } from './source-check'
@@ -28,7 +28,7 @@ import {
 } from './source-dir'
 import { credentialRefused, unreachableReason } from './source-status'
 import { cachedCatalog, loadCatalog } from './source-tree'
-import { TYPES_HELP, type TypesOptions, typesFlag } from './source-types'
+import { TYPES_HELP, typesFlag, type TypesOptions } from './source-types'
 import { verboseFlag } from './source-ui'
 import { assertWorkspaceDir } from './workspace-source-dir'
 

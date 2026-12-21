@@ -26,11 +26,11 @@ export function ModelSettingTrigger({
             aria-description={valueLabel}
             leftAdornment={
               <>
-                <Icon className='@max-[320px]/input-toolbar:block hidden size-[14px] text-[var(--text-icon)]' />
-                <span className='flex @max-[320px]/input-toolbar:hidden min-w-0 items-center gap-2'>
+                <Icon className='hidden size-[14px] text-[var(--text-icon)] @max-[320px]/input-toolbar:block' />
+                <span className='flex min-w-0 items-center gap-2 @max-[320px]/input-toolbar:hidden'>
                   <OverflowText
                     label={valueLabel}
-                    className='text-[var(--text-icon)] text-sm'
+                    className='text-sm text-[var(--text-icon)]'
                     focusTarget='nearest-interactive'
                   />
                   {showChevron && (

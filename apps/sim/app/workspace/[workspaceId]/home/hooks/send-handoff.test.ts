@@ -48,7 +48,7 @@ it('keeps lost-context evidence when a recovered handoff is written again', () =
         kind: 'browser_tab',
         tabId: 'tab-a',
         label: 'Browser',
-        selection: { text: 'Selected passage', title: 'x'.repeat(513) },
+        selection: { text: 'x'.repeat(100_001) },
       },
     ],
   })

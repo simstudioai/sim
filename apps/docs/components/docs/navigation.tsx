@@ -51,7 +51,7 @@ function NavigationItem({ node, pathname, onNavigate }: NavigationItemProps) {
 
   if (node.kind === 'label')
     return (
-      <li className='px-2 pt-4 pb-1.5 text-[var(--docs-muted)] text-docs-caption first:pt-0'>
+      <li className='px-2 pt-4 pb-1.5 text-docs-caption text-[var(--docs-muted)] first:pt-0'>
         {node.title}
       </li>
     )
@@ -89,7 +89,7 @@ function NavigationItem({ node, pathname, onNavigate }: NavigationItemProps) {
               aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.title}`}
               aria-expanded={expanded}
               onClick={toggle}
-              className='mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-md opacity-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] group-focus-within/branch:opacity-100 group-hover/branch:opacity-100 [@media(hover:none)]:opacity-100'
+              className='mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-md opacity-0 group-focus-within/branch:opacity-100 group-hover/branch:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] [@media(hover:none)]:opacity-100'
             >
               <ChevronDown
                 className={cn('size-4 transition-transform', !expanded && '-rotate-90')}

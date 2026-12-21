@@ -1,20 +1,12 @@
-import {
-  readEncryptionKey,
-  readEncryptionKeyOrNull,
-  UNUSABLE_KEY_REASON,
-} from '@sim/db/sealed-text'
+import { readOpeningKey, unopenedValueDetails, writeSealingKey } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
-import { isFalsyEnv } from '@sim/utils/coerce'
 import { customType } from 'drizzle-orm/pg-core'
-import { type SecretLeafShape, sealSecretLeaves, sealSubBlocks } from './secret-leaves'
+import { sealSecretLeaves, sealSubBlocks, type SecretLeafShape } from './secret-leaves'
 
 const logger = createLogger('SealedJson')
-/** Operators read the sealing state and key id from this report, so it logs at any level. */
-const reportLogger = createLogger('WorkflowSecretSealing', { enabled: true, logLevel: 'INFO' })
 
 let reportedUnopenedLeaf = false
-let reportedSealing = false
 
 /**
  * The one context every sealed leaf of a JSON column is bound to. A secret typed into a block is
@@ -34,19 +26,22 @@ export const SEALED_JSON_CONTEXT = 'workflow-field-secret:v1'
  * unopened secret is never mistaken for an absent one.
  */
 function openLeaf(envelope: string): unknown {
-  const key = readEncryptionKey()
+  const key = readOpeningKey()
   try {
     return JSON.parse(unseal(envelope, key, SEALED_JSON_CONTEXT))
-  } catch {
-    reportUnopenedLeaf()
+  } catch (error) {
+    reportUnopenedLeaf(error, envelope)
     return envelope
   }
 }
 
-function reportUnopenedLeaf(): void {
+function reportUnopenedLeaf(error: unknown, envelope: string): void {
   if (reportedUnopenedLeaf) return
   reportedUnopenedLeaf = true
-  logger.warn('A sealed JSON leaf did not open and was read as stored')
+  logger.warn(
+    'A sealed JSON leaf did not open and was read as stored',
+    unopenedValueDetails(error, envelope)
+  )
 }
 
 /**
@@ -122,53 +117,17 @@ function openPausedSnapshot(seed: unknown): unknown {
   if (typeof snapshot !== 'string' || !snapshot.includes('"enc:v1:')) return seed
   let key: Buffer | undefined
   const opened = snapshot.replace(QUOTED_ENVELOPE, (quoted, envelope: string) => {
-    key ??= readEncryptionKey()
+    key ??= readOpeningKey()
     try {
       const text = unseal(envelope, key, SEALED_JSON_CONTEXT)
       JSON.parse(text)
       return text
-    } catch {
-      reportUnopenedLeaf()
+    } catch (error) {
+      reportUnopenedLeaf(error, envelope)
       return quoted
     }
   })
   return opened === snapshot ? seed : { ...seed, snapshot: opened }
-}
-
-const OPTED_OUT_REASON = 'ENCRYPT_WORKFLOW_SECRETS turns it off'
-
-/**
- * Why this process writes workflow secrets unsealed, or null when it seals them. Sealing is on
- * whenever `ENCRYPTION_KEY` is a usable 64-character hex key, unless `ENCRYPT_WORKFLOW_SECRETS`
- * opts out with `false`, `0`, `no` or `off`. Reads open sealed values regardless.
- */
-export function workflowSecretSealingDisabledReason(): string | null {
-  if (isFalsyEnv(process.env.ENCRYPT_WORKFLOW_SECRETS)) return OPTED_OUT_REASON
-  return readEncryptionKeyOrNull() ? null : UNUSABLE_KEY_REASON
-}
-
-/** The key writes are sealed with, or null to write as given. */
-function writeSealingKey(): Buffer | null {
-  return workflowSecretSealingDisabledReason() ? null : readEncryptionKey()
-}
-
-/**
- * Logs once per process whether writes seal workflow secrets, why not, and the key id (never the
- * key). An unusable key is a warning whatever the flag says: sealed values will not open.
- */
-export function reportWorkflowSecretSealing(): void {
-  if (reportedSealing) return
-  reportedSealing = true
-  const reason = workflowSecretSealingDisabledReason()
-  const key = readEncryptionKeyOrNull()
-  const message = `Workflow secret sealing: ${reason ? `disabled (${reason})` : 'enabled'}`
-  if (!key) {
-    reportLogger.warn(`${message}; ${UNUSABLE_KEY_REASON}, so sealed values will not open`, {
-      keyId: null,
-    })
-    return
-  }
-  reportLogger.info(message, { keyId: key ? sealingKeyId(key) : null })
 }
 
 /**
@@ -193,8 +152,8 @@ function leafSealer(key: Buffer, { keepForeignKeys = false }: { keepForeignKeys?
 }
 
 /**
- * `value` with the literal secrets at `shape`'s secret positions sealed, or `value` itself while
- * sealing is off. Only values a person typed are sealed; reference-only text never is.
+ * `value` with the literal secrets at `shape`'s secret positions sealed, or `value` itself without
+ * a usable key. Only values a person typed are sealed; reference-only text never is.
  */
 export function sealWorkflowSecrets(value: unknown, shape: SecretLeafShape): unknown {
   const key = writeSealingKey()
@@ -213,21 +172,17 @@ export function sealBlockSubBlocks<T>(blockType: string, subBlocks: T): T {
 
 interface SealedJsonOptions {
   dataType: 'json' | 'jsonb'
-  /**
-   * Where the column keeps typed secrets; see {@link SecretLeafShape}. Without one, writes are
-   * stored as given while reads still open sealed leaves. A column starts that way for one release,
-   * so every process that reads it can open envelopes before any writer stores one.
-   */
-  shape?: SecretLeafShape
+  /** Where the column keeps typed secrets; see {@link SecretLeafShape}. */
+  shape: SecretLeafShape
 }
 
 /**
  * A `json` or `jsonb` column whose secret leaves are sealed at rest (see
  * {@link SEALED_JSON_CONTEXT}). Reads parse the stored JSON exactly as Drizzle's `json()`/`jsonb()`
  * do, then open every sealed leaf, so readers see plaintext and legacy rows read unchanged. Writes
- * seal the literal secrets at the shape's positions while {@link workflowSecretSealingDisabledReason}
- * is null, and store the value as given otherwise. SQL that reads a path (`->>`) sees a sealed leaf
- * as stored, so only a leaf no SQL reads may be sealed (`generate:secret-fields` enforces this).
+ * seal the literal secrets at the shape's positions (as given without a usable key). SQL that
+ * reads a path (`->>`) sees a sealed leaf as stored, so only a leaf no SQL reads may be sealed
+ * (`generate:secret-fields` enforces this).
  */
 export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions) {
   return customType<{ data: unknown; driverData: unknown }>({
@@ -235,7 +190,7 @@ export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions)
       return dataType
     },
     toDriver(value) {
-      return JSON.stringify(shape ? sealWorkflowSecrets(value, shape) : value)
+      return JSON.stringify(sealWorkflowSecrets(value, shape))
     },
     fromDriver(value) {
       const opened = openStoredJson(value)
@@ -260,13 +215,4 @@ export function sealStoredJson(
   return shape === 'subBlocks' && blockType !== undefined
     ? sealSubBlocks(value, blockType, sealLeaf)
     : sealSecretLeaves(value, shape, sealLeaf)
-}
-
-/**
- * `value` (a column's stored JSON) with every sealed leaf opened, as the column reads it, for a
- * backfill's rollback (`unseal`).
- */
-export function openStoredJsonForShape(value: unknown, shape: SecretLeafShape): unknown {
-  const opened = openStoredJson(value)
-  return shape === 'pausedSnapshot' ? openPausedSnapshot(opened) : opened
 }

@@ -1,3 +1,4 @@
+import { SecretDecryptionError } from '@sim/security/encryption'
 import { vi } from 'vitest'
 
 const PASSWORD_CHARS =
@@ -23,7 +24,8 @@ function generatePassword(length = 24): string {
 
 /**
  * Controllable mock functions for `@/lib/core/security/encryption`.
- * Default: `decryptSecret` resolves to `{ decrypted: 'test-decrypted' }`,
+ * Default: `decryptSecret` resolves to `{ decrypted: 'test-decrypted' }`, and `decryptSecretJson`
+ * JSON-parses whatever `mockDecryptSecret` resolves to, so a test sets the stored text once for both;
  * `encryptSecret` resolves to `{ encrypted: 'test-encrypted', iv: 'test-iv' }` (`iv` is typed
  * optional so overrides may return `{ encrypted }` alone),
  * `generatePassword` returns a random password of the requested length (24 by default).
@@ -47,6 +49,15 @@ export const encryptionMockFns = {
   mockGeneratePassword: vi.fn(generatePassword),
 }
 
+/** Like the real helper, non-JSON fails as `SecretDecryptionError`, never as a SyntaxError quoting it. */
+function parseSecretJson(decrypted: string): unknown {
+  try {
+    return JSON.parse(decrypted)
+  } catch {
+    throw new SecretDecryptionError('malformed')
+  }
+}
+
 /**
  * Static mock module for `@/lib/core/security/encryption`.
  *
@@ -57,6 +68,9 @@ export const encryptionMockFns = {
  */
 export const encryptionMock = {
   decryptSecret: encryptionMockFns.mockDecryptSecret,
+  decryptSecretJson: async (encryptedValue: string): Promise<unknown> =>
+    parseSecretJson((await encryptionMockFns.mockDecryptSecret(encryptedValue)).decrypted),
+  parseSecretJson,
   encryptSecret: encryptionMockFns.mockEncryptSecret,
   generatePassword: encryptionMockFns.mockGeneratePassword,
 }

@@ -1,8 +1,8 @@
-import { remoteSandboxMock } from '@sim/testing/mocks/remote-sandbox.mock'
 import {
   remoteSandboxProviderMock,
   remoteSandboxProviderMockFns,
 } from '@sim/testing/mocks/remote-sandbox-provider.mock'
+import { remoteSandboxMock } from '@sim/testing/mocks/remote-sandbox.mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/execution/remote-sandbox', () => remoteSandboxMock)

@@ -132,6 +132,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
             <ChipModalField
               type='input'
               title='OAuth client ID'
+              placeholder='Enter client ID'
               value={clientId}
               onChange={setClientId}
               autoComplete='off'
@@ -143,6 +144,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               type='input'
               inputType='password'
               title='OAuth client secret'
+              placeholder='Enter client secret'
               value={clientSecret}
               onChange={setClientSecret}
               autoComplete='new-password'

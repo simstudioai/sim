@@ -77,10 +77,6 @@ vi.mock('@/lib/mothership/request/tools/tables', () => ({
   maybeWriteReadCsvToTable: vi.fn(async (_toolName, _params, result) => result),
 }))
 
-vi.mock('@/lib/mothership/request/tools/workflow-context', () => ({
-  applyCreateWorkflowOutputToContext: vi.fn(),
-}))
-
 vi.mock('@/lib/mothership/chat/delegation', () => ({
   mintDelegationToken: async () => 'local-cli-budget-fixture',
 }))
@@ -116,6 +112,7 @@ import {
   MothershipStreamV1ToolOutcome,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_SECONDS } from '@/lib/mothership/generated/protocol'
 import { GenerateApiKey } from '@/lib/mothership/generated/tool-catalog-v1'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { handleClientCompletion } from '@/lib/mothership/request/handlers/types'
@@ -291,6 +288,16 @@ describe('pendingToolWaitBudgetMs', () => {
         params: { operation: 'read', args: {} },
       })
     ).toBe(TOOL_WATCHDOG_DEFAULT_MS)
+  })
+
+  it('outlasts the whole wait for the user, so the gate never ends it before its timeout', () => {
+    expect(
+      pendingToolWaitBudgetMs({
+        name: 'wait_for_user',
+        status: 'executing',
+        params: { reason: 'Sign in to Acme' },
+      })
+    ).toBeGreaterThan(WAIT_FOR_USER_SECONDS * 1000)
   })
 
   it('leaves a bound desktop call to its own deadlines, and only a desktop call', () => {

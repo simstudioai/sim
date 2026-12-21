@@ -160,7 +160,7 @@ export function isNonRetryableDeploymentErrorCode(code: string | null | undefine
 export class NonRetryableDeploymentError extends Error {
   constructor(
     message: string,
-    readonly errorCode: string = 'preparation_failed'
+    readonly errorCode = 'preparation_failed'
   ) {
     super(message)
     this.name = 'NonRetryableDeploymentError'

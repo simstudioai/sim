@@ -55,6 +55,11 @@ import Carbon
         let frenchSelectAll = try parseKey("Cmd+A", layout: french); precondition(frenchSelectAll.isSelectAll)
         let frenchSelectAllFocus = try keyMayChangeFocus("Cmd+A", layout: french); precondition(!frenchSelectAllFocus)
         let frenchQuitFocus = try keyMayChangeFocus("Cmd+Q", layout: french); precondition(frenchQuitFocus)
+        // Log Out, Lock Screen, Force Quit and menu-bar focus are refused, Q by its key in the current layout.
+        for (key, layout) in [("Cmd+Shift+Q", us), ("Cmd+Alt+Shift+Q", us), ("Ctrl+Cmd+Q", us), ("Cmd+Shift+Q", french), ("Cmd+Shift+Q", russian), ("Cmd+Alt+Escape", us), ("Ctrl+F2", us)] {
+            expectError("protected_control") { _ = try parseKey(key, layout: layout) }
+        }
+        for (key, layout) in [("Cmd+Q", us), ("Cmd+Alt+Q", us), ("Cmd+Shift+A", french), ("Escape", us), ("F2", us)] { _ = try parseKey(key, layout: layout) }
         expectError("unsupported_key") { _ = try parseKey("F99") }
         expectError("invalid_arguments") { _ = try parseKey("Hyper+A") }
         expectError("invalid_arguments") { _ = try required(Optional<String>.none, "example") }
@@ -145,7 +150,8 @@ import Carbon
         expectError("invalid_arguments") { try validateInputSteps([Parameters(action: "click")]) }
         expectError("unsupported_key") { try validateInputSteps([Parameters(action: "press_key", key: "F99")]) }
         try validateBatchSteps([Parameters(action: "set_value", elementId: "e1", value: "Name"), Parameters(action: "click", elementId: "e2")])
-        expectError("invalid_arguments") { try validateBatchSteps([Parameters(action: "click", elementId: "e1")]) }
+        try validateBatchSteps([Parameters(action: "click", elementId: "e1")])
+        expectError("invalid_arguments") { try validateBatchSteps([]) }
         expectError("invalid_arguments") { try validateBatchSteps(Array(repeating: Parameters(action: "press_key", key: "Tab"), count: 9)) }
         expectError("invalid_arguments") { try validateBatchSteps([Parameters(action: "drag"), Parameters(action: "press_key", key: "Enter")]) }
         expectError("unsupported_key") { try validateBatchSteps([Parameters(action: "click", elementId: "e1"), Parameters(action: "press_key", key: "F99")]) }

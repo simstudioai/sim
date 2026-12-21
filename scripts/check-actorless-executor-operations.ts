@@ -27,17 +27,17 @@ import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
-const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/app']
+const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/app', 'apps/sim/ee']
 const REQUIRE_CALL = 'requirePrincipalSubjectUserId('
 const ANNOTATION = 'actorless-unsupported:'
 const MAX_ANNOTATION_LOOKBACK = 3
 
 /**
- * `apps/sim/lib/internal/**` is the in-process tool surface: every handler under it
- * mints an executor delegation, so its modules are executor-reachable whether or
- * not they bind a named operation.
+ * `apps/sim/lib/internal/**` and an enterprise feature's `apps/sim/ee/<feature>/internal/**`
+ * are the in-process tool surface: every handler under them mints an executor delegation, so
+ * their modules are executor-reachable whether or not they bind a named operation.
  */
-const EXECUTOR_SURFACE_PREFIX = 'apps/sim/lib/internal/'
+const EXECUTOR_SURFACE_PATH = /^apps\/sim\/(?:lib|ee\/[^/]+)\/internal\//
 
 export interface ActorlessFinding {
   file: string
@@ -221,7 +221,7 @@ function main(): void {
 
     const relativePath = relative(ROOT, file)
     const operations = referencedOperations(source, known)
-    const reachability: Reachability | undefined = relativePath.startsWith(EXECUTOR_SURFACE_PREFIX)
+    const reachability: Reachability | undefined = EXECUTOR_SURFACE_PATH.test(relativePath)
       ? 'internal-surface'
       : operations.some((id) => policies.get(id) === true)
         ? 'declared-operation'

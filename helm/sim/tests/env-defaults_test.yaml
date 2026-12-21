@@ -5,6 +5,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -141,6 +142,7 @@ tests:
       externalSecrets.secretStoreRef.name: store
       externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: sim/app/better-auth-secret
       externalSecrets.remoteRefs.app.ENCRYPTION_KEY: sim/app/encryption-key
+      externalSecrets.remoteRefs.app.API_ENCRYPTION_KEY: sim/app/api-encryption-key
       externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: sim/app/internal-api-secret
       externalSecrets.remoteRefs.app.CRON_SECRET: sim/app/cron-secret
       externalSecrets.remoteRefs.app.NEXT_PUBLIC_APP_URL: sim/app/public-url

@@ -9,6 +9,7 @@ import {
   KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import { describePrivacy } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import {
   blockedReason,
   sectionsOf,
@@ -49,12 +50,13 @@ export function ChooseView({
 
   return (
     <>
+      <DestinationCard state={state} report={report} stage='before' />
       <SettingsSection label='Choose what to import' action={account}>
         <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
       </SettingsSection>
       <KeepImporting organizationId={organizationId} state={state} />
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <p className='min-w-0 flex-1 basis-[220px] text-pretty text-[var(--text-muted)] text-caption'>
+        <p className='min-w-0 flex-1 basis-[220px] text-caption text-pretty text-[var(--text-muted)]'>
           {describePrivacy(shown)} Nothing in Glean changes.
         </p>
         <Chip

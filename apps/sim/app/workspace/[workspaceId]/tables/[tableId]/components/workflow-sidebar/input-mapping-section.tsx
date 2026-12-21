@@ -38,11 +38,11 @@ export function InputMappingSection({
 
   return (
     <div className='flex flex-col gap-[9.5px]'>
-      <Label className='flex items-baseline gap-1.5 whitespace-nowrap pl-0.5'>
+      <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>
         Workflow inputs
       </Label>
       {namedFields.length === 0 ? (
-        <p className='pl-0.5 text-[var(--text-tertiary)] text-caption'>
+        <p className='pl-0.5 text-caption text-[var(--text-tertiary)]'>
           This workflow has no inputs.
         </p>
       ) : (

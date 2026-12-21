@@ -24,6 +24,7 @@ import { createInternalToolFileResult } from '@/lib/internal/tool-operations/fil
 import type { InternalToolOperationResult } from '@/lib/internal/tool-operations/types'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 const uploadLogger = createLogger('JupyterUploadAPI')
 
@@ -34,6 +35,9 @@ export interface JupyterOperationContext {
 
 export interface JupyterUploadOperationContext extends JupyterOperationContext {
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 function validationErrorResponse(error: UnsafeJupyterPathError | InvalidJupyterTargetError) {
@@ -180,6 +184,8 @@ export async function executeJupyterUpload(
 
   const file = await resolveJupyterUploadFile(input, {
     userId: context.userId,
+    workspaceId: context.workspaceId,
+    fileReader: context.fileReader,
     requestId,
     logger: uploadLogger,
     signal,

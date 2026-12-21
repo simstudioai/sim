@@ -93,6 +93,7 @@ const workspaceFile = {
 const delegatedPrincipal = {
   kind: 'delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'dual-workspace-user',
   workspaceId: 'workspace-1',
   delegationId: 'tool-call-1',

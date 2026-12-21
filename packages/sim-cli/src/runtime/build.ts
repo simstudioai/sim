@@ -304,8 +304,7 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
   if (!parent) return []
   const visible = (group: Command) => group.createHelp().visibleCommands(group)
   return visible(parent)
-    .filter((sibling) => sibling !== command)
-    .flatMap((sibling) => [sibling, ...visible(sibling)])
+    .flatMap((sibling) => (sibling === command ? [] : [sibling, ...visible(sibling)]))
     .filter((candidate) =>
       candidate.options.some((option) => option.long === flag || option.short === flag)
     )

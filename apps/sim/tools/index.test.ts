@@ -1,4 +1,23 @@
+import { gunzipSync } from 'node:zlib'
 import { createLogger } from '@sim/logger'
+import {
+  createDeferred,
+  createExecutionContext,
+  createMockFetch,
+  encryptionMock,
+  encryptionMockFns,
+  environmentUtilsMockFns,
+  type ExecutionContext,
+  inputValidationMock,
+  inputValidationMockFns,
+  type MockFetchResponse,
+  resetEnvFlagsMock,
+  resetEnvironmentUtilsMock,
+  resetEnvMock,
+  resetUrlsMock,
+  setEnv,
+  setEnvFlags,
+} from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
@@ -39,32 +58,12 @@ import {
   workspaceFileSecretProvenanceMock,
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
-import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 /**
  * Tools Registry and Executor Unit Tests
  *
  * This file contains unit tests for the tools registry and executeTool function,
  * which are the central pieces of infrastructure for executing tools.
  */
-
-import {
-  createDeferred,
-  createExecutionContext,
-  createMockFetch,
-  type ExecutionContext,
-  encryptionMock,
-  encryptionMockFns,
-  environmentUtilsMockFns,
-  inputValidationMock,
-  inputValidationMockFns,
-  type MockFetchResponse,
-  resetEnvFlagsMock,
-  resetEnvironmentUtilsMock,
-  resetEnvMock,
-  resetUrlsMock,
-  setEnv,
-  setEnvFlags,
-} from '@sim/testing'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { videoToolBodySchema } from '@/lib/api/contracts/tools/media/video'
@@ -77,9 +76,11 @@ import type { InternalToolOperationCall } from '@/lib/internal/tool-operations/t
 import { executeVantaTool } from '@/lib/internal/vanta/execute-tool'
 import { buildDirectVideoRequest } from '@/lib/internal/video/direct-request'
 import { buildFalVideoRequest } from '@/lib/internal/video/fal-request'
+import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 import { projectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import { VideoGeneratorV2Block, VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import {
   ANONYMOUS_SECRET_TRACE_REPLACEMENT,
   ResolvedSecretTraceRegistry,
@@ -109,6 +110,7 @@ import { stripeListSubscriptionsTool } from '@/tools/stripe/list_subscriptions'
 import { stripeSearchSubscriptionsTool } from '@/tools/stripe/search_subscriptions'
 import { getCallerIdentityTool } from '@/tools/sts/get_caller_identity'
 import { tableBatchInsertRowsTool } from '@/tools/table/batch_insert_rows'
+import { eventsTool } from '@/tools/tinybird/events'
 import type { InternalToolConfig, ToolResponse } from '@/tools/types'
 import { vantaListFrameworksTool } from '@/tools/vanta/list_frameworks'
 import { vantaSubmitDocumentTool } from '@/tools/vanta/submit_document'
@@ -552,16 +554,6 @@ for (const [id, tool] of Object.entries(mockRegistryTools)) {
   ;(tools as Record<string, any>)[id] = tool
 }
 
-afterAll(() => {
-  for (const [id, original] of replacedRegistryEntries) {
-    if (original === undefined) {
-      delete (tools as Record<string, unknown>)[id]
-    } else {
-      ;(tools as Record<string, any>)[id] = original
-    }
-  }
-})
-
 const mockCustomTool = {
   id: 'custom-tool-123',
   title: 'Custom Weather Tool',
@@ -654,13 +646,6 @@ beforeEach(() => {
   resetUrlsMock()
   resetEnvironmentUtilsMock()
   setEnv({ NEXT_PUBLIC_APP_URL: 'http://localhost:3000' })
-})
-
-afterAll(() => {
-  vi.mocked(getQueryClientModule.getQueryClient).mockRestore()
-  resetEnvMock()
-  resetUrlsMock()
-  resetEnvironmentUtilsMock()
 })
 
 /**
@@ -763,7 +748,20 @@ beforeAll(() => {
   setEnvFlags({ isDev: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  vi.mocked(getQueryClientModule.getQueryClient).mockRestore()
+  resetEnvMock()
+  resetUrlsMock()
+  resetEnvironmentUtilsMock()
+  for (const [id, original] of replacedRegistryEntries) {
+    if (original === undefined) {
+      delete (tools as Record<string, unknown>)[id]
+    } else {
+      ;(tools as Record<string, any>)[id] = original
+    }
+  }
+})
 
 describe('Custom Tools', () => {
   it('does not resolve custom tools through the synchronous client helper', () => {
@@ -2551,8 +2549,12 @@ describe('executeTool Function', () => {
       { executionContext }
     )
 
-    const forwarded = (mockRunWorkflowTool.mock.calls[0]?.[1] as Record<string, unknown>)
-      .environmentVariables as Record<string, string>
+    const call = mockRunWorkflowTool.mock.calls[0]
+    if (!call) throw new Error('the child workflow never ran')
+    const forwarded = (call[1] as Record<string, unknown>).environmentVariables as Record<
+      string,
+      string
+    >
     expect(forwarded).toEqual({ MY_API_KEY: 'parent-secret' })
     expect(forwarded).not.toBe(executionContext.environmentVariables)
 
@@ -6120,6 +6122,37 @@ describe('Internal Route Trust', () => {
     Object.assign(tools, originalTools)
   })
 
+  it.each([
+    ['gzip', 'gzip'],
+    ['none', undefined],
+  ])(
+    'sends Tinybird events with %s compression so they read back unchanged',
+    async (compression, encoding) => {
+      const data = '{"user_id":1,"event":"café"}\n{"user_id":2,"event":"view"}'
+      mockSecureFetchWithPinnedIP.mockResolvedValue(
+        toSecureFetchResponse(Response.json({ successful_rows: 2, quarantined_rows: 0 }))
+      )
+      const registry = tools as Record<string, unknown>
+      registry.tinybird_events = eventsTool
+      try {
+        const result = await executeTool('tinybird_events', {
+          base_url: 'https://api.tinybird.co',
+          datasource: 'events_raw',
+          data,
+          token: 'p.test',
+          compression,
+        })
+        expect(result.success).toBe(true)
+      } finally {
+        Reflect.deleteProperty(registry, 'tinybird_events')
+      }
+
+      const { headers, body } = mockSecureFetchWithPinnedIP.mock.calls[0][2]
+      expect(headers['content-encoding']).toBe(encoding)
+      expect((encoding ? gunzipSync(body) : Buffer.from(body)).toString('utf8')).toBe(data)
+    }
+  )
+
   it('should leave stripAuthOnRedirect unset for tools that do not opt in', async () => {
     const mockTool = {
       id: 'test_plain_external',
@@ -9130,6 +9163,56 @@ describe('organization scratch internal entrance', () => {
       )
     }
   )
+})
+
+describe('integration allowlist for a call with no block of its own', () => {
+  const assertAllowed = permissionCheckMockFns.mockAssertPermissionsAllowed
+
+  beforeEach(() => {
+    vi.mocked(getBlockTypesByToolName).mockReturnValue(['function'])
+    assertAllowed.mockRejectedValue(new Error('Integration "function" is not allowed'))
+  })
+
+  afterEach(() => {
+    vi.mocked(getBlockTypesByToolName).mockReset()
+    assertAllowed.mockReset()
+  })
+
+  it('refuses a Chat call the allowlist denies by the blocks exposing its tool, before dispatch', async () => {
+    const result = await executeTool(
+      'function_execute',
+      { code: 'return 1', _context: { userId: 'actor' } },
+      {
+        operationContext: {
+          userId: 'actor',
+          organizationId: 'org',
+          workflowId: '',
+          chatId: 'org-chat',
+          requestMode: 'agent',
+          copilotToolExecution: true,
+        },
+        internalSandboxProfile: 'mothership',
+      }
+    )
+
+    expect(result).toMatchObject({ success: false, error: 'Integration "function" is not allowed' })
+    expect(assertAllowed).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: 'org', toolOwnerBlockTypes: ['function'] })
+    )
+    expect(mockExecuteChatFunction).not.toHaveBeenCalled()
+  })
+
+  it('leaves a tool a workflow block runs to the executor block check', async () => {
+    await executeTool(
+      'function_execute',
+      { code: 'return 1' },
+      { executionContext: createToolExecutionContext({ userId: 'user-1' }) }
+    )
+
+    expect(assertAllowed).toHaveBeenCalledWith(
+      expect.objectContaining({ toolOwnerBlockTypes: undefined, organizationId: undefined })
+    )
+  })
 })
 
 describe('Live Search Assistant GitHub OAuth binding', () => {

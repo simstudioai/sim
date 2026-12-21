@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, ssoDomain, ssoProvider } from '@sim/db'
 import { keepDomainSignInProvider, ssoProviderDomainKey } from '@sim/db/sso-primary-provider'
@@ -8,11 +8,12 @@ import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { and, eq, sql } from 'drizzle-orm'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
+import { auditedSsoProvider } from '@/lib/auth/sso/application/provider-audit'
 import { type SsoProviderConfig, ssoProviderWriter } from '@/lib/auth/sso/provider-adapter'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import type { SsoRegistrationInput } from '@/lib/auth/sso/registration-input'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -81,8 +82,7 @@ function suggestProviderId(providerId: string, domain: string): string {
 }
 
 type DiscoveryResult =
-  | { ok: true; discovery: Record<string, unknown> }
-  | { ok: false; error: string }
+  { ok: true; discovery: Record<string, unknown> } | { ok: false; error: string }
 
 const OIDC_DISCOVERY_TIMEOUT_MS = 10000
 
@@ -139,6 +139,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       mapping,
       organizationId: orgId,
       jitProvisioningEnabled,
+      jitSeatClass,
     } = body
 
     /**
@@ -622,6 +623,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           409,
           'An existing SSO provider cannot change protocols. Create a separate provider.'
         )
+      let clientSecretChanged = true
       if (existing?.oidcConfig && providerConfig.oidcConfig && body.providerType === 'oidc') {
         const current = toRecord(JSON.parse(existing.oidcConfig))
         if (body.clientSecret === REDACTED_MARKER) {
@@ -629,6 +631,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           if (!secret) return failSsoProvider(400, 'Re-enter your client secret.')
           providerConfig.oidcConfig.clientSecret = secret
         }
+        clientSecretChanged = current.clientSecret !== providerConfig.oidcConfig.clientSecret
         if (
           existing.issuer === issuer &&
           (current.tokenEndpointAuthentication === 'client_secret_basic' ||
@@ -664,10 +667,23 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       }
       const granted = await tx
         .update(ssoProvider)
-        .set({ domainVerified: true, jitProvisioningEnabled })
+        .set({
+          domainVerified: true,
+          jitProvisioningEnabled,
+          /** Omitted keeps the stored one, so a caller unaware of it never starts charging seats. */
+          ...(jitSeatClass ? { jitSeatClass } : {}),
+        })
         .where(and(ownerClause, eq(ssoProvider.id, rowId)))
-        .returning({ id: ssoProvider.id })
-      if (!granted.length)
+        .returning({
+          issuer: ssoProvider.issuer,
+          domain: ssoProvider.domain,
+          jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+          jitSeatClass: ssoProvider.jitSeatClass,
+          oidcConfig: ssoProvider.oidcConfig,
+          samlConfig: ssoProvider.samlConfig,
+        })
+      const saved = granted[0]
+      if (!saved)
         throw new OrchestrationError('conflict', 'The provider changed during registration.')
       if (!existing || !existing.domainVerified || normalizeSSODomain(existing.domain) !== domain)
         await keepDomainSignInProvider(tx, {
@@ -678,6 +694,11 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
         })
       return {
         created: !existing,
+        auditedChanges: auditChanges(
+          existing ? auditedSsoProvider(existing) : {},
+          auditedSsoProvider(saved)
+        ),
+        clientSecretChanged,
         providerId,
         providerType,
         message: `${providerType.toUpperCase()} provider ${existing ? 'updated' : 'registered'} successfully`,
@@ -699,7 +720,10 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       providerId: result.providerId,
       providerType: result.providerType,
       domain: normalizeSSODomain(input.domain),
-      jitProvisioningEnabled: input.jitProvisioningEnabled,
+      changes: result.auditedChanges,
+      ...(result.providerType === 'oidc'
+        ? { clientSecretChanged: result.clientSecretChanged }
+        : {}),
     },
   }),
 })

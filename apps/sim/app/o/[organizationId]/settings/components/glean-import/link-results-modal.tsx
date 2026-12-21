@@ -55,7 +55,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                 }))}
             />
           ) : results.data === null ? (
-            <p className='text-pretty py-4 text-[var(--text-body)] text-sm'>
+            <p className='py-4 text-sm text-pretty text-[var(--text-body)]'>
               Another admin started adding links since. Close this, and look at the results when
               that finishes.
             </p>

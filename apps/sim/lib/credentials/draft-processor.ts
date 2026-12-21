@@ -30,8 +30,7 @@ interface OAuthStateWithCallbackUrl {
 }
 
 export type OAuthCredentialDraftBinding =
-  | { status: 'available'; draftId?: string }
-  | { status: 'unavailable'; error: unknown }
+  { status: 'available'; draftId?: string } | { status: 'unavailable'; error: unknown }
 
 type AvailableOAuthCredentialDraftBinding = Extract<
   OAuthCredentialDraftBinding,

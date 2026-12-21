@@ -183,7 +183,7 @@ export type UndelegatedPrincipalKind = Exclude<
  * operation still declares its policy as data rather than leaving it implicit
  * in whichever surface happens to call it.
  */
-export interface PrincipalScopedOperation<
+interface PrincipalScopedOperation<
   Id extends string = string,
   PrincipalKinds extends readonly UndelegatedPrincipalKind[] = readonly UndelegatedPrincipalKind[],
 > extends ApplicationOperation<Id> {

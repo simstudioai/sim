@@ -926,8 +926,11 @@ describe('executeProviderRequest — stored BYOK endpoint', () => {
     model: 'litellm/llama-3',
     tokens: { input: 1, output: 1, total: 2 },
   })
-  const forwardedEndpoint = () =>
-    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+  const forwardedEndpoint = () => {
+    const call = mockExecuteRequest.mock.calls.at(-1)
+    if (!call) throw new Error('no provider request was sent')
+    return (call[0] as ProviderRequest).byokBaseUrl
+  }
 
   beforeEach(() => {
     mockExecuteRequest.mockReset()
@@ -2178,6 +2181,30 @@ describe('native evaluation provider boundary', () => {
       expect(mockExecuteRequest).not.toHaveBeenCalled()
     }
   )
+
+  it('refuses a decision whose file holds a secret, instead of answering without it', async () => {
+    const photo = {
+      id: 'wf-photo',
+      name: 'photo.png',
+      url: '/photo',
+      size: 8,
+      type: 'image/png',
+      key: 'workspace/ws-1/photo.png',
+      base64: 'iVBORw0KGgo=',
+    }
+    mockFilterModelSafeWorkspaceFileAttachments.mockResolvedValueOnce([])
+    await expect(
+      executeProviderRequest('google', {
+        model: 'gemini-decision-2',
+        workspaceId: 'ws-1',
+        evaluation: { state: 'Delivered', questions: {}, files: [photo] },
+      })
+    ).rejects.toThrow('File "photo.png" could not be verified for model use')
+    expect(mockFilterModelSafeWorkspaceFileAttachments).toHaveBeenCalledWith([photo], {
+      workspaceId: 'ws-1',
+    })
+    expect(mockExecuteRequest).not.toHaveBeenCalled()
+  })
 
   it('resolves BYOK credentials and keeps evaluation answers without charging Sim credits', async () => {
     const evaluation = {

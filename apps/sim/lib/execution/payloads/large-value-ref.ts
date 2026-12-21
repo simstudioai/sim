@@ -30,9 +30,9 @@ export function isGrantedLargeValueKey(
 ): boolean {
   return Boolean(
     scope.workspaceId &&
-      scope.workflowId &&
-      key.startsWith(`execution/${scope.workspaceId}/${scope.workflowId}/`) &&
-      scope.largeValueKeys?.includes(key)
+    scope.workflowId &&
+    key.startsWith(`execution/${scope.workspaceId}/${scope.workflowId}/`) &&
+    scope.largeValueKeys?.includes(key)
   )
 }
 

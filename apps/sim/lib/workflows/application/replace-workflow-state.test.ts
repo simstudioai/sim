@@ -215,6 +215,7 @@ describe('replaceWorkflowState', () => {
 
     expect(mocks.replace).toHaveBeenCalledWith({
       subjectUserId: 'user-1',
+      subjectHoldsGrants: true,
       workflowId: 'workflow-1',
       workspaceId: 'workspace-1',
       attributedUserId: 'user-1',

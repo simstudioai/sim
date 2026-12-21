@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { parseSecretJson } from '@/lib/core/security/encryption'
 import type { ServiceAccountPrincipal } from '@/lib/credentials/principal'
 import {
   AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -562,7 +563,7 @@ export function parseTokenServiceAccountSecret(
   expectedProviderId: string
 ): TokenServiceAccountSecretBlob | TokenServiceAccountClientCredentialBlob {
   const malformed = new Error('Stored token service-account secret is malformed')
-  const parsed: unknown = JSON.parse(decrypted)
+  const parsed = parseSecretJson(decrypted)
   if (
     !isRecordLike(parsed) ||
     parsed.type !== TOKEN_SERVICE_ACCOUNT_SECRET_TYPE ||

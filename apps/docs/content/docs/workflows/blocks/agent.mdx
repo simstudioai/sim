@@ -58,7 +58,7 @@ When Sim's catalog has the same model on its own provider, the block offers that
 
 Select a model beginning with `litellm/` to run a model your own LiteLLM proxy serves. Any server that speaks the OpenAI API works the same way, such as vLLM or LM Studio. The list comes from the server's `/models` endpoint.
 
-On Sim Cloud, a workspace Admin adds the server under **Settings → BYOK → LiteLLM** with its base URL and, if the server requires one, an API key. Enter the URL without credentials or query parameters; the key goes in the API key field, which is stored encrypted. The server must be reachable from the internet over HTTPS; private and internal addresses are refused. On self-hosted Sim, set `LITELLM_BASE_URL` and `LITELLM_API_KEY` for the whole deployment (see [Local models](/platform/self-hosting/local-models)), or add a server per workspace the same way as on Sim Cloud. A workspace server takes precedence over the deployment's. Usage is billed by your server, not Sim.
+On Sim Cloud, a workspace Admin adds the server under **Settings → BYOK → LiteLLM** with its base URL and, if the server requires one, an API key. Enter the URL without credentials or query parameters; the key goes in the API key field, which is stored encrypted. The server must be reachable from the internet over HTTPS; private and internal addresses are refused. On self-hosted Sim, set `LITELLM_BASE_URL` and `LITELLM_API_KEY` for the whole deployment (see [Local models](/platform/self-hosting/chat#local-models)), or add a server per workspace the same way as on Sim Cloud. A workspace server takes precedence over the deployment's. Usage is billed by your server, not Sim.
 
 #### Thinking Machines
 
@@ -110,15 +110,29 @@ These models use **State** and **Questions** in place of conversational messages
 
 Read results from `<agent.answers>` or expand an answer in the reference picker, such as `<agent.answers.route.choice>`. Each Choice answer includes `choice`, `probabilities`, and `confidence`; each Score answer includes `score`, `legend`, `probabilities`, and `confidence`; each Noul answer includes `noul`, a probability from 0 to 1. `content` contains the same answers as JSON text, and the standard model, token, timing, and cost outputs remain available. Use a Condition block to route on these results.
 
-All three providers take the same questions and return the same fields, so you can switch models without changing the rest of the workflow. Set thresholds for each model separately: providers calculate probabilities and confidence differently.
+To run Gemini Decision 2 in your own Google Cloud project, select `vertex/gemini-decision-2` and fill in the Vertex AI fields. Set **Vertex AI Location** to `global`, `us`, or `eu`; decision models do not run in a single region. Google offers this in preview. If Google refuses a personal login, grant it the Service Usage Consumer role on the project.
+
+All of these models take the same questions and return the same fields, so you can switch models without changing the rest of the workflow. Set thresholds for each model separately: providers calculate probabilities and confidence differently.
 
 Gemini and OpenAI need at least two options in a Choice question. Gemini question IDs can use only letters, numbers, underscores, and hyphens, up to 64 characters, and its Choice options can have at most 128 characters. OpenAI can decline a single question: that answer has `type` set to `refusal` and no other fields, and the other questions are still answered.
 
-A decision model evaluates the supplied state in one request. Files and images are not supported. Chat messages, files, tools, skills, conversation memory, response-format schemas, and chat model fallbacks are hidden for these models. Saved settings return when you switch back to a chat model. For each provider's own guidance, see [TypeSafe](https://docs.typesafe.ai/models), [Google](https://ai.google.dev/gemini-api/docs/decisions), and [OpenAI](https://developers.openai.com/api/docs/guides/decisions).
+A decision model evaluates the supplied state in one request. Chat messages, tools, skills, conversation memory, response-format schemas, and chat model fallbacks are hidden for these models. Saved settings return when you switch back to a chat model. For each provider's own guidance, see [TypeSafe](https://docs.typesafe.ai/models), [Google](https://ai.google.dev/gemini-api/docs/decisions), and [OpenAI](https://developers.openai.com/api/docs/guides/decisions).
+
+Some decision models also evaluate files, such as a receipt or a photo of a damaged parcel, alongside the State. Attach them in **Files**, which is hidden for decision models that read none; describe the files in State and refer to them in your questions.
+
+| Model | Reads |
+| --- | --- |
+| `gemini-decision-2`, `vertex/gemini-decision-2` | Images (PNG, JPEG, GIF, WebP) and PDFs |
+| `gpt-6-luna-decisions` | Images (PNG, JPEG, GIF, WebP) |
+| `jev-latest` and other TypeSafe models | No files |
+
+For `gpt-6-luna-decisions`, send images without a transparent background, such as JPEGs: in our tests it misread text on transparent PNGs that Gemini Decision 2 read correctly.
+
+The files in one request can total 15 MB. Sim reads each file from its own storage and sends the bytes with the request, never a link. A file the model cannot read, a file that cannot be opened, or files over the limit stop the run with an error that names the file, rather than letting the model decide without it. While Gemini Decision 2 is in preview, Google makes no data residency commitment for it on the Gemini API or on Vertex AI, so do not send it files that must stay in one region.
 
 ### Files
 
-Files for the model to read: images for a vision-capable model, or documents for text. Upload them on the block, or pass a file from an earlier block, such as an upload trigger or a file-producing integration, with a connection tag.
+Files for the model to read: images for a vision-capable model, or documents for text. Upload them on the block, or pass a file from an earlier block, such as an upload trigger or a file-producing integration, with a connection tag. For decision models, see which files each one reads under [Decision models](#jev-evaluation-models).
 
 ### Tools
 
@@ -231,9 +245,9 @@ Live tool-call chips stream for **OpenAI, Anthropic, Azure Anthropic, Google, Ve
 | MiniMax | Full thinking deltas | `minimax/minimax-m3.1-flash` |
 | Alibaba Cloud | Full thinking deltas | `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, `qwen3.8-27b` |
 | OpenAI | Summaries only — Requires OpenAI organization verification; falls back to no summaries. | `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5-pro`, `gpt-5.5`, `gpt-5.4-pro`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.3-codex`, `gpt-5.2-pro`, `gpt-5.2`, `gpt-5.1` |
-| Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5`, `claude-haiku-5-5`, `claude-haiku-4-5` |
+| Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-6`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5`, `claude-haiku-5-5`, `claude-haiku-4-5` |
 | Azure OpenAI | Summaries only — Requires OpenAI organization verification; falls back to no summaries. | `azure/gpt-6.1-sol`, `azure/gpt-6.1-terra`, `azure/gpt-6-sol`, `azure/gpt-6-luna`, `azure/gpt-6-astra`, `azure/gpt-5.6-sol`, `azure/gpt-5.6-terra`, `azure/gpt-5.6-luna`, `azure/gpt-5.5`, `azure/gpt-5.4-pro`, `azure/gpt-5.4`, `azure/gpt-5.4-mini`, `azure/gpt-5.4-nano`, `azure/gpt-5.2`, `azure/gpt-5.1`, `azure/gpt-5.1-codex`, `azure/gpt-5`, `azure/gpt-5-mini`, `azure/gpt-5-nano` |
-| Azure Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `azure-anthropic/claude-fable-5-2`, `azure-anthropic/claude-fable-5-1`, `azure-anthropic/claude-fable-5`, `azure-anthropic/claude-opus-5-5`, `azure-anthropic/claude-sonnet-5-5`, `azure-anthropic/claude-haiku-5-5`, `azure-anthropic/claude-opus-5`, `azure-anthropic/claude-opus-4-8`, `azure-anthropic/claude-opus-4-7`, `azure-anthropic/claude-opus-4-6`, `azure-anthropic/claude-opus-4-5`, `azure-anthropic/claude-sonnet-5`, `azure-anthropic/claude-sonnet-4-6`, `azure-anthropic/claude-haiku-4-5` |
+| Azure Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `azure-anthropic/claude-fable-5-2`, `azure-anthropic/claude-fable-5-1`, `azure-anthropic/claude-fable-5`, `azure-anthropic/claude-opus-5-6`, `azure-anthropic/claude-sonnet-5-6`, `azure-anthropic/claude-opus-5-5`, `azure-anthropic/claude-sonnet-5-5`, `azure-anthropic/claude-haiku-5-5`, `azure-anthropic/claude-opus-5`, `azure-anthropic/claude-opus-4-8`, `azure-anthropic/claude-opus-4-7`, `azure-anthropic/claude-opus-4-6`, `azure-anthropic/claude-opus-4-5`, `azure-anthropic/claude-sonnet-5`, `azure-anthropic/claude-sonnet-4-6`, `azure-anthropic/claude-haiku-4-5` |
 | Google | Summaries only | `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`, `gemini-2.5-flash-lite` |
 | Vertex AI | Summaries only | `vertex/gemini-4-neon`, `vertex/gemini-4-hydrogen`, `vertex/gemini-4-carbon`, `vertex/gemini-4-argon`, `vertex/gemini-3.8-flash`, `vertex/gemini-3.7-flash`, `vertex/gemini-3.5-flash-lite`, `vertex/gemini-3.5-flash`, `vertex/gemini-3.1-pro-preview`, `vertex/gemini-3.1-flash-lite`, `vertex/gemini-3-flash-preview` |
 | DeepSeek | Full thinking deltas | `deepseek-v4-pro`, `deepseek-flash` |

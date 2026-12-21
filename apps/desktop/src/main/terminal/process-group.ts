@@ -15,13 +15,14 @@ import { spawn } from 'node:child_process'
 import { win32 } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { windowsPowerShellPath, windowsSystem32 } from '@/main/terminal/shell-path'
+import { windowsSystem32 } from '@/main/terminal/shell-path'
+import { windowsHelperPath } from '@/main/windows-helper'
 
 const logger = createLogger('DesktopTerminalProcessGroup')
 
 const LOOKUP_TIMEOUT_MS = 2_000
 
-/** Windows PowerShell takes a second or more to start on a cold machine. */
+/** A machine whose disk is busy can take a second or more to start any program for the first time. */
 const WINDOWS_LOOKUP_TIMEOUT_MS = 5_000
 
 /** Reads and signals what holds a terminal's foreground. */
@@ -49,8 +50,8 @@ export interface TerminalProcessGroups {
    * Whether a command's ids are read before it is sent Ctrl-C rather than once Ctrl-C has failed.
    * The tty's foreground is cheap to read and names the command only while it runs: once Ctrl-C
    * lands, the shell's own prompt work (a `git status` for the prompt) can take the tty in its
-   * own group. A Windows lookup starts PowerShell and is scoped by creation time instead, so it
-   * waits until an escalation is actually needed.
+   * own group. A Windows lookup is scoped by creation time instead, so it waits until an
+   * escalation is actually needed.
    */
   readBeforeInterrupt: boolean
 }
@@ -101,7 +102,7 @@ function commandRoots(
   }
   const roots: number[] = []
   const visited = new Set<number>()
-  for (let shell = byPid.get(shellPid); shell && !visited.has(shell.pid); ) {
+  for (let shell = byPid.get(shellPid); shell && !visited.has(shell.pid);) {
     visited.add(shell.pid)
     const own = children.get(shell.pid) ?? []
     for (const child of own) if (child.createdAt >= startedAt) roots.push(child.pid)
@@ -168,17 +169,7 @@ function signalProcessGroup(pgid: number, signal: NodeJS.Signals): void {
 }
 
 async function readProcessTable(): Promise<WindowsProcess[] | null> {
-  const result = await readOutput(
-    windowsPowerShellPath(process.env),
-    [
-      '-NoLogo',
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      'Get-CimInstance -ClassName Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds())" }',
-    ],
-    WINDOWS_LOOKUP_TIMEOUT_MS
-  )
+  const result = await readOutput(windowsHelperPath(), ['processes'], WINDOWS_LOOKUP_TIMEOUT_MS)
   if (result?.code !== 0) return null
   return result.stdout.split(/\r?\n/).flatMap((line) => {
     const [pid, parentPid, createdAt] = line.trim().split(' ').map(Number)

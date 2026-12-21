@@ -8,8 +8,12 @@ import { type OrganizationInput, requireEnabled } from '@/lib/glean/import/appli
 import { gleanImportOperations } from '@/lib/glean/import/application/operations'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { notSetUp } from '@/lib/glean/import/errors'
-import type { GleanAgentStep, GleanImportRunTrigger } from '@/lib/glean/import/ledger'
-import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
+import {
+  type GleanAgentStep,
+  gleanImportKindOf,
+  type GleanImportRunTrigger,
+} from '@/lib/glean/import/ledger'
+import { type GleanItemsQuery, kindsOfItems, listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { readImport, readLatestRun, startRun } from '@/lib/glean/import/runs'
 import { changeSelection, type GleanSelectionChange } from '@/lib/glean/import/selection'
@@ -25,12 +29,15 @@ import {
 
 /**
  * Which kinds would come over with the sign-in as last seen, and why the others would not. One that
- * is turned off for the organization is not there at all.
+ * is turned off for the person or the organization is not there at all.
  */
-async function readableKinds(organizationId: string, capabilities: GleanCapabilities | null) {
+async function readableKinds(
+  { organizationId, userId }: GleanImportPerson,
+  capabilities: GleanCapabilities | null
+) {
   const available = await Promise.all(
     gleanImportWiring.kinds.map(async ({ kind, isAvailable }) =>
-      (await isAvailable(organizationId)) ? [kind] : []
+      (await isAvailable(organizationId, userId)) ? [kind] : []
     )
   )
   return available.flat().map((kind) => {
@@ -39,6 +46,15 @@ async function readableKinds(organizationId: string, capabilities: GleanCapabili
       ? { kind, readable: false, reason: readable.reason }
       : { kind, readable: true, reason: null }
   })
+}
+
+/** Whether the person has what items of a kind become, as {@link readableKinds} decides it. */
+async function isKindAvailable(
+  { organizationId, userId }: GleanImportPerson,
+  kind: string
+): Promise<boolean> {
+  const kindImport = gleanImportWiring.kinds.find((candidate) => candidate.kind === kind)
+  return !kindImport || kindImport.isAvailable(organizationId, userId)
 }
 
 /** Where a person's import stands, for the page they start it from. */
@@ -57,10 +73,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
     return {
       ...effectiveSettings(settings),
       connection,
-      kinds: await readableKinds(
-        context.organizationId,
-        (row?.capabilities ?? null) as GleanCapabilities | null
-      ),
+      kinds: await readableKinds(context, (row?.capabilities ?? null) as GleanCapabilities | null),
       keepImporting: row?.keepImporting ?? true,
       personalWorkspaceId: workspaceId,
       personalWorkspacesEnabled,
@@ -113,18 +126,36 @@ export const startGleanImportRun = defineAuthorizedOrganizationUseCase({
 export const listGleanImportItems = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.read,
   authorizeResource: requireEnabled,
-  execute: ({ input, context }: OrganizationUseCaseContext<OrganizationInput & GleanItemsQuery>) =>
-    listItems(context, input),
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<OrganizationInput & GleanItemsQuery>) {
+    if (!(await isKindAvailable(context, gleanImportKindOf(input.section))))
+      return { data: [], nextCursorKeys: null }
+    return listItems(context, input)
+  },
 })
 
 export const updateGleanImportSelection = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.updateSelection,
   authorizeResource: requireEnabled,
-  execute: ({
-    input,
+  async execute({
+    input: { change },
     context,
-  }: OrganizationUseCaseContext<OrganizationInput & { change: GleanSelectionChange }>) =>
-    changeSelection(context, input.change),
+  }: OrganizationUseCaseContext<OrganizationInput & { change: GleanSelectionChange }>) {
+    const kinds = new Set<string>([
+      ...(change.sections ?? []).map(({ section }) => gleanImportKindOf(section)),
+      ...(await kindsOfItems(
+        context,
+        (change.items ?? []).map(({ id }) => id)
+      )),
+    ])
+    for (const kind of kinds) {
+      if (!(await isKindAvailable(context, kind)))
+        throw new OrchestrationError('not_found', 'This part of the import is not available to you')
+    }
+    return changeSelection(context, change)
+  },
 })
 
 export const getGleanImportReport = defineAuthorizedOrganizationUseCase({

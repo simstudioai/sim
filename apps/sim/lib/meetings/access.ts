@@ -1,6 +1,21 @@
 import { db } from '@sim/db'
 import { meeting, meetingShare, member, organization } from '@sim/db/schema'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  not,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
+import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import type { DbTransaction } from '@/lib/db/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
@@ -32,13 +47,21 @@ export async function holdMembership(
   tx: DbTransaction,
   { userId, organizationId }: MeetingActor
 ): Promise<void> {
-  await requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', undefined, {
-    executor: tx,
-    forShare: true,
-  })
+  await requireOrganizationSubjectMembership(
+    userId,
+    organizationId,
+    'member',
+    'none',
+    true,
+    undefined,
+    {
+      executor: tx,
+      forShare: true,
+    }
+  )
 }
 
-/** Which of these people are members, each held until commit as {@link holdMembership} does. */
+/** Which of these people are members who can use Meetings, each held until commit as {@link holdMembership} does. */
 export async function holdMembers(
   tx: DbTransaction,
   organizationId: string,
@@ -47,7 +70,13 @@ export async function holdMembers(
   const rows = await tx
     .select({ userId: member.userId })
     .from(member)
-    .where(and(eq(member.organizationId, organizationId), inArray(member.userId, userIds)))
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        inArray(member.userId, userIds),
+        memberUsesSeat
+      )
+    )
     .orderBy(asc(member.userId))
     .for('share')
   return rows.map((row) => row.userId)
@@ -101,12 +130,36 @@ export function sharedMeetings({ userId, organizationId }: MeetingActor): SQL | 
 }
 
 /**
+ * Not a Search-only member, whose access leaves Meetings out. Part of the query that reads the
+ * meetings, which looks the member up once and asks nothing more.
+ */
+function mayUseMeetings({ userId, organizationId }: MeetingActor): SQL {
+  return notExists(
+    db
+      .select({ id: member.id })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, organizationId),
+          eq(member.userId, userId),
+          not(memberUsesSeat)
+        )
+      )
+  )
+}
+
+/**
  * The meetings a person may open: their own and those shared with them, unless deleted. Opening
  * one includes its summary; {@link transcriptUnavailable} decides the transcript, and only the
  * owner ever reads notes.
  */
-export function readableMeetings({ userId, organizationId }: MeetingActor): SQL | undefined {
-  return and(live(organizationId), or(eq(meeting.ownerUserId, userId), sharedWith(userId)))
+export function readableMeetings(actor: MeetingActor): SQL | undefined {
+  const { userId, organizationId } = actor
+  return and(
+    live(organizationId),
+    or(eq(meeting.ownerUserId, userId), sharedWith(userId)),
+    mayUseMeetings(actor)
+  )
 }
 
 /**

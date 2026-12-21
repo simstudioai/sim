@@ -66,8 +66,7 @@ function toCredentialResponse(
  * executor is not that person, and refusing it would stop a deployed workflow
  * the group permits — a run failing hours after an admin ticked a box, with
  * nothing on the surface connecting the two. So the arm that carries a human
- * intent is gated and the machine arm is not, which is the same split
- * `principalUserId` makes for a workspace API key.
+ * intent is gated and the machine arm is not.
  */
 async function integrationsWithheldFromSession(
   authType: AuthTypeValue | undefined,
@@ -76,7 +75,7 @@ async function integrationsWithheldFromSession(
 ): Promise<boolean> {
   if (authType !== AuthType.SESSION) return false
   if (!workspaceId) return false
-  return isWorkspaceCapabilityWithheld(userId, workspaceId, 'integrations.manage')
+  return isWorkspaceCapabilityWithheld(userId, workspaceId, 'integrations.manage', { grants: true })
 }
 
 /**

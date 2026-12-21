@@ -3,7 +3,7 @@ import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security
 import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
-import { account, mothershipInboxWebhook } from './schema'
+import { account, mothershipInboxWebhook, ssoProvider } from './schema'
 import { sealedTextContext } from './sealed-text'
 
 const logger = createLogger('SealedTextBackfill', { enabled: true, logLevel: 'INFO' })
@@ -30,8 +30,13 @@ export const INBOX_SECRET_COLUMN: SealedTextColumn = {
   context: sealedTextContext(mothershipInboxWebhook.secret),
 }
 
+export const OIDC_CONFIG_COLUMN: SealedTextColumn = {
+  table: 'sso_provider',
+  column: 'oidc_config',
+  context: sealedTextContext(ssoProvider.oidcConfig),
+}
+
 interface SealedTextBackfillOptions {
-  mode: 'seal' | 'unseal'
   /** The key to seal with, which the caller has checked against the fleet's key id. */
   key: Buffer
   dryRun?: boolean
@@ -58,8 +63,8 @@ export interface SealedTextBackfillResult {
 }
 
 /**
- * Rewrites one sealed text column into the sealed form (`seal`) or back to plaintext (`unseal`,
- * the rollback), as `0037_seal_account_tokens` does for account tokens. Idempotent; each row is
+ * Seals the values of one sealed text column stored before its writes were sealed, as
+ * `0037_seal_account_tokens` does for account tokens. Idempotent; each row is
  * rewritten only while it still holds the value this pass read, so a concurrent writer wins; a
  * value sealed under another key is skipped and counted.
  */
@@ -67,7 +72,6 @@ export async function backfillSealedTextColumn(
   sql: Sql,
   target: SealedTextColumn,
   {
-    mode,
     key,
     dryRun = false,
     batchSize = 500,
@@ -93,8 +97,6 @@ export async function backfillSealedTextColumn(
     }
     return seal(stored, key, target.context)
   }
-  const openStored = (stored: string) =>
-    isSealed(stored) ? unseal(stored, key, target.context) : stored
   const result: SealedTextBackfillResult = {
     scanned: 0,
     pending: 0,
@@ -124,7 +126,7 @@ export async function backfillSealedTextColumn(
         result.foreignKey += 1
         continue
       }
-      const next = mode === 'seal' ? sealStored(row.stored) : openStored(row.stored)
+      const next = sealStored(row.stored)
       if (next !== row.stored) changes.push({ id: row.id, stored: row.stored, next })
     }
     result.pending += changes.length
@@ -154,7 +156,7 @@ export async function backfillSealedTextColumn(
       }
     }
 
-    logger.info('Sealed text batch processed', { ...target, mode, dryRun, afterId, ...result })
+    logger.info('Sealed text batch processed', { ...target, dryRun, afterId, ...result })
     if (pauseMs > 0 && changes.length > 0 && !dryRun) await sleep(pauseMs)
     if (deadline !== undefined && Date.now() >= deadline) {
       result.stoppedBy = 'deadline'

@@ -264,6 +264,8 @@ describe('editing the summary', () => {
           { owner: 'Ann', task: 'Send the draft', line: 3 },
           { owner: '', task: 'Book a room', line: null },
         ],
+        nextStepsHeading: 'Next steps',
+        fromNotesLabel: 'from notes',
       },
       {
         title: 'Weekly',
@@ -272,6 +274,7 @@ describe('editing the summary', () => {
         ownerName: 'Ann',
         description: null,
         attendees: [],
+        ownAddress: null,
         notes: 'Book a room',
         lines: [
           {
@@ -279,6 +282,7 @@ describe('editing the summary', () => {
             kind: 'speech',
             track: 'me',
             speakerLabel: null,
+            speakerName: null,
             text: '',
             startMs: 0,
             endMs: 1,

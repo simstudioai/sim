@@ -11,8 +11,7 @@
  */
 
 type ProbeOutcome<T> =
-  | { ok: true; result: T; reads: ReadonlySet<string> }
-  | { ok: false; reads: ReadonlySet<string> }
+  { ok: true; result: T; reads: ReadonlySet<string> } | { ok: false; reads: ReadonlySet<string> }
 
 /**
  * Builds a frozen-looking value bag whose reads are recorded: a value read, an `in` check, and an

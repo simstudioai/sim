@@ -93,6 +93,13 @@ describe('stream limits', () => {
     expect(cancelSpy).toHaveBeenCalled()
   })
 
+  it('rejects a body whose declared length the proxy forwarded is over the limit', () => {
+    const cutOff = new Headers({ 'content-length': '10', 'x-sim-declared-body-length': '11' })
+    expect(() => assertContentLengthWithinLimit(cutOff, 10, 'request body')).toThrow(
+      'request body exceeds maximum size of 10 bytes'
+    )
+  })
+
   it('allows content-length exactly at the limit', () => {
     expect(() => assertContentLengthWithinLimit(headers('10'), 10, 'download')).not.toThrow()
   })

@@ -1,4 +1,4 @@
-import { parseSimFileReference } from '@/lib/uploads/utils/file-reference'
+import { mayNameFileOwner, parseSimFileReference } from '@/lib/uploads/utils/file-reference'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 
 /**
@@ -53,8 +53,7 @@ export function resolveEmbeddedFileRef(
     if (value.startsWith('sim:file/')) {
       if (!owner) return { kind: 'rejected' }
       const reference = parseSimFileReference(value.slice('sim:file/'.length), owner)
-      return reference?.owner?.entityType === owner.entityType &&
-        (owner.entityType === 'workspace' || reference.owner.entityId === owner.entityId)
+      return reference?.owner && mayNameFileOwner(owner, reference.owner)
         ? { kind: 'file', reference: { fileId: reference.fileId } }
         : { kind: 'rejected' }
     }
@@ -65,6 +64,9 @@ export function resolveEmbeddedFileRef(
     const resolved = (reference: NonNullable<EmbeddedFileRef>): EmbeddedFileResolution =>
       absolute && !origin ? { kind: 'rejected' } : { kind: 'file', reference }
     const segs = parsed.pathname.split('/')
+    /** Without an owner, only a workspace's file can be named. */
+    const names = (entityType: string, entityId: string) =>
+      owner ? mayNameFileOwner(owner, { entityType, entityId }) : entityType === 'workspace'
     if (segs[1] === 'api' && segs[2] === 'files' && segs[3] === 'serve') {
       let keySegs = segs.slice(4)
       if (keySegs[0] === 's3' || keySegs[0] === 'blob' || keySegs[0] === 'gcs') {
@@ -81,8 +83,7 @@ export function resolveEmbeddedFileRef(
       return segs[4] ? resolved({ fileId: segs[4] }) : { kind: 'rejected' }
     }
     if (segs[1] === 'api' && segs[2] === 'projects' && segs[4] === 'files') {
-      return owner?.entityType === 'project' &&
-        decodeURIComponent(segs[3]) === owner.entityId &&
+      return names('project', decodeURIComponent(segs[3])) &&
         segs[5] &&
         segs[6] === 'content' &&
         segs.length === 7
@@ -90,15 +91,12 @@ export function resolveEmbeddedFileRef(
         : { kind: 'rejected' }
     }
     if (segs[1] === 'projects' && segs[3] === 'files') {
-      return owner?.entityType === 'project' &&
-        decodeURIComponent(segs[2]) === owner.entityId &&
-        segs[4] &&
-        segs.length === 5
+      return names('project', decodeURIComponent(segs[2])) && segs[4] && segs.length === 5
         ? resolved({ fileId: segs[4] })
         : { kind: 'rejected' }
     }
     if (segs[1] === 'workspace' && segs[3] === 'files') {
-      return segs[4] && owner?.entityType !== 'project'
+      return segs[4] && names('workspace', segs[2])
         ? resolved({ fileId: segs[4] })
         : { kind: 'rejected' }
     }

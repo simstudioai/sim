@@ -302,12 +302,10 @@ export async function indexProjectionAcl(pool: Sql): Promise<void> {
   await sql.unsafe('SET lock_timeout = 0')
   try {
     const builds: Array<[name: string, definition: string]> = [
-      ...PROJECTION_SOURCE_ACL_TABLES.flatMap(
-        (projection): Array<[string, string]> => [
-          [`${projection}_acl_gin_idx`, `ON ${projection} USING gin (acl) WHERE enabled`],
-          [`${projection}_acl_unfilled_idx`, `ON ${projection} (id) WHERE acl IS NULL`],
-        ]
-      ),
+      ...PROJECTION_SOURCE_ACL_TABLES.flatMap((projection): Array<[string, string]> => [
+        [`${projection}_acl_gin_idx`, `ON ${projection} USING gin (acl) WHERE enabled`],
+        [`${projection}_acl_unfilled_idx`, `ON ${projection} (id) WHERE acl IS NULL`],
+      ]),
       ['embedding_search_source_idx', 'ON embedding_search (connector_id) WHERE enabled'],
     ]
     for (const [name, definition] of builds) {

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { requiredFieldSchema } from '@/lib/api/contracts/primitives'
+import { memberSeatClassSchema, requiredFieldSchema } from '@/lib/api/contracts/primitives'
 import { SSO_PROVIDER_ID_PATTERN } from '@/lib/auth/sso/callback-provider'
 
 /** SSO provider ID limited to {@link SSO_PROVIDER_ID_PATTERN}, shared by every provider write. */
@@ -30,6 +30,7 @@ export const ssoRegistrationInputSchema = z.discriminatedUnion('providerType', [
     domain: z.string().min(1, 'Domain is required'),
     organizationId: z.string().min(1).max(255),
     jitProvisioningEnabled: z.boolean().default(true),
+    jitSeatClass: memberSeatClassSchema.optional(),
     mapping: ssoMappingSchema,
     clientId: z.string().min(1, 'Client ID is required for OIDC'),
     clientSecret: z.string().min(1, 'Client Secret is required for OIDC'),
@@ -58,6 +59,7 @@ export const ssoRegistrationInputSchema = z.discriminatedUnion('providerType', [
     domain: z.string().min(1, 'Domain is required'),
     organizationId: z.string().min(1).max(255),
     jitProvisioningEnabled: z.boolean().default(true),
+    jitSeatClass: memberSeatClassSchema.optional(),
     mapping: ssoMappingSchema,
     entryPoint: z.string().url('Entry point must be a valid URL for SAML'),
     cert: z.string().min(1, 'Certificate is required for SAML'),

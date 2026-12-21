@@ -180,7 +180,7 @@ export function RetiredWorkspaceReport({
           workspace
             ? [
                 workspace.member?.name,
-                workspace.deletedAt
+                workspace.deletedAt || !workspace.deletesAt
                   ? deletionText(workspace)
                   : `${deletionText(workspace)} unless you transfer it or the member rejoins`,
               ]
@@ -197,7 +197,7 @@ export function RetiredWorkspaceReport({
                   disabled: selected.length === 0 || selected.length > MAX_RETIRED_ITEMS_PER_MOVE,
                   tooltip:
                     selected.length === 0
-                      ? 'Select files or knowledge bases'
+                      ? 'Select files, knowledge bases or tables'
                       : selected.length > MAX_RETIRED_ITEMS_PER_MOVE
                         ? `Move up to ${MAX_RETIRED_ITEMS_PER_MOVE} items at a time`
                         : undefined,
@@ -292,7 +292,12 @@ export function RetiredWorkspaceReport({
                             )}
                             onCheckedChange={(checked) =>
                               toggle(
-                                { kind: movableKind, id: item.id, name: item.name },
+                                {
+                                  kind: movableKind,
+                                  id: item.id,
+                                  name: item.name,
+                                  startsWorkflows: item.kind === 'table' && item.startsWorkflows,
+                                },
                                 checked === true
                               )
                             }
@@ -369,7 +374,7 @@ export function RetiredWorkspaceReport({
             ? [
                 'Delete ',
                 { text: actionable.name, bold: true },
-                ` now instead of on ${formatDate(new Date(actionable.deletesAt))}? Its workflows, files and history are deleted with it.`,
+                `${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}? Its workflows, files and history are deleted with it.`,
               ]
             : undefined
         }

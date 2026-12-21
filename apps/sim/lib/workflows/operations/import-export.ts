@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  exportWorkflowStateContract,
   putWorkflowNormalizedStateContract,
   type WorkflowStateContractInput,
   workflowVariablesContract,
@@ -15,7 +16,6 @@ import {
 } from '@/lib/workflows/sanitization/json-sanitizer'
 import { sanitizeMalformedSubBlocks } from '@/lib/workflows/sanitization/subblocks'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
-import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'
 import type { Variable, WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -95,7 +95,8 @@ export interface FailedItem {
 }
 
 /**
- * Fetches each workflow's state and variables for export, in order. One that cannot be fetched
+ * Fetches each workflow's state and variables for export, in order, through the export endpoint
+ * that records each one in the audit log. One that cannot be fetched
  * is reported in `failed` and the rest continue.
  */
 export async function fetchWorkflowsForExport(
@@ -106,11 +107,13 @@ export async function fetchWorkflowsForExport(
 
   for (const workflow of workflows) {
     try {
-      const envelope = await fetchWorkflowEnvelope(workflow.id)
+      const { data } = await requestJson(exportWorkflowStateContract, {
+        params: { id: workflow.id },
+      })
       exported.push({
         workflow,
-        state: envelope.state as WorkflowState,
-        variables: envelope.variables as Record<string, Variable> | undefined,
+        state: data.state as WorkflowState,
+        variables: data.state.variables as Record<string, Variable> | undefined,
       })
     } catch (error) {
       logger.error('Failed to fetch workflow for export', { workflowId: workflow.id, error })
@@ -273,7 +276,7 @@ export async function exportFolderToZip(
   folderName: string,
   workflows: WorkflowExportData[],
   folders: FolderExportData[],
-  onWorkflowFailed?: (failure: FailedItem) => void
+  onWorkflowFailed?: (failure: FailedItem, workflowId: string) => void
 ): Promise<Blob> {
   const JSZip = await getJSZip()
   const zip = new JSZip()
@@ -301,10 +304,10 @@ export async function exportFolderToZip(
       zip.file(fullPath, exportWorkflowToJson(workflow))
     } catch (error) {
       logger.error(`Failed to export workflow ${workflow.workflow.id}:`, error)
-      onWorkflowFailed?.({
-        name: workflow.workflow.name,
-        reason: getErrorMessage(error, 'Try again.'),
-      })
+      onWorkflowFailed?.(
+        { name: workflow.workflow.name, reason: getErrorMessage(error, 'Try again.') },
+        workflow.workflow.id
+      )
     }
   }
 

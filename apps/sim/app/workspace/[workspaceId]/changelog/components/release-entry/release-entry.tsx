@@ -37,9 +37,9 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
   const file = useWorkspaceFileRecord(workspaceId, release.fileId)
 
   return (
-    <article className='grid @min-[760px]/changelog:grid-cols-[132px_minmax(0,1fr)] grid-cols-1 gap-x-10 gap-y-3 border-[var(--border)] border-t pt-12 first:border-t-0 first:pt-0'>
-      <aside className='@min-[760px]/changelog:sticky top-8 flex h-fit flex-col gap-2'>
-        <span className='text-[var(--text-primary)] text-md'>
+    <article className='grid grid-cols-1 gap-x-10 gap-y-3 border-t border-[var(--border)] pt-12 first:border-t-0 first:pt-0 @min-[760px]/changelog:grid-cols-[132px_minmax(0,1fr)]'>
+      <aside className='top-8 flex h-fit flex-col gap-2 @min-[760px]/changelog:sticky'>
+        <span className='text-md text-[var(--text-primary)]'>
           {DATE_FORMAT.format(new Date(release.publishedAt))}
         </span>
         <div>
@@ -51,8 +51,8 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
       <div className='flex min-w-0 flex-col gap-6'>
         <div className='flex items-start gap-3'>
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-            <h2 className='text-[var(--text-primary)] text-lg leading-tight'>{release.title}</h2>
-            <p className='text-[var(--text-muted)] text-small'>{release.bumpReason}</p>
+            <h2 className='text-lg leading-tight text-[var(--text-primary)]'>{release.title}</h2>
+            <p className='text-small text-[var(--text-muted)]'>{release.bumpReason}</p>
           </div>
           {canEdit &&
             (editingBody ? (
@@ -96,7 +96,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
         </div>
 
         {file.error || file.data === null ? (
-          <p role='alert' className='text-[var(--text-error)] text-small'>
+          <p role='alert' className='text-small text-[var(--text-error)]'>
             {file.error?.message ?? 'File not found'}
           </p>
         ) : file.data ? (
@@ -126,12 +126,12 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
                 {change.chatId ? (
                   <Link
                     href={`/workspace/${workspaceId}/chat/${change.chatId}`}
-                    className='min-w-0 flex-1 text-[var(--text-body)] text-md underline-offset-4 hover:underline'
+                    className='min-w-0 flex-1 text-md text-[var(--text-body)] underline-offset-4 hover:underline'
                   >
                     {change.text}
                   </Link>
                 ) : (
-                  <span className='min-w-0 flex-1 text-[var(--text-body)] text-md'>
+                  <span className='min-w-0 flex-1 text-md text-[var(--text-body)]'>
                     {change.text}
                   </span>
                 )}

@@ -1,7 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { type DesktopMeetingActionResult, MEETING_REFUSALS } from '@sim/desktop-bridge'
+import {
+  type DesktopMeetingActionResult,
+  type DesktopMeetingRecording,
+  isLivePhase,
+  MEETING_REFUSALS,
+} from '@sim/desktop-bridge'
 import { ChipConfirmModal, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
@@ -39,7 +44,7 @@ export function useRecordMeeting(organizationId: string) {
   const [elsewhere, setElsewhere] = useState(false)
   const [onThisDevice, setOnThisDevice] = useState(false)
   const recorder = getMeetingRecorder()
-  const active = recording?.phase === 'recording' || recording?.phase === 'paused'
+  const active = recording ? isLivePhase(recording.phase) : false
 
   const start = async (takeover = false) => {
     if (!recorder) return tellNoRecorder()
@@ -80,8 +85,14 @@ export function useRecordMeeting(organizationId: string) {
       title={
         onThisDevice ? "You're already recording on this Mac" : "You're recording on another Mac"
       }
-      text='Starting a new recording ends that one.'
-      confirm={{ label: 'End it and record', variant: 'primary', onClick: () => void start(true) }}
+      text={
+        onThisDevice ? 'Starting a new recording ends that one.' : 'Recording here ends that one.'
+      }
+      confirm={{
+        label: 'Record here',
+        variant: 'primary',
+        onClick: () => void start(true),
+      }}
     />
   )
 
@@ -89,13 +100,14 @@ export function useRecordMeeting(organizationId: string) {
 }
 
 /**
- * Goes on recording a meeting this Mac lately stopped; null when it cannot. It must be called
- * straight from a click, as {@link useRecordMeeting}'s `start` must.
+ * Goes on recording the meeting this Mac lately stopped, given this Mac's recording of it; null
+ * when it cannot. It must be called straight from a click, as {@link useRecordMeeting}'s `start`
+ * must.
  */
-export function useResumeMeeting(meetingId: string): (() => Promise<void>) | null {
-  const recording = useRecording()
+export function resumeAction(
+  ownRecording: DesktopMeetingRecording | null
+): (() => Promise<void>) | null {
   const recorder = getMeetingRecorder()
-  if (!recorder || recording?.meetingId !== meetingId || recording.resumableUntil === null)
-    return null
+  if (!recorder || !ownRecording || ownRecording.resumableUntil === null) return null
   return async () => explainRefusal(await recorder.resume())
 }

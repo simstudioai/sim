@@ -12,8 +12,8 @@ import {
 } from '@/lib/core/security/deployment-credentials'
 import type { DbTransaction } from '@/lib/db/types'
 import {
-  type PublicFileReadOperation,
   publicFileOperations,
+  type PublicFileReadOperation,
 } from '@/lib/public-shares/application/operations'
 import { loadPublicFileOwner } from '@/lib/public-shares/application/owner-adapters'
 import { resolveFileOwner } from '@/lib/workspace-files/ownership'
@@ -35,6 +35,7 @@ interface PublicFileCredential {
 interface SessionIdentity {
   userId: string
   email: string
+  emailVerified: boolean
 }
 interface GrantState {
   token: string
@@ -124,6 +125,7 @@ async function loadSession(
     .select({
       id: user.id,
       email: user.email,
+      emailVerified: user.emailVerified,
       banned: user.banned,
       banExpires: user.banExpires,
       suspendedAt: user.suspendedAt,
@@ -131,7 +133,9 @@ async function loadSession(
     .from(user)
     .where(eq(user.id, userId))
     .for('share')
-  return row && !isAccountBlocked(row) ? { userId: row.id, email: row.email } : undefined
+  return row && !isAccountBlocked(row)
+    ? { userId: row.id, email: row.email, emailVerified: row.emailVerified }
+    : undefined
 }
 
 /** Exchanges real credentials for an in-process, short-lived bearer grant bound to current sharing policy. */
@@ -170,8 +174,7 @@ export async function authorizePublicFileShare({
         authToken:
           credential.cookies?.[deploymentAuthCookieName('file', initial.snapshot.share.id)],
         clientIp: credential.clientIp,
-        sessionPresent: Boolean(initial.session),
-        sessionEmail: initial.session?.email,
+        session: initial.session,
       },
       credential.method === 'POST'
         ? { password: credential.password, email: credential.email }
@@ -208,6 +211,7 @@ async function validateState(tx: DbTransaction, state: GrantState) {
   if (state.session) {
     const session = await loadSession(tx, state.session.userId)
     if (!session || session.email !== state.session.email) unavailable()
+    if (state.session.emailVerified && !session.emailVerified) unavailable()
   }
   return snapshot
 }
@@ -239,6 +243,11 @@ export async function preparePublicFileShareChallenge(
       }
     },
   })
+}
+
+/** The email address the grant's holder proved, for a share gated by email or SSO. */
+export function publicFileShareGrantEmail(grant: VerifiedPublicFileShareGrant): string | undefined {
+  return grants.get(grant)?.authenticatedEmail
 }
 
 /** Every bearer read rechecks current token, owner, file lifetime, and verified session policy. */

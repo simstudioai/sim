@@ -2,8 +2,9 @@ import { db } from '@sim/db'
 import { member, sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, desc, eq, lte, notExists, or, sql } from 'drizzle-orm'
+import { describeError, getErrorMessage } from '@sim/utils/errors'
+import { and, asc, desc, eq, exists, inArray, lt, lte, ne, notExists, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
@@ -17,6 +18,9 @@ const SWEEP_LIMIT = 200
 const DISPATCH_CONCURRENCY = 10
 /** A run just started or handed back has a worker on its way. */
 const QUEUED_GRACE_MS = 60_000
+const RUN_RETENTION_MS = 30 * 24 * 60 * 60_000
+/** Most runs deleted in one sweep. Later ones get to the rest. */
+const PRUNE_BATCH_SIZE = 1_000
 
 /** Gets a worker for each run that should have one and does not. */
 async function pickUpRuns(now: Date): Promise<number> {
@@ -114,15 +118,73 @@ async function startDueRuns(now: Date): Promise<number> {
 }
 
 /**
+ * Deletes a batch of the runs that ended long enough ago. Of each import it keeps the latest run and
+ * the latest that is not a preview, however old: the import's pages and its schedule go by those.
+ * Looked for import by import, so that each step reads one import's runs through their index.
+ */
+async function pruneRuns(now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - RUN_RETENTION_MS)
+  const later = alias(sourceImportRun, 'later')
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('statement_timeout', '10000', true)`)
+      const old = tx
+        .select({ id: sourceImportRun.id })
+        .from(sourceImportRun)
+        .where(
+          and(
+            eq(sourceImportRun.importId, sourceImport.id),
+            // Null until a run ends. The time it was created is what the index has.
+            lt(sourceImportRun.completedAt, cutoff),
+            lt(sourceImportRun.createdAt, cutoff),
+            exists(
+              tx
+                .select({ id: later.id })
+                .from(later)
+                .where(
+                  and(
+                    eq(later.importId, sourceImport.id),
+                    sql`(${later.createdAt}, ${later.id}) > (${sourceImportRun.createdAt}, ${sourceImportRun.id})`,
+                    or(ne(later.trigger, 'preview'), eq(sourceImportRun.trigger, 'preview'))
+                  )
+                )
+            )
+          )
+        )
+        .for('update', { skipLocked: true })
+        .as('old')
+      const runs = await tx
+        .select({ id: old.id })
+        .from(sourceImport)
+        .crossJoinLateral(old)
+        .where(eq(sourceImport.source, IMPORT_SOURCE))
+        .limit(PRUNE_BATCH_SIZE)
+      if (runs.length === 0) return 0
+      const deleted = await tx.delete(sourceImportRun).where(
+        inArray(
+          sourceImportRun.id,
+          runs.map(({ id }) => id)
+        )
+      )
+      return deleted.count
+    })
+  } catch (error) {
+    logger.error('Old Glean import runs were not deleted', { error: describeError(error) })
+    return 0
+  }
+}
+
+/**
  * Keeps every import from Glean going: scheduled runs, and runs that lost their worker. It only
- * starts that work, so it is safe to run often and to overlap itself. It also deletes the records of
- * people who left long enough ago.
+ * starts that work, so it is safe to run often and to overlap itself. After that it deletes the
+ * records of people who left long enough ago, and old runs.
  */
 export async function sweepGleanImports(now = new Date()): Promise<void> {
   const pickedUp = await pickUpRuns(now)
   const started = await startDueRuns(now)
   const deleted = await deleteDepartedImports(now)
-  if (pickedUp + started + deleted > 0) {
-    logger.info('Glean imports swept', { pickedUp, started, deleted })
+  const pruned = await pruneRuns(now)
+  if (pickedUp + started + deleted + pruned > 0) {
+    logger.info('Glean imports swept', { pickedUp, started, deleted, pruned })
   }
 }

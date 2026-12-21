@@ -4,6 +4,10 @@
  */
 import { db } from '@sim/db'
 import { sourceImport } from '@sim/db/schema'
+import {
+  triggerAvailabilityMock,
+  triggerAvailabilityMockFns,
+} from '@sim/testing/mocks/trigger-availability.mock'
 import { triggerSdkMock, triggerSdkMockFns } from '@sim/testing/mocks/trigger-sdk.mock'
 import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
@@ -11,10 +15,7 @@ import type { TriggerOptions } from '@trigger.dev/sdk'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('@trigger.dev/sdk', () => triggerSdkMock)
-vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
-  isTriggerDevEnabled: true,
-}))
+vi.mock('@/lib/core/config/trigger-availability', () => triggerAvailabilityMock)
 vi.mock('@/lib/core/async-jobs/region', () => ({ resolveTriggerRegion: async () => undefined }))
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 
@@ -29,6 +30,7 @@ withGleanFixtures()
 const { mockIdempotencyKeysCreate, mockTasksTrigger } = triggerSdkMockFns
 
 beforeEach(() => {
+  triggerAvailabilityMockFns.mockIsTriggerAvailable.mockReturnValue(true)
   mockTasksTrigger.mockClear()
   mockIdempotencyKeysCreate.mockClear()
 })

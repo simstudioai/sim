@@ -40,7 +40,7 @@ function TreeNode({ node }: TreeNodeProps) {
         )}
       >
         <ChevronRight className='size-4 shrink-0 text-[var(--docs-muted)] transition-transform motion-reduce:transition-none' />
-        <span className='break-all font-mono'>{node.key}</span>
+        <span className='font-mono break-all'>{node.key}</span>
         <span className='font-mono text-[var(--docs-muted)]'>{node.type ?? 'string'}</span>
       </summary>
       <div className='min-w-0 py-1 pl-6'>
@@ -48,14 +48,14 @@ function TreeNode({ node }: TreeNodeProps) {
           <TreeNode key={child.key} node={child} />
         ))}
         {node.value !== undefined && (
-          <div className='whitespace-pre-wrap break-words text-docs-table'>{node.value}</div>
+          <div className='text-docs-table break-words whitespace-pre-wrap'>{node.value}</div>
         )}
         {node.value === undefined && (node.type === 'null' || node.children?.length === 0) && (
           <div className='font-mono text-docs-table'>
             {node.type === 'null' ? 'null' : node.type === 'array' ? '[]' : '{}'}
           </div>
         )}
-        {!hasValue && <span className='text-[var(--docs-muted)] text-docs-caption'>No value</span>}
+        {!hasValue && <span className='text-docs-caption text-[var(--docs-muted)]'>No value</span>}
       </div>
     </details>
   )
@@ -86,8 +86,8 @@ export function OutputBundle({
   return (
     <div className='not-prose my-7 min-w-0 overflow-hidden rounded-lg border border-[var(--docs-border)] bg-[var(--docs-canvas)]'>
       <div className='flex min-w-0 flex-col sm:flex-row'>
-        <div className='shrink-0 border-[var(--docs-border)] border-b p-2 sm:w-[178px] sm:border-r sm:border-b-0'>
-          <div className='px-2 pb-2 text-[var(--docs-muted)] text-docs-caption'>Logs</div>
+        <div className='shrink-0 border-b border-[var(--docs-border)] p-2 sm:w-[178px] sm:border-r sm:border-b-0'>
+          <div className='px-2 pb-2 text-docs-caption text-[var(--docs-muted)]'>Logs</div>
           <ul className='space-y-0.5'>
             {rows.map((row) => (
               <li
@@ -99,7 +99,7 @@ export function OutputBundle({
               >
                 <DocsBlockTile type={row.type ?? ''} color={row.color ?? 'var(--docs-border)'} />
                 <span className='min-w-0 flex-1 break-words'>{row.name}</span>
-                <span className='shrink-0 text-[var(--docs-muted)] text-docs-caption'>
+                <span className='shrink-0 text-docs-caption text-[var(--docs-muted)]'>
                   {row.duration}
                 </span>
               </li>

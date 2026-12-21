@@ -3,7 +3,7 @@ import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import type { V2AddWorkflowGroupBody } from '@/lib/api/contracts/v2/tables'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { capabilityGovernedPrincipalSubject } from '@/lib/core/application'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -166,6 +166,8 @@ function dispatchGroupAutoRun(params: {
    * acting person. See {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
   label: string
 }): void {
   runDetached(params.label, async () => {
@@ -178,6 +180,7 @@ function dispatchGroupAutoRun(params: {
       requestId: generateRequestId(),
       triggeredByUserId: params.actorUserId,
       capabilityGovernedUserId: params.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: params.capabilityGovernedHoldsGrants,
     })
     logger.info('Started table group auto-run', {
       tableId: params.tableId,
@@ -279,7 +282,8 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
     }
 
     const actorUserId = attributedUserId(principal, context.billedAccountUserId)
-    const capabilityGovernedUserId = capabilityGovernedPrincipalUserId(principal)
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
+      capabilityGovernedPrincipalSubject(principal)
     const groupId = input.group.id ?? generateId()
     /**
      * The public surface lets an `enrichment` group omit `workflowId`, so the
@@ -309,6 +313,7 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
         suppressAutoRunDispatch: true,
         actorUserId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
       },
       generateRequestId()
     )
@@ -317,6 +322,7 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
       group: groupFromTable(table, groupId),
       actorUserId,
       capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants,
     }
   },
   projectAudit({ result }) {
@@ -338,6 +344,7 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
         groupId: result.group.id,
         actorUserId: result.actorUserId,
         capabilityGovernedUserId: result.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: result.capabilityGovernedHoldsGrants,
         label: 'table-group-create-auto-run',
       })
     }
@@ -345,13 +352,15 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
 })
 
 export interface UpdateTableGroupInput
-  extends TableGroupInput,
+  extends
+    TableGroupInput,
     Omit<
       UpdateWorkflowGroupData,
       | 'tableId'
       | 'workspaceId'
       | 'actorUserId'
       | 'capabilityGovernedUserId'
+      | 'capabilityGovernedHoldsGrants'
       | 'suppressAutoRunDispatch'
     > {}
 
@@ -489,7 +498,8 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
       }
     }
     const actorUserId = attributedUserId(principal, context.billedAccountUserId)
-    const capabilityGovernedUserId = capabilityGovernedPrincipalUserId(principal)
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
+      capabilityGovernedPrincipalSubject(principal)
     const hasMappingUpdates = Boolean(input.mappingUpdates && input.mappingUpdates.length > 0)
     if (hasMappingUpdates && !resolvedWorkflow) {
       throw new Error('Workflow metadata is required for workflow group mapping updates')
@@ -520,6 +530,7 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
         groupId: input.groupId,
         actorUserId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
         suppressAutoRunDispatch: true,
         ...(input.workflowId !== undefined ? { workflowId: input.workflowId } : {}),
         ...(input.name !== undefined ? { name: input.name } : {}),
@@ -552,6 +563,7 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
       startAutoRun: previousGroup?.autoRun === false && input.autoRun === true,
       actorUserId,
       capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants,
     }
   },
   projectAudit({ result }) {
@@ -574,6 +586,7 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
         groupId: result.group.id,
         actorUserId: result.actorUserId,
         capabilityGovernedUserId: result.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: result.capabilityGovernedHoldsGrants,
         label: 'table-group-update-auto-run',
       })
     }
@@ -581,8 +594,7 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
 })
 
 export interface DeleteTableGroupInput
-  extends TableGroupInput,
-    Omit<DeleteWorkflowGroupData, 'tableId' | 'workspaceId'> {}
+  extends TableGroupInput, Omit<DeleteWorkflowGroupData, 'tableId' | 'workspaceId'> {}
 
 export const deleteTableGroupUseCase = defineAuthorizedTableUseCase({
   operation: tableOperations.deleteGroup,

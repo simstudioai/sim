@@ -379,7 +379,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
           {kind.options.length > 0 ? (
             kind.options.map((option) => <SelectPill key={option.id} option={option} />)
           ) : (
-            <span className='text-[var(--text-muted)] text-small'>None</span>
+            <span className='text-small text-[var(--text-muted)]'>None</span>
           )}
         </span>
       )

@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { type PortOwnerInfo, portOpen, portOwner } from './detect'
+import { portOpen, portOwner, type PortOwnerInfo } from './detect'
 import { waitFor } from './probes'
 import * as p from './prompter'
 import { theme } from './theme'

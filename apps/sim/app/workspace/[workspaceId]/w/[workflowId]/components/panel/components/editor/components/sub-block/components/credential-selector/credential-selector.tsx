@@ -162,8 +162,7 @@ export function CredentialSelector({
    */
   const serviceAccountTarget = useServiceAccountConnectTarget({
     serviceAccountProviderId: serviceAccountService?.serviceAccountProviderId as
-      | ServiceAccountProviderId
-      | undefined,
+      ServiceAccountProviderId | undefined,
     serviceName: serviceAccountService?.name,
     serviceIcon: serviceAccountService?.icon,
   })

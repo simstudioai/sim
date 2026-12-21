@@ -1,6 +1,4 @@
 import { z } from 'zod'
-import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
-import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { usageUpgradePayloadSchema } from '@/lib/api/contracts/subscription'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 import {
@@ -92,36 +90,6 @@ const copilotChatSteerBodySchema = z.object({
   content: z.string().min(1, 'content is required').max(32_768, 'content is too long'),
 })
 export type CopilotChatSteerBody = z.input<typeof copilotChatSteerBodySchema>
-
-export const copilotToolExecuteInternalBodySchema = z
-  .object({
-    requestMode: z.enum(['assistant', 'agent', 'build', 'plan']).optional(),
-    assistantSearch: workspaceSearchFiltersSchema.optional(),
-    targetWorkspaceId: workspaceIdSchema.optional(),
-    toolCallId: z.string().min(1, 'toolCallId is required'),
-    toolName: z.string().min(1, 'toolName is required'),
-    params: z.record(z.string(), z.unknown()).default({}),
-    userId: z.string().min(1, 'userId is required'),
-    workflowId: z.string().optional(),
-    workspaceId: z.string().optional(),
-    organizationId: z.string().min(1).max(200).optional(),
-    chatId: z.string().optional(),
-    messageId: z.string().optional(),
-    parentToolCallId: z.string().optional(),
-    userPermission: z.string().optional(),
-  })
-  .refine(
-    (body) =>
-      !body.organizationId ||
-      (!body.workspaceId &&
-        !body.workflowId &&
-        (body.requestMode === 'assistant' || body.requestMode === 'agent') &&
-        Boolean(body.chatId)),
-    {
-      message:
-        'Organization tools require an explicit mode and a private chat without workspace or workflow owner scope',
-    }
-  )
 
 const deleteCopilotChatBodySchema = z.object({
   chatId: z.string(),
@@ -226,9 +194,17 @@ const copilotChatListItemSchema = z.object({
 })
 export type CopilotChatListItem = z.output<typeof copilotChatListItemSchema>
 
+const listCopilotChatsQuerySchema = z.object({
+  /** The most recently updated chats to return; every chat when left out. */
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  /** Only chats that belong to a workspace, filtered before `limit` applies. */
+  workspaceOnly: z.stringbool({ case: 'sensitive' }).optional(),
+})
+
 export const listCopilotChatsContract = defineRouteContract({
   method: 'GET',
   path: '/api/copilot/chats',
+  query: listCopilotChatsQuerySchema,
   response: {
     mode: 'json',
     schema: z.object({
@@ -343,6 +319,11 @@ export const copilotConfirmContract = defineRouteContract({
       message: z.string(),
       toolCallId: z.string(),
       status: z.string(),
+      /**
+       * The call was already settled when this result arrived: by another result, or by an
+       * earlier delivery of this same one.
+       */
+      alreadySettled: z.boolean().optional(),
     }),
   },
 })

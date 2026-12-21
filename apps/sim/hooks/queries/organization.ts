@@ -1,36 +1,46 @@
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  hashKey,
+  type InfiniteData,
+  infiniteQueryOptions,
+  type QueryClient,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
-import type { ContractBodyInput } from '@/lib/api/contracts'
+import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
   cancelInvitationContract,
   resendInvitationContract,
   updateInvitationContract,
 } from '@/lib/api/contracts/invitations'
 import {
-  createOrganizationContract,
   getMemberRemovalImpactContract,
   getOrganizationContract,
   getOrganizationDefaultMemberUsageLimitContract,
   getOrganizationMemberUsageLimitContract,
   getOrganizationRosterContract,
+  getOrganizationRosterMemberContract,
   type OrganizationBillingSummary,
   type OrganizationMemberUsageLimitData,
   type OrganizationRoster,
   type RemovalImpactCredential,
-  type RosterMember,
   removeOrganizationMemberContract,
+  type RosterMember,
   transferOwnershipContract,
   updateOrganizationContract,
   updateOrganizationDefaultMemberUsageLimitContract,
-  updateOrganizationMemberRoleContract,
+  updateOrganizationMemberContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
 import { client } from '@/lib/auth/client'
+import { accessGrantKeys } from '@/hooks/queries/utils/access-grant-keys'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
@@ -73,40 +83,88 @@ export function useOrganizationSummary(
   })
 }
 
-export type { OrganizationRoster, RosterMember }
+export type { RosterMember }
 
-async function fetchOrganizationRoster(
-  orgId: string,
-  signal?: AbortSignal
-): Promise<OrganizationRoster | null> {
-  if (!orgId) return null
+const ORGANIZATION_ROSTER_PAGE_SIZE = 50
 
-  try {
-    const payload = await requestJson(getOrganizationRosterContract, {
-      params: { id: orgId },
-      signal,
-    })
-    return payload.data
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 404) {
-      return null
-    }
-    throw error
-  }
+type OrganizationRosterPage = ContractJsonResponse<typeof getOrganizationRosterContract>
+
+/** One roster: the people of every loaded page, the rest from the first page, which carries it. */
+function selectOrganizationRoster(data: InfiniteData<OrganizationRosterPage>): OrganizationRoster {
+  const [first] = data.pages
+  return { ...first.data, members: data.pages.flatMap((page) => page.data.members) }
 }
 
-export function organizationRosterQueryOptions(orgId: string) {
-  return queryOptions({
-    queryKey: organizationKeys.roster(orgId),
-    queryFn: ({ signal }) => fetchOrganizationRoster(orgId, signal),
+/** The roster a page at a time; with `workspaceId`, only the people and invitations for it. */
+export function organizationRosterQueryOptions(orgId: string, search = '', workspaceId?: string) {
+  return infiniteQueryOptions({
+    queryKey: workspaceId
+      ? organizationKeys.rosterWorkspace(orgId, workspaceId, search)
+      : organizationKeys.rosterSearch(orgId, search),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(getOrganizationRosterContract, {
+        params: { id: orgId },
+        query: {
+          limit: ORGANIZATION_ROSTER_PAGE_SIZE,
+          cursor: pageParam,
+          search: search || undefined,
+          workspaceId,
+        },
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     staleTime: ORGANIZATION_ROSTER_STALE_TIME,
   })
 }
 
-export function useOrganizationRoster(orgId: string | undefined | null) {
+/**
+ * The organization roster a page of people at a time, searched on the server. A new search keeps
+ * the current rows on screen until it answers; another organization never shows this one's.
+ */
+export function useOrganizationRoster(
+  orgId: string | undefined | null,
+  search = '',
+  options: { enabled?: boolean } = {}
+) {
+  return useInfiniteQuery({
+    ...organizationRosterQueryOptions(orgId ?? '', search),
+    select: selectOrganizationRoster,
+    enabled: Boolean(orgId) && (options.enabled ?? true),
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === orgId ? previous : undefined,
+  })
+}
+
+/**
+ * The people who can open one workspace and the invitations offering it, a page at a time and
+ * searched on the server. A new search keeps the current rows until it answers.
+ */
+export function useWorkspaceRoster(orgId: string, workspaceId: string, search: string) {
+  return useInfiniteQuery({
+    ...organizationRosterQueryOptions(orgId, search, workspaceId),
+    select: selectOrganizationRoster,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery &&
+      hashKey(previousQuery.queryKey.slice(0, -1)) ===
+        hashKey(organizationKeys.rosterWorkspaceScope(orgId, workspaceId))
+        ? previous
+        : undefined,
+  })
+}
+
+/** One person of the roster and every workspace they can open. */
+export function useOrganizationRosterMember(orgId: string, userId: string) {
   return useQuery({
-    ...organizationRosterQueryOptions(orgId ?? ''),
-    enabled: !!orgId,
+    queryKey: organizationKeys.rosterMember(orgId, userId),
+    queryFn: async ({ signal }) => {
+      const response = await requestJson(getOrganizationRosterMemberContract, {
+        params: { id: orgId, userId },
+        signal,
+      })
+      return response.data
+    },
+    staleTime: ORGANIZATION_ROSTER_STALE_TIME,
   })
 }
 
@@ -265,6 +323,32 @@ export function useUpdateOrganizationUsageLimit() {
   })
 }
 
+/** Everything a change to a member's workspace access and seat shows up in. */
+function invalidateMemberAccess(queryClient: QueryClient, organizationId: string) {
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.detail(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.billing(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.memberUsage(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.subscription(organizationId),
+  })
+  queryClient.invalidateQueries({
+    queryKey: organizationKeys.roster(organizationId),
+  })
+  queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
+  queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+  queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
+  queryClient.invalidateQueries({ queryKey: invitationListsKey })
+  /** Leaving the organization takes a person off its grants. */
+  queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
+}
+
 /**
  * Remove member mutation
  */
@@ -282,51 +366,34 @@ export function useRemoveMember() {
         params: { id: orgId, memberId },
       })
     },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.detail(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.billing(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.memberUsage(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.subscription(variables.orgId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: organizationKeys.roster(variables.orgId),
-      })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-      queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
-      queryClient.invalidateQueries({ queryKey: invitationListsKey })
-    },
+    onSettled: (_data, _error, variables) => invalidateMemberAccess(queryClient, variables.orgId),
   })
 }
 
-interface UpdateMemberRoleParams {
+type UpdateMemberParams = ContractBodyInput<typeof updateOrganizationMemberContract> & {
   orgId: string
   userId: string
-  role: ContractBodyInput<typeof updateOrganizationMemberRoleContract>['role']
 }
 
-export function useUpdateOrganizationMemberRole() {
+/** Changes a member's organization role, their seat class, or both. */
+export function useUpdateOrganizationMember() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ orgId, userId, role }: UpdateMemberRoleParams) => {
-      return requestJson(updateOrganizationMemberRoleContract, {
+    mutationFn: async ({ orgId, userId, ...body }: UpdateMemberParams) => {
+      return requestJson(updateOrganizationMemberContract, {
         params: { id: orgId, memberId: userId },
-        body: { role },
+        body,
       })
     },
     onError: (error) => {
-      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
+      toast.error('Failed to update member', { description: getErrorMessage(error, 'Try again.') })
     },
     onSettled: (_data, _error, variables) => {
+      if (variables.seatClass !== undefined) {
+        invalidateMemberAccess(queryClient, variables.orgId)
+        return
+      }
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
       })
@@ -408,6 +475,7 @@ export function useOrganizationDefaultMemberUsageLimit(orgId: string) {
     },
     enabled: Boolean(orgId),
     staleTime: ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME,
+    // rq-lint-allow: the modal seeds an editable draft from it, so every open reads it fresh
     refetchOnMount: 'always',
     /** A background refetch would remount the modal's form and drop an edit in progress. */
     refetchOnWindowFocus: false,
@@ -593,44 +661,6 @@ export function useResendInvitation() {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.roster(variables.orgId),
       })
-    },
-  })
-}
-
-/**
- * Create organization mutation
- */
-type CreateOrganizationParams = Pick<
-  ContractBodyInput<typeof createOrganizationContract>,
-  'slug'
-> & {
-  name: string
-}
-
-export function useCreateOrganization() {
-  const queryClient = useQueryClient()
-  const router = useRouter()
-
-  return useMutation({
-    mutationFn: async ({ name, slug }: CreateOrganizationParams) => {
-      const data = await requestJson(createOrganizationContract, {
-        body: {
-          name,
-          slug: slug || name.toLowerCase().replace(/\s+/g, '-'),
-        },
-      })
-
-      const { error } = await client.organization.setActive({
-        organizationId: data.organizationId,
-      })
-      if (error) throw new Error(error.message || 'Failed to activate organization')
-
-      return data
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      router.refresh()
     },
   })
 }

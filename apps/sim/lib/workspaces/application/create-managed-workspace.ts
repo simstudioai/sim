@@ -6,7 +6,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { canonicalJson } from '@sim/utils/object'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type {
   V2CreatedOrganizationWorkspace,
   V2CreateOrganizationWorkspaceBody,
@@ -26,6 +26,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { organizationOperations } from '@/lib/organizations/application/operations'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
 import { linkNewWorkspaceToPermissionGroup } from '@/lib/permission-groups/group-manager'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -103,7 +104,6 @@ async function findRequestedWorkspace(
     .select({ id: permissionGroupWorkspace.permissionGroupId })
     .from(permissionGroupWorkspace)
     .where(eq(permissionGroupWorkspace.workspaceId, existing.id))
-    .orderBy(asc(permissionGroupWorkspace.createdAt))
     .limit(1)
   return {
     id: existing.id,
@@ -164,7 +164,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     const [planActive, [ownerMembership]] = await Promise.all([
       isOrganizationWorkspacePlanActive(organizationId),
       db
-        .select({ id: member.id })
+        .select({ seatClass: member.seatClass })
         .from(member)
         .where(and(eq(member.organizationId, organizationId), eq(member.userId, ownerUserId)))
         .limit(1),
@@ -178,6 +178,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     if (!ownerMembership) {
       throw new OrchestrationError('validation', 'ownerUserId is not a member of this organization')
     }
+    assertSeatClassAllowsWorkspaces(ownerMembership.seatClass)
 
     let created: V2CreatedOrganizationWorkspace
     try {

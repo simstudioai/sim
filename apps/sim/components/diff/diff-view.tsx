@@ -75,7 +75,7 @@ interface HunkHeadingProps {
 /** Pairs removed and added lines within each change block for bounded word-level highlighting. */
 function wordSegments(lines: DiffLine[]): Map<DiffLine, Segment[]> {
   const segments = new Map<DiffLine, Segment[]>()
-  for (let index = 0; index < lines.length; ) {
+  for (let index = 0; index < lines.length;) {
     if (lines[index].type === 'context') {
       index++
       continue
@@ -135,7 +135,7 @@ function LineText({ line, segments }: LineTextProps) {
     <p className={cn(prefix && 'font-medium text-[var(--text-primary)]')}>
       <span className='sr-only'>{changeLabel}</span>
       {prefix && (
-        <span className='font-mono text-[var(--text-muted)] text-caption'>
+        <span className='font-mono text-caption text-[var(--text-muted)]'>
           <HighlightedText text={prefix} offset={0} segments={segments} type={line.type} />
         </span>
       )}
@@ -175,7 +175,7 @@ function LineText({ line, segments }: LineTextProps) {
 function CollapsedRun({ count, onExpand, row }: CollapsedRunProps) {
   return (
     <div
-      className='sticky left-0 col-span-full border-[var(--border)] border-y bg-[var(--surface-3)] px-3 py-1'
+      className='sticky left-0 col-span-full border-y border-[var(--border)] bg-[var(--surface-3)] px-3 py-1'
       style={row ? { gridRow: row } : undefined}
     >
       <Chip onClick={onExpand} leftIcon={ChevronsUpDown}>
@@ -187,7 +187,7 @@ function CollapsedRun({ count, onExpand, row }: CollapsedRunProps) {
 
 function visibleItems(lines: DiffLine[], isExpanded: (start: number) => boolean): VisibleItem[] {
   const items: VisibleItem[] = []
-  for (let index = 0; index < lines.length; ) {
+  for (let index = 0; index < lines.length;) {
     if (lines[index].type !== 'context') {
       items.push({ line: lines[index], key: index++ })
       continue
@@ -212,7 +212,7 @@ function visibleItems(lines: DiffLine[], isExpanded: (start: number) => boolean)
 
 function pairedItems(items: VisibleItem[]): PairedItem[] {
   const paired: PairedItem[] = []
-  for (let index = 0; index < items.length; ) {
+  for (let index = 0; index < items.length;) {
     const item = items[index]
     if ('collapsed' in item) {
       paired.push(item)
@@ -266,7 +266,7 @@ function DiffCell({ line, segments, wrapLines }: DiffCellProps) {
       <div
         className={cn(
           'min-w-0 py-0.5 pr-1 pl-1',
-          wrapLines ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+          wrapLines ? 'break-words whitespace-pre-wrap' : 'whitespace-pre'
         )}
       >
         <LineText line={line} segments={segments} />
@@ -282,7 +282,7 @@ function ProseColumn({ items, side, wrapLines }: ProseColumnProps) {
     <div
       className={cn(
         'row-span-full grid min-w-0 grid-rows-subgrid',
-        side === 'old' ? 'col-start-1' : 'col-start-2 border-[var(--border)] border-l'
+        side === 'old' ? 'col-start-1' : 'col-start-2 border-l border-[var(--border)]'
       )}
     >
       <div
@@ -328,7 +328,7 @@ function ProseColumn({ items, side, wrapLines }: ProseColumnProps) {
 function HunkHeading({ hunk, row }: HunkHeadingProps) {
   return (
     <div
-      className='sticky left-0 col-span-full border-[var(--border)] border-y bg-[var(--surface-3)] px-4 py-2 font-season text-[var(--text-muted)] text-caption'
+      className='sticky left-0 col-span-full border-y border-[var(--border)] bg-[var(--surface-3)] px-4 py-2 font-season text-caption text-[var(--text-muted)]'
       style={row ? { gridRow: row } : undefined}
     >
       {hunk.file && <span className='text-[var(--text-body)]'>{hunk.file} </span>}
@@ -356,7 +356,7 @@ function ProseRows({ hunks, wrapLines }: ProseRowsProps) {
   if (items.length === 0) return null
   return (
     <div
-      className='grid w-full grid-cols-2 py-1 font-season text-[var(--text-body)] text-small leading-relaxed'
+      className='grid w-full grid-cols-2 py-1 font-season text-small leading-relaxed text-[var(--text-body)]'
       style={{ gridTemplateRows: `repeat(${items.length}, auto)` }}
     >
       <ProseColumn items={items} side='old' wrapLines={wrapLines} />

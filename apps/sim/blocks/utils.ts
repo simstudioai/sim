@@ -259,14 +259,14 @@ export function getModelOptions() {
 
 /**
  * {@link getModelOptions} plus Auto (hosted only), for a block whose handler resolves
- * sim-auto through the model router before any provider lookup (router, evaluator).
+ * sim-auto through the model router before any provider lookup (the legacy Router).
  */
 export function getModelOptionsWithAuto() {
   return buildModelOptions({ includeEvaluation: false, includeAuto: true })
 }
 
-/** Router supports Auto, and evaluation models pick its route as a typed question. */
-export function getRouterModelOptions() {
+/** Router and Evaluator support Auto, and evaluation models answer them as typed questions. */
+export function getDecisionModelOptions() {
   return buildModelOptions({ includeEvaluation: true, includeAuto: true })
 }
 
@@ -286,7 +286,7 @@ export function getAgentModelOptions() {
 export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new Map([
   [getModelOptions, { auto: false }],
   [getModelOptionsWithAuto, { auto: true }],
-  [getRouterModelOptions, { auto: true }],
+  [getDecisionModelOptions, { auto: true }],
 ])
 
 /**
@@ -915,7 +915,7 @@ export function getProviderCredentialSubBlocks(
       id: 'vertexLocation',
       title: 'Vertex AI Location',
       type: 'short-input',
-      placeholder: 'us-central1',
+      placeholder: 'global',
       connectionDroppable: false,
       required: true,
       condition: getModelProviderCondition('vertex'),

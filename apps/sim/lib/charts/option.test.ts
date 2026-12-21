@@ -170,7 +170,7 @@ describe('rendered chart bounds', () => {
   it('sizes horizontal bars so every above-bar label clears the neighbouring bars', () => {
     const categories = Array.from(
       { length: 10 },
-      (_, index) => `sim-production-us-east-1-alarm-number-${index}`
+      (_, index) => `app-production-region-a-alarm-number-${index}`
     )
     const option = {
       animation: false,
@@ -215,9 +215,9 @@ describe('rendered chart bounds', () => {
   it('keeps an authored left label column intact instead of blending it with inside labels', () => {
     const chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 720, height: 360 })
     const rows = [
-      { alarm: 'sim-staging-us-east-1-integ-failure', investigations: 120 },
-      { alarm: 'sim-production-us-east-1-copilot-5xx-rate', investigations: 64 },
-      { alarm: 'trigger-dev-queue-depth', investigations: 9 },
+      { alarm: 'app-staging-region-a-integration-failure', investigations: 120 },
+      { alarm: 'app-production-region-a-assistant-5xx-rate', investigations: 64 },
+      { alarm: 'worker-queue-depth', investigations: 9 },
     ]
     try {
       chart.setOption(

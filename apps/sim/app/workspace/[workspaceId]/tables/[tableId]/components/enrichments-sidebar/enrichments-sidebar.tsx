@@ -31,7 +31,7 @@ export function EnrichmentsSidebar({ open, ...rest }: EnrichmentsSidebarProps) {
       role='dialog'
       aria-label='Enrichments'
       className={cn(
-        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-[var(--border)] border-l bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
+        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
         open ? 'translate-x-0 shadow-overlay' : 'translate-x-full'
       )}
     >
@@ -71,8 +71,8 @@ function EnrichmentsSidebarBody({
   if (editGroup && !editEnrichment) {
     return (
       <div className='flex h-full flex-col'>
-        <div className='flex min-h-[48px] items-center justify-between border-[var(--border)] border-b px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-          <h2 className='text-[var(--text-primary)] text-small'>Enrichment</h2>
+        <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
+          <h2 className='text-small text-[var(--text-primary)]'>Enrichment</h2>
           <Button
             variant='ghost'
             size='sm'
@@ -85,7 +85,7 @@ function EnrichmentsSidebarBody({
           </Button>
         </div>
         <div className='flex flex-1 items-center justify-center px-6 text-center'>
-          <p className='text-[var(--text-tertiary)] text-small'>
+          <p className='text-small text-[var(--text-tertiary)]'>
             The enrichment "{editGroup.enrichmentId}" is no longer available. Delete this column and
             add another enrichment.
           </p>
@@ -118,8 +118,8 @@ function EnrichmentsSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-[var(--border)] border-b px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <h2 className='text-[var(--text-primary)] text-small'>Enrichments</h2>
+      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
+        <h2 className='text-small text-[var(--text-primary)]'>Enrichments</h2>
         <Button
           variant='ghost'
           size='sm'
@@ -143,9 +143,9 @@ function EnrichmentsSidebarBody({
         />
       </div>
 
-      <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 py-3 [overflow-anchor:none]'>
         {filtered.length === 0 ? (
-          <p className='px-1 pt-2 text-[var(--text-tertiary)] text-small'>No enrichments found</p>
+          <p className='px-1 pt-2 text-small text-[var(--text-tertiary)]'>No enrichments found</p>
         ) : (
           <ul className='flex flex-col'>
             {filtered.map((enrichment) => {
@@ -159,10 +159,10 @@ function EnrichmentsSidebarBody({
                   >
                     <Icon className='mt-0.5 size-[14px] flex-none text-[var(--text-icon)]' />
                     <span className='flex min-w-0 flex-col gap-0.5'>
-                      <span className='truncate text-[var(--text-primary)] text-small'>
+                      <span className='truncate text-small text-[var(--text-primary)]'>
                         {enrichment.name}
                       </span>
-                      <span className='whitespace-normal break-words text-[var(--text-tertiary)] text-caption'>
+                      <span className='text-caption break-words whitespace-normal text-[var(--text-tertiary)]'>
                         {enrichment.description}
                       </span>
                     </span>

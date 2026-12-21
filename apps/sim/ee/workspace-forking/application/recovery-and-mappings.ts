@@ -15,16 +15,20 @@ import { acquireForkEdgeLock, setForkLockTimeout } from '@/ee/workspace-forking/
 import { unlinkForkEdge } from '@/ee/workspace-forking/lib/lineage/unlink'
 import { reconcileForkDependentValues } from '@/ee/workspace-forking/lib/mapping/dependent-value-store'
 import {
-  type ApplyForkMappingEntry,
   applyForkMappingEntries,
+  type ApplyForkMappingEntry,
   overlayForkMappingEntries,
   validateForkMappingTargets,
 } from '@/ee/workspace-forking/lib/mapping/mapping-service'
-import { getEdgeMappingRows } from '@/ee/workspace-forking/lib/mapping/mapping-store'
+import {
+  type ForkMappingRow,
+  getEdgeMappingRows,
+} from '@/ee/workspace-forking/lib/mapping/mapping-store'
 import { rollbackFork } from '@/ee/workspace-forking/lib/promote/rollback'
 
 const logger = createLogger('WorkspaceForkRecovery')
 const AUDIT_NAME_LIMIT = 20
+const AUDIT_MAPPING_LIMIT = 100
 
 interface EdgeInput {
   workspaceId: string
@@ -36,20 +40,50 @@ interface MappingInput extends EdgeInput {
   dependentValues?: UpdateForkMappingBody['dependentValues']
 }
 
+/** The workspaces a mapping edit reads from and applies to, which depend on its direction. */
+function mappingSides({ direction, workspaceId, otherWorkspaceId }: MappingInput) {
+  return direction === 'push'
+    ? { sourceWorkspaceId: workspaceId, targetWorkspaceId: otherWorkspaceId }
+    : { sourceWorkspaceId: otherWorkspaceId, targetWorkspaceId: workspaceId }
+}
+
+/**
+ * The submitted mappings that change what is stored for their source. A source can be stored with
+ * several targets, all of which a save replaces with the one submitted.
+ */
+function changedMappings(
+  rows: readonly ForkMappingRow[],
+  sourceIsParent: boolean,
+  mappings: readonly ApplyForkMappingEntry[]
+): ApplyForkMappingEntry[] {
+  const keyOf = (resourceType: string, sourceId: string | null) =>
+    JSON.stringify([resourceType, sourceId])
+  const storedTargets = new Map<string, string[]>()
+  for (const { resourceType, parentResourceId, childResourceId } of rows) {
+    const [source, target] = sourceIsParent
+      ? [parentResourceId, childResourceId]
+      : [childResourceId, parentResourceId]
+    if (target === null) continue
+    const key = keyOf(resourceType, source)
+    storedTargets.set(key, [...(storedTargets.get(key) ?? []), target])
+  }
+  return mappings.filter(({ resourceType, sourceId, targetId }) => {
+    const stored = storedTargets.get(keyOf(resourceType, sourceId)) ?? []
+    return targetId === null ? stored.length > 0 : stored.length !== 1 || stored[0] !== targetId
+  })
+}
+
 export const updateWorkspaceForkMappings = defineForkUseCase<
   typeof forkOperations.mappingsUpdate,
   MappingInput,
-  { updated: number }
+  { updated: number; changed: ApplyForkMappingEntry[] }
 >({
   operation: forkOperations.mappingsUpdate,
   bothSides: true,
   edge: true,
   async execute({ input, context }) {
     const edge = context.edge!
-    const sourceWorkspaceId =
-      input.direction === 'push' ? input.workspaceId : input.otherWorkspaceId
-    const targetWorkspaceId =
-      input.direction === 'push' ? input.otherWorkspaceId : input.workspaceId
+    const { sourceWorkspaceId, targetWorkspaceId } = mappingSides(input)
     return db.transaction(async (tx) => {
       await setForkLockTimeout(tx)
       // Rank 4 - see the rank table on `acquireForkLineageLock`. No target lock: this
@@ -64,12 +98,8 @@ export const updateWorkspaceForkMappings = defineForkUseCase<
       if (currentEdge?.parentId !== edge.parentWorkspaceId)
         throw new OrchestrationError('conflict', 'Fork lineage changed')
       await validateForkMappingTargets(sourceWorkspaceId, targetWorkspaceId, input.mappings, tx)
-      overlayForkMappingEntries(
-        await getEdgeMappingRows(tx, edge.childWorkspaceId),
-        edge,
-        sourceWorkspaceId,
-        input.mappings
-      )
+      const stored = await getEdgeMappingRows(tx, edge.childWorkspaceId)
+      overlayForkMappingEntries(stored, edge, sourceWorkspaceId, input.mappings)
       const updated = await applyForkMappingEntries(
         tx,
         edge,
@@ -110,8 +140,41 @@ export const updateWorkspaceForkMappings = defineForkUseCase<
           }))
         )
       }
-      return { updated }
+      return {
+        updated,
+        changed: changedMappings(
+          stored,
+          sourceWorkspaceId === edge.parentWorkspaceId,
+          input.mappings
+        ),
+      }
     })
+  },
+  projectAudit({ input, context, result }) {
+    const dependentValueCount = input.dependentValues?.length ?? 0
+    const changedCount = result.changed.length
+    if (changedCount === 0 && dependentValueCount === 0) return []
+    const { sourceWorkspaceId, targetWorkspaceId } = mappingSides(input)
+    return {
+      workspaceId: targetWorkspaceId,
+      action: AuditAction.WORKSPACE_FORK_MAPPINGS_UPDATED,
+      resourceType: AuditResourceType.WORKSPACE,
+      resourceId: targetWorkspaceId,
+      resourceName: input.direction === 'push' ? context.other?.name : context.workspace.name,
+      description:
+        changedCount > 0
+          ? `Changed what ${changedCount} resource(s) of a workspace fork map to`
+          : 'Saved the dependent values of a workspace fork',
+      metadata: {
+        otherWorkspaceId: sourceWorkspaceId,
+        direction: input.direction,
+        mappingCount: changedCount,
+        mappings: result.changed
+          .slice(0, AUDIT_MAPPING_LIMIT)
+          .map(({ resourceType, sourceId, targetId }) => ({ resourceType, sourceId, targetId })),
+        dependentValueCount,
+      },
+    }
   },
 })
 

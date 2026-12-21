@@ -19,7 +19,7 @@ export const LogsBlock: BlockConfig = {
   `,
   icon: Library,
   category: 'blocks',
-  docsLink: 'https://docs.sim.ai/api-reference/logs/getExecutionDetails',
+  docsLink: 'https://docs.sim.ai/integrations/logs',
   canvasPresentation: {
     defaultTitle: 'Logs',
     sentences: {

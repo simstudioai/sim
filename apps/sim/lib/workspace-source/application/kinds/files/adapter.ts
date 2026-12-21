@@ -17,9 +17,9 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { generateId } from '@sim/utils/id'
 import { type BaseResource, resourceAddress } from '@sim/workspace-code'
 import {
-  type FileDecl,
   fileBlobPath,
   fileCodec,
+  type FileDecl,
   fileFingerprint,
   fileKeyConflicts,
   filePathProblem,

@@ -55,13 +55,16 @@ describe('analytics on real PostgreSQL', () => {
     await client`SET search_path TO ${client(schema)}`
     await client.unsafe(`CREATE TABLE user_table_rows (id text primary key, table_id text, workspace_id text, created_at timestamp, updated_at timestamp, data jsonb);
       CREATE INDEX ON user_table_rows(table_id, created_at, id);
+      CREATE TABLE user_table_definitions (id text primary key, workspace_id text);
+      INSERT INTO user_table_definitions VALUES
+        ('tbl_metrics', 'workspace_test'), ('tbl_dates', 'workspace_test'), ('tbl_assists', 'workspace_test'),
+        ('tbl_bad', 'workspace_test');
       INSERT INTO user_table_rows SELECT n::text, 'tbl_metrics', 'workspace_test', '2026-09-18'::timestamp, '2026-09-18'::timestamp,
         jsonb_build_object('col_alarm', CASE WHEN n % 2 = 0 THEN 'A' ELSE 'B' END, 'col_latency', CASE WHEN n % 3 = 0 THEN NULL ELSE 10 END)
         FROM generate_series(1,6000) n;
       INSERT INTO user_table_rows VALUES
         ('before', 'tbl_metrics', 'workspace_test', '2026-09-16', '2026-09-16', '{}'),
         ('upper', 'tbl_metrics', 'workspace_test', '2026-09-24', '2026-09-24', '{}'),
-        ('foreign', 'tbl_metrics', 'workspace_other', '2026-09-18', '2026-09-18', '{}'),
         ('other_table', 'tbl_other', 'workspace_test', '2026-09-18', '2026-09-18', '{}'),
         ('date1', 'tbl_dates', 'workspace_test', '2026-09-18', '2026-09-18', '{"col_date":"2026-09-17"}'),
         ('date2', 'tbl_dates', 'workspace_test', '2026-09-18', '2026-09-18', '{"col_date":"2026-09-16T17:00:00-07:00"}'),
@@ -84,7 +87,6 @@ describe('analytics on real PostgreSQL', () => {
       )`
     }
     await client.unsafe(`INSERT INTO user_table_rows VALUES
-      ('assist_foreign', 'tbl_assists', 'workspace_other', '2026-09-18', '2026-09-18', '{"col_outcome":"AI resolved"}'),
       ('assist_upper', 'tbl_assists', 'workspace_test', '2026-09-24', '2026-09-24', '{"col_outcome":"AI resolved"}');`)
     const database = drizzle(client)
     execute.mockImplementation((statement: SQL) => database.execute(statement))
@@ -197,7 +199,7 @@ describe('analytics on real PostgreSQL', () => {
       )
     ).rejects.toThrow(/missing/)
   })
-  it('counts every matching row beyond chart sampling limits and excludes other tenants/ranges', async () => {
+  it('counts every matching row beyond chart sampling limits and excludes other tables and ranges', async () => {
     const result = await queryTableAnalytics(
       table,
       analyticsQuerySchema.parse({

@@ -1,5 +1,5 @@
 import type { GleanImport } from '@/lib/api/contracts/glean-import'
-import { type GleanImportSection, gleanImportKindOf } from '@/lib/glean/import/ledger'
+import { gleanImportKindOf, type GleanImportSection } from '@/lib/glean/import/ledger'
 import {
   hasFoundNothing,
   IMPORTED_SECTIONS,
@@ -9,14 +9,7 @@ import {
 import { isRunGoing } from '@/hooks/queries/glean-import'
 
 type GleanImportScreen =
-  | 'off'
-  | 'unavailable'
-  | 'connect'
-  | 'start'
-  | 'scanning'
-  | 'choose'
-  | 'importing'
-  | 'report'
+  'off' | 'unavailable' | 'connect' | 'start' | 'scanning' | 'choose' | 'importing' | 'report'
 
 /**
  * The one screen a person's import calls for. Someone who has imported always gets their report: a

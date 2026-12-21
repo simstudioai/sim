@@ -23,6 +23,7 @@ import {
   downloadServableFileFromStorage,
   resolveInternalFileUrl,
 } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 type TextractLogger = ReturnType<typeof createLogger>
@@ -44,8 +45,7 @@ interface ResolvedDocument {
 }
 
 export type ResolveDocumentResult =
-  | { ok: true; document: ResolvedDocument }
-  | { ok: false; response: NextResponse }
+  { ok: true; document: ResolvedDocument } | { ok: false; response: NextResponse }
 
 /**
  * `profile` distinguishes the two kinds of URL that reach here: a document URL
@@ -91,6 +91,8 @@ async function fetchDocumentBytes(
 export async function resolveDocumentInput(
   input: { file?: RawFileInput; filePath?: string },
   userId: string,
+  workspaceId: string | undefined,
+  fileReader: FileReader,
   requestId: string,
   logger: TextractLogger,
   signal?: AbortSignal
@@ -110,7 +112,12 @@ export async function resolveDocumentInput(
       }
     }
 
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId, workspaceId },
+      requestId,
+      logger
+    )
     if (denied) return { ok: false, response: denied }
     if (!(await isModelSafeWorkspaceFileKey(userFile.key))) {
       return {
@@ -126,6 +133,7 @@ export async function resolveDocumentInput(
     let downloaded: Awaited<ReturnType<typeof downloadServableFileFromStorage>>
     try {
       downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+        reader: fileReader,
         maxBytes: TEXTRACT_SYNC_MAX_DOCUMENT_BYTES,
       })
     } catch (error) {
@@ -152,7 +160,12 @@ export async function resolveDocumentInput(
     const isInternalFilePath = isInternalFileUrl(fileUrl)
 
     if (isInternalFilePath) {
-      const resolution = await resolveInternalFileUrl(fileUrl, userId, requestId, logger)
+      const resolution = await resolveInternalFileUrl(
+        fileUrl,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (resolution.error) {
         return {
           ok: false,

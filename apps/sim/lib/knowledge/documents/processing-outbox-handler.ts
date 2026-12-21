@@ -55,9 +55,9 @@ import {
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import {
   getKnowledgeDocument,
-  type ProcessingOptions,
   processDocumentAsync,
   processDocumentsWithQueue,
+  type ProcessingOptions,
 } from '@/lib/knowledge/documents/service'
 import { cleanupKnowledgeStorage } from '@/lib/knowledge/documents/storage-cleanup'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'

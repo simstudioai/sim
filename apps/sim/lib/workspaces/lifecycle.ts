@@ -26,7 +26,7 @@ import {
 } from '@/lib/invitations/locks'
 import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { mcpService } from '@/lib/mcp/service'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import {
   archiveProjectWithLastEnvironment,
   lockWorkspaceProjectExclusive,
@@ -68,6 +68,11 @@ interface ArchiveWorkspaceOptions {
    * workspace retired again since it was read keeps its full retention window.
    */
   retiredBefore?: Date
+  /**
+   * Asked in the transaction before any project or workspace row is locked, so it may take a
+   * membership lock and hold its answer until commit; false archives nothing.
+   */
+  isStillDue?: (tx: DbTransaction) => Promise<boolean>
   /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
@@ -135,6 +140,7 @@ export async function archiveWorkspace(
 
   const outcome = await db.transaction(async (tx) => {
     await lockPendingWorkspaceInvitations(tx, workspaceId)
+    if (options.isStillDue && !(await options.isStillDue(tx))) return null
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx

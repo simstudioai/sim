@@ -26,7 +26,7 @@ export function ReadableValue({ value }: ReadableValueProps) {
       <dl className='space-y-2'>
         {entries.map(([key, entry]) => (
           <div key={key} className='grid grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-start gap-2'>
-            <dt className='break-words text-[var(--text-muted)] text-caption'>{key}</dt>
+            <dt className='text-caption break-words text-[var(--text-muted)]'>{key}</dt>
             <dd className='min-w-0'>
               <ReadableValue value={entry} />
             </dd>
@@ -39,11 +39,11 @@ export function ReadableValue({ value }: ReadableValueProps) {
   }
   if (value === undefined || value === null || value === '') {
     return (
-      <span className='text-[var(--text-muted)] text-caption italic'>
+      <span className='text-caption text-[var(--text-muted)] italic'>
         {value === undefined ? 'Unset' : value === null ? 'Null' : 'Empty'}
       </span>
     )
   }
   if (typeof value !== 'string') return <ChipTag variant='mono'>{String(value)}</ChipTag>
-  return <span className='whitespace-pre-wrap break-words text-[var(--text-body)]'>{value}</span>
+  return <span className='break-words whitespace-pre-wrap text-[var(--text-body)]'>{value}</span>
 }

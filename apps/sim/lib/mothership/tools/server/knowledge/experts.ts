@@ -7,13 +7,13 @@ import {
   expertReportingLineHint,
   ORGANIZATION_TOOL_CATALOG,
 } from '@/lib/internal/organization-search/catalog'
-import { searchExperts } from '@/lib/knowledge/application/experts'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
   executeCopilotOrganizationKnowledgeUseCase,
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { searchExperts } from '@/ee/sim-search/application/experts'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('SearchExpertsTool')

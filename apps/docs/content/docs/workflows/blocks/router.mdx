@@ -30,13 +30,14 @@ Sim Cloud supplies credentials for supported hosted models. Other models and sel
 
 ### Decision models
 
-A decision model picks from a fixed list instead of writing text, which is all a Router needs. Select `jev-latest`, `gemini-decision-2`, or `gpt-6-luna-decisions` in **Model**; Context and Routes stay the same.
+A decision model picks from a fixed list instead of writing text, which is all a Router needs. Select `jev-latest`, `gemini-decision-2`, or `gpt-6-luna-decisions` in **Model**, or `vertex/gemini-decision-2` to run in your own Google Cloud project; Context and Routes stay the same.
 
 - `<router.confidence>` says how sure the model is, from 0 to 1. Follow the Router with a [Condition](/workflows/blocks/condition) such as `<router.confidence> < 0.6` to send unsure requests to a person. Each provider calculates confidence differently, so choose a threshold per model.
 - There is no `<router.reasoning>`, because a decision model does not explain its choice. Use a chat model if you need the explanation.
 - Fallback models are not available, and a Router can have at most 254 routes.
+- `gemini-decision-2` and `vertex/gemini-decision-2` can also route on images and PDFs, and `gpt-6-luna-decisions` on images. Attach them in **Files**, which appears only for these models. The files in one request can total 15 MB.
 
-See [Decision models](/workflows/blocks/agent#jev-evaluation-models) for limits and pricing.
+See [Decision models](/workflows/blocks/agent#jev-evaluation-models) for limits, the files each model reads, and pricing.
 
 ### Fallback models
 
@@ -66,7 +67,7 @@ Only the selected path runs. Chat models have no fixed route-count limit, but ov
 ## Handle unmatched requests
 
 <Callout type="warn">
-If no route fits, the model's decision that nothing matches raises a routing error. Connect the error port to a fallback handler; it is not a normal successful route output.
+If no route fits, the model's decision that nothing matches raises a routing error, and so does a decision model that declines to choose. Connect the error port to a fallback handler; it is not a normal successful route output.
 </Callout>
 
 The model is instructed to prefer a fitting route and use NO_MATCH when all routes are unrelated. This remains a model judgment, so validate routes before using them for consequential actions.

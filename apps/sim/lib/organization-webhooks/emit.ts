@@ -22,6 +22,20 @@ export async function emitOrganizationWebhookEventTx<T extends OrganizationWebho
   return row?.id ?? null
 }
 
+/**
+ * {@link emitOrganizationWebhookEventTx} for many events of one organization, in one statement.
+ */
+export async function emitOrganizationWebhookEventsTx<T extends OrganizationWebhookEventType>(
+  executor: DbOrTx,
+  organizationId: string,
+  events: readonly { type: T; data: OrganizationWebhookEventData[T] }[]
+): Promise<void> {
+  if (events.length === 0) return
+  await executor.execute(
+    sql`SELECT enqueue_organization_webhook_event(${organizationId}::text, event->>'type', event->'data') FROM jsonb_array_elements(${JSON.stringify(events)}::jsonb) AS event`
+  )
+}
+
 /** A workspace leaving one organization for another, or joining or leaving one from none. */
 export interface WorkspaceOrganizationChange {
   workspaceId: string

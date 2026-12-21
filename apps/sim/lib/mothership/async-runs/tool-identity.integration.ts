@@ -13,9 +13,8 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { database, redisState, databaseUrl, redisUrl } = await vi.hoisted(async () => {
-  const { readTestDatabaseUrl, readTestRedisUrl } = await import(
-    '@sim/db/testing/test-infrastructure'
-  )
+  const { readTestDatabaseUrl, readTestRedisUrl } =
+    await import('@sim/db/testing/test-infrastructure')
   const channels = globalThis as typeof globalThis & {
     _toolConfirmationChannel?: { dispose(): void }
     _toolPermissionChannel?: { dispose(): void }

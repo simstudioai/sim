@@ -64,7 +64,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
             return (
               <li key={issue.externalId} className={ROW_CLASS}>
                 <div className='flex items-center gap-2'>
-                  <span className='min-w-0 break-words text-[var(--text-body)] text-small'>
+                  <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
                     {issue.name}
                   </span>
                   {href && (
@@ -79,9 +79,9 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
                   )}
                 </div>
                 {detail && (
-                  <span className='break-all text-[var(--text-muted)] text-caption'>{detail}</span>
+                  <span className='text-caption break-all text-[var(--text-muted)]'>{detail}</span>
                 )}
-                <span className='text-[var(--text-body)] text-caption'>
+                <span className='text-caption text-[var(--text-body)]'>
                   {emailProblem(issue, sourceName)}
                   {note?.(issue)}
                 </span>
@@ -89,7 +89,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
             )
           })}
           {more > 0 && (
-            <li className={cn(ROW_CLASS, 'text-[var(--text-muted)] text-caption')}>
+            <li className={cn(ROW_CLASS, 'text-caption text-[var(--text-muted)]')}>
               and {countLabel(more, 'more account')}
             </li>
           )}

@@ -38,10 +38,7 @@ export interface TextPasteAdmissionInput {
 }
 
 type TextPasteRejectionReason =
-  | 'pasted-bytes'
-  | 'pasted-characters'
-  | 'result-bytes'
-  | 'result-characters'
+  'pasted-bytes' | 'pasted-characters' | 'result-bytes' | 'result-characters'
 
 export type TextPasteAdmission =
   | {

@@ -49,7 +49,7 @@ export function QueuedMessages({
   return (
     <div
       ref={containerRef}
-      className='-mb-3 mx-3.5 overflow-hidden rounded-t-[16px] border border-[var(--border-1)] border-b-0 bg-[var(--surface-3)] pb-3'
+      className='mx-3.5 -mb-3 overflow-hidden rounded-t-[16px] border border-b-0 border-[var(--border-1)] bg-[var(--surface-3)] pb-3'
     >
       <button
         type='button'
@@ -64,7 +64,7 @@ export function QueuedMessages({
         ) : (
           <ChevronRight className='size-[14px] text-[var(--text-icon)]' />
         )}
-        <span className='text-[var(--text-secondary)] text-small'>
+        <span className='text-small text-[var(--text-secondary)]'>
           {messageQueue.length} Queued
         </span>
       </button>
@@ -93,7 +93,7 @@ export function QueuedMessages({
                     className={cn(
                       'size-[10px] rounded-full border-[1.5px] border-[color-mix(in_srgb,var(--text-tertiary)_40%,transparent)]',
                       isEditing &&
-                        'border-[color-mix(in_srgb,var(--text-secondary)_60%,transparent)] border-dashed'
+                        'border-dashed border-[color-mix(in_srgb,var(--text-secondary)_60%,transparent)]'
                     )}
                   />
                 </div>
@@ -103,7 +103,7 @@ export function QueuedMessages({
                 </div>
 
                 {msg.fileAttachments && msg.fileAttachments.length > 0 && (
-                  <span className='inline-flex min-w-0 max-w-[40%] shrink items-center gap-1 rounded-[5px] bg-[var(--surface-5)] px-[5px] py-0.5 text-[var(--text-primary)] text-small'>
+                  <span className='inline-flex max-w-[40%] min-w-0 shrink items-center gap-1 rounded-[5px] bg-[var(--surface-5)] px-[5px] py-0.5 text-small text-[var(--text-primary)]'>
                     <Paperclip className='size-[12px] shrink-0 text-[var(--text-icon)]' />
                     {isNarrow ? (
                       <span className='shrink-0 text-[var(--text-secondary)]'>
@@ -157,7 +157,7 @@ export function QueuedMessages({
                               if (editBlocked) return
                               onEdit(msg.id)
                             }}
-                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover-hover:bg-transparent aria-disabled:hover-hover:text-[var(--text-icon)]'
+                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-40 hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)] aria-disabled:hover-hover:bg-transparent aria-disabled:hover-hover:text-[var(--text-icon)]'
                           >
                             <Pencil className='size-[13px]' />
                           </button>
@@ -177,7 +177,7 @@ export function QueuedMessages({
                               e.stopPropagation()
                               void onSendNow(msg.id)
                             }}
-                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover-hover:bg-transparent disabled:hover-hover:text-[var(--text-icon)]'
+                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)] disabled:hover-hover:bg-transparent disabled:hover-hover:text-[var(--text-icon)]'
                           >
                             <ArrowUp className='size-[13px]' />
                           </button>

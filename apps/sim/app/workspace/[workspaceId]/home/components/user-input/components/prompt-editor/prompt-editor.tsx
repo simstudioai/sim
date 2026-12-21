@@ -241,6 +241,7 @@ export function PromptEditor({
           <SkillsMenuDropdown
             ref={editor.skillsMenuRef}
             skills={editor.skills}
+            isLoading={editor.skillsLoading}
             mcpServers={editor.mcpServers}
             onSkillSelect={editor.handleSkillSelect}
             onMcpSelect={editor.handleMcpSelect}

@@ -6,8 +6,10 @@ import { useRouter } from 'next/navigation'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
-interface SettingsGuardedLinkProps
-  extends Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> {
+interface SettingsGuardedLinkProps extends Omit<
+  ComponentProps<typeof Link>,
+  'href' | 'onNavigate'
+> {
   href: string
   onNavigate?: () => void
 }

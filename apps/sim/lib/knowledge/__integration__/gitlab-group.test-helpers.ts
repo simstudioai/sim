@@ -21,9 +21,9 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
 import { seedKnowledgeAclFixture } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
-import { createManagedSearchSource } from '@/lib/knowledge/application/manage-search-sources'
-import { replaceSearchSourcePermissions } from '@/lib/knowledge/application/source-permissions'
-import { readLiveDocument, searchLiveKnowledge } from '@/lib/sim-search/live/application'
+import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { createManagedSearchSource } from '@/ee/sim-search/application/manage-search-sources'
+import { replaceSearchSourcePermissions } from '@/ee/sim-search/application/source-permissions'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /** Ids of the seeded organization, workspace, users, and knowledge base. */

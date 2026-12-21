@@ -69,8 +69,8 @@ import {
 } from '@/lib/core/config/deployment-shape'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { SearchLandingHistory } from '@/app/o/[organizationId]/components/search-landing-history'
-import { OrganizationSearch } from '@/app/o/[organizationId]/search/search'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/knowledge-search-results'
+import { OrganizationSearch } from '@/ee/sim-search/components/search/search'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { searchHistoryKeys } from '@/hooks/queries/utils/search-history-keys'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
@@ -400,4 +400,63 @@ it('keeps an unsent draft when a different recent search is opened', async () =>
   })
   expect(useMothershipDraftsStore.getState().drafts[draftKey]?.text).toBe('unfinished question')
   expect(requests.at(-1)?.body.query).toBe('launch')
+})
+
+describe('the view the organization page opens in', () => {
+  const openPage = async (params = '') => {
+    await render({ organizationPage: true, params })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+  }
+  const openedView = () => mocks.urlUpdate.mock.lastCall?.[0].searchParams.get('mode')
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    mocks.urlUpdate.mockClear()
+    organizationProviderMockFns.mockUseOrganizationContext.mockImplementation(() => ({
+      organization: { id: 'organization', name: 'Acme' },
+      searchAccess: { memberScoped: true },
+      mothershipAvailable: true,
+    }))
+  })
+  afterEach(() => {
+    organizationProviderMockFns.mockUseOrganizationContext.mockImplementation(() => ({
+      organization: { id: 'organization', name: 'Acme' },
+      searchAccess: { memberScoped: true },
+    }))
+  })
+
+  it('opens Assistant when no view was picked, even after an earlier visit to Search', async () => {
+    window.localStorage.setItem(
+      'organization-search-mode:reader:organization',
+      JSON.stringify('search')
+    )
+    await openPage()
+    expect(openedView()).toBe('assistant')
+  })
+
+  it('opens Search next time for someone who picked it', async () => {
+    await openPage()
+    const searchTab = [...container.querySelectorAll('nav[aria-label="Search views"] button')].find(
+      (button) => button.textContent === 'Search'
+    )
+    await act(async () => {
+      ;(searchTab as HTMLButtonElement).click()
+    })
+    act(() => root.unmount())
+    root = createRoot(container)
+    mocks.urlUpdate.mockClear()
+    await openPage()
+    expect(openedView()).toBe('search')
+  })
+
+  it('does not make a view the default because a link opened it', async () => {
+    await openPage('?mode=search')
+    act(() => root.unmount())
+    root = createRoot(container)
+    mocks.urlUpdate.mockClear()
+    await openPage()
+    expect(openedView()).toBe('assistant')
+  })
 })

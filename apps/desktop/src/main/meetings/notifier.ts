@@ -5,11 +5,16 @@ interface NotifierDeps {
   preferences: () => { notificationsEnabled: boolean; notificationSounds: boolean }
 }
 
+interface MeetingNotificationAction {
+  label: string
+  run: () => void
+}
+
 interface MeetingNotification {
   title: string
   body?: string
-  /** What pressing it does, and the button that says so. */
-  action?: { label: string; run: () => void }
+  /** Its buttons; pressing the notification itself does what the first one does. */
+  actions?: MeetingNotificationAction[]
 }
 
 /** Shows one notification at a time about a meeting. */
@@ -19,7 +24,7 @@ export class MeetingNotifier {
 
   constructor(private readonly deps: NotifierDeps) {}
 
-  show({ title, body, action }: MeetingNotification): void {
+  show({ title, body, actions = [] }: MeetingNotification): void {
     this.close()
     const { notificationsEnabled, notificationSounds } = this.deps.preferences()
     if (!notificationsEnabled || !Notification.isSupported()) return
@@ -27,12 +32,11 @@ export class MeetingNotifier {
       title,
       ...(body ? { body } : {}),
       silent: !notificationSounds,
-      ...(action ? { actions: [{ type: 'button' as const, text: action.label }] } : {}),
+      actions: actions.map(({ label }) => ({ type: 'button' as const, text: label })),
     })
-    if (action) {
-      notification.on('click', action.run)
-      notification.on('action', action.run)
-    }
+    const [primary] = actions
+    if (primary) notification.on('click', primary.run)
+    notification.on('action', ({ actionIndex }) => actions[actionIndex]?.run())
     this.shown = notification
     notification.show()
   }

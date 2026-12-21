@@ -110,6 +110,7 @@ const ROUTE_WRAPPER_FORBIDDEN_PREFIXES: Record<string, string> = {
   'lib/auth': 'the auth graph — the wrapper wraps handlers that authenticate, it does not',
   'lib/mothership/': 'the Mothership (Chat agent) graph',
   'lib/knowledge/': 'the knowledge-base graph',
+  'ee/': 'enterprise features — the wrapper serves free and enterprise routes alike',
 }
 
 export interface GuardedRoot {

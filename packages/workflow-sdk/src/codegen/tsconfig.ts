@@ -19,4 +19,4 @@ export const SOURCE_COMPILER_OPTIONS = {
  * the generated declarations against. A directory has no `package.json`, so `source check` installs
  * exactly this release instead of running whatever `tsc` resolves to.
  */
-export const SOURCE_TYPESCRIPT_VERSION = '7.0.2'
+export const SOURCE_TYPESCRIPT_VERSION = '7.1.2'

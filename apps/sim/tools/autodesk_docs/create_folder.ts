@@ -12,11 +12,11 @@ import {
   FOLDER_OUTPUT_PROPERTIES,
   JSON_API_VERSION,
   mapFolder,
-  PROJECT_ID_PARAM,
   parseFolderKind,
+  PROJECT_ID_PARAM,
   projectPath,
-  RESERVED_NAME_CHARACTERS,
   requireUrn,
+  RESERVED_NAME_CHARACTERS,
   resourceOf,
   validDataManagementName,
 } from '@/tools/autodesk_docs/utils'

@@ -18,9 +18,8 @@ const { drizzle } = await import('drizzle-orm/postgres-js')
 const schema = await import('@sim/db/schema')
 const { persistDocumentAcls } = await import('@/lib/knowledge/connectors/sync-persistence')
 const { leaseTransaction } = await import('@/lib/knowledge/connectors/sync-lock')
-const { mergeMirroredAcls, hideUnlistedDocuments } = await import(
-  '@/lib/knowledge/connectors/mirrored-acls'
-)
+const { mergeMirroredAcls, hideUnlistedDocuments } =
+  await import('@/lib/knowledge/connectors/mirrored-acls')
 const { PgDialect } = await import('drizzle-orm/pg-core')
 const { knowledgeAccessCondition } = await import('@/lib/knowledge/access/predicate')
 const { confluencePageAcl } = await import('@/lib/knowledge/access/confluence-permissions')

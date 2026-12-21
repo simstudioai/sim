@@ -165,7 +165,6 @@ export declare function codeFile(path: `./${string}`): CodeFileRef
  * Environment variable names known to the workspace. `workspace.d.ts` adds one member per name;
  * until it exists `env` accepts any name.
  */
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceEnv {}
 
 export declare const env: keyof WorkspaceEnv extends never
@@ -176,21 +175,13 @@ export declare const env: keyof WorkspaceEnv extends never
  * Workspace resources by stable key, filled in by the generated `workspace.d.ts`. Each map's
  * values describe the resource: a table's row type, a credential's provider, a workflow's inputs.
  */
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceTables {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceKnowledgeBases {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceCredentials {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceWorkflows {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceSkills {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceCustomTools {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceMcpServers {}
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceFiles {}
 
 type KeyOf<M> = keyof M extends never ? string : Extract<keyof M, string>
@@ -680,7 +671,6 @@ export declare const parallel: {
  * `{ params; output }`, with `errorOutputs` when the block declares any; without generated types
  * the params are loose.
  */
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface SpecialBuilderTypes {}
 
 type SpecialParams<K extends string> = K extends keyof SpecialBuilderTypes
@@ -961,8 +951,7 @@ export type TablePredicate = TableCondition | { all: TablePredicate[] } | { any:
 
 /** A table sort by column: `{ createdAt: 'desc' }`. */
 export type Sort =
-  | Record<string, 'asc' | 'desc'>
-  | Array<{ column: string; direction: 'asc' | 'desc' }>
+  Record<string, 'asc' | 'desc'> | Array<{ column: string; direction: 'asc' | 'desc' }>
 
 /** One knowledge tag filter. */
 export interface TagFilter {
@@ -978,13 +967,39 @@ export interface DocumentTag {
   [key: string]: JsonWithRefs
 }
 
-/** One `eval-input` metric. */
-export interface EvalMetric {
+/**
+ * One `eval-input` metric, read at `<evaluator.NAME_LOWERCASED>` and `results.NAME_LOWERCASED`.
+ * The name must not be an Evaluator output (`content`, `model`, `tokens`, `cost`, `passed`,
+ * `results`) or repeat another metric's name in any case. An untyped metric with a `range` is the
+ * legacy form; give new metrics a `type`.
+ */
+export type EvalMetric = {
   name: string
+  /** What the metric measures; the model reads it as the question. */
   description?: string
-  range?: { min: number; max: number }
   [key: string]: JsonWithRefs | undefined
-}
+} & (
+  | {
+      type: 'score'
+      /** 2–10 level descriptions, lowest first. The score is the level number, 1 to N. */
+      levels: string[]
+      /** Lowest level number that passes. */
+      minScore?: number
+    }
+  | {
+      type: 'passfail'
+      /** Probability of a pass needed to pass, from 0 to 1 (default 0.5). */
+      minProbability?: number
+    }
+  | {
+      type: 'label'
+      /** The labels the model picks one of (2–255, unique). */
+      labels: string[]
+      /** Labels that pass. */
+      passLabels?: string[]
+    }
+  | { type?: undefined; range?: { min: number; max: number } }
+)
 
 /** One `model-fallback-list` entry. */
 export interface ModelFallback {
@@ -996,7 +1011,6 @@ export interface ModelFallback {
  * Model ids, generated into `models.d.ts` (which adds one member per model). Kept apart from the
  * block files so a model-list change touches one file.
  */
-// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface ModelIds {}
 export type Model = Extract<keyof ModelIds, string>
 

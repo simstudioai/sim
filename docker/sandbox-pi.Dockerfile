@@ -44,13 +44,13 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g \
-    bun@1.4.4 \
+    bun@1.5.0 \
     @earendil-works/pi-coding-agent@1.5.0 \
     @earendil-works/pi-agent-core@1.5.0 \
     @earendil-works/pi-ai@1.5.0 \
     @earendil-works/pi-tui@1.5.0
 
-RUN test "$(bun --version)" = "1.4.4"
+RUN test "$(bun --version)" = "1.5.0"
 
 RUN groupadd --gid 1000 user && useradd --uid 1000 --gid 1000 --create-home --home-dir /home/user --shell /bin/bash user && mkdir -p /workspace /opt/sim-deps && chown user:user /workspace
 

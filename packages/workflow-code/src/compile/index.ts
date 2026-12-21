@@ -56,7 +56,7 @@ import {
 } from './context'
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
-import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
+import { didYouMean, hintForNode, HINTS, nodeLabel } from './hints'
 import { inlineLiteralConsts, reportRefusedReads, reportRemovedComments } from './inline-consts'
 import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } from './parse'
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'

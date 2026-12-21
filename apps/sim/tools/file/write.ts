@@ -5,6 +5,7 @@ interface FileWriteParams {
   fileName?: string
   folderPath?: string
   content?: string
+  encoding?: 'utf-8' | 'base64'
   fileInput?: unknown
   contentType?: string
   overwrite?: boolean
@@ -16,7 +17,7 @@ export const fileWriteTool: InternalToolConfig<FileWriteParams, ToolResponse> = 
   id: 'file_write',
   name: 'File Write',
   description:
-    'Create a new workspace file, either from text content or from an existing file. If a file with the same name already exists, a numeric suffix is added (e.g., "data (1).csv") unless overwrite is enabled.',
+    'Create a new workspace file from text, from base64-encoded bytes, or from an existing file. If a file with the same name already exists, a numeric suffix is added (e.g., "data (1).csv") unless overwrite is enabled.',
   version: '1.0.0',
   effect: 'write',
   contentUse: 'none',
@@ -40,7 +41,14 @@ export const fileWriteTool: InternalToolConfig<FileWriteParams, ToolResponse> = 
       required: false,
       visibility: 'user-or-llm',
       description:
-        'The text content to write to the file. Provide exactly one of content or fileInput.',
+        'The content to write to the file: text, or base64 when encoding is "base64". Provide exactly one of content or fileInput.',
+    },
+    encoding: {
+      type: 'string',
+      required: false,
+      visibility: 'user-only',
+      description:
+        'How content is encoded: "utf-8" (default) for text, or "base64" for the bytes of a binary file such as a .docx or .png built by an earlier block. Base64 must use the standard alphabet with padding and no whitespace or data: prefix.',
     },
     fileInput: {
       type: 'file',
@@ -78,6 +86,7 @@ export const fileWriteTool: InternalToolConfig<FileWriteParams, ToolResponse> = 
       fileName: params.fileName,
       folderPath: params.folderPath?.trim() || undefined,
       content: params.content,
+      encoding: params.encoding,
       fileInput: params.fileInput,
       contentType: params.contentType,
       overwrite: params.overwrite,
@@ -86,9 +95,9 @@ export const fileWriteTool: InternalToolConfig<FileWriteParams, ToolResponse> = 
     }),
     secretProvenance: {
       /**
-       * Only the text branch carries caller-authored content. A stored file's bytes come from an
-       * already-tracked object, whose own provenance follows it rather than being re-derived from
-       * this request.
+       * Only `content`, text or base64, carries caller-authored bytes. A stored file's bytes come
+       * from an already-tracked object, whose own provenance follows it rather than being
+       * re-derived from this request.
        */
       request: () => [{ key: 'content', inputPaths: [['content']] }],
     },
@@ -96,12 +105,12 @@ export const fileWriteTool: InternalToolConfig<FileWriteParams, ToolResponse> = 
 
   /**
    * A dry run's placeholder names the file the call asks for (a write that would collide is
-   * suffixed live) and sizes the text it writes, as masked; a stored file's size, and its name
-   * unless `fileName` overrides it, stay placeholders.
+   * suffixed live) and sizes the text it writes, as masked; the size of base64 or a stored file,
+   * and a stored file's name unless `fileName` overrides it, stay placeholders.
    */
-  dryRunOutput: (params) => ({
-    name: params.fileName,
-    size: params.content === undefined ? undefined : utf8ByteLength(params.content),
+  dryRunOutput: ({ fileName, content, encoding }) => ({
+    name: fileName,
+    size: content === undefined || encoding === 'base64' ? undefined : utf8ByteLength(content),
   }),
 
   transformResponse: async (response) => {

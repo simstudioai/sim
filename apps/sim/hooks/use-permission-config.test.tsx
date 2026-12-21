@@ -105,6 +105,26 @@ describe('usePermissionConfig deployment readiness', () => {
     expect(current!.isBlockRequestable('credential_group')).toBe(false)
   })
 
+  it('leaves the Generic Webhook trigger out of the blocks to add when the group withholds webhook triggers', () => {
+    const blocks = [{ type: 'generic_webhook' }, { type: 'slack_v2' }]
+    queryClient.setQueryData(integrationAvailabilityKeys.environments(), AVAILABILITY)
+    mockUseUserPermissionConfig.mockReturnValue({
+      data: { config: DEFAULT_PERMISSION_GROUP_CONFIG },
+      isLoading: false,
+      isSuccess: true,
+    })
+    render()
+    expect(current.filterBlocks(blocks)).toEqual(blocks)
+
+    mockUseUserPermissionConfig.mockReturnValue({
+      data: { config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableWebhookTriggers: true } },
+      isLoading: false,
+      isSuccess: true,
+    })
+    render()
+    expect(current.filterBlocks(blocks)).toEqual([{ type: 'slack_v2' }])
+  })
+
   it('withholds an access verdict until the permission group loads, while the legacy gate fails open', () => {
     mockUseUserPermissionConfig.mockReturnValue({
       data: undefined,

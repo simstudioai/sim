@@ -5,7 +5,7 @@ import {
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { validateAuthorizationCode } from 'better-auth/oauth2'
-import { type GenericOAuthConfig, genericOAuth } from 'better-auth/plugins'
+import { genericOAuth, type GenericOAuthConfig } from 'better-auth/plugins'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetActiveConnectDraft, mockGetOAuthState } = vi.hoisted(() => ({

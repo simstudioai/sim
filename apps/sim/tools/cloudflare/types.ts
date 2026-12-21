@@ -665,8 +665,7 @@ export interface CloudflareCreateAccessApplicationParams extends CloudflareBaseP
   targetCriteria?: string
 }
 
-export interface CloudflareUpdateAccessApplicationParams
-  extends CloudflareCreateAccessApplicationParams {
+export interface CloudflareUpdateAccessApplicationParams extends CloudflareCreateAccessApplicationParams {
   destinations?: string | Record<string, unknown> | unknown[]
   oauth_configuration?: string | Record<string, unknown> | unknown[]
   self_hosted_domains?: string | Record<string, unknown> | unknown[]

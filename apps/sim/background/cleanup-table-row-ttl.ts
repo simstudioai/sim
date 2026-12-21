@@ -12,6 +12,7 @@ import { signalTableRowsChanged } from '@/lib/table/events'
 import { assertRowDelete, TableLockedError } from '@/lib/table/mutation-locks'
 import type { DbTransaction } from '@/lib/table/planner'
 import type { DeletedTableRow } from '@/lib/table/rows/ordering'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { withLockedTable } from '@/lib/table/service'
 import { fireTableTrigger } from '@/lib/table/trigger'
 import type { RowData, TableSchema } from '@/lib/table/types'
@@ -65,6 +66,11 @@ function expiredTtlPredicate(cell: SQL, nowUtc: string): SQL {
   return sql`${validatedTimestampSql(cell, TTL_TIMESTAMP_VALIDATION)} <= ${nowUtc}::timestamptz`
 }
 
+/**
+ * The tables holding an expired row, up to one run's worth. Most hold none, so each table's rows are
+ * read to the end: oldest first, which is about the order they were stored in, rather than through
+ * an index that jumps between pages.
+ */
 async function listExpiredTtlTables(nowUtc: string): Promise<ExpiredTtlTableRef[]> {
   const rows = await cleanupDb.execute<ExpiredTtlTableRef>(sql`
     SELECT
@@ -79,17 +85,21 @@ async function listExpiredTtlTables(nowUtc: string): Promise<ExpiredTtlTableRef[
         FROM jsonb_array_elements(
           COALESCE(${userTableDefinitions.schema}->'columns', '[]'::jsonb)
         ) AS ttl_column(column_definition)
-        JOIN ${userTableRows} AS table_row
-          ON table_row.table_id = ${userTableDefinitions.id}
-         AND table_row.workspace_id = ${userTableDefinitions.workspaceId}
         WHERE ttl_column.column_definition->>'type' = 'ttl'
-          AND ${expiredTtlPredicate(
-            sql`table_row.data->>COALESCE(
-            ttl_column.column_definition->>'id',
-            ttl_column.column_definition->>'name'
-          )`,
-            nowUtc
-          )}
+          AND (
+            SELECT true
+            FROM ${userTableRows} AS table_row
+            WHERE table_row.table_id = ${userTableDefinitions.id}
+              AND ${expiredTtlPredicate(
+                sql`table_row.data->>COALESCE(
+                ttl_column.column_definition->>'id',
+                ttl_column.column_definition->>'name'
+              )`,
+                nowUtc
+              )}
+            ORDER BY table_row.created_at, table_row.id
+            LIMIT 1
+          )
       )
     ORDER BY
       md5(${userTableDefinitions.id} || ${nowUtc}::text),
@@ -161,8 +171,8 @@ async function deleteExpiredTableRowBatch(
       SELECT table_row.id, table_row.created_at, octet_length(table_row.data::text) AS snapshot_bytes
       FROM ${userTableRows} AS table_row
       WHERE table_row.table_id = ${tableId}
-        AND table_row.workspace_id = ${workspaceId}
-        AND ${workspaceNotRetired(sql`table_row.workspace_id`)}
+        AND ${tableInWorkspace(tableId, workspaceId)}
+        AND ${workspaceNotRetired(sql`${workspaceId}`)}
         ${
           after
             ? sql`AND (table_row.created_at, table_row.id) > (${after.createdAt}::timestamp, ${after.id})`

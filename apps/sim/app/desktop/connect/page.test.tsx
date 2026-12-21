@@ -1,5 +1,5 @@
-import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { authClientMock } from '@sim/testing/mocks/auth-client.mock'
+import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

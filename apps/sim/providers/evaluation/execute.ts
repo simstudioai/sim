@@ -1,5 +1,6 @@
 import type { StreamingExecution } from '@/executor/types'
 import { LIST_PRICE_POLICY, priceModelUsage } from '@/providers/cost-policy'
+import { toEvaluationMedia } from '@/providers/evaluation/files'
 import { matchEvaluationAnswers, parseEvaluationInput } from '@/providers/evaluation/schema'
 import { postEvaluation } from '@/providers/evaluation/transport'
 import type { EvaluationAnswers, EvaluationCall } from '@/providers/evaluation/types'
@@ -17,7 +18,8 @@ export interface EvaluationAdapter {
   vendor: string
   url: string
   headers: (apiKey: string) => Record<string, string>
-  /** Throws when the questions break a limit only this vendor has. */
+  fetch?: typeof fetch
+  /** Throws when the request breaks a limit only this vendor has. */
   buildBody: (call: EvaluationCall) => unknown
   parseResponse: (response: unknown) => {
     answers: EvaluationAnswers
@@ -49,7 +51,8 @@ export async function executeEvaluation(
   }
 
   const { state, questions } = parseEvaluationInput(request.evaluation)
-  const body = adapter.buildBody({ model: request.model, state, questions })
+  const media = toEvaluationMedia(request.model, request.evaluation.files)
+  const body = adapter.buildBody({ model: request.model, state, questions, media })
   const start = Date.now()
   const startTime = new Date(start).toISOString()
   const result = adapter.parseResponse(
@@ -57,8 +60,10 @@ export async function executeEvaluation(
       vendor,
       url: adapter.url,
       headers: adapter.headers(request.apiKey),
+      fetch: adapter.fetch,
       body,
       abortSignal: request.abortSignal,
+      fileBytes: media.reduce((total, { data }) => total + data.length, 0),
     })
   )
   const answers = matchEvaluationAnswers(vendor, result.answers, questions)

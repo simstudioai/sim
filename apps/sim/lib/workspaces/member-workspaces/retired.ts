@@ -4,8 +4,12 @@ import { member, permissions, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { and, asc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
-import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
+import { and, asc, eq, isNotNull, isNull, lt, not } from 'drizzle-orm'
+import {
+  acquireOrganizationUserMutationLocks,
+  acquireOrgMembershipLock,
+} from '@/lib/billing/organizations/membership'
+import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -13,12 +17,14 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
 import type { WorkspaceArchiveActor } from '@/lib/workspaces/retirement/outcomes'
 import {
   hasRetiredMemberWorkspace,
+  keptForMember,
   RETIRED_WORKSPACE_RETENTION_MS,
 } from '@/lib/workspaces/retirement/state'
 
@@ -125,7 +131,8 @@ async function reactivateFor(
 
 /**
  * Restores a returning member's retired member workspace, so they pick up where they left off. A
- * no-op unless they are a member again and theirs is still retired. Returns whether it restored.
+ * no-op unless they are a member with a seat again and theirs is still retired. Returns whether it
+ * restored.
  */
 export async function restoreMemberWorkspace({
   organizationId,
@@ -141,7 +148,9 @@ export async function restoreMemberWorkspace({
     const [membership] = await tx
       .select({ id: member.id })
       .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+      .where(
+        and(eq(member.organizationId, organizationId), eq(member.userId, userId), memberUsesSeat)
+      )
       .limit(1)
     if (!membership) return null
     const [retired] = await tx
@@ -182,7 +191,7 @@ export const transferRetiredWorkspace = defineAuthorizedOrganizationUseCase({
     return db.transaction(async (tx) => {
       await acquireOrganizationUserMutationLocks(tx, { userId, organizationIds: [organizationId] })
       const [recipient] = await tx
-        .select({ name: user.name, email: user.email })
+        .select({ name: user.name, email: user.email, seatClass: member.seatClass })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
         .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
@@ -193,6 +202,7 @@ export const transferRetiredWorkspace = defineAuthorizedOrganizationUseCase({
           'The workspace can only be transferred to a member of the organization'
         )
       }
+      assertSeatClassAllowsWorkspaces(recipient.seatClass)
       const departedUserId = await retiredWorkspaceMember(tx, organizationId, workspaceId)
       /** Handed to someone other than its member, what they left in it is handed over first. */
       if (departedUserId !== userId) await handOverRetiredWorkspacesTx(tx, [workspaceId])
@@ -228,12 +238,14 @@ async function archiveRetiredWorkspace(
   workspaceId: string,
   retiredBefore: Date,
   requestId: string,
-  actor: WorkspaceArchiveActor
+  actor: WorkspaceArchiveActor,
+  isStillDue?: (tx: DbTransaction) => Promise<boolean>
 ) {
   return archiveWorkspace(workspaceId, {
     requestId,
     retiredBefore,
     actor,
+    isStillDue,
     deliverStops: deliverRunStops,
   })
 }
@@ -268,8 +280,30 @@ export const deleteRetiredWorkspace = defineAuthorizedOrganizationUseCase({
 })
 
 /**
+ * Whether nobody the workspace is kept for is in the organization, held until commit: a join, a
+ * seat change and a departure all take this lock, and none of them writes the workspace row before
+ * a restore does.
+ */
+async function holdMemberAbsent(tx: DbTransaction, workspaceId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ organizationId: workspace.organizationId, memberUserId: workspace.memberUserId })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .limit(1)
+  if (!row?.organizationId || !row.memberUserId) return true
+  await acquireOrgMembershipLock(tx, row.memberUserId, row.organizationId)
+  const [present] = await tx
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.organizationId, row.organizationId), eq(member.userId, row.memberUserId)))
+    .limit(1)
+  return !present
+}
+
+/**
  * Archives workspaces retired for longer than the retention window, oldest first. Each one is
- * archived on its own, so one failure leaves the rest to finish and is retried the next day.
+ * archived on its own, so one failure leaves the rest to finish and is retried the next day. One
+ * whose member is in the organization never expires.
  */
 export async function archiveExpiredRetiredWorkspaces(
   now: Date = new Date()
@@ -282,7 +316,8 @@ export async function archiveExpiredRetiredWorkspaces(
       and(
         isNotNull(workspace.retiredAt),
         lt(workspace.retiredAt, cutoff),
-        isNull(workspace.archivedAt)
+        isNull(workspace.archivedAt),
+        not(keptForMember)
       )
     )
     .orderBy(asc(workspace.retiredAt))
@@ -294,9 +329,13 @@ export async function archiveExpiredRetiredWorkspaces(
   for (const { id } of expired) {
     if (Date.now() >= stopAt) break
     try {
-      const result = await archiveRetiredWorkspace(id, cutoff, `retired-workspace-expiry-${id}`, {
-        kind: 'system',
-      })
+      const result = await archiveRetiredWorkspace(
+        id,
+        cutoff,
+        `retired-workspace-expiry-${id}`,
+        { kind: 'system' },
+        (tx) => holdMemberAbsent(tx, id)
+      )
       if (result.archived) archived++
     } catch (error) {
       failed++

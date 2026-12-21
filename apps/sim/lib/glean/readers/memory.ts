@@ -50,20 +50,20 @@ function memoriesIn(entry: GleanMemoryEntry): GleanMemoryItem[] {
       }))
   return parts.flatMap(({ externalId, name, text }) => {
     if (text === '') return []
-    const title = titleOf(name, text)
     return [
       {
         kind: 'memory' as const,
         externalId,
         // Not Glean's date, which every topic of an entry shares.
-        versionKey: sha256Hex(JSON.stringify([title, text, origin ?? null])),
-        title,
+        versionKey: sha256Hex(JSON.stringify([name, text, origin ?? null])),
+        title: titleOf(name, text),
         updatedAt,
         createdAt,
         ownedByCaller: true,
         previewNotes: origin ? [origin] : undefined,
         startsUnticked: isLearned,
         entryId: id,
+        name,
         text,
         savedBy,
         isLearned,
@@ -80,8 +80,8 @@ export function createMemoryReader(source: GleanMemoryEntries): GleanReader<'mem
   return createEntryReader<GleanMemoryItem>(source, {
     find: (entries) =>
       entries.filter(({ category }) => !NOT_MEMORIES.has(category)).flatMap(memoriesIn),
-    check({ text }) {
-      if (text.length > TEXT_MAX_LENGTH) {
+    check({ name, text }) {
+      if (Math.max(text.length, name?.length ?? 0) > TEXT_MAX_LENGTH) {
         throw new GleanUnreadableError('too_large', 'The memory is over the size limit')
       }
     },

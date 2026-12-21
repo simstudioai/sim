@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/server/routes'
 import { internalKnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { prepareSearchSource } from '@/lib/knowledge/application/sim-search'
+import { prepareSearchSource } from '@/ee/sim-search/application/sim-search'
 
 export const POST = defineInternalJsonRoute({
   contract: prepareSearchSourceContract,

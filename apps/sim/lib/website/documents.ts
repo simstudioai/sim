@@ -1,5 +1,5 @@
 import { promisify } from 'node:util'
-import { brotliCompress, gzip, constants as zlibConstants } from 'node:zlib'
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib'
 import { LRUCache } from 'lru-cache'
 import {
   isPayloadSizeLimitError,
@@ -191,8 +191,7 @@ async function encodeBody(text: string): Promise<Record<ContentCoding, Uint8Arra
 }
 
 type DocumentFetchResult =
-  | ({ ok: true } & FetchedDocument)
-  | { ok: false; reason: DocumentFetchFailure }
+  ({ ok: true } & FetchedDocument) | { ok: false; reason: DocumentFetchFailure }
 
 /**
  * Parses the configured origin. Only a bare `http(s)://host[:port]` is accepted, so the request

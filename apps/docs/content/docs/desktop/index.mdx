@@ -18,6 +18,17 @@ Sim Desktop opens your Sim workspace in a macOS app. It adds a built-in browser,
   height={1200}
 />
 
+## What can Sim do on my Mac?
+
+In the Sim Desktop app, use Chat to work with local files, websites, and terminal sessions. For example, ask “Find the most recent invoice in my Downloads folder and summarize it.” If Sim requests access, choose the folder that contains the invoice. File contents Sim reads can be sent to your Sim deployment and model.
+
+If Sim can’t complete a task, check the permission for that task on this Mac.
+
+- **Read a local file.** Review approved folders under **File → Folder Access…**. You can grant access to one folder without enabling **Full file access**.
+- **Use a website.** Turn on **Let Chat browse the web** in **Settings → Browser** and sign in to the site in Sim’s built-in browser.
+- **Run a command.** Check **Let Chat run commands** in **Settings → Terminal**. Commands run with your Mac account’s permissions and can modify files outside approved folders.
+- **Control a Mac app.** Look for **Computer Use** in **Settings → Desktop**. It requires macOS 14 or later and a supported build and deployment. See [Native Mac-app control](#native-mac-app-control) for the required permissions and excluded apps.
+
 ## Download and requirements
 
 **[Download Sim Desktop for macOS](https://www.sim.ai/api/desktop/update/download)**
@@ -33,6 +44,34 @@ You need outbound access to your Sim deployment and GitHub's release downloads. 
 - Use a certificate trusted by macOS. The app rejects certificate errors without an override; install a private CA in the system trust store if required.
 
 See [Desktop app on your deployment](/platform/self-hosting/desktop) for server URLs, update channels, and network troubleshooting.
+
+## Deploy with MDM
+
+Each release also includes an installer package, `Sim-<version>-universal.pkg`, for Jamf Pro, Microsoft Intune, Kandji, or another MDM that installs packages. **[Download the latest package](https://www.sim.ai/api/desktop/update/download?format=pkg)**, or pick a version from [GitHub releases](https://github.com/simstudioai/sim/releases). On a self-hosted deployment, use your own endpoint, such as `https://sim.example.com/api/desktop/update/download?format=pkg`.
+
+- The package is signed with Sim's Developer ID Installer certificate and notarized by Apple.
+- It installs Sim to `/Applications` with no prompts. The bundle identifier is `ai.sim.desktop`.
+
+### Keep Sim up to date
+
+An app installed by an MDM belongs to the system, so Sim cannot replace it. Deploy each new version through your MDM. The latest-package link above always points to the newest release, so a recurring policy can install it.
+
+### Turn off update prompts
+
+To stop Sim from checking for updates and prompting people to install them, deploy a configuration profile that sets `disableAutoUpdates` to `true` in the `ai.sim.desktop` preference domain. In Jamf Pro, add an **Application & Custom Settings** payload, choose **Upload**, enter `ai.sim.desktop` as the preference domain, and upload this property list:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>disableAutoUpdates</key>
+  <true/>
+</dict>
+</plist>
+```
+
+Sim reads the setting at launch, from an installed configuration profile or, failing that, from `/Library/Preferences/ai.sim.desktop.plist` (for example `sudo defaults write /Library/Preferences/ai.sim.desktop disableAutoUpdates -bool true` from an install script). A value someone sets for their own account with `defaults write` is ignored. With it on, Sim never contacts the update feed, and **Sim → Check for Updates…** says that your organization manages updates. If your Sim deployment later requires a newer desktop version, Sim stops and asks people to contact their IT team.
 
 ## Install and sign in
 
@@ -195,6 +234,7 @@ The app checks the deployment it is connected to for updates. It does not force 
 | --- | --- |
 | Developer ID build in **Applications** | The app can replace itself. With **Automatically download updates** on, it downloads in the background and offers to restart. Choose **Later** to apply the downloaded update when you next quit. With the setting off, **Sim → Check for Updates…** offers a version and waits for **Download**. |
 | Build outside **Applications**, or without Developer ID signing | The app offers an installer for you to download and install manually. |
+| Managed by your organization (`disableAutoUpdates`) | The app never checks for updates. Your IT team deploys new versions. |
 
 If the deployment's update feed is unavailable, a stable build checks Sim's public GitHub releases instead. See [Desktop app on your deployment](/platform/self-hosting/desktop#what-an-installed-app-does-when-the-feed-fails) for feed failures and release selection.
 

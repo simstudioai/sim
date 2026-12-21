@@ -10,8 +10,8 @@ import {
 import {
   adminHeaders,
   GOOGLE_WORKSPACE_ADMIN_SCOPES,
-  LICENSING_API_BASE,
   licenseSkuPath,
+  LICENSING_API_BASE,
   mapLicenseAssignment,
   readJson,
   setQueryParams,

@@ -1,13 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Combobox, cn, toast } from '@sim/emcn'
+import { Button, cn, Combobox, toast } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { randomFloat } from '@sim/utils/random'
-import { useQueryClient } from '@tanstack/react-query'
 import { Progress } from '@/components/ui/progress'
 import { requestJson } from '@/lib/api/client/request'
 import { fileDeleteContract } from '@/lib/api/contracts/storage-transfer'
@@ -29,15 +28,11 @@ import { useResourceFolders } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { findConfiguredModelProvider } from '@/blocks/utils'
-import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
-import {
-  workspaceFileListParams,
-  workspaceFilesKeys,
-} from '@/hooks/queries/utils/workspace-file-keys'
+import { workspaceFileListParams } from '@/hooks/queries/utils/workspace-file-keys'
 import {
   distinctFiles,
   useCloudStorageConfigured,
-  useUploadWorkspaceFile,
+  useUploadWorkspaceFileBatch,
   useWorkspaceFileList,
   useWorkspaceFileSelectionCandidates,
 } from '@/hooks/queries/workspace-files'
@@ -323,7 +318,7 @@ function SingleFileSelector({
         aria-label='Remove file'
         type='button'
         variant='ghost'
-        className='-translate-y-1/2 absolute top-1/2 right-[28px] z-10 size-6 p-0'
+        className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
         onClick={onClear}
       >
         <X className='size-4 opacity-50 hover-hover:opacity-100' />
@@ -409,8 +404,7 @@ export function FileUpload({
   const showCloudStorageWarning =
     requiresCloudStorage && !loadingCloudStatus && cloudConfigured !== true
 
-  const uploadFileMutation = useUploadWorkspaceFile()
-  const queryClient = useQueryClient()
+  const uploadFileBatch = useUploadWorkspaceFileBatch()
 
   const value = isControlled ? controlledValue : isPreview ? previewValue : storeValue
   const filesArray = useMemo<UploadedFile[]>(() => toFileArray(value), [value])
@@ -704,27 +698,26 @@ export function FileUpload({
     const uploadedFiles: UploadedFile[] = []
     const failures = [...rejections]
 
-    for (const file of validFiles) {
-      try {
-        const data = await uploadFileMutation.mutateAsync({
-          workspaceId,
-          file,
-          folderId: uploadTargetFolderId,
-          skipToast: true,
-          skipInvalidation: true,
-        })
-
+    const results = await uploadFileBatch({
+      workspaceId,
+      files: validFiles,
+      folderId: uploadTargetFolderId,
+    })
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'fulfilled') {
+        const { file } = result.value
         uploadedFiles.push({
-          name: data.file.name,
-          path: data.file.url,
-          key: data.file.key,
-          id: data.file.id,
-          size: data.file.size,
-          type: data.file.type,
+          name: file.name,
+          path: file.url,
+          key: file.key,
+          id: file.id,
+          size: file.size,
+          type: file.type,
         })
-      } catch (error) {
-        logger.error(`Error uploading ${file.name}:`, error)
-        failures.push(`${file.name}: ${getErrorMessage(error, 'Upload failed')}`)
+      } else {
+        const { name } = validFiles[index]
+        logger.error(`Error uploading ${name}:`, result.reason)
+        failures.push(`${name}: ${getErrorMessage(result.reason, 'Upload failed')}`)
       }
     }
 
@@ -747,9 +740,6 @@ export function FileUpload({
     }
 
     if (uploadedFiles.length > 0) {
-      void invalidateWorkspaceFileReads(queryClient, workspaceId)
-      void queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
-
       const wasAdded = commitValue((current) => {
         if (multiple) return mergeFiles(current, uploadedFiles)
         const wasChangedMeanwhile = current.length > 0 && current[0].path !== replacedPath
@@ -844,7 +834,7 @@ export function FileUpload({
     return (
       <div
         key={file.path || ''}
-        className='relative rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 hover-hover:bg-[var(--surface-active)] dark:bg-[var(--surface-5)]'
+        className='relative rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 dark:bg-[var(--surface-5)] hover-hover:bg-[var(--surface-active)]'
       >
         <div className='truncate pr-6 text-sm' title={file.name}>
           <span className='text-[var(--text-primary)]'>
@@ -858,7 +848,7 @@ export function FileUpload({
           aria-label='Remove file'
           type='button'
           variant='ghost'
-          className='-translate-y-1/2 absolute top-1/2 right-[4px] size-6 p-0'
+          className='absolute top-1/2 right-[4px] size-6 -translate-y-1/2 p-0'
           onClick={(e) => handleRemoveFile(file, e)}
         >
           <X className='size-4 opacity-50' />
@@ -984,22 +974,22 @@ export function FileUpload({
       />
 
       {showCloudStorageWarning && (
-        <div className='mb-2 text-muted-foreground text-xs'>
+        <div className='mb-2 text-xs text-muted-foreground'>
           File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob.
         </div>
       )}
 
       {folderScopeUploadBlocked && !loadingFolderScope && (
-        <div className='mb-2 text-muted-foreground text-xs'>
+        <div className='mb-2 text-xs text-muted-foreground'>
           Choose one available folder to upload a new file.
         </div>
       )}
 
       {/* Error message */}
-      {uploadError && <div className='mb-2 text-red-600 text-sm'>{uploadError}</div>}
+      {uploadError && <div className='mb-2 text-sm text-red-600'>{uploadError}</div>}
 
       {unreadableFileWarning && (
-        <p className='mb-2 text-[var(--text-error)] text-caption'>{unreadableFileWarning}</p>
+        <p className='mb-2 text-caption text-[var(--text-error)]'>{unreadableFileWarning}</p>
       )}
 
       {/* File list with consistent spacing - only show for multiple mode or when uploading */}
@@ -1022,7 +1012,7 @@ export function FileUpload({
                   className='h-2 w-full'
                   indicatorClassName='bg-foreground'
                 />
-                <div className='mt-1 text-center text-muted-foreground text-xs'>
+                <div className='mt-1 text-center text-xs text-muted-foreground'>
                   {uploadProgress < 100 ? 'Uploading...' : 'Upload complete!'}
                 </div>
               </div>

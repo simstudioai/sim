@@ -492,13 +492,15 @@ export interface TestRun {
   error?: unknown
   output: unknown
   sideEffects?: unknown
+  notices?: unknown
   next?: unknown
 }
 
 /**
  * A `--run` record as a source write's result shows it: the run id, status, error message, the
- * workflow's output, the side effects the dry run held back and, for a run that failed in a
- * block, the dry rerun from where the server says a rerun can start (none when it names none).
+ * workflow's output, the side effects the dry run held back, what the run met that its output does
+ * not show and, for a run that failed in a block, the dry rerun from where the server says a rerun
+ * can start (none when it names none).
  */
 function testRunResult(record: Record<string, unknown>): TestRun {
   const { next } = toRecord(withRunNext('executeWorkflow', record))
@@ -508,6 +510,7 @@ function testRunResult(record: Record<string, unknown>): TestRun {
     ...(record.error ? { error: toRecord(record.error).message ?? record.error } : {}),
     output: record.output,
     ...(record.sideEffects ? { sideEffects: record.sideEffects } : {}),
+    ...(record.notices ? { notices: record.notices } : {}),
     ...(next ? { next } : {}),
   }
 }

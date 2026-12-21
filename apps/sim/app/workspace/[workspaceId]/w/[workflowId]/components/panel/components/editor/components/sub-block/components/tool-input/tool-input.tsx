@@ -3,10 +3,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
   Button,
+  cn,
   Combobox,
   type ComboboxOption,
   type ComboboxOptionGroup,
-  cn,
   FieldDivider,
   Popover,
   PopoverContent,
@@ -32,8 +32,8 @@ import { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import {
   getIssueBadgeLabel,
   getIssueBadgeVariant,
-  isToolUnavailable,
   getMcpToolIssue as validateMcpTool,
+  isToolUnavailable,
 } from '@/lib/mcp/tool-validation'
 import type { McpToolSchema } from '@/lib/mcp/types'
 import {
@@ -366,7 +366,7 @@ function UnsupportedToolBadge({ message }: { message: string }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <span className='text-[var(--text-tertiary)] text-xs'>Unavailable</span>
+        <span className='text-xs text-[var(--text-tertiary)]'>Unavailable</span>
       </Tooltip.Trigger>
       <Tooltip.Content>
         <span className='text-sm'>{message}</span>
@@ -478,8 +478,7 @@ export const ToolInput = memo(function ToolInput({
         (sb: { reactiveCondition?: unknown }) => sb.reactiveCondition
       )
       const reactiveCond = reactiveSubBlock?.reactiveCondition as
-        | { watchFields: string[]; requiredType: string }
-        | undefined
+        { watchFields: string[]; requiredType: string } | undefined
       if (!reactiveCond) continue
       for (const field of reactiveCond.watchFields) {
         const val = resolveDependencyValue(field, tool.params || {}, toolCanonical, scopedOverrides)
@@ -1704,7 +1703,7 @@ export const ToolInput = memo(function ToolInput({
                       />
                     )}
                   </div>
-                  <span className='truncate text-[var(--text-primary)] text-small'>
+                  <span className='truncate text-small text-[var(--text-primary)]'>
                     {formatDisplayText(toolDisplayName ?? '', {
                       workflowSearchHighlight: getToolTitleSearchHighlight(toolIndex),
                     })}
@@ -1827,7 +1826,7 @@ export const ToolInput = memo(function ToolInput({
               </div>
 
               {isExpandedForDisplay && (
-                <div className='flex flex-col gap-2.5 overflow-visible rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] p-2'>
+                <div className='flex flex-col gap-2.5 overflow-visible rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] p-2'>
                   {showToolControl && (
                     <>
                       <ToolUsageControl
@@ -1880,7 +1879,7 @@ export const ToolInput = memo(function ToolInput({
 
                     return (
                       <div className='relative space-y-1.5'>
-                        <div className='text-[var(--text-primary)] text-small'>Operation</div>
+                        <div className='text-small text-[var(--text-primary)]'>Operation</div>
                         <Combobox
                           options={operationOptions.map((option) => ({
                             label: option.label,

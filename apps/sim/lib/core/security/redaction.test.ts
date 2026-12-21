@@ -3,6 +3,7 @@ import {
   isSensitiveKey,
   redactApiKeys,
   redactExactSensitiveValues,
+  redactIdentifiers,
   redactSensitiveValues,
   sanitizeEventData,
   sanitizeForLogging,
@@ -495,5 +496,44 @@ describe('sanitizeEventData', () => {
 
   it.concurrent('redacts a top-level string', () => {
     expect(sanitizeEventData('Bearer secrettoken123')).toContain('[REDACTED]')
+  })
+})
+
+describe('redactIdentifiers', () => {
+  it.concurrent.each([
+    [
+      'Failed to fetch dynamically imported module: https://sim.example/_next/static/chunks/a1.js',
+      'Failed to fetch dynamically imported module: {url}',
+    ],
+    ['Invite for jane.doe@example.com expired', 'Invite for {email} expired'],
+    ['Workflow 4f1c2b9e-77aa-4d1e-9c3b-2a1d0e5f6a7b not found', 'Workflow {id} not found'],
+    ['No route for /workspace/ws-123/w/my-workflow', 'No route for {path}'],
+    ['GET /api/x/y?workspaceId=ws-123 failed', 'GET {path} failed'],
+    ['Table tbl_fixture_000012 is locked', 'Table {id} is locked'],
+    [`hash ${'a1b2c3d4e5'.repeat(7)} bad`, 'hash {id} bad'],
+  ])('replaces the identifier in %j', (message, expected) => {
+    expect(redactIdentifiers(message)).toBe(expected)
+  })
+
+  it.concurrent.each([
+    "Cannot read properties of undefined (reading 'blocks')",
+    'net::ERR_HTTP2_PROTOCOL_ERROR',
+    'Failed to execute on WebGL2RenderingContext',
+    'Uint8ClampedArray size mismatch',
+    'Request failed with status 404/500/502',
+    'Unsupported type text/html/xml',
+  ])('keeps the useful text of %j intact', (message) => {
+    expect(redactIdentifiers(message)).toBe(message)
+  })
+
+  it.concurrent.each([
+    'a'.repeat(200_000),
+    `a@${'b'.repeat(200_000)}`,
+    '/'.repeat(200_000),
+    'a-'.repeat(100_000),
+  ])('stays linear on hostile input of length %#', (hostile) => {
+    const started = performance.now()
+    redactIdentifiers(hostile)
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 })

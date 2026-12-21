@@ -400,7 +400,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
           </div>
         )}
         {showEmptyState ? (
-          <div className='h-full overflow-y-auto [scrollbar-gutter:stable_both-edges]'>
+          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'>
             {/* Asymmetric padding biases the group up so the full cluster (heading + input + suggestions) sits at the optical center */}
             <div className='flex min-h-full flex-col items-center justify-center px-3 pt-14 pb-8 md:px-6 md:pt-[2vh] md:pb-[22vh]'>
               <h1 className={cn(pageHeadingClassName, 'mb-7 max-w-chat')}>

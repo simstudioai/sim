@@ -3,14 +3,7 @@
  * region validator admits (`validateAwsRegion`).
  */
 export type AwsPartition =
-  | 'aws'
-  | 'aws-us-gov'
-  | 'aws-cn'
-  | 'aws-iso'
-  | 'aws-iso-b'
-  | 'aws-iso-e'
-  | 'aws-iso-f'
-  | 'aws-eusc'
+  'aws' | 'aws-us-gov' | 'aws-cn' | 'aws-iso' | 'aws-iso-b' | 'aws-iso-e' | 'aws-iso-f' | 'aws-eusc'
 
 interface PartitionRule {
   prefix: string

@@ -3,7 +3,7 @@
 import type { SaveSearchPersonalCredentialBody } from '@/lib/api/contracts/search-personal-credentials'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
 import { ConnectServiceAccountModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
-import { useSavePersonalSearchCredential } from '@/hooks/queries/personal-search-integrations'
+import { useSavePersonalSearchCredential } from '@/ee/sim-search/hooks/personal-search-integrations'
 
 interface SavedSearchCredentialModalProps {
   organizationId: string

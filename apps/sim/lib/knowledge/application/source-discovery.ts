@@ -1,11 +1,11 @@
 import type { Principal } from '@sim/auth/principal'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
+import { decryptApiKey } from '@/lib/api-key/crypto'
 import type {
   SourceDiscoveryInput,
   SourceDiscoveryStatus,
 } from '@/lib/api/contracts/knowledge/source-discovery'
-import { decryptApiKey } from '@/lib/api-key/crypto'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -16,25 +16,25 @@ import {
   assertConnectorTypeAllowed,
   resolveConnectorApiKey,
 } from '@/lib/knowledge/application/connectors'
-import { requireSearchSource } from '@/lib/knowledge/application/manage-search-sources'
 import { searchSourceOperations } from '@/lib/knowledge/application/operations'
-import {
-  credentialBinding,
-  requireCompleteImport,
-} from '@/lib/knowledge/application/source-permission-imports'
-import { readPermissionSource } from '@/lib/knowledge/application/source-permissions'
 import { startGroupDiscovery } from '@/lib/knowledge/connectors/group-discovery'
 import { loadPermissionImport } from '@/lib/knowledge/connectors/permission-import-store'
 import { readConnectorPermissionMetadata } from '@/lib/knowledge/connectors/permission-store'
 import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import {
-  type DiscoveryState,
   discoveryOwner,
   discoveryReference,
+  type DiscoveryState,
   getDiscovery,
   requireSameGitLabHost,
 } from '@/connectors/gitlab/permission-config/discovery'
+import { requireSearchSource } from '@/ee/sim-search/application/manage-search-sources'
+import {
+  credentialBinding,
+  requireCompleteImport,
+} from '@/ee/sim-search/application/source-permission-imports'
+import { readPermissionSource } from '@/ee/sim-search/application/source-permissions'
 
 type StartInput = SourceDiscoveryInput & { organizationId: string }
 
@@ -130,7 +130,11 @@ export const startSourceDiscovery = defineAuthorizedOrganizationUseCase({
     await requireOrganizationSearchAvailable(organizationId)
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
     if (!input.sourceId)
-      await assertConnectorTypeAllowed(userId, { kind: 'organization', organizationId }, 'gitlab')
+      await assertConnectorTypeAllowed(
+        principal,
+        { kind: 'organization', organizationId },
+        'gitlab'
+      )
     const request = await groupRequest(principal, input)
     if (!request) return { status: 'ready', projects: 0 }
     const discoveryId = generateId()

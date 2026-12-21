@@ -51,7 +51,6 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
   await db.delete(workflowBlocks).where(eq(workflowBlocks.workflowId, workflowId))
   await db.delete(mcpServers).where(eq(mcpServers.workspaceId, workspaceId))
 })
@@ -146,6 +145,32 @@ describe('scanning for a secret referenced inside a sealed field', () => {
         url: 'https://mcp.test/{{OPENAI_SECRET}}',
       },
     ])
+
+    const scan = await scanSecretReferences({ workspaceId, name: 'OPENAI_SECRET' })
+
+    expect(scan.resources.map((resource) => resource.id)).toEqual([naming])
+  })
+
+  const envelopeShaped = `enc:v1:${'0'.repeat(8)}:${'0'.repeat(24)}::${'0'.repeat(32)}`
+
+  it.each([
+    ['only start like an envelope', 'enc:v1:not-an-envelope'],
+    ['quote an envelope-shaped value', `"${envelopeShaped}`],
+  ])('reads a sealed server behind a full cap of headers that %s', async (_, header) => {
+    const naming = generateId()
+    // Stored as plaintext, as rows written before headers were sealed: a write now seals them.
+    const lookalikeHeaders = JSON.stringify({ Authorization: header })
+    await db.execute(sql`
+      INSERT INTO mcp_servers (id, workspace_id, name, transport, headers)
+      SELECT gen_random_uuid()::text, ${workspaceId}, 'a-' || n, 'http', ${lookalikeHeaders}::text::json
+      FROM generate_series(1, 201) AS n`)
+    await db.insert(mcpServers).values({
+      id: naming,
+      workspaceId,
+      name: 'z-sealed',
+      transport: 'http',
+      headers: { Authorization: sealedHeader('Bearer {{OPENAI_SECRET}}') },
+    })
 
     const scan = await scanSecretReferences({ workspaceId, name: 'OPENAI_SECRET' })
 

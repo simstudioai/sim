@@ -10,11 +10,12 @@ import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
 import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
 import {
   type AgentCliEngine,
+  agentCliFail,
   type AgentCliFlags,
   type AgentCliRuntime,
-  agentCliFail,
 } from '@/lib/mothership/agent-cli/types'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { workspaceFileTextFormat } from '@/lib/workspace-files/text-format'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { OPAQUE_RESOLVED_SECRET_REPLACEMENT } from '@/executor/utils/resolved-secret-matcher'
@@ -290,7 +291,12 @@ const INDEXERS: Record<Scope, (runtime: GrepRuntime) => Promise<IndexEntry[]>> =
     // chat request carries, so `integrations list` and this world never disagree.
     const tools = await buildIntegrationToolSchemas(
       runtime.userId,
-      { schemaSurface: 'copilot' },
+      {
+        schemaSurface: 'copilot',
+        grants: runtime.invocation
+          ? runtime.invocation.secretAuthority.userIsActing
+          : principalHoldsGrants(runtime.principal, runtime.userId),
+      },
       runtime.workspaceId
     )
     return tools.map((tool) => entry(tool.name, tool.name, tool))

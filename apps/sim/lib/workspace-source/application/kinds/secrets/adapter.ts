@@ -21,14 +21,14 @@
  * Listing secrets refuses a workspace API key, so a directory with `secrets.ts` is refused one.
  */
 import { compareStrings } from '@sim/utils/string'
-import { type ResourceFingerprint, resourceAddress } from '@sim/workspace-code'
+import { resourceAddress, type ResourceFingerprint } from '@sim/workspace-code'
 import { fileKindGroupKey } from '@sim/workspace-code/kinds/entries'
 import {
   isDeclarableSecret,
-  type SecretDecl,
-  type SecretsDecl,
   secretCodec,
+  type SecretDecl,
   secretFingerprint,
+  type SecretsDecl,
 } from '@sim/workspace-code/kinds/secrets'
 import type { CursorKey } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'

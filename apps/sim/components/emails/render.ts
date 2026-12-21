@@ -33,6 +33,7 @@ import {
 } from '@/components/emails/invitations'
 import {
   ConnectionNeedsReconnectEmail,
+  DataDrainFailingEmail,
   DeprecatedModelEmail,
   GleanImportNoticeEmail,
   type InactiveWorkspaceEmailRow,
@@ -66,10 +67,7 @@ interface WorkspaceInvitation {
 export async function renderOTPEmail(
   otp: string,
   type:
-    | 'sign-in'
-    | 'email-verification'
-    | 'change-email'
-    | 'forget-password' = 'email-verification',
+    'sign-in' | 'email-verification' | 'change-email' | 'forget-password' = 'email-verification',
   chatTitle?: string
 ): Promise<string> {
   return await render(OTPVerificationEmail({ otp, type, chatTitle }))
@@ -222,6 +220,15 @@ export async function renderOrganizationWebhookDisabledEmail(params: {
   endpointLabel: string
 }): Promise<string> {
   return await render(OrganizationWebhookDisabledEmail(params))
+}
+
+/** Renders the email telling organization admins that a data drain keeps failing. */
+export async function renderDataDrainFailingEmail(params: {
+  organizationName: string
+  drainName: string
+  drainLink: string
+}): Promise<string> {
+  return await render(DataDrainFailingEmail(params))
 }
 
 /** Renders the monthly report of an organization's workspaces nobody has used in 90 days. */

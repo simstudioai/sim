@@ -1,7 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
@@ -23,7 +23,7 @@ export const createOrganizationWorkspace: OperationUseCase<
 > = {
   operation: organizationWorkspaceOperations.create,
   async execute({ principal, input, request }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationWorkspaceOperations.create,
       input

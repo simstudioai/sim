@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_TEXT_PREVIEW_BYTES,
   readFileText,
+  readResponseSample,
   restoreByteOrderMark,
+  sampleKind,
   TEXT_PREVIEW_SIZE_MESSAGE,
 } from '@/lib/uploads/client/text-content'
 
@@ -38,6 +40,21 @@ describe('bounded file text decoding', () => {
     await expect(readFileText(new Response(Uint8Array.from(bytes)))).resolves.toEqual({
       text: 'Café',
       encoding: 'unsupported',
+    })
+  })
+
+  it('marks UTF-16 without a byte order mark unsupported, though its bytes are valid UTF-8', async () => {
+    const bytes = Uint8Array.from([0x43, 0, 0x61, 0, 0x66, 0])
+    await expect(readFileText(new Response(bytes))).resolves.toEqual({
+      text: 'Caf',
+      encoding: 'unsupported',
+    })
+  })
+
+  it('keeps UTF-8 text that holds a NUL character editable', async () => {
+    await expect(readFileText(new Response('order\0paid\n'))).resolves.toEqual({
+      text: 'order\0paid\n',
+      encoding: 'utf-8',
     })
   })
 
@@ -124,5 +141,50 @@ describe('bounded file text decoding', () => {
 
   it('accepts empty responses', async () => {
     await expect(readFileText(new Response(null))).resolves.toEqual({ text: '', encoding: 'utf-8' })
+  })
+})
+
+describe('telling text from binary by a file sample', () => {
+  it.each([
+    ['UTF-8 subtitles', new TextEncoder().encode('1\n00:00:01,000 --> 00:00:02,000\nCafé\n')],
+    ['Windows-1252 text', Uint8Array.from([0x43, 0x61, 0x66, 0xe9])],
+    ['UTF-16 LE text', Uint8Array.from([0xff, 0xfe, 0x43, 0])],
+    ['UTF-16 BE text', Uint8Array.from([0xfe, 0xff, 0, 0x43])],
+  ])('reads %s as text', (_name, sample) => {
+    expect(sampleKind(sample)).toBe('text')
+  })
+
+  it.each([
+    ['an archive', [0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]],
+    ['an empty archive', [0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0]],
+  ])('reads %s as a zip', (_name, bytes) => {
+    expect(sampleKind(Uint8Array.from(bytes))).toBe('zip')
+  })
+
+  it('reads other data with NUL bytes as binary', () => {
+    expect(sampleKind(Uint8Array.from([0x00, 0x01, 0x00, 0x00, 0x00, 0x0f]))).toBe('binary')
+  })
+
+  it('stops reading at the limit and cancels the rest of the body', async () => {
+    let cancelled = false
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(4096).fill(0x61))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+
+    const sample = await readResponseSample(new Response(body), 10_000)
+
+    expect(sample.byteLength).toBe(10_000)
+    expect(cancelled).toBe(true)
+  })
+
+  it('returns only the bytes a body shorter than the limit holds', async () => {
+    const sample = await readResponseSample(new Response('abc'), 8192)
+
+    expect(sample.byteLength).toBe(3)
   })
 })

@@ -53,8 +53,8 @@ import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import {
   provisionRuntimeDependencies,
   type ResolvedSandbox,
-  RUNTIME_INSTALL_TIMEOUT_MS,
   resolveWorkspaceSandbox,
+  RUNTIME_INSTALL_TIMEOUT_MS,
 } from '@/lib/execution/remote-sandbox/resolve'
 import {
   ensureSessionSandbox,

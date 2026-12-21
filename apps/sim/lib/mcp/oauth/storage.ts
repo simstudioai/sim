@@ -16,7 +16,7 @@ import {
   resourceScopeFromOwner,
   sameResourceScope,
 } from '@/lib/core/resource-scope'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 
 const logger = createLogger('McpOauthStorage')
 
@@ -131,11 +131,11 @@ async function mapOauthRow(row: RawOauthRow): Promise<McpOauthRow> {
           row.id,
           'clientInformation',
           row.clientInformation,
-          (d) => JSON.parse(d) as OAuthClientInformationMixed
+          (d) => parseSecretJson(d) as OAuthClientInformationMixed
         )
       : null,
     tokens: row.tokens
-      ? await safeDecrypt(row.id, 'tokens', row.tokens, (d) => JSON.parse(d) as OAuthTokens)
+      ? await safeDecrypt(row.id, 'tokens', row.tokens, (d) => parseSecretJson(d) as OAuthTokens)
       : null,
     codeVerifier: row.codeVerifier
       ? await safeDecrypt(row.id, 'codeVerifier', row.codeVerifier, (d) => d)

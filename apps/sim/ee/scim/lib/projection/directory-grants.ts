@@ -1,11 +1,10 @@
 import { scimGroupMapping, scimGroupMember, scimProjectionGrant } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
-import type {
-  MappingRow,
-  ProjectionGrant,
-  ProjectionGrantOrigin,
-  ProjectionTargetKind,
+import {
+  type MappingRow,
+  type ProjectionGrant,
+  type ProjectionGrantOrigin,
 } from '@/ee/scim/lib/projection/grants'
 
 /**
@@ -27,7 +26,6 @@ export async function loadMappingRows(tx: DbOrTx, scimUserId: string): Promise<M
   return tx
     .select({
       targetKind: scimGroupMapping.targetKind,
-      permissionGroupId: scimGroupMapping.permissionGroupId,
       workspaceId: scimGroupMapping.workspaceId,
       permissionType: scimGroupMapping.permissionType,
       role: scimGroupMapping.role,
@@ -50,7 +48,7 @@ export async function currentGrants(tx: DbOrTx, scimUserId: string): Promise<Pro
     .from(scimProjectionGrant)
     .where(eq(scimProjectionGrant.scimUserId, scimUserId))
   return rows.map((row) => ({
-    targetKind: row.targetKind as ProjectionTargetKind,
+    targetKind: row.targetKind,
     targetId: row.targetId,
     origin: row.origin as ProjectionGrantOrigin,
     baselinePermission: row.baselinePermission ?? null,

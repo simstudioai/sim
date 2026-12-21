@@ -53,9 +53,9 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
     <li className='flex items-center justify-between gap-x-4 gap-y-1 py-1.5 text-sm max-sm:flex-col max-sm:items-stretch'>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <OverflowText label={title} className='text-[var(--text-body)]' />
-        {whose && <OverflowText label={whose} className='text-[var(--text-muted)] text-caption' />}
+        {whose && <OverflowText label={whose} className='text-caption text-[var(--text-muted)]' />}
       </div>
-      <div className='max-sm:-ml-2 flex shrink-0 flex-wrap items-center gap-1'>
+      <div className='flex shrink-0 flex-wrap items-center gap-1 max-sm:-ml-2'>
         {workspaceId &&
           files.map(({ id, label }) => (
             <ChipLink
@@ -134,8 +134,8 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
   }
 
   return (
-    <div className='flex flex-col gap-2 border-[var(--border)] border-t bg-[var(--surface-2)] px-3 py-3'>
-      <p className='text-pretty text-[var(--text-muted)] text-caption'>{how}</p>
+    <div className='flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3'>
+      <p className='text-caption text-pretty text-[var(--text-muted)]'>{how}</p>
       {lists.every(({ list }) => list.isPending) ? (
         <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
       ) : (
@@ -187,7 +187,7 @@ function StepRow({ count, onDone, onGone, ...listProps }: StepRowProps) {
   const [open, setOpen] = useState(false)
   const { title, detail, how, done } = describeAgentStep(listProps.step, count)
   return (
-    <li ref={rowRef} className='border-[var(--border)] border-b last:border-b-0'>
+    <li ref={rowRef} className='border-b border-[var(--border)] last:border-b-0'>
       <Expandable expanded={open}>
         <button
           ref={toggleRef}
@@ -199,7 +199,7 @@ function StepRow({ count, onDone, onGone, ...listProps }: StepRowProps) {
         >
           <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <span className='text-[var(--text-body)]'>{title}</span>
-            <span className='text-pretty text-[var(--text-muted)] text-caption'>{detail}</span>
+            <span className='text-caption text-pretty text-[var(--text-muted)]'>{detail}</span>
           </span>
           <ChevronDown
             className={cn(

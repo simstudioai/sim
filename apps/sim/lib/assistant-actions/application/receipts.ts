@@ -20,8 +20,7 @@ import { toolStartWindowClosed } from '@/lib/mothership/request/tools/deadline'
 import { getToolMetadata } from '@/tools/metadata'
 
 type ReceiptInput = { organizationId: string; chatId: string } & (
-  | { streamId: string; cursor?: number }
-  | { toolCallIds: string[] }
+  { streamId: string; cursor?: number } | { toolCallIds: string[] }
 )
 type ReceiptState = AssistantActionReceiptsResponse['receipts'][number]['state']
 

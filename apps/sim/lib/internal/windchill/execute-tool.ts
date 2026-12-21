@@ -9,6 +9,7 @@ import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
@@ -91,6 +92,7 @@ export const executeWindchillTool: InternalToolOperationHandler = async (request
 
     const output = await executeWindchillOperation(input, {
       principal,
+      fileReader: createToolFileReader(context),
       requestId,
       signal,
     })

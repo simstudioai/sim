@@ -11,8 +11,8 @@ import { and, asc, desc, eq, isNull, type SQL, sql } from 'drizzle-orm'
 import { preciseTimestampText } from '@/lib/api/list-query'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  type ConversationMode,
   chatEffortSelection,
+  type ConversationMode,
   conversationModeSelection,
 } from '@/lib/mothership/chat/intent'
 import { isConversation } from '@/lib/mothership/chat/kind'
@@ -29,9 +29,9 @@ import { isSubjectReadable } from '@/lib/mothership/chat/subject'
 import { detoastedMessageContent, textMessageContent } from '@/lib/mothership/chat/text-transcript'
 import {
   encodeTranscriptCursor,
-  type TranscriptPosition,
   transcriptAtOrAfter,
   transcriptBefore,
+  type TranscriptPosition,
 } from '@/lib/mothership/chat/transcript-cursor'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { selectedMemorySpaceForNewChat } from '@/lib/mothership/memory/spaces'
@@ -453,8 +453,7 @@ async function loadAccessibleCopilotChatAuth(
   userId: string,
   principal: Principal | undefined,
   organizationAuthorization:
-    | typeof authorizeOrganizationChat
-    | typeof authorizeOrganizationChatCancellation
+    typeof authorizeOrganizationChat | typeof authorizeOrganizationChatCancellation
 ): Promise<CopilotChatAuthRow | null> {
   if (!isValidUuid(chatId)) return null
   const [chat] = await db

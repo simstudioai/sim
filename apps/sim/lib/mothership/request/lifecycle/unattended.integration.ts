@@ -301,7 +301,11 @@ describe('an unattended turn with no browser attached', () => {
         message: 'Triage the overnight queue.',
         origin: 'job',
         billingAttribution: await payer(),
-        secretAuthority: { secretMountPolicy: JOB_SECRETS, secretActorUserId: userId },
+        secretAuthority: {
+          secretMountPolicy: JOB_SECRETS,
+          secretActorUserId: userId,
+          userIsActing: true,
+        },
       })
 
     expect(await start()).toBe('started')
@@ -392,7 +396,11 @@ describe('an unattended turn with no browser attached', () => {
           message: 'Triage the overnight queue.',
           origin: 'job',
           billingAttribution: await payer(),
-          secretAuthority: { secretMountPolicy: JOB_SECRETS, secretActorUserId: userId },
+          secretAuthority: {
+            secretMountPolicy: JOB_SECRETS,
+            secretActorUserId: userId,
+            userIsActing: true,
+          },
         })
       ).toBe('busy')
     } finally {

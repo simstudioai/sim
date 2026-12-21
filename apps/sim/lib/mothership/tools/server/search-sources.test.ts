@@ -13,17 +13,17 @@ const hoisted = vi.hoisted(() => ({
   prepare: vi.fn(),
 }))
 vi.mock('@/lib/mothership/chat/organization-chats', () => mothershipOrganizationChatsMock)
-vi.mock('@/lib/knowledge/application/search-sources', () => ({
+vi.mock('@/ee/sim-search/application/search-sources', () => ({
   listSearchSources: { execute: hoisted.list },
 }))
-vi.mock('@/lib/knowledge/application/search-integrations', () => ({
+vi.mock('@/ee/sim-search/application/search-integrations', () => ({
   listSearchIntegrations: { execute: hoisted.providers },
   approveSearchIntegration: { execute: hoisted.approve },
 }))
-vi.mock('@/lib/knowledge/application/sim-search', () => ({
+vi.mock('@/ee/sim-search/application/sim-search', () => ({
   prepareSearchSource: { authorize: hoisted.authorize, execute: hoisted.prepare },
 }))
-vi.mock('@/lib/sim-search/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   SEARCH_SOURCE_TYPES: [
     ['google_drive', { name: 'Google Drive', mirrorsSourceAcls: true }],

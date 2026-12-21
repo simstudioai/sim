@@ -1,4 +1,10 @@
 import {
+  renameWorkspaceApiKey,
+  revokeWorkspaceApiKey,
+  workspaceApiKeyOperations,
+} from '@/lib/api-key/application/workspace-api-keys'
+import { workspaceApiKeyErrorPolicy } from '@/lib/api-key/management-error-policy'
+import {
   deleteWorkspaceApiKeyContract,
   updateWorkspaceApiKeyContract,
   workspaceApiKeyIdParamsSchema,
@@ -8,12 +14,6 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  renameWorkspaceApiKey,
-  revokeWorkspaceApiKey,
-  workspaceApiKeyOperations,
-} from '@/lib/api-key/application/workspace-api-keys'
-import { workspaceApiKeyErrorPolicy } from '@/lib/api-key/management-error-policy'
 
 const rateLimit = internalRateLimits.none({
   reason: 'Preserve existing workspace-key management admission',

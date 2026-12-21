@@ -12,7 +12,6 @@ import {
   organization,
   pausedExecutions,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   resumeQueue,
@@ -24,6 +23,7 @@ import {
   workspace,
   workspaceEnvironment,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
@@ -214,11 +214,10 @@ beforeAll(async () => {
     workspaceId,
     organizationId,
   })
-  await db.insert(permissionGroupMember).values({
-    id: generateId(),
-    permissionGroupId: restrictedGroupId,
+  await insertAccessGrantFixture(db, {
     organizationId,
-    userId: restrictedId,
+    userIds: [ownerId],
+    itemKeys: ['feature:hideTraceSpans'],
   })
   await db.insert(workspaceEnvironment).values({
     id: generateId(),

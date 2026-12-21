@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 /**
  * Cron endpoint that closes elapsed billing periods (final overage collection,
  * `billedOverageThisPeriod` reset, last-period bookkeeping). Configured in
- * helm/sim/values.yaml under cronjobs.jobs.billingCycleClose.
+ * docker/crontab (billing-cycle-close).
  *
  * Acknowledges the cron call immediately and sweeps in the background; a Redis
  * lock prevents overlapping runs, and each subscription's close is durably

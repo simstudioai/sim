@@ -26,8 +26,12 @@ import {
 } from '@/lib/knowledge/connectors/queue'
 import {
   connectorIsLive,
+  isSyncClaimBaseInPlace,
+  lockSyncClaimBase,
   MEMBER_LOCKABLE_CONNECTOR_STATUSES,
   RUNNABLE_CONNECTOR_STATUSES,
+  SYNC_CLAIM_BASE_MOVED_REASON,
+  type SyncClaimBase,
 } from '@/lib/knowledge/connectors/sync-lock'
 
 const logger = createLogger('ConnectorMemberSyncQueue')
@@ -102,16 +106,19 @@ export function assertMemberSyncPayload(value: unknown): MemberSyncPayload {
  * refuses a connector that is no longer runnable or whose schedule moved
  * since the dispatch read it: the guards above this CAS cannot see a pause
  * or a schedule change that lands after they ran, so the CAS is where those
- * are decided.
+ * are decided. Like `markSyncPending`, it holds the knowledge base FOR SHARE while it is still where
+ * the billing attribution was read, so a move to another workspace and this claim never interleave.
  */
 async function markMemberSyncPending(
   connectorId: string,
+  base: SyncClaimBase,
   expectedNextMemberSyncAt: Date | undefined,
   manual: boolean,
   connectedCredentialId: string | undefined
 ): Promise<string | null> {
   const dispatchToken = generateId()
-  const claim = async (tx: Pick<typeof db, 'select' | 'update'>) => {
+  return db.transaction(async (tx) => {
+    if (!(await lockSyncClaimBase(tx, base))) return null
     if (manual) await assertManualSyncCooldown(tx, connectorId, 'member')
     const now = new Date()
     const taken = await tx
@@ -153,14 +160,15 @@ async function markMemberSyncPending(
         )
     }
     return dispatchToken
-  }
-  return manual || connectedCredentialId ? db.transaction(claim) : claim(db)
+  })
 }
 
 async function describeUnacceptedMemberSync(
   connectorId: string,
+  base: SyncClaimBase,
   expectedNextMemberSyncAt: Date | undefined
 ): Promise<string> {
+  if (!(await isSyncClaimBaseInPlace(base))) return SYNC_CLAIM_BASE_MOVED_REASON
   const [row] = await db
     .select({
       accessMode: knowledgeConnector.accessMode,
@@ -341,15 +349,25 @@ export async function dispatchMemberSync(
     throw new Error(`Connector ${connectorId} is missing workspace billing context`)
   }
   assertBillingAttributionOwner(payload.billingAttribution, row)
+  const claimBase: SyncClaimBase = {
+    knowledgeBaseId: row.knowledgeBaseId,
+    workspaceId: row.workspaceId,
+    organizationId: row.organizationId,
+  }
 
   const dispatchToken = await markMemberSyncPending(
     connectorId,
+    claimBase,
     options.expectedNextMemberSyncAt,
     options.manual === true,
     options.connectedCredentialId
   )
   if (!dispatchToken) {
-    const reason = await describeUnacceptedMemberSync(connectorId, options.expectedNextMemberSyncAt)
+    const reason = await describeUnacceptedMemberSync(
+      connectorId,
+      claimBase,
+      options.expectedNextMemberSyncAt
+    )
     logger.info('Skipping member sync dispatch: connector is not accepting a queued run', {
       connectorId,
       reason,

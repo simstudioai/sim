@@ -6,9 +6,9 @@ import {
   type GoogleCalendarEventRequestBody,
 } from '@/tools/google_calendar/types'
 import {
-  ATTACHMENTS_PARAM,
   applyEventOptions,
   applyEventType,
+  ATTACHMENTS_PARAM,
   buildEventCore,
   buildEventDetails,
   buildGoogleMeetConferenceData,

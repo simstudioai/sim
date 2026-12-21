@@ -10,7 +10,9 @@ import {
   updateMothershipChatContract,
 } from '@/lib/api/contracts/mothership-chats'
 import { parseRequest } from '@/lib/api/server'
+import { revalidatedJsonResponse } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { softDeleteMothershipChat } from '@/lib/mothership/chat/deletion'
 import { buildEffectiveChatTranscript } from '@/lib/mothership/chat/effective-transcript'
 import { isConversation } from '@/lib/mothership/chat/kind'
@@ -25,7 +27,6 @@ import {
 import { compactToolCallParams, normalizeMessage } from '@/lib/mothership/chat/persisted-message'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
 import { decodeTranscriptCursor } from '@/lib/mothership/chat/transcript-cursor'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import {
   authenticateCopilotRequestSessionOnly,
   createInternalServerErrorResponse,
@@ -101,7 +102,7 @@ export const GET = withRouteHandler(
         ...(liveTurnSnapshot ? { streamSnapshot: liveTurnSnapshot } : {}),
       }).map(compactToolCallParams)
 
-      return NextResponse.json({
+      return revalidatedJsonResponse(request, {
         success: true,
         chat: {
           id: chat.id,

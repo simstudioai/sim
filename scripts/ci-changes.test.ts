@@ -332,6 +332,7 @@ describe('CI task attribution through real Turborepo', () => {
       'mobile',
       'organization-search',
       'public-routes',
+      'sign-in-lockout',
       'workflow-code-ui',
     ])
     expect(plan.flags).toMatchObject({
@@ -441,6 +442,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-desktop-inbox-e2e.ts', 'desktop-inbox'],
     ['test-assistant-actions-e2e.ts', 'assistant-actions'],
     ['test-organization-search-e2e.ts', 'organization-search'],
+    ['test-organization-composer-requests-e2e.ts', 'organization-search'],
     ['test-gitlab-csv-permissions-e2e.ts', 'search-permissions'],
   ])('selects the owning organization acceptance job for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
@@ -459,6 +461,8 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
     ['test-public-routes-e2e.ts', 'public-routes'],
+    ['test-sign-in-lockout-e2e.ts', 'sign-in-lockout'],
+    ['test-sso-oidc-e2e.ts', 'sso-oidc'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -522,8 +526,10 @@ describe('CI task attribution through real Turborepo', () => {
       'public-routes',
       'scim',
       'search-permissions',
-      'stop-after',
+      'sign-in-lockout',
+      'sso-oidc',
       'workflow-code-ui',
+      'workflow-stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
     expect(plan.typecheckPackages).toContain('@sim/realtime')

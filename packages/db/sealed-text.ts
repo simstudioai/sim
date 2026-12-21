@@ -1,16 +1,24 @@
 import { createLogger } from '@sim/logger'
-import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
-import { isFalsyEnv } from '@sim/utils/coerce'
+import {
+  isHexEncryptionKey,
+  isSealed,
+  seal,
+  sealedKeyId,
+  sealingKeyId,
+  SecretDecryptionError,
+  secretDecryptionReason,
+  unseal,
+} from '@sim/security/encryption'
 import { toRecord } from '@sim/utils/object'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 
-/** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
-const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
+const logger = createLogger('SealedValue')
 
-const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS turns it off'
+/** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
+const reportLogger = createLogger('SecretSealing', { enabled: true, logLevel: 'INFO' })
+
 export const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
-let reportedUnusableKey = false
 let reportedSealing = false
 
 /** The deployment's `ENCRYPTION_KEY`, or null when it is not a 64-character hex string. */
@@ -26,52 +34,33 @@ export function readEncryptionKey(): Buffer {
   return key
 }
 
-function isWriteSealingOptedOut(): boolean {
-  return isFalsyEnv(process.env.ENCRYPT_ACCOUNT_TOKENS)
-}
-
 /**
- * Why this process writes account tokens unsealed, or null when it seals them. Sealing is on
- * whenever `ENCRYPTION_KEY` is a usable 64-character hex key, unless `ENCRYPT_ACCOUNT_TOKENS` opts
- * out with `false`, `0`, `no`, or `off`.
+ * The key every sealed column seals writes with, or null without a usable `ENCRYPTION_KEY`. Writes
+ * are then stored as given, which every process can still read, and the misconfiguration is
+ * reported once instead of failing every write.
  */
-export function accountTokenSealingDisabledReason(): string | null {
-  if (isWriteSealingOptedOut()) return OPTED_OUT_REASON
-  return readEncryptionKeyOrNull() ? null : UNUSABLE_KEY_REASON
-}
-
-function reportUnusableKey(): void {
-  if (reportedUnusableKey) return
-  reportedUnusableKey = true
-  reportLogger.warn(`Account token sealing: disabled (${UNUSABLE_KEY_REASON})`, { keyId: null })
-}
-
-/**
- * The key writes are sealed with, or null to write plaintext. Reads open sealed values regardless,
- * so every process can read both forms. A key that cannot seal writes plaintext, which every
- * process can still read, and reports the misconfiguration once instead of failing every token
- * write.
- */
-function writeSealingKey(): Buffer | null {
-  if (isWriteSealingOptedOut()) return null
+export function writeSealingKey(): Buffer | null {
   const key = readEncryptionKeyOrNull()
-  if (!key) reportUnusableKey()
+  if (!key) reportSecretSealing()
   return key
 }
 
-/** Logs once per process whether writes seal account tokens, why not, and the key id (never the key). */
-export function reportAccountTokenSealing(): void {
+/**
+ * Logs once per process whether writes are sealed and the key id (never the key). An unusable key
+ * is a warning: writes are stored as given and sealed values do not open.
+ */
+export function reportSecretSealing(): void {
   if (reportedSealing) return
   reportedSealing = true
-  const reason = accountTokenSealingDisabledReason()
-  if (reason === UNUSABLE_KEY_REASON) {
-    reportUnusableKey()
+  const key = readEncryptionKeyOrNull()
+  if (!key) {
+    reportLogger.warn(
+      `Secret sealing: disabled (${UNUSABLE_KEY_REASON}); writes are stored as given and sealed values do not open`,
+      { keyId: null }
+    )
     return
   }
-  const key = readEncryptionKeyOrNull()
-  reportLogger.info(`Account token sealing: ${reason ? `disabled (${reason})` : 'enabled'}`, {
-    keyId: key ? sealingKeyId(key) : null,
-  })
+  reportLogger.info('Secret sealing: enabled', { keyId: sealingKeyId(key) })
 }
 
 /**
@@ -92,17 +81,42 @@ export function sealText(plaintext: string, context: string): string {
   return isSealed(plaintext) ? plaintext : seal(plaintext, readEncryptionKey(), context)
 }
 
-/** The plaintext of a stored value, which is either sealed or written before sealing was enabled. */
-export function openText(stored: string, context: string): string {
-  return isSealed(stored) ? unseal(stored, readEncryptionKey(), context) : stored
+/**
+ * The key reads open sealed values with. Without a usable one, a read of a sealed value fails like
+ * any other value that does not open: the generic {@link SecretDecryptionError}, logged by reason.
+ */
+export function readOpeningKey(): Buffer {
+  const key = readEncryptionKeyOrNull()
+  if (key) return key
+  logger.error('Sealed value could not be opened', { reason: 'key-unavailable' })
+  throw new SecretDecryptionError('key-unavailable')
 }
 
-interface SealedTextOptions {
-  /**
-   * `false` stores writes as given while reads still open sealed values. A column starts this way
-   * for one release, so every process that reads it can open envelopes before any writer stores one.
-   */
-  sealWrites?: boolean
+/** Why a sealed value did not open, as safe log fields: the reason and the key id it names, never the value. */
+export function unopenedValueDetails(error: unknown, envelope: string) {
+  return {
+    reason: secretDecryptionReason(error),
+    keyId: sealedKeyId(envelope),
+  }
+}
+
+/**
+ * The plaintext of a stored value, which is either sealed or written before sealing was enabled. A
+ * sealed value that does not open throws {@link SecretDecryptionError}, whose message is the same
+ * whatever the cause, and logs why.
+ */
+export function openText(stored: string, context: string): string {
+  if (!isSealed(stored)) return stored
+  const key = readOpeningKey()
+  try {
+    return unseal(stored, key, context)
+  } catch (error) {
+    logger.error('Sealed value could not be opened', {
+      ...unopenedValueDetails(error, stored),
+      context,
+    })
+    throw error
+  }
 }
 
 /**
@@ -111,18 +125,14 @@ interface SealedTextOptions {
  * return plaintext. Never compare the column in SQL: the same token can be stored in several forms.
  * Select the row under a lock and compare the plaintext (`check:sealed-columns` enforces this).
  */
-export function sealedText(
-  table: string,
-  column: string,
-  { sealWrites = true }: SealedTextOptions = {}
-) {
+export function sealedText(table: string, column: string) {
   const context = `${table}.${column}`
   return customType<{ data: string; driverData: string; config: { context: string } }>({
     dataType() {
       return 'text'
     },
     toDriver(value) {
-      const key = !sealWrites || isSealed(value) ? null : writeSealingKey()
+      const key = isSealed(value) ? null : writeSealingKey()
       return key ? seal(value, key, context) : value
     },
     fromDriver(value) {

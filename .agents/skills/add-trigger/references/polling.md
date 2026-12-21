@@ -164,24 +164,16 @@ The `provider` is the polling provider ID. If the service also has path-delivere
 
 Then wire it into the block like any trigger (see `apps/sim/blocks/blocks/rss.ts`): spread `...getTrigger('{service}_poller').subBlocks` into `subBlocks`, and set `triggers: { enabled: true, available: ['{service}_poller'] }`.
 
-## Helm Cron Job
+## Cron Job
 
-Add to `helm/sim/values.yaml` under `cronjobs.jobs`, next to the existing polling cron jobs. Keep the indentation exact: the job key at 4 spaces and its fields at 6, or `check:cron-parity` (which parses the file line by line) does not see the job:
+Add the poll to `docker/crontab`, next to the existing polling jobs. The `simstudioai/cron` image runs that file under both Docker Compose and the Helm chart, so this one line schedules it everywhere. Put a `# <name>: <description>` comment directly above the line, or `bun run check:crontab` fails:
 
-```yaml
-    {service}WebhookPoll:
-      enabled: true
-      name: {service}-webhook-poll
-      description: "Polls {Service} for the {Service} trigger"
-      schedule: "*/1 * * * *"
-      path: "/api/webhooks/poll/{service}"
+```text
+# {service}-webhook-poll: Polls {Service} for the {Service} trigger
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/{service}"
 ```
 
-Mirror the existing `rssWebhookPoll` entry (`check:cron-parity` requires `name`, `description`, `schedule`, and `path`; concurrency and history limits default in `helm/sim/templates/cronjobs.yaml`), and add the matching line to `docker/crontab` under
-`# Polling triggers` (copy the existing `rss` line's format). `bun run check:cron-parity` fails when
-the two disagree.
-
-The job table in the self-hosting docs is generated from `cronjobs.jobs`: run `bun run generate:self-hosting-docs` and commit the result, or `bun run check:self-hosting-docs` fails.
+The job table in the self-hosting docs is generated from `docker/crontab`: run `bun run generate:self-hosting-docs` and commit the result, or `bun run check:self-hosting-docs` fails.
 
 ## Reference Implementations
 

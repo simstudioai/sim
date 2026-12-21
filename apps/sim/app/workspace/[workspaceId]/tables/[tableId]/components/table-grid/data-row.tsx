@@ -247,7 +247,7 @@ export const DataRow = React.memo(function DataRow({
         {isLeftEdgeSelected && (
           <div
             className={cn(
-              '-right-px -bottom-px pointer-events-none absolute w-px bg-[var(--selection)]',
+              'pointer-events-none absolute -right-px -bottom-px w-px bg-[var(--selection)]',
               isFirstRow ? 'top-0' : '-top-px'
             )}
           />
@@ -270,7 +270,7 @@ export const DataRow = React.memo(function DataRow({
           >
             <span
               className={cn(
-                'text-[var(--text-tertiary)] text-xs tabular-nums',
+                'text-xs text-[var(--text-tertiary)] tabular-nums',
                 isRowSelected ? 'hidden' : 'block group-hover/checkbox:hidden'
               )}
             >

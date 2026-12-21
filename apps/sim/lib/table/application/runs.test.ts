@@ -2,7 +2,6 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableApplicationContextMock,
   tableApplicationContextMockFns,
@@ -16,6 +15,7 @@ import {
   tableWorkflowColumnsMock,
   tableWorkflowColumnsMockFns,
 } from '@sim/testing/mocks/table-workflow-columns.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableDefinition } from '@/lib/table/types'

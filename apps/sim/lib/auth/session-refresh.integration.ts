@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { account, session, user } from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
@@ -7,6 +8,7 @@ import { generateId } from '@sim/utils/id'
 import { hashPassword } from 'better-auth/crypto'
 import { eq, inArray } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getAuthPool } from '@/lib/auth/database-context'
 
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }))
 
@@ -136,6 +138,15 @@ describe('sliding a policy-shortened session in PostgreSQL', () => {
       expect(await updatedAt(sessionId)).toEqual(slidAt)
     }
   )
+
+  it.each(readers)('reads the session row once per check, read through %s', async (_, read) => {
+    const { cookie, sessionId } = await signIn()
+    await shortenSession(sessionId, 5 * 60 * 1000)
+
+    const statements = await captureStatements(getAuthPool(), () => read(cookie))
+
+    expect(statements.filter((sql) => sql.includes('"session"."token" = $1'))).toHaveLength(1)
+  })
 
   it('slides the session once the hour has passed', async () => {
     const { cookie, sessionId } = await signIn()

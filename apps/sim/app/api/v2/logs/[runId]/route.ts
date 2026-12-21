@@ -1,5 +1,5 @@
 import { type CostLedger, traceSpansSchema } from '@/lib/api/contracts/logs'
-import { type V2LogDetail, v2GetLogContract, v2LogStatusSchema } from '@/lib/api/contracts/v2/logs'
+import { v2GetLogContract, type V2LogDetail, v2LogStatusSchema } from '@/lib/api/contracts/v2/logs'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2LogErrorPolicies } from '@/lib/logs/api/route-policies'
 import { getPublicLog } from '@/lib/logs/application/get-public-log'

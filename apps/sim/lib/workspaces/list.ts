@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { pinnedItem, settings, type workspace as workspaceTable } from '@sim/db/schema'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { and, eq } from 'drizzle-orm'
+import type { WorkspaceSummary } from '@/lib/api/contracts/workspaces'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import {
   evaluateWorkspaceInvitePolicy,
@@ -12,14 +13,14 @@ import {
   type WorkspaceCreationPolicy,
   type WorkspaceInviteFlags,
 } from '@/lib/workspaces/policy'
-import { presentWorkspace } from '@/lib/workspaces/response'
+import { presentWorkspaceSummary } from '@/lib/workspaces/response'
 import { listAccessibleWorkspaceRowsForUser, type WorkspaceScope } from '@/lib/workspaces/utils'
 import { listRecentWorkspaceIds, sortByVisitRecency } from '@/lib/workspaces/visits'
 
 type WorkspaceRow = typeof workspaceTable.$inferSelect
 
 /** Accessible workspace row decorated with the viewer's role and invite policy flags. */
-type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspace> &
+type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspaceSummary> &
   WorkspaceInviteFlags & {
     role: 'owner' | 'admin' | 'member'
     permissions: PermissionType
@@ -86,7 +87,7 @@ async function buildWorkspacesWithInviteFlags(
     const invitePolicy = evaluateWorkspaceInvitePolicy(workspaceDetails, { billedPlanCategory })
 
     return {
-      ...presentWorkspace(workspaceDetails),
+      ...presentWorkspaceSummary(workspaceDetails),
       /** A retired workspace's owner only anchors its lifecycle, so they are not shown as owner. */
       role:
         workspaceDetails.ownerId === userId && !workspaceDetails.retiredAt
@@ -97,7 +98,7 @@ async function buildWorkspacesWithInviteFlags(
       permissions: permissionType,
       isOrgAdmin: viaOrgAdmin,
       ...resolveInviteFlags(invitePolicy, workspaceDetails.billedAccountUserId === userId),
-    }
+    } satisfies WorkspaceSummary
   })
 }
 

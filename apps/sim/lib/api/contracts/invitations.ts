@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
+import {
+  memberSeatClassSchema,
+  organizationIdSchema,
+  workspaceIdSchema,
+} from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { workspacePermissionSchema, workspaceSchema } from '@/lib/api/contracts/workspaces'
 import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
@@ -66,6 +70,8 @@ export const batchWorkspaceInvitationBodySchema = z
     /** Workspace access level applied to every selected workspace. */
     permission: workspacePermissionSchema.optional(),
     membership: invitationMembershipSchema.optional(),
+    /** `search` only for an organization invitation, one with no workspaces. */
+    seatClass: memberSeatClassSchema.optional(),
     organizationId: organizationIdSchema.optional(),
   })
   .superRefine((body, context) => {

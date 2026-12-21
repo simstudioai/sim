@@ -190,8 +190,7 @@ export function getDocumentFormatInfo(fileName: string): DocumentFormatInfo {
 }
 
 export type CompileForWriteResult =
-  | { ok: true; sourceMime: string }
-  | { ok: false; message: string }
+  { ok: true; sourceMime: string } | { ok: false; message: string }
 
 /**
  * Shared write-time doc handling for create + apply_file_edit: validates and builds
