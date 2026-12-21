@@ -36,7 +36,6 @@ export function menuReferrer(
 
 /** Longest referrer sent in full; a longer one is cut to its origin, as browsers do. */
 const MAX_REFERRER_LENGTH = 4096
-
 /**
  * The `Referer` a request from `referrer`'s document to `targetUrl` carries under its
  * Referrer-Policy (W3C Referrer Policy, "determine request's referrer"), or undefined when it

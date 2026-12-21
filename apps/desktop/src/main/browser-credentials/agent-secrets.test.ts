@@ -265,6 +265,23 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(report.url, contents)).toBe('https://example.com/report?year=[redacted]')
   })
 
+  it('stay struck in a tab whose address carried them, whatever site it goes to', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    secrets.remember(SECRET, contents, 'https://example.com', { field: '1' })
+    secrets.remember('never-in-address', contents, 'https://example.com', { field: '2' })
+    const url = `https://other.example/?p=${encodeURIComponent(SECRET)}`
+    fire('did-navigate', {}, url)
+    expect(secrets.redact(url, contents)).toBe('https://other.example/?p=[redacted]')
+    expect(secrets.redact('never-in-address', contents)).toBe('never-in-address')
+
+    // Going back can bring that address back.
+    fire('did-navigate', {}, 'https://third.example/')
+    expect(secrets.redact(url, contents)).toBe('https://other.example/?p=[redacted]')
+    fire('destroyed')
+    expect(secrets.redact(url, contents)).toBe(url)
+  })
+
   it('strike a long pasted password as entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()

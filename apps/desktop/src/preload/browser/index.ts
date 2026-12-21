@@ -537,12 +537,13 @@ window.addEventListener(
     // reuses for something else, such as the email step of the same sign-in, is not.
     const revealed = field.type === 'text' && passwordFields.has(field)
     const captured = capture?.passwords.includes(field) === true
-    if (captured || revealed || isPasswordInput(field)) {
+    if (revealed || isPasswordInput(field)) {
       passwordFields.add(field)
       if (!captured) capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
       sendTypedPassword(field)
       return
     }
+    if (captured) capture = null
     if (field !== target?.username) return
     typedUsername = true
     if (!target?.password) identifier = field

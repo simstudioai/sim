@@ -56,6 +56,8 @@ interface Entry {
   contents: WebContents
   /** Whether requests from its page are checked now. */
   guardsRequests: () => boolean
+  /** Whether its tab's address has carried it, which going back can bring back from any site. */
+  inAddress: boolean
 }
 
 interface RememberOptions {
@@ -129,8 +131,9 @@ function decodings(text: string): string[] {
  * a popup that tab opened, since the page could have chosen what was in the
  * field, and so cannot strike chosen words from every other site.
  * Each one lives as long as the page it was entered in stays on that origin,
- * which is as long as the field can hold it, or until the user clears the
- * field or newer passwords take its place.
+ * which is as long as the field can hold it, or as long as its tab once the
+ * tab's address has carried it. Clearing the field, or newer passwords taking
+ * its place, ends it sooner.
  */
 export class AgentSecrets {
   /** What every check reads, rebuilt only when either list changes. */
@@ -217,12 +220,16 @@ export class AgentSecrets {
       origin,
       contents,
       guardsRequests: field === undefined ? (agentReaches ?? ALWAYS) : NEVER,
+      inAddress: false,
     })
     this.derived = null
     this.watch(contents)
   }
 
-  /** A page that leaves for another origin, or closes, takes its passwords out of the list. */
+  /**
+   * A page that leaves for another origin takes its passwords out of the list, except those its
+   * address has carried; one that closes takes them all.
+   */
   private watch(contents: WebContents): void {
     if (this.watched.has(contents)) return
     this.watched.add(contents)
@@ -233,10 +240,18 @@ export class AgentSecrets {
         }
       }
     }
+    const noteAddress = (url: string) => {
+      const addresses = [url, ...decodings(url)]
+      for (const entry of this.userEntries.values()) {
+        if (entry.contents !== contents || entry.inAddress) continue
+        entry.inAddress = addresses.some((address) => this.readMatches(address, entry))
+      }
+    }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {
+      noteAddress(url)
       const origin = normalizeOrigin(url)
-      forgetUnless((entry) => entry.origin === origin)
+      forgetUnless((entry) => entry.inAddress || entry.origin === origin)
     })
     // A navigation carrying a password is stopped before it commits, so not even an error page
     // holds its address; every other request carrying one is refused where all requests are.
@@ -249,7 +264,9 @@ export class AgentSecrets {
     // (`history.pushState`, a hash) has it taken back out before the address
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-      if (!isMainFrame || !this.watches(contents) || !this.contains(url, contents)) return
+      if (!isMainFrame) return
+      noteAddress(url)
+      if (!this.watches(contents) || !this.contains(url, contents)) return
       const clean = new URL(url)
       clean.search = ''
       clean.hash = ''
