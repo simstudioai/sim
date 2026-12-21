@@ -1,7 +1,8 @@
 /**
  * Workflow reads against real PostgreSQL where the stored blocks still hold what the editor used to
  * copy into them from a trigger's live webhook: no read returns the copied secrets, while typed
- * secrets, other settings and the config the next deploy builds stay as they were.
+ * secrets (including those an older draft saved only in `triggerConfig`), other settings and the
+ * config the next deploy builds stay as they were.
  */
 import { db } from '@sim/db'
 import {
@@ -14,6 +15,7 @@ import {
   workflowExecutionSnapshots,
   workspace,
 } from '@sim/db/schema'
+import { openSealedJsonValue } from '@sim/db/sealed-json'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import {
   createSessionPrincipal,
@@ -35,6 +37,8 @@ import {
 import { readWorkflowVersion } from '@/lib/workflows/application/read-workflow-version'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
+import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
 const ownerId = generateId()
@@ -51,13 +55,21 @@ const TYPED = {
   signingSecret: 'typed-signing-secret',
   leftover: 'typed-before-switching-to-automatic',
   token: 'typed-bearer-token',
+  slackSigningSecret: 'typed-slack-signing-secret',
+  slackBotToken: 'typed-slack-bot-token',
+  githubSecret: 'typed-github-secret',
+}
+
+/** A block as the database holds it, whose field values are wider than the editor's types. */
+interface StoredBlock extends Omit<BlockState, 'subBlocks'> {
+  subBlocks: Record<string, { id: string; type: string; value: unknown }>
 }
 
 function triggerBlock(
   type: string,
   fields: Record<string, unknown>,
   triggerConfig?: Record<string, unknown>
-): BlockState {
+): StoredBlock {
   const id = generateId()
   const values = { ...fields, ...(triggerConfig && { triggerConfig }) }
   return {
@@ -71,7 +83,7 @@ function triggerBlock(
     outputs: {},
     subBlocks: Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, { id: key, type: 'short-input', value }])
-    ) as BlockState['subBlocks'],
+    ),
   }
 }
 
@@ -97,6 +109,8 @@ const automaticCopyKept = {
 const stored = {
   /** The provider issued the signing secret, and the editor filled the blank field with it. */
   issued: triggerBlock('plane', { ...automatic, webhookSecret: ISSUED }, automaticCopy),
+  /** The same copy, saved while the field was still blank. */
+  blank: triggerBlock('plane', { ...automatic, webhookSecret: null }, automaticCopy),
   /** A secret typed for manual setup stays in its field after a switch to automatic setup. */
   leftover: triggerBlock('plane', { ...automatic, webhookSecret: TYPED.leftover }, automaticCopy),
   /** Manual setup: the copy repeats the typed secret. */
@@ -115,16 +129,61 @@ const stored = {
     { requireAuth: true, token: TYPED.token },
     { requireAuth: true, token: TYPED.token, allowedIps: ['203.0.113.7'] }
   ),
+  /** This trigger is issued its secret; the blank field belongs to the block's older triggers. */
+  undeclared: triggerBlock(
+    'linear_v2',
+    {
+      selectedTriggerId: 'linear_issue_created_v2',
+      apiKey: '{{LINEAR_API_KEY}}',
+      webhookSecret: null,
+    },
+    {
+      apiKey: '{{LINEAR_API_KEY}}',
+      webhookSecret: ISSUED,
+      setupScript: `const secret = '${ISSUED}'`,
+      previousSubscription: { providerConfig: { webhookSecret: ISSUED } },
+    }
+  ),
+  /** The same copy after a switch to a trigger that takes a typed secret. */
+  switched: triggerBlock(
+    'linear_v2',
+    { selectedTriggerId: 'linear_issue_created', webhookSecret: null },
+    { apiKey: '{{LINEAR_API_KEY}}', webhookSecret: ISSUED }
+  ),
 }
-const storedBlocks = Object.values(stored)
-const graph = (blocks: BlockState[]) => ({
+/** Older drafts, saved when `triggerConfig` was the only place a trigger's settings were kept. */
+const older = {
+  unrecorded: triggerBlock(
+    'slack',
+    { signingSecret: null, botToken: '' },
+    { signingSecret: TYPED.slackSigningSecret, botToken: TYPED.slackBotToken }
+  ),
+  recorded: triggerBlock(
+    'github',
+    { selectedTriggerId: null, triggerId: 'github_webhook' },
+    { triggerId: 'github_webhook', webhookSecret: TYPED.githubSecret }
+  ),
+}
+/** No trigger was picked, so nothing says who supplied the secret. */
+const unpicked = triggerBlock('attio', { selectedTriggerId: null }, { webhookSecret: ISSUED })
+const storedBlocks = [...Object.values(stored), ...Object.values(older), unpicked]
+const graph = (blocks: StoredBlock[]) => ({
   blocks: Object.fromEntries(blocks.map((block) => [block.id, block])),
   edges: [],
   loops: {},
   parallels: {},
 })
 
-function blockRow(block: BlockState, ownerWorkflowId: string) {
+/** `block` with the given field values. */
+function withFields(block: StoredBlock, values: Record<string, unknown>): StoredBlock {
+  const fields = Object.entries(values).map(([id, value]) => [
+    id,
+    { id, type: 'short-input', value },
+  ])
+  return { ...block, subBlocks: { ...block.subBlocks, ...Object.fromEntries(fields) } }
+}
+
+function blockRow(block: StoredBlock, ownerWorkflowId: string) {
   return {
     id: block.id,
     workflowId: ownerWorkflowId,
@@ -137,7 +196,7 @@ function blockRow(block: BlockState, ownerWorkflowId: string) {
   }
 }
 
-async function insertWorkflow(id: string, blocks: BlockState[], deployed: BlockState[]) {
+async function insertWorkflow(id: string, blocks: StoredBlock[], deployed: StoredBlock[]) {
   const now = new Date()
   await db.insert(workflow).values({
     id,
@@ -266,7 +325,7 @@ describe('reading a workflow whose blocks hold copied trigger secrets', () => {
       })
       .from(workflowBlocks)
       .where(eq(workflowBlocks.workflowId, workflowId))
-    expect(copies).toBe(3)
+    expect(copies).toBe(8)
   })
 
   it.each(Object.keys(FULL_READS))(
@@ -275,7 +334,7 @@ describe('reading a workflow whose blocks hold copied trigger secrets', () => {
       const blocks = (await FULL_READS[name]()) as Blocks
       expect(JSON.stringify(blocks)).not.toContain(ISSUED)
 
-      const fieldsOf = (block: BlockState) => blocks[block.id].subBlocks
+      const fieldsOf = (block: StoredBlock) => blocks[block.id].subBlocks
       expect(fieldsOf(stored.issued).triggerConfig.value).toEqual(automaticCopyKept)
       expect(fieldsOf(stored.issued).triggerApiKey.value).toBe(TYPED.apiToken)
       expect(fieldsOf(stored.leftover).webhookSecret.value).toBe(TYPED.leftover)
@@ -286,6 +345,13 @@ describe('reading a workflow whose blocks hold copied trigger secrets', () => {
         allowedIps: ['203.0.113.7'],
       })
       expect(fieldsOf(stored.generic).token.value).toBe(TYPED.token)
+      expect(fieldsOf(stored.blank).triggerConfig.value).toEqual(automaticCopyKept)
+      const reference = { apiKey: '{{LINEAR_API_KEY}}' }
+      expect(fieldsOf(stored.undeclared).triggerConfig.value).toEqual(reference)
+      expect(fieldsOf(stored.switched).triggerConfig.value).toEqual(reference)
+      for (const block of Object.values(older)) {
+        expect(fieldsOf(block).triggerConfig.value).toEqual(block.subBlocks.triggerConfig.value)
+      }
     }
   )
 
@@ -315,6 +381,30 @@ describe('reading a workflow whose blocks hold copied trigger secrets', () => {
   })
 })
 
+describe('opening an older draft that saved its secrets only in triggerConfig', () => {
+  it('fills the blank fields the editor shows', async () => {
+    const blocks = (await loadWorkflowFromNormalizedTablesRaw(workflowId))?.blocks ?? {}
+    useWorkflowRegistry.setState({ activeWorkflowId: workflowId })
+    useSubBlockStore.getState().initializeFromWorkflow(workflowId, blocks)
+    const shown = useSubBlockStore.getState().workflowValues[workflowId]
+    expect(shown[older.unrecorded.id]).toMatchObject({
+      signingSecret: TYPED.slackSigningSecret,
+      botToken: TYPED.slackBotToken,
+    })
+  })
+
+  it('asks for no update once the fields are filled in', async () => {
+    const id = generateId()
+    const live = { ...older.unrecorded, id: generateId() }
+    const draft = withFields(live, {
+      signingSecret: TYPED.slackSigningSecret,
+      botToken: TYPED.slackBotToken,
+    })
+    await insertWorkflow(id, [draft], [live])
+    expect(await checkNeedsRedeployment(id)).toBe(false)
+  })
+})
+
 describe('redeploying a workflow whose blocks hold copied trigger secrets', () => {
   it.each(Object.keys(stored) as (keyof typeof stored)[])(
     'registers the %s trigger with the same config as before',
@@ -333,7 +423,15 @@ describe('redeploying a workflow whose blocks hold copied trigger secrets', () =
       }
       const loaded = await loadWorkflowFromNormalizedTablesRaw(workflowId)
       const block = loaded?.blocks[stored[name].id] as BlockState
-      expect(await desired(block)).toEqual(await desired(stored[name]))
+      const [{ subBlocks }] = await db
+        .select({
+          subBlocks: sql`${workflowBlocks.subBlocks}`.mapWith(
+            openSealedJsonValue<BlockState['subBlocks']>
+          ),
+        })
+        .from(workflowBlocks)
+        .where(eq(workflowBlocks.id, block.id))
+      expect(await desired(block)).toEqual(await desired({ ...block, subBlocks }))
     }
   )
 
@@ -351,5 +449,26 @@ describe('redeploying a workflow whose blocks hold copied trigger secrets', () =
     }
     await insertWorkflow(id, [draft], [withCopies ? draft : uncopied])
     expect(await checkNeedsRedeployment(id)).toBe(false)
+  })
+
+  it.each([
+    {
+      change: 'only the copy, which a later registration replaced',
+      draft: { triggerConfig: { ...automaticCopy, webhookSecret: 'issued-later' } },
+      needsUpdate: false,
+    },
+    { change: 'automatic registration', draft: { autoRegister: false }, needsUpdate: true },
+  ])('answers $needsUpdate when the draft changed $change', async ({ draft, needsUpdate }) => {
+    const id = generateId()
+    const live = { ...stored.issued, id: generateId() }
+    await insertWorkflow(id, [withFields(live, draft)], [live])
+    expect(await checkNeedsRedeployment(id)).toBe(needsUpdate)
+  })
+
+  it('asks for an update when a typed secret changed', async () => {
+    const id = generateId()
+    const live = { ...stored.manual, id: generateId() }
+    await insertWorkflow(id, [withFields(live, { webhookSecret: 'typed-later' })], [live])
+    expect(await checkNeedsRedeployment(id)).toBe(true)
   })
 })

@@ -188,7 +188,7 @@ interface SealedJsonOptions {
  * {@link SEALED_JSON_CONTEXT}). Reads parse the stored JSON exactly as Drizzle's `json()`/`jsonb()`
  * do, then open every sealed leaf, so readers see plaintext and legacy rows read unchanged. The one
  * thing left out is the trigger secrets the editor used to copy into a block
- * ({@link withholdCopiedSecrets}): workflow reads share these columns, so none returns a copy.
+ * ({@link withholdCopiedSecrets}), since every workflow read shares these columns.
  * Writes seal the literal secrets at the shape's positions (as given without a usable key). SQL that
  * reads a path (`->>`) sees a sealed leaf as stored, so only a leaf no SQL reads may be sealed
  * (`generate:secret-fields` enforces this).

@@ -308,9 +308,15 @@ describe('redeploying a trigger whose provider issues the signing secret', () =>
       provider: 'linear',
       desiredConfig: { triggerId: 'linear_issue_created_v2' },
     },
+    {
+      name: 'RevenueCat',
+      provider: 'revenuecat',
+      secretKey: 'authHeaderSecret',
+      desiredConfig: { triggerId: 'revenuecat_webhook' },
+    },
   ])(
     'keeps the issued secret on the live $name registration',
-    async ({ provider, desiredConfig }) => {
+    async ({ provider, desiredConfig, secretKey = 'webhookSecret' }) => {
       const workflowId = await insertWorkflow()
       const activeVersionId = generateId()
       const nextVersionId = generateId()
@@ -318,7 +324,7 @@ describe('redeploying a trigger whose provider issues the signing secret', () =>
       const issuedConfig = {
         ...desiredConfig,
         externalId: `${provider}-hook-1`,
-        webhookSecret: `issued-by-${provider}`,
+        [secretKey]: `issued-by-${provider}`,
       }
       const emptyState = { blocks: {}, edges: [], loops: {}, parallels: {} }
       await db.insert(workflowDeploymentVersion).values([

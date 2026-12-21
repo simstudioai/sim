@@ -1,4 +1,5 @@
 import { isPlainRecord } from '@sim/utils/object'
+import { isCredentialName } from '@sim/utils/workflow-references'
 import {
   evaluateSubBlockCondition,
   isNonEmptyValue,
@@ -317,6 +318,25 @@ function sanitizeConfiguredSubBlockValue(
 }
 
 /**
+ * The config an older trigger draft kept in one field, with the secrets of `blockFields` in it
+ * sanitized as those fields are.
+ */
+function sanitizeTriggerConfigValue(
+  value: unknown,
+  blockFields: readonly SubBlockConfig[],
+  options: WorkflowSanitizationOptions
+): unknown {
+  if (!isPlainRecord(value)) return value
+  const secretIds = new Set(blockFields.filter(({ password }) => password).map(({ id }) => id))
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => {
+      if (!secretIds.has(key) && !isCredentialName(key)) return [key, entry]
+      return [key, options.preserveEnvVars && isEnvironmentVariableReference(entry) ? entry : null]
+    })
+  )
+}
+
+/**
  * Sanitize workflow state by removing all credentials and workspace-specific data
  * This is used for both template creation and workflow export to ensure consistency
  *
@@ -354,6 +374,15 @@ export function sanitizeWorkflowForSharing(
           )
         }
       })
+    }
+
+    const triggerConfig = block.subBlocks?.triggerConfig
+    if (triggerConfig) {
+      triggerConfig.value = sanitizeTriggerConfigValue(
+        triggerConfig.value,
+        blockConfig?.subBlocks ?? [],
+        options
+      )
     }
 
     // Process subBlocks without config (fallback)

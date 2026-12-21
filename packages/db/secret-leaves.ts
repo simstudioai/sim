@@ -3,9 +3,12 @@ import { findWorkflowReferenceTokens, isCredentialName } from '@sim/utils/workfl
 import {
   BLOCK_SECRET_FIELDS,
   type BlockSecretFields,
+  SELECTORLESS_TRIGGER_SECRET_IDS,
+  TRIGGER_SECRET_IDS,
   UNAMBIGUOUS_SECRET_IDS,
   WEBHOOK_CONFIG_SECRET_KEYS,
 } from './secret-fields.generated'
+import { registersItself, SELF_REGISTERED_SECRET_ID } from './self-registering-trigger'
 
 /**
  * Where each sealed JSON column keeps the values people type into secret fields:
@@ -83,7 +86,7 @@ function sealIfLiteral(value: unknown, sealLeaf: SealLeaf): unknown {
 
 /** Whether a value at a secret position holds the secret itself: not empty, not only `{{ENV}}` text. */
 function isLiteral(value: unknown): boolean {
-  if (value === null || value === undefined || value === '') return false
+  if (isBlank(value)) return false
   return typeof value !== 'string' || !isEnvReferencesOnly(value)
 }
 
@@ -283,46 +286,84 @@ export function sealSecretLeaves(
   }
 }
 
-/**
- * The signing-secret field of a trigger that either takes a typed secret or, with this switch on,
- * registers its own webhook and is issued one by the provider.
- */
-const SELF_REGISTERING_TRIGGER = { switchKey: 'autoRegister', secretId: 'webhookSecret' } as const
+function isBlank(value: unknown): boolean {
+  return value === null || value === undefined || value === ''
+}
 
-/** Whether a copied trigger config's entry stays on the server. */
-function isWithheldConfigEntry(key: string, value: unknown): boolean {
-  if (key === PREVIOUS_SUBSCRIPTION_KEY || key === SETUP_SCRIPT_KEY) return true
-  return WEBHOOK_KEYS.has(key) && isLiteral(value)
+/** The secret fields `triggerId` declares, or undefined when it names no registered trigger. */
+function declaredSecretIds(triggerId: unknown): readonly string[] | undefined {
+  return typeof triggerId === 'string' && Object.hasOwn(TRIGGER_SECRET_IDS, triggerId)
+    ? TRIGGER_SECRET_IDS[triggerId]
+    : undefined
+}
+
+/**
+ * The secret fields a person could have typed into `config`, the trigger config a block keeps: the
+ * ones declared by the trigger the block runs, and by the trigger the config names when it names one.
+ *
+ * A block with no trigger recorded and no field to pick one runs its only trigger. With such a field
+ * left blank the trigger is unknown, so nothing counts as typed. Neither does a config holding a
+ * secret its trigger does not declare: a registration, or another trigger, wrote that config.
+ */
+function typedConfigSecretIds(
+  fieldValue: (id: string) => unknown,
+  hasSelector: boolean,
+  config: Record<string, unknown>
+): readonly string[] {
+  if (registersItself((id) => config[id])) return []
+  const named = declaredSecretIds(config.triggerId)
+  const declared =
+    declaredSecretIds(fieldValue('selectedTriggerId')) ??
+    declaredSecretIds(fieldValue('triggerId')) ??
+    named ??
+    (hasSelector ? [] : SELECTORLESS_TRIGGER_SECRET_IDS)
+  const typed = named ? declared.filter((id) => named.includes(id)) : declared
+  const holdsOther = Object.entries(config).some(
+    ([key, value]) => WEBHOOK_KEYS.has(key) && !isBlank(value) && !typed.includes(key)
+  )
+  return holdsOther ? [] : typed
 }
 
 /**
  * A block's opened fields without the trigger secrets the editor used to copy into them from the
  * live webhook: the secrets inside `triggerConfig`, and a provider-issued signing secret in the
- * field a person would type one into. `triggerConfig` is never typed into and deploy takes every
- * declared field from the field itself, so only the copy is lost; its other settings stay, as some
- * live nowhere else.
+ * field a person would type one into. Its other settings stay, as some live nowhere else.
  *
- * A typed secret is kept. An issued one is told apart by the copy next to it: the editor wrote both
- * from one webhook, so a field equal to the secret of a config that registered itself was not typed.
+ * Typed secrets are kept. Older drafts saved them in `triggerConfig` alone, so one stays there while
+ * its own field is blank ({@link typedConfigSecretIds}). In a field, an issued secret is told apart
+ * by the copy next to it: the editor wrote both from one webhook, so a field equal to the secret of
+ * a config that registered itself was not typed.
  */
 function withholdCopiedTriggerSecrets(subBlocks: unknown): unknown {
   if (!isRecordLike(subBlocks)) return subBlocks
   const copy = subBlocks[LEGACY_TRIGGER_CONFIG_ID]
   if (!isRecordLike(copy) || !isRecordLike(copy.value)) return subBlocks
   const config = copy.value
+  const fieldValue = (id: string) => {
+    const field = subBlocks[id]
+    return isRecordLike(field) ? field.value : undefined
+  }
+  const typedIds = typedConfigSecretIds(fieldValue, 'selectedTriggerId' in subBlocks, config)
+  const isWithheld = (key: string, value: unknown) => {
+    if (key === PREVIOUS_SUBSCRIPTION_KEY || key === SETUP_SCRIPT_KEY) return true
+    if (!WEBHOOK_KEYS.has(key) || !isLiteral(value)) return false
+    return !(typedIds.includes(key) && isBlank(fieldValue(key)))
+  }
   const entries = Object.entries(config)
-  const kept = entries.filter(([key, value]) => !isWithheldConfigEntry(key, value))
+  const kept = entries.filter(([key, value]) => !isWithheld(key, value))
   if (kept.length === entries.length) return subBlocks
 
-  const { switchKey, secretId } = SELF_REGISTERING_TRIGGER
-  const field = subBlocks[secretId]
-  const issued = config[switchKey] === true || config[switchKey] === 'true'
+  const field = subBlocks[SELF_REGISTERED_SECRET_ID]
+  const issued = config[SELF_REGISTERED_SECRET_ID]
   const holdsIssuedSecret =
-    issued && isLiteral(config[secretId]) && isRecordLike(field) && field.value === config[secretId]
+    registersItself((id) => config[id]) &&
+    isLiteral(issued) &&
+    isRecordLike(field) &&
+    field.value === issued
   return {
     ...subBlocks,
     [LEGACY_TRIGGER_CONFIG_ID]: { ...copy, value: Object.fromEntries(kept) },
-    ...(holdsIssuedSecret && { [secretId]: { ...field, value: null } }),
+    ...(holdsIssuedSecret && { [SELF_REGISTERED_SECRET_ID]: { ...field, value: null } }),
   }
 }
 
