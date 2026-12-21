@@ -242,6 +242,9 @@ afterAll(async () => {
   await db.delete(credential).where(inArray(credential.id, [credentialId, otherCredentialId]))
   await db.delete(account).where(inArray(account.id, [accountId, otherAccountId]))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
+  // Reconnects write their audit rows without waiting. Once the workspace is gone none can still
+  // land, and until the users go each row still names its actor.
+  await db.delete(auditLog).where(inArray(auditLog.actorId, [ownerId, readerId]))
   await db.delete(organization).where(eq(organization.id, organizationId))
   await db.delete(user).where(inArray(user.id, [ownerId, readerId]))
   await closeRedisConnection()

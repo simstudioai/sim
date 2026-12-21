@@ -1,6 +1,6 @@
 'use client'
 
-import { Badge, FieldDivider } from '@sim/emcn'
+import { Badge, badgeVariants, cn, FieldDivider } from '@sim/emcn'
 import { describeWebhookDisable } from '@/lib/webhooks/polling/disable-reasons'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useWebhookInfo } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/hooks'
@@ -33,9 +33,24 @@ export function TriggerStatus({ blockId, workflowId, canEdit }: TriggerStatusPro
     <>
       <div className='subblock-content flex flex-col gap-1'>
         <div className='flex flex-wrap items-center gap-2'>
-          <Badge variant='amber' dot className={turnOn && 'cursor-pointer'} onClick={turnOn}>
-            disabled
-          </Badge>
+          {turnOn ? (
+            <button
+              type='button'
+              aria-label='Disabled. Turn the trigger back on'
+              className={cn(
+                badgeVariants({ variant: 'amber' }),
+                'cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--selection)]'
+              )}
+              onClick={turnOn}
+            >
+              <span className='size-1.5 rounded-xs bg-current' />
+              disabled
+            </button>
+          ) : (
+            <Badge variant='amber' dot>
+              disabled
+            </Badge>
+          )}
         </div>
         {disabledReason && (
           <p className='text-caption text-[var(--text-tertiary)]'>
