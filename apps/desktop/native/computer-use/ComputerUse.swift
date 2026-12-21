@@ -899,11 +899,14 @@ func axRect(position rawPosition: CFTypeRef?, size rawSize: CFTypeRef?) -> CGRec
           [position.x, position.y, size.width, size.height].allSatisfy(\.isFinite) else { return nil }
     return CGRect(origin: position, size: size)
 }
-/// Apps computer use never operates, lowercased: macOS security settings, password managers, and apps
-/// whose primary purpose is running shell commands or scripts (terminals, Script Editor, Automator,
-/// Shortcuts), since shell access goes through the Terminal tool's own opt-in. Apps that merely embed a
-/// terminal, such as editors, stay usable.
-let PROTECTED_APPS: Set<String> = [
+/// The processes that show macOS permission, downloaded-software and administrator-password prompts, lowercased.
+/// Their prompts stay above every app, so activating another app does not uncover it.
+let SYSTEM_PROMPT_APPS: Set<String> = ["com.apple.usernotificationcenter", "com.apple.coreservices.uiagent", "com.apple.securityagent"]
+/// Apps computer use never operates, lowercased: macOS security settings, password managers, apps whose
+/// primary purpose is running shell commands or scripts (terminals, Script Editor, Automator, Shortcuts),
+/// since shell access goes through the Terminal tool's own opt-in, disk, process and installer utilities,
+/// and `SYSTEM_PROMPT_APPS`. Apps that merely embed a terminal, such as editors, stay usable.
+let PROTECTED_APPS: Set<String> = SYSTEM_PROMPT_APPS.union([
     "com.apple.systempreferences", "com.apple.keychainaccess", "com.apple.passwords",
     "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop",
     "org.keepassxc.keepassxc", "com.lastpass.lastpass", "in.sinew.enpass-desktop", "me.proton.pass.electron",
@@ -911,7 +914,10 @@ let PROTECTED_APPS: Set<String> = [
     "com.apple.terminal", "com.googlecode.iterm2", "dev.warp.warp-stable", "com.mitchellh.ghostty",
     "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby",
     "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
-]
+    // Erasing disks, ending any process and installing system software.
+    "com.apple.diskutility", "com.apple.activitymonitor", "com.apple.installer", "com.apple.migrateassistant",
+    "com.apple.bootcampassistant", "com.apple.directoryutility",
+])
 /// Whether computer use refuses an app: Sim's own apps and `PROTECTED_APPS`. Bundle identifiers match
 /// case-insensitively in Launch Services.
 func isProtectedApp(_ bundle: String) -> Bool {
@@ -921,7 +927,7 @@ func isProtectedApp(_ bundle: String) -> Bool {
 func appFor(_ bundleId: String?, launch: Bool = false) async throws -> NSRunningApplication {
     let bundle = try required(bundleId, "bundleId")
     guard !isProtectedApp(bundle) else {
-        throw ComputerError("protected_app", "Computer use does not operate Sim, System Settings, password managers, terminals, or scripting apps; use the terminal tool for shell work.")
+        throw ComputerError("protected_app", "Computer use does not operate Sim, System Settings, password managers, terminals, scripting apps, disk, process or installer utilities, or macOS permission and password prompts; use the terminal tool for shell work, and ask the user for anything else.")
     }
     var apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { !$0.isTerminated }
     if apps.isEmpty && launch {
@@ -1102,9 +1108,8 @@ final class Snapshot {
             }
         }
         // The menu bar's titles and any open menu come before window content, which can exhaust the budget.
-        if let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
-            queue.append(AXTraversalEntry(element: unsafeBitCast(raw, to: AXUIElement.self), parent: root, depth: 1, menu: false, priority: true))
-        }
+        let mainMenuBar = attribute(root, kAXMenuBarAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? unsafeBitCast($0, to: AXUIElement.self) : nil }
+        if let mainMenuBar { queue.append(AXTraversalEntry(element: mainMenuBar, parent: root, depth: 1, menu: false, priority: true)) }
         var menuCount = 0
         var seen = ElementIndex()
         while nodes.count < 2000 && Date().timeIntervalSince(created) < 8, let entry = queue.next() {
@@ -1174,7 +1179,12 @@ final class Snapshot {
                 // An open menu's items and their submenus come first; a closed menu (no height) keeps its items last.
                 let openMenu = role == kAXMenuRole ? (elementRect(element)?.height ?? 0) > 0 : isMenu && entry.priority
                 let deferChildren = !openMenu && (entry.menu || role == kAXMenuRole)
-                for child in children { queue.append(AXTraversalEntry(element: child, parent: element, depth: entry.depth + 1, menu: deferChildren, priority: openMenu)) }
+                // The main menu bar's first item is the Apple menu, which computer use never operates; the
+                // menu-bar extras (status items) keep all of theirs.
+                let skipsAppleMenu = role == kAXMenuBarRole && mainMenuBar.map { CFEqual($0, element) } == true
+                for child in skipsAppleMenu ? Array(children.dropFirst()) : children {
+                    queue.append(AXTraversalEntry(element: child, parent: element, depth: entry.depth + 1, menu: deferChildren, priority: openMenu))
+                }
             } else if entry.depth >= 64 { truncated = true; if !entry.menu { contentTruncated = true } }
         }
         if queue.hasPending || queue.truncated { truncated = true }
@@ -1198,7 +1208,6 @@ final class Snapshot {
         let onScreen = nodes.filter { node in
             node["enabled"] as? Bool != false && (role == nil || node["role"] as? String == role) && (node["label"] as? String).map { labelMatches($0, label) } == true
                 && (node["width"] as? Double ?? 0) > 0 && (node["height"] as? Double ?? 0) > 0
-                && !(node["role"] as? String == kAXMenuItemRole && (node["elementId"] as? String).flatMap { elements[$0] }.map(inAppleMenu) != false)
         }
         // Only a step that asks for a menu item reaches closed menus, so a label meant for a button that has
         // not appeared yet never runs a menu command of the same name.
@@ -1220,26 +1229,6 @@ final class Snapshot {
             throw ComputerError("element_unavailable", "The app has more on screen than one observation reads, so the element \(described) may not be the only one; observe the app and use an elementId.")
         }
         return .success(id)
-    }
-    /// Whether a menu item belongs to the Apple menu (Lock Screen, Log Out and Restart run without asking).
-    /// An item whose ancestry cannot be read counts as in it; one in a context menu (under a window, the app, or no parent) does not.
-    func inAppleMenu(_ item: AXUIElement) -> Bool {
-        var current = item, found: AXUIElement?
-        for _ in 0..<16 {
-            guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
-                // A context menu can have no parent at all; a menu-bar menu always has its bar item.
-                return attribute(current, kAXRoleAttribute) as? String != kAXMenuRole
-            }
-            current = unsafeBitCast(raw, to: AXUIElement.self)
-            let role = attribute(current, kAXRoleAttribute) as? String
-            if role == kAXMenuBarItemRole { found = current; break }
-            if role == kAXWindowRole || role == kAXApplicationRole { return false }
-        }
-        guard let bar = found else { return true }
-        let root = AXUIElementCreateApplication(pid)
-        guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
-              let first = (attribute(unsafeBitCast(raw, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement])?.first else { return true }
-        return CFEqual(first, bar)
     }
     /// The app's menu items with this label, searched through every menu, open or closed, except the Apple
     /// menu (Lock Screen, Log Out and Restart run without asking). A closed menu's items report the enabled
@@ -1282,8 +1271,74 @@ final class Snapshot {
         let id = try required(id, "elementId")
         guard let element = elements[id], attribute(element, kAXRoleAttribute) != nil else { throw ComputerError("stale_element", "Element is stale; observe the app again.") }
         try requireNonSecure(element)
+        try requirePermittedControl(element, pid: pid)
         return element
     }
+}
+/// The app's Apple menu: the first item of its menu bar.
+func appleMenuBarItem(pid: pid_t) -> AXUIElement? {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, 0.25)
+    guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+    let bar = unsafeBitCast(raw, to: AXUIElement.self)
+    AXUIElementSetMessagingTimeout(bar, 0.25)
+    return (attribute(bar, kAXChildrenAttribute) as? [AXUIElement])?.first
+}
+/// Whether a menu or menu-bar item belongs to the Apple menu (Lock Screen, Log Out and Restart run without asking).
+/// An item whose ancestry cannot be read counts as in it; one in a context menu (under a window, the app, or no parent) does not.
+func inAppleMenu(_ item: AXUIElement, pid: pid_t) -> Bool {
+    var current = item, found: AXUIElement?
+    if attribute(item, kAXRoleAttribute) as? String == kAXMenuBarItemRole { found = item } else {
+        for _ in 0..<16 {
+            guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+                // A context menu can have no parent at all; a menu-bar menu always has its bar item.
+                return attribute(current, kAXRoleAttribute) as? String != kAXMenuRole
+            }
+            current = unsafeBitCast(raw, to: AXUIElement.self)
+            let role = attribute(current, kAXRoleAttribute) as? String
+            if role == kAXMenuBarItemRole { found = current; break }
+            if role == kAXWindowRole || role == kAXApplicationRole { return false }
+        }
+    }
+    guard let bar = found else { return true }
+    // An app without a menu bar of its own, which lives in the menu-bar extras, has no Apple menu; a regular
+    // app whose menu bar cannot be read is treated as if the item were in it.
+    guard let apple = appleMenuBarItem(pid: pid) else { return NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular }
+    return CFEqual(apple, bar)
+}
+/// Whether the app is Finder or the Dock, whose commands empty the Trash or delete without it, which nothing undoes.
+func ownsTrash(_ pid: pid_t) -> Bool {
+    NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map { ["com.apple.finder", "com.apple.dock"].contains($0.lowercased()) } == true
+}
+func permanentDeleteRefused() -> ComputerError {
+    ComputerError("protected_control", "Computer use does not empty the Trash or delete files immediately; move them to the Trash, and ask the user to empty it.")
+}
+/// Those commands' titles, without a trailing ellipsis. Finder's menu items are also known by their shortcut,
+/// Delete with Command and Shift or Option, which holds in every language; buttons and context menus have only a title.
+/// A Delete button is the alert's for an item that cannot go to the Trash, such as one on a network volume.
+let PERMANENT_DELETE_TITLES: Set<String> = ["empty trash", "empty bin", "delete immediately", "empty"]
+/// Refuses the controls computer use never operates: the Apple menu, and the Trash owners' permanent deletes.
+/// Elements actions name and points they aim at pass here, so this covers Apple-menu items an observation
+/// listed anyway, such as those of an open, focused Apple menu. An element whose role cannot be read is refused.
+/// Moving items to the Trash stays available.
+func requirePermittedControl(_ element: AXUIElement, pid: pid_t) throws {
+    let values = attributes(element, [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, "AXMenuItemCmdVirtualKey"] + MENU_SHORTCUT_ATTRIBUTES)
+    guard let role = values[kAXRoleAttribute] as? String else {
+        throw ComputerError("element_unavailable", "The app did not say what this targets, so nothing was sent; observe the app again.")
+    }
+    if role == kAXMenuItemRole || role == kAXMenuBarItemRole, inAppleMenu(element, pid: pid) {
+        throw ComputerError("protected_control", "Computer use does not operate the Apple menu (Restart, Shut Down, Log Out, Lock Screen); ask the user.")
+    }
+    guard role == kAXMenuItemRole || role == kAXButtonRole, ownsTrash(pid) else { return }
+    let key = (values["AXMenuItemCmdVirtualKey"] as? NSNumber)?.intValue
+    let modifiers = (values["AXMenuItemCmdModifiers"] as? NSNumber)?.intValue ?? 0
+    // Delete, by key code or by the control character Cocoa reports for it. Modifier bits: 1 Shift, 2 Option,
+    // 8 no Command. Plain Command-Delete is Move to Trash.
+    let deleteKey = key == 51 || key == 117 || ["\u{8}", "\u{7f}"].contains(values["AXMenuItemCmdChar"] as? String ?? "")
+    let deletesShortcut = deleteKey && modifiers & 8 == 0 && modifiers & 3 != 0
+    let titles = [kAXTitleAttribute, kAXDescriptionAttribute].compactMap { values[$0] as? String }
+        .map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "…. ")) }
+    if deletesShortcut || titles.contains(where: { PERMANENT_DELETE_TITLES.contains($0) || (role == kAXButtonRole && $0 == "delete") }) { throw permanentDeleteRefused() }
 }
 func requireObservedFrame(_ observed: CGRect, current: CGRect) throws {
     guard observed == current else { throw ComputerError("stale_window", "Window geometry no longer matches this observation; observe again.") }
@@ -1399,6 +1454,14 @@ func layoutKeyCodes(_ source: TISInputSource) -> LayoutKeyCodes? {
             let name = aliases[last] ?? last
             let layoutCode = name.count == 1 ? (layout ?? currentLayoutKeyCodes())?.code(for: name, flags: flags) : nil
             guard let code = layoutCode ?? ANSI_KEY_CODES[name] else { throw ComputerError("unsupported_key", "Unsupported key name. Use names such as Enter, Tab, Escape, Backspace, Delete (forward delete), Left, PageUp, F5, or a single character, with Cmd/Shift/Alt/Ctrl modifiers.") }
+            // The Apple menu's Log Out (Shift-Command-Q, with Option without asking), Lock Screen (Control-Command-Q) and
+            // Force Quit (Option-Command-Escape), and Control-F2, which moves keyboard focus to the menu bar. Q is matched by
+            // the key the app reads as Command-Q, so a layout that types another letter there is covered too.
+            let command = flags.contains(.maskCommand)
+            if (command && !flags.isDisjoint(with: [.maskShift, .maskControl]) && code == (layout ?? currentLayoutKeyCodes())?.code(for: "q", flags: .maskCommand) ?? 12)
+                || (name == "escape" && command && flags.contains(.maskAlternate)) || (name == "f2" && flags.contains(.maskControl)) {
+                throw ComputerError("protected_control", "Computer use does not send system shortcuts (Log Out, Lock Screen, Force Quit, menu-bar focus); ask the user.")
+            }
             return KeyChord(code: code, flags: flags, name: name)
 }
 /// The actions a batch may run; each is validated again by its own action path when it runs.
@@ -1457,7 +1520,47 @@ func sendEditorKey(element: AXUIElement, pid: pid_t, chord: KeyChord) throws {
             if let selected = AXValueCreate(.cfRange, &range) { try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXSelectedTextRangeAttribute as CFString, selected) }; return }
         }
     }
+    try postChord(pid: pid, chord: chord)
+}
+/// Sends a chord unless it would run a command computer use never runs: any key but Escape while the Apple menu is
+/// open, where arrows and type-to-select reach Log Out, and in Finder or the Dock a Command-Delete with Shift or
+/// Option, which empties the Trash or deletes without it. Moving items to the Trash stays available.
+func postChord(pid: pid_t, chord: KeyChord) throws {
+    if !(chord.name == "escape" && chord.flags.isEmpty) { try requireAppleMenuClosed(pid: pid) }
+    if ["backspace", "delete"].contains(chord.name), chord.flags.contains(.maskCommand), !chord.flags.isDisjoint(with: [.maskShift, .maskAlternate]), ownsTrash(pid) {
+        throw permanentDeleteRefused()
+    }
+    if ["return", "enter", "space"].contains(chord.name), ownsTrash(pid) { try requireKeyRunsNoPermanentDelete(pid: pid) }
     try postKey(pid: pid, code: chord.code, flags: chord.flags)
+}
+/// In Finder and the Dock, Return, Enter and Space press what the keyboard has chosen: an open menu's highlighted
+/// item, or the focused window's default or focused button. Refused while any menu is open, since keys there can
+/// reach Empty Trash, and when the button is a permanent delete, such as the alert for an item that cannot go to the
+/// Trash. Menu commands stay available by label or elementId.
+func requireKeyRunsNoPermanentDelete(pid: pid_t) throws {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, 0.25)
+    // A context menu is the app's own child; a menu-bar menu shows as its selected bar item.
+    let contextMenuOpen = (attribute(root, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }
+    let barItems = attribute(root, kAXMenuBarAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? attribute(unsafeBitCast($0, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement] : nil } ?? []
+    if contextMenuOpen || barItems.contains(where: { attribute($0, kAXSelectedAttribute) as? Bool == true }) {
+        throw ComputerError("protected_control", "A menu is open in this app; close it with Escape, and run menu commands by label or elementId instead of the keyboard.")
+    }
+    for name in [kAXFocusedWindowAttribute, kAXFocusedUIElementAttribute] {
+        guard let raw = attribute(root, name), CFGetTypeID(raw) == AXUIElementGetTypeID() else { continue }
+        var target = unsafeBitCast(raw, to: AXUIElement.self)
+        if name == kAXFocusedWindowAttribute {
+            guard let rawButton = attribute(target, kAXDefaultButtonAttribute), CFGetTypeID(rawButton) == AXUIElementGetTypeID() else { continue }
+            target = unsafeBitCast(rawButton, to: AXUIElement.self)
+        }
+        try requirePermittedControl(target, pid: pid)
+    }
+}
+/// Refuses keyboard input while the app's Apple menu is open, since keys then drive the menu.
+func requireAppleMenuClosed(pid: pid_t) throws {
+    if let apple = appleMenuBarItem(pid: pid), attribute(apple, kAXSelectedAttribute) as? Bool == true {
+        throw ComputerError("protected_control", "The Apple menu is open, and computer use does not operate it; press Escape to close it.")
+    }
 }
 func postKey(pid: pid_t, code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil) throws {
     guard let source = CGEventSource(stateID: .privateState), let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true), let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { throw ComputerError("input_failed", "Could not create keyboard event.") }
@@ -1479,6 +1582,9 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
         // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
         let app = owner > 0 ? NSRunningApplication(processIdentifier: owner) : nil
         let cover = app.map { " (" + [bounded($0.localizedName ?? "unknown app", 80), $0.bundleIdentifier.map { bounded($0, 120) }].compactMap { $0 }.joined(separator: ", ") + ")" } ?? ""
+        if let bundle = app?.bundleIdentifier, SYSTEM_PROMPT_APPS.contains(bundle.lowercased()) {
+            throw ComputerError("window_occluded", "The target point is covered by a macOS prompt\(cover) that computer use does not operate, and it stays in front. Leave it for the user and keep going without that point: act on the target's elementId with set_value, perform_action or keys, reach it from another part of the window or another app, and mention the waiting prompt when you finish.")
+        }
         throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover). To bring this app forward, retry this action with the same snapshot and activateFirst: true; otherwise dismiss what covers it and observe again.")
     }
     // The point must belong to the observed window (its sheets and popovers report it as their window),
@@ -1651,7 +1757,10 @@ final class Driver {
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.25)
         var target: AXUIElement?
-        if AXUIElementCopyElementAtPosition(root, Float(position.x), Float(position.y), &target) == .success, let target { try requireNonSecure(target) }
+        if AXUIElementCopyElementAtPosition(root, Float(position.x), Float(position.y), &target) == .success, let target {
+            try requireNonSecure(target)
+            try requirePermittedControl(target, pid: app.processIdentifier)
+        }
         return position
     }
     func activate(_ app: NSRunningApplication) async throws {
@@ -1772,7 +1881,7 @@ final class Driver {
             // Input that reached the app may have changed it, so only an untouched app keeps its references.
             if inputDispatched { snapshots.removeValue(forKey: bundle); throw error }
             // Only a malformed or unsupported request leaves the observation itself usable.
-            let requestError = ["invalid_arguments", "invalid_coordinates", "invalid_window", "unsupported_action", "unsupported_key", "element_unavailable", "secure_element", "foreground_required", "window_occluded"].contains(error.code)
+            let requestError = ["invalid_arguments", "invalid_coordinates", "invalid_window", "unsupported_action", "unsupported_key", "element_unavailable", "secure_element", "protected_control", "foreground_required", "window_occluded"].contains(error.code)
             throw ComputerError(error.code, error.message + (requestError ? " Nothing was sent to the app; this snapshot is still valid." : ""), dispatchState: "not_started")
         } catch {
             snapshots.removeValue(forKey: bundle); throw error
@@ -1990,6 +2099,7 @@ final class Driver {
                 }
             }
             try validateFocus()
+            if steps.contains(where: { $0.action == "type_text" }) { try requireAppleMenuClosed(pid: pid) }
             var completed = 0
             var dispatched = false
             do {
@@ -2002,9 +2112,8 @@ final class Driver {
                             try postKey(pid: pid, code: 0, text: String(character))
                         }
                     } else {
-                        let chord = try parseKey(step.key!)
+                        try sendEditorKey(element: element, pid: pid, chord: try parseKey(step.key!))
                         dispatched = true
-                        try sendEditorKey(element: element, pid: pid, chord: chord)
                     }
                     completed += 1
                     if completed < steps.count, step.action == "press_key", try keyMayChangeFocus(step.key!) {
@@ -2060,7 +2169,7 @@ final class Driver {
                     if let selectedRange = AXValueCreate(.cfRange, &range) { try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXSelectedTextRangeAttribute as CFString, selectedRange) }; selectedAll = true }
                 }
             }
-            if !selectedAll { try postKey(pid: pid, code: chord.code, flags: chord.flags) }
+            if !selectedAll { try postChord(pid: pid, chord: chord) }
         case "scroll":
             try await coordinateAction { dispatch in
                 let position = try point(p, app: app, snapshot: snapshot); let dx = p.deltaX ?? 0; let dy = p.deltaY ?? 0
