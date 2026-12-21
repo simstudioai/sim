@@ -100,7 +100,9 @@ const PAGE_ROOTS = [
   'apps/sim/components',
   'apps/sim/hooks',
   'apps/sim/ee/sim-search/components',
+  'apps/sim/ee/sim-search/hooks',
   'apps/sim/ee/slack-search/components',
+  'apps/sim/ee/slack-search/hooks',
 ]
 const API_ROOT = 'apps/sim/app/api/'
 

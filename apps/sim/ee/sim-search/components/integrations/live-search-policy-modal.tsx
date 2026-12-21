@@ -18,18 +18,21 @@ import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
-import { organizationRoutes } from '@/lib/navigation/paths'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
-import { searchSetupParam, serializeSearchSetup } from '@/ee/sim-search/lib/params'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import {
+  searchSetupParam,
+  serializeSearchSetup,
+} from '@/lib/knowledge/connectors/search-setup-params'
 import {
   defaultLiveSearchPolicy,
   LIVE_SEARCH_SERVICE_PROVIDERS,
   type LiveSearchPolicy,
   normalizeLiveSearchPolicy,
-} from '@/ee/sim-search/live/policy-schema'
+} from '@/lib/knowledge/live/policy-schema'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
-import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
 
 interface LiveSearchPolicyModalProps {
   organizationId: string

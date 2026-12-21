@@ -21,6 +21,17 @@ import {
   resourceScopeFields,
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
+import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
+import {
+  getConnectorAccessAvailability,
+  SEARCH_SOURCE_TYPES,
+} from '@/lib/knowledge/connectors/search-connectors'
+import {
+  managedSourceParam,
+  searchSetupAccessParam,
+  searchSetupParam,
+} from '@/lib/knowledge/connectors/search-setup-params'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
@@ -33,16 +44,8 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { getSearchConnectionLabels } from '@/ee/sim-search/lib/connection-labels'
-import { getConnectorAccessAvailability, SEARCH_SOURCE_TYPES } from '@/ee/sim-search/lib/connectors'
-import {
-  managedSourceParam,
-  searchSetupAccessParam,
-  searchSetupParam,
-} from '@/ee/sim-search/lib/params'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
+import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
-import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 const AddConnectorModal = dynamic(

@@ -50,7 +50,7 @@ vi.mock('@/lib/knowledge/application/knowledge-bases', () => knowledgeBaseUseCas
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
-vi.mock('@/ee/sim-search/lib/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   canConnectPersonally: (meta: { permissionScopedListing?: unknown }) =>
     Boolean(meta.permissionScopedListing),

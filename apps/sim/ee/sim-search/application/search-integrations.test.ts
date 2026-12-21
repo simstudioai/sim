@@ -32,12 +32,12 @@ const hoisted = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/credential-groups/service', () => credentialGroupsServiceMock)
 vi.mock('@/lib/credential-groups/scoped-availability', () => credentialGroupsAvailabilityMock)
-vi.mock('@/ee/sim-search/live/service-sources', () => ({ loadLiveServiceSource: hoisted.source }))
+vi.mock('@/lib/knowledge/live/service-sources', () => ({ loadLiveServiceSource: hoisted.source }))
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@sim/audit', () => auditMock)
-vi.mock('@/ee/sim-search/lib/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   SEARCH_SOURCE_TYPES: [
     ['gmail', { name: 'Gmail' }],
@@ -48,12 +48,12 @@ vi.mock('@/ee/sim-search/lib/connectors', () => ({
 }))
 
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import {
   approveSearchIntegration,
   listSearchIntegrations,
 } from '@/ee/sim-search/application/search-integrations'
-import { NativeSearchError } from '@/ee/sim-search/live/http'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 
 const mocks = {
   ...hoisted,

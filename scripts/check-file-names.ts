@@ -69,7 +69,7 @@ const ROLE_FOLDERS: Record<string, string[]> = {
 const STUTTER_ROOTS = [
   /^apps\/sim\/(?:lib|executor|providers|stores|hooks|serializer)\//,
   /^apps\/sim\/ee\/(?:audit-logs|data-drains|organization-usage)\/(?:lib|application)\//,
-  /^apps\/sim\/ee\/(?:sim-search|slack-search)\/(?:api|application|lib|live)\//,
+  /^apps\/sim\/ee\/(?:sim-search|slack-search)\/(?:api|application|hooks|internal|lib|live)\//,
   /^packages\/[^/]+\/src\//,
 ]
 

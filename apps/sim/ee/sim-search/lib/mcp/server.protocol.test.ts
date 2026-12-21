@@ -23,8 +23,8 @@ vi.mock('@/lib/api/server/routes/v2-json-route', () => ({
   ...apiServerRoutesMock,
   v2RateLimits: { publicApi: { enforce: vi.fn().mockResolvedValue(null) } },
 }))
-vi.mock('@/ee/sim-search/live/application', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/ee/sim-search/live/application')>()),
+vi.mock('@/lib/knowledge/live/application', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/live/application')>()),
   searchLiveKnowledge: { execute: hoisted.liveSearch },
   readLiveDocument: { execute: hoisted.liveRead },
 }))

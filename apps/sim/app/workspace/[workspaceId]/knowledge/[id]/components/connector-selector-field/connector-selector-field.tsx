@@ -5,6 +5,7 @@ import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim
 import { isEqual } from 'es-toolkit'
 import { useParams } from 'next/navigation'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import type { SourceSelectionLabel } from '@/lib/knowledge/connectors/source-identity'
 import { projectSelectorContext } from '@/lib/selectors/context'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import type { SelectorContext } from '@/lib/selectors/types'
@@ -15,7 +16,6 @@ import type {
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import type { ConnectorConfigField } from '@/connectors/types'
-import type { SourceSelectionLabel } from '@/ee/sim-search/lib/source-identity'
 import {
   useSelectorOptionDetail,
   useSelectorOptionDetails,

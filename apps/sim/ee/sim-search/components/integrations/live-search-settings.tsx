@@ -9,6 +9,11 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
+import {
+  defaultLiveSearchPolicy,
+  LIVE_SEARCH_SCOPE_FIELDS,
+  LIVE_SEARCH_SERVICE_PROVIDERS,
+} from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AssistantAccountIntegrations } from '@/app/o/[organizationId]/integrations/assistant-account-integrations'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -34,10 +39,9 @@ import {
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
 import {
-  defaultLiveSearchPolicy,
-  LIVE_SEARCH_SCOPE_FIELDS,
-  LIVE_SEARCH_SERVICE_PROVIDERS,
-} from '@/ee/sim-search/live/policy-schema'
+  useSearchIntegrations,
+  useUpdateSearchIntegration,
+} from '@/ee/sim-search/hooks/search-integrations'
 import {
   getLiveSearchAccessAvailability,
   LIVE_SEARCH_SOURCE_TYPES,
@@ -46,10 +50,6 @@ import {
 } from '@/ee/sim-search/live/source-catalog'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
-import {
-  useSearchIntegrations,
-  useUpdateSearchIntegration,
-} from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 export function LiveSearchSettings() {

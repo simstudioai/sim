@@ -8,20 +8,20 @@ import {
   isCredentialGroupStandardOAuthProvider,
 } from '@/lib/credential-groups/providers'
 import { isPersonalOrganizationServiceAccount } from '@/lib/credentials/service-account-provider-ids'
-import { getServiceConfigByServiceId } from '@/lib/oauth/utils'
-import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import type { ConnectorMeta } from '@/connectors/types'
-import { getConnectorAccessAvailability } from '@/ee/sim-search/lib/connectors'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
 import {
   isManagedSearchMcpProvider,
   type ManagedSearchMcpProvider,
-} from '@/ee/sim-search/live/managed-mcp-config'
+} from '@/lib/knowledge/live/managed-mcp-config'
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   LIVE_SEARCH_PROVIDER_IDS,
   type LiveSearchProviderId,
   supportsLiveSearchMode,
-} from '@/ee/sim-search/live/provider-catalog'
+} from '@/lib/knowledge/search/live-provider-catalog'
+import { getServiceConfigByServiceId } from '@/lib/oauth/utils'
+import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import type { ConnectorMeta } from '@/connectors/types'
 
 /** Fixed member OAuth servers; a REST token cannot stand in for these search grants. */
 export function liveSearchMcpConnector(type: string): ManagedSearchMcpProvider | null {

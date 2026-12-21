@@ -4,13 +4,13 @@ import type {
 } from '@/lib/api/contracts/knowledge'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import { matchSnippet } from '@/lib/knowledge/search/snippet'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import {
   isHttpUrl,
   type SourceTagData,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
-import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
 
 /**
  * One card per document, keeping the best-ranked chunk of each: the list is

@@ -21,29 +21,29 @@ import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/avail
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOwnerContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import {
-  listOrganizationSearchApprovals,
-  lockOrganizationSearchApproval,
-} from '@/lib/knowledge/search/integration-policy'
-import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { getConnectorMeta } from '@/connectors/registry'
-import { NativeSearchError } from '@/ee/sim-search/live/http'
-import {
-  addOrganizationSearchMcpProvider,
-  prepareSearchMcpProvider,
-} from '@/ee/sim-search/live/member-setup'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
 import {
   defaultLiveSearchPolicy,
   LIVE_SEARCH_SERVICE_PROVIDERS,
   type LiveSearchPolicy,
   normalizeLiveSearchPolicy,
-} from '@/ee/sim-search/live/policy-schema'
-import { livePolicyFor, loadLiveSearchPolicies } from '@/ee/sim-search/live/policy-store'
-import { supportsLiveSearchMode } from '@/ee/sim-search/live/provider-catalog'
-import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
-import { loadLiveServiceSource } from '@/ee/sim-search/live/service-sources'
+} from '@/lib/knowledge/live/policy-schema'
+import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
+import { loadLiveServiceSource } from '@/lib/knowledge/live/service-sources'
+import {
+  listOrganizationSearchApprovals,
+  lockOrganizationSearchApproval,
+} from '@/lib/knowledge/search/integration-policy'
+import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-catalog'
+import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
+import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { getConnectorMeta } from '@/connectors/registry'
+import {
+  addOrganizationSearchMcpProvider,
+  prepareSearchMcpProvider,
+} from '@/ee/sim-search/live/member-setup'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchMcpConnector,

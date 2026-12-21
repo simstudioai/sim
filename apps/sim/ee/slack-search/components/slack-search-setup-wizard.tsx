@@ -14,14 +14,14 @@ import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
 import { isDesktopApp } from '@/lib/desktop'
 import {
-  SLACK_SEARCH_DEFAULT_DESCRIPTION,
-  SLACK_SEARCH_DEFAULT_NAME,
-} from '@/ee/slack-search/lib/manifest'
-import {
   useConnectCustomSlackSearch,
   useSlackSearchManifest,
   useStartSlackSearchOAuth,
-} from '@/hooks/queries/slack-search'
+} from '@/ee/slack-search/hooks/slack-search'
+import {
+  SLACK_SEARCH_DEFAULT_DESCRIPTION,
+  SLACK_SEARCH_DEFAULT_NAME,
+} from '@/ee/slack-search/lib/manifest'
 
 interface SlackSearchSetupWizardProps {
   organizationId: string

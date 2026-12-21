@@ -58,13 +58,13 @@ import {
   hasConnectorPermissionGrant,
   loadConnectorPermissionSnapshot,
 } from '@/lib/knowledge/connectors/permission-store'
+import { decodeLiveReference } from '@/lib/knowledge/search/live-reference'
 import {
   completeSearchSourcePermissionImport,
   createSearchSourcePermissionImport,
   putSearchSourcePermissionImportPart,
 } from '@/ee/sim-search/application/source-permission-imports'
 import { replaceSearchSourcePermissions } from '@/ee/sim-search/application/source-permissions'
-import { decodeLiveReference } from '@/ee/sim-search/live/reference'
 
 describe('GitLab group Search permission boundary', () => {
   let ids: GitlabGroupIds

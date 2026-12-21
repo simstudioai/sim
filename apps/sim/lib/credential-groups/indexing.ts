@@ -2,7 +2,7 @@ import {
   type CredentialGroupProvider,
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
-import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 
 /** Only connectors with permission-scoped OAuth ingestion can index connected accounts. */
 export function getCredentialGroupIndexingConnector(provider: CredentialGroupProvider) {

@@ -233,7 +233,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
           organizationSearchChatOperation,
           ctx.mcpReq.signal,
           async (registry, signal) => {
-            const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
+            const { organizationSearchChat } = await import('@/ee/sim-search/application/chat')
             const result = await organizationSearchChat.execute({
               principal,
               input: {

@@ -11,6 +11,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { and, eq, exists, gte, lt, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm'
+import { significantTerms } from '@/lib/knowledge/search/text-match'
 import {
   loadMeetingReader,
   type MeetingActor,
@@ -21,7 +22,6 @@ import {
 import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 import { formatMeetingLine, type MeetingLine } from '@/lib/meetings/content'
 import { speakerNameColumn } from '@/lib/meetings/lines'
-import { significantTerms } from '@/ee/sim-search/live/text-match'
 
 /** A meeting has at most this many passages of its transcript in one search. */
 const PASSAGES_PER_MEETING = 2

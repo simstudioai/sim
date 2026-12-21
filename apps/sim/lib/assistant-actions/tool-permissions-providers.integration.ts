@@ -27,7 +27,7 @@ import {
   decryptManagedOAuthTokenSet,
   rejectManagedOAuthToken,
 } from '@/lib/credentials/managed-oauth'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { executeTool } from '@/tools'
 
 vi.hoisted(() => {

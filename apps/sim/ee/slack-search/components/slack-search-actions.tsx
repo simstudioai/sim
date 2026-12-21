@@ -1,11 +1,11 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
-import { slackSearchOnboardingPath } from '@/ee/slack-search/lib/onboarding'
 import {
   useRetrySlackSearchOnboarding,
   useSlackSearchOnboarding,
-} from '@/hooks/queries/slack-search-onboarding'
+} from '@/ee/slack-search/hooks/slack-search-onboarding'
+import { slackSearchOnboardingPath } from '@/ee/slack-search/lib/onboarding'
 
 interface SlackSearchActionsProps {
   organizationId: string

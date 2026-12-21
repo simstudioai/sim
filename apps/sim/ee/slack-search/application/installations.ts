@@ -20,12 +20,10 @@ import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/avail
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
+import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
 import { loadSlackSearchCredential } from '@/ee/slack-search/application/repository'
-import {
-  resolveSlackAppCredentials,
-  slackBotCredentialVersion,
-} from '@/ee/slack-search/lib/app-configuration'
+import { resolveSlackAppCredentials } from '@/ee/slack-search/lib/app-configuration'
 import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
 import {
   readSharedSlackSearchApp,

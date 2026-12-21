@@ -1,12 +1,12 @@
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { defineAuthorizedAuditLogUseCase } from '@/ee/audit-logs/application/authorized-audit-log-use-case'
-import { auditLogOperations } from '@/ee/audit-logs/application/operations'
 import {
   type AuditLogFilterParams,
   decodeAuditLogCursor,
   getOrgWorkspaceIds,
   queryAuditLogs,
-} from '@/ee/audit-logs/lib/query'
+} from '@/lib/audit-logs/query'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { defineAuthorizedAuditLogUseCase } from '@/ee/audit-logs/application/authorized-audit-log-use-case'
+import { auditLogOperations } from '@/ee/audit-logs/application/operations'
 
 export interface ListAuditLogsInput {
   /** Omitted when the caller belongs to exactly one organization and let it be derived. */

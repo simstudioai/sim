@@ -62,7 +62,7 @@ vi.mock('@/lib/knowledge/application/connector-access', () => ({
 }))
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 vi.mock('@/connectors/registry', () => ({ CONNECTOR_META_REGISTRY: {} }))
-vi.mock('@/ee/sim-search/lib/connectors', () => simSearchConnectorsMock)
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => simSearchConnectorsMock)
 
 import { V2ApiKeyUnauthenticatedError } from '@/lib/api/server/routes/v2-api-key-auth'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'

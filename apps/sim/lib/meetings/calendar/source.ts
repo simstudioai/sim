@@ -7,12 +7,12 @@ import {
 } from '@sim/utils/string'
 import { z } from 'zod'
 import { parseUtcDateTime } from '@/lib/core/utils/utc-date-time'
+import { providerText } from '@/lib/knowledge/provider-text'
 import {
   MEETING_ATTENDEES_MAX,
   MEETING_INVITE_MAX_LENGTH,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
-import { providerText } from '@/ee/sim-search/live/text'
 
 export type CalendarProvider = MeetingCalendarEvent['provider']
 

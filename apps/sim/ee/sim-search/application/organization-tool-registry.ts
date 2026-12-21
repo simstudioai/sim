@@ -8,10 +8,10 @@ import {
   type OrganizationToolName,
 } from '@/lib/internal/organization-search/catalog'
 import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
-import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { getPerson, listPeople } from '@/lib/people/application/use-cases'
 import { searchDirectoryPeople } from '@/lib/people/directory-lookup'
+import { listMyChatHistory } from '@/ee/sim-search/application/chat-history'
 import { searchExperts } from '@/ee/sim-search/application/experts'
 import {
   organizationToolActivitySurface,
