@@ -57,9 +57,7 @@ export interface GoogleCalendarAttachmentInput {
 }
 
 export type GoogleCalendarAutoDeclineMode =
-  | 'declineNone'
-  | 'declineAllConflictingInvitations'
-  | 'declineOnlyNewConflictingInvitations'
+  'declineNone' | 'declineAllConflictingInvitations' | 'declineOnlyNewConflictingInvitations'
 
 type GoogleCalendarEventVisibility = 'default' | 'public' | 'private' | 'confidential'
 type GoogleCalendarEventTransparency = 'opaque' | 'transparent'
@@ -340,8 +338,10 @@ export interface GoogleCalendarEventRequestBody {
 }
 
 /** Body for events.import: a default event identified by its iCalendar UID. */
-export interface GoogleCalendarImportEventRequestBody
-  extends Omit<GoogleCalendarEventRequestBody, 'summary' | 'conferenceData'> {
+export interface GoogleCalendarImportEventRequestBody extends Omit<
+  GoogleCalendarEventRequestBody,
+  'summary' | 'conferenceData'
+> {
   iCalUID: string
   summary?: string
   status?: 'confirmed' | 'tentative' | 'cancelled'

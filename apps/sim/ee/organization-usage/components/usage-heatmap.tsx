@@ -68,9 +68,9 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
         className={cn('overflow-x-auto pb-1', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
-        <div className='min-w-[660px] max-w-[860px] p-1'>
+        <div className='max-w-[860px] min-w-[660px] p-1'>
           <div
-            className='mb-2 ml-8 grid gap-[3px] text-[var(--text-muted)] text-small'
+            className='mb-2 ml-8 grid gap-[3px] text-small text-[var(--text-muted)]'
             style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
             aria-hidden='true'
           >
@@ -82,7 +82,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
           </div>
           <div className='relative'>
             <div
-              className='absolute inset-y-0 left-0 grid w-6 grid-rows-7 gap-[3px] text-[var(--text-muted)] text-small'
+              className='absolute inset-y-0 left-0 grid w-6 grid-rows-7 gap-[3px] text-small text-[var(--text-muted)]'
               aria-hidden='true'
             >
               {WEEKDAY_LABELS.map((label, index) => (
@@ -158,7 +158,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
           </div>
         </div>
       </div>
-      <div className='flex flex-wrap items-center justify-between gap-2 text-[var(--text-muted)] text-small'>
+      <div className='flex flex-wrap items-center justify-between gap-2 text-small text-[var(--text-muted)]'>
         <span aria-live='polite'>
           {selectedDay
             ? formatDayUsage(selectedDay)

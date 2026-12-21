@@ -275,7 +275,7 @@ function isToolInput(value: unknown): value is ToolInput {
  *
  * @remarks
  * `tagFilters` and `documentTags` are deliberately retained. This is the copilot's read
- * view of workflow state, and `edit_workflow` can write both keys, so dropping them here
+ * view of workflow state, and a workflow edit can write both keys, so dropping them here
  * makes the field write-only: the agent reads back an absent field and clears the user's
  * filter on the next edit. Redaction for shared/exported workflows is a separate concern,
  * already handled by `sanitizeWorkflowForSharing`.
@@ -352,7 +352,7 @@ function sanitizeSubBlocks(
  * (`webhookUrlDisplay`, never persisted), which left the copilot unable to tell
  * users where to point their external service. This surfaces it in the copilot's
  * read view as the read-only {@link TRIGGER_WEBHOOK_URL_FIELD} input — derived at
- * read time, never stored, and rejected on write by `edit_workflow` validation.
+ * read time, never stored, and rejected on write by workflow edit validation.
  */
 function resolveTriggerWebhookUrl(blockId: string, block: BlockState): string | null {
   if (!blockAdvertisesWebhookUrl(block)) return null
@@ -378,7 +378,7 @@ const CREDENTIAL_ROUTED_TRIGGER_IDS = new Set(['slack_oauth'])
  * custom bot's per-credential Request URL (surfaced as `requestUrl` on that
  * credential in environment/credentials.json) or the shared Sim-app endpoint
  * routed by Slack workspace. Surfaced as the read-only
- * {@link TRIGGER_ROUTING_FIELD} input; rejected on write by `edit_workflow`.
+ * {@link TRIGGER_ROUTING_FIELD} input; rejected on write by a workflow edit.
  */
 function resolveTriggerRouting(block: BlockState): Record<string, unknown> | null {
   const triggerId = resolveBlockTriggerId(block)

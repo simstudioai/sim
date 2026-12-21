@@ -1,7 +1,7 @@
 /**
- * A Wadler-style document printer that reproduces the layout decisions Biome (and Prettier, which
- * Biome mirrors) make for the subset of TypeScript the workflow printer emits. Printed
- * files must be a Biome fixed point, so the algorithm follows Prettier's `printDocToString`:
+ * A Wadler-style document printer that reproduces the layout decisions `bun fmt` (Prettier's
+ * layout) makes for the subset of TypeScript the workflow printer emits. Printed files must be a
+ * `bun fmt` fixed point, so the algorithm follows Prettier's `printDocToString`:
  * groups print flat when the rest of the line fits, conditional groups try their states in order,
  * and a hard line inside a group breaks it (except conditional groups, which choose for
  * themselves).
@@ -150,7 +150,7 @@ interface Command {
 
 /**
  * Display width in columns. Wide East Asian characters and emoji count as two, combining marks as
- * zero, matching the `unicode-width` rules Biome measures with closely enough for workflow text.
+ * zero, matching how the formatter measures width closely enough for workflow text.
  */
 export function stringWidth(text: string): number {
   let width = 0

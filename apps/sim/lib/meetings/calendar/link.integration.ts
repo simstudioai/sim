@@ -25,6 +25,7 @@ import { linkMeetingCalendarEventContract } from '@/lib/api/contracts/meeting-ca
 import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import {
   linkMeetingCalendarEvent,
@@ -41,8 +42,8 @@ import {
 } from '@/lib/meetings/application/use-cases'
 import {
   type FakeCalendar,
-  type FakeEvent,
   fakeCalendarProviders,
+  type FakeEvent,
   googleRefusal,
   OUTLOOK_OWNER,
 } from '@/lib/meetings/calendar/providers.test-helpers'
@@ -58,12 +59,11 @@ import {
   addOrganization,
   as,
   HOUR_MS,
-  MINUTE_MS,
   meetingRow,
+  MINUTE_MS,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { searchMeetings } from '@/lib/meetings/search'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 
 const { accounts, linking } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
@@ -956,7 +956,8 @@ describe('linking at the start of a recording', () => {
   })
 
   it('links nothing when two begin as near, but one event on two calendars is one', async () => {
-    await connect('google', [oneOnOne('one', 5), oneOnOne('two', 5)])
+    const soon = { startsAt: fromNow(5) }
+    await connect('google', [oneOnOne('one', 5, soon), oneOnOne('two', 5, soon)])
     expect(await linkedTo((await started()).id)).toBeNull()
 
     providers.google.clear()

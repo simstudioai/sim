@@ -53,8 +53,7 @@ export const GLEAN_KIND_REFUSALS = [
 
 /** `detail` names the permission or the tool, for whoever diagnoses it. It is never shown to a person. */
 export type GleanKindReadability =
-  | { ok: true }
-  | { ok: false; reason: (typeof GLEAN_KIND_REFUSALS)[number]; detail: string }
+  { ok: true } | { ok: false; reason: (typeof GLEAN_KIND_REFUSALS)[number]; detail: string }
 
 export interface GleanCapabilities {
   person: GleanPerson
@@ -111,8 +110,7 @@ interface GleanRefFields {
 
 /** A meeting is its AI summary, the person's typed notes, or both. */
 export type GleanMeetingPartsOf<Part> =
-  | { summary: Part; notes?: Part }
-  | { summary?: Part; notes: Part }
+  { summary: Part; notes?: Part } | { summary?: Part; notes: Part }
 
 /** One of a meeting's two Glean artifacts, as a listing knows it. */
 export interface GleanMeetingPartRef {
@@ -185,10 +183,10 @@ export interface GleanArtifactComment {
   threadId: string
 }
 
-/** An artifact's content is text or a file. */
+/** An artifact's content is text or a file, which can have an archive of others that go with it. */
 type GleanArtifactContent =
-  | { body: string; file?: undefined }
-  | { body?: undefined; file: GleanFile }
+  | { body: string; file?: undefined; otherFiles?: undefined }
+  | { body?: undefined; file: GleanFile; otherFiles?: GleanFile }
 
 export type GleanArtifactItem = GleanItemFields &
   GleanArtifactContent & {
@@ -218,8 +216,12 @@ export interface GleanChatItem extends GleanItemFields {
   kind: 'chat'
   /** Questions and answers, and where something was left out; progress steps are dropped. */
   messages: GleanChatMessage[]
+  /** What the person asked first is not among the messages. */
+  startMissing: boolean
   /** Glean lists a change well after the last message it gave, so the end may be missing. */
   endUnsure: boolean
+  /** Glean marks it as something other than finished, so an answer may be missing or cut off. */
+  unfinished: boolean
 }
 
 /** Something Glean remembers about the person: one topic they asked it to, or one other entry. */
@@ -227,6 +229,8 @@ export interface GleanMemoryItem extends GleanItemFields {
   kind: 'memory'
   /** The Glean entry it is in. What a person asked Glean to remember is all one entry. */
   entryId: string
+  /** Its own name, whole; null without one, where the title is the start of its text. */
+  name: string | null
   text: string
   /** The AI tool that saved it to Glean; absent for what is Glean's own or the person's. */
   savedBy?: string

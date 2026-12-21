@@ -1,4 +1,4 @@
-import { type V2PausedRun, v2ListPausedRunsContract } from '@/lib/api/contracts/v2/workflows'
+import { v2ListPausedRunsContract, type V2PausedRun } from '@/lib/api/contracts/v2/workflows'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import {
   defineV2JsonRoute,
@@ -41,15 +41,13 @@ export const GET = defineV2JsonRoute({
   }),
   useCase: listPausedRuns,
   present: ({ runs, nextCursorKeys }, { query }) => ({
-    data: runs.map(
-      (run): V2PausedRun => ({
-        runId: run.runId,
-        workflowId: run.workflowId,
-        workflowName: run.workflowName,
-        pausedAt: run.pausedAt.toISOString(),
-        points: run.points,
-      })
-    ),
+    data: runs.map((run): V2PausedRun => ({
+      runId: run.runId,
+      workflowId: run.workflowId,
+      workflowName: run.workflowName,
+      pausedAt: run.pausedAt.toISOString(),
+      points: run.points,
+    })),
     nextCursor: writeSortedCursor(
       nextCursorKeys,
       query.sortBy,

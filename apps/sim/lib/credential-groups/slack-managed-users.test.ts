@@ -1,7 +1,7 @@
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
@@ -320,7 +320,10 @@ describe('Slack managed-user authorization', () => {
           )
           .mockResolvedValueOnce(slackResponse({ ok: true, team_id: 'T123', user_id: 'U123' }))
           .mockResolvedValueOnce(
-            slackResponse({ ok: true, user: { id: 'U123', profile: { email: 'theo@sim.ai' } } })
+            slackResponse({
+              ok: true,
+              user: { id: 'U123', profile: { email: 'member@example.com' } },
+            })
           )
           .mockResolvedValueOnce(slackResponse({ ok: true, revoked: true }))
       )
@@ -478,7 +481,7 @@ describe('Slack managed-user authorization', () => {
         .mockResolvedValueOnce(
           slackResponse({
             ok: true,
-            user: { id: 'U123', profile: { email: 'theo@sim.ai' } },
+            user: { id: 'U123', profile: { email: 'member@example.com' } },
           })
         )
         .mockResolvedValueOnce(slackResponse({ ok: true, revoked: true }))

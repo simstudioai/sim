@@ -10,6 +10,7 @@ import {
   getOrgMemberUsageForCurrentPeriod,
   getOrgMemberUsageLimit,
   isOrgMemberUsageLimitTarget,
+  type OrgMemberUsageLimit,
   setOrgDefaultMemberUsageLimit,
   setOrgMemberUsageLimit,
 } from '@/lib/billing/organizations/member-limits'
@@ -50,6 +51,11 @@ export interface UpdateOrganizationMemberUsageLimitInput extends OrganizationMem
 export interface UpdateOrganizationDefaultMemberUsageLimitInput {
   organizationId: string
   creditLimit: number | null
+}
+
+/** The member's own setting, in the terms an update gives it. */
+function ownCreditLimit(cap: OrgMemberUsageLimit): MemberCreditLimit {
+  return cap.source === 'member' ? (toCredits(cap.memberLimit) ?? 'unlimited') : null
 }
 
 function toCredits(dollars: number | null): number | null {
@@ -106,7 +112,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
   >) {
     const { organizationId, userId, creditLimit } = input
     const actingUserId = 'userId' in context ? context.userId : undefined
-    await db.transaction(async (tx) => {
+    const previousCreditLimit = await db.transaction(async (tx) => {
       await acquireOrganizationUserMutationLocks(tx, { userId, organizationIds: [organizationId] })
       await authorizeOrganizationAuthority(principal, memberUsageLimitOperations.update, input, {
         executor: tx,
@@ -120,6 +126,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
       ) {
         throw new OrchestrationError('not_found', 'Member not found')
       }
+      const previous = await getOrgMemberUsageLimit(organizationId, userId, tx)
       await setOrgMemberUsageLimit(
         organizationId,
         userId,
@@ -127,6 +134,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
         actingUserId,
         tx
       )
+      return ownCreditLimit(previous)
     })
     logger.info('Updated per-member usage limit', {
       organizationId,
@@ -134,7 +142,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
       creditLimit,
       updatedBy: actingUserId,
     })
-    return { creditLimit }
+    return { creditLimit, previousCreditLimit }
   },
   projectAudit: ({ input, result }) => ({
     action: AuditAction.ORG_MEMBER_USAGE_LIMIT_CHANGED,
@@ -146,7 +154,11 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
         : result.creditLimit === 'unlimited'
           ? `Removed the credit limit for member ${input.userId}, who is exempt from the organization default`
           : `Set credit limit for member ${input.userId} to ${result.creditLimit} credits`,
-    metadata: { targetUserId: input.userId, creditLimit: result.creditLimit },
+    metadata: {
+      targetUserId: input.userId,
+      creditLimit: result.creditLimit,
+      previousCreditLimit: result.previousCreditLimit,
+    },
   }),
 })
 

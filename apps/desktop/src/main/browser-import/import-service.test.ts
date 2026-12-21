@@ -3,10 +3,10 @@ import { BROWSER_SOURCES, type BrowserSource } from '@/main/browser-import/brows
 import type { ReadCookiesResult } from '@/main/browser-import/chromium-cookies'
 import type { ReadPasswordsResult } from '@/main/browser-import/chromium-passwords'
 import {
-  type ImportServiceDeps,
   importChromeCookies,
   importChromeData,
   importChromePasswords,
+  type ImportServiceDeps,
   listImportableProfiles,
   toDisplayProfiles,
 } from '@/main/browser-import/import-service'

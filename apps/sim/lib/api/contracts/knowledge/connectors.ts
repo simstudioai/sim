@@ -244,6 +244,8 @@ const connectorDocumentDataSchema = z
     uploadedAt: z.string(),
     processingStatus: z.string(),
     processingOutcome: z.literal('skipped').nullable().default(null),
+    /** Same as the document list's `processingStalled`: indexing stopped without finishing. */
+    processingStalled: z.boolean().optional(),
     processingError: z.string().nullable().default(null),
   })
   .passthrough()

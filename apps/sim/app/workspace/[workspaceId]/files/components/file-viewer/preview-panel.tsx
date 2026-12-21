@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@sim/emcn'
-import { toError } from '@sim/utils/errors'
+import { createLogger } from '@sim/logger'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import {
@@ -27,6 +27,7 @@ import { resolvePreviewType } from '@/app/workspace/[workspaceId]/files/componen
 import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
 import {
   PreviewError,
+  previewFailureReason,
   PreviewLoadingFrame,
   PreviewNotice,
   TRANSPARENCY_GRID,
@@ -94,7 +95,7 @@ export const PreviewPanel = memo(function PreviewPanel({
       <CsvPreview
         content={content}
         workspaceId={workspaceId}
-        file={{ id: fileId, key: fileKey, name: filename }}
+        file={{ id: fileId, name: filename }}
         readOnly={readOnly}
       />
     )
@@ -106,6 +107,8 @@ export const PreviewPanel = memo(function PreviewPanel({
 
   return null
 })
+
+const logger = createLogger('PreviewPanel')
 
 const HTML_PREVIEW_BASE_URL = 'about:srcdoc'
 
@@ -436,7 +439,7 @@ function SvgPreview({ content }: { content: string }) {
         <img
           src={blobUrl}
           alt='SVG preview'
-          className={cn('max-h-full max-w-full select-none object-contain', TRANSPARENCY_GRID)}
+          className={cn('max-h-full max-w-full object-contain select-none', TRANSPARENCY_GRID)}
           draggable={false}
           onError={() => setFailedUrl(blobUrl)}
         />
@@ -475,7 +478,11 @@ const CsvPreview = memo(function CsvPreview({
     try {
       return { records: readCsvPreviewRecords(parse, content), error: null }
     } catch (err) {
-      return { records: [], error: toError(err).message }
+      // The parser's code, not its message: the message quotes the file's contents.
+      logger.warn('CSV preview parse failed', {
+        code: err instanceof Error && 'code' in err ? err.code : undefined,
+      })
+      return { records: [], error: previewFailureReason(err) }
     }
   }, [parse, content])
 

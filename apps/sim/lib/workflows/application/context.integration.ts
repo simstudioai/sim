@@ -1,0 +1,205 @@
+/**
+ * Workflow application contexts against real PostgreSQL: one statement resolves a workflow with
+ * its workspace, and the live-execution context resolves in one round trip of two parallel log
+ * reads, while an absent, archived, or foreign workflow and an archived workspace stay not-found.
+ */
+import { db } from '@sim/db'
+import {
+  user,
+  workflow,
+  workflowExecutionLogs,
+  workflowExecutionSnapshots,
+  workspace,
+} from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { generateId } from '@sim/utils/id'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  resolveActiveWorkflowApplicationContext,
+  resolveActiveWorkflowExecutionApplicationContext,
+  resolveArchivedWorkflowApplicationContext,
+} from '@/lib/workflows/application/context'
+
+const ownerId = generateId()
+const activeWorkspaceId = generateId()
+const archivedWorkspaceId = generateId()
+const activeWorkflowId = generateId()
+const archivedWorkflowId = generateId()
+const archivedWorkspaceWorkflowId = generateId()
+const activeRunId = generateId()
+const archivedWorkflowRunId = generateId()
+const archivedWorkspaceRunId = generateId()
+const snapshotId = generateId()
+const workspaceIds = [activeWorkspaceId, archivedWorkspaceId]
+const workflowIds = [activeWorkflowId, archivedWorkflowId, archivedWorkspaceWorkflowId]
+
+const notFound = (message: string) => ({ code: 'not_found', message })
+
+beforeAll(async () => {
+  const now = new Date()
+  await db.insert(user).values({
+    id: ownerId,
+    name: 'Workflow context fixture',
+    email: `${ownerId}@workflow-context.test`,
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await insertWorkspaceFixture(db, [
+    {
+      id: activeWorkspaceId,
+      name: 'Workflow context fixture',
+      ownerId,
+      billedAccountUserId: ownerId,
+      allowPersonalApiKeys: false,
+    },
+    {
+      id: archivedWorkspaceId,
+      name: 'Archived workflow context fixture',
+      ownerId,
+      billedAccountUserId: ownerId,
+      archivedAt: now,
+    },
+  ])
+  await db.insert(workflow).values(
+    [
+      { id: activeWorkflowId, workspaceId: activeWorkspaceId, archivedAt: null },
+      { id: archivedWorkflowId, workspaceId: activeWorkspaceId, archivedAt: now },
+      { id: archivedWorkspaceWorkflowId, workspaceId: archivedWorkspaceId, archivedAt: null },
+    ].map((row) => ({
+      ...row,
+      userId: ownerId,
+      name: `Workflow context fixture ${row.id}`,
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db
+    .insert(workflowExecutionSnapshots)
+    .values({ id: snapshotId, workflowId: activeWorkflowId, stateHash: snapshotId, stateData: {} })
+  await db.insert(workflowExecutionLogs).values(
+    [
+      { executionId: activeRunId, workflowId: activeWorkflowId, workspaceId: activeWorkspaceId },
+      {
+        executionId: archivedWorkflowRunId,
+        workflowId: archivedWorkflowId,
+        workspaceId: activeWorkspaceId,
+      },
+      {
+        executionId: archivedWorkspaceRunId,
+        workflowId: archivedWorkspaceWorkflowId,
+        workspaceId: archivedWorkspaceId,
+      },
+    ].map((row) => ({
+      ...row,
+      id: generateId(),
+      stateSnapshotId: snapshotId,
+      level: 'info',
+      status: 'running',
+      trigger: 'api',
+      startedAt: now,
+    }))
+  )
+})
+
+afterAll(async () => {
+  await db
+    .delete(workflowExecutionLogs)
+    .where(inArray(workflowExecutionLogs.workspaceId, workspaceIds))
+  await db.delete(workflowExecutionSnapshots).where(eq(workflowExecutionSnapshots.id, snapshotId))
+  await db.delete(workflow).where(inArray(workflow.id, workflowIds))
+  await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
+  await db.delete(user).where(eq(user.id, ownerId))
+})
+
+describe('workflow application contexts in PostgreSQL', () => {
+  it('resolves a workflow and its workspace policy in one statement', async () => {
+    let context: Awaited<ReturnType<typeof resolveActiveWorkflowApplicationContext>> | undefined
+    const statements = await captureStatements(db, async () => {
+      context = await resolveActiveWorkflowApplicationContext({
+        workflowId: activeWorkflowId,
+        assertedWorkspaceId: activeWorkspaceId,
+      })
+    })
+    expect(statements).toHaveLength(1)
+    expect(context).toMatchObject({
+      workflowId: activeWorkflowId,
+      workspaceId: activeWorkspaceId,
+      workspaceOrganizationId: null,
+      allowPersonalApiKeys: false,
+      billedAccountUserId: ownerId,
+      workflow: { id: activeWorkflowId, workspaceId: activeWorkspaceId },
+    })
+  })
+
+  it('reads an absent workflow, a foreign assertion, and an archived workspace as not found', async () => {
+    for (const input of [
+      { workflowId: generateId() },
+      { workflowId: activeWorkflowId, assertedWorkspaceId: archivedWorkspaceId },
+      { workflowId: archivedWorkspaceWorkflowId },
+    ]) {
+      await expect(resolveActiveWorkflowApplicationContext(input)).rejects.toMatchObject(
+        notFound('Workflow not found')
+      )
+      await expect(resolveArchivedWorkflowApplicationContext(input)).rejects.toMatchObject(
+        notFound('Workflow not found')
+      )
+    }
+  })
+
+  it('hides an archived workflow from the active context and reaches it from the archived one', async () => {
+    await expect(
+      resolveActiveWorkflowApplicationContext({ workflowId: archivedWorkflowId })
+    ).rejects.toMatchObject(notFound('Workflow not found'))
+    await expect(
+      resolveArchivedWorkflowApplicationContext({ workflowId: archivedWorkflowId })
+    ).resolves.toMatchObject({
+      workflowId: archivedWorkflowId,
+      workspaceId: activeWorkspaceId,
+      workflow: { archivedAt: expect.any(Date) },
+    })
+  })
+
+  it('resolves a live execution with its workflow and workspace in two parallel statements', async () => {
+    let context:
+      Awaited<ReturnType<typeof resolveActiveWorkflowExecutionApplicationContext>> | undefined
+    const statements = await captureStatements(db, async () => {
+      context = await resolveActiveWorkflowExecutionApplicationContext({
+        runId: activeRunId,
+        assertedWorkflowId: activeWorkflowId,
+      })
+    })
+    expect(statements).toHaveLength(2)
+    expect(context).toMatchObject({
+      runId: activeRunId,
+      workflowId: activeWorkflowId,
+      workspaceId: activeWorkspaceId,
+      allowPersonalApiKeys: false,
+      billedAccountUserId: ownerId,
+      deploymentVersionId: null,
+    })
+  })
+
+  it('reads an unknown run or a mismatched asserted workflow as run not found', async () => {
+    await expect(
+      resolveActiveWorkflowExecutionApplicationContext({ runId: generateId() })
+    ).rejects.toMatchObject(notFound('Run not found'))
+    await expect(
+      resolveActiveWorkflowExecutionApplicationContext({
+        runId: activeRunId,
+        assertedWorkflowId: archivedWorkflowId,
+      })
+    ).rejects.toMatchObject(notFound('Run not found'))
+  })
+
+  it('reads a running log on an archived workflow or in an archived workspace as workflow not found', async () => {
+    for (const runId of [archivedWorkflowRunId, archivedWorkspaceRunId]) {
+      await expect(
+        resolveActiveWorkflowExecutionApplicationContext({ runId })
+      ).rejects.toMatchObject(notFound('Workflow not found'))
+    }
+  })
+})

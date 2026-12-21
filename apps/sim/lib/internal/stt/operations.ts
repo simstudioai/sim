@@ -75,6 +75,7 @@ interface ElevenLabsApiResponse {
   text?: string
   words?: TimedWord[]
   language_code?: string
+  audio_duration_secs?: number | null
   detail?: string | { message?: string }
   message?: string
 }
@@ -135,6 +136,7 @@ interface SttOutput {
 export interface SttOperationContext {
   headers: Headers
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -143,7 +145,7 @@ export async function executeSttOperation(
   body: SttOperationInput,
   context: SttOperationContext
 ): Promise<Response> {
-  const { headers, requestId, signal, userId } = context
+  const { headers, requestId, signal, userId, workspaceId } = context
   signal?.throwIfAborted()
   logger.info('STT transcription request started', { requestId })
 
@@ -185,7 +187,12 @@ export async function executeSttOperation(
       const file = Array.isArray(body.audioFile) ? body.audioFile[0] : body.audioFile
       logger.info('Processing uploaded audio', { requestId })
 
-      const deniedAudio = await assertToolFileAccess(file.key, userId, requestId, logger)
+      const deniedAudio = await assertToolFileAccess(
+        file.key,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (deniedAudio) return deniedAudio
       if (!(await isModelSafeWorkspaceFileKey(file.key))) {
         return Response.json({ error: MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE }, { status: 400 })
@@ -206,7 +213,12 @@ export async function executeSttOperation(
         : body.audioFileReference
       logger.info('Processing referenced audio', { requestId })
 
-      const deniedRef = await assertToolFileAccess(file.key, userId, requestId, logger)
+      const deniedRef = await assertToolFileAccess(
+        file.key,
+        { userId, workspaceId },
+        requestId,
+        logger
+      )
       if (deniedRef) return deniedRef
       if (!(await isModelSafeWorkspaceFileKey(file.key))) {
         return Response.json({ error: MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE }, { status: 400 })
@@ -239,7 +251,12 @@ export async function executeSttOperation(
             { status: 401 }
           )
         }
-        const resolution = await resolveInternalFileUrl(audioUrl, userId, requestId, logger)
+        const resolution = await resolveInternalFileUrl(
+          audioUrl,
+          { userId, workspaceId },
+          requestId,
+          logger
+        )
         if (resolution.error) {
           return Response.json(
             { error: resolution.error.message },
@@ -410,10 +427,7 @@ export async function executeSttOperation(
           signal
         )
         transcript = result.transcript
-        segments = result.segments
         detectedLanguage = result.language
-        duration = result.duration
-        confidence = result.confidence
       } else {
         return Response.json({ error: `Unknown provider: ${provider}` }, { status: 400 })
       }
@@ -513,8 +527,10 @@ async function transcribeWithWhisper(
 
   let segments: TranscriptSegment[] | undefined
   if (timestamps !== 'none') {
-    segments = (data.segments || data.words || []).map((seg) => ({
-      text: seg.text,
+    /** Translations carry no word timestamps, so they keep their sentence segments. */
+    const timed = (timestamps === 'word' && data.words) || data.segments || []
+    segments = timed.map((seg) => ({
+      text: seg.word ?? seg.text,
       start: seg.start,
       end: seg.end,
     }))
@@ -681,7 +697,7 @@ async function transcribeWithElevenLabs(
     transcript: data.text || '',
     segments: segments.length > 0 ? segments : undefined,
     language: data.language_code,
-    duration: undefined, // ElevenLabs doesn't return duration in response
+    duration: data.audio_duration_secs ?? undefined,
   }
 }
 
@@ -865,10 +881,7 @@ async function transcribeWithGemini(
   signal?: AbortSignal
 ): Promise<{
   transcript: string
-  segments?: TranscriptSegment[]
   language?: string
-  duration?: number
-  confidence?: number
 }> {
   const requestedModel = model || DEFAULT_GEMINI_STT_MODEL
   const modelName = getModelSuccessor(requestedModel) ?? requestedModel

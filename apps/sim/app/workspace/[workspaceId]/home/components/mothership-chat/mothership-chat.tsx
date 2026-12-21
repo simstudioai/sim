@@ -278,7 +278,7 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
   const Icon = origin === 'task' ? Clock : Calendar
   return (
     <div className={rowClassName}>
-      <div className='flex items-center gap-1.5 text-[var(--text-muted)] text-caption'>
+      <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
         <Icon className='size-[12px] text-[var(--text-icon)]' />
         {label}
       </div>
@@ -312,7 +312,7 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 items-start gap-1.5 text-left text-[var(--text-muted)] text-caption transition-colors',
+              'flex min-w-0 items-start gap-1.5 text-left text-caption text-[var(--text-muted)] transition-colors',
               canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
               attachmentWidthClassName
             )}
@@ -1169,7 +1169,7 @@ export function MothershipChat({
                   onPointerDown={preventSelectionLoss}
                   onClick={handleReplyToSelection}
                   className={cn(
-                    '-translate-x-1/2 absolute z-10 select-none',
+                    'absolute z-10 -translate-x-1/2 select-none',
                     pendingQuote.side === 'above' && '-translate-y-full'
                   )}
                   style={{ top: pendingQuote.y, left: pendingQuote.left }}

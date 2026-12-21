@@ -1,6 +1,5 @@
 import type { ListMyChatHistoryInput } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
   type CopilotExecutionContext,
@@ -8,6 +7,7 @@ import {
   requireTrustedOrganizationCopilotContext,
 } from '@/lib/mothership/auth/application-delegation'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
+import { listMyChatHistory } from '@/ee/sim-search/application/chat-history'
 
 /**
  * Lists the conversation owner's own questions for the organization Assistant. The person and

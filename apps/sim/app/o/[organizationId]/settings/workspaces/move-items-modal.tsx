@@ -247,7 +247,7 @@ export function MoveItemsModal({
                     <span className='break-words text-[var(--text-body)]'>
                       {blocker.name ?? items.find((item) => item.id === blocker.id)?.name}
                     </span>
-                    <span className='break-words text-[var(--text-muted)] text-caption'>
+                    <span className='text-caption break-words text-[var(--text-muted)]'>
                       Uses {blocker.missing.map(({ name }) => name).join(', ')}, connected in this
                       workspace
                     </span>
@@ -277,7 +277,7 @@ export function MoveItemsModal({
                   <span className='break-words text-[var(--text-body)]'>
                     {blocker.name ?? items.find((item) => item.id === blocker.id)?.name}
                   </span>
-                  <span className='break-words text-[var(--text-muted)] text-caption'>
+                  <span className='text-caption break-words text-[var(--text-muted)]'>
                     {blockerText(blocker)}
                   </span>
                 </li>

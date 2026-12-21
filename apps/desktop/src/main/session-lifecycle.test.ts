@@ -265,8 +265,7 @@ describe('createSessionLifecycleCoordinator', () => {
       [string, (...args: unknown[]) => unknown]
     >
     const navigation = windowEventCalls.find(([event]) => event === 'did-navigate-in-page')?.[1] as
-      | ((event: unknown, url: string) => void)
-      | undefined
+      ((event: unknown, url: string) => void) | undefined
     navigation?.({}, `${APP}/login?fromLogout=true`)
 
     await vi.waitFor(() => {

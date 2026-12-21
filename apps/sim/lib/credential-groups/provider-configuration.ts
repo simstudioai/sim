@@ -5,8 +5,8 @@ import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import type { DbOrTx } from '@/lib/db/types'
-import { resolveSlackAppCredentials } from '@/lib/slack-search/app-configuration'
-import { requireSlackSearchAppAvailable } from '@/lib/slack-search/shared-app'
+import { resolveSlackAppCredentials } from '@/ee/slack-search/lib/app-configuration'
+import { requireSlackSearchAppAvailable } from '@/ee/slack-search/lib/shared-app'
 
 const CREDENTIAL_GROUP_PROVIDER_CONFIGURATION_TYPE =
   'credential-group-provider-configuration' as const
@@ -38,8 +38,7 @@ interface SlackAppCredentialGroupConfiguration {
   slackBotCredentialId?: never
 }
 type StoredSlackConfiguration =
-  | SlackCredentialGroupConfiguration
-  | SlackAppCredentialGroupConfiguration
+  SlackCredentialGroupConfiguration | SlackAppCredentialGroupConfiguration
 
 function isSlackConfiguration(value: unknown): value is StoredSlackConfiguration {
   if (!value || typeof value !== 'object') return false

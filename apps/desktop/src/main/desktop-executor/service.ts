@@ -38,8 +38,8 @@ import {
   type ClaimedDesktopCall,
   DESKTOP_EXECUTOR_PROTOCOL_VERSION,
   type DesktopExecutorTiming,
-  type DesktopImportEntryRequest,
   type DesktopImportedEntry,
+  type DesktopImportEntryRequest,
 } from '@/main/desktop-executor/protocol'
 
 const logger = createLogger('DesktopExecutorService')

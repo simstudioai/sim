@@ -66,8 +66,8 @@ vi.mock('@/lib/api/server/routes/v2-body-lifecycle-route', () => ({
 
 import { NextRequest } from 'next/server'
 import {
-  type CopilotRouteUseCase,
   copilotRouteAudience,
+  type CopilotRouteUseCase,
 } from '@/lib/api/server/routes/copilot-request'
 import { V2_ROUTES } from '@/lib/api/server/routes/v2-route-table.generated'
 import type { ApplicationOperation } from '@/lib/core/application/operation'

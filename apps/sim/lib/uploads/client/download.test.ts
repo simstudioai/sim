@@ -3,8 +3,11 @@
 import { apiClientRequestMock } from '@sim/testing/mocks/api-client-request.mock'
 import { PASTE_LIMITS } from '@sim/utils/paste'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { requestRaw } from '@/lib/api/client/request'
-import { exportWorkspaceFileSnapshotContract } from '@/lib/api/contracts/workspace-files'
+import { requestJson, requestRaw } from '@/lib/api/client/request'
+import {
+  downloadWorkspaceFileUrlContract,
+  exportWorkspaceFileSnapshotContract,
+} from '@/lib/api/contracts/workspace-files'
 import { type FileDownloadSource, triggerFileDownload } from '@/lib/uploads/client/download'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 
@@ -44,6 +47,7 @@ beforeEach(() => {
   downloadedName = ''
   fetchMock.mockResolvedValue(new Response('stored'))
   vi.mocked(requestRaw).mockResolvedValue(new Response('snapshot'))
+  vi.mocked(requestJson).mockResolvedValue({})
 })
 
 afterEach(() => {
@@ -72,6 +76,12 @@ describe('file download snapshots', () => {
     expect(downloadedName).toBe(file.name)
     expect(click).toHaveBeenCalledOnce()
   })
+  it('still saves an oversized draft when recording it fails', async () => {
+    vi.mocked(requestJson).mockRejectedValueOnce(new Error('offline'))
+    await triggerFileDownload(file, source('x'.repeat(PASTE_LIMITS.RICH_MARKDOWN_BYTES + 1)))
+    expect(click).toHaveBeenCalledOnce()
+  })
+
   it.each(['latest local and peer text', ''])(
     'captures the mounted content immediately: %j',
     async (content) => {
@@ -159,6 +169,21 @@ describe('large file downloads', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
 
     await expect(triggerFileDownload(video)).rejects.toThrow('Failed to download "clip.mp4"')
+    expect(click).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a large file', 300_000_000],
+    ['a small file', 1024],
+  ])('reads no bytes of %s when the audited download is refused', async (_label, size) => {
+    vi.mocked(requestJson).mockRejectedValueOnce(new Error('Access denied'))
+
+    await expect(triggerFileDownload({ ...video, size })).rejects.toThrow('Access denied')
+
+    expect(requestJson).toHaveBeenCalledWith(downloadWorkspaceFileUrlContract, {
+      params: { id: video.workspaceId, fileId: video.id },
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
     expect(click).not.toHaveBeenCalled()
   })
 

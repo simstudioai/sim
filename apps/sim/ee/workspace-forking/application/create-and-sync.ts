@@ -5,6 +5,7 @@ import { user } from '@sim/db/schema'
 import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   withWorkspaceOperationReplay,
   workspaceOperationRequestHash,
@@ -19,7 +20,7 @@ import { previewForkSync, type SyncChoices } from '@/ee/workspace-forking/applic
 import { loadForkPreviewRevision } from '@/ee/workspace-forking/application/revision'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
 import { createFork, type ForkResourceSelection } from '@/ee/workspace-forking/lib/create-fork'
-import { type PromoteForkParams, promoteFork } from '@/ee/workspace-forking/lib/promote/promote'
+import { promoteFork, type PromoteForkParams } from '@/ee/workspace-forking/lib/promote/promote'
 
 export interface ForkInput {
   workspaceId: string
@@ -258,6 +259,7 @@ export const syncWorkspace = defineForkUseCase<
         dependentValues: input.dependentValues,
         expectedSourceVersions: input.expectedSourceVersions,
         userId: context.userId,
+        userHoldsGrants: principalHoldsGrants(principal, context.userId),
         actorName: await loadActorName(context.userId),
         otherWorkspaceName: context.other!.name,
         requestId: input.requestId ?? request?.headers.get('x-request-id') ?? generateShortId(),

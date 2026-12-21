@@ -17,7 +17,7 @@ import { validateCleanupLimits } from '@/lib/api/contracts/cleanup'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/subscription'
 import { getPlanType, type PlanCategory } from '@/lib/billing/plan-helpers'
-import { type RetentionHoursKey, resolveEffectiveRetentionHours } from '@/lib/billing/retention'
+import { resolveEffectiveRetentionHours, type RetentionHoursKey } from '@/lib/billing/retention'
 import { resolveProjectStorageBillingContext } from '@/lib/billing/storage/context'
 import { type CleanupBudgets, type CleanupLimits, createCleanupBudgets } from '@/lib/cleanup/limits'
 import { getJobQueue } from '@/lib/core/async-jobs'
@@ -39,10 +39,7 @@ const PROJECT_PAYER_LOOKUP_CONCURRENCY = 10
 const WORKSPACES_PER_CLEANUP_CHUNK = 500
 
 export type CleanupJobType =
-  | 'cleanup-logs'
-  | 'cleanup-soft-deletes'
-  | 'cleanup-tasks'
-  | 'cleanup-file-versions'
+  'cleanup-logs' | 'cleanup-soft-deletes' | 'cleanup-tasks' | 'cleanup-file-versions'
 
 type NonEnterprisePlan = Exclude<PlanCategory, 'enterprise'>
 

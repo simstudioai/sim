@@ -37,8 +37,8 @@ import {
 import {
   discoverSitemapPages,
   pageKey,
-  SitemapUnavailableError,
   scopedPage,
+  SitemapUnavailableError,
   type WebsiteDiscovery,
   type WebsitePage,
   type WebsiteScope,

@@ -1,7 +1,7 @@
 import { autodeskGraphQlHeaders, readAutodeskGraphQl } from '@/tools/autodesk/graphql'
 import {
-  type AutodeskRegion,
   autodeskApiUrl,
+  type AutodeskRegion,
   MFG_REGIONS,
   resolveAutodeskRegion,
 } from '@/tools/autodesk/shared'

@@ -201,7 +201,7 @@ describe('exportWorkspaceFileSnapshot', () => {
     },
     ...(['copilot', 'executor'] as const).map((serviceId) => ({
       kind: 'delegated' as const,
-      serviceId,
+      ...(serviceId === 'copilot' ? { serviceId, userIsActing: true } : { serviceId }),
       subjectUserId: 'user-1',
       workspaceId: WORKSPACE_ID,
       delegationId: 'delegation-1',

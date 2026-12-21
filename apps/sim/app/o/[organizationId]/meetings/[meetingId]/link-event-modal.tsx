@@ -55,7 +55,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
           <div
             key={`${provider} ${account}`}
             role='status'
-            className='mb-2 flex items-center gap-2 text-[var(--text-body)] text-small'
+            className='mb-2 flex items-center gap-2 text-small text-[var(--text-body)]'
           >
             <p className='min-w-0 flex-1 break-words'>
               {status === 'reconnect'

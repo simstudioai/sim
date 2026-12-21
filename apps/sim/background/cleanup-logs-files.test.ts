@@ -1,11 +1,11 @@
 import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
 import { largeValueMetadataMock } from '@sim/testing/mocks/large-value-metadata.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/cleanup-dispatcher', () => ({ runCleanupWithLimits: vi.fn() }))

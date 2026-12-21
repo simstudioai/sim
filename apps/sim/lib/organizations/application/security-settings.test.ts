@@ -13,8 +13,8 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -22,6 +22,7 @@ const hoisted = vi.hoisted(() => ({
   dns: vi.fn(),
   invalidateSso: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock(
@@ -51,12 +52,15 @@ const mocks = {
 }
 
 setEnvFlags({ isBillingEnabled: true })
-afterAll(resetEnvFlagsMock)
-afterAll(resetEnvMock)
+afterAll(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
 
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'call',

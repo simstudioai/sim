@@ -1,4 +1,3 @@
-import { isUtf8 } from 'node:buffer'
 import { db } from '@sim/db'
 import { workspaceFiles } from '@sim/db/schema'
 import { parseFileDocTarget } from '@sim/realtime-protocol/file-doc-target'
@@ -16,12 +15,12 @@ import { applyEditToLiveFileDoc, invalidateLiveFileDoc } from '@/lib/realtime/no
 import { WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 import { downloadFile } from '@/lib/uploads/core/storage-service'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
+import { isUtf8Text } from '@/lib/workspace-files/decode-editable-text'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 type FileLiveDocPayload = { fileId: string; version: number } & (
-  | { workspaceId: string; owner?: never }
-  | { owner: EditableFileOwner; workspaceId?: never }
+  { workspaceId: string; owner?: never } | { owner: EditableFileOwner; workspaceId?: never }
 )
 
 interface ParsedLiveDocPayload {
@@ -107,8 +106,8 @@ const reconcileFileLiveDoc: OutboxHandler<unknown> = async (rawPayload, context)
     signal: context.signal,
   })
   context.signal.throwIfAborted()
-  if (!isUtf8(content)) {
-    /** The live document would save its lossy decode of these bytes over them. */
+  if (!isUtf8Text(content)) {
+    /** The live document would save its UTF-8 reading of these bytes over them. */
     await invalidateLiveFileDoc(payload, currentVersion, context.signal)
     return
   }

@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
-import { maskPIIBatchViaHttp } from '@/lib/guardrails/mask-client'
+import { maskPIIBatchViaHttp, type PiiMaskMemo } from '@/lib/guardrails/mask-client'
 import type { CustomPiiPattern } from '@/lib/guardrails/pii-entities'
 
 const logger = createLogger('PiiRedaction')
@@ -101,6 +101,8 @@ export interface PiiRedactionOptions {
    * redaction by its shape, and keeping file bytes the next block reads.
    */
   replaceEncodedBinary?: boolean
+  /** Results of the same run's earlier redaction calls (see {@link PiiMaskMemo}). */
+  maskMemo?: PiiMaskMemo
 }
 
 /** Thrown when in-flight redaction (`onFailure: 'throw'`) cannot mask safely. */
@@ -298,7 +300,10 @@ async function maskCollected(
       options.entityTypes,
       language,
       options.customPatterns,
-      onFailure === 'scrub' ? { failedChunkPlaceholder: REDACTION_FAILED_MARKER } : {}
+      {
+        ...(onFailure === 'scrub' ? { failedChunkPlaceholder: REDACTION_FAILED_MARKER } : {}),
+        memo: options.maskMemo,
+      }
     )
   } catch (error) {
     logger.error('PII masking failed', {

@@ -6,7 +6,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { removeSlackSearchInstallation } from '@/lib/knowledge/application/slack-search/installations'
+import { removeSlackSearchInstallation } from '@/ee/slack-search/application/installations'
 
 export const DELETE = defineInternalJsonRoute({
   contract: removeSlackSearchContract,

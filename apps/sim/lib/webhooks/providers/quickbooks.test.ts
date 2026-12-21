@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   quickBooksHandler,
   verifyQuickBooksSignature,
-  verifyQuickBooksSignatureAgainstVerifierTokenStream,
   verifyQuickBooksSignatureAgainstVerifierTokens,
+  verifyQuickBooksSignatureAgainstVerifierTokenStream,
 } from '@/lib/webhooks/providers/quickbooks'
 import { isQuickBooksEventMatch } from '@/triggers/quickbooks/quickbooks'
 

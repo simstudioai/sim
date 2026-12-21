@@ -31,6 +31,7 @@ describe('buildChatTitleContext', () => {
 
   it('reuses prepared or recovered inventory names after current workspace authorization', async () => {
     const result = await buildChatTitleContext({
+      userIsActing: true,
       userId: 'user',
       workspaceId: 'workspace',
       inventory,
@@ -56,6 +57,7 @@ describe('buildChatTitleContext', () => {
   it('uses a bounded authorized org listing and never fans out into workspace inventories', async () => {
     listWorkspaces.mockResolvedValue({ workspaces: [{ name: 'Marketing', id: 'hidden-id' }] })
     const result = await buildChatTitleContext({
+      userIsActing: true,
       userId: 'user',
       organizationId: 'org',
       chatId: 'chat',
@@ -81,7 +83,12 @@ describe('buildChatTitleContext', () => {
   it('omits metadata on revoked access, including previously prepared inventory', async () => {
     getWorkspace.mockRejectedValueOnce(new Error('forbidden'))
     expect(
-      await buildChatTitleContext({ userId: 'user', workspaceId: 'workspace', inventory })
+      await buildChatTitleContext({
+        userIsActing: true,
+        userId: 'user',
+        workspaceId: 'workspace',
+        inventory,
+      })
     ).toBeUndefined()
   })
 
@@ -92,6 +99,7 @@ describe('buildChatTitleContext', () => {
       deployed: true,
     }))
     const result = await buildChatTitleContext({
+      userIsActing: true,
       userId: 'user',
       workspaceId: 'workspace',
       inventory: {
@@ -109,9 +117,12 @@ describe('buildChatTitleContext', () => {
   })
 
   it('does not invent authority for missing owners or ambiguous scope', async () => {
-    expect(await buildChatTitleContext({ workspaceId: 'workspace', inventory })).toBeUndefined()
+    expect(
+      await buildChatTitleContext({ userIsActing: true, workspaceId: 'workspace', inventory })
+    ).toBeUndefined()
     expect(
       await buildChatTitleContext({
+        userIsActing: true,
         userId: 'user',
         workspaceId: 'workspace',
         organizationId: 'org',

@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { isLoopbackHostname } from '@sim/security/ssrf'
+import { isLoopbackHostname, isLoopbackIp } from '@sim/security/ssrf'
 import { isValidEmailSyntax } from '@sim/utils/string'
 import { shell } from 'electron'
 import { scrubUrl } from '@/main/observability'
@@ -7,20 +7,10 @@ import { scrubUrl } from '@/main/observability'
 const logger = createLogger('DesktopNavigation')
 
 export type MainNavigationAction =
-  | 'in-app'
-  | 'idp-system-login'
-  | 'idp-system-connect'
-  | 'external'
-  | 'app-link'
-  | 'deny'
+  'in-app' | 'idp-system-login' | 'idp-system-connect' | 'external' | 'app-link' | 'deny'
 
 export type WindowOpenAction =
-  | 'popup-mcp'
-  | 'popup-blank'
-  | 'popup-internal'
-  | 'external'
-  | 'app-link'
-  | 'deny'
+  'popup-mcp' | 'popup-blank' | 'popup-internal' | 'external' | 'app-link' | 'deny'
 
 export type BlankChildAction = 'internal' | 'popup' | 'external' | 'ignore' | 'deny'
 
@@ -56,6 +46,16 @@ const AUTH_SURFACE_PREFIXES: readonly string[] = [
 ]
 
 const MCP_POPUP_NAME_PREFIX = 'mcp-oauth-'
+
+/**
+ * A URL Chromium treats as potentially trustworthy: `https:` or `wss:`, or a loopback host on
+ * any scheme (W3C Secure Contexts).
+ */
+export function isPotentiallyTrustworthyUrl(url: URL): boolean {
+  if (url.protocol === 'https:' || url.protocol === 'wss:') return true
+  const host = url.hostname
+  return isLoopbackHostname(host) || isLoopbackIp(host) || host.endsWith('.localhost')
+}
 
 export function parseHttpUrl(raw: string): URL | null {
   try {
@@ -141,7 +141,8 @@ export function safeReturnPath(raw: string | null, appOrigin: string): string | 
  * Reads the sign-in the user started in the app window: where the login page
  * would have returned them, which provider they picked (from the identity
  * provider the page was heading to, or the SSO page it left from), and for SSO
- * the email they entered, which an OIDC provider's URL carries as `login_hint`.
+ * the email they entered, which the provider's URL carries as `login_hint`
+ * (OIDC sets it, and the SSO page adds it to a SAML URL).
  */
 export function loginHandoffIntent(
   currentUrl: string,

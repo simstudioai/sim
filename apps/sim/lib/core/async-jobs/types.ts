@@ -52,11 +52,7 @@ export type JobType =
   | 'gitlab-group-discovery'
 
 type AsyncExecutionCorrelationSource =
-  | 'workflow'
-  | 'schedule'
-  | 'webhook'
-  | 'custom_block'
-  | 'workflow_group'
+  'workflow' | 'schedule' | 'webhook' | 'custom_block' | 'workflow_group'
 
 export interface AsyncExecutionCorrelation {
   executionId: string

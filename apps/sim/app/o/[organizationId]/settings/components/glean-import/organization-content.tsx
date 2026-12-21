@@ -86,7 +86,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
   const control = () => {
     if (adding && adding.status !== 'paused') {
       return (
-        <span className='flex items-center gap-2 text-[var(--text-muted)] text-small' role='status'>
+        <span className='flex items-center gap-2 text-small text-[var(--text-muted)]' role='status'>
           <Loader animate className='size-[12px]' />
           Adding links
         </span>
@@ -109,17 +109,17 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
   }
 
   return (
-    <li className='flex flex-col gap-3 border-[var(--border)] border-b px-3 py-3 last:border-b-0'>
+    <li className='flex flex-col gap-3 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
       <div className='flex items-center justify-between gap-4'>
         <div className='flex min-w-0 flex-col gap-1'>
           <Label>Go links</Label>
-          <p className='text-pretty text-[var(--text-muted)] text-caption'>{detail()}</p>
+          <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail()}</p>
         </div>
         <div className='shrink-0'>{control()}</div>
       </div>
       {last && !adding && (last.outcomes.length > 0 || last.done < last.total) && (
-        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-[var(--border)] border-t pt-3'>
-          <p className='text-pretty text-[var(--text-body)] text-caption'>
+        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3'>
+          <p className='text-caption text-pretty text-[var(--text-body)]'>
             {/* Otherwise the row above says it. */}
             {blocked && `${describeLastRun(last)} `}
             {describeOutcomes(last)}

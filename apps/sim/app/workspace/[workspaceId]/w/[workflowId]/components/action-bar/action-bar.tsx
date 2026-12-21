@@ -9,9 +9,9 @@ import {
   DropdownMenuTrigger,
   Duplicate,
   PlayOutline,
+  toast,
   Tooltip,
   Trash,
-  toast,
 } from '@sim/emcn'
 import { Ban, Circle, Lock, LogOut, Palette, Square, Unlock } from '@sim/emcn/icons'
 import {
@@ -414,7 +414,7 @@ export const ActionBar = memo(
                 'pointer-events-auto',
               ]
             : [
-                '-top-[40px] pointer-events-auto right-0 flex flex-row items-center gap-[2px] p-[3px]',
+                'pointer-events-auto -top-[40px] right-0 flex flex-row items-center gap-[2px] p-[3px]',
                 'border-[1.5px] border-[var(--border-1)] bg-[var(--surface-2)]',
                 'opacity-0 transition-opacity duration-[150ms] group-hover:opacity-100',
               ]

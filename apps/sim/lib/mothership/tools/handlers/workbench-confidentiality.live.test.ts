@@ -7,8 +7,8 @@ import { Readable } from 'node:stream'
 import { promisify } from 'node:util'
 import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { createDeferred } from '@sim/testing/helpers/deferred'
-import { setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { setEnv } from '@sim/testing/mocks/env.mock'
 import {
   mothershipAgentUrlMock,
   mothershipAgentUrlMockFns,
@@ -842,7 +842,7 @@ describe('persistent workbench output confidentiality', () => {
     const current = context()
     const raw = await executeRunCode(
       {
-        code: 'printf \"%s\" \"$TOKEN\"',
+        code: 'printf "%s" "$TOKEN"',
         language: 'shell',
         secrets: ['TOKEN'],
         unredactedSecretNames: ['TOKEN'],

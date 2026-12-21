@@ -56,6 +56,7 @@ function insert(table: TableDefinition, note: string, count: number) {
       rows: notes(note, count),
       secretProvenance: undefined,
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     },
     table,
     'test'

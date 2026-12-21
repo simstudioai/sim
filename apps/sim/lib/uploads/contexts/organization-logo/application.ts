@@ -4,6 +4,7 @@ import { db } from '@sim/db'
 import { member, organization, uploadSession } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq, isNull } from 'drizzle-orm'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
@@ -37,7 +38,7 @@ export async function createOrganizationLogoUpload(
   principal: Principal,
   input: CreateOrganizationLogoUploadInput
 ) {
-  const context = await authorizeOrganizationOperation(principal, organizationLogoOperation, input)
+  const context = await authorizeOrganizationAttempt(principal, organizationLogoOperation, input)
   const [current] = await db
     .select({ logo: organization.logo })
     .from(organization)

@@ -14,6 +14,7 @@ import { FunctionalOutputsUnavailableError } from '@/lib/logs/execution/function
 import { getJsonByteSize } from '@/lib/logs/execution/json-byte-size'
 import { projectTraceSpansForSecrets } from '@/lib/logs/execution/trace-secret-projection'
 import { traceSpansHaveHandledErrors } from '@/lib/logs/execution/trace-spans/handled-errors'
+import { summarizeTraceSpansWithoutIo } from '@/lib/logs/execution/trace-spans/summarize'
 import type { TraceSpan } from '@/lib/logs/types'
 import {
   isResolvedSecretTraceProvenanceV1,
@@ -122,32 +123,6 @@ function workflowIdFromStorageKey(key: string | undefined): string | undefined {
   if (!key) return undefined
   const parts = key.split('/')
   return parts.length >= 5 && parts[0] === 'execution' ? parts[2] : undefined
-}
-
-/**
- * The read context for a row's trace. A workflow moved to another workspace keeps its old runs'
- * traces under the workspace they ran in, while its logs come to name the new one. The trace's own
- * key names its workflow and execution; when those are the authorized log's, the workspace in the
- * key is the one the run wrote it under, and its values (the nested ones included) are read there.
- * The pointer is written by the server, never by a caller, and any other key keeps the log's scope.
- */
-function traceReadContext(
-  executionData: Record<string, unknown> | null | undefined,
-  context: TraceStoreReadContext
-): TraceStoreReadContext {
-  const ref = executionData?.[TRACE_STORE_REF_KEY]
-  if (!context.workspaceId || !isLargeValueRef(ref) || !ref.key) return context
-  const [prefix, workspaceId, workflowId, executionId] = ref.key.split('/')
-  if (
-    prefix !== 'execution' ||
-    !workspaceId ||
-    workspaceId === context.workspaceId ||
-    executionId !== context.executionId ||
-    workflowId !== (context.workflowId ?? workflowIdFromStorageKey(ref.key))
-  ) {
-    return context
-  }
-  return { ...context, workspaceId }
 }
 
 /**
@@ -358,14 +333,6 @@ export async function materializeExecutionData(
   executionData: Record<string, unknown> | null | undefined,
   context: TraceStoreReadContext
 ): Promise<Record<string, unknown>> {
-  return materializeScopedExecutionData(executionData, traceReadContext(executionData, context))
-}
-
-/** {@link materializeExecutionData} with a context {@link traceReadContext} already scoped. */
-async function materializeScopedExecutionData(
-  executionData: Record<string, unknown> | null | undefined,
-  context: TraceStoreReadContext
-): Promise<Record<string, unknown>> {
   if (!executionData) return {}
 
   const ref = executionData[TRACE_STORE_REF_KEY]
@@ -469,11 +436,25 @@ function projectLegacyExecutionDataForDisplay(
  */
 export async function materializeExecutionDataForDisplay(
   executionData: Record<string, unknown> | null | undefined,
-  context: TraceStoreReadContext
+  context: TraceStoreReadContext,
+  options: {
+    /**
+     * Drop each trace span's content before the display projection, for a view that shows only
+     * the span tree: the projection then never reads or redacts content it would discard.
+     */
+    omitTraceSpanContent?: boolean
+  } = {}
 ): Promise<Record<string, unknown>> {
-  const scoped = traceReadContext(executionData, context)
-  const materialized = await materializeScopedExecutionData(executionData, scoped)
-  return projectExecutionDataForDisplay(materialized, scoped)
+  const materialized = await materializeExecutionData(executionData, context)
+  return projectExecutionDataForDisplay(
+    options.omitTraceSpanContent && Array.isArray(materialized.traceSpans)
+      ? {
+          ...materialized,
+          traceSpans: summarizeTraceSpansWithoutIo(materialized.traceSpans as TraceSpan[]),
+        }
+      : materialized,
+    context
+  )
 }
 
 /**
@@ -483,11 +464,10 @@ export async function materializeExecutionDataForDisplay(
  */
 export async function materializeExecutionDataForDisplayWithBlockOutputs(
   executionData: Record<string, unknown> | null | undefined,
-  logContext: TraceStoreReadContext,
+  context: TraceStoreReadContext,
   blockIds: readonly string[]
 ): Promise<DisplayExecutionDataWithBlockOutputs> {
-  const context = traceReadContext(executionData, logContext)
-  const materialized = await materializeScopedExecutionData(executionData, context)
+  const materialized = await materializeExecutionData(executionData, context)
   const displayData = await projectExecutionDataForDisplay(materialized, context)
   if (blockIds.length === 0) {
     return { executionData: displayData, blockOutputs: new Map(), placeholderBlockIds: new Set() }

@@ -3,12 +3,7 @@ import type { FileBrowserSize, FileBrowserType } from '@/lib/workspace-files/bro
 
 export type WorkspaceFileListScope = 'active' | 'archived'
 export type WorkspaceFileListSortBy =
-  | 'name'
-  | 'size'
-  | 'uploadedAt'
-  | 'updatedAt'
-  | 'type'
-  | 'owner'
+  'name' | 'size' | 'uploadedAt' | 'updatedAt' | 'type' | 'owner'
 export type WorkspaceFileListSortOrder = 'asc' | 'desc'
 
 /** The default page size of a workspace file list: one round trip for nearly every folder. */

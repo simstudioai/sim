@@ -27,8 +27,7 @@ export interface IdentityCenterGetUserParams extends IdentityCenterConnectionCon
   email: string
 }
 
-export interface IdentityCenterCreateAccountAssignmentParams
-  extends IdentityCenterConnectionConfig {
+export interface IdentityCenterCreateAccountAssignmentParams extends IdentityCenterConnectionConfig {
   instanceArn: string
   accountId: string
   permissionSetArn: string
@@ -36,8 +35,7 @@ export interface IdentityCenterCreateAccountAssignmentParams
   principalId: string
 }
 
-export interface IdentityCenterDeleteAccountAssignmentParams
-  extends IdentityCenterConnectionConfig {
+export interface IdentityCenterDeleteAccountAssignmentParams extends IdentityCenterConnectionConfig {
   instanceArn: string
   accountId: string
   permissionSetArn: string
@@ -59,8 +57,7 @@ export interface IdentityCenterListAccountAssignmentsParams extends IdentityCent
   accountId?: string | null
 }
 
-export interface IdentityCenterListAssignmentsForAccountParams
-  extends IdentityCenterConnectionConfig {
+export interface IdentityCenterListAssignmentsForAccountParams extends IdentityCenterConnectionConfig {
   instanceArn: string
   accountId: string
   permissionSetArn: string
@@ -335,8 +332,7 @@ export interface IdentityCenterDeleteGroupMembershipParams extends IdentityCente
   membershipId: string
 }
 
-export interface IdentityCenterListGroupMembershipsForMemberParams
-  extends IdentityCenterConnectionConfig {
+export interface IdentityCenterListGroupMembershipsForMemberParams extends IdentityCenterConnectionConfig {
   identityStoreId: string
   userId: string
   maxResults?: number | null

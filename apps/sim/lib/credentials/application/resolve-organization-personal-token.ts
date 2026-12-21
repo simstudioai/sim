@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -16,13 +16,14 @@ import {
 } from '@/lib/credential-groups/providers'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
-import { listPersonalSearchIntegrations } from '@/lib/knowledge/application/personal-search-integrations'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import { providerIdsForService } from '@/lib/oauth/utils'
-import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchSavedMemberProvider,
-} from '@/lib/sim-search/live/source-catalog'
+} from '@/ee/sim-search/live/source-catalog'
 
 /** Search's organization delegation can use only the member's currently available personal grant. */
 const organizationPersonalCredentialOperation = defineOrganizationOperation({
@@ -53,7 +54,7 @@ export const resolveOrganizationPersonalToken = {
     principal: Principal
     input: ResolveOrganizationPersonalTokenInput
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationPersonalCredentialOperation,
       input
@@ -71,7 +72,11 @@ export const resolveOrganizationPersonalToken = {
         'Select your own active connected account for this integration.'
       )
     }
-    await requireAssistantToolAccess(context, binding.providerId, input.toolId)
+    await requireAssistantToolAccess(
+      { ...context, grants: principalHoldsGrants(principal, context.userId) },
+      binding.providerId,
+      input.toolId
+    )
     const owned = (
       await getOwnOrganizationManagedOAuthCredentials({
         organizationId: context.organizationId,
@@ -132,7 +137,7 @@ export const prepareOrganizationPersonalConnection = {
     principal: Principal
     input: { organizationId: string; providerName: string; credentialId?: string }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationPersonalConnectionOperation,
       input

@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import { screen } from 'electron'
 import { createHostedPanel, type HostedPanelHost } from '@/main/hosted-panel'
-import { type MeetingTarget, meetingRoute } from '@/main/meetings/client'
+import { meetingRoute, type MeetingTarget } from '@/main/meetings/client'
 import { isAppOrigin } from '@/main/navigation'
 
 const WIDTH = 400

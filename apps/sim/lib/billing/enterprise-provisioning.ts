@@ -44,16 +44,16 @@ import {
   deliveredEnterpriseMetadata,
   deriveEnterpriseOperationStatus,
   type EnterpriseInvitePeoplePayload,
-  type EnterpriseMetadataSyncPayload,
-  type EnterpriseOperationStatus,
-  type EnterpriseProvisionPayload,
-  type EnterpriseProvisionRequest,
   enterpriseInvitePeoplePayloadSchema,
   enterpriseMemberReconciliationPayloadSchema,
   enterpriseMetadataIntentMatchesStripeSubscription,
   enterpriseMetadataIntentProviderAccepted,
+  type EnterpriseMetadataSyncPayload,
   enterpriseMetadataSyncPayloadSchema,
+  type EnterpriseOperationStatus,
+  type EnterpriseProvisionPayload,
   enterpriseProvisionPayloadSchema,
+  type EnterpriseProvisionRequest,
   enterpriseWorkspaceMovePayloadSchema,
   parseEnterpriseProvisionPayload,
   SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION,
@@ -76,11 +76,11 @@ import {
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
   getIssuanceSeatRequirement,
+  isNonterminalSubscriptionStatus,
   type IssuanceInvitationSource,
   type IssuanceSeatRequirement,
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
-  isNonterminalSubscriptionStatus,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataString,
   normalizeIssuanceSelection,
@@ -93,6 +93,7 @@ import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
+import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
   ensureSponsorshipCoupon,
@@ -118,8 +119,8 @@ import {
   deferOutboxHandler,
   enqueueOutboxEvent,
   type OutboxEventContext,
-  type OutboxHandler,
   outboxEventHasSourceOperationId,
+  type OutboxHandler,
 } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
@@ -1893,11 +1894,7 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   if (record.ownerRole !== 'owner')
     throw new Error('Issuance owner no longer owns the organization')
 
-  const [memberCount] = await db
-    .select({ value: count() })
-    .from(member)
-    .where(eq(member.organizationId, request.organizationId))
-  if (request.seats < (memberCount?.value ?? 0)) {
+  if (request.seats < (await countMemberSeats(db, request.organizationId))) {
     throw new Error('Enterprise seat capacity is below current internal membership')
   }
 
@@ -2635,6 +2632,8 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
   const contextForInvitation = await prepareWorkspaceInvitationContext({
     workspaceIds,
     inviterId: owner.id,
+    /** Provisioning invites for the owner; the owner is not acting. */
+    inviterHoldsGrants: false,
     inviterName: owner.name || owner.email,
     inviterEmail: owner.email,
     auditActor,

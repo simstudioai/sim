@@ -1,4 +1,5 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { permissionGroup } from '@sim/db/schema'
+import { queueTableRows, resetDbChainMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
@@ -15,7 +16,7 @@ import {
   getUserPermissionConfig,
   getUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive,
-  resolveSearchApiAccess,
+  resolvePersonalKeyAccess,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
 
@@ -54,7 +55,9 @@ describe('permission-group resolution under a failed entitlement read', () => {
     entitlementReadFails()
 
     await expect(
-      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID)
+      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID, {
+        grants: true,
+      })
     ).rejects.toThrow('billing database unavailable')
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
   })
@@ -62,7 +65,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config from the workspace-lookup path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfig(USER_ID, WORKSPACE_ID)).rejects.toThrow(
+    await expect(getUserPermissionConfig(USER_ID, WORKSPACE_ID, { grants: true })).rejects.toThrow(
       'billing database unavailable'
     )
   })
@@ -70,7 +73,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config for the organization-addressed path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID)).rejects.toThrow(
+    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).rejects.toThrow(
       'billing database unavailable'
     )
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
@@ -85,14 +88,29 @@ describe('permission-group resolution under a failed entitlement read', () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
 
     await expect(
-      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID)
+      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID, {
+        grants: true,
+      })
     ).resolves.toEqual({
       organizationId: ORGANIZATION_ID,
       entitled: false,
       permissionGroup: null,
       config: null,
     })
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID)).resolves.toBeNull()
+    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).resolves.toBeNull()
+  })
+
+  it('ignores a group left behind by an organization that is no longer entitled', async () => {
+    mockIsOrganizationGovernanceActive.mockResolvedValue(false)
+    queueTableRows(permissionGroup, [
+      { id: 'group-1', name: 'Stale', isDefault: true, config: { hideTablesTab: true } },
+    ])
+
+    await expect(
+      resolveVerifiedUserAccessControlContext(null, WORKSPACE_ID, ORGANIZATION_ID, {
+        grants: false,
+      })
+    ).resolves.toMatchObject({ entitled: false, permissionGroup: null, config: null })
   })
 
   it('rechecks entitlement on the caller transaction after an unentitled preflight', async () => {
@@ -118,20 +136,71 @@ describe('permission-group resolution under a failed entitlement read', () => {
 
   it('allows the Search API where permission groups are not in force, and never from a failed read', async () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
-    await expect(resolveSearchApiAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
-      granted: true,
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      searchApiGranted: true,
     })
 
     mockIsOrganizationGovernanceActive.mockResolvedValue(true)
     setEnvFlags({ isHosted: false, isAccessControlEnabled: false })
-    await expect(resolveSearchApiAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
-      granted: true,
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      searchApiGranted: true,
     })
 
     setEnvFlags({ isHosted: true, isAccessControlEnabled: true })
     entitlementReadFails()
-    await expect(resolveSearchApiAccess(USER_ID, ORGANIZATION_ID)).rejects.toThrow(
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).rejects.toThrow(
       'billing database unavailable'
     )
+  })
+})
+
+/**
+ * The rows stand for the organization's default group, the only group that decides account-level
+ * access; `scoped-keys.integration.ts` proves grants and workspace groups in PostgreSQL.
+ */
+describe('who may create a personal key for the General API', () => {
+  const withheld = { hideApiKeysTab: true }
+
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true, isAccessControlEnabled: true })
+    mockIsOrganizationGovernanceActive.mockResolvedValue(true)
+  })
+
+  afterAll(resetEnvFlagsMock)
+
+  it('allows them when the organization has no default group', async () => {
+    queueTableRows(permissionGroup, [])
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      generalScopesGranted: true,
+      searchApiGranted: false,
+    })
+  })
+
+  it('follows the default group, which keeps every other rule too', async () => {
+    queueTableRows(permissionGroup, [
+      { id: 'default', name: 'Default', config: { ...withheld, hideCopilot: true } },
+    ])
+    const access = await resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)
+    expect(access.generalScopesGranted).toBe(false)
+    expect(access.config).toMatchObject({ hideApiKeysTab: true, hideCopilot: true })
+    expect(access.searchApiGranted).toBe(false)
+  })
+
+  it('gives the Search API when the default group turns it on', async () => {
+    queueTableRows(permissionGroup, [
+      { id: 'default', name: 'Default', config: { ...withheld, allowSearchApi: true } },
+    ])
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      generalScopesGranted: false,
+      searchApiGranted: true,
+    })
+  })
+
+  it('allows them where permission groups govern nothing', async () => {
+    mockIsOrganizationGovernanceActive.mockResolvedValue(false)
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      generalScopesGranted: true,
+    })
   })
 })

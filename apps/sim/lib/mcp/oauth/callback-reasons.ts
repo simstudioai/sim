@@ -8,6 +8,7 @@
  */
 export type McpOauthCallbackReason =
   | 'authorized'
+  | 'provider_denied'
   | 'provider_error'
   | 'missing_params'
   | 'unauthenticated'

@@ -28,7 +28,11 @@ export const MemoryImportInput = z.discriminatedUnion("action", [
     ...importedMemory,
     action: z.literal("save"),
     document: z.strictObject({
-      title: z.string().min(1).max(200),
+      /**
+       * The memory's own name, whole: memory cuts it to what it keeps. Left out when it has none,
+       * and memory titles it by its text.
+       */
+      title: z.string().min(1).max(100_000).optional(),
       kind: z.string().min(1).max(80),
       /** `assertion` for what the person stated, `inference` for what a tool concluded. */
       status: z.enum(["assertion", "inference"]),
@@ -75,7 +79,7 @@ export type MemoryImportResult = z.infer<typeof MemoryImportResult>;
 /** The `code` of a refusal. `invalid_document` (400) is final for this document; the rest (503)
  * are worth another call later. */
 export const MemoryImportRefusal = z.enum([
-  /** Masking a credential pushed a field over its limit. */
+  /** The document does not fit memory's limits. */
   "invalid_document",
   /** Offboarding erased this person's memory minutes ago. */
   "memory_erased",

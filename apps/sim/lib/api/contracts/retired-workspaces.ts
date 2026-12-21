@@ -42,7 +42,8 @@ const retiredWorkspaceReportSchema = z.object({
     /** The departed member, while their account exists. */
     member: z.object({ name: z.string(), email: z.string() }).nullable(),
     retiredAt: z.string(),
-    deletesAt: z.string(),
+    /** Null while it is kept for a member who is now Search-only. */
+    deletesAt: z.string().nullable(),
     /** When it was deleted; null while it can still be transferred or deleted. */
     deletedAt: z.string().nullable(),
   }),

@@ -1,6 +1,5 @@
 import { countWithheldContent } from '@/lib/core/application'
 import { executeFileCopyCliRequest } from '@/lib/mothership/agent-cli/file-copy'
-import { isReadOnlyCliRequest } from '@/lib/mothership/agent-cli/read-only'
 import { executeAgentCliService } from '@/lib/mothership/agent-cli/services'
 import { executeWorkspaceCliRequest } from '@/lib/mothership/agent-cli/workspace'
 import { withRunCallerScopes } from '@/lib/mothership/auth/run-authority'
@@ -11,7 +10,6 @@ import type { SecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
 import type { ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
 
 export interface AgentCliExecutionContext extends Omit<ServerToolContext, 'abortSignal'> {
-  readOnly?: boolean
   /** Null when the run has no caller of its own, as for an unattributed inbox message. */
   secretActorUserId?: string | null
   secretMountPolicy?: SecretMountPolicy
@@ -38,13 +36,6 @@ async function executeUncountedAgentCliRequest(
   context: AgentCliExecutionContext
 ): Promise<AgentCliRawResult> {
   context.signal?.throwIfAborted()
-  if (context.readOnly && !isReadOnlyCliRequest(request)) {
-    return {
-      exitCode: 1,
-      stdout: '',
-      stderr: 'This operation is unavailable during benchmark reference generation.',
-    }
-  }
   if (request.invocation.kind === 'file-copy') {
     return executeFileCopyCliRequest(request, context)
   }

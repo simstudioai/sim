@@ -5,6 +5,7 @@ import type { RawFileInput } from '@/lib/uploads/utils/file'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import {
   buildMediaUploadUrl,
@@ -31,6 +32,8 @@ export async function uploadWhatsAppMedia({
   accessToken,
   phoneNumberId,
   userId,
+  workspaceId,
+  fileReader,
   requestId,
   signal,
 }: {
@@ -38,6 +41,9 @@ export async function uploadWhatsAppMedia({
   accessToken: string
   phoneNumberId: string
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }): Promise<UploadWhatsAppMediaResult> {
@@ -45,7 +51,12 @@ export async function uploadWhatsAppMedia({
   const userFile = processSingleFileToUserFile(file, requestId, logger)
   if (!userFile) return { ok: false, error: 'No valid file provided for upload', status: 400 }
 
-  const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    requestId,
+    logger
+  )
   if (denied) return { ok: false, response: denied }
   signal?.throwIfAborted()
 
@@ -63,6 +74,7 @@ export async function uploadWhatsAppMedia({
   let contentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+      reader: fileReader,
       maxBytes: declaredLimit.maxBytes,
       signal,
     })

@@ -66,8 +66,7 @@ const SIM_RUN_BACKED_RULE_EVENT_TYPES = SIM_RULE_EVENT_TYPES.filter(
 
 /** Events a completed run raises. */
 export type SimExecutionEventType =
-  | (typeof SIM_PLAIN_RUN_EVENT_TYPES)[number]
-  | SimRunBackedRuleEventType
+  (typeof SIM_PLAIN_RUN_EVENT_TYPES)[number] | SimRunBackedRuleEventType
 
 export function isSimRuleEventType(eventType: string): eventType is SimRuleEventType {
   return (SIM_RULE_EVENT_TYPES as readonly string[]).includes(eventType)

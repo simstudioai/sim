@@ -56,7 +56,7 @@ function MermaidSourcePreview({
 }) {
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
-      <div className='flex items-center justify-between border-[var(--border)] border-b bg-[var(--surface-3)] px-3 py-1.5'>
+      <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
         <span className='text-[11px] text-[var(--text-tertiary)]'>mermaid</span>
         {(isRendering || error) && (
           <span className='text-[11px] text-[var(--text-muted)]'>
@@ -67,13 +67,13 @@ function MermaidSourcePreview({
       {error && (
         <pre
           role='alert'
-          className='m-0 whitespace-pre-wrap break-words border-[var(--border)] border-b px-4 py-2 font-mono text-[var(--text-error)] text-caption'
+          className='m-0 border-b border-[var(--border)] px-4 py-2 font-mono text-caption break-words whitespace-pre-wrap text-[var(--text-error)]'
         >
           {error}
         </pre>
       )}
       <div className='code-editor-theme bg-[var(--surface-5)]'>
-        <pre className='m-0 overflow-x-auto whitespace-pre p-4 font-mono text-[var(--text-primary)] text-small leading-[1.6]'>
+        <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
           <code>{definition}</code>
         </pre>
       </div>

@@ -15,8 +15,8 @@ import {
   user,
   userStats,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sha256Hex } from '@sim/security/hash'

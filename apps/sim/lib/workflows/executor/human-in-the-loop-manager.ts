@@ -31,7 +31,7 @@ import {
   unregisterManualExecutionAborter,
 } from '@/lib/execution/manual-cancellation'
 import {
-  collectLargeValueReferenceKeys,
+  collectLargeValueReferenceKeysInWorkspace,
   replaceLargeValueReferenceKeysWithClient,
 } from '@/lib/execution/payloads/large-value-metadata'
 import { compactBlockLogs, compactExecutionPayload } from '@/lib/execution/payloads/serializer'
@@ -64,10 +64,10 @@ import {
   classifyAutomaticResumeFailure,
   isResumeDue,
   normalizeAutomaticResumeWaitingReason,
-  RESUME_FAILED_REASON,
-  RESUME_UNRECORDED_FAILURE,
   readableResumeReason,
   resolveAutomaticResumeAdmissionFailure,
+  RESUME_FAILED_REASON,
+  RESUME_UNRECORDED_FAILURE,
   resumerOf,
 } from '@/lib/workflows/executor/resume-policy'
 import { pausedRunIdOf } from '@/lib/workflows/executor/run-pause'
@@ -141,9 +141,8 @@ async function reportCopilotToolForSettledPause(
     const toolCallId = await getWorkflowExecutionCopilotToolCallId(executionId, workflowId)
     if (!toolCallId) return
     // Loaded only for a Copilot-bound run: its confirmation channel opens Redis connections at import.
-    const { reportSettledClientWorkflowTool } = await import(
-      '@/lib/mothership/request/tools/workflow-client-settlement'
-    )
+    const { reportSettledClientWorkflowTool } =
+      await import('@/lib/mothership/request/tools/workflow-client-settlement')
     await reportSettledClientWorkflowTool({ toolCallId, executionId, workflowId })
   } catch (error) {
     logger.warn('Failed to report a settled paused Copilot workflow tool', {
@@ -715,7 +714,7 @@ export class PauseResumeManager {
     const resumeMetadata = createPausedExecutionResumeMetadata(snapshotValue, executorUserId)
     const snapshotWorkspaceId = resumeMetadata.workspaceId
     const snapshotReferenceKeys = snapshotWorkspaceId
-      ? collectLargeValueReferenceKeys(snapshotReferenceValue, snapshotWorkspaceId)
+      ? await collectLargeValueReferenceKeysInWorkspace(snapshotReferenceValue, snapshotWorkspaceId)
       : []
 
     const pausePointsRecord = pausePoints.reduce<Record<string, any>>((acc, point) => {
@@ -2794,7 +2793,7 @@ export class PauseResumeManager {
     const snapshotWorkspaceId = getSnapshotWorkspaceId(snapshotData)
     const snapshotReferenceValue = { ...updatedSnapshot, snapshot: snapshotData }
     const snapshotReferenceKeys = snapshotWorkspaceId
-      ? collectLargeValueReferenceKeys(snapshotReferenceValue, snapshotWorkspaceId)
+      ? await collectLargeValueReferenceKeysInWorkspace(snapshotReferenceValue, snapshotWorkspaceId)
       : []
 
     await execDb.transaction(async (tx) => {

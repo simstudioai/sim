@@ -4,14 +4,14 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { dataDrainOperations } from '@/lib/data-drains/application/operations'
 import {
   authorizeDataDrainOperation,
   createDataDrain,
   listDataDrains,
-} from '@/lib/data-drains/application/use-cases'
-import { dataDrainRouteErrorPolicy } from '@/lib/data-drains/route-policy'
-import { serializeDrain } from '@/lib/data-drains/serializers'
+} from '@/ee/data-drains/application/drains'
+import { dataDrainOperations } from '@/ee/data-drains/application/operations'
+import { dataDrainRouteErrorPolicy } from '@/ee/data-drains/lib/route-policy'
+import { serializeDrain } from '@/ee/data-drains/lib/serializers'
 
 export const GET = defineInternalJsonRoute({
   contract: listDataDrainsContract,
@@ -29,7 +29,9 @@ export const GET = defineInternalJsonRoute({
   },
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listDataDrains,
-  present: (rows) => ({ drains: rows.map(serializeDrain) }),
+  present: (rows) => ({
+    drains: rows.map((row) => ({ ...serializeDrain(row), failing: row.failing })),
+  }),
 })
 
 export const POST = defineInternalJsonRoute({

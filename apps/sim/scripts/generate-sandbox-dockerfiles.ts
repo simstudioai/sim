@@ -289,12 +289,7 @@ async function bundleInputs(entry: string): Promise<string[]> {
     const result = spawnSync(
       'bun',
       ['build', entry, '--target=bun', `--outdir=${outdir}`, `--metafile=${metafile}`],
-      {
-        cwd: ROOT,
-        encoding: 'utf8',
-        env: { ...process.env, NODE_ENV: 'production' },
-        maxBuffer: 64 * 1024 * 1024,
-      }
+      { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
     )
     if (result.status !== 0) {
       throw new Error(`bun build ${entry} failed: ${result.stderr || result.error}`)

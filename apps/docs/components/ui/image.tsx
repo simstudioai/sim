@@ -98,7 +98,7 @@ export function Image({
         image
       )}
       {caption && (
-        <figcaption className='mt-3 text-[var(--docs-muted)] text-docs-caption'>
+        <figcaption className='mt-3 text-docs-caption text-[var(--docs-muted)]'>
           {caption}
         </figcaption>
       )}

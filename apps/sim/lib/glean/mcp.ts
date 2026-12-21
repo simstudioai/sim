@@ -18,7 +18,7 @@ import {
   GleanUnreadableError,
 } from '@/lib/glean/errors'
 import { once } from '@/lib/glean/once'
-import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
+import { gleanTokenFrom, type GleanTokens } from '@/lib/glean/token'
 import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
 import {
   createGleanTransport,
@@ -97,7 +97,12 @@ export interface GleanMcp {
     args: Record<string, unknown>,
     options?: GleanCallOptions
   ): Promise<GleanToolAnswer>
-  readResource(link: { uri: string; size?: number }): Promise<GleanResource>
+  readResource(link: {
+    uri: string
+    size?: number
+    /** Whether a file without bytes is one, rather than a file whose bytes did not come. */
+    mayBeEmpty?: boolean
+  }): Promise<GleanResource>
   close(): Promise<void>
 }
 
@@ -288,7 +293,7 @@ export function createGleanMcp(options: {
   const fileTooLarge = () =>
     new GleanUnreadableError('too_large', 'The file is over the size limit')
 
-  const readFile = async (uri: string): Promise<GleanResource> => {
+  const readFile = async (uri: string, mayBeEmpty: boolean): Promise<GleanResource> => {
     const { contents } = await request('resources/read', (client) =>
       client.readResource({ uri }, callOptions)
     )
@@ -299,7 +304,7 @@ export function createGleanMcp(options: {
     const bytes =
       'blob' in content ? Buffer.from(content.blob, 'base64') : Buffer.from(content.text, 'utf8')
     if (bytes.byteLength > GLEAN_MAX_FILE_BYTES) throw fileTooLarge()
-    if (bytes.byteLength === 0) {
+    if (bytes.byteLength === 0 && !mayBeEmpty) {
       throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
     }
     return { bytes, mimeType: content.mimeType ?? 'application/octet-stream' }
@@ -318,11 +323,12 @@ export function createGleanMcp(options: {
         }
       }
     },
-    async readResource({ uri, size }) {
+    async readResource({ uri, size, mayBeEmpty = false }) {
       if (size !== undefined && size > GLEAN_MAX_FILE_BYTES) throw fileTooLarge()
       // One whose size Glean leaves out may be as large as any.
       const isLarge = size === undefined || size > LARGE_FILE_BYTES
-      return isLarge ? readLargeFile(() => readFile(uri)) : readFile(uri)
+      const read = () => readFile(uri, mayBeEmpty)
+      return isLarge ? readLargeFile(read) : read()
     },
     async close() {
       const open = connection

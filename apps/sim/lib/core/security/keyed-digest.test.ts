@@ -1,22 +1,27 @@
 /**
  * @vitest-environment node
  */
+import { sha256Hex } from '@sim/security/hash'
 import { describe, expect, it, vi } from 'vitest'
 import { storedDigest } from '@/lib/core/security/keyed-digest'
 
 describe('storedDigest', () => {
-  it('is the unkeyed sha256 earlier releases stored while sealing is off or no key is usable', () => {
+  it('stores the keyed digest under a usable key and accepts the unkeyed one older rows store', () => {
     vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32))
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
-    const sealing = storedDigest('state', 'execution-snapshot')
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
-    const off = storedDigest('state', 'execution-snapshot')
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
-    vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
-    const badKey = storedDigest('state', 'execution-snapshot')
+    const keyed = storedDigest('state', 'execution-snapshot')
+    vi.stubEnv('ENCRYPTION_KEY', 'cd'.repeat(32))
+    const otherKey = storedDigest('state', 'execution-snapshot')
 
-    expect(sealing.value).not.toBe(sealing.alternate)
-    expect(off).toEqual({ value: sealing.alternate, alternate: sealing.value })
-    expect(badKey).toEqual({ value: sealing.alternate, alternate: null })
+    expect(keyed.alternate).toBe(sha256Hex('state'))
+    expect(keyed.value).not.toBe(keyed.alternate)
+    expect(otherKey.value).not.toBe(keyed.value)
+  })
+
+  it('stores the unkeyed sha256 with no alternate without a usable key', () => {
+    vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
+    expect(storedDigest('state', 'execution-snapshot')).toEqual({
+      value: sha256Hex('state'),
+      alternate: null,
+    })
   })
 })

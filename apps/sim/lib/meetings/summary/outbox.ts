@@ -1,4 +1,4 @@
-import { isTriggerDevEnabled } from '@/lib/core/config/env-flags'
+import { isTriggerAvailable } from '@/lib/core/config/trigger-availability'
 import {
   deferOutboxHandler,
   type OutboxHandlerRegistry,
@@ -29,7 +29,7 @@ const UNFINISHED_STATUSES = [
 ] as const
 
 /**
- * Where Trigger.dev is enabled, starts the summary there and checks back: while a run started for
+ * Where Trigger.dev is available, starts the summary there and checks back: while a run started for
  * the request has not finished, it waits without using up an attempt; a run that finished without
  * a summary leaves the meeting `processing`, and is started again until the event runs out of
  * attempts. Elsewhere writes it here, one attempt at a time. A request whose ending has passed is
@@ -39,7 +39,7 @@ export const meetingSummaryOutboxHandlers = {
   [MEETING_SUMMARY_EVENT]: withOutboxHandlerTimeout(async (payload, context) => {
     const request = summaryRequestSchema.parse(payload)
     const lastAttempt = context.attempts + 1 >= context.maxAttempts
-    if (!isTriggerDevEnabled) {
+    if (!isTriggerAvailable()) {
       const { summarizeMeeting } = await import('@/lib/meetings/summary/run')
       await summarizeMeeting(request, { lastAttempt })
       return

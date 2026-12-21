@@ -24,8 +24,8 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
 import {
   SOURCE_BASE_FILE,
-  SOURCE_ENTRY_FILE,
   SOURCE_CODE_DIR as SOURCE_FUNCTIONS_DIR,
+  SOURCE_ENTRY_FILE,
   SOURCE_LOCK_FILE,
 } from '@sim/workflow-code/limits'
 import { embedStore } from '../../../embed-context'

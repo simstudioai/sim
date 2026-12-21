@@ -303,7 +303,9 @@ describe('checkOrganizationPersonalKeyRefusal', () => {
 
     const response = await checkOrganizationPersonalKeyRefusal({ ...BASE, keyType: 'personal' })
 
-    expect(mockIsCapabilityWithheldForUser).toHaveBeenCalledWith(USER_ID, 'personal_api_key.use')
+    expect(mockIsCapabilityWithheldForUser).toHaveBeenCalledWith(USER_ID, 'personal_api_key.use', {
+      grants: true,
+    })
     expect(response?.status).toBe(403)
     await expect(response?.json()).resolves.toMatchObject({
       error: expect.stringMatching(/personal API key/i),

@@ -36,12 +36,10 @@ function file(id: string, overrides: Partial<WorkspaceFileRecord> = {}): Workspa
 }
 
 const pages = (...files: WorkspaceFileRecord[][]) => ({
-  pages: files.map(
-    (page, index): WorkspaceFileListPage => ({
-      files: page,
-      nextCursor: index < files.length - 1 ? `c${index + 1}` : null,
-    })
-  ),
+  pages: files.map((page, index): WorkspaceFileListPage => ({
+    files: page,
+    nextCursor: index < files.length - 1 ? `c${index + 1}` : null,
+  })),
   pageParams: files.map((_, index) => (index === 0 ? null : `c${index}`)),
 })
 

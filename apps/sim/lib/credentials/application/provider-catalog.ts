@@ -81,8 +81,7 @@ export interface OAuthCredentialProviderCatalogEntry extends CredentialProviderC
   fields: CredentialProviderField[]
 }
 
-export interface ServiceAccountCredentialProviderCatalogEntry
-  extends CredentialProviderCatalogBase {
+export interface ServiceAccountCredentialProviderCatalogEntry extends CredentialProviderCatalogBase {
   type: 'service_account'
   providerId: string
   docsUrl: string
@@ -100,12 +99,10 @@ interface CredentialProviderKeylessMode {
 }
 
 export type CredentialProviderCatalogEntry =
-  | OAuthCredentialProviderCatalogEntry
-  | ServiceAccountCredentialProviderCatalogEntry
+  OAuthCredentialProviderCatalogEntry | ServiceAccountCredentialProviderCatalogEntry
 
 type CredentialProviderCatalogContext =
-  | { workspaceId: string; workspaceOrganizationId: string | null }
-  | { organizationId: string }
+  { workspaceId: string; workspaceOrganizationId: string | null } | { organizationId: string }
 
 interface ServiceAccountDescriptor {
   name: string
@@ -620,7 +617,7 @@ export async function listCredentialProviderCatalog(
     'organizationId' in context ? context.organizationId : context.workspaceOrganizationId
   const [allowedIntegrations, blockVisibility, keylessAvailable] = await Promise.all([
     'organizationId' in context
-      ? allowedOrganizationIntegrationTypes(context.organizationId)
+      ? allowedOrganizationIntegrationTypes(principal, context.organizationId)
       : allowedIntegrationTypes(principal, context.workspaceId),
     getBlockVisibility({
       ...(userId ? { userId } : {}),

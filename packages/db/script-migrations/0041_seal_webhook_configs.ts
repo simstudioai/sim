@@ -1,30 +1,25 @@
 import { deferDuringReaderRollout, MIGRATE_TIME_BUDGET_MS } from '@sim/db/script-migrations/sealing'
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
-import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
 import { backfillSealedJsonColumn, WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
-import { readEncryptionKey } from '@sim/db/sealed-text'
+import { readEncryptionKeyOrNull, UNUSABLE_KEY_REASON } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 
 const logger = createLogger('WebhookConfigSealing', { enabled: true, logLevel: 'INFO' })
 
 /**
  * During `migrate`: seals the secret keys of every stored webhook provider config. Defers,
- * unrecorded, while workflow secret sealing is off (`ENCRYPT_WORKFLOW_SECRETS=false`, or no usable
- * key), within the reader rollout grace, past its time budget, and when a batch times out on a
- * lock; the next run resumes. The larger workflow tables are sealed by the
- * `seal-workflow-secrets` task instead.
+ * unrecorded, while no usable key is set, within the reader rollout grace, past its time budget,
+ * and when a batch times out on a lock; the next run resumes. The larger workflow tables are
+ * sealed by `db:seal-workflow-secrets` instead.
  */
 export const sealWebhookConfigsMigration: ScriptMigration = {
   name: '0041_seal_webhook_configs',
   async up(sql) {
-    const disabledReason = workflowSecretSealingDisabledReason()
-    if (disabledReason) {
-      throw new ScriptMigrationDeferred(`workflow secret writes are unsealed: ${disabledReason}`)
-    }
+    const key = readEncryptionKeyOrNull()
+    if (!key) throw new ScriptMigrationDeferred(UNUSABLE_KEY_REASON)
     await deferDuringReaderRollout(sql)
     const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.webhook_configs, {
-      mode: 'seal',
-      key: readEncryptionKey(),
+      key,
       deadline: Date.now() + MIGRATE_TIME_BUDGET_MS,
       stopOnTimeout: true,
     })

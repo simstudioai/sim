@@ -1,4 +1,5 @@
-bunx lint-staged
+bun lint --no-script --staged --fix
+bun fmt --staged
 
 # Regenerate projections when a canonical source is staged, so .claude/skills
 # never drifts from .agents/skills and .cursor/rules never drifts from

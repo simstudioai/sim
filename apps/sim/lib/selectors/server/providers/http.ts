@@ -83,8 +83,7 @@ function logProviderFailure(
 }
 
 export type ProviderJsonStatusResult<T> =
-  | { ok: true; status: number; data: T }
-  | { ok: false; status: number; retryAfterMs?: number }
+  { ok: true; status: number; data: T } | { ok: false; status: number; retryAfterMs?: number }
 
 export interface FetchProviderJsonStatusOptions {
   passthroughStatuses?: readonly number[]

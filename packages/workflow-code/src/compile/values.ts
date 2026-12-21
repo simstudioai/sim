@@ -29,9 +29,9 @@ import {
 import { REF_ROOT } from '../code-files/to-file'
 import { type ContainerKind, readsIterationOutOfScope, type ScopeNode } from '../iteration-scope'
 import {
+  jsonFieldText,
   JsonRef,
   type JsonTree,
-  jsonFieldText,
   responseFormatFields,
   valueTree,
 } from '../json-fields'
@@ -59,8 +59,8 @@ import {
 import { inputFormatFields } from '../start-inputs'
 import {
   type BlockDecl,
-  type CompileContext,
   catalogBlockOf,
+  type CompileContext,
   containerKindOf,
   enclosingContainers,
   type JsonFieldEntry,
@@ -72,7 +72,7 @@ import {
   type Scope,
   unsupported,
 } from './context'
-import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
+import { didYouMean, hintForNode, HINTS, nodeLabel } from './hints'
 import type { Range } from './report'
 
 /** Where a value is compiled: the block it belongs to and the scope its identifiers resolve in. */

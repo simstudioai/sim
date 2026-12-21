@@ -98,12 +98,10 @@ beforeEach(() => {
 describe('Confluence attachment listing', () => {
   it('resumes a bounded parent queue with a fresh runtime context', async () => {
     fetchMock.mockImplementation(async () => Response.json({ results: [] }))
-    const listParents = vi.fn(
-      async (): Promise<ExternalDocumentList> => ({
-        documents: Array.from({ length: 8 }, (_, index) => parent(`p${index}`)),
-        hasMore: false,
-      })
-    )
+    const listParents = vi.fn(async (): Promise<ExternalDocumentList> => ({
+      documents: Array.from({ length: 8 }, (_, index) => parent(`p${index}`)),
+      hasMore: false,
+    }))
     const first = await listConfluenceAttachments({ ...INPUT, listParents })
     expect(first.documents).toHaveLength(8)
     expect(fetchMock).toHaveBeenCalledTimes(5)
@@ -127,9 +125,10 @@ describe('Confluence attachment listing', () => {
         _links: cursor < 6 ? { next: `?cursor=${cursor + 1}` } : {},
       })
     })
-    const listParents = vi.fn(
-      async (): Promise<ExternalDocumentList> => ({ documents: [parent()], hasMore: false })
-    )
+    const listParents = vi.fn(async (): Promise<ExternalDocumentList> => ({
+      documents: [parent()],
+      hasMore: false,
+    }))
     const first = await listConfluenceAttachments({ ...INPUT, listParents })
     const last = await listConfluenceAttachments({
       ...INPUT,
@@ -190,12 +189,10 @@ describe('Confluence attachment listing', () => {
         if (parentId === 'p1') return new Response(null, { status })
         return Response.json({ results: [file({ id: `${parentId}-file`, pageId: parentId })] })
       })
-      const listParents = vi.fn(
-        async (): Promise<ExternalDocumentList> => ({
-          documents: [parent('p1'), parent('p2')],
-          hasMore: false,
-        })
-      )
+      const listParents = vi.fn(async (): Promise<ExternalDocumentList> => ({
+        documents: [parent('p1'), parent('p2')],
+        hasMore: false,
+      }))
       const context: Record<string, unknown> = {}
       const result = await listConfluenceAttachments({
         ...INPUT,
@@ -216,12 +213,10 @@ describe('Confluence attachment listing', () => {
 
   describe('server errors', () => {
     const parents = (ids: string[]) =>
-      vi.fn(
-        async (): Promise<ExternalDocumentList> => ({
-          documents: ids.map((id) => parent(id)),
-          hasMore: false,
-        })
-      )
+      vi.fn(async (): Promise<ExternalDocumentList> => ({
+        documents: ids.map((id) => parent(id)),
+        hasMore: false,
+      }))
 
     /** Answers a parent's attachment listing with `status` while `failing` says so. */
     function listingFails(failing: (parentId: string) => boolean, status = 500) {

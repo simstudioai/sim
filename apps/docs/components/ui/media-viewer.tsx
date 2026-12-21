@@ -27,7 +27,7 @@ export function MediaViewer({
       trigger={
         <button
           type='button'
-          className='block w-full cursor-zoom-in rounded-lg text-left focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-4'
+          className='block w-full cursor-zoom-in rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--docs-link)]'
           aria-label={`Open ${alt || 'image'} in media viewer`}
         >
           {children}
@@ -37,7 +37,7 @@ export function MediaViewer({
       <ScreenshotFrame variant='viewer' backgroundSrc={backgroundSrc} sizes='100vw' eager>
         {expandedImage}
       </ScreenshotFrame>
-      {caption && <p className='pt-3 text-[var(--docs-muted)] text-docs-caption'>{caption}</p>}
+      {caption && <p className='pt-3 text-docs-caption text-[var(--docs-muted)]'>{caption}</p>}
     </Lightbox>
   )
 }

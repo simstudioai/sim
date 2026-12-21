@@ -42,12 +42,12 @@ import {
   isShortSecret,
   isUsableSecret,
   LATE_REQUIRED_SECRET_KEYS,
-  ROOT,
   readEnvFile,
   reconcileEnvValues,
-  SHARED_KEYS,
+  ROOT,
   secretRequirement,
   settingValueProblem,
+  SHARED_KEYS,
   writeEnvValues,
 } from './env-files'
 import { httpHealth, pgProbe, redisPing, selfCheckReport } from './probes'

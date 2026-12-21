@@ -6,15 +6,16 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord, omit } from '@sim/utils/object'
 import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
-import { getBenchmarkMothershipUrl } from '@/lib/benchmarks/config'
 import {
-  type AttributedBillingRequestEnvelope,
   assertBillingAttributionSnapshot,
+  type AttributedBillingRequestEnvelope,
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
   createAttributedBillingRequestEnvelope,
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
+import { closeSearchAnswer, linkSearchAnswerCost } from '@/lib/billing/search-requests/record'
+import { endsWithUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import { env } from '@/lib/core/config/env'
 import { isCopilotToolPermissionsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withFileOwnerContext } from '@/lib/mothership/application/file-owner-context'
@@ -286,8 +287,6 @@ function resultContent(context: StreamingContext, options: CopilotLifecycleOptio
 }
 
 export interface CopilotLifecycleOptions extends OrchestratorOptions {
-  /** Internal benchmark runner policy, independent of browser and model payloads. */
-  benchmark?: 'plan' | 'tool-free' | 'distill' | 'reconstruct' | 'resolve'
   copilotResourceAdmission?: CopilotResourceAdmission
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
@@ -325,6 +324,8 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   userPermission?: PermissionType
   secretMountPolicy?: SecretMountPolicy
   secretActorUserId?: string | null
+  /** See `TurnSecretAuthority.userIsActing`; a turn that does not say counts no grants. */
+  userIsActing?: boolean
 }
 
 /**
@@ -367,7 +368,8 @@ async function resolveToolPermissions(
       ? await isWorkspaceCapabilityWithheld(
           options.userId,
           options.workspaceId,
-          'copilot.tool_auto_approval'
+          'copilot.tool_auto_approval',
+          { grants: options.userIsActing === true }
         ).catch((error) => {
           logger.warn('Could not resolve the tool auto-approval capability; prompting every time', {
             workspaceId: options.workspaceId,
@@ -509,7 +511,7 @@ export async function runCopilotLifecycle(
     execContext.messageId = payloadMsgId
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
-    execContext.benchmark = options.benchmark
+    execContext.userIsActing = secretAuthority.userIsActing
     execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
       execContext.copilotResourceAdmission = lifecycleOptions.copilotResourceAdmission
@@ -597,6 +599,13 @@ export async function runCopilotLifecycle(
       // turn ends here with the upgrade card, before usage is read or the backend dispatched.
       const chatPlanRequired =
         admittedAttribution !== undefined && !(await payerHasChatAccess(admittedAttribution))
+      if (
+        hostedBillingRequest &&
+        context.messageId &&
+        organizationId &&
+        requestMode === 'assistant'
+      )
+        await linkSearchAnswerCost(context.messageId, hostedBillingRequest.billingRequestId)
       const admission =
         admittedAttribution && !chatPlanRequired
           ? await checkAttributedUsageLimits(admittedAttribution)
@@ -676,6 +685,15 @@ export async function runCopilotLifecycle(
         !turnWasAborted &&
         context.completionStatus === MothershipStreamV1CompletionStatus.error &&
         context.errors.length === 0
+
+      /** The worker ends a run at its usage limit with the upgrade card as its answer. */
+      if (
+        succeeded &&
+        execContext.requestMode === 'assistant' &&
+        context.messageId &&
+        endsWithUsageUpgradeTag(context.accumulatedContent)
+      )
+        await closeSearchAnswer(context.messageId, 'refused')
 
       const result: OrchestratorResult = {
         success: succeeded,
@@ -842,17 +860,10 @@ async function runCheckpointLoop(
   let payload: Record<string, unknown> = initialPayload
   let retry: StreamRetryWindow | undefined
   const callerOnEvent = options.onEvent
-  const mothershipBaseURL = options.benchmark
-    ? getBenchmarkMothershipUrl()
-    : await getMothershipBaseURL({ userId: options.userId })
+  const mothershipBaseURL = await getMothershipBaseURL({ userId: options.userId })
   execContext.mothershipBaseURL = mothershipBaseURL
-  if (
-    initialRoute === '/api/mothership' ||
-    initialRoute === '/api/copilot' ||
-    (initialRoute === '/api/mothership/execute' && options.benchmark)
-  ) {
-    const simConnection = getSimConnection(options.benchmark ? 'checkpoint' : undefined)
-    payload = { ...payload, simConnection }
+  if (initialRoute === '/api/mothership' || initialRoute === '/api/copilot') {
+    payload = { ...payload, simConnection: getSimConnection() }
   }
   const lifecycleWorkspaceId = nonBlankString(options.workspaceId)
   const lifecycleOrganizationId = nonBlankString(execContext.organizationId)
@@ -863,7 +874,6 @@ async function runCheckpointLoop(
   const systemPromptOverride = env.MSHIP_SYSPROMPT_OVERRIDE
 
   if (
-    !options.benchmark &&
     initialRoute !== '/api/tools/resume' &&
     typeof systemPromptOverride === 'string' &&
     systemPromptOverride.trim() !== ''
@@ -1345,24 +1355,27 @@ async function buildExecutionContext(
 
 /**
  * The one source of a turn's secret authority: its execution context runs under it, and a
- * headless run records it so a lane that rebuilds its tool context from the worker's request — the
- * in-band tool route — re-derives it instead of defaulting. Assistant mode mounts nothing.
+ * headless run records it so recovery re-derives it instead of defaulting. Assistant mode mounts
+ * nothing.
  */
 function turnSecretAuthority(
   userId: string,
   requestMode: string | undefined,
   options: CopilotLifecycleOptions
 ): TurnSecretAuthority {
-  if (requestMode === 'assistant') return NO_SECRET_AUTHORITY
-  const secretActorUserId =
+  const declared =
     options.secretActorUserId !== undefined
       ? options.secretActorUserId
       : options.executionContext?.secretActorUserId
+  const secretActorUserId = declared === undefined ? userId : declared
+  const userIsActing = options.userIsActing ?? options.executionContext?.userIsActing ?? false
+  if (requestMode === 'assistant') return { ...NO_SECRET_AUTHORITY, userIsActing }
   return {
     secretMountPolicy: normalizeSecretMountPolicy(
       options.secretMountPolicy ?? options.executionContext?.secretMountPolicy
     ),
-    secretActorUserId: secretActorUserId === undefined ? userId : secretActorUserId,
+    secretActorUserId,
+    userIsActing,
   }
 }
 
@@ -1470,9 +1483,8 @@ async function stopWorkerRunAfterUsageRefusal(
   execContext: Pick<ExecutionContext, 'userId' | 'chatId'>
 ): Promise<void> {
   try {
-    const { requestExplicitStreamAbort } = await import(
-      '@/lib/mothership/request/session/explicit-abort'
-    )
+    const { requestExplicitStreamAbort } =
+      await import('@/lib/mothership/request/session/explicit-abort')
     await requestExplicitStreamAbort({
       streamId,
       userId: execContext.userId,

@@ -19,6 +19,7 @@ import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { MeetingsEmptyGraphic } from '@/app/o/[organizationId]/meetings/meetings-empty-graphic'
 import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
+import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
@@ -105,6 +106,9 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const contextMenu = useContextMenu()
   const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
+  /** The meeting last shared here, kept mounted so an email that failed is offered again. */
+  const [shared, setShared] = useState<MeetingListItem | null>(null)
+  const [sharing, setSharing] = useState(false)
 
   const pages = isRefused(meetings.error) ? undefined : meetings.data?.pages
   const meetingsById = useMemo(
@@ -116,6 +120,8 @@ export function Meetings({ organizationId }: MeetingsProps) {
   // reappearing at the old position.
   if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
   const menuPath = menuMeeting && organizationRoutes(organizationId).meeting(menuMeeting.id)
+  const canManageMenuMeeting =
+    menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)
   const rows: ResourceRow[] = useMemo(() => {
     const { meeting: meetingHref } = organizationRoutes(organizationId)
     return (pages ?? []).flatMap((page) =>
@@ -125,7 +131,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
           title: {
             label: meeting.title,
             content: (
-              <span className='flex min-w-0 items-center gap-2 text-[var(--text-body)] text-sm'>
+              <span className='flex min-w-0 items-center gap-2 text-sm text-[var(--text-body)]'>
                 {view === 'deleted' ? (
                   <>
                     <OverflowText label={meeting.title} />
@@ -137,7 +143,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
                       href={meetingHref(meeting.id)}
                       prefetch={false}
                       onClick={(event) => event.stopPropagation()}
-                      className='min-w-0 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                      className='min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-secondary)]'
                     >
                       <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
                     </Link>
@@ -217,11 +223,24 @@ export function Meetings({ organizationId }: MeetingsProps) {
           onClose={contextMenu.closeMenu}
           onOpen={() => router.push(menuPath)}
           onCopyLink={() => void copyMeetingLink(organizationId, menuMeeting.id)}
-          onDelete={
-            view === 'mine' && !isRecording(menuMeeting.status)
-              ? () => setDeleting(menuMeeting)
+          onShare={
+            canManageMenuMeeting
+              ? () => {
+                  setShared(menuMeeting)
+                  setSharing(true)
+                }
               : undefined
           }
+          onDelete={canManageMenuMeeting ? () => setDeleting(menuMeeting) : undefined}
+        />
+      )}
+      {shared && (
+        <ShareMeetingModal
+          key={shared.id}
+          organizationId={organizationId}
+          meeting={shared}
+          open={sharing}
+          onClose={() => setSharing(false)}
         />
       )}
       {deleting && (

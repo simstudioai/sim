@@ -101,6 +101,7 @@ export async function writeWorkflowGroupState(
            * already actorless on both the meter and the gate.
            */
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         requestId,

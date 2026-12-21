@@ -75,7 +75,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
   return (
     <>
       {!isLoading && workspaces.length === 0 && (
-        <div className='px-2 py-1 text-[var(--text-muted)] text-small'>No workspaces yet</div>
+        <div className='px-2 py-1 text-small text-[var(--text-muted)]'>No workspaces yet</div>
       )}
       {visibleWorkspaces.map((workspace) => {
         const href = `/workspace/${workspace.id}`
@@ -210,7 +210,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
         <button
           type='button'
           onClick={() => setVisibleCount((count) => (hasMore ? count + PAGE_SIZE : PAGE_SIZE))}
-          className={cn(chipVariants({ fullWidth: true }), 'text-[var(--text-muted)] text-small')}
+          className={cn(chipVariants({ fullWidth: true }), 'text-small text-[var(--text-muted)]')}
         >
           {hasMore ? 'See more' : 'See less'}
         </button>

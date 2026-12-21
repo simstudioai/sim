@@ -13,7 +13,7 @@
  * fails if a tsconfig raises `lib` past that, which is how they shipped once (#5340). The three
  * names nothing else uses are also matched in source, since tsc accepts them on an `any` receiver.
  *
- * Biome's noRestrictedImports covers the import-based bans it lists — today `nanoid` and
+ * `bun lint`'s no-restricted-imports covers the import-based bans it lists — today `nanoid` and
  * `uuid`. It does NOT cover named crypto imports, so this script bans the one that replaces an
  * id helper: `import { randomUUID } from 'node:crypto'` (or `'crypto'`) is the same call as
  * `crypto.randomUUID()` under another name. `import { randomBytes } from 'node:crypto'` stays

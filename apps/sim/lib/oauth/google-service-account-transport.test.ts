@@ -35,9 +35,10 @@ describe('Google service-account token transport', () => {
       expect(first.bodyUsed).toBe(true)
       for (const [url, init] of fetchMock.mock.calls) {
         expect(url).toBe(TOKEN_URI)
-        expect(init?.signal).toBeInstanceOf(AbortSignal)
-        expect(init?.redirect).toBe('error')
-        expect((init?.body as URLSearchParams).get('assertion')).toBe(ASSERTION)
+        if (!init) throw new Error('token request sent without options')
+        expect(init.signal).toBeInstanceOf(AbortSignal)
+        expect(init.redirect).toBe('error')
+        expect((init.body as URLSearchParams).get('assertion')).toBe(ASSERTION)
       }
     }
   )

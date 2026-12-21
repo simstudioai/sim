@@ -28,8 +28,8 @@ describe('computeBillingPeriodUsageWithWeeklyRefresh', () => {
 
   it('keeps the exact ledger end bound while computing refresh from weekly buckets', async () => {
     dbChainMockFns.groupBy.mockResolvedValueOnce([
-      { ledgerTotal: '25.00', refreshWeekTotal: '12.00' },
-      { ledgerTotal: '25.00', refreshWeekTotal: '4.00' },
+      { periodTotal: '25.00', weekTotal: '12.00' },
+      { periodTotal: '25.00', weekTotal: '4.00' },
     ])
     /** The scan is a ledger aggregate: it runs inside the bounded ledger transaction. */
     const boundBeforeScan = () =>
@@ -61,9 +61,7 @@ describe('computeBillingPeriodUsageWithWeeklyRefresh', () => {
   it('uses the reporting time range for the ledger while retaining captured-period refresh', async () => {
     const reportingStart = new Date('2026-01-01T00:00:00.000Z')
     const reportingEnd = new Date('2027-01-01T00:00:00.000Z')
-    dbChainMockFns.groupBy.mockResolvedValueOnce([
-      { ledgerTotal: '20.00', refreshWeekTotal: '0.20' },
-    ])
+    dbChainMockFns.groupBy.mockResolvedValueOnce([{ periodTotal: '20.00', weekTotal: '0.20' }])
 
     await computeBillingPeriodUsageWithWeeklyRefresh({
       billingEntity: { type: 'user', id: 'user-1' },
@@ -111,7 +109,10 @@ describe('computeWeeklyRefreshConsumed', () => {
       schemaMock.usageLog.billingPeriodStart,
       periodStart
     )
-    expect(drizzleOrmMock.inArray).not.toHaveBeenCalled()
+    expect(drizzleOrmMock.inArray).not.toHaveBeenCalledWith(
+      schemaMock.usageLog.userId,
+      expect.anything()
+    )
   })
 
   it('keeps straggler rows stamped to the period but written after its end', async () => {

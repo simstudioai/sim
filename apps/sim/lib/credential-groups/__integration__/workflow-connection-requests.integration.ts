@@ -113,9 +113,8 @@ vi.mock('@/components/emails/credential-groups/render', () => ({
 }))
 
 vi.mock('@/lib/credential-groups/provider-registry', async (importOriginal) => {
-  const { getCredentialGroupProviderId: providerIdOf } = await import(
-    '@/lib/credential-groups/providers'
-  )
+  const { getCredentialGroupProviderId: providerIdOf } =
+    await import('@/lib/credential-groups/providers')
   return {
     ...(await importOriginal<typeof import('@/lib/credential-groups/provider-registry')>()),
     getCredentialGroupProviderAdapter: (provider: CredentialGroupProvider) => {

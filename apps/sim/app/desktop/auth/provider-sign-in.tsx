@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthLinkButton, AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthLinkButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type SocialSignInProvider, startSocialSignIn } from '@/lib/auth/social-sign-in'
 import { SignUpMarker } from '@/app/_shell/consent/sign-up-marker'

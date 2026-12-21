@@ -9,6 +9,7 @@ import {
   v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
+  v2GetOrganizationSearchRequestsContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2GetOrganizationWorkspaceBudgetContract,
@@ -20,8 +21,12 @@ import {
 } from '@/lib/api/contracts/v2/organization-usage'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
-import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
 import { workspaceBudgetOperations } from '@/lib/billing/application/workspace-budgets/operations'
+import { organizationUsageOperations } from '@/ee/organization-usage/application/operations'
+
+/** Settled usage comes from the usage segment cache; see `readUsageDays`. */
+const SETTLED_USAGE_CACHED =
+  'Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear.'
 
 export const organizationUsageOpenApiRoutes = [
   defineOpenApiRoute(
@@ -393,7 +398,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readSummary,
       operationId: 'getOrganizationUsageSummary',
       summary: 'Get organization usage summary',
-      description: `Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. ${SETTLED_USAGE_CACHED} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -443,7 +448,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readBreakdown,
       operationId: 'getOrganizationUsageBreakdown',
       summary: 'Get organization usage breakdown',
-      description: `Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. \`other\` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns \`413\`; narrow the window or workspace. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. \`other\` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns \`413\`; narrow the window or workspace. ${SETTLED_USAGE_CACHED} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: [...RESOURCE_ERRORS, 'PayloadTooLarge'],
       success: {
@@ -478,6 +483,60 @@ export const organizationUsageOpenApiRoutes = [
               ],
               other: { credits: 0, events: 0, rowCount: 0, tokens: 0 },
               totalCredits: 200,
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2GetOrganizationSearchRequestsContract,
+    {
+      applicationOperation: organizationUsageOperations.readSearchRequests,
+      operationId: 'getOrganizationSearchRequests',
+      summary: 'Get organization Search requests',
+      description: `Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed and cancelled requests are included; API calls rejected before the search starts, such as rate-limited ones, are not. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description: 'Search requests by group, those with the most requests first.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2GetOrganizationSearchRequestsContract.params,
+        'GetOrganizationSearchRequestsParams',
+        'Get organization Search requests parameters',
+        'Organization identifier.'
+      ),
+      query: documentedSchema(
+        v2GetOrganizationSearchRequestsContract.query,
+        'GetOrganizationSearchRequestsQuery',
+        'Get organization Search requests query',
+        'Reporting window, grouping, and result limit.'
+      ),
+      response: documentedSchema(
+        v2GetOrganizationSearchRequestsContract.response.schema,
+        'GetOrganizationSearchRequestsResponse',
+        'Get organization Search requests response',
+        'Search requests by group, those with the most requests first.',
+        [
+          {
+            data: {
+              groupBy: 'member',
+              window: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+              rows: [
+                {
+                  id: 'user-123',
+                  label: 'Example Member',
+                  requests: 42,
+                  succeeded: 40,
+                  pending: 0,
+                  cost: '1.25',
+                },
+              ],
+              truncated: false,
             },
           },
         ]

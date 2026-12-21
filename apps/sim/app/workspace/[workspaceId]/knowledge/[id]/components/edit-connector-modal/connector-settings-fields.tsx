@@ -13,14 +13,17 @@ import { ChevronDown, ChevronRight, Plus } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
+import type {
+  SourceSelectionLabel,
+  SourceSelectionLabels,
+} from '@/lib/knowledge/connectors/source-identity'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getProviderIdFromServiceId,
   getServiceAccountProviderForProviderId,
   type OAuthProvider,
 } from '@/lib/oauth'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
-import type { SourceSelectionLabel, SourceSelectionLabels } from '@/lib/sim-search/source-identity'
 import {
   ConnectServiceAccountModal,
   useServiceAccountConnectTarget,
@@ -179,7 +182,7 @@ export function ConnectorSettingsFields({
     syncsPerMember
   const requiresServiceAccount = Boolean(
     connectorConfig &&
-      !isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')
+    !isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')
   )
   const serviceAccountProviderId = providerId
     ? getServiceAccountProviderForProviderId(providerId)
@@ -376,7 +379,7 @@ export function ConnectorSettingsFields({
                       {isSwitchingAccess ? 'Re-enabling...' : 'Re-enable per-member sync'}
                     </Chip>
                   </div>
-                  <p className='text-[var(--text-muted)] text-caption leading-snug'>
+                  <p className='text-caption leading-snug text-[var(--text-muted)]'>
                     Members and their documents are kept; the next sync restores their access.
                   </p>
                 </div>
@@ -398,7 +401,7 @@ export function ConnectorSettingsFields({
                       {accessSetupHint ? 'Edit settings' : 'Cancel'}
                     </Chip>
                   </div>
-                  <p className='text-[var(--text-muted)] text-caption leading-snug'>
+                  <p className='text-caption leading-snug text-[var(--text-muted)]'>
                     {accessSetupHint ??
                       (isContentCredentialChange
                         ? 'The next sync uses this account. Members keep their connected accounts and source permissions.'

@@ -37,6 +37,8 @@ export interface ExecutionMetadata {
    * context's `ExecutionMetadata` in `@/executor/types`.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
   /** Original authenticated caller. Billing and executor user IDs never replace it. */
   principal: WorkflowExecutionPrincipal
   /** Immutable actor/payer decision captured before execution. */
@@ -189,11 +191,10 @@ export interface IterationContext {
  * (loops, parallels, child workflows). Extends the DAG node metadata with
  * runtime identifiers needed for execution tracking.
  */
-export interface WorkflowNodeMetadata
-  extends Pick<
-    NodeMetadata,
-    'subflowType' | 'subflowId' | 'branchIndex' | 'branchTotal' | 'originalBlockId' | 'isLoopNode'
-  > {
+export interface WorkflowNodeMetadata extends Pick<
+  NodeMetadata,
+  'subflowType' | 'subflowId' | 'branchIndex' | 'branchTotal' | 'originalBlockId' | 'isLoopNode'
+> {
   nodeId: string
   loopId?: string
   parallelId?: string
@@ -522,6 +523,15 @@ export interface ContextExtensions {
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
   workflowInputResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
   metadata?: ExecutionMetadata
+  /**
+   * The gate subject a same-workspace child workflow inherits from the run that invoked it, so its
+   * blocks decide about the same person, with the same grants, as the parent's. Absent when the
+   * parent declared none, and for a custom block's child, which runs as the publisher.
+   */
+  inheritedGovernedSubject?: Pick<
+    ExecutionMetadata,
+    'capabilityGovernedUserId' | 'capabilityGovernedHoldsGrants'
+  >
   /**
    * Trusted run metadata injected into the Start block output when its
    * "Add run metadata" toggle is enabled. Built server-side at the two

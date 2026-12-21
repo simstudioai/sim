@@ -21,7 +21,7 @@ export function ProseTable({ className, ...props }: ProseTableProps) {
       <table
         {...props}
         className={cn(
-          'w-full border-collapse text-left text-docs-table dark:[&_td:first-child]:text-[var(--docs-text)] [&_td:last-child]:pr-0 [&_td>p]:my-0 [&_td>p]:text-docs-table dark:[&_td>p]:text-inherit [&_td]:py-3.5 [&_td]:pr-6 [&_td]:align-top dark:[&_td]:text-[var(--docs-muted)] [&_th:last-child]:pr-0 [&_th]:py-3 [&_th]:pr-6 [&_th]:align-bottom [&_th]:font-medium [&_thead]:border-[var(--docs-border)] [&_thead]:border-b [&_tr:not(:last-child)]:border-b [&_tr]:border-[var(--docs-border)]',
+          'w-full border-collapse text-left text-docs-table [&_td]:py-3.5 [&_td]:pr-6 [&_td]:align-top dark:[&_td]:text-[var(--docs-muted)] dark:[&_td:first-child]:text-[var(--docs-text)] [&_td:last-child]:pr-0 [&_td>p]:my-0 [&_td>p]:text-docs-table dark:[&_td>p]:text-inherit [&_th]:py-3 [&_th]:pr-6 [&_th]:align-bottom [&_th]:font-medium [&_th:last-child]:pr-0 [&_thead]:border-b [&_thead]:border-[var(--docs-border)] [&_tr]:border-[var(--docs-border)] [&_tr:not(:last-child)]:border-b',
           className
         )}
       />
@@ -29,11 +29,19 @@ export function ProseTable({ className, ...props }: ProseTableProps) {
   )
 }
 
-function ProseLink({ href = '', className, ...props }: ProseLinkProps) {
+function ProseLink({ href = '', className, children, ...props }: ProseLinkProps) {
   const classes = cn(docsInlineLinkClass, className)
   if (href.startsWith('/') && !href.startsWith('//'))
-    return <Link {...props} href={href} className={classes} />
-  return <a {...props} href={href} className={classes} />
+    return (
+      <Link {...props} href={href} className={classes}>
+        {children}
+      </Link>
+    )
+  return (
+    <a {...props} href={href} className={classes}>
+      {children}
+    </a>
+  )
 }
 
 function CodeFrame({
@@ -66,7 +74,7 @@ export function getMDXComponents(overrides: MDXComponents = {}): MDXComponents {
       <p
         {...props}
         className={cn(
-          'my-5 text-[var(--docs-text)] text-docs-body [overflow-wrap:anywhere]',
+          'my-5 text-docs-body [overflow-wrap:anywhere] text-[var(--docs-text)]',
           className
         )}
       />
@@ -79,7 +87,7 @@ export function getMDXComponents(overrides: MDXComponents = {}): MDXComponents {
       <code
         {...props}
         className={cn(
-          'rounded bg-[var(--docs-surface)] px-1 py-px font-mono font-normal [font-size:0.875em] [font-variant-ligatures:none]',
+          'rounded bg-[var(--docs-surface)] px-1 py-px font-mono [font-size:0.875em] font-normal [font-variant-ligatures:none]',
           className
         )}
       />
@@ -108,7 +116,7 @@ export function getMDXComponents(overrides: MDXComponents = {}): MDXComponents {
       <blockquote
         {...props}
         className={cn(
-          'my-6 border-[var(--docs-rule)] border-l-2 py-1 pl-5 text-[var(--docs-muted)] text-docs-body [&>p]:my-0',
+          'my-6 border-l-2 border-[var(--docs-rule)] py-1 pl-5 text-docs-body text-[var(--docs-muted)] [&>p]:my-0',
           className
         )}
       />

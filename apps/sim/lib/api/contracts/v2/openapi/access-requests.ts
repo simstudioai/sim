@@ -463,7 +463,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.preview,
       operationId: 'previewOrganizationAccessRequest',
       summary: 'Preview organization access request',
-      description: `Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; \`workspaceBudget\` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. A permission request is applied one of two ways, chosen with \`outcome\`: \`grant\` gives only the requester the item and each prerequisite it needs, listed in \`grantItems\`, through their personal access grant and changes no group; \`policy\` changes the entire governing group, not only the requester. The fingerprint covers the choice. \`outcome\` defaults to \`policy\`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; \`workspaceBudget\` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -482,7 +482,7 @@ export const accessRequestOpenApiRoutes = [
         v2PreviewOrganizationAccessRequestContract.query,
         'PreviewOrganizationAccessRequestQuery',
         'Preview organization access request query',
-        'No query parameters.'
+        'The outcome to preview a permission request with.'
       ),
       response: documentedSchema(
         v2PreviewOrganizationAccessRequestContract.response.schema,
@@ -509,6 +509,11 @@ export const accessRequestOpenApiRoutes = [
               unavailableReason: null,
               currentLimitCredits: null,
               newLimitCredits: null,
+              outcome: 'policy',
+              grant: null,
+              grantPlaces: null,
+              grantItems: null,
+              alreadyAvailable: false,
             },
           },
         ]
@@ -521,7 +526,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.resolve,
       operationId: 'resolveOrganizationAccessRequest',
       summary: 'Resolve organization access request',
-      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher \`newLimitCredits\`, and workspace credit budget requests a higher \`newWorkspaceLimitCredits\`; a field another kind of request takes is refused. Membership requests take an optional \`permission\` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher \`newLimitCredits\`, and workspace credit budget requests a higher \`newWorkspaceLimitCredits\`; a field another kind of request takes is refused. Membership requests take an optional \`permission\` no higher than the one requested. Permission requests take the \`outcome\` the preview was taken with, and for a grant an optional \`endsAt\`; \`outcome\` defaults to \`policy\`. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {

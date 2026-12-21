@@ -30,6 +30,7 @@ import {
   executeGmailRemoveLabel,
   executeGmailUnarchive,
 } from '@/lib/internal/gmail/messages'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { parseInternalToolInput } from '@/lib/internal/tool-operations/parse-input'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
@@ -66,6 +67,8 @@ export const executeGmailTool: InternalToolOperationHandler = async (request) =>
     requestId,
     signal,
     userId: context.userId,
+    workspaceId: context.workspaceId,
+    fileReader: createToolFileReader(context),
   }
   switch (toolId) {
     case 'gmail_add_label':

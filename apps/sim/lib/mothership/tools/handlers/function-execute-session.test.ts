@@ -23,6 +23,7 @@ vi.mock('@/lib/mothership/tools/secret-mount-materializer.server', () => ({
 vi.mock('@/lib/secrets/usage/record', () => ({ recordSecretUsage: vi.fn() }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
+import { COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE } from '@/lib/mothership/application/errors'
 import {
   clearHandlers,
   executeTool,
@@ -133,7 +134,7 @@ describe('executeFunctionExecute session plumbing', () => {
 describe.each([
   ['run_function', executeFunctionExecute],
   ['run_code', executeRunCode],
-] as const)('%s timeout across the dispatcher and real handler', (toolId, handler) => {
+] as const)('%s across the dispatcher and real handler', (toolId, handler) => {
   beforeEach(() => {
     mockExecuteTool.mockClear()
     clearHandlers()
@@ -186,5 +187,29 @@ describe.each([
       expect.any(Object)
     )
     expect(params.timeout).toBe(timeout)
+  })
+
+  it.each([
+    {
+      secrets: ['API_KEY', 'OTHER_KEY'],
+      expected: 'Secret access is not allowed for: OTHER_KEY',
+    },
+    { secrets: ['API_KEY', '   '], expected: 'secrets.1: ' },
+    { secrets: 'API_KEY', expected: 'secrets: ' },
+  ])('tells the model why secrets $secrets were refused', async ({ secrets, expected }) => {
+    const result = await executeTool(
+      toolId,
+      { code: 'return 1', language: 'javascript', secrets },
+      {
+        ...BASE_CONTEXT,
+        copilotToolExecution: true,
+        userPermission: 'write',
+        secretMountPolicy: { secretScope: 'selected', mountedSecrets: ['API_KEY'] },
+      }
+    )
+    expect(result.success).toBe(false)
+    expect(result.error).toContain(expected)
+    expect(result.error).not.toBe(COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE)
+    expect(mockExecuteTool).not.toHaveBeenCalled()
   })
 })

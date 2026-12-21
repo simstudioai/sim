@@ -1,0 +1,4 @@
+-- migration-safe: contract of #11566, which removed every reader and writer of mothership_benchmark_runs and is already deployed to staging; it reaches production in the same release, where the only old-code readers left during cutover are the super-user benchmark console routes behind MOTHERSHIP_BENCHMARK_ENABLED. Its only reference is the cascade FK to mothership_benchmarks, dropped with it.
+DROP TABLE IF EXISTS "mothership_benchmark_runs";--> statement-breakpoint
+-- migration-safe: contract of #11566, which removed every reader and writer of mothership_benchmarks and is already deployed to staging; it reaches production in the same release, where the only old-code readers left during cutover are the super-user benchmark console routes behind MOTHERSHIP_BENCHMARK_ENABLED. mothership_benchmark_runs, its only dependent, is dropped above.
+DROP TABLE IF EXISTS "mothership_benchmarks";

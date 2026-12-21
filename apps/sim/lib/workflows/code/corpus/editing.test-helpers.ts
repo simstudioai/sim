@@ -48,8 +48,8 @@ import { findDifferences } from '@/lib/workflows/code/corpus/proof'
 import { createSeededRandom, type SeededRandom } from '@/lib/workflows/code/corpus/random'
 import {
   applySource,
-  type GotSource,
   getSource,
+  type GotSource,
   hintsOfLock,
   printFiles,
 } from '@/lib/workflows/code/corpus/source-harness.test-helpers'
@@ -462,7 +462,7 @@ function generateTrial(
  */
 function shrink(start: WorkflowState, ops: CanvasOp[], fails: (state: WorkflowState) => boolean) {
   let current = ops
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false
     for (let i = 0; i < current.length && !changed; i++) {
       const candidate = current.filter((_, j) => j !== i)

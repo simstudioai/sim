@@ -6,5 +6,5 @@ import type { ReactNode } from 'react'
  * below it shifts everything after it as the message appears while typing.
  */
 export function FieldErrorText({ children }: { children: ReactNode }) {
-  return <span className='min-w-0 truncate text-[var(--text-error)] text-caption'>{children}</span>
+  return <span className='min-w-0 truncate text-caption text-[var(--text-error)]'>{children}</span>
 }

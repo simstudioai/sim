@@ -12,8 +12,8 @@ import {
 } from '@/connectors/google-workspace/company-crawl'
 import {
   type GoogleCompanyCursorAdapter,
-  type GoogleCompanyUserWork,
   googleCompanyUserContextSchema,
+  type GoogleCompanyUserWork,
 } from '@/connectors/google-workspace/company-work'
 import {
   listGoogleWorkspaceUsers,

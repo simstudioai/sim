@@ -1,9 +1,9 @@
 import { isUserCredentialPrincipal } from '@sim/auth/principal'
 import {
   V2_WRITABLE_TAG_SLOTS,
-  type V2UpdateKnowledgeDocumentBody,
   v2DeleteKnowledgeDocumentContract,
   v2GetKnowledgeDocumentContract,
+  type V2UpdateKnowledgeDocumentBody,
   v2UpdateKnowledgeDocumentContract,
 } from '@/lib/api/contracts/v2/knowledge'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
@@ -11,8 +11,8 @@ import { v2KnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
 import {
   deleteKnowledgeDocument,
   readKnowledgeDocument,
-  type UpdateKnowledgeDocumentInput,
   updateKnowledgeDocument,
+  type UpdateKnowledgeDocumentInput,
 } from '@/lib/knowledge/application/documents'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { captureServerEvent } from '@/lib/posthog/server'

@@ -30,7 +30,7 @@ import {
   type TerminalToolArgs,
   type TerminalToolResponse,
 } from '@sim/terminal-protocol'
-import { sleep } from '@sim/utils/helpers'
+import { interruptibleSleep, sleep } from '@sim/utils/helpers'
 import type { BrowserWindow, WebContents } from 'electron'
 import {
   type FocusedResourceShortcut,
@@ -66,7 +66,8 @@ const logger = createLogger('DesktopTerminal')
 
 /**
  * How long a just-spawned shell gets to reach its first prompt. It begins our startup files
- * before anything of the user's runs, so one that has not within seconds was never instrumented.
+ * before anything of the user's runs, so one that has shown text for seconds without them was never
+ * instrumented, while one whose screen is still blank may only be slow to launch.
  * The user's own files get far longer, since a heavy `.zshrc` (oh-my-zsh, nvm, pyenv) is slow on
  * a cold start and slower on a busy machine; past that, it is waiting on something.
  */
@@ -222,13 +223,19 @@ const TERMINAL_CHANGING_OPERATIONS: ReadonlySet<TerminalOperation> = new Set([
 const STOP_ESCALATION_MS = 2_000
 
 /**
- * How long a stop keeps asking Windows which processes are the command's. A lookup starts
- * PowerShell, which on a busy machine can outlast one lookup's own limit. Sign-out asks once: the
- * app cannot quit until it is done. Nothing waits for an undelivered run's stop, and nothing else
- * would end that run.
+ * How long a stop keeps asking Windows which processes are the command's: on a busy machine a
+ * lookup can outlast its own limit. Sign-out asks once: the app cannot quit until it is done.
+ * Nothing waits for an undelivered run's stop, and nothing else would end that run.
  */
 const STOP_LOOKUP_MS = 30_000
 const STOP_LOOKUP_GAP_MS = 500
+
+/**
+ * How long a terminating kill may start another lookup, for the same reason. Its caller reports it
+ * unresponsive after 15 s without cancelling it (`terminalOperationTimeoutMs`), so the last lookup,
+ * up to 5 s long, has to end before then: a later kill would land after it was reported failed.
+ */
+const KILL_LOOKUP_MS = 8_000
 
 /** Refuses a run into a terminal whose foreground is still taken. */
 function throwIfBusy(session: TerminalSession): void {
@@ -874,9 +881,9 @@ export class TerminalService {
   private ownsVisiblePanel(ownerWindow: BrowserWindow | null): boolean {
     return Boolean(
       ownerWindow &&
-        this.visibleOwner &&
-        !this.visibleOwner.isDestroyed() &&
-        ownerWindow.webContents === this.visibleOwner
+      this.visibleOwner &&
+      !this.visibleOwner.isDestroyed() &&
+      ownerWindow.webContents === this.visibleOwner
     )
   }
 
@@ -1049,7 +1056,7 @@ export class TerminalService {
    * the user starts meanwhile is never hit. Where the OS reads them is the platform's call
    * ({@link TerminalProcessGroups.readBeforeInterrupt}): before Ctrl-C on macOS and Linux, so the
    * shell's prompt work that takes the tty once the command ends is never mistaken for it; only
-   * once Ctrl-C has failed on Windows, where the lookup starts PowerShell.
+   * once Ctrl-C has failed on Windows, where the lookup is scoped by creation time.
    */
   private async stopCommand(
     session: TerminalSession,
@@ -1084,8 +1091,10 @@ export class TerminalService {
    * Sends a terminating signal to the command holding a plain shell's foreground, never the shell:
    * the tool stops what is running, and the shell is the user's tab. On macOS and Linux that is
    * the tty's foreground process group; on Windows, which has no signals, each process the shell
-   * started since the command began is ended with its tree. `signalled` is false when nothing but
-   * the shell held the foreground, or the OS could not say what did.
+   * started since the command began is ended with its tree. While that command holds the foreground
+   * and the OS cannot say what runs it, the OS is asked again. `signalled` is false when nothing but
+   * the shell held the foreground, the command ended meanwhile (whatever runs next is not what was
+   * asked about), or the OS never said what ran it.
    */
   private async terminateForeground(
     session: TerminalSession,
@@ -1093,13 +1102,20 @@ export class TerminalService {
     stopped: AbortSignal
   ): Promise<{ signal: string; terminalId: string; signalled: boolean }> {
     const groups = this.options.processGroups ?? osProcessGroups
-    const command =
-      (await groups.foreground(
-        session.pid,
-        session.foregroundStartedAt ?? session.spawnedAt,
-        session.shellReadyAt
-      )) ?? []
+    const startedAt = session.foregroundStartedAt
+    const busy = session.isBusy
+    const unchanged = () => session.isBusy === busy && session.foregroundStartedAt === startedAt
+    const readCommand = () =>
+      groups.foreground(session.pid, startedAt ?? session.spawnedAt, session.shellReadyAt)
+    const deadline = Date.now() + KILL_LOOKUP_MS
+    let ids = await readCommand()
+    while (!ids && busy && unchanged() && !stopped.aborted && Date.now() < deadline) {
+      await interruptibleSleep(STOP_LOOKUP_GAP_MS, stopped)
+      if (stopped.aborted || !unchanged()) break
+      ids = await readCommand()
+    }
     if (stopped.aborted) throw stoppedBeforeStart()
+    const command = unchanged() ? (ids ?? []) : []
     if (command.length > 0) groups.signal(command, signal)
     return { signal, terminalId: session.terminalId, signalled: command.length > 0 }
   }

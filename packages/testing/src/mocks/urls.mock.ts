@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
-import { envMockFns, mockEnvObject } from './env.mock'
 import { envFlagsMock } from './env-flags.mock'
+import { envMockFns, mockEnvObject } from './env.mock'
 
 /** Mirrors the real `LOCALHOST_HOSTNAMES` from `@/lib/core/utils/urls`. */
 const LOCALHOST_HOSTNAMES_MOCK: ReadonlySet<string> = new Set([

@@ -51,9 +51,9 @@ import {
   extractResponseToolCalls,
   isMaxOutputTokensIncompleteResponse,
   parseResponsesUsage,
+  responseContainsFunctionCall,
   type ResponsesInputItem,
   type ResponsesToolCall,
-  responseContainsFunctionCall,
   toOpenAIModelUsage,
   toResponsesToolChoice,
 } from './utils'

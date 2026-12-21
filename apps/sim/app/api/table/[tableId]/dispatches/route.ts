@@ -6,7 +6,7 @@ import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { countRunningCells, listActiveDispatches } from '@/lib/table/dispatcher'
-import { accessError, checkAccess } from '@/app/api/table/utils'
+import { accessError, checkAccess, userTableAccessPrincipal } from '@/app/api/table/utils'
 
 const logger = createLogger('TableDispatchesAPI')
 
@@ -34,7 +34,11 @@ export const GET = withRouteHandler(async (request: NextRequest, { params }: Rou
     if (!parsed.success) return parsed.response
     const { tableId } = parsed.data.params
 
-    const result = await checkAccess(tableId, { kind: 'user', userId: authResult.userId }, 'read')
+    const result = await checkAccess(
+      tableId,
+      userTableAccessPrincipal(authResult, authResult.userId),
+      'read'
+    )
     if (!result.ok) return accessError(result, requestId, tableId)
 
     const rows = await listActiveDispatches(tableId)

@@ -44,8 +44,10 @@ interface ManagedAgentSessionOpParams {
   sessionId?: string
 }
 
-export interface ManagedAgentCreateSessionParams
-  extends Omit<ManagedAgentRunSessionParams, 'userMessage'> {
+export interface ManagedAgentCreateSessionParams extends Omit<
+  ManagedAgentRunSessionParams,
+  'userMessage'
+> {
   /** Optional first turn, seeded via `initial_events` so create+send is one call. */
   userMessage?: string
 }

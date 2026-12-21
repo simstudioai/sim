@@ -542,7 +542,7 @@ describe('WorkflowBlockHandler', () => {
       expect(classifyFailure(thrown)).toBe('internal')
     })
 
-    it("runs a non-custom child under the parent's env and redaction policy", async () => {
+    it("runs a non-custom child under the parent's env, redaction policy and gate subject", async () => {
       const piiBlockOutputRedaction = {
         enabled: true,
         entityTypes: ['EMAIL_ADDRESS'],
@@ -550,6 +550,11 @@ describe('WorkflowBlockHandler', () => {
       }
       const ctx = {
         ...mockContext,
+        metadata: {
+          ...mockContext.metadata,
+          capabilityGovernedUserId: 'editing-member',
+          capabilityGovernedHoldsGrants: true,
+        },
         workspaceId: 'workspace-parent',
         environmentVariables: { MY_API_KEY: 'parent-secret' },
         piiBlockOutputRedaction,
@@ -583,6 +588,10 @@ describe('WorkflowBlockHandler', () => {
       )
       expect(executorOptions[0].contextExtensions.unrecordedModelCost).toBe(ctx.unrecordedModelCost)
       expect(mockGetPersonalAndWorkspaceEnv).not.toHaveBeenCalled()
+      expect(executorOptions[0].contextExtensions.inheritedGovernedSubject).toEqual({
+        capabilityGovernedUserId: 'editing-member',
+        capabilityGovernedHoldsGrants: true,
+      })
     })
 
     it('resolves a source-scoped billing attribution for custom block children', async () => {
@@ -595,7 +604,12 @@ describe('WorkflowBlockHandler', () => {
       const ctx = {
         ...mockContext,
         workspaceId: 'workspace-consumer',
-        metadata: { ...mockContext.metadata, billingAttribution: consumerAttribution },
+        metadata: {
+          ...mockContext.metadata,
+          billingAttribution: consumerAttribution,
+          capabilityGovernedUserId: 'consumer-1',
+          capabilityGovernedHoldsGrants: true,
+        },
         unrecordedModelCost: { total: 1 },
       } as unknown as ExecutionContext
 
@@ -666,6 +680,7 @@ describe('WorkflowBlockHandler', () => {
       expect(executorOptions[0].contextExtensions.billingAttribution).toBe(sourceAttribution)
       expect(executorOptions[0].contextExtensions.unrecordedModelCost).toBeUndefined()
       expect(executorOptions[0].contextExtensions.userId).toBe('owner-9')
+      expect(executorOptions[0].contextExtensions.inheritedGovernedSubject).toBeUndefined()
       expect(executorOptions[0].contextExtensions.workspaceId).toBe('workspace-source')
       expect(executorOptions[0].contextExtensions.executorDelegationOrigin).toEqual({
         workflowId: 'source-workflow-id',

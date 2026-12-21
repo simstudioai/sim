@@ -23,8 +23,8 @@ export interface PreparedGleanItem {
 
 interface GleanKind {
   kind: GleanItemKind
-  /** Whether the organization has what the items become; everywhere, unless said otherwise. */
-  isAvailable(organizationId: string): Promise<boolean>
+  /** Whether the person has what the items become in the organization; everyone, unless said otherwise. */
+  isAvailable(organizationId: string, userId: string): Promise<boolean>
 }
 
 /** A kind that Sim keeps itself, so an item and its record are written in one transaction. */

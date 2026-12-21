@@ -86,7 +86,7 @@ export function Skills() {
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} rightSlot={addButton} />
-      <div className='min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]'>
+      <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'>
         <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
           <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
           <div className='flex items-center gap-2'>

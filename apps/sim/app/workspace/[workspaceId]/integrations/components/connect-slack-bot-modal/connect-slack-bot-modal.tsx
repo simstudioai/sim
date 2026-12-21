@@ -342,10 +342,10 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-[var(--text-secondary)] text-xs tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-xs text-[var(--text-secondary)] tabular-nums'>
         {n}
       </span>
-      <div className='min-w-0 flex-1 text-[var(--text-secondary)] text-sm leading-relaxed'>
+      <div className='min-w-0 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]'>
         {children}
       </div>
     </li>
@@ -639,14 +639,14 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
         <Loader className='size-6 animate-spin text-[var(--text-muted)]' />
-        <p className='text-[var(--text-secondary)] text-sm'>Connecting your bot...</p>
+        <p className='text-sm text-[var(--text-secondary)]'>Connecting your bot...</p>
       </div>
     )
   }
   if (error) {
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
-        <p className='max-w-sm text-[var(--text-error)] text-sm leading-relaxed'>{error}</p>
+        <p className='max-w-sm text-sm leading-relaxed text-[var(--text-error)]'>{error}</p>
         <Chip onClick={onRetry}>Try again</Chip>
       </div>
     )
@@ -655,10 +655,10 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-4 py-10 text-center'>
         <div className='space-y-1'>
-          <p className='text-[var(--text-primary)] text-base'>
+          <p className='text-base text-[var(--text-primary)]'>
             {searchOnly ? 'Slack app connected' : 'Bot connected'}
           </p>
-          <p className='max-w-sm text-[var(--text-secondary)] text-sm leading-relaxed'>
+          <p className='max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]'>
             {searchOnly
               ? 'Click Done to verify member access.'
               : 'You can now use it in Slack triggers and actions in this workspace.'}

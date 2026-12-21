@@ -5,6 +5,7 @@ import type { PermissionGroupScopeKey } from '@/lib/permission-groups/request-sc
 import { getPermissionGroupConfigStore } from '@/lib/permission-groups/request-scope.server'
 import {
   getUserPermissionConfig,
+  type PermissionResolutionOptions,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
 
@@ -15,18 +16,24 @@ import {
  */
 const resolveCached = cache(
   async (
-    userId: string,
+    userId: string | null,
     workspaceId: string,
-    organizationId: string | null | undefined
+    organizationId: string | null | undefined,
+    grants: boolean
   ): Promise<PermissionGroupConfig | null> =>
     organizationId === undefined
-      ? await getUserPermissionConfig(userId, workspaceId)
-      : (await resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId)).config
+      ? await getUserPermissionConfig(userId, workspaceId, { grants })
+      : (
+          await resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, {
+            grants,
+          })
+        ).config
 )
 
 /**
  * The permission-group config governing `userId` in `workspaceId`, resolved at
- * most once per scope. An explicit executor bypasses both caches so transaction
+ * most once per scope. `null` for `userId` is the workspace acting with no person, so the group
+ * alone applies. An explicit executor bypasses both caches so transaction
  * reauthorization cannot reuse policy read before acquiring its locks.
  *
  * Caches the promise rather than the value, so concurrent callers share one
@@ -53,26 +60,32 @@ const resolveCached = cache(
  * is why the parameter is documented as "already loaded" rather than free.
  */
 export function resolvePermissionGroupConfig(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   organizationId: string | null | undefined,
+  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (executor) {
     return organizationId === undefined
-      ? getUserPermissionConfig(userId, workspaceId, executor)
-      : resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, executor).then(
-          (context) => context.config
-        )
+      ? getUserPermissionConfig(userId, workspaceId, options, executor)
+      : resolveVerifiedUserAccessControlContext(
+          userId,
+          workspaceId,
+          organizationId,
+          options,
+          executor
+        ).then((context) => context.config)
   }
+  const { grants } = options
   const store = getPermissionGroupConfigStore()
-  if (!store) return resolveCached(userId, workspaceId, organizationId)
+  if (!store) return resolveCached(userId, workspaceId, organizationId, grants)
 
-  const key: PermissionGroupScopeKey = `${userId}:${workspaceId}`
+  const key: PermissionGroupScopeKey = `${userId ?? ''}:${workspaceId}:${grants ? 'grants' : 'group'}`
   const existing = store.get(key)
   if (existing) return existing
 
-  const pending = resolveCached(userId, workspaceId, organizationId)
+  const pending = resolveCached(userId, workspaceId, organizationId, grants)
   store.set(key, pending)
   return pending
 }

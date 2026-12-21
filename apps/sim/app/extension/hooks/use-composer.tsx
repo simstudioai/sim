@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import type { PageSnapshot } from '@sim/browser-extension-protocol'
-import { Chip, DropdownMenuCheckboxItem, DropdownMenuItem, Tooltip, toast } from '@sim/emcn'
+import { Chip, DropdownMenuCheckboxItem, DropdownMenuItem, toast, Tooltip } from '@sim/emcn'
 import { Globe, Highlighter, Settings } from '@sim/emcn/icons'
 import { getPageContextBudgetError } from '@/lib/mothership/chat/page-context'
 import { usePageContext } from '@/app/extension/hooks/use-page-context'

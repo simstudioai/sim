@@ -260,4 +260,27 @@ describe('SSO admission with a hosted SCIM directory in PostgreSQL', () => {
     expect(result).toMatchObject({ kind: 'provisioned', organizationId })
     expect(await membership()).toEqual([{ id: expect.any(String), role: 'member' }])
   })
+
+  it('admits first sign-ins as Search-only when the provider says so, even with every seat taken', async () => {
+    const { db, schema, eq } = runtime
+    await db
+      .update(schema.scimConnection)
+      .set({ settings: { disableJit: false } })
+      .where(eq(schema.scimConnection.id, connectionId))
+    await db
+      .update(schema.ssoProvider)
+      .set({ jitSeatClass: 'search' })
+      .where(eq(schema.ssoProvider.providerId, providerId))
+    await db
+      .update(schema.subscription)
+      .set({ metadata: { plan: 'enterprise', referenceId: organizationId, seats: 1 } })
+      .where(eq(schema.subscription.referenceId, organizationId))
+
+    await expect(admit()).resolves.toMatchObject({ kind: 'provisioned', organizationId })
+    const [joined] = await db
+      .select({ seatClass: schema.member.seatClass })
+      .from(schema.member)
+      .where(eq(schema.member.userId, userId))
+    expect(joined).toEqual({ seatClass: 'search' })
+  })
 })

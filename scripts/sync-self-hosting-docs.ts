@@ -78,6 +78,8 @@ const ENV_TOKEN_ALLOWLIST = new Set([
   'AWS_USE_FIPS_ENDPOINT',
   'CSC_LINK',
   'CSC_KEY_PASSWORD',
+  'CSC_INSTALLER_LINK',
+  'CSC_INSTALLER_KEY_PASSWORD',
   'APPLE_API_KEY',
   'APPLE_API_KEY_ID',
   'APPLE_API_ISSUER',
@@ -103,6 +105,9 @@ const RETIRED_ENV_NAMES = new Set([
   'NEXT_PUBLIC_SLACK_EXTENDED_SCOPES',
   'NEXT_PUBLIC_DISABLE_INVITATIONS',
   'NEXT_PUBLIC_DISABLE_PUBLIC_API',
+  'ENCRYPT_ACCOUNT_TOKENS',
+  'ENCRYPT_WORKFLOW_SECRETS',
+  'WORKFLOW_SECRET_SEALING_ACK',
 ])
 
 /**
@@ -111,8 +116,6 @@ const RETIRED_ENV_NAMES = new Set([
  * chart's `appVersion` instead.
  */
 const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
-  'kubernetes-sandboxes.mdx': ['v0.9.73'],
-  'security.mdx': ['v0.9.33', 'v0.9.80', 'v0.9.81', 'v0.9.82', 'v0.9.84', 'v0.9.85'],
   'upgrades.mdx': [
     'v0.9.33',
     'v0.9.65',
@@ -122,6 +125,7 @@ const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
     'v0.9.82',
     'v0.9.84',
     'v0.9.85',
+    'v0.9.86',
   ],
 }
 

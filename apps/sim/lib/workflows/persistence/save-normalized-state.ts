@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import {
   assertWorkflowMutable,
@@ -44,7 +45,7 @@ export function parseWorkflowStateForPersistence(
  *
  * It authorizes by bare `userId`, checks mutability, delegates the write to
  * {@link replaceWorkflowNormalizedState} — the one persistence primitive every
- * surface shares — and notifies the realtime server. Every refusal, the lock
+ * surface shares — records the audit entry, and notifies the realtime server. Every refusal, the lock
  * included, comes back as a failure result so callers need one branch.
  *
  * New surfaces do **not** call this: a `userId` cannot express a workspace-key
@@ -59,6 +60,8 @@ export async function saveWorkflowNormalizedState(params: {
   requestId: string
   workflowId: string
   userId: string
+  /** Whether `userId` is the person acting (a session), so their access grants count. */
+  userHoldsGrants: boolean
   state: WorkflowStateContractOutput
   authorization?: WorkflowWorkspaceAuthorizationResult
 }): Promise<SaveWorkflowNormalizedStateResult> {
@@ -110,6 +113,7 @@ export async function saveWorkflowNormalizedState(params: {
        * rendered as the identical 403 and message.
        */
       subjectUserId: userId,
+      subjectHoldsGrants: params.userHoldsGrants,
       state: {
         blocks: state.blocks as Record<string, BlockState>,
         edges: state.edges as WorkflowState['edges'],
@@ -120,6 +124,21 @@ export async function saveWorkflowNormalizedState(params: {
       },
     })
     warnings = saved.warnings
+    recordAudit({
+      workspaceId: workflowData.workspaceId ?? null,
+      actorId: userId,
+      action: AuditAction.WORKFLOW_UPDATED,
+      resourceType: AuditResourceType.WORKFLOW,
+      resourceId: workflowId,
+      resourceName: workflowData.name,
+      description: `Saved the whole draft of workflow "${workflowData.name}"`,
+      metadata: {
+        op: 'replace_state',
+        blocksCount: Object.keys(saved.state.blocks).length,
+        edgesCount: saved.state.edges.length,
+        source: 'canvas',
+      },
+    })
   } catch (error) {
     if (error instanceof WorkflowStatePersistenceError) {
       return {

@@ -170,9 +170,8 @@ const workflowVariableWriteSchema = z.object({
  * single global store. Without this on the read schema, the field is
  * stripped during `requestJson` Zod parsing and the store filter breaks.
  *
- * Routes stamping this field:
- * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
- * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
+ * Route stamping this field: `apps/sim/app/api/workflows/[id]/route.ts` (GET) on
+ * `data.variables`.
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
@@ -713,21 +712,16 @@ export const getWorkflowStateContract = defineRouteContract({
   },
 })
 
-const workflowStateResponseSchema = z.object({
-  blocks: z.record(z.string(), workflowBlockStateSchema),
-  edges: z.array(workflowEdgeSchema),
-  loops: z.record(z.string(), workflowLoopSchema),
-  parallels: z.record(z.string(), workflowParallelSchema),
-  variables: z.record(z.string(), workflowVariableReadSchema),
-})
-
-export const getWorkflowNormalizedStateContract = defineRouteContract({
+/** A workflow's draft as the app exports it, with secrets and workspace bindings cleared. */
+export const exportWorkflowStateContract = defineRouteContract({
   method: 'GET',
-  path: '/api/workflows/[id]/state',
+  path: '/api/workflows/[id]/export',
   params: workflowIdParamsSchema,
   response: {
     mode: 'json',
-    schema: workflowStateResponseSchema,
+    schema: z.object({
+      data: z.object({ state: workflowStateSchema }),
+    }),
   },
 })
 
@@ -893,6 +887,16 @@ export const getWorkflowExecutionContract = defineRouteContract({
     mode: 'json',
     schema: workflowExecutionStatusResponseSchema,
   },
+})
+
+/** One file a run produced, as a download. */
+export const downloadWorkflowRunFileContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workflows/[id]/executions/[executionId]/files/[fileId]',
+  params: workflowExecutionParamsSchema.extend({
+    fileId: z.string().min(1, 'Invalid file ID'),
+  }),
+  response: { mode: 'binary' },
 })
 
 export const streamWorkflowExecutionContract = defineRouteContract({

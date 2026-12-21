@@ -65,11 +65,7 @@ export interface CredentialGroupRecord {
 }
 
 export type CredentialGroupEnrollmentStatus =
-  | 'invited'
-  | 'delivery_failed'
-  | 'in_progress'
-  | 'completed'
-  | 'revoked'
+  'invited' | 'delivery_failed' | 'in_progress' | 'completed' | 'revoked'
 
 export interface CredentialGroupEnrollmentRecord {
   id: string

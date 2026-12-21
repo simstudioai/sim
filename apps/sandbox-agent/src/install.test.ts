@@ -20,8 +20,7 @@ describe('install', () => {
     const build = spawnSync(
       'bun',
       ['build', '--compile', path.resolve(__dirname, 'main.ts'), '--outfile', binary],
-      // Bun inlines NODE_ENV at build time; the release build sets production, as here.
-      { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production' } }
+      { encoding: 'utf8' }
     )
     expect(build.status, build.stderr).toBe(0)
 

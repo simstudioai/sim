@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { ROOM_MEMBERSHIP_ACTIONS, satisfiesRoomMembership } from '@sim/platform-authz/room-policy'
-import { ROOM_TYPES, type RoomRef, roomName } from '@sim/realtime-protocol/rooms'
+import { ROOM_TYPES, roomName, type RoomRef } from '@sim/realtime-protocol/rooms'
 import {
   type JoinTablePayload,
   TABLE_PRESENCE_EVENTS,

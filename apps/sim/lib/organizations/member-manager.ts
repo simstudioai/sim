@@ -1,59 +1,109 @@
 import { db } from '@sim/db'
-import { user } from '@sim/db/schema'
+import { type MemberSeatClass, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import {
   acquireOrganizationUserMutationLocks,
   removeExternalUserFromOrganizationWorkspaces,
   removeUserFromOrganization,
+  withInvitationSafeOrganizationAccessMutation,
   WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
+import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { requireMemberManagementAuthority } from '@/lib/organizations/members/authority'
-import { changeMemberRoleTx } from '@/lib/organizations/members/lifecycle'
+import { changeMemberRoleTx, changeMemberSeatClassTx } from '@/lib/organizations/members/lifecycle'
 import { findOrganizationMemberRecord } from '@/lib/organizations/queries'
+import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 import { assertMembershipNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 const logger = createLogger('OrganizationMemberManager')
 
+/** Changes a member's organization role, their seat class, or both in one transaction. */
 export async function updateOrganizationMemberRecord(input: {
   organizationId: string
   userId: string
-  role: 'member' | 'admin' | 'owner'
+  role?: 'member' | 'admin' | 'owner'
+  seatClass?: MemberSeatClass
   actorUserId: string
 }) {
-  const updated = await db.transaction(async (tx) => {
-    await acquireOrganizationUserMutationLocks(tx, {
-      userId: input.userId,
-      organizationIds: [input.organizationId],
-    })
-    await requireMemberManagementAuthority(tx, input.organizationId, input.actorUserId)
-    const target = await findOrganizationMemberRecord(input.organizationId, input.userId, tx)
+  const { organizationId, userId, role, seatClass } = input
+
+  const update = async (
+    tx: DbTransaction,
+    access: { workspaceIds: string[]; invitationIds: string[] } | null
+  ) => {
+    await requireMemberManagementAuthority(tx, organizationId, input.actorUserId)
+    const target = await findOrganizationMemberRecord(organizationId, userId, tx)
     if (!target) throw new OrchestrationError('not_found', 'Member not found')
     if (target.role === 'owner')
-      throw new OrchestrationError('validation', 'Cannot change owner role')
-    if (input.role === 'owner')
+      throw new OrchestrationError(
+        'validation',
+        role ? 'Cannot change owner role' : 'The organization owner always has Platform access'
+      )
+    if (role === 'owner')
       throw new OrchestrationError(
         'validation',
         'Ownership transfer is not supported via this endpoint. Use POST /organizations/[id]/transfer-ownership instead.'
       )
-    await assertMembershipNotScimManaged({
-      organizationId: input.organizationId,
-      userId: input.userId,
-      executor: tx,
-    })
-    const change = await changeMemberRoleTx(tx, { ...input, role: input.role })
-    return {
-      member: { ...target, role: input.role },
-      previousRole: target.role,
-      changed: change.changed,
-      stoppedRuns: change.changed ? change.stoppedRuns : [],
+    const stoppedRuns: StoppedRun[] = []
+    const changeRole = async () => {
+      if (!role) return
+      await assertMembershipNotScimManaged({ organizationId, userId, executor: tx })
+      const change = await changeMemberRoleTx(tx, { organizationId, userId, role })
+      if (change.changed) stoppedRuns.push(...change.stoppedRuns)
     }
+    /** An admin becoming Search-only is demoted first; a Search-only member is seated first. */
+    if (access) await changeRole()
+    const seatChange = access
+      ? await changeMemberSeatClassTx(tx, { organizationId, userId, seatClass: 'search', access })
+      : seatClass === 'platform'
+        ? await changeMemberSeatClassTx(tx, { organizationId, userId, seatClass })
+        : null
+    if (seatChange) stoppedRuns.push(...seatChange.stoppedRuns)
+    if (!access) await changeRole()
+    return {
+      member: { ...target, role: role ?? target.role, seatClass: seatClass ?? target.seatClass },
+      previousRole: target.role,
+      previousSeatClass: target.seatClass,
+      seatClassChanged: seatChange?.changed ?? false,
+      stoppedRuns,
+    }
+  }
+
+  const { stoppedRuns, ...result } = await (
+    seatClass === 'search'
+      ? withInvitationSafeOrganizationAccessMutation(
+          { userId, organizationId, scope: 'all' },
+          update
+        )
+      : db.transaction(async (tx) => {
+          await acquireOrganizationUserMutationLocks(tx, {
+            userId,
+            organizationIds: [organizationId],
+          })
+          return update(tx, null)
+        })
+  ).catch((error: unknown) => {
+    if (error instanceof WorkspaceBillingAccountRemovalError)
+      throw new OrchestrationError('validation', error.message)
+    throw error
   })
-  const { stoppedRuns, ...result } = updated
   deliverRunStops(stoppedRuns)
+  if (result.seatClassChanged) {
+    try {
+      await reconcileOrganizationSeats({
+        organizationId,
+        reason: 'member-seat-class-changed',
+        actorId: input.actorUserId,
+      })
+    } catch (error) {
+      logger.error('Failed to reconcile seats after a seat class change', { organizationId, error })
+    }
+  }
   return result
 }
 

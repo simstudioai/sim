@@ -7,7 +7,7 @@ import {
   updateDashboardEnterpriseSelfServe,
 } from '@/lib/admin/dashboard'
 import { adminDashboardOperations } from '@/lib/admin/dashboard-operations'
-import { type AdminUseCaseArgs, adminMutated, defineAdminUseCase } from '@/lib/admin/operation'
+import { adminMutated, type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 
 interface OrganizationInput {
   organizationId: string

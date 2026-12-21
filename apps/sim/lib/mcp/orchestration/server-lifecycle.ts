@@ -25,11 +25,7 @@ import { captureServerEvent } from '@/lib/posthog/server'
 const logger = createLogger('McpServerOrchestration')
 
 type McpServerOrchestrationErrorCode =
-  | 'not_found'
-  | 'forbidden'
-  | 'bad_gateway'
-  | 'conflict'
-  | 'internal'
+  'not_found' | 'forbidden' | 'bad_gateway' | 'conflict' | 'internal'
 
 type McpServerTransport = (typeof mcpServers.$inferInsert)['transport']
 
@@ -118,8 +114,7 @@ export interface PerformMcpServerResult {
 export type McpServerMutationAction = 'create' | 'update' | 'delete'
 
 type ValidateMcpServerUrlResult =
-  | { ok: true; resolvedIP: string | null }
-  | { ok: false; result: PerformMcpServerResult }
+  { ok: true; resolvedIP: string | null } | { ok: false; result: PerformMcpServerResult }
 
 /**
  * Checks an MCP server URL the way a create or URL change does before it writes: the domain

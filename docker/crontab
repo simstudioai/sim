@@ -113,7 +113,7 @@ SHELL=/bin/sh
 # cleanup-session-sandboxes: Stops idle chat workbenches and removes finished Kubernetes sandbox pods
 */5 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-session-sandboxes"
 
-# meetings-watchdog: Ends meeting recordings whose Mac has gone silent for ten minutes
+# meetings-watchdog: Ends meeting recordings whose Mac has gone silent for ten minutes, and deletes meeting audio kept past six hours
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/meetings-watchdog"
 
 # cleanup-meetings: Deletes expired meeting transcripts and purges deleted meetings
@@ -136,6 +136,9 @@ SHELL=/bin/sh
 
 # fold-table-row-changes: Updates each table's row count and version from recent row changes
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/fold-table-row-changes"
+
+# usage-rollup: Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup in the self-hosting scaling guide)
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/usage-rollup"
 
 # cleanup-stale-executions: Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records
 */30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-stale-executions"

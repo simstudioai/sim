@@ -17,6 +17,7 @@ import {
   quickBooksUpdateVendorCreditContract,
 } from '@/lib/api/contracts/tools/quickbooks'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import {
   executeQuickBooksAddAttachment,
   executeQuickBooksDownloadDocument,
@@ -82,6 +83,7 @@ function operationContext(request: InternalToolOperationCall): QuickBooksOperati
     userId,
     requestId: request.requestId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     workflowId: request.context.workflowId,
     executionId: request.context.executionId,
     signal: request.signal ?? new AbortController().signal,

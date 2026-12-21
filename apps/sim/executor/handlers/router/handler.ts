@@ -2,8 +2,8 @@ import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import {
-  type AutoRoutingResult,
   addAutoRoutingCost,
+  type AutoRoutingResult,
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
 } from '@/lib/model-router/resolve'
@@ -19,8 +19,8 @@ import {
 } from '@/executor/constants'
 import {
   buildRouteQuestion,
-  type RouteDecision,
   readRouteDecision,
+  type RouteDecision,
   toDecisionState,
 } from '@/executor/handlers/router/decision'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'

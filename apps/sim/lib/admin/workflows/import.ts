@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { assertFolderInWorkspace, assertFolderMutable } from '@sim/platform-authz/workflow'
 import { toStringOrNull } from '@sim/utils/coerce'
@@ -34,7 +35,7 @@ interface AdminWorkflowImportInput {
  * import API run (without it a dangling edge trips the `workflow_edges` foreign key and a block
  * missing its backfilled columns lands unopenable), then an actorless create, since the caller is
  * a Sim operator restoring data, not a member of the target workspace whose permission group
- * would govern the write.
+ * would govern the write. Each created workflow is audited in its workspace.
  */
 export async function createImportedWorkflow({
   workflowData,
@@ -43,6 +44,7 @@ export async function createImportedWorkflow({
   folderId,
   name,
   description,
+  audit,
 }: {
   workflowData: WorkflowState
   userId: string
@@ -50,6 +52,7 @@ export async function createImportedWorkflow({
   folderId: string | null
   name: string
   description: string
+  audit: AdminUseCaseArgs<unknown>['audit']
 }) {
   const { state: preparedState, warnings } = prepareWorkflowStateForPersistence(workflowData)
   if (warnings.length > 0) {
@@ -66,8 +69,19 @@ export async function createImportedWorkflow({
     description,
     variables: normalizeImportedVariables(workflowData.variables),
     state: { ...workflowData, ...preparedState },
-    governance: { workspaceId: null, subjectUserId: null },
+    governance: { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
   })
+  if (created.success) {
+    audit({
+      workspaceId,
+      action: AuditAction.WORKFLOW_CREATED,
+      resourceType: AuditResourceType.WORKFLOW,
+      resourceId: workflowId,
+      resourceName: created.workflow.name,
+      description: `Admin API imported workflow "${created.workflow.name}"`,
+      metadata: { folderId, source: 'admin_import' },
+    })
+  }
   return { workflowId, created }
 }
 
@@ -111,7 +125,7 @@ function parseJsonOrNull(content: string): unknown {
 
 export const importAdminWorkflow = defineAdminUseCase(
   adminWorkflowOperations.import,
-  async ({ input }: AdminUseCaseArgs<AdminWorkflowImportInput>) => {
+  async ({ input, audit }: AdminUseCaseArgs<AdminWorkflowImportInput>) => {
     const { workspaceId, folderId, name: overrideName } = input
 
     const workspaceData = await requireAdminWorkspace(workspaceId, { includeArchived: false })
@@ -145,6 +159,7 @@ export const importAdminWorkflow = defineAdminUseCase(
       folderId: folderId || null,
       name: workflowName,
       description: workflowDescription,
+      audit,
     })
     if (!created.success) {
       throw new AdminOperationFailedError(`Failed to save workflow state: ${created.error}`)

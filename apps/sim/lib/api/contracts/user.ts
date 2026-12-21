@@ -277,7 +277,6 @@ const unsubscribePreferencesSchema = z
 const unsubscribeGetResponseSchema = z.object({
   success: z.literal(true),
   email: z.string(),
-  token: z.string(),
   emailType: z.string(),
   isTransactional: z.boolean(),
   currentPreferences: unsubscribePreferencesSchema,

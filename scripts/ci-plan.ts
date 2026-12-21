@@ -48,8 +48,7 @@ function command(program: string, args: string[]): string {
 }
 
 try {
-  if (!sourceBase)
-    throw new Error('No comparison base; push and unscoped dispatch run the full suite')
+  if (!sourceBase) throw new Error('No comparison base')
   if (!/^[0-9a-f]{40}$/.test(sourceBase))
     throw new Error('Comparison base must be a full commit SHA')
   if (process.env.GITHUB_EVENT_NAME === 'pull_request') {

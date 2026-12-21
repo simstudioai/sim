@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type UseQueryResult,
 } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -44,6 +45,17 @@ export const skillsKeys = {
     [...skillsKeys.organizations(), organizationId] as const,
   memberLists: () => [...skillsKeys.all, 'members'] as const,
   members: (skillId?: string) => [...skillsKeys.memberLists(), skillId ?? ''] as const,
+}
+
+/**
+ * Whether a skill list's first read is still in flight, so a typed `/name` may yet become a chip.
+ * A read that has failed once stops counting, even while it waits out a retry (a rate-limited one
+ * can wait up to a minute): the composer then sends the text as it is.
+ */
+export function isSkillListLoading(
+  query: Pick<UseQueryResult, 'isLoading' | 'failureCount'>
+): boolean {
+  return query.isLoading && query.failureCount === 0
 }
 
 /**

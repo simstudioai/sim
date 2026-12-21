@@ -31,8 +31,7 @@ import {
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  totals: vi.fn(),
-  series: vi.fn(),
+  days: vi.fn(),
   breakdown: vi.fn(),
   entities: vi.fn(),
 }))
@@ -44,8 +43,7 @@ vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/organizations/member-limits', () => organizationMemberLimitsMock)
 vi.mock('@/lib/billing/core/usage-analytics-queries', () => ({
-  readUsageTotals: mocks.totals,
-  readUsageTimeSeries: mocks.series,
+  readUsageDays: mocks.days,
   readUsageGroups: mocks.breakdown,
   readUsageEntities: mocks.entities,
 }))
@@ -137,8 +135,7 @@ beforeEach(() => {
   mockGetOrgMemberUsageForCurrentPeriod.mockResolvedValue(1)
   mockIsOrgMemberUsageLimitTarget.mockResolvedValue(true)
   mockSetOrgMemberUsageLimit.mockResolvedValue(undefined)
-  mocks.totals.mockResolvedValue({ cost: 1 })
-  mocks.series.mockResolvedValue([])
+  mocks.days.mockResolvedValue([['2026-08-01', [{ key: 'workflow', cost: 1, events: 1 }]]])
   mocks.breakdown.mockResolvedValue([])
   mocks.entities.mockResolvedValue(new Map())
   mockGetBillingEntityUsageLogs.mockResolvedValue({
@@ -252,7 +249,7 @@ describe('organization credit-limit API', () => {
       expect(response.status).toBe(403)
       expect(
         permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
-      ).toHaveBeenLastCalledWith('org', db)
+      ).toHaveBeenLastCalledWith('org', 'actor', db)
       expect(mockSetOrgMemberUsageLimit).not.toHaveBeenCalled()
       expect(mockRecordAudit).not.toHaveBeenCalled()
     }
@@ -391,7 +388,7 @@ describe('organization usage API authorization and bounds', () => {
     queueTableRows(member, role ? [{ role }] : [])
     expect((await summary(request('usage/summary'), usageContext)).status).toBe(status)
     expect(billingSubscriptionMockFns.mockIsOrganizationFeatureEntitled).not.toHaveBeenCalled()
-    expect(mocks.totals).not.toHaveBeenCalled()
+    expect(mocks.days).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -418,7 +415,7 @@ describe('organization usage API authorization and bounds', () => {
       [field]: true,
     })
     expect((await summary(request('usage/summary'), usageContext)).status).toBe(403)
-    expect(mocks.totals).not.toHaveBeenCalled()
+    expect(mocks.days).not.toHaveBeenCalled()
   })
 
   it('retains the Usage Monitoring entitlement', async () => {
@@ -437,7 +434,7 @@ describe('organization usage API authorization and bounds', () => {
     'preset=custom&startDate=9999-12-31&endDate=9999-12-31',
   ])('rejects ambiguous or unbounded query %s', async (query) => {
     expect((await summary(request(`usage/summary?${query}`), usageContext)).status).toBe(400)
-    expect(mocks.totals).not.toHaveBeenCalled()
+    expect(mocks.days).not.toHaveBeenCalled()
   })
 
   it('rejects an oversized billing period before analytics reads', async () => {
@@ -450,7 +447,7 @@ describe('organization usage API authorization and bounds', () => {
     expect(
       (await summary(request('usage/summary?preset=current-period'), usageContext)).status
     ).toBe(400)
-    expect(mocks.totals).not.toHaveBeenCalled()
+    expect(mocks.days).not.toHaveBeenCalled()
   })
 
   it('keeps member avatars out of the public breakdown', async () => {

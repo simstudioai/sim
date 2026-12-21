@@ -13,14 +13,14 @@ import {
   type CursorKey,
   keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isoText, liveItems } from '@/lib/workspaces/retirement/items'
-import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
+import { keptForMember, retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 
 /** The retired workspace a report describes. */
 export interface RetiredWorkspaceSummary {
@@ -28,10 +28,11 @@ export interface RetiredWorkspaceSummary {
   organizationId: string
   name: string
   memberUserId: string | null
-  /** The departed member, while their account exists. */
+  /** The member it belongs to, while their account exists. */
   member: { name: string; email: string } | null
   retiredAt: Date
-  deletesAt: Date
+  /** Null while it is kept for a member who is in the organization. */
+  deletesAt: Date | null
   /** When it was deleted; null while it can still be transferred. */
   deletedAt: Date | null
 }
@@ -52,6 +53,7 @@ export async function findRetiredWorkspaceSummary(
       name: workspace.name,
       memberUserId: workspace.memberUserId,
       retiredAt: workspace.retiredAt,
+      isKept: keptForMember,
       deletedAt: workspace.archivedAt,
       memberName: user.name,
       memberEmail: user.email,
@@ -77,7 +79,7 @@ export async function findRetiredWorkspaceSummary(
         ? { name: row.memberName, email: row.memberEmail }
         : null,
     retiredAt: row.retiredAt,
-    deletesAt: retiredWorkspaceDeletesAt(row.retiredAt),
+    deletesAt: row.isKept && !row.deletedAt ? null : retiredWorkspaceDeletesAt(row.retiredAt),
     deletedAt: row.deletedAt,
   }
 }
@@ -209,7 +211,7 @@ export async function listRetiredWorkspaceItems({
           row.target_workspace_id !== null && row.target_name !== null
             ? { workspaceId: row.target_workspace_id, name: row.target_name }
             : null,
-        deletesAt: row.status === 'pending' ? source.deletesAt.toISOString() : null,
+        deletesAt: row.status === 'pending' ? (source.deletesAt?.toISOString() ?? null) : null,
       })
     ),
   }

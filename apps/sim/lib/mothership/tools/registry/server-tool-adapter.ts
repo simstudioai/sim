@@ -6,6 +6,7 @@ import { openResourceOutputSchema } from '@/lib/api/contracts/mothership-resourc
 import { OAUTH_API_READ_SCOPE } from '@/lib/auth/oauth-provider'
 import { withDelegatedApiScopes } from '@/lib/core/application/delegated-api-scopes'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { searchResourceFromToolResult } from '@/lib/mothership/resources/search-tool-result'
 import type { ToolExecutionResult, ToolHandler } from '@/lib/mothership/tool-executor/types'
@@ -25,6 +26,7 @@ export function createServerToolHandler(toolId: string): ToolHandler {
     try {
       const result = await routeExecution(toolId, enrichedParams, {
         userId: context.userId,
+        userIsActing: runHoldsGrants(context),
         workspaceId: context.workspaceId,
         organizationId: context.organizationId,
         chatOrganizationId: context.chatOrganizationId,

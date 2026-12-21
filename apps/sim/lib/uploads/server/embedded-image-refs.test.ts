@@ -187,11 +187,15 @@ describe('hasEmbeddedFileRef', () => {
 })
 
 describe('embedScanFormat', () => {
-  it('scans both HTML media types as HTML, with or without parameters', () => {
+  it('scans HTML and Sim pages as HTML, with or without parameters', () => {
     expect(
-      ['text/html', 'Text/HTML; charset=utf-8', 'application/xhtml+xml', 'text/markdown'].map(
-        embedScanFormat
-      )
-    ).toEqual(['html', 'html', 'html', 'markdown'])
+      [
+        'text/html',
+        'Text/HTML; charset=utf-8',
+        'application/xhtml+xml',
+        'text/x-sim-page',
+        'text/markdown',
+      ].map(embedScanFormat)
+    ).toEqual(['html', 'html', 'html', 'html', 'markdown'])
   })
 })

@@ -40,8 +40,7 @@ export const MAX_ACL_TOKENS = 5000
 export type AclRejection = 'malformed_token' | 'too_many_tokens'
 
 export type AclValidation =
-  | { valid: true; acl: string[] }
-  | { valid: false; reason: AclRejection; sample?: string }
+  { valid: true; acl: string[] } | { valid: false; reason: AclRejection; sample?: string }
 
 /**
  * Accepts an ACL a connector produced, in the canonical sorted, de-duplicated

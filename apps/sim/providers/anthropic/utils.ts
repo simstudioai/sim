@@ -2,9 +2,9 @@ import type Anthropic from '@anthropic-ai/sdk'
 import type { RawMessageStreamEvent } from '@anthropic-ai/sdk/resources'
 import { createLogger } from '@sim/logger'
 import {
+  addAnthropicUsage,
   type AnthropicUsageAccumulator,
   type AnthropicUsageLike,
-  addAnthropicUsage,
   createAnthropicUsageAccumulator,
 } from '@/providers/anthropic/usage'
 import type { AgentStreamEvent } from '@/providers/stream-events'

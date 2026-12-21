@@ -20,6 +20,7 @@ import {
   executeGoogleDriveUpload,
   type GoogleDriveOperationContext,
 } from '@/lib/internal/google-drive/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationCall,
@@ -121,6 +122,8 @@ export const executeGoogleDriveTool: InternalToolOperationHandler<
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return result instanceof Response || isInternalToolFileResult(result)

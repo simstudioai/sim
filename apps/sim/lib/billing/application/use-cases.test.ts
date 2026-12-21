@@ -182,7 +182,7 @@ describe('billing application use cases', () => {
   })
   it('refuses forged, cross-target, expired, and revoked private billing authority', async () => {
     const forged = createCopilotChatPrincipal(
-      { userId: 'user-1', workspaceId: 'workspace-1' },
+      { userIsActing: true, userId: 'user-1', workspaceId: 'workspace-1' },
       'sim:billing'
     )
     await expect(getBillingStatus.execute({ principal: forged, input: {} })).rejects.toMatchObject({
@@ -277,7 +277,11 @@ describe('billing application use cases', () => {
       getBillingStatus.execute({ principal: personalPrincipal, input: {} })
     ).rejects.toBeInstanceOf(PersonalApiKeysDisabledError)
 
-    expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'personal_api_key.use')
+    expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith(
+      'user-1',
+      'personal_api_key.use',
+      { grants: true }
+    )
   })
 
   it.each(['sim-cli', 'partner-app'])(
@@ -289,7 +293,9 @@ describe('billing application use cases', () => {
       await expect(
         getBillingStatus.execute({ principal: { ...oauthPrincipal, clientId }, input: {} })
       ).rejects.toMatchObject({ capability: 'oauth_apps.use' })
-      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'oauth_apps.use')
+      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'oauth_apps.use', {
+        grants: true,
+      })
       expect(mocks.getSubscription).not.toHaveBeenCalled()
       expect(mocks.getUsageLogs).not.toHaveBeenCalled()
     }

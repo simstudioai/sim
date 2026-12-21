@@ -23,8 +23,10 @@ import {
 import { type FileSearchResult, searchFileIndex } from '@/lib/workspace-files/search/repository'
 import { hitFileIds } from '@/lib/workspace-files/search/used-files'
 
-interface SearchProjectFileContentInput
-  extends Omit<SearchWorkspaceFileContentInput, 'workspaceId'> {
+interface SearchProjectFileContentInput extends Omit<
+  SearchWorkspaceFileContentInput,
+  'workspaceId'
+> {
   projectId: string
 }
 

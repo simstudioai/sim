@@ -22,9 +22,8 @@ export async function fetchVantaWithAuth(
   const response = await doFetch(params.accessToken)
   options.signal?.throwIfAborted()
   if (response.status === 401) {
-    const { invalidateVantaClientToken } = await import(
-      '@/lib/credentials/client-credential-accounts/vanta-token'
-    )
+    const { invalidateVantaClientToken } =
+      await import('@/lib/credentials/client-credential-accounts/vanta-token')
     try {
       await invalidateVantaClientToken(params.accessToken, params.apiDomain)
     } catch (error) {

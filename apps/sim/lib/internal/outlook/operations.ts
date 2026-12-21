@@ -23,6 +23,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFilesWithinBudget } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { CleanedOutlookAttachmentMetadata } from '@/tools/outlook/types'
 
@@ -44,6 +45,9 @@ interface OutlookMailOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 interface OutlookRecipient {
@@ -137,7 +141,12 @@ async function resolveAttachments(
 
   for (const file of attachments) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(file.key, userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(
+      file.key,
+      { userId, workspaceId: context.workspaceId },
+      context.requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new OutlookOperationError('File not found', denied.status)
   }
@@ -145,6 +154,7 @@ async function resolveAttachments(
   let resolved: Awaited<ReturnType<typeof downloadServableFilesWithinBudget>>
   try {
     resolved = await downloadServableFilesWithinBudget(attachments, context.requestId, logger, {
+      reader: context.fileReader,
       totalMaxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       label: 'Total attachment size',
       signal: context.signal,
