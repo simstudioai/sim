@@ -1,4 +1,5 @@
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { sleep } from '@sim/utils/helpers'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres, { type Sql } from 'postgres'
@@ -35,9 +36,17 @@ describe('unprepared queries sent in one round trip', () => {
     return row.value
   }
 
+  /** drizzle runs a query only once something waits on it, so this starts it now. */
+  const start = <T>(query: PromiseLike<T>): Promise<T> =>
+    Promise.resolve(query.then((rows) => rows))
+
+  const startUnencodable = () => start(db.execute(sql`SELECT ${sql.param(undefined)}::text`))
+
   it('gives every query its own rows after one fails to encode beside a slow one', async () => {
-    const slow = read('slow', 0.2)
-    const unencodable = db.execute(sql`SELECT ${sql.param(undefined)}::text`)
+    await read('warm')
+    const slow = read('slow', 0.3)
+    await sleep(100)
+    const unencodable = startUnencodable()
     const queued = read('queued')
 
     await expect(unencodable).rejects.toThrow()
@@ -47,11 +56,20 @@ describe('unprepared queries sent in one round trip', () => {
   })
 
   it('does the same beside a query that has no parameters', async () => {
-    const slow = db.execute<{ value: string }>(sql`SELECT 'slow' AS value, pg_sleep(0.2)`)
-    const unencodable = db.execute(sql`SELECT ${sql.param(undefined)}::text`)
+    await read('warm')
+    let slowSettled = false
+    const slow = start(
+      db.execute<{ value: string }>(sql`SELECT 'slow' AS value, pg_sleep(0.3)`)
+    ).finally(() => {
+      slowSettled = true
+    })
+    await sleep(100)
 
-    await expect(unencodable).rejects.toThrow()
-    await expect(slow).resolves.toMatchObject([{ value: 'slow' }])
+    // The driver sends more queries behind one without parameters, so this fails while it runs.
+    await expect(startUnencodable()).rejects.toThrow()
+    expect(slowSettled).toBe(false)
+    const [row] = await slow
+    expect(row.value).toBe('slow')
     await expect(read('later')).resolves.toBe('later')
   })
 
