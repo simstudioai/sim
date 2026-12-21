@@ -112,19 +112,20 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
       )
     }
 
-    audit({
-      action: AuditAction.ORGANIZATION_UPDATED,
-      resourceType: AuditResourceType.ORGANIZATION,
-      resourceId: organizationId,
-      resourceName: existing.name,
-      description: `Admin API changed the usage limit of "${existing.name}"`,
-      metadata: {
-        changes: auditChanges(
-          { orgUsageLimit: update.previousLimit && Number(update.previousLimit) },
-          { orgUsageLimit: newLimit && Number(newLimit) }
-        ),
-      },
-    })
+    const changes = auditChanges(
+      { orgUsageLimit: update.previousLimit && Number(update.previousLimit) },
+      { orgUsageLimit: newLimit && Number(newLimit) }
+    )
+    if (changes.length > 0) {
+      audit({
+        action: AuditAction.ORGANIZATION_UPDATED,
+        resourceType: AuditResourceType.ORGANIZATION,
+        resourceId: organizationId,
+        resourceName: existing.name,
+        description: `Admin API changed the usage limit of "${existing.name}"`,
+        metadata: { changes },
+      })
+    }
 
     return { data: { success: true as const, orgUsageLimit: newLimit } }
   }

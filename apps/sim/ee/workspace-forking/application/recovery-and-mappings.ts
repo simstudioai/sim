@@ -47,7 +47,10 @@ function mappingSides({ direction, workspaceId, otherWorkspaceId }: MappingInput
     : { sourceWorkspaceId: otherWorkspaceId, targetWorkspaceId: workspaceId }
 }
 
-/** The submitted mappings whose target differs from the one stored for their source. */
+/**
+ * The submitted mappings that change what is stored for their source. A source can be stored with
+ * several targets, all of which a save replaces with the one submitted.
+ */
 function changedMappings(
   rows: readonly ForkMappingRow[],
   sourceIsParent: boolean,
@@ -55,17 +58,19 @@ function changedMappings(
 ): ApplyForkMappingEntry[] {
   const keyOf = (resourceType: string, sourceId: string | null) =>
     JSON.stringify([resourceType, sourceId])
-  const storedTargets = new Map<string, string | null>(
-    rows.map(({ resourceType, parentResourceId, childResourceId }) =>
-      sourceIsParent
-        ? [keyOf(resourceType, parentResourceId), childResourceId]
-        : [keyOf(resourceType, childResourceId), parentResourceId]
-    )
-  )
-  return mappings.filter(
-    ({ resourceType, sourceId, targetId }) =>
-      (storedTargets.get(keyOf(resourceType, sourceId)) ?? null) !== targetId
-  )
+  const storedTargets = new Map<string, string[]>()
+  for (const { resourceType, parentResourceId, childResourceId } of rows) {
+    const [source, target] = sourceIsParent
+      ? [parentResourceId, childResourceId]
+      : [childResourceId, parentResourceId]
+    if (target === null) continue
+    const key = keyOf(resourceType, source)
+    storedTargets.set(key, [...(storedTargets.get(key) ?? []), target])
+  }
+  return mappings.filter(({ resourceType, sourceId, targetId }) => {
+    const stored = storedTargets.get(keyOf(resourceType, sourceId)) ?? []
+    return targetId === null ? stored.length > 0 : stored.length !== 1 || stored[0] !== targetId
+  })
 }
 
 export const updateWorkspaceForkMappings = defineForkUseCase<
