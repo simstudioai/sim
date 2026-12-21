@@ -1,4 +1,5 @@
 import { admissionGateMock, admissionGateMockFns } from '@sim/testing/mocks/admission-gate.mock'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import {
   slackSearchInstallationMock,
@@ -16,6 +17,8 @@ const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch } = vi.hois
   mockDispatchSearch: vi.fn(),
 }))
 
+vi.mock('@sim/audit', () => auditMock)
+
 vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 
 vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockDispatchSearch }))
@@ -32,6 +35,7 @@ vi.mock('@/lib/webhooks/providers/slack', () => ({
   resolveSlackEventKey: () => null,
 }))
 
+import { verifySlackCustomBotCredentialRequest } from '@/lib/webhooks/slack-custom-ingress'
 import { POST } from '@/app/api/webhooks/slack/custom/[credentialId]/route'
 
 const mockFindInstallation = slackSearchInstallationMockFns.mockFindSlackSearchInstallation
@@ -80,6 +84,7 @@ describe('Slack custom-bot webhook route', () => {
       credentialVersion: 'version',
       botToken: 'xoxb-x',
       teamId: 'T1',
+      workspaceId: 'ws-1',
     })
     mockFindWebhooksByRoutingKey.mockResolvedValue([webhook('wh1')])
     mockDispatchResolvedWebhookTarget.mockResolvedValue({
@@ -113,6 +118,38 @@ describe('Slack custom-bot webhook route', () => {
     )
     expect(res.status).toBe(401)
     expect(mockDispatchResolvedWebhookTarget).not.toHaveBeenCalled()
+  })
+
+  it('audits a refused signature once, for the bot in its workspace', async () => {
+    mockVerifySignature.mockReturnValue(new Response(null, { status: 401 }))
+    await POST(makeRequest(), context)
+
+    expect(auditMockFns.mockRecordAccessDenied).toHaveBeenCalledOnce()
+    expect(auditMockFns.mockRecordAccessDenied.mock.calls[0][0].params).toMatchObject({
+      action: 'webhook.request_rejected',
+      workspaceId: 'ws-1',
+      actorId: null,
+      resourceType: 'credential',
+      resourceId: CREDENTIAL_ID,
+    })
+  })
+
+  it('audits nothing for a bot that cannot check signatures', async () => {
+    mockGetSlackBotCredential.mockResolvedValue({ botToken: 'xoxb-x', workspaceId: 'ws-1' })
+    expect((await POST(makeRequest(), context)).status).toBe(404)
+    expect(auditMockFns.mockRecordAccessDenied).not.toHaveBeenCalled()
+  })
+
+  it('leaves a refusal to the shared webhook URL that records its own', async () => {
+    mockVerifySignature.mockReturnValue(new Response(null, { status: 401 }))
+    const refusal = await verifySlackCustomBotCredentialRequest({
+      credentialId: CREDENTIAL_ID,
+      request: makeRequest(),
+      rawBody: '{}',
+      requestId: 'request-1',
+    })
+    expect(refusal?.status).toBe(401)
+    expect(auditMockFns.mockRecordAccessDenied).not.toHaveBeenCalled()
   })
 
   it('returns a retryable failure when Search enqueue fails beside a successful workflow', async () => {

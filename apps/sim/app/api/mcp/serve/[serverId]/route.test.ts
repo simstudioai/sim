@@ -4,7 +4,14 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
  * Tests for MCP serve route auth propagation.
  */
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+import type { PersonalApiKeyPrincipal, WorkspaceApiKeyPrincipal } from '@sim/auth/principal'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
 import {
   billingAttributionMock,
@@ -47,6 +54,8 @@ const {
   },
   fetchMock: vi.fn(),
 }))
+
+vi.mock('@sim/audit', () => auditMock)
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
@@ -705,6 +714,153 @@ describe('MCP Serve Route', () => {
       { grants: false }
     )
     expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
+  })
+
+  /** Users differ per test because their membership is cached for the life of the process. */
+  describe('auditing a refused caller', () => {
+    const server = { ...PRIVATE_SERVER, workspaceOrganizationId: 'org-1' }
+    const token = (userId: string, scopes = ['api:write']) => ({
+      ...OAUTH_WRITE_PRINCIPAL,
+      userId,
+      scopes,
+    })
+
+    async function callTool(headers: Record<string, string>) {
+      const response = await POST(
+        toolCallRequest(headers),
+        createRouteContext({ serverId: 'server-1' })
+      )
+      await flushMacrotask()
+      return response
+    }
+
+    const callWithToken = () => callTool({ Authorization: 'Bearer sim_oat_any' })
+
+    function callWithKey(principal: PersonalApiKeyPrincipal | WorkspaceApiKeyPrincipal) {
+      hybridAuthMockFns.mockCheckHybridAuth.mockResolvedValueOnce({
+        success: true,
+        userId: 'user-1',
+        authType: 'api_key',
+        ...(principal.kind === 'workspace_api_key'
+          ? { apiKeyType: 'workspace', workspaceId: principal.workspaceId }
+          : { apiKeyType: 'personal' }),
+        principal,
+      })
+      return callTool({ 'X-API-Key': 'any' })
+    }
+
+    function recordedParams() {
+      expect(auditMockFns.mockRecordAccessDenied).toHaveBeenCalledOnce()
+      return auditMockFns.mockRecordAccessDenied.mock.calls[0][0].params
+    }
+
+    it("tells the workspace only the kind of another workspace's key", async () => {
+      dbChainMockFns.limit.mockResolvedValueOnce([server])
+      const response = await callWithKey(
+        createWorkspaceApiKeyPrincipal({ workspaceId: 'ws-stranger', keyId: 'stranger-key' })
+      )
+      expect(response.status).toBe(403)
+      expect(recordedParams()).toMatchObject({
+        action: 'access.denied',
+        workspaceId: 'ws-1',
+        actorId: null,
+        metadata: { reason: 'NO_ACCESS', actor: { kind: 'workspace_api_key' } },
+      })
+      expect(JSON.stringify(auditMockFns.mockRecordAccessDenied.mock.calls)).not.toContain(
+        'stranger'
+      )
+    })
+
+    it.each([
+      ['names a member of the organization', 'member-1', 'org-1', 'member-1'],
+      ['never names a person from another', 'stranger-1', 'org-stranger', null],
+    ])('%s without access to the workspace', async (_label, userId, organizationId, actorId) => {
+      dbChainMockFns.limit
+        .mockResolvedValueOnce([server])
+        .mockResolvedValueOnce([{ organizationId }])
+      mockVerifyOAuthAccessToken.mockResolvedValueOnce(token(userId))
+      mockGetUserEntityPermissions.mockResolvedValueOnce(null)
+
+      expect((await callWithToken()).status).toBe(403)
+      expect(recordedParams()).toMatchObject({ workspaceId: 'ws-1', actorId })
+    })
+
+    it('records a personal credential the workspace does not allow', async () => {
+      dbChainMockFns.limit.mockResolvedValueOnce([
+        { ...server, workspaceAllowsPersonalApiKeys: false },
+      ])
+      mockVerifyOAuthAccessToken.mockResolvedValueOnce(token('member-2'))
+      mockGetUserEntityPermissions.mockResolvedValueOnce('write')
+
+      expect((await callWithToken()).status).toBe(403)
+      expect(recordedParams()).toMatchObject({
+        actorId: 'member-2',
+        metadata: { reason: 'PERSONAL_API_KEYS_DISABLED' },
+      })
+    })
+
+    it('records a tool call by a credential that may only read', async () => {
+      dbChainMockFns.limit.mockResolvedValueOnce([server])
+      mockVerifyOAuthAccessToken.mockResolvedValueOnce(token('member-3', ['api:read']))
+      mockGetUserEntityPermissions.mockResolvedValueOnce('write')
+      expect((await callWithToken()).status).toBe(403)
+
+      dbChainMockFns.limit.mockResolvedValueOnce([server])
+      mockGetUserEntityPermissions.mockResolvedValueOnce('write')
+      const readKey = createPersonalApiKeyPrincipal({ userId: 'member-3', access: 'read' })
+      expect((await callWithKey(readKey)).status).toBe(403)
+
+      expect(
+        auditMockFns.mockRecordAccessDenied.mock.calls.map(([{ params }]) => params)
+      ).toMatchObject([
+        { workspaceId: 'ws-1', metadata: { reason: 'INSUFFICIENT_SCOPE' } },
+        { workspaceId: 'ws-1', metadata: { reason: 'READ_ONLY_API_KEY' } },
+      ])
+    })
+
+    it("records a token without api:read for its own person's organization", async () => {
+      dbChainMockFns.limit
+        .mockResolvedValueOnce([server])
+        .mockResolvedValueOnce([{ organizationId: 'org-home' }])
+      mockVerifyOAuthAccessToken.mockResolvedValueOnce(token('visitor-1', ['offline_access']))
+
+      expect((await callWithToken()).status).toBe(403)
+      expect(recordedParams()).toMatchObject({
+        workspaceId: null,
+        metadata: { organizationId: 'org-home', reason: 'INSUFFICIENT_SCOPE' },
+      })
+    })
+
+    it('records a public caller once public access is disabled, naming no one', async () => {
+      dbChainMockFns.limit.mockResolvedValueOnce([{ ...server, isPublic: true }])
+      permissionCheckMockFns.mockValidatePublicApiAllowed.mockRejectedValueOnce(
+        new MockPublicApiNotAllowedError()
+      )
+
+      expect((await callTool({})).status).toBe(403)
+      expect(recordedParams()).toMatchObject({
+        action: 'access.denied',
+        workspaceId: 'ws-1',
+        actorId: null,
+        resourceId: 'server-1',
+      })
+    })
+
+    it('records nothing for a missing or expired token', async () => {
+      dbChainMockFns.limit.mockResolvedValueOnce([server])
+      hybridAuthMockFns.mockCheckHybridAuth.mockResolvedValueOnce({
+        success: false,
+        error: 'Unauthorized',
+      })
+      expect((await callTool({})).status).toBe(401)
+
+      dbChainMockFns.limit.mockResolvedValueOnce([server])
+      mockVerifyOAuthAccessToken.mockRejectedValueOnce(
+        new MockInvalidOAuthAccessTokenError('expired')
+      )
+      expect((await callWithToken()).status).toBe(401)
+      expect(auditMockFns.mockRecordAccessDenied).not.toHaveBeenCalled()
+    })
   })
 
   it('replaces caller-supplied attribution for public workflow tools', async () => {

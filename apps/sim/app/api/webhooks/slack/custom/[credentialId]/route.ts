@@ -9,6 +9,7 @@ import {
   authenticateSlackCustomBotRequest,
   dispatchSlackCustomBotCredential,
   handleSlackAgentSessionStopped,
+  recordRejectedSlackCustomBotRequest,
 } from '@/lib/webhooks/slack-custom-ingress'
 import { getSlackDispatchResponse } from '@/lib/webhooks/slack-dispatch'
 import { dispatchSlackSearch } from '@/ee/slack-search/lib/dispatcher'
@@ -67,8 +68,11 @@ async function handleSlackCustomBotWebhook(
     rawBody,
     requestId,
   })
-  if (authentication instanceof Response) {
-    return authentication
+  if ('error' in authentication) {
+    if (authentication.workspaceId) {
+      recordRejectedSlackCustomBotRequest(credentialId, authentication.workspaceId, request)
+    }
+    return authentication.error
   }
 
   const [, dispatchResults] = await Promise.all([

@@ -124,6 +124,16 @@ export const mcpServerOperations = {
     contentDelivery: 'none',
     ...HUMAN_PRINCIPAL_POLICY,
   }),
+  // permission-group-exempt: public_api.use and the credential's own policy decide it, in the serve route.
+  /** Reaching a published server at its own URL, which `/api/mcp/serve/{serverId}` authorizes itself. */
+  serveWorkflowDeployment: defineWorkspaceOperation({
+    id: 'mcp_servers.workflow_deployments.serve',
+    oauthScope: 'api:read',
+    minimumRole: 'read',
+    workspaceApiKey: 'allow',
+    capability: 'none',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'workspace_api_key'],
+  }),
   createWorkflowDeploymentServer: defineWorkspaceOperation({
     id: 'mcp_servers.workflow_deployments.create_server',
     oauthScope: 'api:write',
