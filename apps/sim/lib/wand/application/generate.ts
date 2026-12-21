@@ -302,7 +302,7 @@ async function updateUserStatsForWand(
       ...toBillingContext(billingAttribution),
       entries: [
         {
-          category: 'model',
+          category: target.isBYOK ? 'model_unbilled' : 'model',
           source: 'wand',
           description: modelName,
           cost: costToStore,

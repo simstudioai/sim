@@ -227,7 +227,9 @@ export const MothershipView = memo(
         ref={ref}
         collapsed={isCollapsed}
         onInteraction={onUserInteraction}
-        className={className}
+        // The native page follows every width the panel passes through, so animating a
+        // collapse would squeeze it down to a sliver and leave it laid out that way while hidden.
+        className={cn(className, active?.type === 'browser' && 'transition-none!')}
       >
         <div className='flex min-h-0 flex-1 flex-col'>
           <ResourceTabs

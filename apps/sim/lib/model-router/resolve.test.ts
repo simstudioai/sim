@@ -126,7 +126,7 @@ describe('resolveAutoModel', () => {
       fallbackModel: 'claude-sonnet-5',
     })
 
-    expect(result.model).toBe('claude-sonnet-5-5')
+    expect(result.model).toBe('claude-sonnet-5-6')
     expect(result.tier).toBe('3')
   })
 
@@ -298,7 +298,7 @@ describe('resolveAutoModel', () => {
     })
     // Every text candidate is on Fireworks, so the backup must leave it.
     expect(result.model).toBe('fireworks/glm-5.3')
-    expect(result.backups).toEqual(['claude-sonnet-5-5'])
+    expect(result.backups).toEqual(['claude-sonnet-5-6'])
   })
 
   it('skips a backup this run cannot serve', async () => {

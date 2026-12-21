@@ -4,7 +4,7 @@ import type {
   SendGridContactObject,
   SendGridContactRequest,
 } from '@/tools/sendgrid/types'
-import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
+import { parseJsonParam, parseListIds, SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -73,22 +73,20 @@ export const sendGridAddContactTool: ToolConfig<AddContactParams, ContactResult>
       if (params.lastName) contact.last_name = params.lastName
 
       if (params.customFields) {
-        const customFields =
-          typeof params.customFields === 'string'
-            ? JSON.parse(params.customFields)
-            : params.customFields
-        contact.custom_fields = customFields as Record<string, unknown>
+        contact.custom_fields = parseJsonParam('customFields', params.customFields) as Record<
+          string,
+          unknown
+        >
       }
 
       const body: SendGridContactRequest = {
         contacts: [contact],
       }
 
-      if (params.listIds) {
-        body.list_ids = params.listIds.split(',').map((id) => id.trim())
-      }
+      const listIds = parseListIds(params.listIds)
+      if (listIds.length > 0) body.list_ids = listIds
 
-      return { body: JSON.stringify(body) }
+      return body
     },
   },
 

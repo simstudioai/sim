@@ -412,6 +412,7 @@ describe('v2 and CLI workflow protocol against PostgreSQL', () => {
     const deployed = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: sourceWorkflow.id,
+      auditActor: { actorId: userId },
       userId,
     })
     expect(deployed.success).toBe(true)

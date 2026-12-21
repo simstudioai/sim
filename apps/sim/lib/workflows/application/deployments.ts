@@ -2,8 +2,8 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   type Principal,
   resolvePrincipalAttribution,
+  resolvePrincipalAuditAttribution,
   resolvePrincipalSubjectUserId,
-  toPrincipalActor,
 } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -343,7 +343,7 @@ export const deployWorkflow = defineAuthorizedWorkflowUseCase({
           workflowId: context.workflowId,
           userId: attribution.attributedUserId,
           actorId: attribution.attributedUserId,
-          actor: toPrincipalActor(principal),
+          auditActor: resolvePrincipalAuditAttribution(principal),
           ...(principal.kind === 'delegated' ? { captureAnalytics: false as const } : {}),
           versionName: input.name,
           versionDescription: input.description,
@@ -390,8 +390,7 @@ export const undeployWorkflow = defineAuthorizedWorkflowUseCase({
     const result = await performFullUndeploy({
       workflowId: context.workflowId,
       userId: attribution.attributedUserId,
-      actorId: attribution.attributedUserId,
-      projectLegacyAudit: false,
+      auditActor: null,
       requestId: input.requestId,
     })
     if (!result.success) throw new Error(result.error || 'Failed to undeploy workflow')
@@ -450,7 +449,7 @@ export const activateWorkflowVersion = defineAuthorizedWorkflowUseCase({
         version,
         userId: attribution.attributedUserId,
         actorId: attribution.attributedUserId,
-        actor: toPrincipalActor(principal),
+        auditActor: resolvePrincipalAuditAttribution(principal),
         ...(principal.kind === 'delegated' ? { captureAnalytics: false as const } : {}),
         requestId: input.requestId,
         idempotencyKey: input.idempotencyKey,

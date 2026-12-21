@@ -64,6 +64,7 @@ function sync() {
       ['src-b', { id: 'sv-b' }],
     ]),
     needsConfigurationIds: new Set(),
+    auditActor: { actorId: 'promoter-1' },
     userId: 'promoter-1',
     requestId: 'request-1',
   })

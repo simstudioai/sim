@@ -41,7 +41,7 @@ If the model returns no answer for a metric, or an answer the metric doesn't all
 
 **Reference** is optional: the expected answer, sent with the content so the model can compare them. Use it to grade an answer against a known-good one.
 
-**Model** defaults to `claude-sonnet-5-5`. Sim Cloud supplies credentials for supported hosted models; other models and self-hosted deployments can require your own credentials.
+**Model** starts on **Auto** on Sim Cloud and on `claude-sonnet-5-6` on self-hosted Sim. Sim Cloud supplies credentials for supported hosted models; other models and self-hosted deployments can require your own credentials.
 
 Turn on **Reasons** to get a one-sentence reason for each metric in `<evaluator.results.name.reason>`. Reasons add output tokens.
 

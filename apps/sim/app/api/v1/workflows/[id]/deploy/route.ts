@@ -1,3 +1,4 @@
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -62,13 +63,15 @@ export const POST = withRouteHandler(
 
       logger.info(`Deploying workflow ${id} via v1 API`, { userId })
 
+      const principal = requireRateLimitPrincipal(rateLimit)
       const result = await withWebhookTriggerAdmission(
-        requireRateLimitPrincipal(rateLimit),
+        principal,
         { workflowId: id, workspaceId: target.workspaceId },
         (admit) =>
           performFullDeploy({
             workflowId: id,
             userId,
+            auditActor: resolvePrincipalAuditAttribution(principal),
             versionName: body.data.name,
             versionDescription: body.data.description ?? undefined,
             requestId,
@@ -151,7 +154,12 @@ export const DELETE = withRouteHandler(
 
       logger.info(`Undeploying workflow ${id} via v1 API`, { userId })
 
-      const result = await performFullUndeploy({ workflowId: id, userId, requestId })
+      const result = await performFullUndeploy({
+        workflowId: id,
+        userId,
+        auditActor: resolvePrincipalAuditAttribution(requireRateLimitPrincipal(rateLimit)),
+        requestId,
+      })
       if (!result.success) {
         return NextResponse.json(
           { error: result.error || 'Failed to undeploy workflow' },

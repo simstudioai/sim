@@ -67,10 +67,10 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Defaults to `claude-sonnet-5-5` |
+| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Defaults to `claude-sonnet-5-6` |
 
 - `DEFAULT_MODEL` also runs workflow test checks, and AI field generation when the deployment has no OpenAI (or Azure OpenAI) key or does not allow it.
-- Meeting summaries use it when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or when the deployment holds a platform key for its provider. Otherwise summaries use `claude-sonnet-5-5`, or fail when the deployment does not allow `anthropic`.
+- Meeting summaries use it when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or when the deployment holds a platform key for its provider. Otherwise summaries use `claude-sonnet-5-6`, or fail when the deployment does not allow `anthropic`.
 - When `ALLOWED_MODEL_PROVIDERS` is set and Anthropic is not usable, the default is the default model of the first listed provider the deployment can run (`bedrock/anthropic.claude-sonnet-5-5` for `bedrock`).
 - Set it when the deployment cannot reach Anthropic directly, for example to `bedrock/anthropic.claude-sonnet-5-5` on Bedrock.
 - A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to the default with a warning in the app log. Blocks that already name a model keep it.

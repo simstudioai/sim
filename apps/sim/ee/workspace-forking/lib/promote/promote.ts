@@ -16,6 +16,7 @@ import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
 import { notifyMcpToolServers } from '@/lib/mcp/workflow-mcp-sync'
 import {
+  type DeploymentAuditActor,
   enqueueWorkflowUndeploySideEffects,
   processWorkflowDeploymentOutboxEvent,
 } from '@/lib/workflows/deployment-outbox'
@@ -147,6 +148,7 @@ export interface PromoteForkParams {
   userId: string
   /** Whether the initiator is the person acting, so their access grants count. */
   userHoldsGrants: boolean
+  auditActor: DeploymentAuditActor
   /** Initiator's display name, stamped on the sync's Activity row. */
   actorName?: string
   /** Display name of the edge's other side, for the sync's Activity row title. */
@@ -1303,6 +1305,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           direction,
           userId,
           userHoldsGrants: params.userHoldsGrants,
+          auditActor: params.auditActor,
           result,
           targetIds: applied.deployTargetIds,
           undeployEventIds,
@@ -1335,6 +1338,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           needsConfigurationIds: needsConfigurationTargetIds,
           userId,
           userHoldsGrants: params.userHoldsGrants,
+          auditActor: params.auditActor,
           requestId,
         })
       }

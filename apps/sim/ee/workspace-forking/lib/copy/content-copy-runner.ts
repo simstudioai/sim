@@ -177,6 +177,7 @@ export async function runForkContentCopy(
           childWorkspaceId: contentPlan.childWorkspaceId,
           failures: [...resourceCounts.failures, ...fileFailures],
           deployedTargetWorkflowIds: payload.deployedTargetWorkflowIds,
+          documentMappingContext: contentPlan.documentMappingContext,
           requestId,
         })
     const copied = resourceCounts.copied + fileCounts.copied

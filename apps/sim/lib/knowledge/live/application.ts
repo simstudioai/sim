@@ -49,6 +49,7 @@ import {
 } from '@/lib/knowledge/live/account-session'
 import {
   listLiveAccounts,
+  loadSearchApprovals,
   type ResolvedLiveAccount,
   resolveListedLiveAccount,
   resolveLiveAccount,
@@ -80,6 +81,7 @@ import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/lib/k
 import { isManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-config'
 import { joinMessages } from '@/lib/knowledge/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { filtersByPerson, liveSearchGuidance } from '@/lib/knowledge/live/providers'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
@@ -104,6 +106,7 @@ import {
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   LIVE_SEARCH_PROVIDER_IDS,
+  supportsLiveSearchMode,
 } from '@/lib/knowledge/search/live-provider-catalog'
 import {
   encodeFirstPartyReference,
@@ -540,6 +543,51 @@ function nothingSearchedGuidance(
     : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
 }
 
+type UnreachedStatus = Pick<LiveSearchAccountStatus, 'status' | 'message'>
+
+/**
+ * Why a native query reached no account. Only a source the caller can connect themselves is a
+ * `reconnect`, the status that carries where to connect it. Never rejects: it words a status, and
+ * must not fail the search.
+ */
+async function unreachedQueryStatus(
+  { provider, accountId }: NativeSearchQuery,
+  owner: ResourceOwner,
+  source: string | undefined,
+  connected: readonly LiveAccount[],
+  /** Null when no organization decides. */
+  approvals: Promise<ReadonlyMap<string, boolean> | null>
+): Promise<UnreachedStatus> {
+  const unavailable = (message: string): UnreachedStatus => ({ status: 'unavailable', message })
+  if (source && source !== provider) return unavailable(`The source filter leaves ${provider} out.`)
+  /** Its accounts were all tried, so one that is connected can only have failed on the ID. */
+  if (accountId && connected.some((account) => account.provider === provider))
+    return unavailable(
+      `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`
+    )
+  try {
+    const [approved, enabled] = await Promise.all([
+      approvals,
+      isSearchProviderEnabled(provider, resourceScopeFromOwner(owner)),
+    ])
+    if (!enabled) return unavailable(`${provider} is not available for Search here.`)
+    if (approved && approved.get(provider) !== true)
+      return unavailable(
+        `This organization has not approved ${provider} for Search. An organization admin can approve it.`
+      )
+  } catch {
+    return unavailable(`Not searched: no ${provider} account could be found for you. Try again.`)
+  }
+  if (!supportsLiveSearchMode(provider, 'member'))
+    return unavailable(
+      `Admins manage the ${provider} connection, and no ${provider} source is open to you. Ask an admin for access.`
+    )
+  return {
+    status: 'reconnect',
+    message: `Not searched: you have not connected your ${provider} account. Connect it, then search again.`,
+  }
+}
+
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
@@ -653,12 +701,28 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           nativesFor(account).length > 0
       )
       .sort(compareAccounts)
+    const unreached = [...(queries ?? []).entries()].filter(
+      ([, query]) => !reachable.some((account) => targetsAccount(query, account))
+    )
+    /** Worded beside the search, so results do not wait for it. */
+    const approvals = unreached.length ? loadSearchApprovals(input) : Promise.resolve(null)
+    approvals.catch(() => {})
+    const unreachedStatuses = Promise.all(
+      unreached.map(async ([queryIndex, query]): Promise<LiveSearchAccountStatus> => ({
+        accountId: query.accountId ?? '',
+        provider: query.provider,
+        queryIndex,
+        displayName: query.provider,
+        ...(await unreachedQueryStatus(query, input, filters?.source, allAccounts, approvals)),
+      }))
+    )
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
     const eligible = reachable.filter(
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
-    const noAccountSearched = !queries && reachable.length === 0
+    /** A native query's own status says why it reached no account, unless there are none at all. */
+    const noAccountSearched = reachable.length === 0 && (!queries || allAccounts.length === 0)
     const selected = eligible.slice(0, MAX_ACCOUNTS)
     await input.admitReads?.(selected.length)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
@@ -1189,17 +1253,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             status: 'unavailable',
             message,
           })
-    for (const [queryIndex, query] of (queries ?? []).entries()) {
-      if (!reachable.some((account) => targetsAccount(query, account)))
-        accounts.push({
-          accountId: query.accountId ?? '',
-          provider: query.provider,
-          queryIndex,
-          displayName: query.provider,
-          status: 'reconnect',
-          message: 'No connection with this provider is configured and approved in this scope.',
-        })
-    }
+    accounts.push(...(await unreachedStatuses))
     for (const [index, account] of accounts.entries())
       if (account.status === 'reconnect')
         accounts[index] = { ...account, connect: connectHint(account.provider, input) }

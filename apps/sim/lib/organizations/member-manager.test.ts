@@ -40,6 +40,7 @@ const mocks = {
 const input = {
   organizationId: 'org',
   actorUserId: 'actor',
+  auditActor: { actorId: 'actor' },
   userId: 'target',
   role: 'admin' as const,
 }

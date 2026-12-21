@@ -1,5 +1,4 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import type { PrincipalActor } from '@sim/auth/principal'
 import { db, workflow as workflowTable, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
@@ -26,6 +25,7 @@ import {
 } from '@/lib/workflows/deployment-lifecycle'
 import {
   DEPLOYMENT_READINESS_COMPONENTS,
+  type DeploymentAuditActor,
   enqueueWorkflowDeploymentPreparation,
   enqueueWorkflowUndeploySideEffects,
   notifySocketDeploymentChanged,
@@ -133,11 +133,11 @@ export interface PerformFullDeployParams {
   /** Correlation ID for logging and outbox tracing. */
   requestId?: string
   /**
-   * Override the actor ID used in audit logs and the `deployedBy` field.
-   * Defaults to `userId`. Use `'admin-api'` for admin-initiated actions.
+   * Override the actor ID used for the `deployedBy` field. Defaults to `userId`.
+   * Use `'admin-api'` for admin-initiated actions.
    */
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   /**
    * The application gates on the exact draft snapshot this deploy publishes (see
@@ -270,7 +270,7 @@ export async function prepareWorkflowSnapshotDeployment(params: {
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId: params.params.userId,
-        actor: params.params.actor,
+        auditActor: params.params.auditActor,
         captureAnalytics: params.params.captureAnalytics,
         requestId: params.requestId,
         checkpoints: {},
@@ -599,9 +599,8 @@ export interface PerformFullUndeployParams {
   workflowId: string
   userId: string
   requestId?: string
-  /** Override the actor ID used in audit logs. Defaults to `userId`. */
-  actorId?: string
-  projectLegacyAudit?: boolean
+  /** Who the audit entry names, or `null` when the caller records its own. */
+  auditActor: DeploymentAuditActor | null
 }
 
 export interface PerformFullUndeployResult {
@@ -620,8 +619,7 @@ export interface PerformFullUndeployResult {
 export async function performFullUndeploy(
   params: PerformFullUndeployParams
 ): Promise<PerformFullUndeployResult> {
-  const { workflowId, userId } = params
-  const actorId = params.actorId ?? userId
+  const { workflowId, userId, auditActor } = params
   const requestId = params.requestId ?? generateRequestId()
 
   const lockDenial = await workflowLockDenial(workflowId)
@@ -664,15 +662,17 @@ export async function performFullUndeploy(
     // Telemetry is best-effort
   }
 
-  if (params.projectLegacyAudit !== false) {
+  if (auditActor) {
     recordAudit({
       workspaceId: (workflowData.workspaceId as string) || null,
-      actorId: actorId,
+      actorId: auditActor.actorId,
+      actorName: auditActor.actorName,
       action: AuditAction.WORKFLOW_UNDEPLOYED,
       resourceType: AuditResourceType.WORKFLOW,
       resourceId: workflowId,
       resourceName: (workflowData.name as string) || undefined,
       description: `Undeployed workflow "${(workflowData.name as string) || workflowId}"`,
+      ...(auditActor.actor ? { metadata: { actor: auditActor.actor } } : {}),
     })
   }
 
@@ -703,9 +703,9 @@ export interface PerformActivateVersionParams {
   idempotencyKey?: string
   /** Correlation ID for logging and outbox tracing. */
   requestId?: string
-  /** Override the actor ID used in audit logs. Defaults to `userId`. */
+  /** Override the actor ID stored on the deployment operation. Defaults to `userId`. */
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   /**
    * The application gates on the stored version this activation makes live (see
@@ -855,7 +855,7 @@ export async function performActivateVersion(
       version,
       userId,
       actorId,
-      actor: params.actor,
+      auditActor: params.auditActor,
       captureAnalytics: params.captureAnalytics,
       name: params.name,
       description: params.description,
@@ -879,7 +879,7 @@ async function performStableVersionActivation(params: {
   version: number
   userId: string
   actorId: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   name?: string | null
   description?: string | null
@@ -929,7 +929,7 @@ async function performStableVersionActivation(params: {
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId: params.userId,
-        actor: params.actor,
+        auditActor: params.auditActor,
         captureAnalytics: params.captureAnalytics,
         requestId: params.requestId,
         checkpoints: {},

@@ -83,11 +83,39 @@ async function send<T = unknown>(
     : contents.debugger.sendCommand(method, params))) as T
 }
 
+/** Told of each pointer input the agent sends, and of its typing, before the page gets it. */
+export interface AgentInputObserver {
+  pointer: (contents: WebContents, x: number, y: number, press: boolean) => void
+  typing: (contents: WebContents) => void
+}
+let inputObserver: AgentInputObserver | null = null
+
+export function observeAgentInput(observer: AgentInputObserver): void {
+  inputObserver = observer
+}
+
+function notifyInputObserver(
+  contents: WebContents,
+  method: string,
+  { type, x, y }: Record<string, unknown>
+): void {
+  try {
+    if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
+      inputObserver?.typing(contents)
+    else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
+      inputObserver?.pointer(contents, x, y, type === 'mousePressed')
+  } catch (error) {
+    // What the user is shown must never cost the agent its input.
+    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
+  }
+}
+
 async function sendInput(
   contents: WebContents,
   method: string,
   params: Record<string, unknown>
 ): Promise<void> {
+  notifyInputObserver(contents, method, params)
   agentInputDepthByContents.set(contents, (agentInputDepthByContents.get(contents) ?? 0) + 1)
   let timer: NodeJS.Timeout | undefined
   let expired = false

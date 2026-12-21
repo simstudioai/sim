@@ -1,3 +1,4 @@
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -81,11 +82,19 @@ export const POST = withRouteHandler(
 
       logger.info(`Rolling back workflow ${id} to version ${version} via v1 API`, { userId })
 
+      const principal = requireRateLimitPrincipal(rateLimit)
       const result = await withWebhookTriggerAdmission(
-        requireRateLimitPrincipal(rateLimit),
+        principal,
         { workflowId: id, workspaceId: target.workspaceId },
         (admitVersion) =>
-          performActivateVersion({ workflowId: id, version, userId, requestId, admitVersion })
+          performActivateVersion({
+            workflowId: id,
+            version,
+            userId,
+            auditActor: resolvePrincipalAuditAttribution(principal),
+            requestId,
+            admitVersion,
+          })
       )
 
       if (!result.success) {

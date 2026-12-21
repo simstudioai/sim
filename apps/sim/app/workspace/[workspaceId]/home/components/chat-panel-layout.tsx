@@ -12,6 +12,8 @@ import { ArrowLeft, PanelLeft } from '@sim/emcn/icons'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface ChatPanelLayoutProps {
+  /** The whole chat area, conversation and panel together. */
+  ref?: Ref<HTMLDivElement>
   children: ReactNode
   header?: ReactNode
   panel: ReactNode
@@ -27,6 +29,7 @@ interface ChatPanelLayoutProps {
 
 /** Shared resize handle and collapse control for resources and Search results. */
 export function ChatPanelLayout({
+  ref,
   children,
   header,
   panel,
@@ -45,6 +48,7 @@ export function ChatPanelLayout({
   }`
   return (
     <div
+      ref={ref}
       className={cn(
         'relative flex h-full min-h-0 min-w-0 bg-[var(--bg)]',
         RESOURCE_HEADER_CLASSES.layout
