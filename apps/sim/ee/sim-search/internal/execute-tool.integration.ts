@@ -33,14 +33,14 @@ import {
   createModelInputProvenanceRequestMetadata,
 } from '@/lib/execution/model-input-provenance'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
-import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
-import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
 import {
   listLiveSearchAccounts,
   type LiveContributionItem,
   readLiveDocument,
   searchLiveKnowledge,
-} from '@/ee/sim-search/live/application'
+} from '@/lib/knowledge/live/application'
+import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
+import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { extractErrorMessage } from '@/tools/error-extractors'
 
@@ -56,8 +56,8 @@ const { searchAvailable, liveItems } = vi.hoisted(() => ({
    */
   liveItems: { value: null as LiveContributionItem[] | null },
 }))
-vi.mock('@/ee/sim-search/live/application', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/ee/sim-search/live/application')>()
+vi.mock('@/lib/knowledge/live/application', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/knowledge/live/application')>()
   return {
     ...actual,
     searchLiveKnowledge: {

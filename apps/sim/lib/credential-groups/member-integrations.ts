@@ -10,7 +10,7 @@ import {
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
-import { LIVE_SEARCH_SCOPE_FIELDS } from '@/ee/sim-search/live/policy-schema'
+import { LIVE_SEARCH_SCOPE_FIELDS } from '@/lib/knowledge/live/policy-schema'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchMcpConnector,

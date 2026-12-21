@@ -12,8 +12,10 @@ const mocks = vi.hoisted(() => ({
   replacement: vi.fn(),
   appAvailable: vi.fn(),
 }))
-vi.mock('@/ee/slack-search/application/repository', () => ({
+vi.mock('@/lib/credentials/slack-search-installation', () => ({
   findSlackSearchInstallation: mocks.installation,
+}))
+vi.mock('@/ee/slack-search/application/repository', () => ({
   loadSlackSearchCredential: mocks.credential,
 }))
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)

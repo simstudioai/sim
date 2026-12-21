@@ -9,6 +9,11 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
+import {
+  defaultLiveSearchPolicy,
+  LIVE_SEARCH_SCOPE_FIELDS,
+  LIVE_SEARCH_SERVICE_PROVIDERS,
+} from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AssistantAccountIntegrations } from '@/app/o/[organizationId]/integrations/assistant-account-integrations'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -37,11 +42,6 @@ import {
   useSearchIntegrations,
   useUpdateSearchIntegration,
 } from '@/ee/sim-search/hooks/search-integrations'
-import {
-  defaultLiveSearchPolicy,
-  LIVE_SEARCH_SCOPE_FIELDS,
-  LIVE_SEARCH_SERVICE_PROVIDERS,
-} from '@/ee/sim-search/live/policy-schema'
 import {
   getLiveSearchAccessAvailability,
   LIVE_SEARCH_SOURCE_TYPES,

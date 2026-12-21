@@ -12,8 +12,8 @@ import {
 } from '@/lib/credential-groups/managed-mcp-service'
 import { ensureWorkspaceAccountsGroup } from '@/lib/credential-groups/service'
 import type { DbTransaction } from '@/lib/db/types'
-import type { ManagedSearchMcpProvider } from '@/ee/sim-search/live/managed-mcp-config'
-import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
+import type { ManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-config'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 
 /**
  * A search provider ready for source approval. `validated` is set only when approval will create

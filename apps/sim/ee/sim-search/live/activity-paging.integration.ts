@@ -10,8 +10,8 @@ import { member, organization, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { NativeSearchError } from '@/ee/sim-search/live/http'
-import type { LiveAccount, NativeActivityInput, NativeDocument } from '@/ee/sim-search/live/types'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import type { LiveAccount, NativeActivityInput, NativeDocument } from '@/lib/knowledge/live/types'
 
 interface FakeItem {
   id: string
@@ -31,8 +31,8 @@ const { fakes } = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/ee/sim-search/live/accounts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/ee/sim-search/live/accounts')>()),
+vi.mock('@/lib/knowledge/live/accounts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/live/accounts')>()),
   listLiveAccounts: async () => fakes.accounts.map(({ account }) => account),
   resolveListedLiveAccount: async (_owner: unknown, _userId: string, account: LiveAccount) => ({
     account,
@@ -40,7 +40,7 @@ vi.mock('@/ee/sim-search/live/accounts', async (importOriginal) => ({
   }),
 }))
 
-vi.mock('@/ee/sim-search/live/account-session', () => ({
+vi.mock('@/lib/knowledge/live/account-session', () => ({
   openLiveAccountSession: async ({ resolved }: { resolved: { account: LiveAccount } }) => {
     const fake = fakes.accounts.find(({ account }) => account.id === resolved.account.id)
     if (!fake) throw new Error('Unknown fake account')

@@ -32,15 +32,6 @@ export async function loadSlackSearchCredential(credentialId: string, organizati
   return { ...secret, appKind: row.appKind, version: secret.credentialVersion }
 }
 
-export async function findSlackSearchInstallation(credentialId: string) {
-  const [row] = await db
-    .select()
-    .from(slackSearchInstallation)
-    .where(eq(slackSearchInstallation.credentialId, credentialId))
-    .limit(1)
-  return row ?? null
-}
-
 export async function recordSlackSearchOutcome(
   installation: SlackSearchInstallation,
   outcome: string

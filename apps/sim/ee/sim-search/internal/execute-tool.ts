@@ -16,10 +16,10 @@ import {
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import { withSearchDiagnosticScope } from '@/lib/knowledge/search/diagnostics'
 import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
 import { respondWithResultProvenance } from '@/ee/sim-search/internal/provenance'
-import { LiveReadError } from '@/ee/sim-search/live/read-error'
 
 const logger = createLogger('OrganizationSearchToolExecution')
 const FAILURE_MESSAGE = 'Unable to complete this Organization Search operation'

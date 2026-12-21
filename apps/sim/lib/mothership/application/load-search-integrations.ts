@@ -2,13 +2,13 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { listOrganizationAccountWorkspaces } from '@/lib/credentials/application/organization-account-workspaces'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
+import { listLiveSearchAccounts } from '@/lib/knowledge/live/application'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
 import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
-import { listLiveSearchAccounts } from '@/ee/sim-search/live/application'
 
 const MAX_INVENTORY_BYTES = 256 * 1024
 const logger = createLogger('CopilotSearchIntegrations')

@@ -60,8 +60,8 @@ vi.mock('@/lib/knowledge/application/connector-access', () => ({
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 vi.mock('@/connectors/registry', () => ({ CONNECTOR_META_REGISTRY: {} }))
 vi.mock('@/lib/knowledge/connectors/search-connectors', () => simSearchConnectorsMock)
-vi.mock('@/ee/sim-search/live/application', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/ee/sim-search/live/application')>()),
+vi.mock('@/lib/knowledge/live/application', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/live/application')>()),
   searchLiveKnowledge: { execute: mocks.liveSearch },
 }))
 

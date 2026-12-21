@@ -683,16 +683,6 @@
   "apps/sim/ee/sim-search/lib/mcp/route-handler.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/ee/sim-search/live/application.test.ts": {
-    "TS2345": 1,
-    "TS2353": 1
-  },
-  "apps/sim/ee/sim-search/live/discussion-reads.test.ts": {
-    "TS2741": 1
-  },
-  "apps/sim/ee/sim-search/live/scoped-search.test.ts": {
-    "TS2741": 1
-  },
   "apps/sim/ee/slack-search/application/identity.test.ts": {
     "TS2352": 1
   },
@@ -1544,6 +1534,16 @@
   "apps/sim/lib/knowledge/documents/workspace-source-provenance.test.ts": {
     "TS2339": 1,
     "TS2345": 4
+  },
+  "apps/sim/lib/knowledge/live/application.test.ts": {
+    "TS2345": 1,
+    "TS2353": 1
+  },
+  "apps/sim/lib/knowledge/live/discussion-reads.test.ts": {
+    "TS2741": 1
+  },
+  "apps/sim/lib/knowledge/live/scoped-search.test.ts": {
+    "TS2741": 1
   },
   "apps/sim/lib/knowledge/orchestration/connector-access.test.ts": {
     "TS2345": 1,

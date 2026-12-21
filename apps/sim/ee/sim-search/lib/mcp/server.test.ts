@@ -68,8 +68,8 @@ vi.mock('@/lib/api/server/routes/v2-json-route', () => ({
   ...apiServerRoutesMock,
   v2RateLimits: { publicApi: { enforce: hoisted.rateLimit } },
 }))
-vi.mock('@/ee/sim-search/live/application', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/ee/sim-search/live/application')>()),
+vi.mock('@/lib/knowledge/live/application', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/live/application')>()),
   searchLiveKnowledge: { execute: hoisted.liveSearch },
   readLiveDocument: { execute: hoisted.liveRead },
 }))
@@ -78,14 +78,14 @@ vi.mock('@/ee/sim-search/application/chat', () => ({
 }))
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { NO_PEOPLE_MATCH_NOTE } from '@/lib/people/directory-lookup'
-import { createKnowledgeMcpServer } from '@/ee/sim-search/lib/mcp/server'
 import {
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
   LIVE_NOT_STARTED_MESSAGE,
   LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
-} from '@/ee/sim-search/live/application'
+} from '@/lib/knowledge/live/application'
+import { NO_PEOPLE_MATCH_NOTE } from '@/lib/people/directory-lookup'
+import { createKnowledgeMcpServer } from '@/ee/sim-search/lib/mcp/server'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const mocks = hoisted

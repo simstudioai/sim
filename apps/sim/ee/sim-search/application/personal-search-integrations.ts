@@ -20,10 +20,10 @@ import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/au
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
+import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
+import { LIVE_SEARCH_SCOPE_FIELDS } from '@/lib/knowledge/live/policy-schema'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
-import { listSavedSearchCredentials } from '@/ee/sim-search/live/accounts'
-import { LIVE_SEARCH_SCOPE_FIELDS } from '@/ee/sim-search/live/policy-schema'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchSavedMemberProvider,

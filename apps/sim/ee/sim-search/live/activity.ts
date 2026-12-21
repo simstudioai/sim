@@ -21,12 +21,8 @@ import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/avail
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
-import { liveReferenceOwner } from '@/lib/knowledge/search/live-reference'
-import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
-import { openLiveAccountSession } from '@/ee/sim-search/live/account-session'
-import { listLiveAccounts, resolveListedLiveAccount } from '@/ee/sim-search/live/accounts'
+import { openLiveAccountSession } from '@/lib/knowledge/live/account-session'
+import { listLiveAccounts, resolveListedLiveAccount } from '@/lib/knowledge/live/accounts'
 import {
   type AccountActivity,
   type ActivityBound,
@@ -36,19 +32,23 @@ import {
   mergeActivityPage,
   readActivityCursor,
   writeActivityCursor,
-} from '@/ee/sim-search/live/activity-page'
-import { connectHint, liveCoverage, notConnectedSources } from '@/ee/sim-search/live/application'
+} from '@/lib/knowledge/live/activity-page'
+import { connectHint, liveCoverage, notConnectedSources } from '@/lib/knowledge/live/application'
 import {
   candidateFor,
   compareAccounts,
   safeContent,
   verifyCandidates,
-} from '@/ee/sim-search/live/candidates'
-import { NativeSearchError } from '@/ee/sim-search/live/http'
-import { joinMessages } from '@/ee/sim-search/live/pages'
-import { loadLiveSearchPolicies } from '@/ee/sim-search/live/policy-store'
-import { supportsActivity } from '@/ee/sim-search/live/providers'
-import type { LiveAccount, NativeActivityEvent } from '@/ee/sim-search/live/types'
+} from '@/lib/knowledge/live/candidates'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { joinMessages } from '@/lib/knowledge/live/pages'
+import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
+import { supportsActivity } from '@/lib/knowledge/live/providers'
+import type { LiveAccount, NativeActivityEvent } from '@/lib/knowledge/live/types'
+import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
+import { liveReferenceOwner } from '@/lib/knowledge/search/live-reference'
+import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('LiveActivity')

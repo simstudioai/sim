@@ -6,10 +6,16 @@ import {
 } from '@sim/testing/mocks/webhooks-processor.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch } = vi.hoisted(() => ({
-  mockHandleChallenge: vi.fn(),
-  mockVerifySignature: vi.fn(),
-  mockDispatchSearch: vi.fn(),
+const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch, mockFindInstallation } =
+  vi.hoisted(() => ({
+    mockHandleChallenge: vi.fn(),
+    mockVerifySignature: vi.fn(),
+    mockDispatchSearch: vi.fn(),
+    mockFindInstallation: vi.fn(),
+  }))
+
+vi.mock('@/lib/credentials/slack-search-installation', () => ({
+  findSlackSearchInstallation: mockFindInstallation,
 }))
 
 vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockDispatchSearch }))
@@ -60,6 +66,7 @@ function webhook(id: string) {
 describe('Slack custom-bot webhook route', () => {
   beforeEach(() => {
     mockDispatchSearch.mockResolvedValue(undefined)
+    mockFindInstallation.mockResolvedValue({ id: 'installation-1' })
     mockHandleChallenge.mockReturnValue(null)
     mockVerifySignature.mockReturnValue(null)
     mockParseWebhookBody.mockResolvedValue({
@@ -110,6 +117,14 @@ describe('Slack custom-bot webhook route', () => {
     mockDispatchSearch.mockRejectedValue(new Error('Queue unavailable'))
     const response = await POST(makeRequest(), context)
     expect(response.status).toBeGreaterThanOrEqual(500)
+    expect(mockDispatchResolvedWebhookTarget).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Slack search alone for a bot without a Search installation', async () => {
+    mockFindInstallation.mockResolvedValue(null)
+    const response = await POST(makeRequest(), context)
+    expect(response.status).toBe(200)
+    expect(mockDispatchSearch).not.toHaveBeenCalled()
     expect(mockDispatchResolvedWebhookTarget).toHaveBeenCalledOnce()
   })
 

@@ -31,6 +31,7 @@ import {
   searchSetupAccessParam,
   searchSetupParam,
 } from '@/lib/knowledge/connectors/search-setup-params'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
@@ -44,7 +45,6 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 

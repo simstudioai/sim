@@ -23,15 +23,15 @@ import {
   searchSetupParam,
   serializeSearchSetup,
 } from '@/lib/knowledge/connectors/search-setup-params'
-import { organizationRoutes } from '@/lib/navigation/paths'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import {
   defaultLiveSearchPolicy,
   LIVE_SEARCH_SERVICE_PROVIDERS,
   type LiveSearchPolicy,
   normalizeLiveSearchPolicy,
-} from '@/ee/sim-search/live/policy-schema'
+} from '@/lib/knowledge/live/policy-schema'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
 
 interface LiveSearchPolicyModalProps {

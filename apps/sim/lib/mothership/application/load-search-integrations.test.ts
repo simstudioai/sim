@@ -15,7 +15,7 @@ vi.mock('@/lib/credentials/application/organization-account-workspaces', () => (
   listOrganizationAccountWorkspaces: { execute: accountWorkspaces },
 }))
 
-vi.mock('@/ee/sim-search/live/application', () => ({
+vi.mock('@/lib/knowledge/live/application', () => ({
   listLiveSearchAccounts: { execute: liveAccounts },
 }))
 

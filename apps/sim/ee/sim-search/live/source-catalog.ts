@@ -10,6 +10,10 @@ import {
 import { isPersonalOrganizationServiceAccount } from '@/lib/credentials/service-account-provider-ids'
 import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
 import {
+  isManagedSearchMcpProvider,
+  type ManagedSearchMcpProvider,
+} from '@/lib/knowledge/live/managed-mcp-config'
+import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   LIVE_SEARCH_PROVIDER_IDS,
   type LiveSearchProviderId,
@@ -18,10 +22,6 @@ import {
 import { getServiceConfigByServiceId } from '@/lib/oauth/utils'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorMeta } from '@/connectors/types'
-import {
-  isManagedSearchMcpProvider,
-  type ManagedSearchMcpProvider,
-} from '@/ee/sim-search/live/managed-mcp-config'
 
 /** Fixed member OAuth servers; a REST token cannot stand in for these search grants. */
 export function liveSearchMcpConnector(type: string): ManagedSearchMcpProvider | null {

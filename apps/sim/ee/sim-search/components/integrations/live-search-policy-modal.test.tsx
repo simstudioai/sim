@@ -8,8 +8,8 @@ import {
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn() }))
 vi.mock('next/navigation', () => nextNavigationMock)

@@ -49,6 +49,7 @@ import {
   ServiceAccountSecretError,
   verifyAndBuildServiceAccountSecret,
 } from '@/lib/credentials/service-account-secret'
+import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import {
   getTokenServiceAccountDomainDefault,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -69,7 +70,6 @@ import {
   SLACK_CUSTOM_BOT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_SECRET_TYPE,
 } from '@/lib/oauth/types'
-import { findSlackSearchInstallation } from '@/ee/slack-search/application/repository'
 
 const logger = createLogger('CredentialOrchestration')
 type CredentialRow = typeof credential.$inferSelect
