@@ -16,7 +16,7 @@ import {
   projectResolvedModelInput,
   selectModelSchemaInputPaths,
 } from '@/lib/execution/model-input-provenance'
-import { readUserFileContent } from '@/lib/execution/payloads/materialization.server'
+import { readUserFileContentWithContributors } from '@/lib/execution/payloads/materialization.server'
 import {
   inspectPrivateToolMetadataEnvelope,
   inspectPrivateToolMetadataResponseCapability,
@@ -38,6 +38,7 @@ import {
 } from '@/lib/permission-groups/governed-subject'
 import {
   areModelSafeWorkspaceFileKeys,
+  isOpaqueWorkspaceFileEgressSafe,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
@@ -793,6 +794,7 @@ async function buildMothershipFileAttachments(
   )
   if (!modelSafe) throw new Error(MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE)
 
+  const { workspaceId } = ctx
   const attachments: MothershipFileAttachment[] = []
   for (let fileIndex = 0; fileIndex < userFiles.length; fileIndex++) {
     const userFile = userFiles[fileIndex]
@@ -805,22 +807,29 @@ async function buildMothershipFileAttachments(
     ) {
       throw new Error('Mothership inline file content cannot contain secret references')
     }
-    const base64 = await readUserFileContent(userFile, {
-      encoding: 'base64',
-      userId: ctx.userId,
-      workspaceId: ctx.workspaceId,
-      workflowId: ctx.workflowId,
-      executionId: ctx.executionId,
-      largeValueExecutionIds: ctx.largeValueExecutionIds,
-      largeValueKeys: ctx.largeValueKeys,
-      fileKeys: ctx.fileKeys,
-      allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
-      requestId,
-      logger,
-      reader: createToolFileReader(ctx),
-      maxBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
-      maxSourceBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
-    })
+    const { content: base64, renderedContributingFiles } =
+      await readUserFileContentWithContributors(userFile, {
+        encoding: 'base64',
+        userId: ctx.userId,
+        workspaceId: ctx.workspaceId,
+        workflowId: ctx.workflowId,
+        executionId: ctx.executionId,
+        largeValueExecutionIds: ctx.largeValueExecutionIds,
+        largeValueKeys: ctx.largeValueKeys,
+        fileKeys: ctx.fileKeys,
+        allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
+        requestId,
+        logger,
+        reader: createToolFileReader(ctx),
+        maxBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
+        maxSourceBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
+      })
+    // A page or generated document inlines the files it embeds, so each must be safe to send too.
+    for (const identity of renderedContributingFiles ?? []) {
+      if (!workspaceId || !(await isOpaqueWorkspaceFileEgressSafe(workspaceId, identity))) {
+        throw new Error(MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE)
+      }
+    }
 
     const content = createFileContentFromBase64(base64, userFile.type)
     if (!content) {
