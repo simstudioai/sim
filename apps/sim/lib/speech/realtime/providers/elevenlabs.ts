@@ -1,7 +1,11 @@
 import type { SpeechSession } from '@sim/speech-protocol'
 import { z } from 'zod'
 import { env } from '@/lib/core/config/env'
-import { ELEVENLABS_DICTATION_MODEL, ELEVENLABS_MEETING_MODEL } from '@/lib/speech/realtime/catalog'
+import {
+  ELEVENLABS_DICTATION_MODEL,
+  ELEVENLABS_MEETING_MODEL,
+  ELEVENLABS_MEETING_WITH_KEYTERMS,
+} from '@/lib/speech/realtime/catalog'
 import { SpeechTokenError } from '@/lib/speech/realtime/errors'
 import { requestSpeechCredential } from '@/lib/speech/realtime/provider-request'
 import type { RealtimeSpeechAdapter, RealtimeSpeechRequest } from '@/lib/speech/realtime/types'
@@ -35,9 +39,13 @@ async function requestElevenLabsToken(maxSessionSeconds?: number): Promise<strin
 
 /**
  * A meeting track: one line per turn, with word times, a keepalive the desktop watches, zero
- * retention, and speakers told apart on the other people's track.
+ * retention, the meeting's key terms, and speakers told apart on the other people's track.
  */
-async function meetingSession({ diarize, maxMs }: RealtimeSpeechRequest): Promise<SpeechSession> {
+async function meetingSession({
+  diarize,
+  maxMs,
+  keyterms = [],
+}: RealtimeSpeechRequest): Promise<SpeechSession> {
   const maxSessionSeconds = Math.max(Math.floor(maxMs / 1_000), 1)
   const token = await requestElevenLabsToken(maxSessionSeconds)
   const query = new URLSearchParams({
@@ -53,11 +61,13 @@ async function meetingSession({ diarize, maxMs }: RealtimeSpeechRequest): Promis
     multilang_mode: 'true',
     /** Has it answer even silence, which is how the desktop knows its sound arrives. */
     keepalive_interval_ms: '3000',
-    /** Zero retention: people are told no audio is saved. */
+    /** Zero retention at the provider. */
     enable_logging: 'false',
-    ...(diarize ? { diarize: 'true' } : {}),
+    /** Names a voice when the conversation does, as an introduction or a greeting. */
+    ...(diarize ? { diarize: 'true', infer_speaker_names: 'true' } : {}),
     token,
   })
+  for (const term of keyterms) query.append('keyterms', term)
   return {
     protocol: 'elevenlabs-realtime',
     url: `${ELEVENLABS_WS_URL}?${query}`,
@@ -88,8 +98,10 @@ async function dictationSession({ maxMs }: RealtimeSpeechRequest): Promise<Speec
 export const elevenLabsSpeechAdapter: RealtimeSpeechAdapter = {
   protocol: 'elevenlabs-realtime',
   isConfigured: () => Boolean(env.ELEVENLABS_API_KEY?.trim()),
-  model: (purpose) =>
-    purpose === 'meeting' ? ELEVENLABS_MEETING_MODEL : ELEVENLABS_DICTATION_MODEL,
+  model: (purpose, keyterms = []) => {
+    if (purpose === 'dictation') return ELEVENLABS_DICTATION_MODEL
+    return keyterms.length > 0 ? ELEVENLABS_MEETING_WITH_KEYTERMS : ELEVENLABS_MEETING_MODEL
+  },
   createSession: (request) =>
     request.purpose === 'meeting' ? meetingSession(request) : dictationSession(request),
 }

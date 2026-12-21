@@ -227,10 +227,8 @@ export default defineConfig({
       createLogger('TriggerInit').error('Could not distrust compromised CA roots', tlsTrust)
     }
     markInsideTriggerRun()
-    const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
-    reportAccountTokenSealing()
-    const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
-    reportWorkflowSecretSealing()
+    const { reportSecretSealing } = await import('@sim/db/sealed-text')
+    reportSecretSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
   },

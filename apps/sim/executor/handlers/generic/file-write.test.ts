@@ -62,7 +62,7 @@ describe('File Write executor inputs', () => {
       expect.objectContaining({
         path: ['content'],
         message:
-          'Provide exactly one of content (text to write) or fileInput (an existing file to store).',
+          'Provide exactly one of content (text or base64 to write) or fileInput (an existing file to store).',
       }),
     ])
   })

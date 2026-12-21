@@ -7,9 +7,8 @@ vi.mock('@sim/logger', () => ({
   createLogger: () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }),
 }))
 
-const { authorizeForSecret, revokeSecretAuthorization } = await import(
-  '@/main/browser-credentials/os-auth'
-)
+const { authorizeForSecret, revokeSecretAuthorization } =
+  await import('@/main/browser-credentials/os-auth')
 
 const {
   mockPromptTouchID: promptTouchID,

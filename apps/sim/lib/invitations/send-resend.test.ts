@@ -20,6 +20,7 @@ const revision = new Date('2026-01-01')
 const input = {
   invitationId: 'inv',
   actorUserId: 'actor',
+  actorHoldsGrants: true,
   expectedOrganizationId: 'org',
   expectedUpdatedAt: revision,
   currentToken: 'original-token',
@@ -58,6 +59,7 @@ describe('resend preparation and compensation', () => {
       expect.anything(),
       expect.objectContaining({ id: 'inv' }),
       'actor',
+      true,
       'org'
     )
     expect(mocks.policy.mock.invocationCallOrder[0]).toBeLessThan(

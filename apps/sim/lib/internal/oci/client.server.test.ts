@@ -1138,8 +1138,7 @@ describe('credential-bound OCI client', () => {
   it('does not start a pinned request when destination validation outlives the deadline', async () => {
     vi.useFakeTimers()
     let finishValidation:
-      | ((value: { isValid: true; resolvedIP: string; originalHostname: string }) => void)
-      | undefined
+      ((value: { isValid: true; resolvedIP: string; originalHostname: string }) => void) | undefined
     mocks.validateUrl.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -1189,8 +1188,7 @@ describe('credential-bound OCI client', () => {
   it('applies the setup deadline while destination validation is pending', async () => {
     vi.useFakeTimers()
     let finishValidation:
-      | ((value: { isValid: true; resolvedIP: string; originalHostname: string }) => void)
-      | undefined
+      ((value: { isValid: true; resolvedIP: string; originalHostname: string }) => void) | undefined
     mocks.validateUrl.mockImplementationOnce(
       () =>
         new Promise((resolve) => {

@@ -18,8 +18,8 @@ import { inArray, sql } from 'drizzle-orm'
 import { expect, it } from 'vitest'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import {
-  type ApplyWorkspaceSourceInput,
   applyWorkspaceSource,
+  type ApplyWorkspaceSourceInput,
 } from '@/lib/workspace-source/application/apply-workspace-source'
 import { WorkspaceSourceRejectedError } from '@/lib/workspace-source/application/errors'
 import { readWorkspaceSource } from '@/lib/workspace-source/application/read-workspace-source'

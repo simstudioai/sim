@@ -3,8 +3,8 @@ import {
   DEFAULT_PERSON_FIELDS,
   type GoogleContactsCreateParams,
   type GoogleContactsCreateResponse,
-  PEOPLE_API_BASE,
   parsePeopleDate,
+  PEOPLE_API_BASE,
   transformPerson,
 } from '@/tools/google_contacts/types'
 import type { ToolConfig } from '@/tools/types'

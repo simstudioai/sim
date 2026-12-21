@@ -5,10 +5,7 @@ import type {
   OAuthTokens,
 } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { generateId } from '@sim/utils/id'
-import {
-  getMcpOauthClientMetadataUrl,
-  getMcpOauthRedirectUrl,
-} from '@/lib/mcp/oauth/client-metadata'
+import { getMcpOauthClientMetadataUrl } from '@/lib/mcp/oauth/client-metadata'
 import {
   assertPinnedOauthOrigin,
   type PinnableOauthProvider,
@@ -19,6 +16,7 @@ import {
   type PreregisteredClient,
   withPinnedIssuer,
 } from '@/lib/mcp/oauth/provider'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { clearClient, type McpOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 
 interface ManagedMcpOauthProviderInit {

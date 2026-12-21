@@ -10,6 +10,7 @@ import {
   type CsvImportFileDescriptor,
   useCsvTruncationImport,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-import'
+import { previewFailureReason } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { SheetGridPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid'
 import {
   gridFromRecords,
@@ -31,9 +32,8 @@ export function useCsvParse(): { parse: CsvParse | null; error: string | null } 
         if (!cancelled) setParse(() => module.parse)
       },
       (err) => {
-        const message = toError(err).message
-        logger.error('CSV parser failed to load', { error: message })
-        if (!cancelled) setError(message)
+        logger.error('CSV parser failed to load', { error: toError(err).message })
+        if (!cancelled) setError(previewFailureReason(err))
       }
     )
     return () => {

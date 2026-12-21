@@ -3,8 +3,8 @@ import { db } from '@sim/db'
 import {
   member,
   organization,
-  subscriptionSponsorship,
   subscription as subscriptionTable,
+  subscriptionSponsorship,
   usageLog,
   userStats,
 } from '@sim/db/schema'
@@ -26,8 +26,8 @@ import {
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import {
-  type SubscriptionSponsorship,
   sponsoredTeamPeriod,
+  type SubscriptionSponsorship,
 } from '@/lib/billing/sponsorships/records'
 import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import {

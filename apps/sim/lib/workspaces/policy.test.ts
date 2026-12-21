@@ -50,9 +50,10 @@ const { mockAcquirePermissionGroupOrgLock } = permissionGroupLocksMockFns
 const { mockGetOrganizationSubscription } = billingCoreMockFns
 const { mockGetHighestPrioritySubscription } = billingPlanMockFns
 
-afterAll(resetDbChainMock)
-
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('lockWorkspaceCreationContext', () => {
   it('locks the destination organization and user before rejecting a stale org-mode policy', async () => {
@@ -72,6 +73,7 @@ describe('lockWorkspaceCreationContext', () => {
     expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(tx, {
       userId: 'user-1',
       organizationIds: ['org-1'],
+      organizationLock: 'exclusive',
     })
     expect(mockGetUserOrganization).toHaveBeenCalledWith('user-1', tx)
     expect(mockAcquireOrganizationUserMutationLocks.mock.invocationCallOrder[0]).toBeLessThan(
@@ -179,6 +181,7 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.blockedReasonCode).toBe('permission-group-denied')
     expect(mockGetEntitledOrganizationPermissionConfig).toHaveBeenCalledWith(
       'org-1',
+      'user-1',
       dbChainMock.db
     )
     // Carried on the policy so creation reuses it instead of re-reading the

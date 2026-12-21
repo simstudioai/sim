@@ -5,8 +5,8 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   deleteSsoProviderContract,
   listSsoProvidersContract,
-  type SsoRegistrationBody,
   setPrimarySsoProviderContract,
+  type SsoRegistrationBody,
   ssoRegistrationContract,
 } from '@/lib/api/contracts/auth'
 import { organizationKeys } from '@/hooks/queries/organization'

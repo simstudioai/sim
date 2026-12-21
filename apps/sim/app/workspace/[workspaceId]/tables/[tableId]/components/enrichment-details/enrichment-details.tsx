@@ -99,8 +99,8 @@ interface DetailRowProps {
 function DetailRow({ label, children }: DetailRowProps) {
   return (
     <div className='flex h-10 items-center justify-between gap-4 px-3 transition-colors hover-hover:bg-[var(--surface-2)]'>
-      <span className='shrink-0 text-[var(--text-tertiary)] text-caption'>{label}</span>
-      <span className='min-w-0 truncate text-right text-[var(--text-secondary)] text-caption tabular-nums'>
+      <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>{label}</span>
+      <span className='min-w-0 truncate text-right text-caption text-[var(--text-secondary)] tabular-nums'>
         {children}
       </span>
     </div>
@@ -158,25 +158,25 @@ function EnrichmentDetailsContent({
 
       {isLoading ? (
         <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-[var(--text-tertiary)] text-sm'>Loading...</span>
+          <span className='text-sm text-[var(--text-tertiary)]'>Loading...</span>
         </div>
       ) : !detail ? (
         <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-[var(--text-tertiary)] text-sm'>No details for this run</span>
+          <span className='text-sm text-[var(--text-tertiary)]'>No details for this run</span>
         </div>
       ) : activeTab === 'result' ? (
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
           <div className='flex flex-col gap-2.5 pb-4'>
             <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
               <div className='flex min-w-0 flex-col gap-0.5'>
-                <span className='text-[var(--text-tertiary)] text-caption'>Timestamp</span>
-                <span className='text-[var(--text-secondary)] text-sm tabular-nums'>
+                <span className='text-caption text-[var(--text-tertiary)]'>Timestamp</span>
+                <span className='text-sm text-[var(--text-secondary)] tabular-nums'>
                   {timestamp ? `${timestamp.compactDate} ${timestamp.compactTime}` : '—'}
                 </span>
               </div>
               <div className='flex min-w-0 flex-col gap-0.5'>
-                <span className='text-[var(--text-tertiary)] text-caption'>Enrichment</span>
-                <span className='min-w-0 truncate text-[var(--text-secondary)] text-sm'>
+                <span className='text-caption text-[var(--text-tertiary)]'>Enrichment</span>
+                <span className='min-w-0 truncate text-sm text-[var(--text-secondary)]'>
                   {groupName || 'Enrichment'}
                 </span>
               </div>
@@ -202,8 +202,8 @@ function EnrichmentDetailsContent({
 
             {lastError && (
               <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
-                <span className='text-[var(--text-error)] text-caption'>Error</span>
-                <p className='break-words text-[var(--text-secondary)] text-caption'>{lastError}</p>
+                <span className='text-caption text-[var(--text-error)]'>Error</span>
+                <p className='text-caption break-words text-[var(--text-secondary)]'>{lastError}</p>
               </div>
             )}
           </div>
@@ -215,14 +215,14 @@ function EnrichmentDetailsContent({
             <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot size='sm'>
               {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
             </Badge>
-            <span className='text-[var(--text-secondary)] text-caption tabular-nums'>
+            <span className='text-caption text-[var(--text-secondary)] tabular-nums'>
               {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
             </span>
-            <span className='text-[var(--text-tertiary)] text-caption'>
+            <span className='text-caption text-[var(--text-tertiary)]'>
               {ranCount} {ranCount === 1 ? 'provider' : 'providers'}
             </span>
             {detail.totalCost > 0 && (
-              <span className='text-[var(--text-tertiary)] text-caption tabular-nums'>
+              <span className='text-caption text-[var(--text-tertiary)] tabular-nums'>
                 {formatCost(detail.totalCost)}
               </span>
             )}
@@ -259,19 +259,19 @@ function EnrichmentDetailsContent({
                         />
                       )}
                     </div>
-                    <span className='min-w-0 flex-1 truncate text-[var(--text-secondary)] text-caption'>
+                    <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-secondary)]'>
                       {outcome.label}
                     </span>
-                    <span className='shrink-0 text-[var(--text-tertiary)] text-caption'>
+                    <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
                       {PROVIDER_STATUS_LABEL[outcome.status]}
                     </span>
                     {outcome.cost > 0 && (
-                      <span className='shrink-0 text-[var(--text-tertiary)] text-xs tabular-nums'>
+                      <span className='shrink-0 text-xs text-[var(--text-tertiary)] tabular-nums'>
                         {formatCost(outcome.cost)}
                       </span>
                     )}
                     {ran && (
-                      <span className='shrink-0 text-[var(--text-tertiary)] text-caption tabular-nums'>
+                      <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
                         {formatDuration(outcome.durationMs, { precision: 2 }) || '—'}
                       </span>
                     )}
@@ -287,7 +287,7 @@ function EnrichmentDetailsContent({
                     </div>
                   </div>
                   {outcome.error && (
-                    <p className='break-words px-2 pb-1.5 text-[var(--text-tertiary)] text-xs'>
+                    <p className='px-2 pb-1.5 text-xs break-words text-[var(--text-tertiary)]'>
                       {outcome.error}
                     </p>
                   )}
@@ -349,7 +349,7 @@ export function EnrichmentDetails({
       {rowId && groupId && (
         <div className='flex h-full flex-col px-3.5 pt-3'>
           <div className='flex items-center justify-between'>
-            <h2 className='text-[var(--text-primary)] text-sm'>Enrichment details</h2>
+            <h2 className='text-sm text-[var(--text-primary)]'>Enrichment details</h2>
             <Button variant='ghost' iconPadding='sm' onClick={onClose} aria-label='Close'>
               <X className='size-[14px]' />
             </Button>

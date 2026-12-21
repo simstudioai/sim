@@ -7,18 +7,18 @@ import {
   DropdownMenuContent,
   DropdownMenuItemLabel,
   DropdownMenuLabel,
+  dropdownMenuRowClass,
   DropdownMenuSearchInput,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  dropdownMenuRowClass,
   OverflowText,
 } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import {
   COMPOSER_EXCLUDED_TYPES,
-  ResourceMenuSections,
   resourceFromItem,
+  ResourceMenuSections,
   useAvailableResources,
   useResourceTreeSections,
   WorkspaceResourceSubmenu,
@@ -42,7 +42,7 @@ import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOrderedWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
+import { useOrderedWorkspacesQuery, type WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
@@ -58,7 +58,7 @@ const RESOURCE_MENU_WIDTH_CLASS = 'w-[360px] min-w-0 max-w-[min(360px,calc(100vw
 
 type MentionCandidate =
   | ResourceMentionCandidate
-  | { type: 'workspace'; item: Pick<Workspace, 'id' | 'name' | 'logoUrl'> }
+  | { type: 'workspace'; item: Pick<WorkspaceSummary, 'id' | 'name' | 'logoUrl'> }
 
 function candidateKey({ type, item }: MentionCandidate): string {
   return `${type}:${'workspaceId' in item ? item.workspaceId : ''}:${item.id}`
@@ -535,7 +535,7 @@ export const PlusMenuDropdown = React.memo(
                         {typeof workspaceName === 'string' && (
                           <OverflowText
                             label={workspaceName}
-                            className='ml-auto max-w-[35%] shrink-0 text-[var(--text-muted)] text-xs'
+                            className='ml-auto max-w-[35%] shrink-0 text-xs text-[var(--text-muted)]'
                           />
                         )}
                       </button>
@@ -543,7 +543,7 @@ export const PlusMenuDropdown = React.memo(
                   )
                 })
               ) : (
-                <div className='flex h-[28px] items-center justify-center px-2 text-[var(--text-muted)] text-caption'>
+                <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
                   No results
                 </div>
               ))}

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
+import { type GleanArtifactFiles, readGleanArtifactFiles } from '@/lib/glean/artifact-files'
 import {
   GleanGoneError,
   GleanToolError,
@@ -10,7 +11,7 @@ import {
 } from '@/lib/glean/errors'
 import { type GleanMcp, type GleanToolAnswer, parseGleanAnswer } from '@/lib/glean/mcp'
 import type { GleanSearchResult } from '@/lib/glean/search-results'
-import type { GleanFile, GleanOwner } from '@/lib/glean/types'
+import type { GleanOwner } from '@/lib/glean/types'
 
 const logger = createLogger('GleanArtifacts')
 
@@ -99,9 +100,9 @@ interface GleanArtifactFacts {
   owner?: GleanOwner
 }
 
-/** An artifact in full: its text, or its file. */
+/** An artifact in full: its text, or its files. */
 export type GleanArtifact = GleanArtifactFacts &
-  ({ body: string; file?: undefined } | { body?: undefined; file: GleanFile })
+  ({ body: string; file?: undefined } | ({ body?: undefined } & GleanArtifactFiles))
 
 /** @throws {GleanUnreadableError} If the link is not to an artifact, which leaves it without an ID. */
 export function gleanArtifactIdOf(result: GleanSearchResult): string {
@@ -121,8 +122,12 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
   return { email: person.email, name: person.name }
 }
 
-/** Whether `read_document` says it no longer has the item, rather than that it failed. */
-export const isGoneProblem = (problemType: string) => /NOT_FOUND|DELETED/i.test(problemType)
+/**
+ * Whether `read_document` says it no longer has the item, rather than that it failed. Glean cannot
+ * fetch a chat or transcript that its retention settings deleted, though search still lists it.
+ */
+export const isGoneProblem = (problemType: string) =>
+  /NOT_FOUND|DELETED|DOC_FETCH_BY_ID_FAILED/i.test(problemType)
 
 /** Whether `read_document` would say the same of the item if asked again. */
 export const isLastingProblem = (problemType: string) =>
@@ -208,13 +213,17 @@ async function readVersion(
     throw new GleanUnreadableError('unexpected_shape', 'get_artifact_version: artifactId')
   }
   const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
+  const files = [...uris].map((uri) => {
+    const link = answer.links.find((candidate) => candidate.uri === uri)
+    return { uri, name: link?.name ?? artifactId, size: link?.size }
+  })
   // In JSON, since a size that counts escaped characters is larger.
   const title = JSON.stringify(fields.name ?? '').slice(1, -1)
   const emptySize = Buffer.byteLength(title) + EMPTY_PAGE_OVERHEAD
-  const isEmpty = uris.size === 0 && contentSize !== undefined && contentSize <= emptySize
+  const isEmpty = files.length === 0 && contentSize !== undefined && contentSize <= emptySize
   const withoutRule = isEmpty ? '' : undefined
   const content = rule === -1 ? withoutRule : text.slice(1, rule).replace(/\n$/, '')
-  return { type: fields.type, content, uris, links: answer.links, filesNote: fields.filesNote }
+  return { type: fields.type, name: fields.name ?? '', content, files, filesNote: fields.filesNote }
 }
 
 /**
@@ -283,21 +292,12 @@ export async function readGleanArtifact(
   }
   const type = versionType ?? document?.docType
   // Empty text beside a file says nothing; empty text alone is an empty document.
-  const isWhole = version?.content !== '' || version.uris.size === 0
+  const isWhole = version?.content !== '' || version.files.length === 0
   if (version?.content !== undefined && TEXT_TYPES.has(type) && isWhole) {
     return { ...facts(type), body: version.content }
   }
-  if (version && version.uris.size > 0) {
-    const [uri] = version.uris
-    if (version.uris.size > 1) {
-      throw new GleanUnreadableError(
-        'unexpected_shape',
-        `get_artifact_version: ${version.uris.size} files where one was expected`
-      )
-    }
-    const link = version.links.find((candidate) => candidate.uri === uri)
-    const { bytes, mimeType } = await mcp.readResource({ uri, size: link?.size })
-    return { ...facts(type), file: { bytes, mimeType, fileName: link?.name ?? artifactId } }
+  if (version && version.files.length > 0) {
+    return { ...facts(type), ...(await readGleanArtifactFiles(mcp, version.name, version.files)) }
   }
 
   document ??= await readPage()

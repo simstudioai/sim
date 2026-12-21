@@ -9,10 +9,10 @@ import {
   fetchProvider,
   isHostNotFound,
   isVendorJsonForbidden,
-  type ProviderResponse,
   providerFailureCode,
-  TokenServiceAccountValidationError,
+  type ProviderResponse,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
   toProviderErrorLogSnippet,
 } from '@/lib/credentials/token-service-accounts/errors'
 import type {

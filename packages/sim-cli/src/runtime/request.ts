@@ -693,6 +693,8 @@ export async function coerce(
 
   if (field.kind === 'boolean' || flag.boolean) return raw === true || raw === 'true'
 
+  if (flag.nullable && typeof raw === 'string' && raw.trim() === 'null') return null
+
   const choices = flag.choices ?? field.values
   if (choices && !choices.includes(String(raw))) {
     throw new SimApiError(`--${flagName} must be one of: ${choices.join(', ')}`, 0)

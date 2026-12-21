@@ -5,7 +5,7 @@ import {
 } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { NextRequest } from 'next/server'
-import { AUTH_DISABLED_PRINCIPAL, apiKeyPrincipal } from '@/lib/api-key/principal'
+import { apiKeyPrincipal, AUTH_DISABLED_PRINCIPAL } from '@/lib/api-key/principal'
 import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-key/service'
 import { isAuthDisabled } from '@/lib/core/config/env-flags'
 

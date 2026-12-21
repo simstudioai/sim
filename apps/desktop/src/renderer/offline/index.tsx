@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import {
+  AuthButton as Chip,
   AuthRoot,
   AuthShellView,
-  AuthTextLink,
-  AuthButton as Chip,
   AuthStatusContent as StatusPageContent,
+  AuthTextLink,
 } from '@sim/auth-ui'
 import { observeDesktopTitleBar, type SimDesktopApi } from '@sim/desktop-bridge'
 import { createRoot } from 'react-dom/client'

@@ -11,8 +11,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   ShieldCheck,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
@@ -151,7 +151,7 @@ export function ToolPermissionCard({
         >
           <ShieldCheck className='size-full' />
         </span>
-        <span className='truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='truncate text-sm text-[var(--text-tertiary)]'>
           {displayTitle} — this request is no longer active
         </span>
       </div>
@@ -171,19 +171,19 @@ export function ToolPermissionCard({
           {preview ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-[var(--text-body)] text-sm'>
+                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-body)]'>
                   {displayTitle}
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>
                 <div className='max-w-[320px]'>
                   <div className='mb-1 text-xs'>{toolName}</div>
-                  <pre className='whitespace-pre-wrap break-all font-mono text-xs'>{preview}</pre>
+                  <pre className='font-mono text-xs break-all whitespace-pre-wrap'>{preview}</pre>
                 </div>
               </Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            <span className='mr-1 min-w-0 flex-1 truncate text-[var(--text-body)] text-sm'>
+            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
               {displayTitle}
             </span>
           )}
@@ -221,7 +221,7 @@ export function ToolPermissionCard({
       {showBulkActions && (
         <ActivityTextColumn>
           <div className='flex flex-wrap items-center gap-1'>
-            <span className='mr-1 text-[var(--text-tertiary)] text-xs'>
+            <span className='mr-1 text-xs text-[var(--text-tertiary)]'>
               {outstandingIds.length} tools need permission
             </span>
             <Chip disabled={busy} onClick={() => void submit('allow', outstandingIds)}>

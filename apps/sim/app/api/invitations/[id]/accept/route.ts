@@ -43,6 +43,7 @@ export const POST = withRouteHandler(
         'email-mismatch': 403,
         'email-not-verified': 403,
         'already-in-organization': 409,
+        'search-only-member': 409,
         'no-seats-available': 400,
         'upgrade-required': 402,
         'external-requires-paid-plan': 402,

@@ -5,8 +5,8 @@ import {
   mapAlertContact,
   UPTIMEROBOT_API_BASE,
   type UptimeRobotAlertContactResponse,
-  type UptimeRobotGetAlertContactParams,
   uptimeRobotError,
+  type UptimeRobotGetAlertContactParams,
   uptimeRobotHeaders,
 } from '@/tools/uptimerobot/types'
 

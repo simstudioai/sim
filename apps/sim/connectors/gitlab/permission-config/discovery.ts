@@ -4,8 +4,8 @@ import { isPlainRecord } from '@sim/utils/object'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  type GitLabGroupScope,
   gitLabGroupMatchesConfig,
+  type GitLabGroupScope,
   gitLabGroupScopeSchema,
 } from '@/connectors/gitlab/group'
 import {

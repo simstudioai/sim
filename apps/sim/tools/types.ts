@@ -69,14 +69,7 @@ export type WorkflowToolExecutionContext = {
 }
 
 export type OutputType =
-  | 'string'
-  | 'number'
-  | 'boolean'
-  | 'json'
-  | 'file'
-  | 'file[]'
-  | 'array'
-  | 'object'
+  'string' | 'number' | 'boolean' | 'json' | 'file' | 'file[]' | 'array' | 'object'
 
 export interface OutputProperty {
   type: OutputType
@@ -101,6 +94,12 @@ export interface ToolOutputProperty extends OutputProperty {
     mimeType?: string
     extension?: string
   }
+  /**
+   * An output the tool never returns, kept out of the output picker, the catalog, agents' tool
+   * schemas and the docs. Declared only so saved references to it resolve empty rather than fail
+   * the run.
+   */
+  hiddenFromDisplay?: true
 }
 
 export type ParameterVisibility =
@@ -213,7 +212,7 @@ export interface ToolRetryConfig {
   retryIdempotentOnly?: boolean
 }
 
-/** JSON Schema subset supported for array item definitions in tool parameters. */
+/** JSON Schema subset supported for a tool parameter's array items or full model-facing schema. */
 export interface ToolParameterItemSchema {
   readonly type?: string
   readonly description?: string
@@ -287,6 +286,13 @@ export interface ToolConfig<P = any, R = any> {
       items?: ToolParameterItemSchema
       minItems?: number
       maxItems?: number
+      /**
+       * The JSON Schema the model receives for this param, in place of the one built from `type`,
+       * `items`, `minItems` and `maxItems`; its description is still `description`. For a tool whose
+       * input is already a JSON Schema, so the model sees every enum, bound, format and nested field
+       * the input is validated against.
+       */
+      schema?: ToolParameterItemSchema
     }
   >
   // Output schema - what this tool produces
@@ -328,6 +334,11 @@ export interface ToolConfig<P = any, R = any> {
     method: HttpMethod | ((params: P) => HttpMethod)
     headers: (params: P) => Record<string, string>
     body?: (params: P) => Record<string, any> | string | FormData | undefined
+    /**
+     * Compresses the body on the wire and sets `Content-Encoding` to match. `body` still returns
+     * the readable text, so the size limit, secret redaction and dry-run records all see it.
+     */
+    bodyEncoding?: (params: P) => 'gzip' | undefined
     /** Raw binary downloads use the bounded file-transfer budget before file processing. */
     responseType?: 'binary'
     /**

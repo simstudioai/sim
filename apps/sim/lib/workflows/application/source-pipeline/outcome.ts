@@ -2,8 +2,8 @@ import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import {
   type BlockCatalog,
-  type CanonicalizeResult,
   canonicalize,
+  type CanonicalizeResult,
   type ResourceKeyResolver,
   type SourceBase,
   type WorkflowLockV1,

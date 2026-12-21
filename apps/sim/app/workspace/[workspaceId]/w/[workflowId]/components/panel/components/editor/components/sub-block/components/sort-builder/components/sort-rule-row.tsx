@@ -1,9 +1,9 @@
 import {
   Badge,
   Button,
+  cn,
   Combobox,
   type ComboboxOption,
-  cn,
   handleKeyboardActivation,
   Label,
   Trash,
@@ -73,7 +73,7 @@ export function SortRuleRow({
       }}
     >
       <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {rule.collapsed && rule.column
             ? formatDisplayText(getColumnLabel(rule.column), {
                 workflowSearchHighlight: getLabelHighlight('column', getColumnLabel(rule.column)),
@@ -114,7 +114,7 @@ export function SortRuleRow({
   )
 
   const renderContent = () => (
-    <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+    <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
       <div className='flex flex-col gap-1.5'>
         <Label className='text-small'>Column</Label>
         <Combobox

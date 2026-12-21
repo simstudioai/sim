@@ -50,6 +50,7 @@ function copilot(userId: string): Principal {
   return {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: userId,
     workspaceId: ids.workspaceId,
     delegationId: 'fixture-delegation',

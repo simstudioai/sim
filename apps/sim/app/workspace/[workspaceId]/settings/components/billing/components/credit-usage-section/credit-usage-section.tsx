@@ -26,10 +26,10 @@ export function CreditUsageSection({
     <SettingsSection label='Credit usage'>
       <div className='flex items-center justify-between px-2'>
         <div className='flex flex-col justify-center gap-[1px]'>
-          <span className='text-[var(--text-body)] text-sm'>
+          <span className='text-sm text-[var(--text-body)]'>
             {isPending || isError ? '—' : formatCreditsLabel(totalCredits ?? 0)}
           </span>
-          <span className='text-[var(--text-muted)] text-caption'>Last 30 days</span>
+          <span className='text-caption text-[var(--text-muted)]'>Last 30 days</span>
         </div>
         <ChipLink href={href}>View usage logs</ChipLink>
       </div>

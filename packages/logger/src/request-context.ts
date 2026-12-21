@@ -29,6 +29,19 @@ export interface RequestContext {
    * oldest first. Present only when one workflow's execution made this call.
    */
   callChain?: readonly string[]
+  /**
+   * The request's own headers, so an audit entry recorded anywhere while serving it can name the
+   * client's address and user agent. Never logged: the logger emits only the fields it names.
+   */
+  headers?: { get(name: string): string | null }
+  /** The signed-in session, stamped once it resolves. Never logged, like {@link headers}. */
+  session?: RequestSession
+}
+
+/** The session a request authenticated with, and the operator behind it when impersonated. */
+export interface RequestSession {
+  id: string
+  impersonatedBy?: string
 }
 
 /**
@@ -95,6 +108,12 @@ export function getRequestContext(): RequestContext | undefined {
 export function setRequestTraceId(traceId: string): void {
   const store = storage.getStore()
   if (store && traceId) store.traceId = traceId
+}
+
+/** Records the session the current request resolved. No-op outside a request context. */
+export function setRequestSession(session: RequestSession): void {
+  const store = storage.getStore()
+  if (store) store.session = session
 }
 
 export interface SetRequestAuthOptions {

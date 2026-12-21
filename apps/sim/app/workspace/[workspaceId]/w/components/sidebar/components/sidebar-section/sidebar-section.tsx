@@ -56,7 +56,7 @@ export function SidebarSection({
   const label = (
     <OverflowText
       label={title}
-      className='sidebar-collapse-hide text-[var(--text-muted)] text-caption'
+      className='sidebar-collapse-hide text-caption text-[var(--text-muted)]'
     />
   )
 

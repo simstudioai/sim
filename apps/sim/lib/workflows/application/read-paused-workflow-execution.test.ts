@@ -51,6 +51,7 @@ const allowedPrincipals: Principal[] = [
   {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'user-1',
     workspaceId: 'workspace-1',
     delegationId: 'copilot-delegation-1',

@@ -94,8 +94,7 @@ export function extractDescriptionOverrides(
 ): Record<string, string> {
   const overrides: Record<string, string> = {}
   const schemaProperties = schema?.properties as
-    | Record<string, { description?: unknown }>
-    | undefined
+    Record<string, { description?: unknown }> | undefined
   if (!schemaProperties) return overrides
   const baseProperties = (baseSchema.properties ?? {}) as Record<string, McpToolSchemaProperty>
 

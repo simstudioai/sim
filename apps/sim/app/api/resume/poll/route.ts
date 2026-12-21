@@ -19,8 +19,8 @@ import {
 } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import {
   createPausedExecutionResumeMetadata,
-  type PausedExecutionResumeMetadata,
   parsePausedExecutionResumeMetadata,
+  type PausedExecutionResumeMetadata,
 } from '@/lib/workflows/executor/paused-execution-metadata'
 import {
   LEGACY_PAUSED_SNAPSHOT_FALLBACK_CHUNK_SIZE,

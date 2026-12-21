@@ -82,11 +82,14 @@ describe('downloadFileFromStorage context derivation', () => {
     const filePrincipal = createSessionPrincipal()
     await downloadServableFileFromStorage(userFile, 'req-1', createLogger('test'), {
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
-      filePrincipal,
+      reader: () => filePrincipal,
     })
 
     expect(mockResolveServableDocBytes).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId, filePrincipal })
+      expect.objectContaining({ workspaceId, reader: expect.any(Function) })
+    )
+    await expect(mockResolveServableDocBytes.mock.calls[0]?.[0].reader()).resolves.toBe(
+      filePrincipal
     )
   })
 })
@@ -141,7 +144,7 @@ describe('downloadServableFilesWithinBudget', () => {
       [fileOfSize('a.bin', 400), fileOfSize('b.bin', 400)],
       'req-1',
       logger,
-      { totalMaxBytes: 1000, label: 'Total attachment size' }
+      { totalMaxBytes: 1000, label: 'Total attachment size', reader: () => null }
     )
 
     expect(resolved.map((r) => r.buffer.length)).toEqual([400, 400])
@@ -154,7 +157,7 @@ describe('downloadServableFilesWithinBudget', () => {
       [fileOfSize('a.bin', 400), fileOfSize('b.bin', 400), fileOfSize('c.bin', 400)],
       'req-1',
       logger,
-      { totalMaxBytes: 1000, label: 'Total attachment size' }
+      { totalMaxBytes: 1000, label: 'Total attachment size', reader: () => null }
     ).catch((error) => error)
 
     // Restated in the caller's terms: the whole set against the whole budget, not the
@@ -199,10 +202,13 @@ describe('servable page provenance', () => {
       },
       'request',
       createLogger('test'),
-      { maxBytes: 1024 }
+      { maxBytes: 1024, reader: () => null }
     )
 
-    expect(mockRenderPage).toHaveBeenCalledWith(expect.any(String), { workspaceId })
+    expect(mockRenderPage).toHaveBeenCalledWith(expect.any(String), {
+      workspaceId,
+      reader: expect.any(Function),
+    })
     expect(rendered).toEqual({
       buffer: Buffer.from('<html>rendered image</html>'),
       contentType: 'text/html',
@@ -228,7 +234,7 @@ describe('servable page provenance', () => {
       },
       'request',
       createLogger('test'),
-      { maxBytes: 1024 }
+      { maxBytes: 1024, reader: () => null }
     )
 
     expect(rendered.dependsOnReferencedFiles).toBe(true)

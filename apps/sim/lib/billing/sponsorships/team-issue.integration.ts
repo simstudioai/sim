@@ -56,10 +56,10 @@ import {
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { createMockStripeEvent } from '@sim/testing/mocks/stripe.mock'
 import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billing.mock'
+import { createMockStripeEvent } from '@sim/testing/mocks/stripe.mock'
 import { generateId } from '@sim/utils/id'
-import { type BetterAuthOptions, betterAuth } from 'better-auth'
+import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1962,7 +1962,8 @@ describe('issuing against state that changed underneath it', () => {
     organizationIds.push(data.organizationId)
     expect(data).toMatchObject({ plan: 'pro_for_teams', seats: 3 })
     const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, data.operationId))
-    expect((event?.payload as Record<string, unknown>).requestedBy).toEqual({
+    if (!event) throw new Error('issue operation not enqueued')
+    expect((event.payload as Record<string, unknown>).requestedBy).toEqual({
       userId: adminId,
       name: 'Sponsored Test',
       email: `${adminId}@sponsored.test`,
@@ -2279,7 +2280,8 @@ describe('admin billing edits on a sponsorship', () => {
           sql`${outboxEvent.payload}->>'subscriptionId' = ${subscriptionId}`
         )
       )
-    const metadata = (intent?.payload as { metadata?: Record<string, unknown> }).metadata
+    if (!intent) throw new Error('metadata sync not enqueued')
+    const metadata = (intent.payload as { metadata?: Record<string, unknown> }).metadata
     expect(Number(metadata?.usageLimitCredits)).toBe(dollarsToCredits(20))
   })
 

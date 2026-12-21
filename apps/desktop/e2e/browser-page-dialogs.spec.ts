@@ -17,8 +17,8 @@ import {
   expect,
   hideBrowserPanel,
   SIM_DIR,
-  ToolAuthorizer,
   test,
+  ToolAuthorizer,
 } from './harness'
 
 const SCOPE = 'browser-page-dialogs-e2e'

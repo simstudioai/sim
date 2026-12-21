@@ -1,7 +1,8 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { type WorkspaceMode, workflow } from '@sim/db/schema'
+import { workflow, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
@@ -10,6 +11,7 @@ import { createWorkspaceContract } from '@/lib/api/contracts/workspaces'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import { getUserOrganization } from '@/lib/billing/organizations/membership'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
@@ -84,7 +86,11 @@ export const GET = withRouteHandler(async (request: Request) => {
       return NextResponse.json(refreshed)
     }
 
-    if (!creationPolicy.canCreate) {
+    /** A Search-only member lands in the organization's Search, not in a workspace made for them. */
+    if (
+      !creationPolicy.canCreate ||
+      isSearchOnlySeat((await getUserOrganization(session.user.id))?.seatClass)
+    ) {
       return NextResponse.json({
         workspaces: [],
         lastActiveWorkspaceId,
@@ -130,17 +136,10 @@ export const GET = withRouteHandler(async (request: Request) => {
 
     await migrateExistingWorkflows(session.user.id, defaultWorkspace.id)
 
-    const refreshedCreationPolicy = await getWorkspaceCreationPolicy({
-      userId: session.user.id,
-      activeOrganizationId,
-    })
-
-    return NextResponse.json({
-      workspaces: [defaultWorkspace],
-      lastActiveWorkspaceId,
-      pinnedWorkspaceIds,
-      creationPolicy: refreshedCreationPolicy,
-    })
+    /** Re-listed so the new workspace reaches the client as the same summary every list row is. */
+    return NextResponse.json(
+      await listWorkspacesForViewer({ userId: session.user.id, activeOrganizationId, scope })
+    )
   }
 
   if (scope === 'active') {

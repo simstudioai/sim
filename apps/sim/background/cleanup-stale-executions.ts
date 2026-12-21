@@ -14,6 +14,7 @@ import { task } from '@trigger.dev/sdk'
 import { and, eq, exists, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { markFinishedRunsDirty } from '@/lib/billing/activity-rollup/marks'
+import { closeAbandonedSearchAnswers } from '@/lib/billing/search-requests/record'
 import {
   JOB_PENDING_RETENTION_HOURS,
   JOB_RETENTION_HOURS,
@@ -869,6 +870,16 @@ export async function runCleanupStaleExecutions() {
     })
   }
 
+  /** After the runs, so an answer ends as the run that wrote it did. */
+  let abandonedSearchAnswersClosed = 0
+  try {
+    abandonedSearchAnswersClosed = await closeAbandonedSearchAnswers()
+  } catch (error) {
+    logger.error('Failed to close abandoned Search answers:', {
+      error: toError(error).message,
+    })
+  }
+
   /**
    * Settle desktop calls on device-bound runs whose waiter died with its process: an offered call
    * nobody claimed, or a claimed one whose device stopped renewing its lease.
@@ -917,6 +928,7 @@ export async function runCleanupStaleExecutions() {
     },
     chatRuns: {
       orphanedSettled: orphanedRunsSettled,
+      searchAnswersClosed: abandonedSearchAnswersClosed,
       abandonedDesktopCallsSettled,
     },
   }

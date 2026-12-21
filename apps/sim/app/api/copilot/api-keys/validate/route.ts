@@ -8,8 +8,8 @@ import {
   COPILOT_BILLING_BLOCKED_CODE,
   COPILOT_USAGE_LIMIT_EXCEEDED_CODE,
   type ValidateCopilotApiKeyBillingBlocked,
-  type ValidateCopilotApiKeyUsageExceeded,
   validateCopilotApiKeyContract,
+  type ValidateCopilotApiKeyUsageExceeded,
 } from '@/lib/api/contracts/copilot'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { checkServerSideUsageLimits } from '@/lib/billing/calculations/usage-monitor'
@@ -48,13 +48,14 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import {
   authorizeCopilotChatCallback,
-  type CopilotContinuationBilling,
   checkCopilotContinuationBilling,
+  type CopilotContinuationBilling,
 } from '@/lib/mothership/application/authorize-chat-callback'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
 import {
   BILLING_ACCOUNT_DECISION_HEADER,
@@ -126,6 +127,7 @@ async function resolveAdmissionBillingDecision(
     const principal = createTrustedOrganizationCopilotPrincipal(
       {
         userId: actorUserId,
+        userIsActing: WORKER_TURN_IS_ACTING,
         organizationId,
         chatId,
         delegationId: req.headers.get(BILLING_REQUEST_ID_HEADER) ?? generateId(),
@@ -436,6 +438,7 @@ export const POST = withRouteHandler((req: NextRequest) =>
           if (protocol !== COPILOT_BILLING_PROTOCOL.direct && !localUnbilledCallback) {
             await authorizeCopilotChatCallback({
               userId,
+              userIsActing: WORKER_TURN_IS_ACTING,
               workspaceId,
               organizationId,
               chatId,

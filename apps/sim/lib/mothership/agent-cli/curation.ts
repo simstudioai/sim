@@ -36,6 +36,8 @@ import { isAutoModel } from '@/providers/models'
 export interface CurationViewer {
   workspaceId: string
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`; unset counts no grants. */
+  userIsActing?: boolean
 }
 
 const { $schema: _inputFormatVersion, ...inputFormatSchema } =
@@ -184,7 +186,9 @@ export async function curateBlockDetail(
   result: AgentCliRawResult,
   viewer: CurationViewer
 ): Promise<AgentCliRawResult> {
-  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId)
+  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId, {
+    grants: viewer.userIsActing === true,
+  })
   const permitted = await curatePermittedBlockDetail(result, config)
   if (permitted.exitCode !== 0) return permitted
   const parsed = parseBlockDetail(permitted.stdout)

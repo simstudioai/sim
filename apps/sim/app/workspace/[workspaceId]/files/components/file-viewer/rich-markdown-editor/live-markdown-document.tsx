@@ -108,6 +108,8 @@ interface LiveMarkdownDocumentProps {
   onOpenLink?: (href: string) => boolean
   /** Writing is no longer allowed; the document opens again as it is now. */
   onWriteAccessLost?: () => void
+  /** The person first wrote in the document here, before it is saved. */
+  onEdit?: () => void
   /** The document as it is left behind, if anything was written in it here. */
   onLeave?: (doc: JSONContent, toMarkdown: (doc: JSONContent) => string) => void
   /** The saved document as plain reading, for Markdown the editor would not give back unchanged. */
@@ -125,7 +127,7 @@ export function LiveMarkdownDocument(props: LiveMarkdownDocumentProps) {
   if (!isEditable)
     return (
       <>
-        <p role='status' className='mb-4 text-[var(--text-muted)] text-small'>
+        <p role='status' className='mb-4 text-small text-[var(--text-muted)]'>
           This can't be edited here because of its length or formatting.
         </p>
         {props.readOnlyView}
@@ -156,6 +158,7 @@ function LiveSurface({
   maxBytes,
   onOpenLink,
   onWriteAccessLost,
+  onEdit,
   onLeave,
 }: LiveMarkdownDocumentProps) {
   const [status, setStatus] = useState<CollaborationStatus>('connecting')
@@ -183,6 +186,8 @@ function LiveSurface({
 
   const editorRef = useRef<Editor | null>(null)
   const isEditedRef = useRef(false)
+  const onEditRef = useRef(onEdit)
+  onEditRef.current = onEdit
   const onLeaveRef = useRef(onLeave)
   onLeaveRef.current = onLeave
   const onOpenLinkRef = useRef(onOpenLink)
@@ -237,8 +242,11 @@ function LiveSurface({
       },
     },
     onUpdate({ editor, transaction }) {
-      if (editor.isEditable && transaction.docChanged && !isChangeOrigin(transaction))
+      if (isEditedRef.current) return
+      if (editor.isEditable && transaction.docChanged && !isChangeOrigin(transaction)) {
         isEditedRef.current = true
+        onEditRef.current?.()
+      }
     },
   })
 
@@ -267,7 +275,7 @@ function LiveSurface({
           className='border-b-0 px-0'
         />
         {sizeProblem && (
-          <p role='status' className='py-2 text-[var(--text-muted)] text-small'>
+          <p role='status' className='py-2 text-small text-[var(--text-muted)]'>
             {SIZE_PROBLEMS[sizeProblem]}
           </p>
         )}

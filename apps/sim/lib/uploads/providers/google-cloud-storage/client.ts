@@ -257,7 +257,12 @@ export async function getGcsPresignedUploadUrl(
   contentType: string,
   metadata: Record<string, string>,
   customConfig: GcsConfig,
-  expirationSeconds: number
+  expirationSeconds: number,
+  /**
+   * Binds the upload to exactly this many bytes. The header it adds is signed, so the client must
+   * send it; only for a client CORS does not stand between, as a browser's would.
+   */
+  exactBytes?: number
 ): Promise<{ url: string; signedHeaders: Record<string, string> }> {
   const storage = await getGcsClient()
 
@@ -273,8 +278,11 @@ export async function getGcsPresignedUploadUrl(
     },
     {} as Record<string, string>
   )
-  const createOnlyHeaders = {
+  const createOnlyHeaders: Record<string, string> = {
     'x-goog-if-generation-match': '0',
+    ...(exactBytes === undefined
+      ? {}
+      : { 'x-goog-content-length-range': `${exactBytes},${exactBytes}` }),
   }
 
   const [url] = await storage

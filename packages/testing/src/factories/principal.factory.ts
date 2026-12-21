@@ -6,6 +6,8 @@ import type {
   WorkspaceApiKeyPrincipal,
 } from '@sim/auth/principal'
 
+type CopilotDelegatedPrincipal = Extract<SubjectDelegatedPrincipal, { serviceId: 'copilot' }>
+
 /**
  * Fixed issue time for delegated principals, so assertions and snapshots stay
  * deterministic. Pair with {@link TEST_PRINCIPAL_EXPIRES_AT}.
@@ -66,9 +68,9 @@ export function createWorkspaceApiKeyPrincipal(
  * A subject-delegated principal (Sim's Chat agent, or realtime) acting for a
  * user. Defaults: `copilot` for `user-1` in `workspace-1`, delegation
  * `delegation-1`, audience `sim:test`, issued {@link TEST_PRINCIPAL_ISSUED_AT},
- * expiring {@link TEST_PRINCIPAL_EXPIRES_AT} (each fixture gets its own `Date`
- * copies, so mutating one cannot leak into another). Pass `audience` whenever
- * the code under test checks it.
+ * expiring {@link TEST_PRINCIPAL_EXPIRES_AT}, minted for its subject's own turn (each fixture gets
+ * its own `Date` copies, so mutating one cannot leak into another). Pass `audience` whenever the
+ * code under test checks it.
  *
  * @example
  * ```ts
@@ -76,12 +78,13 @@ export function createWorkspaceApiKeyPrincipal(
  * ```
  */
 export function createDelegatedPrincipal(
-  overrides: Partial<SubjectDelegatedPrincipal> = {}
-): SubjectDelegatedPrincipal {
+  overrides: Partial<CopilotDelegatedPrincipal> = {}
+): CopilotDelegatedPrincipal {
   return {
     kind: 'delegated',
     serviceId: 'copilot',
     subjectUserId: 'user-1',
+    userIsActing: true,
     workspaceId: 'workspace-1',
     delegationId: 'delegation-1',
     audience: 'sim:test',

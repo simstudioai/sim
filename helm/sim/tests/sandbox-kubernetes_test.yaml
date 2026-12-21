@@ -716,14 +716,14 @@ tests:
       sandbox.kubernetes.resources.memory: 64Mi
     asserts:
       - failedTemplate:
-          errorPattern: "resources.memory \"64Mi\" is below 128Mi"
+          errorPattern: "resources.memory \"64Mi\" is below 320Mi"
 
   - it: compares resource floors by quantity, not by text
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
       sandbox.kubernetes.resources.cpu: "0.1"
-      sandbox.kubernetes.resources.memory: 0.125Gi
+      sandbox.kubernetes.resources.memory: 0.3125Gi
       sandbox.kubernetes.resources.ephemeralStorage: 32Mi
     documentSelector:
       path: kind
@@ -731,7 +731,7 @@ tests:
     asserts:
       - equal:
           path: spec.limits[0].max.memory
-          value: 0.125Gi
+          value: 0.3125Gi
 
   - it: skips the resource floors without a LimitRange
     template: sandbox-kubernetes.yaml
@@ -945,7 +945,7 @@ tests:
           value:
             pods: "20"
             limits.cpu: "2"
-            limits.memory: 2560Mi
+            limits.memory: 6400Mi
             limits.ephemeral-storage: 640Mi
 
   - it: keeps an explicit quota at or above what the sandboxes need

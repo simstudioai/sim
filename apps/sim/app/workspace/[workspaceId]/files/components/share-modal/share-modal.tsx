@@ -1,21 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Chip,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
-  ChipConfirmModal,
-  ChipModal,
-  ChipModalBody,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-  toast,
-  useCopyToClipboard,
-} from '@sim/emcn'
-import { Check, Link, Send } from '@sim/emcn/icons'
+import { Chip, ChipConfirmModal, ChipModalField, toast, useCopyToClipboard } from '@sim/emcn'
+import { Check, Link } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
+import { ShareDialog, ShareDialogAccess } from '@/components/share-dialog'
 import { GeneratedPasswordInput } from '@/components/ui'
 import type { ShareAuthType, ShareRecord } from '@/lib/api/contracts/public-shares'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -192,95 +181,78 @@ export function ShareModal({
 
   return (
     <>
-      <ChipModal
+      <ShareDialog
         open={open}
-        onOpenChange={handleClose}
-        size='sm'
-        srTitle={`Share ${fileName}`}
-        dismissDisabled={upsertShare.isPending}
+        onClose={handleClose}
+        kind='file'
+        name={fileName}
+        pending={upsertShare.isPending}
+        defaultAction={isUnshareAction ? 'none' : 'primary'}
+        secondaryActions={
+          saved?.isActive && saved.url
+            ? [
+                {
+                  custom: (
+                    <Chip leftIcon={copied ? Check : Link} onClick={() => copy(saved.url)}>
+                      {copied ? 'Copied' : 'Copy link'}
+                    </Chip>
+                  ),
+                },
+                {
+                  custom: <SimLinkChip url={saved.url} title={fileName.replace(/\.[^.]+$/, '')} />,
+                },
+              ]
+            : undefined
+        }
+        primaryAction={{
+          label: primaryLabel,
+          onClick: handlePrimaryAction,
+          variant: isUnshareAction ? 'destructive' : 'primary',
+          disabled:
+            upsertShare.isPending ||
+            !shareReadReady ||
+            (!isUnshareAction && (passwordMissing || emailsMissing || enableBlockedByPolicy)),
+        }}
       >
-        <ChipModalHeader icon={Send} onClose={handleClose}>
-          Share file
-        </ChipModalHeader>
-        <ChipModalBody>
-          <ChipModalField type='custom' title='Access' hint={accessHint}>
-            <ChipButtonGroup
-              value={effectiveMode}
-              onValueChange={(value) => setDraftMode(value as ShareAuthType)}
-              aria-label='File access'
-              disabled={upsertShare.isPending}
-            >
-              {accessModes.map((mode) => (
-                <ChipButtonGroupItem key={mode} value={mode}>
-                  {ACCESS_LABELS[mode]}
-                </ChipButtonGroupItem>
-              ))}
-            </ChipButtonGroup>
-          </ChipModalField>
-          {effectiveMode === 'password' ? (
-            <ChipModalField
-              type='custom'
-              title='Password'
-              hint={
-                saved?.hasPassword
-                  ? 'Leave blank to keep the current password.'
-                  : 'Anyone with the link must enter this password.'
-              }
-            >
-              <GeneratedPasswordInput
-                value={draftPassword}
-                onChange={setDraftPassword}
-                placeholder={saved?.hasPassword ? '••••••••' : 'Enter a password'}
-                disabled={upsertShare.isPending}
-              />
-            </ChipModalField>
-          ) : null}
-          {effectiveMode === 'email' || effectiveMode === 'sso' ? (
-            <ChipModalField
-              type='emails'
-              title='Allowed emails'
-              value={effectiveEmails}
-              onChange={setDraftEmails}
-              validate={validateAllowlistEntry}
-              allowDomains
-              placeholder='Enter emails or domains'
-              placeholderWithTags='Add email or domain'
+        <ShareDialogAccess
+          value={effectiveMode}
+          options={accessModes.map((mode) => ({ value: mode, label: ACCESS_LABELS[mode] }))}
+          onValueChange={setDraftMode}
+          hint={accessHint}
+          disabled={upsertShare.isPending}
+        />
+        {effectiveMode === 'password' ? (
+          <ChipModalField
+            type='custom'
+            title='Password'
+            hint={
+              saved?.hasPassword
+                ? 'Leave blank to keep the current password.'
+                : 'Anyone with the link must enter this password.'
+            }
+          >
+            <GeneratedPasswordInput
+              value={draftPassword}
+              onChange={setDraftPassword}
+              placeholder={saved?.hasPassword ? '••••••••' : 'Enter a password'}
               disabled={upsertShare.isPending}
             />
-          ) : null}
-        </ChipModalBody>
-        <ChipModalFooter
-          onCancel={handleClose}
-          defaultAction={isUnshareAction ? 'none' : 'primary'}
-          secondaryActions={
-            saved?.isActive && saved.url
-              ? [
-                  {
-                    custom: (
-                      <Chip leftIcon={copied ? Check : Link} onClick={() => copy(saved.url)}>
-                        {copied ? 'Copied' : 'Copy link'}
-                      </Chip>
-                    ),
-                  },
-                  {
-                    custom: (
-                      <SimLinkChip url={saved.url} title={fileName.replace(/\.[^.]+$/, '')} />
-                    ),
-                  },
-                ]
-              : undefined
-          }
-          primaryAction={{
-            label: primaryLabel,
-            onClick: handlePrimaryAction,
-            variant: isUnshareAction ? 'destructive' : 'primary',
-            disabled:
-              upsertShare.isPending ||
-              !shareReadReady ||
-              (!isUnshareAction && (passwordMissing || emailsMissing || enableBlockedByPolicy)),
-          }}
-        />
-      </ChipModal>
+          </ChipModalField>
+        ) : null}
+        {effectiveMode === 'email' || effectiveMode === 'sso' ? (
+          <ChipModalField
+            type='emails'
+            title='Allowed emails'
+            value={effectiveEmails}
+            onChange={setDraftEmails}
+            validate={validateAllowlistEntry}
+            allowDomains
+            placeholder='Enter emails or domains'
+            placeholderWithTags='Add email or domain'
+            disabled={upsertShare.isPending}
+          />
+        ) : null}
+      </ShareDialog>
       <ChipConfirmModal
         open={open && unshareConfirmOpen}
         onOpenChange={setUnshareConfirmOpen}

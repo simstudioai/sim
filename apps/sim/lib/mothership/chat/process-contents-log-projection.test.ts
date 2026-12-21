@@ -74,6 +74,7 @@ async function mentionSummary(userId?: string) {
   const result = await processContextsServer(
     [{ kind: 'logs', executionId: 'exec-1', label: 'My Flow' } as ChatContext],
     userId as string,
+    true,
     'hello',
     'ws-1'
   )

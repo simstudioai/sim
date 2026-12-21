@@ -12,6 +12,7 @@ import {
   type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -78,7 +79,7 @@ function activityDescription(
 function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): string | undefined {
   if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
-  if (workspace.deletesAt) {
+  if (workspace.retiredAt) {
     const deletes = deletionText({
       deletesAt: workspace.deletesAt,
       deletedAt: workspace.deletedAt,
@@ -94,9 +95,10 @@ interface OrganizationWorkspacesProps {
 
 /**
  * The organization's workspaces for its administrators, one group at a time and searched on the
- * server, so it stays usable when every member has a member workspace. A retired member workspace
- * opens its report, where it can be handed to another member or deleted before its retention
- * window ends; inactive ones can be archived from the list.
+ * server, so it stays usable when every member has a member workspace. A team or member workspace
+ * opens the people who can use it; a retired member workspace opens its report, where it can be
+ * handed to another member or deleted before its retention window ends; inactive ones can be
+ * archived from the list.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
   const [params, setParams] = useQueryStates(
@@ -228,7 +230,10 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                       clickLabel: `Open the report for ${workspace.name}`,
                     }
                   : {
-                      href: `/workspace/${workspace.id}`,
+                      href:
+                        group === 'team' || group === 'member'
+                          ? organizationRoutes(organizationId).workspacePeople(workspace.id)
+                          : `/workspace/${workspace.id}`,
                       prefetch: false,
                       clickLabel: `Open ${workspace.name}`,
                     })}

@@ -1,6 +1,6 @@
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { defineAuthorizedBillingReadUseCase } from '@/lib/billing/application/authorized-billing-read-use-case'
-import { type BillingReadPrincipal, billingOperations } from '@/lib/billing/application/operations'
+import { billingOperations, type BillingReadPrincipal } from '@/lib/billing/application/operations'
 import {
   checkBillingBlocked,
   checkBillingEntityBlocked,

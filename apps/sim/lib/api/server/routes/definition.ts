@@ -1,3 +1,4 @@
+import { sha256Hex } from '@sim/security/hash'
 import { NextResponse } from 'next/server'
 import type { AnyApiRouteContract } from '@/lib/api/contracts'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application'
@@ -138,5 +139,24 @@ export function notModifiedResponse(entityTag: string): NextResponse {
   return new NextResponse(null, {
     status: 304,
     headers: { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag },
+  })
+}
+
+/**
+ * A `200` JSON response tagged with the digest of its own serialized body, or a bodiless `304`
+ * when the request's `If-None-Match` names that digest. The tag covers every byte the client
+ * would read, so a changed body always gets a new tag. Call it only after the caller is
+ * authorized: the `304` confirms the body is current.
+ */
+export function revalidatedJsonResponse(request: Request, body: unknown): NextResponse {
+  const json = JSON.stringify(body)
+  const entityTag = `"${sha256Hex(json)}"`
+  if (entityTagMatches(request, entityTag)) return notModifiedResponse(entityTag)
+  return new NextResponse(json, {
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': REVALIDATE_CACHE_CONTROL,
+      ETag: entityTag,
+    },
   })
 }

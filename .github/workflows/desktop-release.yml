@@ -40,6 +40,10 @@ on:
         required: false
       CSC_KEY_PASSWORD:
         required: false
+      CSC_INSTALLER_LINK:
+        required: false
+      CSC_INSTALLER_KEY_PASSWORD:
+        required: false
       APPLE_API_KEY_P8:
         required: false
       APPLE_API_KEY_ID:
@@ -93,10 +97,18 @@ jobs:
       release_repository: ${{ steps.channel.outputs.release_repository }}
       token_kind: ${{ steps.channel.outputs.token_kind }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-source-only
           persist-credentials: false
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-source-only
 
       # Prerelease versions carry their environment in the tag: -dev.N is a
       # dev build, -staging.N a staging build. Legacy -alpha/-beta tags remain
@@ -171,7 +183,7 @@ jobs:
             exit 1
           fi
           if [ "$TOKEN_KIND" = stable ]; then
-            git fetch --depth=1 origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
             TAG_COMMIT="$(git rev-parse "refs/tags/${VERSION}^{commit}")"
             HEAD_COMMIT="$(git rev-parse HEAD)"
             if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
@@ -214,7 +226,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
 
       - &setup-node
         name: Setup Node
@@ -313,7 +325,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
           no-cache: true
 
       - *setup-node
@@ -324,7 +336,8 @@ jobs:
 
       - name: Verify desktop source
         run: |
-          bun run --cwd apps/desktop lint:check
+          bun lint --no-script apps/desktop
+          bun fmt --check apps/desktop
           bun run --cwd apps/desktop type-check
           bun run --cwd apps/desktop test
 
@@ -344,8 +357,11 @@ jobs:
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_INSTALLER_LINK: ${{ secrets.CSC_INSTALLER_LINK }}
+          CSC_INSTALLER_KEY_PASSWORD: ${{ secrets.CSC_INSTALLER_KEY_PASSWORD }}
         run: |
           CERTIFICATE_PATH="$RUNNER_TEMP/desktop-signing.p12"
+          INSTALLER_CERTIFICATE_PATH="$RUNNER_TEMP/desktop-installer.p12"
           KEYCHAIN_PATH="$RUNNER_TEMP/desktop-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
 
@@ -356,6 +372,10 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$CSC_KEY_PASSWORD" \
             -T /usr/bin/codesign -T /usr/bin/productbuild
+          printf '%s' "$CSC_INSTALLER_LINK" | base64 --decode > "$INSTALLER_CERTIFICATE_PATH"
+          chmod 600 "$INSTALLER_CERTIFICATE_PATH"
+          security import "$INSTALLER_CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$CSC_INSTALLER_KEY_PASSWORD" \
+            -T /usr/bin/productbuild
           security set-key-partition-list -S apple-tool:,apple: -s \
             -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
 
@@ -389,14 +409,14 @@ jobs:
           PRODUCT_NAME: ${{ needs.source.outputs.name }}
           APP_ID: ${{ needs.source.outputs.app_id }}
         run: >
-          bunx electron-builder --mac --publish never
+          bunx electron-builder --mac --publish never -c.forceCodeSigning=true
           -c.productName="$PRODUCT_NAME" -c.appId="$APP_ID"
 
       - name: Remove Apple signing credentials
         if: ${{ always() && inputs.sign }}
         run: |
           security delete-keychain "$RUNNER_TEMP/desktop-signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP/desktop-signing.p12"
+          rm -f "$RUNNER_TEMP/desktop-signing.p12" "$RUNNER_TEMP/desktop-installer.p12"
           rm -f "$RUNNER_TEMP/appstoreconnect/AuthKey.p8"
 
       # Unsigned artifact-only path: no Developer ID or notarization. The bundle
@@ -433,6 +453,7 @@ jobs:
             "$RELEASE_DIR/Sim-${SEMVER}-universal.dmg.blockmap"
             "$RELEASE_DIR/Sim-${SEMVER}-universal.zip"
             "$RELEASE_DIR/Sim-${SEMVER}-universal.zip.blockmap"
+            "$RELEASE_DIR/Sim-${SEMVER}-universal.pkg"
             "$RELEASE_DIR/latest-mac.yml"
           )
           for ARTIFACT in "${ARTIFACTS[@]}"; do
@@ -441,7 +462,7 @@ jobs:
               exit 1
             fi
           done
-          if [ "$(find "$RELEASE_DIR" -maxdepth 1 \( -name '*.dmg' -o -name '*.zip' -o -name '*.blockmap' \) | wc -l | tr -d ' ')" != 4 ]; then
+          if [ "$(find "$RELEASE_DIR" -maxdepth 1 \( -name '*.dmg' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.pkg' \) | wc -l | tr -d ' ')" != 5 ]; then
             echo "::error::Unexpected package artifacts were produced; refusing a wildcard upload."
             find "$RELEASE_DIR" -maxdepth 1 -type f -print
             exit 1
@@ -462,6 +483,7 @@ jobs:
           fi
           hdiutil verify "$RELEASE_DIR/Sim-${SEMVER}-universal.dmg"
           unzip -tq "$RELEASE_DIR/Sim-${SEMVER}-universal.zip"
+          pkgutil --payload-files "$RELEASE_DIR/Sim-${SEMVER}-universal.pkg" > /dev/null
 
       - name: Validate signature and notarization
         if: ${{ inputs.sign }}
@@ -474,6 +496,7 @@ jobs:
           SEMVER="${VERSION#v}"
           DMG="apps/desktop/release/Sim-${SEMVER}-universal.dmg"
           ZIP="apps/desktop/release/Sim-${SEMVER}-universal.zip"
+          PKG="apps/desktop/release/Sim-${SEMVER}-universal.pkg"
           MOUNT_POINT="$RUNNER_TEMP/sim-dmg"
           ZIP_DIR="$(mktemp -d "$RUNNER_TEMP/sim-zip.XXXXXX")"
           validate_identity() {
@@ -517,6 +540,27 @@ jobs:
           spctl --assess --type execute --verbose "$ZIP_APP"
           codesign --verify --deep --strict "$ZIP_APP"
           validate_identity "$ZIP_APP"
+          PKG_SIGNATURE="$(pkgutil --check-signature "$PKG")"
+          echo "$PKG_SIGNATURE"
+          if ! grep -Eq "Developer ID Installer: .*\($APPLE_TEAM_ID\)" <<< "$PKG_SIGNATURE"; then
+            echo "::error::The pkg was not signed with the team's Developer ID Installer certificate."
+            exit 1
+          fi
+          xcrun stapler validate "$PKG"
+          spctl --assess --type install --verbose "$PKG"
+          # MDM-style root install on this clean runner.
+          sudo installer -pkg "$PKG" -target /
+          INSTALLED_APP="/Applications/$PRODUCT_NAME.app"
+          if [ "$(stat -f %Su "$INSTALLED_APP")" != root ]; then
+            echo "::error::The pkg did not install $INSTALLED_APP as root."
+            exit 1
+          fi
+          validate_identity "$INSTALLED_APP"
+          INSTALLED_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INSTALLED_APP/Contents/Info.plist")"
+          if [ "$INSTALLED_VERSION" != "$SEMVER" ]; then
+            echo "::error::The pkg installed version $INSTALLED_VERSION, expected $SEMVER."
+            exit 1
+          fi
           hdiutil detach "$MOUNT_POINT" -quiet
           rm -rf "$ZIP_DIR"
           trap - EXIT
@@ -545,6 +589,7 @@ jobs:
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
+            apps/desktop/release/*.pkg
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest-mac.yml
           retention-days: 7
@@ -573,7 +618,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
           no-cache: true
 
       - *setup-node
@@ -715,7 +760,8 @@ jobs:
           $semver = $env:VERSION -replace '^v', ''
           $files = @(
             "apps/desktop/release/Sim-$semver-x64.exe",
-            "apps/desktop/release/win-unpacked/$($env:PRODUCT_NAME).exe"
+            "apps/desktop/release/win-unpacked/$($env:PRODUCT_NAME).exe",
+            "apps/desktop/release/win-unpacked/resources/app.asar.unpacked/dist/native/SimHelper.exe"
           )
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature -FilePath $file
@@ -829,6 +875,7 @@ jobs:
               "apps/desktop/release/Sim-${SEMVER}-universal.dmg.blockmap"
               "apps/desktop/release/Sim-${SEMVER}-universal.zip"
               "apps/desktop/release/Sim-${SEMVER}-universal.zip.blockmap"
+              "apps/desktop/release/Sim-${SEMVER}-universal.pkg"
               "apps/desktop/release/latest-mac.yml"
             )
           fi

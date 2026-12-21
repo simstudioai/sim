@@ -3,6 +3,7 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, count, eq } from 'drizzle-orm'
 import {
@@ -74,7 +75,6 @@ interface OrganizationSurfaceViewer {
   isAdmin: boolean
   canInviteMembers: boolean
   canConnectSearchIntegrations: boolean
-  canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
   canConnectPersonalCredentials: boolean
   /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
@@ -94,6 +94,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   organization: OrganizationSurfaceOrganization
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
+  /** Whether the organization has Meetings and the viewer is not Search-only. */
   meetingsAvailable: boolean
   /**
    * Whether importing from Glean has anything to show: an admin has ever set it up, also once it is
@@ -148,13 +149,13 @@ async function resolveOrganizationSurfaceContext(
     governanceActive,
     memberWorkspacePresence,
   ] = await Promise.all([
-    getUserPermissionConfigForOrganization(organizationId),
+    getUserPermissionConfigForOrganization(organizationId, userId),
     db
       .select({ memberCount: count() })
       .from(member)
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
-    isMeetingsEnabled(organizationId),
+    isSearchOnlySeat(access.seatClass) ? false : isMeetingsEnabled(organizationId),
     isGleanImportSetUp(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
@@ -193,9 +194,6 @@ async function resolveOrganizationSurfaceContext(
       canInviteMembers:
         access.isAdmin && !isInvitationsDisabled && !capabilityDeniedBy('invitations.send', config),
       canConnectSearchIntegrations: canConnectSearchIntegrations(config),
-      canUsePersonalApiKeys:
-        !capabilityDeniedBy('personal_api_key.use', config) &&
-        !capabilityDeniedBy('api_keys.manage', config),
       canUseSearchMcp:
         !capabilityDeniedBy('oauth_apps.use', config) &&
         !capabilityDeniedBy('knowledge.use', config),
@@ -206,7 +204,12 @@ async function resolveOrganizationSurfaceContext(
     connectedAccountsAvailable,
     meetingsAvailable,
     gleanImportAvailable: gleanImportSetUp && searchAccess.memberScoped,
-    ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
+    ...projectOrganizationChatAccess({
+      role: access.role,
+      seatClass: access.seatClass,
+      config,
+      searchAccess,
+    }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,
       deployment,

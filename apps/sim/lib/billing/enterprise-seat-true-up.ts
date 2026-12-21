@@ -1,8 +1,9 @@
 import { db } from '@sim/db'
-import { enterpriseSeatTrueUp, member, subscription } from '@sim/db/schema'
+import { enterpriseSeatTrueUp, subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import {
   isEnterpriseSelfServe,
   SETTLED_SUBSCRIPTION_STATUSES,
@@ -62,7 +63,7 @@ export function resolveSeatTrueUpWindow(
 }
 
 /**
- * Raises the open window's peak to the members past the contract right now, for one self-serve
+ * Raises the open window's peak to the member seats past the contract right now, for one self-serve
  * Enterprise contract. Pending invitations are not seats until accepted. A window keeps the seat
  * rate it opened with, so a rate change applies from the next window.
  */
@@ -70,11 +71,7 @@ async function sampleSeatPeak(sub: typeof subscription.$inferSelect, now: Date):
   const window = resolveSeatTrueUpWindow(sub, now)
   const terms = parseEnterpriseSubscriptionMetadata(sub.metadata)
   if (!window || !terms?.seatPriceCents) return false
-  const [memberCount] = await db
-    .select({ value: count() })
-    .from(member)
-    .where(eq(member.organizationId, sub.referenceId))
-  const extraSeats = Math.max(0, (memberCount?.value ?? 0) - terms.seats)
+  const extraSeats = Math.max(0, (await countMemberSeats(db, sub.referenceId)) - terms.seats)
   await db
     .insert(enterpriseSeatTrueUp)
     .values({

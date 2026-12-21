@@ -90,7 +90,7 @@ export interface SkippedItem {
  * Skipped-item types that represent benign, SELF-HEALING deferrals rather than
  * failures. A deferred forward-reference edge (`invalid_edge_target`) is
  * recorded as a pending connection and wired automatically once its target
- * block exists -- possibly on a later edit_workflow call. It must be surfaced to
+ * block exists -- possibly in a later batch. It must be surfaced to
  * the model as informational, NOT through the "skipped/failed operation"
  * channel; otherwise a literal model re-issues the self-healing operation in a
  * loop. See `createValidatedEdge` (builders.ts) and `resolvePendingConnections`

@@ -9,7 +9,6 @@ import type { BlockStateController, ContextExtensions } from '@/executor/executi
 import type { ExecutionContext, NormalizedBlockOutput } from '@/executor/types'
 import { type ClonedSubflowInfo, ParallelExpander } from '@/executor/utils/parallel-expansion'
 import { addSubflowErrorLog, emitSubflowSuccessEvents } from '@/executor/utils/subflow'
-import { resolveArrayInputAsync } from '@/executor/utils/subflow.server'
 import {
   buildBranchNodeId,
   buildLoopSentinelEndId,
@@ -20,6 +19,7 @@ import {
   extractBranchIndex,
 } from '@/executor/utils/subflow-node-id-codec'
 import { mergeSubflowSecretProvenance } from '@/executor/utils/subflow-secret-provenance'
+import { resolveArrayInputAsync } from '@/executor/utils/subflow.server'
 import type { VariableResolver } from '@/executor/variables/resolver'
 import type { SerializedParallel } from '@/serializer/types'
 

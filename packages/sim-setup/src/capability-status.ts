@@ -19,13 +19,13 @@ import {
   OAUTH_CLIENT_CAPABILITIES,
   type OAuthClientCapabilityId,
   OCR_CAPABILITY,
+  parseAllowedModelProviders,
   type ProviderConfigurationState,
   type ProviderId,
   type ProviderInspection,
-  parseAllowedModelProviders,
   SANDBOX_CAPABILITY,
-  STORAGE_CAPABILITY,
   selectedProviderInspection,
+  STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
 import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'

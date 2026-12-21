@@ -81,12 +81,11 @@ function canHostTrigger(type: string): boolean {
   return config?.category !== 'triggers' && config?.triggers?.enabled === true
 }
 
-const cases = catalogBlockTypes(catalog)
-  .filter((type) => Object.hasOwn(registry, type))
-  .flatMap((type) => [
-    { type, triggerMode: false },
-    ...(canHostTrigger(type) ? [{ type, triggerMode: true }] : []),
-  ])
+const cases = catalogBlockTypes(catalog).flatMap((type) =>
+  Object.hasOwn(registry, type)
+    ? [{ type, triggerMode: false }, ...(canHostTrigger(type) ? [{ type, triggerMode: true }] : [])]
+    : []
+)
 
 describe(`a code-created block matches a canvas-created one (${cases.length} cases)`, () => {
   it('stores the same values, modes and flags for every block type with no params', () => {

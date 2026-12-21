@@ -167,7 +167,11 @@ const READS: Record<string, Path<number>> = {
     (await readColumnRetypePage(db, table.id, table.workspaceId, 'note', 10)).length,
 }
 
-const unvouched = { secretProvenance: undefined, capabilityGovernedUserId: null }
+const unvouched = {
+  secretProvenance: undefined,
+  capabilityGovernedUserId: null,
+  capabilityGovernedHoldsGrants: false,
+}
 
 /** Each write changes something of the fixture table. */
 const WRITES: Record<string, Path<unknown>> = {
@@ -190,6 +194,7 @@ const WRITES: Record<string, Path<unknown>> = {
         workspaceId: table.workspaceId,
         updates: [{ rowId: ids[0], data: { note: 'x' } }],
         capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
       },
       table,
       'test'

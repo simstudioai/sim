@@ -13,8 +13,8 @@ import {
 import {
   ChipModalField,
   ChipTag,
-  CollapsibleCard,
   cn,
+  CollapsibleCard,
   disclosureChevronClass,
   InfoCard,
   Label,
@@ -118,7 +118,7 @@ export function ChangeList({
 
   if (!summary.hasChanges) {
     return (
-      <div className='flex h-full items-center justify-center px-6 text-center text-[var(--text-placeholder)] text-small'>
+      <div className='flex h-full items-center justify-center px-6 text-center text-small text-[var(--text-placeholder)]'>
         These versions are identical
       </div>
     )
@@ -282,13 +282,13 @@ const BlockCard = memo(function BlockCard({
           {entry.moved && (
             <div className='flex flex-col gap-1'>
               {entry.moved.into && (
-                <span className='text-[var(--text-primary)] text-small'>
+                <span className='text-small text-[var(--text-primary)]'>
                   Moved into{' '}
                   <span className='font-medium'>{humanizeBlockName(entry.moved.into)}</span>
                 </span>
               )}
               {entry.moved.outOf && (
-                <span className='text-[var(--text-primary)] text-small'>
+                <span className='text-small text-[var(--text-primary)]'>
                   Moved out of{' '}
                   <span className='font-medium'>{humanizeBlockName(entry.moved.outOf)}</span>
                 </span>

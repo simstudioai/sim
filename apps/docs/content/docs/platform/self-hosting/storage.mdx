@@ -42,7 +42,7 @@ Completed work is unaffected.
 
 Use `maxmemory-policy noeviction`, as the bundled Helm Redis does, and size the instance so it never fills. Alert on memory use well before the limit: with `noeviction`, a full Redis rejects writes instead of silently dropping keys.
 
-Most managed services default to an evicting policy such as `volatile-lru` or `allkeys-lru`. Under memory pressure, `volatile-*` policies evict only keys with a TTL and `allkeys-*` policies evict any key. Either way, the short-lived keys Sim depends on are at risk: OTPs, OAuth state, locks, and rate-limit buckets. An evicted key looks like an expired code, a failed OAuth connection, a duplicated job, or a reset limit. Change the policy in the service's parameter group or configuration.
+Most managed services default to an evicting policy such as `volatile-lru` or `allkeys-lru`, which can drop the OTPs, OAuth state, locks, and rate-limit buckets Sim depends on: change it in the service's parameter group or configuration.
 
 ### Use your own Redis [#configuration]
 
@@ -123,7 +123,7 @@ docker compose exec redis redis-cli ping   # PONG
 
 ## Object storage [#object-storage]
 
-Configure file storage before uploading durable files or adding app replicas. Compose stores uploads on a local volume; the Helm chart has no default.
+Configure file storage before uploading durable files or adding app replicas.
 
 | Backend | When to use |
 |---------|-------------|
@@ -394,9 +394,7 @@ GCS_CREDENTIALS_JSON='{"type":"service_account","client_email":"...","private_ke
 GCS_BUCKET_NAME=myorg-sim-workspace-files
 ```
 
-#### GCS bucket reference
-
-GCS needs only `GCS_BUCKET_NAME`. A Helm example with Workload Identity is at `helm/sim/examples/values-gcp.yaml`.
+Every file type uses `GCS_BUCKET_NAME` unless the [bucket reference](#s3-bucket-reference) gives it its own bucket. A Helm example with Workload Identity is at `helm/sim/examples/values-gcp.yaml`.
 
 ### Set up S3-compatible storage
 
@@ -408,8 +406,6 @@ Configure the store like AWS S3 (buckets, access key, secret), then set `S3_ENDP
 | [MinIO](https://min.io/docs/minio/linux/index.html) without bucket subdomain routing | The region its operator configured, such as `us-east-1` | `https://minio.example.com` | `true` |
 | [RustFS](https://rustfs.com/) | Your installation's region | `https://rustfs.example.com` | `true` |
 | [Ceph RGW](https://docs.ceph.com/en/latest/radosgw/s3/commons/) | Your installation's region | Your RGW endpoint | Either, when DNS is configured |
-
-For another provider, such as [Backblaze B2](https://www.backblaze.com/cloud-storage), verify signed uploads, multipart completion, and lifecycle behavior against its S3 support.
 
 <Callout type="warn">
   **Browsers must reach the endpoint, and the bucket needs CORS.** Uploads are presigned `PUT` requests sent from the browser to `S3_ENDPOINT`; downloads are proxied through the app.
@@ -424,7 +420,7 @@ For another provider, such as [Backblaze B2](https://www.backblaze.com/cloud-sto
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Add the variables to `.env` and run `docker compose up -d`, or let `npx sim-setup add storage` write them.
+Run `npx sim-setup add storage` to write the variables to `.env`, or add them yourself, then run `npx sim-setup restart`.
 
   </Tab>
   <Tab value="Kubernetes (Helm)">

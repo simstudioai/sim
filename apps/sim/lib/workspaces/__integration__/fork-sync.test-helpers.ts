@@ -124,6 +124,7 @@ export function useForkSyncFixture() {
     })
     const admitted = await admitWorkflowState(graph, {
       subjectUserId: userId,
+      subjectHoldsGrants: true,
       workspaceId: sourceWorkspaceId,
     })
     await db.transaction((tx) => saveAdmittedWorkflowState(tx, sourceWorkflowId, admitted))

@@ -4,9 +4,9 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { getOrganizationActivityBreakdown } from '@/lib/billing/application/organization-usage/get-organization-activity'
-import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
 import { organizationUsageErrorPolicy } from '@/app/api/organizations/[id]/usage/error-policy'
+import { getOrganizationActivityBreakdown } from '@/ee/organization-usage/application/get-organization-activity'
+import { organizationUsageOperations } from '@/ee/organization-usage/application/operations'
 
 export const dynamic = 'force-dynamic'
 

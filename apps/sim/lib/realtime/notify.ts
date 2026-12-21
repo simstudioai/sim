@@ -2,8 +2,8 @@ import { createLogger } from '@sim/logger'
 import { FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
 import {
   type FileDocOwner,
-  type FileDocTarget,
   fileDocOwnerWireFields,
+  type FileDocTarget,
 } from '@sim/realtime-protocol/file-doc-target'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { FolderResourceType } from '@/lib/api/contracts/folders'

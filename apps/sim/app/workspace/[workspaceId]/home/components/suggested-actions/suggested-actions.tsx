@@ -428,14 +428,14 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
               type='button'
               onClick={() => handleSelect(action, i)}
               className={cn(
-                'flex min-h-11 items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors hover-hover:bg-[var(--surface-5)] md:min-h-0',
+                'flex min-h-11 items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors md:min-h-0 hover-hover:bg-[var(--surface-5)]',
                 i > 0 && 'border-t'
               )}
             >
               <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
               <OverflowText
                 label={action.label}
-                className='flex-1 text-[var(--text-body)] text-sm'
+                className='flex-1 text-sm text-[var(--text-body)]'
                 focusTarget='nearest-interactive'
               />
               <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />

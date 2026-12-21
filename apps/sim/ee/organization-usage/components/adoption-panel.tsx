@@ -164,7 +164,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
                 <TableHeader>
                   <TableRow>
                     <TableHead scope='col'>Surface</TableHead>
-                    <TableHead scope='col' className='whitespace-nowrap text-right'>
+                    <TableHead scope='col' className='text-right whitespace-nowrap'>
                       Active members
                     </TableHead>
                     <TableHead scope='col' className='text-right'>
@@ -221,7 +221,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
                 Previous
               </Chip>
               <span
-                className='text-[var(--text-muted)] text-caption tabular-nums'
+                className='text-caption text-[var(--text-muted)] tabular-nums'
                 aria-live='polite'
               >
                 {adoptionPage + 1}
@@ -237,7 +237,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             </div>
           )}
           {adoptionPage >= ADOPTION_MAX_PAGE && members.data?.hasMore && (
-            <span className='text-[var(--text-muted)] text-caption'>
+            <span className='text-caption text-[var(--text-muted)]'>
               The list and the CSV export both stop at 10,000 members.
             </span>
           )}
@@ -269,7 +269,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             <>
               <AdoptionBreakdownTable rows={breakdown.data.rows} dimension={adoptionDimension} />
               {breakdown.data.truncated && (
-                <span className='text-[var(--text-muted)] text-caption'>
+                <span className='text-caption text-[var(--text-muted)]'>
                   Showing the 500 largest groups.
                 </span>
               )}
@@ -296,15 +296,15 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
           <TableRow>
             <TableHead scope='col'>Member</TableHead>
             <TableHead scope='col'>Department</TableHead>
-            <TableHead scope='col' className='whitespace-nowrap text-right'>
+            <TableHead scope='col' className='text-right whitespace-nowrap'>
               Days active
             </TableHead>
             {ADOPTION_SURFACES.map((surface) => (
-              <TableHead key={surface} scope='col' className='whitespace-nowrap text-right'>
+              <TableHead key={surface} scope='col' className='text-right whitespace-nowrap'>
                 {ADOPTION_SURFACE_LABELS[surface]}
               </TableHead>
             ))}
-            <TableHead scope='col' className='whitespace-nowrap text-right'>
+            <TableHead scope='col' className='text-right whitespace-nowrap'>
               Last active in period
             </TableHead>
           </TableRow>
@@ -316,10 +316,10 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
                 <div className='flex min-w-0 items-center gap-2.5'>
                   <Avatar size='xs' name={row.name} src={row.image} aria-hidden />
                   <div className='flex min-w-0 flex-col'>
-                    <OverflowText label={row.name} className='text-[var(--text-body)] text-sm' />
+                    <OverflowText label={row.name} className='text-sm text-[var(--text-body)]' />
                     <OverflowText
                       label={row.email}
-                      className='text-[var(--text-muted)] text-caption'
+                      className='text-caption text-[var(--text-muted)]'
                     />
                   </div>
                 </div>
@@ -335,7 +335,7 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
                   {row.uses[surface].toLocaleString()}
                 </TableCell>
               ))}
-              <TableCell className='whitespace-nowrap text-right tabular-nums'>
+              <TableCell className='text-right whitespace-nowrap tabular-nums'>
                 {row.lastActiveAt ? formatDateShort(row.lastActiveAt.slice(0, 10)) : '—'}
               </TableCell>
             </TableRow>
@@ -360,14 +360,14 @@ function AdoptionBreakdownTable({ rows, dimension }: AdoptionBreakdownTableProps
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>{labels.row}</TableHead>
-            <TableHead scope='col' className='whitespace-nowrap text-right'>
+            <TableHead scope='col' className='text-right whitespace-nowrap'>
               Active members
             </TableHead>
             <TableHead scope='col' className='text-right'>
               {labels.total}
             </TableHead>
             {isMcp && (
-              <TableHead scope='col' className='whitespace-nowrap text-right'>
+              <TableHead scope='col' className='text-right whitespace-nowrap'>
                 Error rate
               </TableHead>
             )}
@@ -379,7 +379,7 @@ function AdoptionBreakdownTable({ rows, dimension }: AdoptionBreakdownTableProps
               <TableCell className='max-w-[260px]'>
                 <OverflowText
                   label={breakdownLabel(dimension, row.label)}
-                  className='text-[var(--text-body)] text-sm'
+                  className='text-sm text-[var(--text-body)]'
                 />
               </TableCell>
               <TableCell className='text-right tabular-nums'>

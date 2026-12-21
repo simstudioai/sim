@@ -1,7 +1,7 @@
 import {
   type ActivityMetrics,
-  type ActivityStretch,
   activityMetrics,
+  type ActivityStretch,
   combineActivity,
 } from '@/lib/billing/core/organization-activity'
 import { truncateToBucket, type UsageBucket } from '@/lib/billing/core/usage-analytics'

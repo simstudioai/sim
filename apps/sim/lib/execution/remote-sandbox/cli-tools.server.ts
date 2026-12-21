@@ -43,8 +43,10 @@ interface VerifiedRecipeDefinition {
   revision?: number
 }
 
-interface ExtractedRecipeDefinition
-  extends Omit<VerifiedRecipeDefinition, 'installCommands' | 'pathEntries'> {
+interface ExtractedRecipeDefinition extends Omit<
+  VerifiedRecipeDefinition,
+  'installCommands' | 'pathEntries'
+> {
   binaries: Readonly<Record<string, string>>
 }
 

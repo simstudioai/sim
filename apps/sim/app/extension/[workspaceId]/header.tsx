@@ -45,7 +45,7 @@ export function ExtensionHeader({
   const [historyElement, setHistoryElement] = useState<HTMLDivElement | null>(null)
   const historyEdges = useScrollEdges(historyElement)
   return (
-    <header className='flex shrink-0 items-center gap-1 border-[var(--border)] border-b px-3 py-2'>
+    <header className='flex shrink-0 items-center gap-1 border-b border-[var(--border)] px-3 py-2'>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Chip rightIcon={ChevronDown} className='mr-auto min-w-0'>

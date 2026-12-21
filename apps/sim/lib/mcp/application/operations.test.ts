@@ -65,6 +65,10 @@ describe('MCP server operation registry', () => {
       id: 'mcp_servers.workflow_deployments.deploy_tool',
       minimumRole: 'admin',
     },
+    updateWorkflowDeploymentTool: {
+      id: 'mcp_servers.workflow_deployments.update_tool',
+      minimumRole: 'admin',
+    },
     undeployWorkflowTool: {
       id: 'mcp_servers.workflow_deployments.undeploy_tool',
       minimumRole: 'admin',
@@ -141,10 +145,12 @@ const EXPECTED_CAPABILITIES: Record<keyof typeof mcpServerOperations, string> = 
   listWorkflowDeployments: 'deploy.mcp',
   readWorkflowDeploymentServer: 'deploy.mcp',
   listWorkflowDeploymentTools: 'deploy.mcp',
+  serveWorkflowDeployment: 'none',
   createWorkflowDeploymentServer: 'deploy.mcp',
   updateWorkflowDeploymentServer: 'deploy.mcp',
   deleteWorkflowDeploymentServer: 'deploy.mcp',
   deployWorkflowTool: 'deploy.mcp',
+  updateWorkflowDeploymentTool: 'deploy.mcp',
   undeployWorkflowTool: 'deploy.mcp',
 }
 

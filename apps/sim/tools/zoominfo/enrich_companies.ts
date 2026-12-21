@@ -1,8 +1,7 @@
-import {
-  savedCredentialTokenParam,
-  ZOOMINFO_CREDENTIAL_OAUTH,
-} from '@/tools/shared/saved-credentials'
+import { ZOOMINFO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig } from '@/tools/types'
+import { COMPANY_ENRICH_OUTPUT } from '@/tools/zoominfo/outputs'
+import { zoominfoAuthParams } from '@/tools/zoominfo/params'
 import type {
   ZoomInfoEnrichCompaniesParams,
   ZoomInfoEnrichCompaniesResponse,
@@ -22,32 +21,20 @@ export const zoominfoEnrichCompaniesTool: InternalToolConfig<
   oauth: ZOOMINFO_CREDENTIAL_OAUTH,
 
   params: {
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client secret',
-    },
-    accessToken: savedCredentialTokenParam('ZoomInfo'),
+    ...zoominfoAuthParams,
     matchCompanyInput: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
       description:
-        'JSON array (1-25 items) of company matching criteria, e.g. [{"companyName":"Acme","companyWebsite":"acme.com"}]',
+        'JSON array (1-25 items) of company matching criteria, e.g. [{"companyName":"Acme","companyWebsite":"http://www.acme.com"}]. Accepts companyId, companyName, companyWebsite, companyTicker, companyPhone, companyFax, companyStreet, companyCity, companyState, companyZipCode, companyCountry, and ipAddress.',
     },
     outputFields: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'JSON array or comma-separated list of fields to return (e.g. ["id","name","website","revenue","employeeCount"]). Defaults to a standard firmographic set if omitted.',
+        'JSON array or comma-separated list of fields to return (e.g. ["id","name","website","revenue","employeeCount"]). Defaults to a standard firmographic set if omitted. Use Lookup Enrich Fields to list them.',
     },
   },
 
@@ -57,18 +44,10 @@ export const zoominfoEnrichCompaniesTool: InternalToolConfig<
 
   transformResponse: async (response: Response) => {
     const { data } = await transformZoomInfoResponse(response)
-    const results = extractDataArray(data)
-    return {
-      success: true,
-      output: { results },
-    }
+    return { success: true, output: { results: extractDataArray(data) } }
   },
 
   outputs: {
-    results: {
-      type: 'array',
-      description: 'Enrichment results, one per input with match status and attributes',
-      items: { type: 'json' },
-    },
+    results: COMPANY_ENRICH_OUTPUT,
   },
 }

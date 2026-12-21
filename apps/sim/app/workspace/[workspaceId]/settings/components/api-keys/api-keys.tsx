@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import { Chip, ChipConfirmModal, ChipTag, Label, Switch, Tooltip, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, ChipTag, Label, Switch, toast, Tooltip } from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -62,7 +62,7 @@ function ApiKeyRowBadge({ apiKey }: ApiKeyRowBadgeProps) {
           {tag}
         </ChipTag>
       ))}
-      <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+      <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
         {formatApiKeyCaption(apiKey)}
       </span>
     </span>
@@ -360,7 +360,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
                           }
                         />
                         {isConflict && (
-                          <p className='text-[var(--text-error)] text-caption leading-tight'>
+                          <p className='text-caption leading-tight text-[var(--text-error)]'>
                             Workspace API key with the same name overrides this. Rename your
                             personal key to use it.
                           </p>

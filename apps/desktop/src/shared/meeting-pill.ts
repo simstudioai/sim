@@ -11,6 +11,8 @@ export type PillCommand =
   | 'retry-me'
   | 'retry-others'
   | 'sign-in'
+  | 'microphone-settings'
+  | 'call-audio-settings'
 
 export interface PillView {
   phase: DesktopMeetingRecording['phase']
@@ -18,7 +20,7 @@ export interface PillView {
   elapsedMs: number
   /** Whether a stopped meeting can still be resumed. */
   canResume: boolean
-  message: { text: string; action?: { command: PillCommand; label: string } } | null
+  message: { text: string; actions: { command: PillCommand; label: string }[] } | null
   /** An answer came while the meeting's window was hidden. */
   hasAnswer: boolean
 }

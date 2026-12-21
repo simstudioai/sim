@@ -8,9 +8,9 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { internalKnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
-import { connectPersonalSearchIntegration } from '@/lib/knowledge/application/connect-personal-search-integration'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { listPersonalSearchIntegrations } from '@/lib/knowledge/application/personal-search-integrations'
+import { connectPersonalSearchIntegration } from '@/ee/sim-search/application/connect-personal-search-integration'
+import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
 
 export const GET = defineInternalJsonRoute({
   contract: listPersonalSearchIntegrationsContract,

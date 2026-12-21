@@ -5,9 +5,9 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   chatResourceKeyFor,
   hasValidChatResourceOwner,
+  mergeChatResource,
   type MothershipResource,
   type MothershipResourceUpdate,
-  mergeChatResource,
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'

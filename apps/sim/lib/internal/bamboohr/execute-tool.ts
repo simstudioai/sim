@@ -2,6 +2,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { executeBambooHRUploadEmployeeFile } from '@/lib/internal/bamboohr/operations'
 import { bambooHRUploadEmployeeFileInputSchema } from '@/lib/internal/bamboohr/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { parseInternalOperationInput } from '@/lib/internal/tool-operations/parse-contract-input'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
@@ -26,6 +27,8 @@ export const executeBambooHRTool: InternalToolOperationHandler = async (request)
   try {
     return await executeBambooHRUploadEmployeeFile(parsed.data.body, {
       userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       requestId: request.requestId,
       signal: request.signal,
     })

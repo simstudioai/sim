@@ -26,6 +26,8 @@ export function isDurableStreamRun(requestContext: AnyColumn): SQL {
 const RecordedSecretAuthoritySchema = z.object({
   secretMountPolicy: secretMountPolicySchema,
   secretActorUserId: z.string().nullable(),
+  /** A record without it counts no grants. */
+  userIsActing: z.boolean().default(false),
 })
 
 /**

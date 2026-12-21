@@ -5,7 +5,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { taskContext } from '@trigger.dev/core/v3'
-import { ApiError, runs, type TriggerOptions, tasks } from '@trigger.dev/sdk'
+import { ApiError, runs, tasks, type TriggerOptions } from '@trigger.dev/sdk'
 import { eq } from 'drizzle-orm'
 import { getRecordedJobFailureError } from '@/lib/core/async-jobs/recorded-failure'
 import { resolveTriggerRegion } from '@/lib/core/async-jobs/region'
@@ -16,9 +16,9 @@ import {
   EXECUTION_JOB_TYPES_BY_CANCELLATION_SCOPE,
   type ExecutionJobBinding,
   type ExecutionJobCancellationScope,
+  type Job,
   JOB_PENDING_RETENTION_HOURS,
   JOB_STATUS,
-  type Job,
   type JobMetadata,
   type JobQueueBackend,
   type JobStatus,

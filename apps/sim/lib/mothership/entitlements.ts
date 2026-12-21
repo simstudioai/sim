@@ -5,7 +5,7 @@ import { readChangelogAvailability } from '@/lib/changelog/application/availabil
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { readDashboardAvailability } from '@/lib/dashboards/application/availability'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
-import { ENTITLEMENTS, type Entitlement } from '@/lib/mothership/generated/protocol'
+import { type Entitlement, ENTITLEMENTS } from '@/lib/mothership/generated/protocol'
 import { canLookUpPeople } from '@/lib/people/directory-lookup'
 import { readWorkflowTestAvailability } from '@/lib/workflow-tests/application/availability'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'

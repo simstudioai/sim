@@ -675,6 +675,67 @@ describe('a capped member’s usage over an enterprise reporting window', () => 
   })
 })
 
+describe('a member’s usage over a Stripe period', () => {
+  it('sums attributed rows by period stamp and legacy rows by creation time in the organization’s workspaces', async () => {
+    await seed()
+    const otherOrg = await insertOtherOrganization()
+    const otherOrgWorkspace = generateId()
+    await insertWorkspaceFixture(db, {
+      id: otherOrgWorkspace,
+      name: `Other ${otherOrgWorkspace}`,
+      ownerId: f.ownerId,
+      organizationId: otherOrg,
+      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+      billedAccountUserId: f.ownerId,
+    })
+    const period = {
+      start: new Date(Date.now() - 10 * DAY_MS),
+      end: new Date(Date.now() + 20 * DAY_MS),
+      source: 'stripe' as const,
+    }
+    const dayAgo = new Date(Date.now() - DAY_MS)
+    const assignedAt = new Date(Date.now() - 5 * DAY_MS)
+    await db
+      .update(workspace)
+      .set({ organizationAssignedAt: assignedAt })
+      .where(eq(workspace.id, f.budgeted))
+    const legacy = {
+      billingEntityType: null,
+      billingEntityId: null,
+      billingPeriodStart: null,
+      billingPeriodEnd: null,
+    }
+    try {
+      await db.insert(usageLog).values([
+        ledgerRow(period, dayAgo, '1'),
+        ledgerRow(period, new Date(period.start.getTime() - DAY_MS), '2'),
+        ledgerRow(period, dayAgo, '4', { budgetWorkspaceId: f.budgeted }),
+        ledgerRow({ start: period.end, end: new Date(period.end.getTime() + DAY_MS) }, dayAgo, '8'),
+        ledgerRow(period, dayAgo, '16', { userId: f.ownerId }),
+        ledgerRow(period, dayAgo, '32', { billingEntityId: otherOrg, workspaceId: null }),
+        ledgerRow(period, period.start, '64', legacy),
+        ledgerRow(period, period.end, '128', legacy),
+        ledgerRow(period, new Date(period.start.getTime() - 1), '256', legacy),
+        ledgerRow(period, new Date(assignedAt.getTime() - 1), '512', {
+          ...legacy,
+          workspaceId: f.budgeted,
+        }),
+        ledgerRow(period, assignedAt, '1024', { ...legacy, workspaceId: f.budgeted }),
+        ledgerRow(period, dayAgo, '2048', { ...legacy, workspaceId: null }),
+        ledgerRow(period, dayAgo, '4096', { ...legacy, userId: f.ownerId }),
+        ledgerRow(period, dayAgo, '8192', { ...legacy, workspaceId: otherOrgWorkspace }),
+      ])
+
+      expect(await getOrgMemberUsageForBillingPeriod(f.orgId, f.memberId, period)).toBe(1091)
+      expect(await getOrgMemberUsageForBillingPeriod(f.orgId, f.ownerId, period)).toBe(4112)
+    } finally {
+      await db.delete(usageLog).where(inArray(usageLog.userId, [f.memberId, f.ownerId]))
+      await deleteWorkspaceFixture(db, eq(workspace.id, otherOrgWorkspace))
+      await db.delete(organization).where(eq(organization.id, otherOrg))
+    }
+  })
+})
+
 describe('resolveBudgetMonth', () => {
   const at = (iso: string) => new Date(iso)
 

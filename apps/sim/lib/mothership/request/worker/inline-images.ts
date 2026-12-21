@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { materializeStreamImage } from '@/lib/mothership/chat/application/inline-images'
 import { isInlineFileReference } from '@/lib/mothership/chat/inline-image-reference'
 import { collectMarkdownImageSources } from '@/lib/mothership/chat/markdown-images'
@@ -41,7 +42,7 @@ export async function prepareStreamImages(
     signal?.throwIfAborted()
     try {
       await materializeStreamImage(
-        { userId: execution.userId, ...owner, chatId },
+        { userId: execution.userId, userIsActing: runHoldsGrants(execution), ...owner, chatId },
         { requestId, reference, signal }
       )
     } catch (error) {

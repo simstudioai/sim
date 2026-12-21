@@ -1652,11 +1652,11 @@ export class AgentBlockHandler implements BlockHandler {
       const hasExisting = memoryMessages.length > 0
       persistedUserPrompt = Boolean(
         agentConversation &&
-          memoryMessages.some(
-            (message) =>
-              getMemoryMessageTurnId(message) === agentConversation.turnId &&
-              getMemoryMessageAppendKey(message) === 'user-prompt'
-          )
+        memoryMessages.some(
+          (message) =>
+            getMemoryMessageTurnId(message) === agentConversation.turnId &&
+            getMemoryMessageAppendKey(message) === 'user-prompt'
+        )
       )
 
       if (!hasExisting && conversationMessages.length > 0) {

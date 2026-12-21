@@ -1,6 +1,7 @@
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { executeFirecrawlParse } from '@/lib/internal/firecrawl/operations'
 import { firecrawlParseInputSchema } from '@/lib/internal/firecrawl/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 export const executeFirecrawlTool: InternalToolOperationHandler = async (request) => {
@@ -26,6 +27,8 @@ export const executeFirecrawlTool: InternalToolOperationHandler = async (request
   return executeFirecrawlParse(parsed.data, {
     headers: request.headers,
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     requestId: request.requestId,
     signal: request.signal,
   })

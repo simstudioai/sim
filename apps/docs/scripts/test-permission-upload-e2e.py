@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "public/static/examples/gitlab/upload-permissions.py"
@@ -24,6 +25,25 @@ REVISION_ERROR = "Permissions changed. Export a new snapshot using the current r
 
 
 DISCOVERY = '/api/v2/organizations/org-fixture/search/sources/discoveries'
+SOURCES = "/api/v2/organizations/org-fixture/search/sources"
+LOOKUPS = ("find-by-path", "find-by-id", "find-source", "find-none", "find-many", "source-and-group")
+
+
+def gitlab_source(source_id, group, host="gitlab.example.com", **config):
+    return {"id": source_id, "connectorType": "gitlab",
+            "sourceConfig": {"host": host, "scope": "group", "group": group, **config}}
+
+
+def source_pages(scenario):
+    """Decoys on the first page and the real match behind a cursor, as Sim pages the list."""
+    decoys = [gitlab_source("other-host", "team/a", host="gitlab.com"),
+              gitlab_source("project-scope", "team/a", scope="project", project="team/a/app"),
+              gitlab_source("subgroup", "team/a/sub"), gitlab_source("other-id", "43"),
+              {"id": "github", "connectorType": "github", "sourceConfig": {"group": "team/a"}}]
+    matches = [gitlab_source("source-fixture", "42" if scenario == "find-by-id" else "team/a")]
+    if scenario == "find-many":
+        matches.append(gitlab_source("source-duplicate", "team%2Fa", includeSubgroups="true"))
+    return [decoys, [] if scenario == "find-none" else matches]
 
 
 class ImportFixture(BaseHTTPRequestHandler):
@@ -34,6 +54,16 @@ class ImportFixture(BaseHTTPRequestHandler):
         state = self.server.state
         state["requests"].append((self.command, self.path, b"", time.monotonic()))
         assert self.headers.get("X-API-Key") == TOKEN
+        if self.path.startswith(SOURCES + "?"):
+            query = parse_qs(urlsplit(self.path).query)
+            assert query["limit"] == ["100"] and query["sortOrder"] == ["asc"]
+            pages = source_pages(state["scenario"])
+            if "cursor" not in query:
+                return self.reply(200, {"data": pages[0], "nextCursor": "page 2/next"})
+            assert query["cursor"] == ["page 2/next"]
+            return self.reply(200, {"data": pages[1], "nextCursor": None})
+        if self.path == SOURCES + "/source-fixture/permissions":
+            return self.reply(200, {"data": {"revision": 17}})
         assert self.path == DISCOVERY + "/" + state["discovery"]
         state["ready"] = True
         return self.reply(200, {"data": {"discoveryId": state["discovery"], "status": "ready", "projects": 50000}})
@@ -162,7 +192,7 @@ def run():
             thread.start()
             try:
                 for scenario in ("parts", "compact", "pack-pairs", "split-project", "malformed-pair", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable", "create-throttled",
-                                 "malformed", "invalid-utf8", "empty", "too-many-users"):
+                                 *LOOKUPS, "malformed", "invalid-utf8", "empty", "too-many-users"):
                     started = time.monotonic()
                     state = {"scenario": scenario, "requests": [], "creates": 0, "completes": 0,
                              "attempts": {}, "parts": {}, "rows": {"userMapping": [], "projectPermissions": []},
@@ -202,16 +232,33 @@ def run():
                     elif scenario == "padded-headers":
                         users.write_text(" user_id , email \n 1 , alice@example.com \n")
                         grants.write_text(" project_path , user_id \n team/project , 1 \n")
-                    result = subprocess.run([
-                        sys.executable, str(SCRIPT), "--provider", "gitlab", "--expected-revision", "17",
+                    env = {**os.environ, "SIM_BASE_URL": f"https://127.0.0.1:{server.server_port}",
+                           "SIM_ORG_ID": "org-fixture", "SIM_SOURCE_ID": "source-fixture",
+                           "SIM_API_KEY": TOKEN, "SSL_CERT_FILE": str(cert)}
+                    lookup = []
+                    if scenario in LOOKUPS:
+                        lookup = ["--group", " 42 " if scenario == "find-by-id" else "team/a",
+                                  "--gitlab-url", "https://GitLab.example.com/"]
+                        if scenario != "source-and-group":
+                            env.pop("SIM_SOURCE_ID")
+                    upload = [] if scenario == "find-source" else [
+                        "--expected-revision", "17",
                         *(["--compact"] if scenario in ("pack-pairs", "split-project", "malformed-pair") else []),
-                        "--user-mapping", str(users), "--project-permissions", str(grants),
-                    ], capture_output=True, text=True, timeout=45, env={**os.environ,
-                        "SIM_BASE_URL": f"https://127.0.0.1:{server.server_port}",
-                        "SIM_ORG_ID": "org-fixture", "SIM_SOURCE_ID": "source-fixture",
-                        "SIM_API_KEY": TOKEN, "SSL_CERT_FILE": str(cert)})
+                        "--user-mapping", str(users), "--project-permissions", str(grants)]
+                    result = subprocess.run([
+                        sys.executable, str(SCRIPT), "--provider", "gitlab", *lookup, *upload,
+                        *(["--find-source"] if scenario == "find-source" else []),
+                    ], capture_output=True, text=True, timeout=45, env=env)
                     assert TOKEN not in result.stdout + result.stderr, "API key leaked"
-                    if scenario in ("parts", "compact", "pack-pairs", "record-bound", "padded-headers", "retry"):
+                    listed = [r[1] for r in state["requests"] if r[1].startswith(SOURCES + "?")]
+                    assert len(listed) == (2 if scenario in LOOKUPS and scenario != "source-and-group" else 0), \
+                        "Listed sources without --group or stopped before the last page"
+                    if scenario == "find-source":
+                        assert result.returncode == 0, result.stderr
+                        assert json.loads(result.stdout) == {"sourceId": "source-fixture", "revision": 17}
+                        assert [r[1] for r in state["requests"]][2:] == [SOURCES + "/source-fixture/permissions"]
+                    elif scenario in ("parts", "compact", "pack-pairs", "record-bound", "padded-headers", "retry",
+                                      "find-by-path", "find-by-id"):
                         assert result.returncode == 0, result.stderr
                         assert json.loads(result.stdout)["revision"] == 18
                         assert state["published"] and state["creates"] == 1
@@ -234,8 +281,17 @@ def run():
                     else:
                         assert result.returncode != 0, f"{scenario}: upload unexpectedly succeeded"
                         assert not state["published"] and state["completes"] == 0
-                        if scenario in ("malformed", "invalid-utf8", "empty", "too-many-users", "split-project", "malformed-pair"):
+                        if scenario in ("malformed", "invalid-utf8", "empty", "too-many-users", "split-project", "malformed-pair",
+                                        "source-and-group"):
                             assert not state["requests"], "Started an import before validating both files"
+                            if scenario == "source-and-group":
+                                assert "not both" in result.stderr, result.stderr
+                        elif scenario in ("find-none", "find-many"):
+                            assert len(state["requests"]) == 2, "Uploaded without exactly one matching source"
+                            assert ("No GitLab source" if scenario == "find-none"
+                                    else "2 GitLab sources") in result.stderr, result.stderr
+                            if scenario == "find-many":
+                                assert "source-fixture" in result.stderr and "source-duplicate" in result.stderr
                         elif scenario in ("validation-error", "conflict"):
                             assert [r[1] for r in state["requests"]] == [DISCOVERY, PREFIX, PREFIX + "/import-fixture/parts/0"], "Retried a conflicting revision or started over"
                             expected_error = GROUP_ERROR if scenario == "validation-error" else REVISION_ERROR

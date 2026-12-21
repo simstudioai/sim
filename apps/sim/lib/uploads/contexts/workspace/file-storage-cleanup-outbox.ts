@@ -72,9 +72,10 @@ export async function enqueueWorkspaceFileStorageCleanups(
       ...(await enqueueOutboxEvents(
         executor,
         WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
-        chunk.map(
-          (key): WorkspaceFileStorageCleanupPayload => ({ key, ...(context ? { context } : {}) })
-        ),
+        chunk.map((key): WorkspaceFileStorageCleanupPayload => ({
+          key,
+          ...(context ? { context } : {}),
+        })),
         options
       ))
     )

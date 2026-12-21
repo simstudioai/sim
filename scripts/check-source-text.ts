@@ -204,28 +204,32 @@ for (const file of files) {
 if (nulOffenders.length > 0) {
   console.error(
     `Source-text audit failed: ${nulOffenders.length} tracked source file(s) contain a raw NUL byte,\n` +
-      'which makes git treat them as binary and hides their contents from review.\n\n' +
-      nulOffenders.map((file) => `  ${file}`).join('\n') +
-      "\n\n  Write the character as the escape '\\u0000' instead — the runtime string is identical.\n"
+      `which makes git treat them as binary and hides their contents from review.\n\n${nulOffenders
+        .map((file) => `  ${file}`)
+        .join(
+          '\n'
+        )}\n\n  Write the character as the escape '\\u0000' instead — the runtime string is identical.\n`
   )
 }
 
 if (dataScriptOffenders.length > 0) {
   console.error(
     `Source-text audit failed: ${dataScriptOffenders.length} \`next/script\` element(s) carry a non-JavaScript \`type\`,\n` +
-      'which next/script never writes into the server HTML, so crawlers never see the data.\n\n' +
-      dataScriptOffenders.map((location) => `  ${location}`).join('\n') +
-      "\n\n  Render a native <script type='application/ld+json' dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }} />\n" +
-      '  instead, as apps/docs/components/structured-data.tsx does.\n'
+      `which next/script never writes into the server HTML, so crawlers never see the data.\n\n${dataScriptOffenders
+        .map((location) => `  ${location}`)
+        .join(
+          '\n'
+        )}\n\n  Render a native <script type='application/ld+json' dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }} />\n` +
+      `  instead, as apps/docs/components/structured-data.tsx does.\n`
   )
 }
 
 if (styleOffenders.length > 0) {
   console.error(
     `Source-text audit failed: ${styleOffenders.length} retired styling form(s) in apps/sim or emcn\n` +
-      '(.claude/rules/sim-styling.md "Font Weight", "Color Tokens", "Line weight").\n\n' +
-      styleOffenders.map((offender) => `  ${offender}`).join('\n') +
-      '\n'
+      `(.claude/rules/sim-styling.md "Font Weight", "Color Tokens", "Line weight").\n\n${styleOffenders
+        .map((offender) => `  ${offender}`)
+        .join('\n')}\n`
   )
 }
 

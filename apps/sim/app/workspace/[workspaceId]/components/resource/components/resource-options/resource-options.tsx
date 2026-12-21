@@ -148,7 +148,7 @@ export const ResourceOptions = memo(function ResourceOptions({
   if (!hasContent) return null
 
   return (
-    <div className={cn('border-[var(--border)] border-b px-4 py-2.5', search && 'md:px-6')}>
+    <div className={cn('border-b border-[var(--border)] px-4 py-2.5', search && 'md:px-6')}>
       <div className='flex flex-wrap items-center gap-y-2 max-md:gap-x-1 md:flex-nowrap'>
         {search && <SearchSection search={search} />}
         {/* `ml-auto` moves to `trailing` when present so the menu cluster stays put
@@ -263,7 +263,7 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
   return (
     <div className='relative flex min-w-0 flex-1 items-center gap-1.5'>
       {SEARCH_ICON}
-      <div className='flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+      <div className='flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden'>
         {search.tags?.map((tag, i) => (
           <Chip
             key={`${tag.label}-${tag.value}`}
@@ -294,7 +294,7 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
         <button
           type='button'
           aria-label='Clear search'
-          className='mr-0.5 flex size-[14px] shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-body)] max-md:size-11'
+          className='mr-0.5 flex size-[14px] shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-body)]'
           onClick={search.onClearAll ?? (() => search.onChange(''))}
         >
           <X className='size-[12px]' />

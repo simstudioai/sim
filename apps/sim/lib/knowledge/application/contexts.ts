@@ -81,8 +81,7 @@ function narrowKnowledgeAccessProvider(
 }
 
 export interface ActiveKnowledgeBaseContext
-  extends KnowledgeWorkspaceContext,
-    KnowledgeAccessBearingContext {
+  extends KnowledgeWorkspaceContext, KnowledgeAccessBearingContext {
   knowledgeBaseId: string
   knowledgeBase: ActiveKnowledgeBaseReference
 }

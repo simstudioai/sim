@@ -2,8 +2,8 @@ import { contextDevHosting } from '@/tools/context_dev/hosting'
 import type { ContextDevExtractParams, ContextDevExtractResponse } from '@/tools/context_dev/types'
 import {
   CONTEXT_DEV_BASE_URL,
-  CREDIT_OUTPUTS,
   contextDevJsonHeaders,
+  CREDIT_OUTPUTS,
   extractCreditMetadata,
   parseContextDevResponse,
   timeoutOpts,

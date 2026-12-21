@@ -86,7 +86,7 @@ describe('commented-out-code', () => {
   it('ignores trailing comments, tool directives and allowed samples', () => {
     const source = [
       'run() // await retry(run);',
-      '// biome-ignore lint/suspicious/noExplicitAny: external payload',
+      '// eslint-disable-next-line no-console -- external payload',
       'const d: any = 1',
       '// comment-hygiene-allow: documents the call shape the worker expects',
       '// await worker.run({ id });',
@@ -99,26 +99,26 @@ describe('commented-out-code', () => {
   })
 })
 
-describe('eslint-directive', () => {
-  it('flags own-line, trailing, and block ESLint directives', () => {
+describe('biome-directive', () => {
+  it('flags own-line, trailing, and block Biome directives', () => {
     const source = [
-      '// eslint-disable-next-line react-hooks/exhaustive-deps',
-      'useEffect(() => {}, []) // eslint-disable-line react-hooks/exhaustive-deps',
-      '/* eslint-disable @typescript-eslint/no-explicit-any */',
-      '/* eslint-enable */',
+      '// biome-ignore lint/suspicious/noConsole: prints',
+      'useEffect(() => {}, []) // biome-ignore lint/correctness/useExhaustiveDependencies: once',
+      '/* biome-ignore-all lint/style/useConst: generated */',
+      '/* biome-ignore-end lint/style/useConst: generated */',
     ].join('\n')
     expect(rules(source)).toEqual([
-      'eslint-directive@1',
-      'eslint-directive@2',
-      'eslint-directive@3',
-      'eslint-directive@4',
+      'biome-directive@1',
+      'biome-directive@2',
+      'biome-directive@3',
+      'biome-directive@4',
     ])
   })
 
-  it('ignores ESLint mentioned in prose and strings', () => {
+  it('ignores Biome mentioned in prose and strings', () => {
     const source = [
-      '// Ported from a file that used an eslint-disable comment',
-      "const rule = '// eslint-disable-next-line'",
+      '// Ported from a file that used a biome-ignore comment',
+      "const rule = '// biome-ignore lint/style/useConst: x'",
     ].join('\n')
     expect(rules(source)).toEqual([])
   })

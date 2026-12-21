@@ -17,7 +17,6 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
-import { MAX_PERMISSION_GROUP_BULK_MEMBERS } from '@/lib/permission-groups/constants'
 import {
   releasedPermissionGroupReadShape,
   releasedPermissionGroupWriteShape,
@@ -28,9 +27,6 @@ const v2PermissionGroupOrganizationParamsSchema = z.object({
 })
 const v2PermissionGroupParamsSchema = v2PermissionGroupOrganizationParamsSchema.extend({
   groupId: nonEmptyIdSchema.describe('Permission group identifier.'),
-})
-const v2PermissionGroupMemberParamsSchema = v2PermissionGroupParamsSchema.extend({
-  userId: nonEmptyIdSchema.describe('User identifier of the member to remove.'),
 })
 
 export const v2PermissionGroupConfigSchema = z.object(releasedPermissionGroupReadShape)
@@ -47,17 +43,12 @@ const v2PermissionGroupSchema = z
     isDefault: z
       .boolean()
       .describe(
-        'Whether this is the organization fallback group. It governs a human caller with no applicable workspace-specific group; its own membership assignments do not limit its audience. Organization-level actions use the default group.'
-      ),
-    membershipMode: z
-      .string()
-      .describe(
-        'When no explicit assignments exist, an `inherit` group governs every member in its targeted workspaces. An empty `explicit` group, including a SCIM-managed group, governs nobody.'
+        'Whether this is the organization fallback group. It governs every workspace no other group lists. Organization-level actions use the default group.'
       ),
     workspaceIds: z
       .array(z.string())
       .describe(
-        'Workspaces governed by a non-default group. Empty for the default group and for a group that targets none.'
+        'Workspaces governed by a non-default group; it governs everyone in them. A workspace belongs to at most one non-default group. Empty for the default group and for a group that targets none.'
       ),
     createdBy: z.string().describe('User who created the group.'),
     createdAt: v2TimestampSchema.describe('When the group was created.'),
@@ -70,21 +61,6 @@ const v2PermissionGroupSchema = z
       'An organization permission group and its resolved settings for human callers. Workspace API keys use their workspace role and operation policy without a user permission group.',
   })
 
-const v2PermissionGroupMemberSchema = z
-  .object({
-    id: z.string().describe('Membership assignment identifier.'),
-    userId: z.string().describe('Organization member assigned to the group.'),
-    assignedAt: v2TimestampSchema.describe('When the member was assigned.'),
-    userName: z.string().nullable().describe('Member display name.'),
-    userEmail: z.string().nullable().describe('Member email address.'),
-    userImage: z.string().nullable().describe('Member avatar URL.'),
-  })
-  .meta({
-    id: 'V2PermissionGroupMember',
-    title: 'Permission group member',
-    description: 'An explicit permission-group membership assignment.',
-  })
-
 const v2ListPermissionGroupsQuerySchema = z
   .object({
     search: v2SearchSchema.describe('Case-insensitive substring match against the group name.'),
@@ -95,19 +71,12 @@ const v2ListPermissionGroupsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum permission groups to return per page.' }),
   })
   .strict()
-const v2ListPermissionGroupMembersQuerySchema = z
-  .object({
-    ...v2SortFields(['assignedAt', 'userId'] as const, { sortBy: 'assignedAt', sortOrder: 'asc' }),
-    ...v2PaginationFields({ description: 'Maximum group members to return per page.' }),
-  })
-  .strict()
-
 const configPatchSchema = z.object(releasedPermissionGroupWriteShape).strict()
 
 export const v2CreatePermissionGroupBodySchema = createPermissionGroupBodySchema
   .safeExtend({
     workspaceIds: createPermissionGroupBodySchema.shape.workspaceIds.describe(
-      'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`.'
+      'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one.'
     ),
     config: configPatchSchema
       .describe('Group settings to set. Omitted keys use the default permission configuration.')
@@ -131,43 +100,6 @@ export const v2UpdatePermissionGroupBodySchema = updatePermissionGroupBodySchema
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'At least one permission group field is required',
   })
-const v2AddPermissionGroupMemberBodySchema = z
-  .object({
-    userId: nonEmptyIdSchema.describe('Existing organization member to add.'),
-  })
-  .strict()
-export const v2BulkAddPermissionGroupMembersBodySchema = z
-  .object({
-    userIds: z
-      .array(nonEmptyIdSchema)
-      .min(1, 'userIds cannot be empty')
-      .max(
-        MAX_PERMISSION_GROUP_BULK_MEMBERS,
-        'userIds cannot exceed 1000; split the members into batches'
-      )
-      .optional()
-      .describe(
-        'Organization member identifiers. Existing group members are skipped; users outside the organization are ignored.'
-      ),
-    addAllOrganizationMembers: z
-      .boolean()
-      .optional()
-      .describe(
-        'Add every current organization member; either all are added or none are. Cannot be combined with userIds.'
-      ),
-  })
-  .strict()
-  .superRefine((body, ctx) => {
-    if (
-      body.addAllOrganizationMembers === true ? body.userIds !== undefined : !body.userIds?.length
-    )
-      ctx.addIssue({
-        code: 'custom',
-        path: ['userIds'],
-        message: 'Provide userIds or set addAllOrganizationMembers to true, but not both',
-      })
-  })
-
 export const v2ListPermissionGroupsContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/organizations/[organizationId]/permission-groups',
@@ -215,85 +147,6 @@ export const v2DeletePermissionGroupContract = defineRouteContract({
           id: 'V2PermissionGroupDeletion',
           title: 'Permission group deletion',
           description: 'Acknowledges permanent group deletion.',
-        })
-    ),
-  },
-})
-export const v2ListPermissionGroupMembersContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
-  params: v2PermissionGroupParamsSchema,
-  query: v2ListPermissionGroupMembersQuerySchema,
-  response: { mode: 'json', schema: v2CursorListResponse(v2PermissionGroupMemberSchema) },
-})
-export const v2AddPermissionGroupMemberContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
-  params: v2PermissionGroupParamsSchema,
-  query: noInputSchema,
-  body: v2AddPermissionGroupMemberBodySchema,
-  response: {
-    mode: 'json',
-    status: 201,
-    schema: v2DataResponse(
-      z
-        .object({
-          id: z.string().describe('Membership assignment identifier.'),
-          permissionGroupId: z.string().describe('Group receiving the member.'),
-          organizationId: z.string().describe('Organization that owns the group.'),
-          userId: z.string().describe('User assigned to the group.'),
-          assignedBy: z.string().describe('User who made the assignment.'),
-          assignedAt: v2TimestampSchema.describe('When the assignment was created.'),
-        })
-        .meta({
-          id: 'V2PermissionGroupAssignment',
-          title: 'Permission group assignment',
-          description: 'The newly created membership assignment.',
-        })
-    ),
-  },
-})
-export const v2RemovePermissionGroupMemberContract = defineRouteContract({
-  method: 'DELETE',
-  path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]',
-  params: v2PermissionGroupMemberParamsSchema,
-  query: noInputSchema,
-  response: {
-    mode: 'json',
-    schema: v2DataResponse(
-      z
-        .object({
-          userId: z.string().describe('User whose membership assignment was removed.'),
-          deleted: z.literal(true).describe('Whether the assignment was removed.'),
-        })
-        .meta({
-          id: 'V2PermissionGroupMemberDeletion',
-          title: 'Permission group member deletion',
-          description: 'Acknowledges membership removal.',
-        })
-    ),
-  },
-})
-export const v2BulkAddPermissionGroupMembersContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk',
-  params: v2PermissionGroupParamsSchema,
-  query: noInputSchema,
-  body: v2BulkAddPermissionGroupMembersBodySchema,
-  response: {
-    mode: 'json',
-    schema: v2DataResponse(
-      z
-        .object({
-          added: z.number().describe('Number of members added.'),
-          skipped: z
-            .number()
-            .describe('Number of selected organization members already in the group.'),
-        })
-        .meta({
-          id: 'V2PermissionGroupBulkAdd',
-          title: 'Permission group bulk addition',
-          description: 'Counts of added and already assigned organization members.',
         })
     ),
   },

@@ -1,7 +1,6 @@
 import {
   member,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   workspace,
@@ -41,25 +40,6 @@ export async function loadAccessRequestGroupImpact(
     .from(permissions)
     .where(
       and(eq(permissions.entityType, 'workspace'), inArray(permissions.entityId, scopedWorkspaces))
-    )
-  /** Competing groups in the same workspaces can change explicit/inherited group precedence. */
-  const relevantGroups = executor
-    .select({ id: permissionGroup.id })
-    .from(permissionGroup)
-    .where(
-      and(
-        eq(permissionGroup.organizationId, organizationId),
-        or(
-          eq(permissionGroup.id, groupId),
-          inArray(
-            permissionGroup.id,
-            executor
-              .select({ groupId: permissionGroupWorkspace.permissionGroupId })
-              .from(permissionGroupWorkspace)
-              .where(inArray(permissionGroupWorkspace.workspaceId, scopedWorkspaces))
-          )
-        )
-      )
     )
   const names = await executor
     .select({ name: workspace.name })
@@ -103,19 +83,6 @@ export async function loadAccessRequestGroupImpact(
           : or(inArray(member.role, ['admin', 'owner']), inArray(member.userId, scopedGrantees))
       )
     )
-  const [assignments] = await executor
-    .select({
-      revision: membershipRevision(
-        sql`jsonb_build_array(${permissionGroupMember.id}, ${permissionGroupMember.userId}, ${permissionGroupMember.permissionGroupId})::text`
-      ),
-    })
-    .from(permissionGroupMember)
-    .where(
-      and(
-        eq(permissionGroupMember.organizationId, organizationId),
-        inArray(permissionGroupMember.permissionGroupId, relevantGroups)
-      )
-    )
   const [scopes] = await executor
     .select({
       revision: membershipRevision(
@@ -150,14 +117,6 @@ export async function loadAccessRequestGroupImpact(
     )
     .as('affected_people')
   const [people] = await executor.select({ total: count() }).from(candidates)
-  const [groupVersions] = await executor
-    .select({
-      revision: membershipRevision(
-        sql`jsonb_build_array(${permissionGroup.id}, ${permissionGroup.createdAt}, ${permissionGroup.membershipMode}, ${permissionGroup.isDefault})::text`
-      ),
-    })
-    .from(permissionGroup)
-    .where(inArray(permissionGroup.id, relevantGroups))
   return {
     impact: {
       memberCount: Number(people?.total ?? 0),
@@ -170,8 +129,6 @@ export async function loadAccessRequestGroupImpact(
       workspaces?.revision,
       grants?.revision,
       orgMembers?.revision,
-      groupVersions?.revision,
-      assignments?.revision,
       scopes?.revision,
     ]),
   }

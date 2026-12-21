@@ -95,6 +95,8 @@ function queueScope(scope: AccessRequestScope) {
       { id: 'workspace', organizationId: 'org', allowPersonalApiKeys: true },
     ])
     queueTableRows(permissions, [{ id: 'grant' }])
+    /** An OAuth caller's membership in the organization that owns the workspace. */
+    queueTableRows(member, [{ role: 'admin' }])
   } else {
     queueTableRows(member, [{ role: 'admin' }])
   }
@@ -122,10 +124,12 @@ describe('locked credential reauthorization', () => {
         const updated = { ...DEFAULT_PERMISSION_GROUP_CONFIG, [field]: true }
         mocks.lock.mockImplementation(async () => {
           mocks.workspaceConfig.mockResolvedValue({ config: updated })
-          mocks.organizationConfig.mockImplementation(async (_organizationId, executor) => {
-            expect(executor).toBe(db)
-            return updated
-          })
+          mocks.organizationConfig.mockImplementation(
+            async (_organizationId, _userId, executor) => {
+              expect(executor).toBe(db)
+              return updated
+            }
+          )
         })
         const execute = vi.fn()
         const projectAudit = vi.fn().mockReturnValue([])
@@ -137,20 +141,26 @@ describe('locked credential reauthorization', () => {
           projectAudit,
         })
         await withPermissionGroupScope(async () => {
-          await resolvePermissionGroupConfig('person', 'workspace', 'org')
+          await resolvePermissionGroupConfig('person', 'workspace', 'org', { grants: true })
           await expect(useCase.execute({ principal, input: {} })).rejects.toMatchObject({
             detailCode,
           })
-          expect(await resolvePermissionGroupConfig('person', 'workspace', 'org')).toEqual(
-            DEFAULT_PERMISSION_GROUP_CONFIG
-          )
+          expect(
+            await resolvePermissionGroupConfig('person', 'workspace', 'org', { grants: true })
+          ).toEqual(DEFAULT_PERMISSION_GROUP_CONFIG)
         })
         expect(mocks.lock).toHaveBeenCalledExactlyOnceWith(db, 'org')
         expect(execute).not.toHaveBeenCalled()
         expect(projectAudit).not.toHaveBeenCalled()
         expect(mocks.audit).not.toHaveBeenCalled()
         if (scope.kind === 'workspace') {
-          expect(mocks.workspaceConfig).toHaveBeenLastCalledWith('person', 'workspace', 'org', db)
+          expect(mocks.workspaceConfig).toHaveBeenLastCalledWith(
+            'person',
+            'workspace',
+            'org',
+            { grants: true },
+            db
+          )
         }
       }
     )
@@ -177,7 +187,51 @@ describe('locked credential reauthorization', () => {
         })
       ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
     })
-    expect(mocks.workspaceConfig).toHaveBeenLastCalledWith('person', 'workspace', 'org', db)
+    expect(mocks.workspaceConfig).toHaveBeenLastCalledWith(
+      'person',
+      'workspace',
+      'org',
+      { grants: true },
+      db
+    )
+  })
+
+  describe('the owning organization of an OAuth token', () => {
+    const operation = defineWorkspaceOperation({
+      id: 'test.oauth-read',
+      oauthScope: 'api:read',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      principalKinds: ['oauth_access_token'],
+      capability: 'none',
+    })
+    const token = { ...oauth, scopes: ['api:read'] }
+    const regime = permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive
+    const entitled = permissionGroupsResolveMockFns.mockGetEntitledOrganizationPermissionConfig
+
+    it('reads neither membership nor config when permission groups do not govern it', async () => {
+      regime.mockResolvedValueOnce(false)
+      queueTableRows(member, [{ role: 'admin' }])
+
+      await expect(authorizeWorkspaceOperation(token, operation, context)).resolves.toBeUndefined()
+      expect(regime).toHaveBeenCalledWith('org', undefined)
+      expect(entitled).not.toHaveBeenCalled()
+      expect(mocks.organizationConfig).not.toHaveBeenCalled()
+    })
+
+    it('still holds a member to the governed organization’s account-level config', async () => {
+      regime.mockResolvedValueOnce(true)
+      queueTableRows(member, [{ role: 'admin' }])
+      entitled.mockResolvedValueOnce({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableOAuthAppAccess: true,
+      })
+
+      await expect(authorizeWorkspaceOperation(token, operation, context)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+      expect(entitled).toHaveBeenCalledWith('org', 'person', db)
+    })
   })
 
   it('reads an organization operation capability on the same executor as membership', async () => {
@@ -203,6 +257,6 @@ describe('locked credential reauthorization', () => {
         { executor: db, forUpdate: true }
       )
     ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
-    expect(mocks.organizationConfig).toHaveBeenLastCalledWith('org', db)
+    expect(mocks.organizationConfig).toHaveBeenLastCalledWith('org', 'person', db)
   })
 })

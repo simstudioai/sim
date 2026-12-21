@@ -940,11 +940,10 @@ describe('setupWorkspaceFileDocHandlers', () => {
     async (permission) => {
       mockFetchFileDocSeed.mockResolvedValue(seedResult('# Private', 'doc-private'))
       const memberships = new Set<string>()
-      let pending: ReturnType<typeof setup>
       const { io } = createIo(({ target, event, payload }) => {
         if (memberships.has(target)) pending.socket.emit(event, payload)
       })
-      pending = setup('socket-pending-authorization', io, {
+      const pending = setup('socket-pending-authorization', io, {
         join: vi.fn((name: string) => {
           memberships.add(name)
         }),
@@ -1371,8 +1370,7 @@ describe('setupWorkspaceFileDocHandlers', () => {
       await vi.advanceTimersByTimeAsync(1_000)
 
       const roster = sent.filter((m) => m.event === FILE_DOC_EVENTS.PRESENCE).at(-1)?.payload as
-        | { users: Array<{ socketId: string }> }
-        | undefined
+        { users: Array<{ socketId: string }> } | undefined
       expect(roster?.users.map((user) => user.socketId).sort()).toEqual(['socket-a', 'socket-b'])
     } finally {
       vi.useRealTimers()
@@ -1394,8 +1392,7 @@ describe('setupWorkspaceFileDocHandlers', () => {
     await vi.waitFor(() => expect(reads).toBe(2))
 
     const roster = sent.filter((m) => m.event === FILE_DOC_EVENTS.PRESENCE).at(-1)?.payload as
-      | { users: Array<{ socketId: string }> }
-      | undefined
+      { users: Array<{ socketId: string }> } | undefined
     expect(roster?.users.map((user) => user.socketId).sort()).toEqual(['socket-a', 'socket-b'])
   })
 

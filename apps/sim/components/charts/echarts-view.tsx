@@ -139,7 +139,7 @@ export function EChartsView({
       {!current && (
         <div
           role='status'
-          className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-[var(--text-muted)] text-caption'
+          className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-caption text-[var(--text-muted)]'
         >
           Loading chart...
         </div>
@@ -147,7 +147,7 @@ export function EChartsView({
       {current?.error && (
         <div
           role='alert'
-          className='absolute inset-0 overflow-auto bg-[var(--bg)] p-4 text-[var(--text-error)] text-caption'
+          className='absolute inset-0 overflow-auto bg-[var(--bg)] p-4 text-caption text-[var(--text-error)]'
         >
           {current.error}
         </div>

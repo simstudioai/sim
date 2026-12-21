@@ -7,6 +7,7 @@
 
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/table/planner'
+import { timeoutLiteral } from '@/lib/table/timeout-literal'
 
 const TIMEOUT_CAP_MS = 10 * 60_000
 
@@ -20,10 +21,9 @@ const TIMEOUT_CAP_MS = 10 * 60_000
  * with the commit, and reverting the same way on a savepoint rollback — but it is a function
  * call, so all three fit in one `SELECT`. Three separate `SET LOCAL` statements each cost their
  * own round trip, and every table write opens a transaction that begins with this call, so that
- * was two wasted round trips on every insert, update, delete, import and column change. It also
- * takes the values as bound parameters, which `SET LOCAL` cannot — the reason this is one
- * statement rather than three semicolon-joined ones, since a bound parameter forces the extended
- * protocol and that rejects multiple commands per message.
+ * was two wasted round trips on every insert, update, delete, import and column change. The values
+ * are inlined by {@link timeoutLiteral}: the driver describes a statement with bound parameters
+ * before it runs it, which would cost a second round trip.
  *
  * Safe under pgBouncer transaction pooling — the settings are transaction-scoped and cleared at
  * COMMIT/ROLLBACK before the session returns to the pool.
@@ -58,9 +58,9 @@ export function tableTxTimeoutSettings(opts?: TableTxTimeouts): SQL {
   const l = opts?.lockMs ?? 3_000
   const i = opts?.idleMs ?? 5_000
   return sql`
-      set_config('statement_timeout', ${`${s}ms`}, true),
-      set_config('lock_timeout', ${`${l}ms`}, true),
-      set_config('idle_in_transaction_session_timeout', ${`${i}ms`}, true)`
+      set_config('statement_timeout', ${timeoutLiteral(s)}, true),
+      set_config('lock_timeout', ${timeoutLiteral(l)}, true),
+      set_config('idle_in_transaction_session_timeout', ${timeoutLiteral(i)}, true)`
 }
 
 /**

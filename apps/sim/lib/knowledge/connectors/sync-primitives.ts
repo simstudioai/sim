@@ -781,11 +781,11 @@ export function shouldRunIncrementalSync(
 ): boolean {
   return Boolean(
     supportsIncrementalSync &&
-      syncMode !== 'full' &&
-      !fullSync &&
-      !hasTombstonedDocs &&
-      !rehydrate &&
-      lastSyncAt != null
+    syncMode !== 'full' &&
+    !fullSync &&
+    !hasTombstonedDocs &&
+    !rehydrate &&
+    lastSyncAt != null
   )
 }
 

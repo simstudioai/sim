@@ -37,6 +37,8 @@ const COMMANDS: Record<PillCommand, true> = {
   'retry-me': true,
   'retry-others': true,
   'sign-in': true,
+  'microphone-settings': true,
+  'call-audio-settings': true,
 }
 
 interface MeetingPillDeps {

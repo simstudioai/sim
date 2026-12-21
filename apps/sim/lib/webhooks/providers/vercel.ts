@@ -94,9 +94,8 @@ export const vercelHandler: WebhookProviderHandler = {
         )
       }
 
-      const { VERCEL_GENERIC_TRIGGER_EVENT_TYPES, VERCEL_TRIGGER_EVENT_TYPES } = await import(
-        '@/triggers/vercel/utils'
-      )
+      const { VERCEL_GENERIC_TRIGGER_EVENT_TYPES, VERCEL_TRIGGER_EVENT_TYPES } =
+        await import('@/triggers/vercel/utils')
 
       if (
         triggerId &&

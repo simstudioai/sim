@@ -3,9 +3,9 @@ import { NextResponse } from 'next/server'
 import { completeGitHubSearchSetupContract } from '@/lib/api/contracts/knowledge/github-setup'
 import { parseRequest } from '@/lib/api/server'
 import {
-  InternalUnauthenticatedError,
   internalRateLimits,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { completeGitHubSearchSetup } from '@/lib/knowledge/application/github-setup'

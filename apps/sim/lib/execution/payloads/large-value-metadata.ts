@@ -10,7 +10,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import { consumeRowBudget } from '@/lib/cleanup/batch-delete'
 import type { CleanupBudgets } from '@/lib/cleanup/limits'
 import { collectLargeValueKeys } from '@/lib/execution/payloads/large-execution-value'
@@ -101,14 +101,68 @@ function getCount(rows: unknown): number {
   return Number((row as { count: unknown }).count) || 0
 }
 
-export function collectLargeValueReferenceKeys(value: unknown, workspaceId?: string): string[] {
+function collectStorageKeys(value: unknown): string[] {
+  return collectLargeValueKeys(value).filter((key) => parseLargeValueStorageKey(key) !== null)
+}
+
+/** Every stored-value key `value` holds, whichever workspace it belongs to. */
+export function collectLargeValueReferenceKeys(value: unknown): string[] {
+  return getBoundedUniqueKeys(collectStorageKeys(value), 'Large value reference set')
+}
+
+/**
+ * The stored-value keys `value` holds that belong to `workspaceId` (see
+ * {@link filterKeysInWorkspace}); only those count toward the reference limit.
+ */
+export async function collectLargeValueReferenceKeysInWorkspace(
+  value: unknown,
+  workspaceId: string
+): Promise<string[]> {
   return getBoundedUniqueKeys(
-    collectLargeValueKeys(value).filter((key) => {
-      const parsed = parseLargeValueStorageKey(key)
-      return workspaceId ? parsed?.workspaceId === workspaceId : Boolean(parsed)
-    }),
+    await filterKeysInWorkspace(dbFor('exec'), collectStorageKeys(value), workspaceId),
     'Large value reference set'
   )
+}
+
+/**
+ * The keys among `keys` that belong to `workspaceId`. A key names the workspace its run wrote it
+ * in; a value whose workflow later moved out of a retired workspace keeps that key, and the move
+ * re-stamps its metadata row, which then names the workspace it is in now. Any other key naming
+ * another workspace has no row naming this one. The read gate and the reference bookkeeping both
+ * decide by this rule, so a value a run may read is a value it may keep alive.
+ */
+async function filterKeysInWorkspace(
+  client: LargeValueMetadataClient,
+  keys: readonly string[],
+  workspaceId: string
+): Promise<string[]> {
+  const owned: string[] = []
+  const elsewhere: string[] = []
+  for (const key of new Set(keys)) {
+    const parsed = parseLargeValueStorageKey(key)
+    if (!parsed) continue
+    if (parsed.workspaceId === workspaceId) owned.push(key)
+    else elsewhere.push(key)
+  }
+  for (const keyChunk of chunkArray(elsewhere, LARGE_VALUE_METADATA_WRITE_CHUNK_SIZE)) {
+    const moved = await client
+      .select({ key: executionLargeValues.key })
+      .from(executionLargeValues)
+      .where(
+        and(
+          inArray(executionLargeValues.key, keyChunk),
+          eq(executionLargeValues.workspaceId, workspaceId),
+          isNull(executionLargeValues.deletedAt)
+        )
+      )
+    owned.push(...moved.map((row) => row.key))
+  }
+  return owned
+}
+
+/** Whether the stored value at `key` belongs to `workspaceId`; see {@link filterKeysInWorkspace}. */
+export async function isLargeValueInWorkspace(key: string, workspaceId: string): Promise<boolean> {
+  return (await filterKeysInWorkspace(dbFor('exec'), [key], workspaceId)).length > 0
 }
 
 async function getDependencyClosure(
@@ -118,10 +172,9 @@ async function getDependencyClosure(
   referencedKeys: string[]
 ): Promise<string[]> {
   const directKeys = getBoundedUniqueKeys(
-    referencedKeys.filter((key) => {
-      const parsed = parseLargeValueStorageKey(key)
-      return parsed?.workspaceId === workspaceId && key !== ownerKey
-    }),
+    (await filterKeysInWorkspace(client, referencedKeys, workspaceId)).filter(
+      (key) => key !== ownerKey
+    ),
     'Large value dependency set'
   )
 
@@ -243,10 +296,7 @@ export async function replaceLargeValueReferenceKeysWithClient(
   }
 
   const keys = getBoundedUniqueKeys(
-    referenceKeys.filter((key) => {
-      const parsed = parseLargeValueStorageKey(key)
-      return parsed?.workspaceId === workspaceId
-    }),
+    await filterKeysInWorkspace(client, referenceKeys, workspaceId),
     'Large value reference set'
   )
 
@@ -280,27 +330,21 @@ export async function replaceLargeValueReferenceKeysWithClient(
   }
 }
 
+/**
+ * Records that `scope`'s execution reads the stored value at `key`. The caller has admitted that
+ * read in `scope.workspaceId` (`assertLargeValueRefAccess`), which decides by the same rule as
+ * {@link filterKeysInWorkspace}, so the key is not looked up again.
+ */
 export async function addLargeValueReference(
   scope: LargeValueReferenceScope,
   key: string
 ): Promise<void> {
   const { workspaceId, workflowId, executionId, source } = scope
-  if (!workspaceId || !executionId) {
+  if (!workspaceId || !executionId || !parseLargeValueStorageKey(key)) {
     return
   }
-
-  const [boundedKey] = getBoundedUniqueKeys(
-    [key].filter((candidate) => {
-      const parsed = parseLargeValueStorageKey(candidate)
-      return parsed?.workspaceId === workspaceId
-    }),
-    'Large value reference set'
-  )
-  if (!boundedKey) {
-    return
-  }
-
   const execDb = dbFor('exec')
+
   const [existingRef] = await execDb
     .select({ key: executionLargeValueReferences.key })
     .from(executionLargeValueReferences)
@@ -309,7 +353,7 @@ export async function addLargeValueReference(
         eq(executionLargeValueReferences.workspaceId, workspaceId),
         eq(executionLargeValueReferences.executionId, executionId),
         eq(executionLargeValueReferences.source, source),
-        eq(executionLargeValueReferences.key, boundedKey)
+        eq(executionLargeValueReferences.key, key)
       )
     )
     .limit(1)
@@ -339,7 +383,7 @@ export async function addLargeValueReference(
   await execDb
     .insert(executionLargeValueReferences)
     .values({
-      key: boundedKey,
+      key,
       workspaceId,
       workflowId: workflowId ?? null,
       executionId,

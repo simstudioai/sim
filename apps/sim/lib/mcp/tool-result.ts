@@ -1,4 +1,4 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/server'
 
 /** A tool result the model reads as a failure it can act on. */
 export function toolError(message: string): CallToolResult {

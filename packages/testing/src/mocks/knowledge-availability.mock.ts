@@ -67,9 +67,8 @@ export const knowledgeAvailabilityMockFns = {
       (await knowledgeAvailabilityMockFns.mockResolveKnowledgeAccessAvailability(context))
         .memberScoped
   ),
-  mockIsOrganizationSearchAvailable: vi.fn(
-    async (organizationId: string): Promise<boolean> =>
-      knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable({ organizationId })
+  mockIsOrganizationSearchAvailable: vi.fn(async (organizationId: string): Promise<boolean> =>
+    knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable({ organizationId })
   ),
   mockRequireOrganizationSearchAvailable: vi.fn(async (organizationId: string): Promise<void> => {
     if (await knowledgeAvailabilityMockFns.mockIsOrganizationSearchAvailable(organizationId)) return

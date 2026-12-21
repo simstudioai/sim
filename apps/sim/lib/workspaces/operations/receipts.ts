@@ -13,16 +13,9 @@ import type { CreateForkResult } from '@/ee/workspace-forking/lib/create-fork'
 import type { PromoteForkResult } from '@/ee/workspace-forking/lib/promote/promote'
 
 type WorkspaceOperationKind =
-  | 'workflow_import'
-  | 'workspace_fork'
-  | 'workspace_push'
-  | 'workspace_pull'
+  'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
 type WorkspaceOperationStatus =
-  | 'processing'
-  | 'completed'
-  | 'completed_with_warnings'
-  | 'requires_configuration'
-  | 'failed'
+  'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
 
 interface WorkspaceOperationIssue {
   code: string
@@ -90,7 +83,7 @@ export function workflowOperationFingerprint(value: unknown): string {
 
 /**
  * The digest a receipt stores for its request. An import request carries the workflow's typed
- * secrets, so it is keyed while they are sealed (`storedDigest`).
+ * secrets, so it is keyed under a usable `ENCRYPTION_KEY` (`storedDigest`).
  */
 export function workspaceOperationRequestHash(value: unknown): StoredDigest {
   return storedDigest(JSON.stringify(sortObjectKeysDeep(value)), 'workspace-operation')

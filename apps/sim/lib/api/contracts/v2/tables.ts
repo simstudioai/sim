@@ -7,8 +7,8 @@ import {
 import {
   addWorkflowGroupBodySchema,
   archivedTableIdParamsSchema,
-  COLUMN_TYPES_HELP,
   cancelTableRunsBodyBaseSchema,
+  COLUMN_TYPES_HELP,
   columnNameSchema,
   columnTypeSchema,
   createTableViewBodySchema,

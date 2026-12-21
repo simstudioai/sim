@@ -73,7 +73,7 @@ export function InboxEnableToggle() {
       <div className='flex items-center justify-between'>
         <div className='flex flex-col gap-1'>
           <Label>Enable email inbox</Label>
-          <p className='text-[var(--text-muted)] text-caption'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Allow this workspace to receive tasks via email
           </p>
         </div>
@@ -95,7 +95,7 @@ export function InboxEnableToggle() {
           Enable email inbox
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-secondary)]'>
             An email address will be created for this workspace. Anyone in the allowed senders list
             can email it to create tasks.
           </p>
@@ -106,7 +106,7 @@ export function InboxEnableToggle() {
             onChange={setEnableUsername}
             placeholder='Optional — leave blank to auto-generate'
           />
-          <p className='px-2 text-[var(--text-muted)] text-sm'>
+          <p className='px-2 text-sm text-[var(--text-muted)]'>
             Leave blank for an auto-generated address.
           </p>
           <ChipModalError>{error}</ChipModalError>
@@ -140,7 +140,7 @@ export function InboxEnableToggle() {
           pendingLabel: 'Disabling...',
         }}
       >
-        <p className='px-2 text-[var(--text-secondary)] text-sm'>
+        <p className='px-2 text-sm text-[var(--text-secondary)]'>
           Your existing conversations and task history will be preserved.
         </p>
         <ChipModalError>{error}</ChipModalError>

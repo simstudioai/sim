@@ -1,6 +1,6 @@
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   mothershipAgentUrlMock,
   mothershipAgentUrlMockFns,
@@ -25,8 +25,8 @@ vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 
 import {
-  type AutoRoutingSignals,
   addAutoRoutingCost,
+  type AutoRoutingSignals,
   resolveAutoModel,
   widenAutoRouting,
 } from '@/lib/model-router/resolve'

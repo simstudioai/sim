@@ -15,10 +15,27 @@ vi.mock('@/main/browser-agent/file-transfer', () => ({
   discardStagedUploads: vi.fn(async () => {}),
 }))
 
+/** What the driver hands the saved-password coordinator, so a test can ask it what it answers. */
+const { fillDeps } = vi.hoisted(() => ({
+  fillDeps: { current: null as { agentActing?: (contents: WebContents) => boolean } | null },
+}))
+vi.mock('@/main/browser-credentials', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/main/browser-credentials')>()
+  return {
+    ...actual,
+    initFillCoordinator: (deps: Parameters<typeof actual.initFillCoordinator>[0]) => {
+      fillDeps.current = deps
+      return actual.initFillCoordinator(deps)
+    },
+  }
+})
+
 import { BrowserWindow, type nativeImage } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import * as driverModule from '@/main/browser-agent/driver'
 import * as session from '@/main/browser-agent/session'
+import { fillCoordinator } from '@/main/browser-credentials'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 
 type DriverModule = typeof import('@/main/browser-agent/driver')
@@ -87,36 +104,14 @@ describe('executeTool', () => {
     listener({}, { type: 'keyDown', isAutoRepeat: false })
   }
 
-  it('lets a call from the chat view act at once while the user works in the page', async () => {
-    await driver.executeTool('chat-test', 'browser_open_tab', {})
-    typeInAgentPage(session.requireTab().view.webContents)
-    expect(session.msSinceUserIntervention()).not.toBeNull()
-    vi.useFakeTimers()
-    try {
-      let settled = false
-      const opening = driver.executeTool('chat-test', 'browser_open_tab', {}).then((result) => {
-        settled = true
-        return result
-      })
-      await vi.advanceTimersByTimeAsync(100)
-
-      expect(settled).toBe(true)
-      expect((await opening).ok).toBe(true)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('makes a background call wait until the user leaves the page alone', async () => {
+  it('makes an action wait until the user leaves the page alone', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     typeInAgentPage(session.requireTab().view.webContents)
     vi.useFakeTimers()
     try {
       let settled = false
       const opening = driver
-        .executeTool('chat-test', 'browser_open_tab', {}, 'background-1', undefined, {
-          background: true,
-        })
+        .executeTool('chat-test', 'browser_open_tab', {}, 'action-1')
         .then((result) => {
           settled = true
           return result
@@ -131,7 +126,7 @@ describe('executeTool', () => {
     }
   })
 
-  it('stops a background action before its next input once the user starts working mid-action', async () => {
+  it('stops an action before its next input once the user starts working mid-action', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     // The user presses a key while the action reads the page before acting on it.
@@ -145,9 +140,7 @@ describe('executeTool', () => {
       'chat-test',
       'browser_press_key',
       { key: 'Enter' },
-      'background-key',
-      undefined,
-      { background: true }
+      'action-key'
     )
 
     expect(result.ok).toBe(false)
@@ -183,19 +176,15 @@ describe('executeTool', () => {
     }
   })
 
-  it('never makes a background read wait for the user', async () => {
+  it('never makes a read wait for the user', async () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     typeInAgentPage(session.requireTab().view.webContents)
     vi.useFakeTimers()
     try {
       let settled = false
-      void driver
-        .executeTool('chat-test', 'browser_list_tabs', {}, 'background-read', undefined, {
-          background: true,
-        })
-        .then(() => {
-          settled = true
-        })
+      void driver.executeTool('chat-test', 'browser_list_tabs', {}, 'read-1').then(() => {
+        settled = true
+      })
       await vi.advanceTimersByTimeAsync(100)
 
       expect(settled).toBe(true)
@@ -731,12 +720,11 @@ describe('executeTool', () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
-    const startLoad = eventHandlers.find(([eventName]) => eventName === 'did-start-loading')?.[1] as
-      | (() => void)
-      | undefined
+    const startLoad = eventHandlers.find(
+      ([eventName]) => eventName === 'did-start-loading'
+    )?.[1] as (() => void) | undefined
     const finishLoad = eventHandlers.find(([eventName]) => eventName === 'did-finish-load')?.[1] as
-      | (() => void)
-      | undefined
+      (() => void) | undefined
     vi.mocked(contents.isLoading).mockReturnValue(true)
     vi.mocked(contents.isLoadingMainFrame).mockReturnValue(true)
     startLoad?.()
@@ -771,8 +759,7 @@ describe('executeTool', () => {
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
     const failLoad = eventHandlers.find(([eventName]) => eventName === 'did-fail-load')?.[1] as
-      | ((...args: unknown[]) => void)
-      | undefined
+      ((...args: unknown[]) => void) | undefined
     const failedUrl = 'http://localhost:3004/login'
 
     onPageState.mockClear()
@@ -805,6 +792,45 @@ describe('executeTool', () => {
 
     await driver.executeTool('chat-test', 'browser_go_forward', {})
     expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
+  })
+
+  it('mutes a tab from the panel and reports it, and asks about the active page', async () => {
+    const onTabsState = vi.fn()
+    const win = new BrowserWindow()
+    driver.initDriver(
+      {
+        onPageState: vi.fn(),
+        onTabsState,
+        onSessionStatus: vi.fn(),
+        onFillAvailability: vi.fn(),
+      },
+      () => win
+    )
+    driver.activateBrowserScope('chat-test')
+    await driver.executeTool('chat-test', 'browser_open_tab', {})
+    const tab = session.requireTab()
+    const contents = tab.view.webContents
+
+    vi.mocked(contents.isAudioMuted).mockReturnValue(true)
+    await driver.handlePanelAction('chat-test', {
+      action: 'set-audio-muted',
+      tabId: tab.id,
+      muted: true,
+    })
+    expect(contents.setAudioMuted).toHaveBeenCalledWith(true)
+    expect(onTabsState).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tabs: [expect.objectContaining({ tabId: tab.id, muted: true })],
+      })
+    )
+
+    vi.mocked(win.webContents.send).mockClear()
+    session.notePageToChatSubscriber(win.webContents as unknown as WebContents)
+    await driver.handlePanelAction('chat-test', { action: 'ask-about-page' })
+    expect(win.webContents.send).toHaveBeenCalledWith(
+      'browser-agent:add-page-to-chat',
+      expect.objectContaining({ tabId: tab.id, scopeId: 'chat-test' })
+    )
   })
 
   it('keeps target-blank initiation user-owned while automation is active', async () => {
@@ -859,6 +885,34 @@ describe('executeTool', () => {
       ok: false,
       error: expect.stringContaining('did not finish loading'),
     })
+
+    wait.mockRestore()
+  })
+
+  it('has the next action find the tab it falls back to loaded once it closes its own', async () => {
+    await driver.executeTool('chat-test', 'browser_open_tab', {})
+    const neighbour = session.requireAutomationTab()
+    await driver.executeTool('chat-test', 'browser_open_tab', {})
+    const closing = session.requireAutomationTab()
+    let finishRestore: (loaded: boolean) => void = () => {}
+    const wait = vi.spyOn(session, 'waitForPendingTabRestore').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRestore = resolve
+        })
+    )
+    let settled = false
+    const closed = driver
+      .executeTool('chat-test', 'browser_close_tab', { tabId: closing.id })
+      .then((result) => {
+        settled = true
+        return result
+      })
+
+    await vi.waitFor(() => expect(wait).toHaveBeenCalledWith(neighbour))
+    expect(settled).toBe(false)
+    finishRestore(true)
+    await expect(closed).resolves.toEqual({ ok: true, result: { closed: closing.id } })
 
     wait.mockRestore()
   })
@@ -1747,6 +1801,67 @@ describe('credential protection', () => {
 
   /** What the page reports for an ordinary click target before native dispatch. */
   const CLICK_TARGET = { dispatched: false, x: 24, y: 48, element: 'Test' }
+
+  /** A top document with no frames in it, as a page read walks it. */
+  function withoutFrames(contents: Awaited<ReturnType<typeof openPage>>): void {
+    Object.defineProperty(contents, 'mainFrame', {
+      configurable: true,
+      value: { frames: [], framesInSubtree: [] },
+    })
+  }
+
+  it('keeps the saved-password list for the user except in the tab an action is driving', async () => {
+    const driven = await openPage()
+    withoutFrames(driven)
+    const other = session.withBrowserScope('chat-test', () =>
+      session.addTab('https://other.example/')
+    ).view.webContents
+    const agentActing = fillDeps.current?.agentActing
+    const coordinator = fillCoordinator()
+    if (!agentActing || !coordinator) throw new Error('The driver set up no saved-password list')
+    const dismissPickerIn = vi.spyOn(coordinator, 'dismissPickerIn')
+    const seen: Array<{ tool: string; driven: boolean; other: boolean }> = []
+    let tool = 'browser_click'
+    const page = vi.mocked(driven.executeJavaScript).getMockImplementation()
+    // The user's new tab moved the agent's ids out of date; it looks again first.
+    await driver.executeTool('chat-test', 'browser_snapshot', {})
+    vi.mocked(driven.executeJavaScript).mockImplementation((expression: string) => {
+      seen.push({ tool, driven: agentActing(driven), other: agentActing(other) })
+      if (isPageCall(expression, 'clickElement')) return Promise.resolve(CLICK_TARGET)
+      if (isPageCall(expression, 'readPageText')) return Promise.resolve({ text: 'Welcome' })
+      return page ? page(expression) : Promise.resolve(undefined)
+    })
+
+    await driver.executeTool('chat-test', 'browser_click', { elementId: 0 }, 'call-click')
+    tool = 'browser_read_text'
+    await driver.executeTool('chat-test', 'browser_read_text', {}, 'call-read')
+
+    // Its keys never drive the list in the page it acts on; the user's other tabs keep theirs.
+    expect(seen).toContainEqual({ tool: 'browser_click', driven: true, other: false })
+    expect(seen).not.toContainEqual(expect.objectContaining({ other: true }))
+    // Reading the page leaves it to the user.
+    expect(seen).toContainEqual({ tool: 'browser_read_text', driven: false, other: false })
+    expect(seen).not.toContainEqual({ tool: 'browser_read_text', driven: true, other: false })
+    // A list the user left open is closed before the action can press Enter into it.
+    expect(dismissPickerIn).toHaveBeenCalledWith(driven)
+    expect(agentActing(driven)).toBe(false)
+  })
+
+  it('never shows the agent part of a password a page read cut through', async () => {
+    const contents = await openPage()
+    withoutFrames(contents)
+    agentSecrets.rememberAgentFill('hunter22', contents, 'https://example.com')
+    try {
+      respondWith(contents, { readPageText: { text: `${'a'.repeat(19_993)} hunter22 and more` } })
+
+      const read = await driver.executeTool('chat-test', 'browser_read_text', {})
+
+      expect(read).toMatchObject({ ok: true, result: { truncated: true } })
+      expect(JSON.stringify(read)).not.toContain('hunte')
+    } finally {
+      agentSecrets.clear()
+    }
+  })
 
   function cdpCalls(contents: Awaited<ReturnType<typeof openPage>>, method: string): unknown[][] {
     return vi
@@ -2872,8 +2987,7 @@ describe('credential protection', () => {
     const listener = vi
       .mocked(contents.debugger.on)
       .mock.calls.find(([event]) => event === 'message')?.[1] as
-      | ((event: unknown, method: string, params: unknown, sessionId?: string) => void)
-      | undefined
+      ((event: unknown, method: string, params: unknown, sessionId?: string) => void) | undefined
     const send = vi.mocked(contents.debugger.sendCommand)
     const dispatch = send.getMockImplementation()
     send.mockImplementation(async (method, params, ...rest) => {
@@ -2910,8 +3024,7 @@ describe('credential protection', () => {
     const listeners = [background, contents].map(
       (tab) =>
         vi.mocked(tab.debugger.on).mock.calls.find(([event]) => event === 'message')?.[1] as
-          | ((event: unknown, method: string, params: unknown) => void)
-          | undefined
+          ((event: unknown, method: string, params: unknown) => void) | undefined
     )
     vi.mocked(contents.debugger.sendCommand).mockImplementation(async (method, params) => {
       if (method === 'Input.dispatchMouseEvent' && params?.type === 'mouseReleased') {

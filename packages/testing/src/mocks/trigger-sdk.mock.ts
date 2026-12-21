@@ -154,9 +154,10 @@ export const triggerSdkMockFns = {
       runs: [],
     })
   ),
-  mockRunsRetrieve: vi.fn(
-    async (_runId: string): Promise<unknown> => ({ id: 'mock-run-id', status: 'COMPLETED' })
-  ),
+  mockRunsRetrieve: vi.fn(async (_runId: string): Promise<unknown> => ({
+    id: 'mock-run-id',
+    status: 'COMPLETED',
+  })),
   mockRunsList: vi.fn((_query?: unknown): unknown => emptyRunsPage()),
   mockRunsCancel: vi.fn(async (runId: string): Promise<unknown> => ({ id: runId })),
   mockRunsReplay: vi.fn(),

@@ -4,10 +4,10 @@ import { stripe } from '@better-auth/stripe'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
 import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capabilities'
-import { createLogger, setRequestAuth } from '@sim/logger'
+import { createLogger, getRequestContext, setRequestAuth, setRequestSession } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
+import { betterAuth, type BetterAuthOptions, type User } from 'better-auth'
 import {
   APIError,
   createAuthMiddleware,
@@ -59,7 +59,10 @@ import {
   captureAuthenticationSecurityAudit,
   recordAuthenticationAudit,
   recordAuthenticationSecurityAudit,
+  recordIdentityLinkedAudit,
+  recordOAuthGrantAudit,
   recordPasswordResetAudit,
+  recordTwoFactorSignOutAudit,
 } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import {
@@ -77,7 +80,7 @@ import {
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
 import { sendPasswordResetEmail } from '@/lib/auth/password-reset-email'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
-import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
+import { getSessionSubject, prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
@@ -273,6 +276,37 @@ function resolveStripeBilling() {
 
 const stripeBilling = resolveStripeBilling()
 
+/** The caller's request as an audit entry reads it; a direct library call may carry only headers. */
+function auditRequestOf(ctx: { request?: Request; headers?: Headers }) {
+  return ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined)
+}
+
+/**
+ * Records an approval on the consent page, once the authorization went through: an approval that
+ * still needs a fresh sign-in is answered with another page to visit instead of a code.
+ */
+async function recordConsentAudit(
+  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
+): Promise<void> {
+  const returned = ctx.context.returned
+  if (!isRecordLike(returned) || typeof returned.url !== 'string') return
+  if (!URL.canParse(returned.url) || !new URL(returned.url).searchParams.has('code')) return
+  if (typeof ctx.body?.oauth_query !== 'string') return
+  const query = new URLSearchParams(ctx.body.oauth_query)
+  const clientId = query.get('client_id')
+  /** The app already has its code, so a failed read costs the entry and not the consent. */
+  const session = await getSessionFromCtx(ctx).catch(() => null)
+  if (!clientId || !session?.user) return
+  const scope = typeof ctx.body.scope === 'string' ? ctx.body.scope : query.get('scope')
+  await recordOAuthGrantAudit({
+    event: 'authorized',
+    userId: session.user.id,
+    clientId,
+    scopes: scope?.split(' ') ?? [],
+    request: auditRequestOf(ctx),
+  })
+}
+
 /**
  * Resolves a connecting Salesforce token's instance from the egress route of the workspace or
  * organization whose connect draft started the callback.
@@ -322,6 +356,9 @@ async function propagateFreshSlackConnect(account: {
 }
 
 const microsoftSignInOptions = microsoftSignInProviderOptions()
+
+/** Auth contexts of the requests that registered a user, whose first identity is not a new link. */
+const registeringContexts = new WeakSet<object>()
 
 export const auth = betterAuth({
   baseURL: getBaseUrl(),
@@ -389,6 +426,7 @@ export const auth = betterAuth({
           }
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
           await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
+          if (context) registeringContexts.add(context.context)
           return { data: user }
         },
         after: async (user, context) => {
@@ -586,6 +624,15 @@ export const auth = betterAuth({
           return { data: modifiedAccount }
         },
         after: async (account, context) => {
+          if (context && !registeringContexts.has(context.context)) {
+            await recordIdentityLinkedAudit({
+              path: context.path,
+              userId: account.userId,
+              providerId: account.providerId,
+              request: auditRequestOf(context),
+            })
+          }
+
           /**
            * Migrate credentials from stale account rows to the newly created one.
            *
@@ -1040,7 +1087,13 @@ export const auth = betterAuth({
       await db.delete(schema.session).where(eq(schema.session.userId, resetUser.id))
       await revokeUserOAuthGrants(resetUser.id)
       await clearFailedSignIns(resetUser.email)
-      await recordPasswordResetAudit({ kind: 'completed', userId: resetUser.id, request })
+      /** Sim's reset route calls the library without its request, which the ambient context holds. */
+      const requestHeaders = request?.headers ?? getRequestContext()?.headers
+      await recordPasswordResetAudit({
+        kind: 'completed',
+        userId: resetUser.id,
+        request: requestHeaders && { headers: requestHeaders },
+      })
     },
   },
   hooks: {
@@ -1096,7 +1149,7 @@ export const auth = betterAuth({
           const session = await getSessionFromCtx(ctx)
           const userId = session?.user?.id
           if (userId) {
-            if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use')) {
+            if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('oauth_apps.use'),
                 error: 'access_denied',
@@ -1107,7 +1160,7 @@ export const auth = betterAuth({
               ctx.path === '/oauth2/authorize'
                 ? ctx.query?.client_id === SIM_CLI_CLIENT_ID
                 : consentRequestNamesClient(ctx.body?.oauth_query, SIM_CLI_CLIENT_ID)
-            if (isCli && (await isCapabilityWithheldForUser(userId, 'cli.use'))) {
+            if (isCli && (await isCapabilityWithheldForUser(userId, 'cli.use', { grants: true }))) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('cli.use'),
                 error: 'access_denied',
@@ -1275,7 +1328,7 @@ export const auth = betterAuth({
           email: ctx.body?.email,
           providerId: ctx.params?.providerId,
           returned: error,
-          request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+          request: auditRequestOf(ctx),
         })
         throw error
       }
@@ -1302,6 +1355,10 @@ export const auth = betterAuth({
         }
       }
 
+      if (ctx.path === '/oauth2/consent' && ctx.body?.accept === true) {
+        await recordConsentAudit(ctx)
+      }
+
       if (isBillingEnabled) await recordCustomerRestoreAfterHook(ctx)
 
       const recordFinalAuthenticationResult = async (
@@ -1315,24 +1372,26 @@ export const auth = betterAuth({
         await recordAuthenticationSecurityAudit({
           snapshot: auditContext.authenticationSecurityAudit,
           returned: ctx.context.returned,
-          request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+          request: auditRequestOf(ctx),
         })
         /**
          * A sign-in that still owes a second factor has not happened yet: the guard plugin, which
          * runs after this hook, replaces its session with a challenge. The login is recorded when
-         * the code is proven (see `recordTwoFactorAudit`).
+         * the code is proven (see `recordTwoFactorAudit`), and the challenge itself here.
          */
         const awaitingSecondFactor = (await pendingSecondFactor(ctx)) !== null
         return recordAuthenticationAudit({
           path: ctx.path,
-          userId: awaitingSecondFactor ? undefined : ctx.context.newSession?.user?.id,
+          userId: ctx.context.newSession?.user?.id,
+          awaitingSecondFactor,
+          resolvedUserId: getSessionSubject(ctx.context),
           email: ctx.body?.email,
           logoutUserId: auditContext.authenticationAuditLogoutUserId,
           providerId: admittedSsoProviderId ?? ctx.params?.providerId ?? ctx.params?.id,
           ssoAdmissionCompleted,
           returned: ctx.context.returned,
           redirectLocation: ctx.context.responseHeaders?.get('location'),
-          request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+          request: auditRequestOf(ctx),
         })
       }
       if (isBillingEnabled && ctx.path === '/subscription/upgrade') {
@@ -1431,7 +1490,7 @@ export const auth = betterAuth({
         userId: newSession.user.id,
         providerId,
         failureReason: 'sso_admission_denied',
-        request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+        request: auditRequestOf(ctx),
       })
 
       try {
@@ -1993,7 +2052,11 @@ export async function enforceTwoFactorRequirement(
     userId: session.user.id,
     organizationId,
   })
-  await revokeAllUserSessions(session.user.id, { revokeOAuthGrants: true })
+  const { revoked } = await revokeAllUserSessions(session.user.id, { revokeOAuthGrants: true })
+  /** Requests sent together all reach here; only the one that ended the sessions records it. */
+  if (revoked > 0) {
+    await recordTwoFactorSignOutAudit({ userId: session.user.id, sessionsRevoked: revoked })
+  }
   return null
 }
 
@@ -2002,8 +2065,19 @@ export async function enforceTwoFactorRequirement(
  * every session is resolved, so the many routes that authenticate by calling
  * `getSession` directly are attributed without each one remembering to.
  */
-function recordSessionAuth<T extends { user?: { id?: string } } | null>(session: T): T {
-  if (session?.user?.id) setRequestAuth({ kind: 'session' }, { preserveExisting: true })
+function recordSessionAuth<T extends { user?: { id?: string }; session: { id: string } } | null>(
+  session: T
+): T {
+  if (!session?.user?.id) return session
+  setRequestAuth({ kind: 'session' }, { preserveExisting: true })
+  /** Better Auth's inferred session type omits plugin fields; read them untyped. */
+  const current: Record<string, unknown> = { ...session.session }
+  setRequestSession({
+    id: session.session.id,
+    ...(typeof current.impersonatedBy === 'string'
+      ? { impersonatedBy: current.impersonatedBy }
+      : {}),
+  })
   return session
 }
 

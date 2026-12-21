@@ -49,6 +49,7 @@ const mocks = {
 const principal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'remove',
@@ -65,7 +66,6 @@ beforeEach(() => {
   mocks.external.mockResolvedValue({
     success: true,
     workspaceAccessRevoked: 2,
-    permissionGroupsRevoked: 1,
     credentialMembershipsRevoked: 1,
     pendingInvitationsCancelled: 1,
     stoppedRuns: [],

@@ -13,8 +13,7 @@ const PKCE_CODE_VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/
 const PKCE_S256_CODE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 export type OAuthFormParseResult =
-  | { success: true; value: ParsedOAuthForm }
-  | { success: false; response: NextResponse }
+  { success: true; value: ParsedOAuthForm } | { success: false; response: NextResponse }
 
 export function oauthErrorResponse(
   error:
@@ -193,8 +192,7 @@ function parseBasicCredentials(authorization: string): OAuthClientCredentials | 
 }
 
 type OAuthBodyReadResult =
-  | { success: true; body: string }
-  | { success: false; reason: 'invalid_encoding' | 'too_large' }
+  { success: true; body: string } | { success: false; reason: 'invalid_encoding' | 'too_large' }
 
 async function readBoundedOAuthBody(request: Request): Promise<OAuthBodyReadResult> {
   if (!request.body) return { success: true, body: '' }

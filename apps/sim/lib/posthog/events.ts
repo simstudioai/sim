@@ -15,14 +15,7 @@ import type { AttributionProperties } from '@/lib/analytics/attribution'
  * agent, and `import`, `duplicate` and `fork` the doors that copy a workflow in.
  */
 export type WorkflowWriteSource =
-  | 'canvas'
-  | 'copilot'
-  | 'cli'
-  | 'api'
-  | 'mcp'
-  | 'import'
-  | 'duplicate'
-  | 'fork'
+  'canvas' | 'copilot' | 'cli' | 'api' | 'mcp' | 'import' | 'duplicate' | 'fork'
 
 export interface PostHogEventMap {
   user_created: {
@@ -492,13 +485,13 @@ export interface PostHogEventMap {
     tool_id: string
     workspace_id: string
     tool_name: string
-    source?: 'settings' | 'tool_input'
+    source?: 'api' | 'settings' | 'tool_input'
   }
 
   custom_tool_deleted: {
     tool_id: string
     workspace_id: string
-    source?: 'settings' | 'tool_input'
+    source?: 'api' | 'settings' | 'tool_input'
   }
 
   byok_key_added: {
@@ -725,6 +718,11 @@ export interface PostHogEventMap {
   scim_user_provisioned: {
     organization_id: string
     created_account: boolean
+  }
+
+  org_member_seat_class_changed: {
+    organization_id: string
+    new_seat_class: string
   }
 
   org_member_role_changed: {

@@ -2,6 +2,8 @@ import { createLogger } from '@sim/logger'
 import { canUseCredential, getCredentialActorContext } from '@/lib/credentials/access'
 import { getServiceAccountToken } from '@/lib/oauth/credential-service'
 import { recordCredentialAccess } from '@/lib/oauth/token-resolution'
+import { resolveToolCallAuditAttribution } from '@/lib/tool-execution/audit-attribution'
+import type { ExecutorDelegationOrigin } from '@/executor/types'
 import { resolveExecutorCredentialToken } from '@/executor/utils/credential-token'
 
 const logger = createLogger('VertexCredential')
@@ -14,6 +16,8 @@ export interface ResolveVertexCredentialParams {
   /** Pins the token request to this workflow's workspace. */
   workflowId?: string
   executionId?: string
+  /** What started the run, named by the audit trail over `actingUserId`. */
+  executorDelegationOrigin?: ExecutorDelegationOrigin
   callerLabel?: string
 }
 
@@ -30,6 +34,7 @@ export async function resolveVertexCredential({
   workspaceId,
   workflowId,
   executionId,
+  executorDelegationOrigin,
   callerLabel = 'vertex',
 }: ResolveVertexCredentialParams): Promise<string> {
   const requestId = `${callerLabel}-${Date.now()}`
@@ -66,6 +71,7 @@ export async function resolveVertexCredential({
     )
     recordCredentialAccess({
       actorId: actingUserId,
+      attribution: resolveToolCallAuditAttribution({ executorDelegationOrigin }),
       workspaceId: cred.workspaceId,
       resourceId: cred.id,
       providerId: cred.providerId,
@@ -88,6 +94,7 @@ export async function resolveVertexCredential({
     workflowId,
     executionId,
     toolLabel: 'Vertex AI',
+    auditContext: { executorDelegationOrigin },
   })
 
   if (!accessToken) {

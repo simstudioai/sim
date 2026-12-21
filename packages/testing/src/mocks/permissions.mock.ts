@@ -44,7 +44,6 @@ const mockCheckWorkspaceAccess = vi.fn()
  */
 export const permissionsMockFns = {
   mockWorkspaceExists: vi.fn(),
-  mockGetWorkspaceById: vi.fn(),
   mockGetWorkspaceWithOwner: vi.fn(),
   mockGetEffectiveWorkspacePermission: vi.fn(),
   mockCheckWorkspaceAccess,
@@ -60,7 +59,8 @@ export const permissionsMockFns = {
       error instanceof Error && error.name === 'WorkspaceAccessDeniedError'
   ),
   mockGetUserEntityPermissions: vi.fn(),
-  mockGetUsersWithPermissions: vi.fn(),
+  mockFindWorkspaceMembers: vi.fn(),
+  mockFilterWorkspaceMemberUserIds: vi.fn(),
   mockGetWorkspaceMemberProfiles: vi.fn(),
   mockHasWorkspaceAdminAccess: vi.fn(),
   mockIsOrganizationAdminOrOwner: vi.fn(),
@@ -76,7 +76,6 @@ export const permissionsMockFns = {
  */
 export const permissionsMock = {
   workspaceExists: permissionsMockFns.mockWorkspaceExists,
-  getWorkspaceById: permissionsMockFns.mockGetWorkspaceById,
   getWorkspaceWithOwner: permissionsMockFns.mockGetWorkspaceWithOwner,
   getEffectiveWorkspacePermission: permissionsMockFns.mockGetEffectiveWorkspacePermission,
   checkWorkspaceAccess: permissionsMockFns.mockCheckWorkspaceAccess,
@@ -85,7 +84,8 @@ export const permissionsMock = {
   isWorkspaceAccessDeniedError: permissionsMockFns.mockIsWorkspaceAccessDeniedError,
   WorkspaceAccessDeniedError: MockWorkspaceAccessDeniedError,
   getUserEntityPermissions: permissionsMockFns.mockGetUserEntityPermissions,
-  getUsersWithPermissions: permissionsMockFns.mockGetUsersWithPermissions,
+  findWorkspaceMembers: permissionsMockFns.mockFindWorkspaceMembers,
+  filterWorkspaceMemberUserIds: permissionsMockFns.mockFilterWorkspaceMemberUserIds,
   getWorkspaceMemberProfiles: permissionsMockFns.mockGetWorkspaceMemberProfiles,
   hasWorkspaceAdminAccess: permissionsMockFns.mockHasWorkspaceAdminAccess,
   isOrganizationAdminOrOwner: permissionsMockFns.mockIsOrganizationAdminOrOwner,

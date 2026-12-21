@@ -44,8 +44,8 @@ export function TeamSeatsOverview({
       <SettingsSection label='Seats'>
         <div className='flex items-center justify-between gap-3'>
           <div className='flex min-w-0 flex-col'>
-            <span className='text-[var(--text-body)] text-small'>No active Team subscription</span>
-            <span className='text-[var(--text-muted)] text-small'>
+            <span className='text-small text-[var(--text-body)]'>No active Team subscription</span>
+            <span className='text-small text-[var(--text-muted)]'>
               Purchase a Team plan to invite teammates to this organization.
             </span>
           </div>
@@ -85,7 +85,7 @@ export function TeamSeatsOverview({
     return (
       <SettingsSection label='Seats'>
         <div className='flex items-center justify-between gap-2'>
-          <span className='text-[var(--text-body)] text-small tabular-nums'>
+          <span className='text-small text-[var(--text-body)] tabular-nums'>
             {usedSeats} {usedSeats === 1 ? 'seat' : 'seats'}
           </span>
           {pendingBadge}
@@ -98,7 +98,7 @@ export function TeamSeatsOverview({
     <SettingsSection label='Seats'>
       <div className='flex flex-col gap-2.5'>
         <div className='flex items-center justify-between gap-2'>
-          <span className='text-[var(--text-body)] text-small tabular-nums'>
+          <span className='text-small text-[var(--text-body)] tabular-nums'>
             {usedSeats} used / {totalSeats} total
           </span>
           <div className='flex items-center gap-1.5'>
@@ -113,7 +113,7 @@ export function TeamSeatsOverview({
 
         <SegmentedMeter used={usedSeats} total={totalSeats} segments={pillCount} />
 
-        <p className='text-[var(--text-muted)] text-small'>
+        <p className='text-small text-[var(--text-muted)]'>
           {isOverLimit
             ? 'You have more teammates than seats. Contact support to adjust your enterprise seat count.'
             : 'Contact support for enterprise seat changes.'}

@@ -2,12 +2,13 @@ import { db } from '@sim/db'
 import { credential, credentialMember, member, permissions, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, exists, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm'
+import { union } from 'drizzle-orm/pg-core'
 import {
   type CursorKey,
   keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
@@ -19,10 +20,7 @@ import {
 } from '@/lib/credentials/access'
 import type { CredentialAuthorizationContext } from '@/lib/credentials/application/authorized-credential-use-case'
 import type { CredentialRow } from '@/lib/credentials/queries'
-import {
-  getUserEntityPermissions,
-  getUsersWithPermissions,
-} from '@/lib/workspaces/permissions/utils'
+import { findWorkspaceMembers, getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
 export interface CredentialMemberView {
   id: string
@@ -77,9 +75,10 @@ export async function listCredentialMembers(
   )
 
   if (isSharedCredentialType(credential.type)) {
-    const workspaceMembers = await getUsersWithPermissions(credential.workspaceId)
-    for (const workspaceMember of workspaceMembers) {
-      if (workspaceMember.permissionType !== 'admin') continue
+    const workspaceAdmins = await findWorkspaceMembers(credential.workspaceId, {
+      permissionTypes: ['admin'],
+    })
+    for (const workspaceMember of workspaceAdmins) {
       const existing = byUser.get(workspaceMember.userId)
       if (existing) {
         existing.role = 'admin'
@@ -152,6 +151,43 @@ export async function listCredentialMembersPage(
   const listedAdmin = input.includeInheritedAdmins
     ? inheritedAdmin
     : and(inheritedAdmin, hasWorkspaceGrant())
+  /**
+   * Everyone the predicate below can admit, read from the credential's own rows and the
+   * workspace's and organization's admins, so the page starts from those few users instead of
+   * scanning the user table to test each one.
+   */
+  const explicitIds = db
+    .select({ userId: credentialMember.userId })
+    .from(credentialMember)
+    .where(eq(credentialMember.credentialId, context.credential.id))
+  const workspaceAdminIds = db
+    .select({ userId: permissions.userId })
+    .from(permissions)
+    .where(
+      and(
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.entityId, context.workspaceId),
+        eq(permissions.permissionType, 'admin')
+      )
+    )
+  const candidateIds = !isSharedCredentialType(context.credential.type)
+    ? explicitIds
+    : context.workspaceOrganizationId
+      ? union(
+          explicitIds,
+          workspaceAdminIds,
+          db
+            .select({ userId: member.userId })
+            .from(member)
+            .where(
+              and(
+                eq(member.organizationId, context.workspaceOrganizationId),
+                inArray(member.role, ['owner', 'admin'])
+              )
+            )
+        )
+      : union(explicitIds, workspaceAdminIds)
+  const candidate = candidateIds.as('candidate')
   const sortKeys = [
     input.sortBy === 'name'
       ? textKey(user.name, (row: CredentialMemberView) => row.userName ?? '')
@@ -177,7 +213,8 @@ export async function listCredentialMembersPage(
       >`case when ${inheritedAdmin} then 'workspace-admin' else 'explicit' end`,
       explicitAdmin: sql<boolean>`coalesce(${credentialMember.role} = 'admin' and ${credentialMember.status} = 'active', false)`,
     })
-    .from(user)
+    .from(candidate)
+    .innerJoin(user, eq(user.id, candidate.userId))
     .leftJoin(
       credentialMember,
       and(
@@ -392,10 +429,17 @@ export async function listCredentialMembershipsForUser(userId: string) {
 export async function leaveCredentialMembership(params: {
   userId: string
   credentialId: string
-}): Promise<void> {
+}): Promise<{ workspaceId: string | null; organizationId: string | null } | null> {
   const [membership] = await db
-    .select()
+    .select({
+      id: credentialMember.id,
+      role: credentialMember.role,
+      status: credentialMember.status,
+      workspaceId: credential.workspaceId,
+      organizationId: credential.organizationId,
+    })
     .from(credentialMember)
+    .innerJoin(credential, eq(credential.id, credentialMember.credentialId))
     .where(
       and(
         eq(credentialMember.credentialId, params.credentialId),
@@ -404,9 +448,9 @@ export async function leaveCredentialMembership(params: {
     )
     .limit(1)
   if (!membership) throw new OrchestrationError('not_found', 'Membership not found')
-  if (membership.status !== 'active') return
+  if (membership.status !== 'active') return null
 
-  const revoked = await db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     if (membership.role === 'admin') {
       const activeAdmins = await tx
         .select({ id: credentialMember.id })
@@ -419,15 +463,18 @@ export async function leaveCredentialMembership(params: {
           )
         )
         .for('update')
-      if (activeAdmins.length <= 1) return false
+      if (activeAdmins.length <= 1) return 'last-admin'
     }
-    await tx
+    const [revoked] = await tx
       .update(credentialMember)
       .set({ status: 'revoked', updatedAt: new Date() })
-      .where(eq(credentialMember.id, membership.id))
-    return true
+      .where(and(eq(credentialMember.id, membership.id), eq(credentialMember.status, 'active')))
+      .returning({ id: credentialMember.id })
+    return revoked ? 'left' : 'already-gone'
   })
-  if (!revoked) {
+  if (outcome === 'last-admin') {
     throw new OrchestrationError('validation', 'Cannot leave credential as the last active admin')
   }
+  if (outcome === 'already-gone') return null
+  return { workspaceId: membership.workspaceId, organizationId: membership.organizationId }
 }

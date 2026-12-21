@@ -63,14 +63,12 @@ function setup(enabled = true, askForApps = true) {
   const openPermissionSettings = vi.fn(async () => {})
   const setStopShortcutActive = vi.fn((active: boolean) => active)
   const statusProbe = {
-    request: vi.fn(
-      async (): Promise<ComputerUseResult> => ({
-        kind: 'status',
-        platform: 'darwin',
-        accessibility: true,
-        screenRecording: false,
-      })
-    ),
+    request: vi.fn(async (): Promise<ComputerUseResult> => ({
+      kind: 'status',
+      platform: 'darwin',
+      accessibility: true,
+      screenRecording: false,
+    })),
     stop: vi.fn(),
     restartIfIdle: vi.fn(() => true),
   }
@@ -193,7 +191,9 @@ describe('native computer use authority and lifecycle', () => {
     let truncated = false
     native.request.mockImplementation(async (method, params): Promise<ComputerUseResult> => {
       if (method !== 'app_command') return { kind: 'apps', apps: [] }
-      const { name } = params?.command as { name: keyof typeof lists }
+      const command = params?.command as { name: keyof typeof lists } | undefined
+      if (!command) throw new Error('app_command sent without a command')
+      const { name } = command
       return {
         kind: 'command',
         command: name,
@@ -269,7 +269,7 @@ describe('native computer use authority and lifecycle', () => {
       native.request.mock.calls.filter(
         ([method, params]) =>
           method === 'app_command' &&
-          (params?.command as { name: string }).name === 'update_reminder'
+          (params?.command as { name: string } | undefined)?.name === 'update_reminder'
       ).length
 
     await expect(
@@ -656,6 +656,33 @@ describe('native computer use authority and lifecycle', () => {
     })
     expect(native.request.mock.calls.filter(([method]) => method === 'click')).toHaveLength(1)
     await expect(click('s1', 'chat', 'repeat')).rejects.toThrow('stale')
+  })
+
+  it('observes the focused window when the action closed the window it targeted', async () => {
+    const { state, service, native } = setup()
+    await state()
+    native.request
+      .mockResolvedValueOnce({
+        kind: 'action',
+        action: 'click',
+        bundleId: 'com.example.Fixture',
+        dispatched: true,
+        verified: false,
+      })
+      .mockRejectedValueOnce(
+        new ComputerUseError({ code: 'window_unavailable', message: 'Window no longer belongs.' })
+      )
+    const result = await service.execute('close-dialog', 'chat', {
+      action: 'click',
+      bundleId: 'com.example.Fixture',
+      snapshotId: 's1',
+      elementId: 'e1',
+    })
+    expect(result).toMatchObject({ dispatched: true, observation: { snapshotId: 's2' } })
+    expect(result).not.toHaveProperty('observationError')
+    const reads = native.request.mock.calls.filter(([method]) => method === 'get_app_state')
+    expect(reads.slice(-2).map(([, params]) => params?.windowId)).toEqual(['1', undefined])
+    expect(native.request.mock.calls.filter(([method]) => method === 'click')).toHaveLength(1)
   })
 
   it('keeps a snapshot usable after an action that sent nothing to the app', async () => {

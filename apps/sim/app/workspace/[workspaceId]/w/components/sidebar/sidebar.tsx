@@ -142,7 +142,7 @@ import {
 } from '@/hooks/queries/mothership-chats'
 import { useUserProfile } from '@/hooks/queries/user-profile'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
-import type { Workspace } from '@/hooks/queries/workspace'
+import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
@@ -374,6 +374,7 @@ export const SIDEBAR_SCROLL_EVENT = 'sidebar-scroll-to-item'
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
 interface SidebarProps {
+  /** The viewer's organization root, `null` when they belong to no organization. */
   organizationHref: string | null
   /** Whether the user has a desktop registered to run their turns, so chats show desktop activity. */
   desktopExecutorRegistered: boolean
@@ -417,7 +418,7 @@ export const Sidebar = memo(function Sidebar({
   const hostContext = useWorkspaceHostContext()
   const { workspace: routeWorkspace } = hostContext
   const { hosted, chatEnabled } = useDeploymentShape()
-  const { canAdmin, canEdit, isLoading: permissionsLoading } = useUserPermissionsContext()
+  const { canAdmin, canEdit } = useUserPermissionsContext()
   const { config: permissionConfig, integrationAvailability } = usePermissionConfig()
   useSearchData()
   const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId)
@@ -743,7 +744,7 @@ export const Sidebar = memo(function Sidebar({
           // Creation navigates optimistically, so a read-only member would land
           // on a workflow the server declined to create.
           hidden:
-            (!chatEnabled && !permissionsLoading && !canEdit) ||
+            (!chatEnabled && !canEdit) ||
             (chatEnabled &&
               permissionConfig.hideCopilot &&
               !requestableFeatureKeys.has('hideCopilot')),
@@ -785,7 +786,6 @@ export const Sidebar = memo(function Sidebar({
       workspaceId,
       createWorkflow,
       canEdit,
-      permissionsLoading,
       permissionConfig.hideIntegrationsTab,
       permissionConfig.hideCopilot,
       permissionConfig.hideFilesTab,
@@ -884,15 +884,9 @@ export const Sidebar = memo(function Sidebar({
       onNavigate: () => handleOpenSettings(id),
     }))
 
-  /**
-   * Admins of this workspace's organization browse all of its workspaces from the switcher, when
-   * that organization's surface is rolled out (`organizationSearch`, the check the organization
-   * entry path uses).
-   */
+  /** Admins of this workspace's organization browse all of its workspaces from the switcher. */
   const organizationWorkspacesHref =
-    hostContext.hostOrganizationId &&
-    hostContext.viewer.isHostOrganizationAdmin &&
-    hostContext.features?.organizationSearch
+    hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationAdmin
       ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
 
@@ -1199,7 +1193,7 @@ export const Sidebar = memo(function Sidebar({
   const requestLeave = useSettingsDirtyStore((s) => s.requestLeave)
 
   const handleWorkspaceSwitch = useCallback(
-    (workspace: Workspace) => {
+    (workspace: WorkspaceSummary) => {
       if (workspace.id === workspaceId) {
         setIsWorkspaceMenuOpen(false)
         return
@@ -1532,7 +1526,7 @@ export const Sidebar = memo(function Sidebar({
                     SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
                     SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                     scrollFadeClass,
-                    'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+                    'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                   )}
                   {...scrollFadeAttributes(scrollEdges)}
                 >
@@ -1582,7 +1576,7 @@ export const Sidebar = memo(function Sidebar({
                             {!chatsLoading && (
                               <>
                                 {chats.length === 0 ? (
-                                  <div className='flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'>
+                                  <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
                                     No chats yet
                                   </div>
                                 ) : null}
@@ -1648,7 +1642,7 @@ export const Sidebar = memo(function Sidebar({
                                     }
                                     className={cn(
                                       chipVariants({ fullWidth: true }),
-                                      'text-[var(--text-muted)] text-small'
+                                      'text-small text-[var(--text-muted)]'
                                     )}
                                   >
                                     {chats.length > visibleChatCount ? 'See more' : 'See less'}
@@ -1713,7 +1707,7 @@ export const Sidebar = memo(function Sidebar({
                                       aria-label='More actions'
                                       variant='quiet'
                                       size='icon'
-                                      disabled={!permissionsLoading && !canEdit}
+                                      disabled={!canEdit}
                                     >
                                       {isImporting || isCreatingFolder ? (
                                         <Loader className='size-[16px]' animate />
@@ -1757,7 +1751,7 @@ export const Sidebar = memo(function Sidebar({
                                   variant='quiet'
                                   size='icon'
                                   onClick={handleCreateWorkflow}
-                                  disabled={isCreatingWorkflow || (!permissionsLoading && !canEdit)}
+                                  disabled={isCreatingWorkflow || !canEdit}
                                 >
                                   <Plus className='size-[16px]' />
                                 </Button>

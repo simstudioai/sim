@@ -2971,8 +2971,7 @@ function buildCustomLegendOverlay(
       const itemIcon = typeof item === 'string' ? undefined : item.icon
       if (!name) return null
       const series = (pie && Array.isArray(pie.data) ? pie.data[index] : allSeries[index]) as
-        | Record<string, unknown>
-        | undefined
+        Record<string, unknown> | undefined
       const lineStyle = (series?.lineStyle as Record<string, unknown> | undefined) ?? {}
       const itemStyle = (series?.itemStyle as Record<string, unknown> | undefined) ?? {}
       const color =

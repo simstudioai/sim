@@ -6,7 +6,7 @@ import { Loader, Users } from '@sim/emcn/icons'
 import { format, formatDistanceToNow, isPast } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
-import { describeSearchSource } from '@/lib/sim-search/source-identity'
+import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   ConnectorActionFeedback,
@@ -178,7 +178,7 @@ function ConnectorCard({
         }
       />
       {connector.accessRewritePending && (
-        <span className='flex items-center gap-1 text-[var(--text-muted)] text-caption'>
+        <span className='flex items-center gap-1 text-caption text-[var(--text-muted)]'>
           <Loader className='size-3' animate />
           Updating access
         </span>
@@ -201,10 +201,10 @@ function ConnectorCard({
       />
       <ConnectorActionFeedback state={actions} />
       {expanded && (
-        <div id={historyId} className='border-[var(--border)] border-t pt-3'>
+        <div id={historyId} className='border-t border-[var(--border)] pt-3'>
           <div className='mb-2 flex items-start justify-end gap-2'>
             {syncDetails && (
-              <p className='flex-1 text-[var(--text-muted)] text-caption'>{syncDetails}</p>
+              <p className='flex-1 text-caption text-[var(--text-muted)]'>{syncDetails}</p>
             )}
             <Chip
               aria-expanded={expanded}

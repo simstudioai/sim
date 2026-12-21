@@ -231,7 +231,7 @@ async function main() {
   await mkdir(GENERATED_DIR, { recursive: true })
   for (const artifact of artifacts) {
     const path = resolve(GENERATED_DIR, artifact.file)
-    const generated = formatGeneratedSource(artifact.source, path, ROOT, { organizeImports: true })
+    const generated = formatGeneratedSource(artifact.source, path, ROOT)
     if (CHECK_MODE) {
       const current = await readFile(path, 'utf8').catch(() => '')
       if (current !== generated) stale.push(artifact.file)

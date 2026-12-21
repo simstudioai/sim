@@ -37,6 +37,26 @@ function isTriggerPrefixAt(text: string, index: number): boolean {
   return /\s/.test(text[index - 1])
 }
 
+/**
+ * Whether `text` holds a typed `/name` (not yet swapped for a chip's sentinel) that starts a token
+ * by the rule chipification uses and could still be a skill: it is not exactly one of
+ * `resolvedNames` (names already known not to need the skill list, such as loaded MCP servers).
+ * Paths and URLs (`and/or`, `https://a/b`) never count.
+ */
+export function hasTypedSkillTrigger(text: string, resolvedNames: readonly string[]): boolean {
+  const names = resolvedNames.map((name) => name.toLowerCase())
+  for (let index = text.indexOf('/'); index !== -1; index = text.indexOf('/', index + 1)) {
+    if (!isTriggerPrefixAt(text, index) || !/[a-z0-9]/i.test(text[index + 1] ?? '')) continue
+    const resolved = names.some(
+      (name) =>
+        text.slice(index + 1, index + 1 + name.length).toLowerCase() === name &&
+        !/[A-Za-z0-9_-]/.test(text[index + 1 + name.length] ?? '')
+    )
+    if (!resolved) return true
+  }
+  return false
+}
+
 interface UseSkillAutoMentionProps {
   workspaceId?: string
   /** Skills available in the current workspace. */

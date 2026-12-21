@@ -34,7 +34,6 @@ import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/applicat
 
 const MAX_LISTED_WORKFLOW_MCP_SERVERS = 100
 const MAX_LISTED_WORKFLOW_MCP_TOOLS = 2000
-const MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES = 100
 const authorizationOptions = { delegation: mcpServerDelegationPolicy }
 
 async function resolveWorkspaceContext(workspaceId: string) {
@@ -43,9 +42,19 @@ async function resolveWorkspaceContext(workspaceId: string) {
   return context
 }
 
-async function resolveServerContext(serverId: string) {
+/**
+ * The server's canonical context. A surface that names the workspace per
+ * request passes it as `assertedWorkspaceId`, and a server elsewhere is a
+ * not-found, so the caller learns nothing about a workspace it did not name.
+ */
+async function resolveServerContext(serverId: string, assertedWorkspaceId?: string) {
   const server = await getWorkflowMcpServerById(serverId)
-  if (!server) throw new OrchestrationError('not_found', 'MCP server not found')
+  if (
+    !server ||
+    (assertedWorkspaceId !== undefined && assertedWorkspaceId !== server.workspaceId)
+  ) {
+    throw new OrchestrationError('not_found', 'MCP server not found')
+  }
   const workspace = await resolveWorkspaceContext(server.workspaceId)
   return { ...workspace, server }
 }
@@ -248,6 +257,7 @@ export const createWorkflowMcpDeploymentServer = defineAuthorizedWorkspaceUseCas
 
 export interface UpdateWorkflowMcpDeploymentServerInput {
   serverId: string
+  assertedWorkspaceId?: string
   name?: string
   description?: string | null
   isPublic?: boolean
@@ -256,11 +266,14 @@ export interface UpdateWorkflowMcpDeploymentServerInput {
 export const updateWorkflowMcpDeploymentServer = defineAuthorizedWorkspaceUseCase({
   operation: mcpServerOperations.updateWorkflowDeploymentServer,
   resolveContext: ({ input }: { input: UpdateWorkflowMcpDeploymentServerInput }) =>
-    resolveServerContext(input.serverId),
+    resolveServerContext(input.serverId, input.assertedWorkspaceId),
   authorizationOptions,
   async execute({ principal, input, context }) {
     const result = await performUpdateWorkflowMcpServer({
-      ...input,
+      serverId: input.serverId,
+      name: input.name,
+      description: input.description,
+      isPublic: input.isPublic,
       // Safe only because the operation's `minimumRole` is `admin`.
       allowVisibilityChange: true,
       workspaceId: context.workspaceId,
@@ -289,12 +302,13 @@ export const updateWorkflowMcpDeploymentServer = defineAuthorizedWorkspaceUseCas
 
 export interface DeleteWorkflowMcpDeploymentServerInput {
   serverId: string
+  assertedWorkspaceId?: string
 }
 
 export const deleteWorkflowMcpDeploymentServer = defineAuthorizedWorkspaceUseCase({
   operation: mcpServerOperations.deleteWorkflowDeploymentServer,
   resolveContext: ({ input }: { input: DeleteWorkflowMcpDeploymentServerInput }) =>
-    resolveServerContext(input.serverId),
+    resolveServerContext(input.serverId, input.assertedWorkspaceId),
   authorizationOptions,
   async execute({ principal, input, context }) {
     const result = await performDeleteWorkflowMcpServer({
@@ -342,15 +356,6 @@ export const deployWorkflowMcpTool = defineAuthorizedWorkspaceUseCase({
       throw new OrchestrationError(
         'validation',
         'Workflow must be deployed before adding as an MCP tool. Deploy the workflow first.'
-      )
-    }
-    if (
-      input.parameterDescriptions &&
-      input.parameterDescriptions.length > MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES
-    ) {
-      throw new OrchestrationError(
-        'validation',
-        `MCP tools cannot override more than ${MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES} parameter descriptions`
       )
     }
     const existing = await getLiveWorkflowMcpTool(context.server.id, context.workflow.id)
@@ -461,6 +466,114 @@ export const undeployWorkflowMcpTool = defineAuthorizedWorkspaceUseCase({
       toolId: result.tool.id,
       toolName: result.tool.toolName,
       workflowId: result.workflow.id,
+    },
+  }),
+  afterSuccess: ({ context, result }) =>
+    mcpPubSub.publishWorkflowToolsChanged({
+      serverId: result.server.id,
+      workspaceId: context.workspaceId,
+    }),
+})
+
+export interface UpdateWorkflowMcpDeploymentToolInput {
+  serverId: string
+  toolId: string
+  assertedWorkspaceId?: string
+  toolName?: string
+  toolDescription?: string | null
+  parameterDescriptionOverrides?: Record<string, string>
+  /** Legacy full schema; its descriptions are read back as overrides. */
+  parameterSchema?: Record<string, unknown>
+}
+
+/** Renames a published tool or rewrites its descriptions, addressed by its own id. */
+export const updateWorkflowMcpDeploymentTool = defineAuthorizedWorkspaceUseCase({
+  operation: mcpServerOperations.updateWorkflowDeploymentTool,
+  resolveContext: ({ input }: { input: UpdateWorkflowMcpDeploymentToolInput }) =>
+    resolveServerContext(input.serverId, input.assertedWorkspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    const result = await performUpdateWorkflowMcpTool({
+      serverId: context.server.id,
+      toolId: input.toolId,
+      workspaceId: context.workspaceId,
+      userId: attribution(principal, context.billedAccountUserId),
+      toolName: input.toolName,
+      toolDescription: input.toolDescription,
+      parameterDescriptionOverrides: input.parameterDescriptionOverrides,
+      parameterSchema: input.parameterSchema,
+      projectLegacyAudit: false,
+      publishEffects: false,
+    })
+    if (!result.success || !result.tool) {
+      throwWorkflowMcpFailure(result, 'Failed to update workflow MCP tool')
+    }
+    return {
+      tool: result.tool,
+      server: context.server,
+      updatedFields: result.updatedFields ?? [],
+    }
+  },
+  projectAudit: ({ result }) => ({
+    action: AuditAction.MCP_SERVER_UPDATED,
+    resourceType: AuditResourceType.MCP_SERVER,
+    resourceId: result.server.id,
+    resourceName: result.server.name,
+    description: `Updated tool "${result.tool.toolName}" on MCP server`,
+    metadata: {
+      toolId: result.tool.id,
+      toolName: result.tool.toolName,
+      workflowId: result.tool.workflowId,
+      updatedFields: result.updatedFields,
+    },
+  }),
+  afterSuccess: ({ context, result }) =>
+    mcpPubSub.publishWorkflowToolsChanged({
+      serverId: result.server.id,
+      workspaceId: context.workspaceId,
+    }),
+})
+
+export interface UndeployWorkflowMcpToolByIdInput {
+  serverId: string
+  toolId: string
+  assertedWorkspaceId?: string
+}
+
+/**
+ * {@link undeployWorkflowMcpTool} addressed by the tool's own id rather than
+ * its workflow's, so a tool whose workflow is no longer publishable can still
+ * be removed.
+ */
+export const undeployWorkflowMcpToolById = defineAuthorizedWorkspaceUseCase({
+  operation: mcpServerOperations.undeployWorkflowTool,
+  resolveContext: ({ input }: { input: UndeployWorkflowMcpToolByIdInput }) =>
+    resolveServerContext(input.serverId, input.assertedWorkspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    const result = await performDeleteWorkflowMcpTool({
+      serverId: context.server.id,
+      toolId: input.toolId,
+      workspaceId: context.workspaceId,
+      userId: attribution(principal, context.billedAccountUserId),
+      projectLegacyAudit: false,
+      publishEffects: false,
+    })
+    if (!result.success || !result.tool) {
+      throwWorkflowMcpFailure(result, 'Failed to undeploy workflow MCP tool')
+    }
+    return { tool: result.tool, server: context.server }
+  },
+  projectAudit: ({ result }) => ({
+    action: AuditAction.MCP_SERVER_UPDATED,
+    resourceType: AuditResourceType.MCP_SERVER,
+    resourceId: result.server.id,
+    resourceName: result.server.name,
+    description: `Removed tool "${result.tool.toolName}" from MCP server`,
+    metadata: {
+      toolId: result.tool.id,
+      toolName: result.tool.toolName,
+      workflowId: result.tool.workflowId,
     },
   }),
   afterSuccess: ({ context, result }) =>

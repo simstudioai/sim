@@ -2,9 +2,9 @@ import { zonedWallClockToUtc } from '@sim/utils/timezone'
 import { v2GetOrganizationUsageSummaryContract } from '@/lib/api/contracts/v2/organization-usage'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationUsageErrorPolicy } from '@/lib/api/server/routes/organization-usage'
-import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
-import { PUBLIC_ORGANIZATION_USAGE_MAX_WINDOW_DAYS } from '@/lib/billing/application/organization-usage/limits'
-import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
+import { getOrganizationUsageSummary } from '@/ee/organization-usage/application/get-organization-usage-summary'
+import { PUBLIC_ORGANIZATION_USAGE_MAX_WINDOW_DAYS } from '@/ee/organization-usage/application/limits'
+import { organizationUsageOperations } from '@/ee/organization-usage/application/operations'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetOrganizationUsageSummaryContract,

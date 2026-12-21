@@ -1,8 +1,8 @@
 import type { OperationUseCase } from '@/lib/core/application'
 import {
   prepareOrganizationPersonalConnection,
-  type ResolveOrganizationPersonalTokenInput,
   resolveOrganizationPersonalToken,
+  type ResolveOrganizationPersonalTokenInput,
 } from '@/lib/credentials/application/resolve-organization-personal-token'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,

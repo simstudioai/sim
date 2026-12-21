@@ -142,8 +142,8 @@ export function setupWorkflowHandlers(socket: AuthenticatedSocket, roomManager: 
 
           const isSameTab = Boolean(
             existingUser.userId === userId &&
-              tabSessionId &&
-              existingUser.tabSessionId === tabSessionId
+            tabSessionId &&
+            existingUser.tabSessionId === tabSessionId
           )
 
           if (isSameTab) {

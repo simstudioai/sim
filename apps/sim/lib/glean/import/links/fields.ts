@@ -21,8 +21,7 @@ export type GoLinkContent = Pick<
 
 /** What a go link becomes as a Sim link, or why Sim would not take it. */
 export type GoLinkFields =
-  | { fields: SimLinkFields; notes: GleanImportNote[]; refusal?: undefined }
-  | { refusal: Refusal }
+  { fields: SimLinkFields; notes: GleanImportNote[]; refusal?: undefined } | { refusal: Refusal }
 
 const FIELD_NAMES: Record<string, string> = { name: 'Name', url: 'Destination' }
 

@@ -3,8 +3,8 @@
 import {
   type ComponentType,
   type DragEvent,
-  Fragment,
   forwardRef,
+  Fragment,
   memo,
   type ReactNode,
   useEffect,
@@ -28,8 +28,8 @@ import {
   OverflowText,
   overflowTextClipClass,
   overflowTextFadeClass,
-  POPOVER_ANIMATION_CLASSES,
   Popover,
+  POPOVER_ANIMATION_CLASSES,
   PopoverAnchor,
   PopoverContent,
   PopoverItem,
@@ -173,7 +173,7 @@ export const ResourceHeader = memo(function ResourceHeader({
     <div
       ref={headerRef}
       className={cn(
-        'flex min-h-[48px] items-center border-[var(--border)] border-b px-4 pb-[8.5px]',
+        'flex min-h-[48px] items-center border-b border-[var(--border)] px-4 pb-[8.5px]',
         TITLE_BAR_LANE_PT
       )}
     >
@@ -229,7 +229,7 @@ export const ResourceHeader = memo(function ResourceHeader({
                   {i > 0 && (
                     <span
                       className={cn(
-                        'mx-0.5 shrink-0 select-none text-[var(--text-icon)] text-sm',
+                        'mx-0.5 shrink-0 text-sm text-[var(--text-icon)] select-none',
                         hideAncestorOnMobile && 'hidden md:inline'
                       )}
                     >
@@ -271,7 +271,7 @@ export const ResourceHeader = memo(function ResourceHeader({
             <span className={cn(chipGeometryClass, 'inline-flex shrink-0 cursor-default')}>
               {TitleIcon && <TitleIcon className={chipContentIconClass} />}
               {titleLabel && (
-                <span className='block whitespace-nowrap text-[var(--text-body)] text-sm'>
+                <span className='block text-sm whitespace-nowrap text-[var(--text-body)]'>
                   {titleLabel}
                 </span>
               )}
@@ -376,7 +376,7 @@ const BreadcrumbSegment = memo(function BreadcrumbSegment({
    * the Button component, whose buttonVariants inject rounded-[5px] /
    * justify-center and break chip parity with the static/title crumbs.
    */
-  const triggerClassName = cn(chipVariants(), 'group min-w-0 max-w-full justify-start')
+  const triggerClassName = cn(chipVariants(), 'group max-w-full min-w-0 justify-start')
 
   if (dropdownItems && dropdownItems.length > 0) {
     return (
@@ -441,7 +441,7 @@ const BreadcrumbSegment = memo(function BreadcrumbSegment({
       <span
         className={cn(
           chipGeometryClass,
-          'group inline-flex min-w-0 max-w-full cursor-default justify-start',
+          'group inline-flex max-w-full min-w-0 cursor-default justify-start',
           className,
           drag?.isActive && chipDropTargetSurfaceClass
         )}

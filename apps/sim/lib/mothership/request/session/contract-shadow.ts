@@ -15,8 +15,8 @@ import { recordStreamContractDisagreement } from '@/lib/mothership/request/metri
 import {
   isContractStreamEventEnvelope,
   KNOWN_EVENT_TYPES,
-  type ParseStreamEventEnvelopeResult,
   parsePersistedStreamEventEnvelope,
+  type ParseStreamEventEnvelopeResult,
 } from '@/lib/mothership/request/session/contract'
 
 /**

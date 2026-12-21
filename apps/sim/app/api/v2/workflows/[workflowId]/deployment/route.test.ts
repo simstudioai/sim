@@ -301,7 +301,8 @@ describe('PATCH /api/v2/workflows/[workflowId]/deployment', () => {
     expect(await response.json()).toEqual({ data: { id: 'workflow-1', isPublicApi: true } })
     expect(permissionCheckMockFns.mockValidatePublicApiAllowed).toHaveBeenCalledWith(
       'user-1',
-      'workspace-1'
+      'workspace-1',
+      { grants: true }
     )
     expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
     expect(realtimeNotifyMockFns.mockNotifyWorkflowUpdated).toHaveBeenCalledWith('workflow-1')

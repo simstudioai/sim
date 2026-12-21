@@ -68,6 +68,7 @@ beforeEach(async () => {
     },
     connect: connectSpeech,
     emit: (event) => events.push(event),
+    keyterms: () => null,
   })
 })
 

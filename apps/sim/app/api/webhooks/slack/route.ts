@@ -4,16 +4,6 @@ import { after, type NextRequest, NextResponse } from 'next/server'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { receiveSlackSearchCommand } from '@/lib/knowledge/application/slack-search/commands'
-import { resolveSlackAppInstallation } from '@/lib/knowledge/application/slack-search/ingress'
-import {
-  revokeSlackSearchAccess,
-  slackSearchLifecycleSchema,
-} from '@/lib/knowledge/application/slack-search/lifecycle'
-import { dispatchSlackSearchTurn } from '@/lib/knowledge/application/slack-search/outbox'
-import { loadSlackAppConfiguration } from '@/lib/slack-search/app-configuration'
-import { slackSearchCommandEventId, slackSearchCommandSchema } from '@/lib/slack-search/commands'
-import { dispatchSlackSearch } from '@/lib/slack-search/dispatcher'
 import { findWebhooksByRoutingKey, parseWebhookBody } from '@/lib/webhooks/processor'
 import { handleSlackChallenge, verifySlackRequestSignature } from '@/lib/webhooks/providers/slack'
 import {
@@ -21,6 +11,16 @@ import {
   handleSlackAgentSessionStopped,
 } from '@/lib/webhooks/slack-custom-ingress'
 import { dispatchSlackWebhooks, getSlackDispatchResponse } from '@/lib/webhooks/slack-dispatch'
+import { receiveSlackSearchCommand } from '@/ee/slack-search/application/commands'
+import { resolveSlackAppInstallation } from '@/ee/slack-search/application/ingress'
+import {
+  revokeSlackSearchAccess,
+  slackSearchLifecycleSchema,
+} from '@/ee/slack-search/application/lifecycle'
+import { dispatchSlackSearchTurn } from '@/ee/slack-search/application/outbox'
+import { loadSlackAppConfiguration } from '@/ee/slack-search/lib/app-configuration'
+import { slackSearchCommandEventId, slackSearchCommandSchema } from '@/ee/slack-search/lib/commands'
+import { dispatchSlackSearch } from '@/ee/slack-search/lib/dispatcher'
 
 const logger = createLogger('SlackAppWebhookAPI')
 

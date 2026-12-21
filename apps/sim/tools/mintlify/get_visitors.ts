@@ -5,9 +5,9 @@ import {
   mintlifyHeaders,
   pathSegment,
   readMintlifyJson,
-  TRAFFIC_TOTALS_OUTPUT,
   toTrafficRows,
   toTrafficTotals,
+  TRAFFIC_TOTALS_OUTPUT,
 } from '@/tools/mintlify/utils'
 import type { ToolConfig } from '@/tools/types'
 

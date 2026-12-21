@@ -18,8 +18,8 @@ import {
 import {
   ScimError,
   type ScimErrorBody,
-  type ScimType,
   scimErrorBody,
+  type ScimType,
   toScimError,
 } from '@/ee/scim/lib/protocol/errors'
 import type { ScimRequestLogEntry } from '@/ee/scim/lib/request-log'

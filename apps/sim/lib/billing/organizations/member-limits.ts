@@ -11,8 +11,8 @@ import {
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import {
-  type AnyColumn,
   and,
+  type AnyColumn,
   eq,
   gte,
   isNotNull,
@@ -20,8 +20,8 @@ import {
   lt,
   notExists,
   or,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
@@ -424,7 +424,9 @@ export async function setOrgDefaultMemberUsageLimit(
  * New rows use the captured organization and period directly. Legacy rows with
  * null billing attribution may use the workspace join only after that workspace
  * was assigned to the organization. The branches are disjoint, so an attributed
- * row can never be counted again through mutable workspace ownership.
+ * row can never be counted again through mutable workspace ownership. Each branch is its own
+ * scan: the attributed one index-only over the period stamps, the legacy one over
+ * `usage_log_legacy_user_created_at_idx`, so neither reads the other's rows from the heap.
  *
  * Rows stamped with a workspace budget counted against that budget, not the member cap, so their
  * sum is subtracted (SIM-1156). Only organization-attributed rows are ever stamped, so they all
@@ -469,35 +471,37 @@ export async function getOrgMemberUsageForBillingPeriod(
     return memberCapUsage(usage.get(userId) ?? 0, budgeted?.cost ?? '0')
   }
 
+  const legacyRows = db
+    .select({ cost: costSum })
+    .from(usageLog)
+    .innerJoin(workspace, eq(workspace.id, usageLog.workspaceId))
+    .where(
+      and(
+        eq(usageLog.userId, userId),
+        isNull(usageLog.billingEntityType),
+        isNull(usageLog.billingEntityId),
+        eq(workspace.organizationId, organizationId),
+        or(
+          isNull(workspace.organizationAssignedAt),
+          gte(usageLog.createdAt, workspace.organizationAssignedAt)
+        ),
+        gte(usageLog.createdAt, billingPeriod.start),
+        lt(usageLog.createdAt, billingPeriod.end)
+      )
+    )
   const [row] = await readLedgerBounded(db, (tx) =>
     tx
       .select({
-        cost: costSum,
+        cost: sql<string>`${costSum} + (${legacyRows})`,
         budgetedCost: sql<string>`(SELECT ${costSum} FROM ${usageLog} WHERE ${budgetedRows})`,
       })
       .from(usageLog)
-      .leftJoin(workspace, eq(workspace.id, usageLog.workspaceId))
       .where(
         and(
-          eq(usageLog.userId, userId),
-          or(
-            and(
-              eq(usageLog.billingEntityType, 'organization'),
-              eq(usageLog.billingEntityId, organizationId),
-              periodMatch
-            ),
-            and(
-              isNull(usageLog.billingEntityType),
-              isNull(usageLog.billingEntityId),
-              eq(workspace.organizationId, organizationId),
-              or(
-                isNull(workspace.organizationAssignedAt),
-                gte(usageLog.createdAt, workspace.organizationAssignedAt)
-              ),
-              gte(usageLog.createdAt, billingPeriod.start),
-              lt(usageLog.createdAt, billingPeriod.end)
-            )
-          )
+          eq(usageLog.billingEntityType, 'organization'),
+          eq(usageLog.billingEntityId, organizationId),
+          periodMatch,
+          eq(usageLog.userId, userId)
         )
       )
   )

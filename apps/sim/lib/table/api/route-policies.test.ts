@@ -11,8 +11,8 @@ vi.mock('@/lib/auth/internal-delegation', () => authInternalDelegationMock)
 vi.unmock('@/lib/auth/internal')
 
 import {
-  InternalUnauthenticatedError,
   internalOrchestrationErrorPolicy,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { generateInternalDelegationToken, generateInternalToken } from '@/lib/auth/internal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'

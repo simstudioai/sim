@@ -180,7 +180,7 @@ export function RetiredWorkspaceReport({
           workspace
             ? [
                 workspace.member?.name,
-                workspace.deletedAt
+                workspace.deletedAt || !workspace.deletesAt
                   ? deletionText(workspace)
                   : `${deletionText(workspace)} unless you transfer it or the member rejoins`,
               ]
@@ -374,7 +374,7 @@ export function RetiredWorkspaceReport({
             ? [
                 'Delete ',
                 { text: actionable.name, bold: true },
-                ` now instead of on ${formatDate(new Date(actionable.deletesAt))}? Its workflows, files and history are deleted with it.`,
+                `${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}? Its workflows, files and history are deleted with it.`,
               ]
             : undefined
         }

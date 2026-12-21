@@ -41,7 +41,7 @@ import {
   SDK_MODELS_FILE,
 } from './layout'
 import { mapParamType, mapSubBlock } from './map-subblock'
-import { type BuilderEntry, builderEntries, TOOL_NAMESPACE } from './names'
+import { builderEntries, type BuilderEntry, TOOL_NAMESPACE } from './names'
 import { builderOutputs, type DynamicOutputPlan, dynamicOutputPlan, renderMembers } from './outputs'
 import { RUNTIME_SEMANTICS } from './semantics'
 import {

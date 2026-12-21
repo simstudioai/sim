@@ -49,12 +49,10 @@ describe('two-factor authentication in PostgreSQL', () => {
     ;({ auth, enforceTwoFactorRequirement } = await import('@/lib/auth/auth'))
     ;({ createDesktopHandoffToken } = await import('@/lib/auth/desktop-handoff'))
     ;({ prepareSessionForCreation } = await import('@/lib/auth/session-hooks'))
-    ;({ invalidateTwoFactorPolicyCache, isTwoFactorRequiredForOrganization } = await import(
-      '@/lib/auth/two-factor/policy'
-    ))
-    ;({ readOrganizationTwoFactorPolicy, setOrganizationTwoFactorPolicy } = await import(
-      '@/lib/organizations/application/two-factor-policy'
-    ))
+    ;({ invalidateTwoFactorPolicyCache, isTwoFactorRequiredForOrganization } =
+      await import('@/lib/auth/two-factor/policy'))
+    ;({ readOrganizationTwoFactorPolicy, setOrganizationTwoFactorPolicy } =
+      await import('@/lib/organizations/application/two-factor-policy'))
     passwordHash = await hashPassword(password)
   }, 90_000)
 
@@ -536,6 +534,9 @@ describe('two-factor authentication in PostgreSQL', () => {
     await db.delete(auditLog).where(eq(auditLog.resourceId, fixture.id))
 
     const { cookie } = await signInWithPassword(fixture.email)
+    await expect
+      .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
+      .toContain('auth.second_factor_required')
     await auth.handler(request('/two-factor/verify-totp', { code: '000000' }, cookie))
     await expect
       .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
@@ -676,6 +677,14 @@ describe('two-factor authentication in PostgreSQL', () => {
     })
     const redeemed = await auth.handler(request('/one-time-token/verify', { token }))
     expect(redeemed.status).toBe(200)
+    await expect
+      .poll(async () => await auditActions(fixture.id))
+      .toMatchObject([
+        {
+          action: 'auth.login_succeeded',
+          metadata: { authenticationMethod: 'desktop_handoff' },
+        },
+      ])
     const desktopCookie = cookieHeader(redeemed)
       .split('; ')
       .filter((entry) => !entry.includes('session_data'))

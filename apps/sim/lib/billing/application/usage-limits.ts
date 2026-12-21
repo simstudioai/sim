@@ -1,3 +1,4 @@
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, dbReplica } from '@sim/db'
 import { getUserUsageLimitInfo, updateUserUsageLimit } from '@/lib/billing'
@@ -5,8 +6,8 @@ import { getOrganizationBillingSummary } from '@/lib/billing/application/organiz
 import { organizationBillingSettingsActor } from '@/lib/billing/application/organization-settings-actor'
 import {
   type UsageLimitReadInput,
-  type UsageLimitUpdateInput,
   usageLimitReadSchema,
+  type UsageLimitUpdateInput,
   usageLimitUpdateSchema,
 } from '@/lib/billing/application/usage-limit-validation'
 import {
@@ -15,6 +16,8 @@ import {
   updateOrganizationUsageLimit,
 } from '@/lib/billing/core/organization'
 import { assertOperationCapability, type OperationUseCase } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
+import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isTimeoutOrTransientDatabaseReadError } from '@/lib/db/read-retry'
 import type { DbClient } from '@/lib/db/types'
@@ -45,10 +48,13 @@ async function organizationActor(
 ) {
   if (principal.kind !== 'session' && principal.kind !== 'organization_delegated')
     throw new OrchestrationError('forbidden', 'Organization billing delegation is required')
-  const userId = await organizationBillingSettingsActor(principal, operation, organizationId)
-  if (!(await isOrganizationOwnerOrAdmin(userId, organizationId)))
-    throw new OrchestrationError('forbidden', 'Permission denied')
-  return userId
+  const target = { workspaceId: null, organizationId }
+  return withRefusalAudit({ principal, operation, target }, async () => {
+    const userId = await organizationBillingSettingsActor(principal, operation, organizationId)
+    if (!(await isOrganizationOwnerOrAdmin(userId, organizationId)))
+      throw new OrchestrationError('forbidden', 'Permission denied')
+    return userId
+  })
 }
 type PersonalResult = {
   success: true
@@ -177,7 +183,7 @@ export const updateUsageLimit: OperationUseCase<
   UsageLimitResult
 > = {
   operation: usageLimitOperations.update,
-  async execute({ principal, input }) {
+  async execute({ principal, input, request }) {
     const parsed = usageLimitUpdateSchema.safeParse(input)
     if (!parsed.success)
       throw new OrchestrationError(
@@ -197,8 +203,29 @@ export const updateUsageLimit: OperationUseCase<
         command.organizationId
       )
       const result = await updateOrganizationUsageLimit(command.organizationId, command.limit)
-      if (!result.success)
-        throw new OrchestrationError('validation', result.error ?? 'Failed to update usage limit')
+      if (!result.success) throw new OrchestrationError('validation', result.error)
+      const changes = auditChanges(
+        { usageLimit: result.previousLimit },
+        { usageLimit: result.limit }
+      )
+      if (changes.length > 0) {
+        recordProjectedUseCaseAuditEntries(
+          usageLimitOperations.update,
+          null,
+          principal,
+          request,
+          [
+            {
+              action: AuditAction.ORGANIZATION_UPDATED,
+              resourceType: AuditResourceType.ORGANIZATION,
+              resourceId: command.organizationId,
+              description: 'Changed the organization usage limit',
+              metadata: { changes },
+            },
+          ],
+          command.organizationId
+        )
+      }
       return {
         success: true,
         context: 'organization',

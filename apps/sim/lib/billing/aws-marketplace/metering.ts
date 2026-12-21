@@ -380,8 +380,7 @@ async function rejectExpiredReports(now: number): Promise<number> {
 async function settleReport(
   row: PendingReport,
   outcome:
-    | { status: 'reported'; meteringRecordId: string | null }
-    | { status: 'rejected'; error: string }
+    { status: 'reported'; meteringRecordId: string | null } | { status: 'rejected'; error: string }
 ): Promise<void> {
   const now = new Date()
   await db
