@@ -116,7 +116,9 @@ test.describe('built-in browser user-agent client hints', () => {
       handle: async (request, response, url) => {
         if (await authorizer.handle(request, response, url)) return true
         const host = request.headers.host ?? ''
-        if (url.pathname === '/' || url.pathname.startsWith('/hints/')) {
+        const isShellDocument =
+          !host.startsWith('localhost') && request.headers['sec-fetch-dest'] === 'document'
+        if (isShellDocument || url.pathname.startsWith('/hints/')) {
           requests.push({ host, path: `${url.pathname}${url.search}`, headers: request.headers })
         }
         if (!url.pathname.startsWith('/hints/')) return false
@@ -217,16 +219,19 @@ test.describe('built-in browser user-agent client hints', () => {
       ]
       expect(requests.map(({ path }) => path)).toEqual(expect.arrayContaining(paths))
       // The shell's own window presents the same browser as its tabs.
-      expect(requests.map(({ path }) => path)).toContain('/')
-      for (const { host, path, headers } of requests) {
-        const hints = Object.fromEntries(
-          Object.entries(headers).filter(
-            ([name]) => name === 'user-agent' || name.startsWith('sec-ch-ua')
-          )
-        )
-        // A Chromium browser sends only the low-entropy hints until a site asks for more.
-        expect(hints, `${host}${path}`).toEqual(expected)
-      }
+      expect(requests.some(({ host }) => host === new URL(fixture.origin).host)).toBe(true)
+      // A Chromium browser sends only the low-entropy hints until a site asks for more.
+      const sent = Object.fromEntries(
+        requests.map(({ host, path, headers }, index) => [
+          `${index} ${host}${path}`,
+          Object.fromEntries(
+            Object.entries(headers).filter(
+              ([name]) => name === 'user-agent' || name.startsWith('sec-ch-ua')
+            )
+          ),
+        ])
+      )
+      expect(sent).toEqual(Object.fromEntries(Object.keys(sent).map((key) => [key, expected])))
     })
   })
 })
