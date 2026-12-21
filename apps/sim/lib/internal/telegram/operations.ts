@@ -29,7 +29,6 @@ export interface TelegramSendDocumentInput {
 export interface TelegramOperationContext {
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   requestId: string
   signal?: AbortSignal

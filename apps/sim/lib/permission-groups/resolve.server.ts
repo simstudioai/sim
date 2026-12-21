@@ -165,8 +165,8 @@ export async function resolveDefaultGroup(
  * lists it, else the organization's default group, else `null` (unrestricted). It governs everyone
  * in the workspace alike; each person's grants apply on top.
  *
- * Callers apply the result only while the organization is entitled, and merge the env allowlist
- * afterwards.
+ * Callers gate on enterprise entitlement before invoking this and merge the env
+ * allowlist afterwards.
  */
 export async function resolveWorkspaceGroup(
   organizationId: string,
@@ -305,13 +305,14 @@ async function resolveUserAccessControlContextForOrganization(
    * one may answer here; both would be indistinguishable from a genuine plan lapse and would lift
    * the whole regime. It throws on the first and keeps governing through the second.
    */
-  const governance = executor
-    ? isOrganizationGovernanceActive(organizationId, executor)
-    : isOrganizationGovernanceActive(organizationId)
+  const isEnterprise = executor
+    ? await isOrganizationGovernanceActive(organizationId, executor)
+    : await isOrganizationGovernanceActive(organizationId)
+  if (!isEnterprise) {
+    return inactiveUserAccessControlContext(organizationId)
+  }
 
-  /** Read together because every gated request waits for them; the group counts only when entitled. */
-  const [isEnterprise, resolved, grantItems] = await Promise.all([
-    governance,
+  const [resolved, grantItems] = await Promise.all([
     resolveWorkspaceGroup(organizationId, workspaceId, executor ?? db),
     !options.grants || userId === null
       ? []
@@ -322,9 +323,6 @@ async function resolveUserAccessControlContextForOrganization(
           executor ?? db
         ),
   ])
-  if (!isEnterprise) {
-    return inactiveUserAccessControlContext(organizationId)
-  }
 
   return {
     organizationId,

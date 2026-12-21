@@ -318,8 +318,8 @@ describe('resolveServableDocBytes', () => {
 
   it('reports a reference dependency when the isolated-VM broker reads a workspace file', async () => {
     /**
-     * The isolated-VM fallback returns before the static reference scan, so nothing about the
-     * SOURCE marks it as dependent — only the broker access does. Missing that is what let a
+     * The file id is only known at run time, so the static reference scan finds nothing and only
+     * the broker access marks the build as dependent. Missing that is what let a
      * versioned request take a one-year immutable lifetime for bytes that change when the
      * referenced file changes.
      */
@@ -340,17 +340,34 @@ describe('resolveServableDocBytes', () => {
     })
 
     const result = await resolveServableDocBytes({
-      rawBuffer: Buffer.from('const viaBroker = true'),
+      rawBuffer: Buffer.from('const logo = await getFileBase64(ids[0])'),
       fileName: 'report.pdf',
       workspaceId: WORKSPACE_ID,
-      reader: () => null,
+      reader: () => FILE_PRINCIPAL,
     })
 
     expect(result.dependsOnReferencedFiles).toBe(true)
   })
 
+  it('compiles a document that reads no other file without naming its reader', async () => {
+    setEnvFlags({ isDocSandboxEnabled: false })
+    const compiled = Buffer.from('%PDF-plain')
+    mockRunSandboxTask.mockResolvedValueOnce(compiled)
+
+    await expect(
+      resolveServableDocBytes({
+        rawBuffer: Buffer.from('const title = "Quarterly report"'),
+        fileName: 'plain.pdf',
+        workspaceId: WORKSPACE_ID,
+        reader: () => {
+          throw new Error('run origin unavailable')
+        },
+      })
+    ).resolves.toMatchObject({ buffer: compiled, dependsOnReferencedFiles: false })
+  })
+
   it('serves a cached build only to a reader of the files it was built from', async () => {
-    const source = 'const cacheContributor = true'
+    const source = 'const logo = await getFileBase64(ids[0])'
     const compiled = Buffer.from('%PDF-cached-with-contributor')
     const contentUpdatedAt = new Date('2026-08-06T01:00:00.000Z')
     const contributor = {

@@ -51,7 +51,6 @@ export interface AutodeskDocsOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
 }
 

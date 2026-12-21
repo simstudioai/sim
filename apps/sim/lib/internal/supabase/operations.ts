@@ -26,7 +26,6 @@ const MAX_SUPABASE_RESPONSE_BYTES = 10 * 1024 * 1024
 export interface SupabaseOperationContext {
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   requestId: string
   signal?: AbortSignal
