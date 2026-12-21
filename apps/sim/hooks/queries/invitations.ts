@@ -153,8 +153,8 @@ async function fetchMyPendingInvitations(signal?: AbortSignal) {
 
 /**
  * Pending invitations addressed to the signed-in account, for the workspace
- * switcher's Invitations section: `invitations`, or while the account's email
- * is unverified only `withheldCount`. The switcher menu-item mounts this on
+ * switcher's Invitations section: `invitations`, or only `withheldCount` while
+ * the server withholds them until the email is verified. The switcher menu-item mounts this on
  * dropdown open (so it fetches then); the modal passes `enabled: open` so it
  * does not fetch on every app load for the majority of users who have none.
  */

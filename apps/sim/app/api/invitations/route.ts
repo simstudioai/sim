@@ -12,8 +12,9 @@ import { invitationOperations } from '@/lib/invitations/application/operations'
 /**
  * Pending invitations addressed to the session's account — the invitee-facing
  * list behind the workspace switcher's Invitations section. Acceptance is
- * session-bound (email match), so rows deliberately exclude the token. While
- * that email is unverified the rows are withheld and only their count is sent.
+ * session-bound (email match), so rows deliberately exclude the token. Where
+ * email verification is enforced, rows for an unverified email are withheld and
+ * only their count is sent.
  */
 export const GET = defineInternalJsonRoute({
   contract: listMyInvitationsContract,

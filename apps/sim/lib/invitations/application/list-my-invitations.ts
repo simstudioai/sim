@@ -27,8 +27,8 @@ interface MyInvitationsResult {
 
 /**
  * Pending invitations addressed to the caller, for the workspace switcher's Invitations section.
- * They are matched on the account's stored email, which a session can hold a stale copy of, and
- * withheld until that email is verified.
+ * They are matched on the account's stored email, which a session can hold a stale copy of, and,
+ * where email verification is enforced, withheld until that email is verified.
  */
 export const listMyInvitations: OperationUseCase<
   typeof invitationOperations.listMine,

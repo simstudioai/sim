@@ -65,8 +65,8 @@ interface ViewInvitationsModalProps {
  * including the desktop app. Accepting closes the modal and navigates into
  * the joined workspace; declining keeps it open for the remaining rows. A refusal
  * for an unverified email closes it, because its overlay covers the toast that
- * offers to verify. While the email is unverified the server sends only how many
- * invitations wait, so the modal offers to verify and come back here.
+ * offers to verify. When the server withholds the rows until the email is verified,
+ * it sends only how many invitations wait, so the modal offers to verify and come back here.
  */
 export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModalProps) {
   const invitationsQuery = useMyPendingInvitations(open)

@@ -285,9 +285,11 @@ export const updateInvitationContract = defineRouteContract({
 })
 
 /**
- * An invitee whose email is not verified gets 403 `email-not-verified` instead, link or not, so
- * nothing about the invitation reaches an account that has not proven it owns the inbox. An
- * organization or workspace admin of the invitation still gets the admin view, without a preview.
+ * Where email verification is enforced, an invitee whose email is not verified gets 403
+ * `email-not-verified` instead, link or not, so nothing about the invitation reaches an account
+ * that has not proven it owns the inbox. Deployments that cannot send a verification code keep the
+ * address check alone. An organization or workspace admin of the invitation still gets the admin
+ * view, without a preview.
  */
 export const getInvitationContract = defineRouteContract({
   method: 'GET',
@@ -326,9 +328,10 @@ export const listMyInvitationsContract = defineRouteContract({
     schema: z.object({
       invitations: z.array(myInvitationSchema),
       /**
-       * Pending invitations held back because the session's email is not verified, so it learns
-       * they exist and nothing else; `invitations` is then empty. Zero once the email is verified,
-       * and from a server that predates the field, so a rolling deploy keeps parsing.
+       * Pending invitations held back because the session's email is not verified where
+       * verification is enforced, so it learns they exist and nothing else; `invitations` is then
+       * empty. Zero otherwise, and from a server that predates the field, so a rolling deploy keeps
+       * parsing.
        */
       withheldCount: z.number().int().nonnegative().default(0),
     }),
