@@ -6,6 +6,10 @@
  */
 import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
+import {
   workspaceFileReferenceMock,
   workspaceFileReferenceMockFns,
 } from '@sim/testing/mocks/workspace-file-reference.mock'
@@ -15,12 +19,10 @@ import {
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGenerateContent, mockReadWorkspaceFileContent, mockWriteWorkspaceFileByPath } =
-  vi.hoisted(() => ({
-    mockGenerateContent: vi.fn(),
-    mockReadWorkspaceFileContent: vi.fn(),
-    mockWriteWorkspaceFileByPath: vi.fn(),
-  }))
+const { mockGenerateContent, mockWriteWorkspaceFileByPath } = vi.hoisted(() => ({
+  mockGenerateContent: vi.fn(),
+  mockWriteWorkspaceFileByPath: vi.fn(),
+}))
 
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class GoogleGenAI {
@@ -35,16 +37,15 @@ vi.mock(
   '@/lib/workspace-files/application/resolve-workspace-file-reference',
   () => workspaceFileReferenceMock
 )
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', async () => {
-  /** The Copilot adapter admits a use case only by its registered operation object. */
-  const { fileOperations } = await import('@/lib/workspace-files/application/operations')
-  return {
-    readWorkspaceFileContent: {
-      operation: fileOperations.readContent,
-      execute: mockReadWorkspaceFileContent,
-    },
-  }
-})
+/** The Copilot adapter admits a use case only by its registered operation object. */
+vi.mock('@/lib/workspace-files/application/read-workspace-file-content', async () => ({
+  ...readWorkspaceFileContentMock,
+  readWorkspaceFileContent: {
+    ...readWorkspaceFileContentMock.readWorkspaceFileContent,
+    operation: (await import('@/lib/workspace-files/application/operations')).fileOperations
+      .readContent,
+  },
+}))
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',
   () => workspaceFileSecretProvenanceMock
@@ -56,6 +57,7 @@ import { generateImageServerTool } from '@/lib/mothership/tools/server/image/gen
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+const { mockReadWorkspaceFileContent } = readWorkspaceFileContentMockFns
 const { mockResolveWorkspaceFileReference } = workspaceFileReferenceMockFns
 workspaceFileSecretProvenanceMockFns.mockCreateWorkspaceFileSecretProvenanceFromRegistry.mockImplementation(
   async () => ({ safe: true, provenance: { status: 'exact', entries: [] } })
