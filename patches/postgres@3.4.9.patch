@@ -1,8 +1,19 @@
 diff --git a/cf/src/connection.js b/cf/src/connection.js
-index 8e79170aeb..e9698a865d 100644
+index 8e79170aeb..88a3b116d8 100644
 --- a/cf/src/connection.js
 +++ b/cf/src/connection.js
-@@ -174,10 +174,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -51,6 +51,10 @@ const errorFields = {
+   82  : 'routine'            // R
+ }
+ 
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
++}
++
+ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
+   const {
+     sslnegotiation,
+@@ -174,10 +178,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        build(q)
        return write(toBuffer(q))
          && !q.describeFirst
@@ -16,16 +27,16 @@ index 8e79170aeb..e9698a865d 100644
        sent.length === 0 && write(Sync)
        errored(error)
        return true
-@@ -237,7 +240,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -237,7 +244,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
      q.onlyDescribe && (delete statements[q.signature])
      q.parameters = q.parameters || parameters
      q.prepared = q.prepare && q.signature in statements
 -    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
-+    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe))
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
      q.statement = q.prepared
        ? statements[q.signature]
        : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
-@@ -453,6 +456,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -453,6 +460,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        return reconnect()
  
      !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
@@ -35,7 +46,7 @@ index 8e79170aeb..e9698a865d 100644
      closedTime = performance.now()
      hadError && options.shared.retries++
      delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
-@@ -551,6 +557,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -551,6 +561,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
  
      query = results = errorResponse = null
      result = new Result()
@@ -43,7 +54,7 @@ index 8e79170aeb..e9698a865d 100644
      connectTimer.cancel()
  
      if (initial) {
-@@ -572,7 +579,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -572,7 +583,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        return
      }
  
@@ -90,10 +101,21 @@ index ffbe7aef07..87e0125dbe 100644
      target_session_attrs: null
    }
 diff --git a/cjs/src/connection.js b/cjs/src/connection.js
-index 07f6716702..12c6d84dc9 100644
+index 07f6716702..4cac2bb5f9 100644
 --- a/cjs/src/connection.js
 +++ b/cjs/src/connection.js
-@@ -172,10 +172,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -49,6 +49,10 @@ const errorFields = {
+   82  : 'routine'            // R
+ }
+ 
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
++}
++
+ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
+   const {
+     sslnegotiation,
+@@ -172,10 +176,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        build(q)
        return write(toBuffer(q))
          && !q.describeFirst
@@ -107,16 +129,16 @@ index 07f6716702..12c6d84dc9 100644
        sent.length === 0 && write(Sync)
        errored(error)
        return true
-@@ -235,7 +238,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -235,7 +242,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
      q.onlyDescribe && (delete statements[q.signature])
      q.parameters = q.parameters || parameters
      q.prepared = q.prepare && q.signature in statements
 -    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
-+    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe))
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
      q.statement = q.prepared
        ? statements[q.signature]
        : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
-@@ -451,6 +454,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -451,6 +458,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        return reconnect()
  
      !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
@@ -126,7 +148,7 @@ index 07f6716702..12c6d84dc9 100644
      closedTime = performance.now()
      hadError && options.shared.retries++
      delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
-@@ -549,6 +555,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -549,6 +559,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
  
      query = results = errorResponse = null
      result = new Result()
@@ -134,7 +156,7 @@ index 07f6716702..12c6d84dc9 100644
      connectTimer.cancel()
  
      if (initial) {
-@@ -570,7 +577,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -570,7 +581,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        return
      }
  
@@ -181,10 +203,21 @@ index f09c61c7e9..69b3377cc9 100644
      target_session_attrs: null
    }
 diff --git a/src/connection.js b/src/connection.js
-index 1b1cccde43..a961fe786f 100644
+index 1b1cccde43..5672f1f313 100644
 --- a/src/connection.js
 +++ b/src/connection.js
-@@ -172,10 +172,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -49,6 +49,10 @@ const errorFields = {
+   82  : 'routine'            // R
+ }
+ 
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
++}
++
+ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
+   const {
+     sslnegotiation,
+@@ -172,10 +176,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        build(q)
        return write(toBuffer(q))
          && !q.describeFirst
@@ -198,16 +231,16 @@ index 1b1cccde43..a961fe786f 100644
        sent.length === 0 && write(Sync)
        errored(error)
        return true
-@@ -235,7 +238,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -235,7 +242,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
      q.onlyDescribe && (delete statements[q.signature])
      q.parameters = q.parameters || parameters
      q.prepared = q.prepare && q.signature in statements
 -    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
-+    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe))
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
      q.statement = q.prepared
        ? statements[q.signature]
        : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
-@@ -451,6 +454,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -451,6 +458,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        return reconnect()
  
      !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
@@ -217,7 +250,7 @@ index 1b1cccde43..a961fe786f 100644
      closedTime = performance.now()
      hadError && options.shared.retries++
      delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
-@@ -549,6 +555,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -549,6 +559,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
  
      query = results = errorResponse = null
      result = new Result()
@@ -225,7 +258,7 @@ index 1b1cccde43..a961fe786f 100644
      connectTimer.cancel()
  
      if (initial) {
-@@ -570,7 +577,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -570,7 +581,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
        return
      }
  
@@ -272,19 +305,20 @@ index c7fba3dace..8d66c0e913 100644
      target_session_attrs: null
    }
 diff --git a/types/index.d.ts b/types/index.d.ts
-index 13c3432f76..c946a50645 100644
+index 13c3432f76..b81ff7edc8 100644
 --- a/types/index.d.ts
 +++ b/types/index.d.ts
-@@ -113,6 +113,12 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
+@@ -113,6 +113,13 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
     * @default true
     */
    fetch_types: boolean;
-+    /**
-+     * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
-+     * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type.
-+     * @default true
-+     */
-+    describe_unsafe: boolean;
++  /**
++   * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
++   * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type; one
++   * whose parameters include an array of no known element type is still described.
++   * @default true
++   */
++  describe_unsafe: boolean;
    /**
     * Publications to subscribe to (only relevant when calling `sql.subscribe()`)
     * @default 'alltables'

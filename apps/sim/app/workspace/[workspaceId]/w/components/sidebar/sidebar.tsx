@@ -20,6 +20,7 @@ import {
   scrollFadeAttributes,
   scrollFadeClass,
   Spinner,
+  toast,
   Tooltip,
   Upload,
   useScrollEdges,
@@ -973,7 +974,10 @@ export const Sidebar = memo(function Sidebar({
     }
 
     if (chatIdsToDelete.length === 1) {
-      deleteChatMutation.mutate(chatIdsToDelete[0], { onSuccess: onDeleteSuccess })
+      deleteChatMutation.mutate(chatIdsToDelete[0], {
+        onSuccess: onDeleteSuccess,
+        onError: (error) => toast.error(error.message),
+      })
     } else {
       deleteChatsMutation.mutate(chatIdsToDelete, {
         onSuccess: onDeleteSuccess,
@@ -986,6 +990,7 @@ export const Sidebar = memo(function Sidebar({
           ) {
             router.push(`/workspace/${workspaceId}/home`)
           }
+          toast.error(error.message)
         },
       })
     }

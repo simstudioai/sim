@@ -7,7 +7,7 @@ import {
   recordAuditBatch,
 } from '@sim/audit'
 import { db, dbReplica } from '@sim/db'
-import { member, organization, subscription, user } from '@sim/db/schema'
+import { copilotChats, member, organization, subscription, user } from '@sim/db/schema'
 import { slugify } from '@sim/utils/string'
 import { and, count, eq, getTableColumns, inArray, isNull, not, or } from 'drizzle-orm'
 import {
@@ -33,6 +33,7 @@ import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
+import { lockChatsForRemovalTx } from '@/lib/cleanup/chat-backend-cleanup'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { deleteOrganizationWebhookEndpointsTx } from '@/lib/organization-webhooks/application'
@@ -302,6 +303,11 @@ export const deleteAdminOrganization = defineAdminUseCase(
        */
       await assertNoLiveOrganizationSubscription(tx, organizationId)
       await enqueueOrganizationResourceCleanup(tx, organizationId)
+      /**
+       * Locks the organization's chats in id order, after its row, so the cascade cannot deadlock
+       * with the run sweep or a chat writer. Its runs are all in these chats.
+       */
+      await lockChatsForRemovalTx(tx, eq(copilotChats.organizationId, organizationId))
       await tx.delete(organization).where(eq(organization.id, organizationId))
       return detached
     })

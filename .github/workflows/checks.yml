@@ -91,10 +91,11 @@ jobs:
       # queue entry's commit, and with HEADGREEN grouping only the group head's run must pass, so it
       # has to cover every queued pull request not yet merged. The tip is always an ancestor of the
       # queued commit; queue entries ahead of this one are the history fetched to reach it. If it
-      # cannot be resolved, no base is passed and the planner runs the full suite.
+      # cannot be resolved, no base is passed and the planner runs the full suite. A release into
+      # main always runs the full suite, so every production deploy is gated on its exact tree.
       - name: Resolve the merge group's target branch tip
         id: queue_base
-        if: github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' && github.event.merge_group.base_ref != 'refs/heads/main'
         continue-on-error: true
         env:
           BASE_REF: ${{ github.event.merge_group.base_ref }}
@@ -135,7 +136,7 @@ jobs:
             elif .fallback then "**Full run**: \(.fallback)"
             else "**Scoped run**: \(.files | length) files changed since `\(.base)`.",
               "",
-              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes (lint and audits, docs-content, type-check)" else . end)",
+              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes" else . end)",
               "",
               "E2E groups: \([.http[].group, (.production[] | .name)] | join("; ") | if . == "" then "none" else . end)"
             end' "$RUNNER_TEMP/ci-plan.json" >> "$GITHUB_STEP_SUMMARY"
@@ -264,15 +265,17 @@ jobs:
           # A test that hangs on a lock leaves only its timeout behind; these name the waiter, the
           # lock, and the blocking statement in the Postgres log. Service containers take no -c flags,
           # and ALTER SYSTEM runs outside a transaction, so each setting is its own statement.
+          # auto_explain adds the plan of any statement over 20 s, without ANALYZE so the rest stay cheap.
           # max_connections: up to eight workers each hold their own pools (about 40 connections).
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
-          # max_connections takes effect only on restart.
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "session_preload_libraries = auto_explain", "auto_explain.log_min_duration = 20000", "auto_explain.log_analyze = off", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
+          # max_connections takes effect only on restart; every session after it preloads auto_explain.
           docker restart "$POSTGRES_CONTAINER"
           for _ in $(seq 1 60); do
             docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sim_test && break
             sleep 1
           done
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`)'
+          # pg_settings lists auto_explain's threshold, in ms, only once a session has loaded the module.
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; const [explain] = await sql`SELECT setting, unit FROM pg_settings WHERE name = ${"auto_explain.log_min_duration"}`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`); if (explain?.setting !== "20000" || explain.unit !== "ms") throw new Error("auto_explain is not loaded in new sessions")'
           # No suite survives a database crash; see the script for what this does and does not change.
           bun scripts/tune-ci-postgres.ts
           bun run db:${{ matrix.provision }}

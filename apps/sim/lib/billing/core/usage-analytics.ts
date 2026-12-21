@@ -804,7 +804,7 @@ export function sumUsageDays(
   const merged = mergeRowsByKey(
     [...days].flatMap(([, rows]) => rows),
     (key) => key
-  )
+  ).map((row) => ({ ...row, cost: roundSummedCost(row.cost) }))
   return billedOnly ? merged.filter((row) => row.cost > 0) : merged
 }
 

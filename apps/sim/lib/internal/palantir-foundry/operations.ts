@@ -22,7 +22,6 @@ const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000
 interface FoundryUploadContext {
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   requestId: string
   signal?: AbortSignal

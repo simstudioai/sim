@@ -1521,9 +1521,10 @@ function parseOptionalAuditActor(value: unknown): AuditActor | undefined {
   return {
     actorId:
       record.actorId === null ? null : parseRequiredString(record.actorId, 'auditActor.actorId'),
-    ...(record.actorName === undefined || record.actorName === null
-      ? {}
-      : { actorName: parseRequiredString(record.actorName, 'auditActor.actorName') }),
+    // Only names the audit entry, so a missing or blank name must never fail the deployment.
+    ...(typeof record.actorName === 'string' && record.actorName
+      ? { actorName: record.actorName }
+      : {}),
   }
 }
 

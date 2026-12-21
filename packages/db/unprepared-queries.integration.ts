@@ -105,4 +105,24 @@ describe('unprepared queries sent in one round trip', () => {
     await expect(transaction).rejects.toThrow()
     await expect(read('later')).resolves.toBe('later')
   })
+
+  it('rejects the rest of a transaction whose connection drops, and serves later queries their own rows', async () => {
+    const transaction = db.transaction(async (tx) => {
+      const [row] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      await gate`SELECT pg_terminate_backend(${Number(row?.pid)})`
+      await tx.execute(sql`SELECT ${'after'}::text`)
+    })
+
+    await expect(transaction).rejects.toThrow()
+    await expect(read('later')).resolves.toBe('later')
+  })
+
+  it('types an array parameter before sending it', async () => {
+    // Sim's own pools skip loading array types (`fetch_types: false`), so this is the case for a
+    // client that loads them; without the type, the array would be sent as the text `a,b,c`.
+    const ids = ['a', 'b,c']
+    const [row] = await db.execute<{ ids: string[] }>(sql`SELECT ${sql.param(ids)}::text[] AS ids`)
+
+    expect(row.ids).toEqual(ids)
+  })
 })

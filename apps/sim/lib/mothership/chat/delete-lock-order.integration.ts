@@ -35,6 +35,7 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -74,6 +75,7 @@ import {
 } from '@/lib/mothership/request/session/abort'
 import { deleteUserAccount } from '@/lib/users/account-deletion'
 import { DELETE as deleteOrganization } from '@/app/api/v1/admin/organizations/[id]/route'
+import { runCleanupSoftDeletes } from '@/background/cleanup-soft-deletes'
 import { unlinkForkEdge } from '@/ee/workspace-forking/lib/lineage/unlink'
 
 /**
@@ -138,20 +140,31 @@ async function holdOpenCall({ runId }: SeededRun) {
       .for('update')
 }
 
-/** Moves the runs to chat ids that sort in the order given, which is the order the sweep locks them. */
-async function inChatIdOrder(runs: SeededRun[]): Promise<SeededRun[]> {
-  const chatIds = runs.map(() => generateId()).sort(compareStrings)
-  return Promise.all(
-    runs.map(async (run, index) => {
-      const chatId = chatIds[index]
-      const [chat] = await db.select().from(copilotChats).where(eq(copilotChats.id, run.chatId))
-      await db.insert(copilotChats).values({ ...chat, id: chatId })
-      await db.update(copilotRuns).set({ chatId }).where(eq(copilotRuns.id, run.runId))
-      await db.delete(copilotChats).where(eq(copilotChats.id, run.chatId))
-      return { ...run, chatId }
+/**
+ * Moves each run to a new chat with the id at its index. The chats are written in one statement in
+ * that order, which is the order a scan of the table meets them.
+ */
+async function moveToChats(runs: SeededRun[], chatIds: string[]): Promise<SeededRun[]> {
+  const oldChatIds = runs.map(({ chatId }) => chatId)
+  const chats = await db.select().from(copilotChats).where(inArray(copilotChats.id, oldChatIds))
+  const chatById = new Map(chats.map((chat) => [chat.id, chat]))
+  await db.insert(copilotChats).values(
+    runs.map((run, index) => {
+      const chat = chatById.get(run.chatId)
+      if (!chat) throw new Error('A seeded run needs its chat')
+      return { ...chat, id: chatIds[index] }
     })
   )
+  for (const [index, { runId }] of runs.entries()) {
+    await db.update(copilotRuns).set({ chatId: chatIds[index] }).where(eq(copilotRuns.id, runId))
+  }
+  await db.delete(copilotChats).where(inArray(copilotChats.id, oldChatIds))
+  return runs.map((run, index) => ({ ...run, chatId: chatIds[index] }))
 }
+
+/** Moves the runs to chat ids that sort in the order given, which is the order the sweep locks them. */
+const inChatIdOrder = (runs: SeededRun[]) =>
+  moveToChats(runs, runs.map(() => generateId()).sort(compareStrings))
 
 /**
  * A run no removal touches. The sweep only logs a batch it loses to a deadlock, so settling this
@@ -174,18 +187,27 @@ const makeIdle = (runs: SeededRun[]) =>
       )
     )
 
-/** Someone else's run in a Copilot chat tied to the account only through one of its workflows. */
-async function seedWorkflowRun(owner: { userId: string; workspaceId: string | null }) {
-  const workflowId = generateId()
-  const now = new Date()
+async function seedWorkflow(
+  owner: { userId: string; workspaceId: string | null },
+  archivedAt: Date | null = null
+) {
+  const id = generateId()
+  const now = archivedAt ?? new Date()
   await db.insert(workflow).values({
-    id: workflowId,
+    id,
     ...owner,
     name: 'Lock order fixture',
     lastSynced: now,
     createdAt: now,
     updatedAt: now,
+    archivedAt,
   })
+  return id
+}
+
+/** Someone else's run in a Copilot chat tied to the account only through one of its workflows. */
+async function seedWorkflowRun(owner: { userId: string; workspaceId: string | null }) {
+  const workflowId = await seedWorkflow(owner)
   const personId = await seedUser()
   const run = await seedRun(
     { userId: personId, workspaceId: await seedWorkspace(personId) },
@@ -217,6 +239,18 @@ async function seedOrganizationChat(): Promise<SeededRun & { organizationId: str
     .where(eq(copilotChats.id, run.chatId))
   await askQuestion(run)
   return { ...run, organizationId }
+}
+
+/** The organization deleted through the admin API, as an operator deletes one. */
+async function deleteOrganizationAsAdmin(organizationId: string) {
+  const response = await deleteOrganization(
+    new NextRequest(
+      `http://localhost:3000/api/v1/admin/organizations/${organizationId}?confirmSlug=${organizationId}`,
+      { method: 'DELETE', headers: { 'x-admin-key': ADMIN_KEY } }
+    ),
+    createRouteContext({ id: organizationId })
+  )
+  return { status: response.status, body: await response.json() }
 }
 
 const askQuestion = ({ chatId, streamId }: SeededRun) =>
@@ -319,6 +353,40 @@ async function takeOver({ runId, chatId, streamId }: SeededRun) {
   })
 }
 
+/**
+ * A turn's writes in a Copilot chat on the workflow, paused once the turn holds the chat and before
+ * it writes the run that names the workflow.
+ */
+function pauseWorkflowTurn(run: SeededRun, workflowId: string) {
+  const holdsChat = createDeferred<number>()
+  const resume = createDeferred<void>()
+  const streamId = generateId()
+  const admitted = withRunAdmissionLock(run.userId, streamId, async (tx) => {
+    await moveChatToTurn(tx, run, { messageId: streamId })
+    const [backend] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+    holdsChat.resolve(backend.pid)
+    await resume.promise
+    return insertRunSegment(tx, {
+      executionId: generateId(),
+      chatId: run.chatId,
+      userId: run.userId,
+      workspaceId: run.workspaceId,
+      workflowId,
+      streamId,
+    })
+  })
+  admitted.catch(holdsChat.reject)
+  return { admitted, holdsChat: holdsChat.promise, resume: () => resume.resolve() }
+}
+
+async function workflowExists(workflowId: string) {
+  const rows = await db
+    .select({ id: workflow.id })
+    .from(workflow)
+    .where(eq(workflow.id, workflowId))
+  return rows.length > 0
+}
+
 type ChatWriter = [name: string, write: (run: SeededRun) => Promise<unknown>, outcome: unknown]
 
 const SOFT_DELETE: ChatWriter = [
@@ -352,16 +420,7 @@ describe('writing a chat while its owner is deleted or changed', () => {
     const { changed, written } = await writeDuring(
       /** The organization's memberships cascade before its chats. */
       holdMemberships(run.organizationId),
-      async () => {
-        const response = await deleteOrganization(
-          new NextRequest(
-            `http://localhost:3000/api/v1/admin/organizations/${run.organizationId}?confirmSlug=${run.organizationId}`,
-            { method: 'DELETE', headers: { 'x-admin-key': ADMIN_KEY } }
-          ),
-          createRouteContext({ id: run.organizationId })
-        )
-        return { status: response.status, body: await response.json() }
-      },
+      () => deleteOrganizationAsAdmin(run.organizationId),
       () => write(run)
     )
 
@@ -606,6 +665,91 @@ describe('writing a chat while its owner is deleted or changed', () => {
       await deleteWorkspaceFixture(db, eq(workspace.ownerId, userId))
       await db.delete(project).where(eq(project.ownerId, userId))
     }
+  })
+
+  /** A deletion that runs alongside the organization's, over the same chats. */
+  it.each<[string, (userId: string, runs: SeededRun[]) => Promise<boolean>]>([
+    [
+      'the sweep settles runs in its chats',
+      async (_userId, runs) => {
+        const { settledRunIds } = await sweepOrphanedRuns()
+        return runs.every(({ runId }) => settledRunIds.includes(runId))
+      },
+    ],
+    [
+      'someone with live runs in its chats deletes their account',
+      async (userId) => {
+        await deleteUserAccount(userId, { recordIdentity: false })
+        return true
+      },
+    ],
+  ])('deletes an organization while %s', async (_name, remove) => {
+    const { organizationId } = await seedOrganizationChat()
+    const userId = await seedUser()
+    /** Their own workspace, as every account has one. */
+    await seedWorkspace(userId)
+    const seeded = [
+      await seedRun({ userId, organizationId }),
+      await seedRun({ userId, organizationId }),
+      await seedRun({ userId, organizationId }),
+    ]
+    const [first, middle, last] = [generateId(), generateId(), generateId()].sort(compareStrings)
+    /** Stored out of id order, so a deletion that scans the chats meets the last one first. */
+    const runs = await moveToChats(seeded, [last, first, middle])
+    await makeIdle(runs)
+
+    const { outcomes } = await whileHoldingLock(holdChat(middle), async (holder) => {
+      /** Locks the first chat in id order, then waits for the middle one. */
+      const removing = remove(userId, runs)
+      removing.catch(() => undefined)
+      const remover = await lockWaiterBehind(holder)
+      const deleting = deleteOrganizationAsAdmin(organizationId)
+      deleting.catch(() => undefined)
+      await lockWaiterBehind(remover)
+      return { outcomes: Promise.allSettled([removing, deleting]) }
+    })
+    const [removed, deleted] = await outcomes
+
+    expect(outcomeOf(removed)).toBe(true)
+    expect(deleted).toMatchObject({ status: 'fulfilled', value: { status: 200 } })
+    const left = await db
+      .select({ id: copilotChats.id })
+      .from(copilotChats)
+      .where(inArray(copilotChats.id, [first, middle, last]))
+    expect(left).toEqual([])
+  })
+
+  it('purges an archived workflow while a turn in its chat writes a run on it', async () => {
+    const userId = await seedUser()
+    const workspaceId = await seedWorkspace(userId)
+    /** Archived long enough ago for retention to purge it. */
+    const workflowId = await seedWorkflow({ userId, workspaceId }, new Date('2020-01-01T00:00:00Z'))
+    const run = await seedRun({ userId, workspaceId }, 'copilot')
+    await db.update(copilotChats).set({ workflowId }).where(eq(copilotChats.id, run.chatId))
+
+    const turn = pauseWorkflowTurn(run, workflowId)
+    const turner = await turn.holdsChat
+    const purging = runCleanupSoftDeletes({
+      label: 'lock-order',
+      plan: 'free',
+      retentionHours: 24,
+      workspaceIds: [workspaceId],
+    })
+    purging.catch(() => undefined)
+    /** The purge waits for the chat the turn holds; the turn resumes even if that wait fails. */
+    const waited = lockWaiterBehind(turner).finally(() => turn.resume())
+    const [purgeWaited, admitted, purged] = await Promise.allSettled([
+      waited,
+      turn.admitted,
+      purging,
+    ])
+
+    expect(purgeWaited.status).toBe('fulfilled')
+    expect(outcomeOf(admitted)).toMatchObject({ chatId: run.chatId, workflowId })
+    expect(purged.status).toBe('fulfilled')
+    /** A purge that lost a deadlock logs it and leaves the workflow. */
+    expect(await workflowExists(workflowId)).toBe(false)
+    expect(await chatExists(run.chatId)).toBe(false)
   })
 
   it('gives up a chat deletion whose account stays locked', async () => {
