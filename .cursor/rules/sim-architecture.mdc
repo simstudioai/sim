@@ -57,12 +57,12 @@ Code under `apps/sim/ee/` is under the Sim Enterprise License (`apps/sim/ee/LICE
 
 Code a free feature runs stays Apache. New code follows this boundary: `ee/` may import core freely; core imports `@/ee/...` only from a surface the enterprise feature gates (its route, page, tool, contract, or a call made only when the organization has the feature). A helper both sides use lives in core, next to the domain it serves, and `ee/` imports it from there.
 
-Core code that predates this boundary still imports `ee/` on free paths. Don't extend these; move the shared part to core when you touch one:
+Core code that predates this boundary still imports `ee/` on free paths, mainly these. Don't extend them; move the shared part to core when you touch one:
 - `ee/access-control`: the permission-group check in the executor, tools, models, MCP, selectors, workflows, chat deployments, invitations, settings, and `hooks/`
-- `ee/access-requests`: filing and approval hooks in workspaces, invitations, access grants, permission groups, billing, and the outbox
+- `ee/access-requests`: filing and approval hooks in workspaces, invitations, access grants, permission groups, billing, integrations, settings, the outbox, and the access boundary on workspace pages
 - `ee/scim`: directory-managed membership in organizations, workspaces, invitations, billing, people sync, the outbox, and the SCIM route builder
-- `ee/workspace-forking`: fork receipts and events in workspaces, workflows, and the outbox
+- `ee/workspace-forking`: fork receipts and events in workspaces, workflows, and the outbox, chat forking's reference rewrite, and settings access
 - `ee/sso/constants` in `lib/auth/auth.ts`
-- `ee/slack-search/lib/app-configuration`: loaded with the credential-group registry (`lib/credential-groups`), and on demand by `lib/oauth/credential-service.ts` for a bot on a configured Slack app
+- `ee/slack-search/lib/{app-configuration,shared-app,shared-app-env}`: loaded with the credential-group registry (`lib/credential-groups`), which live search's managed accounts reach, and on demand by `lib/oauth/credential-service.ts` for a bot on a configured Slack app
 
 Sim Search lives in `apps/sim/ee/sim-search` and Slack search in `apps/sim/ee/slack-search`: organization Search, its Assistant, Search MCP, experts, and approvals. Put new organization-only Search code there, not in `lib/` or `hooks/queries`: React Query hooks go in the feature's `hooks/`, and the in-process tool handler in `ee/sim-search/internal/` (audits scan both as they do `hooks/queries` and `lib/internal`). Core keeps what free features run: live search over a person's own connected accounts (`lib/knowledge/live`), connectors and the helpers they share with Search (`lib/knowledge/connectors`), ordinary knowledge-base search (`lib/knowledge/search`), the organization tool catalog the block and executor read (`lib/internal/organization-search/catalog.ts`), and route contracts (`lib/api/contracts`, Search's included).
