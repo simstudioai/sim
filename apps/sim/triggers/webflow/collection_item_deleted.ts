@@ -69,7 +69,7 @@ export const webflowCollectionItemDeletedTrigger: TriggerConfig = {
         'Optionally select a collection to monitor only specific collections.',
         'If no collection is selected, the trigger will fire for items deleted in any collection on the site.',
         'The webhook will trigger whenever an item is deleted from the specified collection(s).',
-        'Note: Once an item is deleted, only minimal information (ID, collection, site) is available.',
+        'The event includes the field data and timestamps the item had when it was deleted.',
         'Make sure your Webflow account has appropriate permissions for the specified site.',
       ]
         .map(
@@ -96,7 +96,14 @@ export const webflowCollectionItemDeletedTrigger: TriggerConfig = {
     },
     payload: {
       id: { type: 'string', description: 'The ID of the deleted item' },
-      deletedOn: { type: 'string', description: 'Timestamp when the item was deleted' },
+      deletedOn: { type: 'string', description: 'Not sent by Webflow; always empty' },
+      cmsLocaleId: { type: 'string', description: 'CMS locale ID' },
+      lastPublished: { type: 'string', description: 'Last published timestamp' },
+      lastUpdated: { type: 'string', description: 'Last updated timestamp' },
+      createdOn: { type: 'string', description: 'Timestamp when the item was created' },
+      isArchived: { type: 'boolean', description: 'Whether the item is archived' },
+      isDraft: { type: 'boolean', description: 'Whether the item is a draft' },
+      fieldData: { type: 'object', description: 'The field data of the deleted item' },
     },
   },
 

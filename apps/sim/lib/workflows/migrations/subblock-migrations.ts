@@ -59,6 +59,12 @@ export interface SubblockIdMigration {
    */
   whenTrigger?: readonly string[]
   /**
+   * Apply only when the field this one depends on holds the value it was saved with: the stored
+   * `from` value equals the current `to` value. List the migration that moves that field first, so
+   * a value moved in the same pass matches.
+   */
+  whenParentUnchanged?: { from: string; to: string }
+  /**
    * Apply only when the stored value passes this check. Needed when the legacy
    * ID served two incompatible value spaces that the stored `operation` alone
    * cannot separate, because a value written under one operation survives a
@@ -363,6 +369,33 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
     { from: 'clientSecret', to: '_removed_clientSecret' },
     { from: 'region', to: '_removed_region' },
   ],
+  /**
+   * The triggers' `siteId` and `collectionId` fields became `triggerSiteId` and
+   * `triggerCollectionId`. The action fields used the same IDs, so only blocks running a trigger are
+   * renamed.
+   */
+  webflow: [
+    {
+      from: 'siteId',
+      to: 'triggerSiteId',
+      whenTrigger: [
+        'webflow_collection_item_created',
+        'webflow_collection_item_changed',
+        'webflow_collection_item_deleted',
+        'webflow_form_submission',
+      ],
+    },
+    {
+      from: 'collectionId',
+      to: 'triggerCollectionId',
+      whenTrigger: [
+        'webflow_collection_item_created',
+        'webflow_collection_item_changed',
+        'webflow_collection_item_deleted',
+      ],
+      whenParentUnchanged: { from: 'siteId', to: 'triggerSiteId' },
+    },
+  ],
   /** Parallel's V1 Extract always returns excerpts; the opt-out toggle has no replacement. */
   parallel_ai: [{ from: 'excerpts', to: '_removed_excerpts' }],
   /**
@@ -482,7 +515,14 @@ function migrateBlockSubblockIds(
   const trigger = resolveBlockTriggerId(block)
   let migrated = false
 
-  for (const { from, to, whenOperation, whenTrigger, whenValue } of migrations) {
+  for (const {
+    from,
+    to,
+    whenOperation,
+    whenTrigger,
+    whenParentUnchanged,
+    whenValue,
+  } of migrations) {
     if (!(from in result)) continue
 
     // A `_removed_` target means the field no longer exists in the block. Drop
@@ -541,6 +581,14 @@ function migrateBlockSubblockIds(
       // has always behaved.
       delete result[from]
       migrated = true
+      continue
+    }
+
+    if (
+      whenParentUnchanged &&
+      storedSubblockValue(subBlocks[whenParentUnchanged.from]) !==
+        storedSubblockValue(result[whenParentUnchanged.to])
+    ) {
       continue
     }
 
