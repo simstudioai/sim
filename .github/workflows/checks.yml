@@ -91,10 +91,11 @@ jobs:
       # queue entry's commit, and with HEADGREEN grouping only the group head's run must pass, so it
       # has to cover every queued pull request not yet merged. The tip is always an ancestor of the
       # queued commit; queue entries ahead of this one are the history fetched to reach it. If it
-      # cannot be resolved, no base is passed and the planner runs the full suite.
+      # cannot be resolved, no base is passed and the planner runs the full suite. A release into
+      # main always runs the full suite, so every production deploy is gated on its exact tree.
       - name: Resolve the merge group's target branch tip
         id: queue_base
-        if: github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' && github.event.merge_group.base_ref != 'refs/heads/main'
         continue-on-error: true
         env:
           BASE_REF: ${{ github.event.merge_group.base_ref }}
@@ -135,7 +136,7 @@ jobs:
             elif .fallback then "**Full run**: \(.fallback)"
             else "**Scoped run**: \(.files | length) files changed since `\(.base)`.",
               "",
-              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes (lint and audits, docs-content, type-check)" else . end)",
+              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes" else . end)",
               "",
               "E2E groups: \([.http[].group, (.production[] | .name)] | join("; ") | if . == "" then "none" else . end)"
             end' "$RUNNER_TEMP/ci-plan.json" >> "$GITHUB_STEP_SUMMARY"
