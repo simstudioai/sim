@@ -163,6 +163,10 @@ test('packaged shell records its launch and renders the bundled offline page', a
 // Runs the packaged helper program end to end: Windows cannot run one left inside app.asar.
 test('packaged app obeys a Windows policy that turns updates off', async () => {
   test.skip(!isWindows, 'Registry policies exist only on Windows')
+  test.skip(
+    !process.env.CI,
+    "Replaces the machine's own policies, so it needs a disposable machine"
+  )
   const keys = Object.values(CHANNEL_IDENTITIES).map(
     ({ appId }) => `HKLM\\Software\\Policies\\${appId}`
   )
