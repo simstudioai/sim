@@ -12,6 +12,7 @@ import {
   sumUsageDays,
   USAGE_SETTLE_MS,
   usageBucketTimestamps,
+  usageDaysCost,
   usageWindowLedgerFilter,
   UsageWindowRangeInvertedError,
   UsageWindowRangeTooLargeError,
@@ -350,6 +351,15 @@ describe('densifyUsageSeries', () => {
     expect(points).toHaveLength(3)
     expect(points.map((p) => p.cost)).toEqual([0, 1.5, 0])
     expect(points.map((p) => p.events)).toEqual([0, 3, 0])
+  })
+
+  it('sums a bucket to the same cost as the headline, without a floating-point tail', () => {
+    // Added in this order these come to 0.5824999999999999, half a credit short of rounding up.
+    const days: [string, { key: string; cost: number; events: number }[]][] = [
+      ['2026-08-02', [0.01, 0.57, 0.0025].map((cost) => ({ key: 'workflow', cost, events: 1 }))],
+    ]
+    expect(densifyUsageSeries(days, window, 'day', 'UTC')[1].cost).toBe(0.5825)
+    expect(usageDaysCost(days)).toBe(0.5825)
   })
 
   it('emits an empty series for a zero-length window instead of looping', () => {

@@ -391,6 +391,12 @@ function toNumber(value: string | number | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+/**
+ * A sum of costs, rounded far below a credit: adding in floating point must not carry a total the
+ * ledger holds exactly across a half credit, or a headline and its bars round apart.
+ */
+const roundSummedCost = (cost: number) => Number(cost.toFixed(9))
+
 /** The `YYYY-MM-DD` an instant falls on in the viewer's calendar — what `AT TIME ZONE` produced. */
 function localCalendarDate(instant: Date, timezone: string): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -473,7 +479,7 @@ export function densifyUsageSeries(
       point.events += row.events
     }
   }
-  return points
+  return points.map((point) => ({ ...point, cost: roundSummedCost(point.cost) }))
 }
 
 /** Calendar-aligned buckets shared by credit and activity series, including empty days. */
@@ -802,12 +808,9 @@ export function sumUsageDays(
   return billedOnly ? merged.filter((row) => row.cost > 0) : merged
 }
 
-/**
- * What a dimension's `[day, rows]` entries cost in all, rounded far below a credit so that adding
- * them in floating point cannot move a total the ledger holds exactly across a half credit.
- */
+/** What a dimension's `[day, rows]` entries cost in all. */
 export function usageDaysCost(days: Iterable<[string, UsageGroupRow[]]>): number {
   let cost = 0
   for (const [, rows] of days) for (const row of rows) cost += row.cost
-  return Number(cost.toFixed(9))
+  return roundSummedCost(cost)
 }
