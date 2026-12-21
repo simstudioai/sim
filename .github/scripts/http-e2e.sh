@@ -57,6 +57,7 @@ app_tag=''
 server_log=''
 status_log=''
 realtime_pid=''
+round_trips_pid=''
 realtime_tag=''
 realtime_log=''
 browsers_pid=''
@@ -90,6 +91,7 @@ finish() {
       tail -n 100 "$realtime_log"
     fi
   fi
+  if [ -n "$round_trips_pid" ]; then kill "$round_trips_pid" 2>/dev/null || true; fi
   if [ -n "$browsers_pid" ]; then
     kill -- "-$browsers_pid" 2>/dev/null || true
     wait "$browsers_pid" 2>/dev/null || true
@@ -273,7 +275,17 @@ case "$group" in
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=cli-http-ci-local-secret-at-least-32-characters
     export SIM_MCP_URL=http://mcp.sim.test/mcp
-    start_app cli 3018 CLI
+    # The app reaches Postgres through a relay that counts round trips, for the API contract suite.
+    round_trips_log="$report_dir/postgres-round-trips.log"
+    ROUND_TRIPS_RELAY_PORT=5433 ROUND_TRIPS_CONTROL_PORT=5434 ROUND_TRIPS_DATABASE_URL="$DATABASE_URL" \
+      bun --no-env-file scripts/postgres-round-trips.ts > "$round_trips_log" 2>&1 &
+    round_trips_pid=$!
+    DATABASE_URL="${DATABASE_URL/:5432/:5433}" start_app cli 3018 CLI
+    API_CONTRACT_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    API_CONTRACT_E2E_DATABASE_URL="$DATABASE_URL" \
+    API_CONTRACT_E2E_ROUND_TRIPS_URL=http://127.0.0.1:5434 \
+    API_CONTRACT_E2E_REPORT_PATH="$report_dir/api-contract-report.json" \
+      bun run test:api-contract:e2e
     MCP_HOST_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     MCP_HOST_E2E_REPORT_PATH="$report_dir/mcp-host-e2e-report.json" \
       bun --no-env-file scripts/test-mcp-host-e2e.ts
