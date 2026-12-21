@@ -7,6 +7,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import type { AdminSubscriptionOffer } from '@/lib/api/contracts/v1/admin/subscription-offers'
+import { revokeAccessBeforeFirstVerification } from '@/lib/auth/first-verification'
 import { CREDIT_MULTIPLIER } from '@/lib/billing/credits/conversion'
 import {
   finishEnterpriseProvisioningIssue,
@@ -71,6 +72,8 @@ export interface SubscriptionOfferClaimant {
   /** From the email link. Without one, the claimant's verified email stands in (the banner path). */
   token: string | null
   userId: string
+  /** The session claiming, which stays signed in when the claim first verifies the account. */
+  sessionId?: string
   userEmail: string
   userName: string | null | undefined
 }
@@ -502,10 +505,20 @@ export async function acceptSubscriptionOffer(
         )
       }
 
+      const ownerCondition = and(
+        eq(user.id, claimant.userId),
+        eq(foldedEmail(user.email), row.recipientEmail)
+      )
+      const [owner] = await tx.select({ id: user.id }).from(user).where(ownerCondition).limit(1)
+      if (!owner) return failure('email-mismatch')
+      await revokeAccessBeforeFirstVerification(tx, claimant.userId, {
+        kind: 'session',
+        sessionId: claimant.sessionId ?? null,
+      })
       const [verifiedOwner] = await tx
         .update(user)
         .set({ emailVerified: true, updatedAt: now })
-        .where(and(eq(user.id, claimant.userId), eq(foldedEmail(user.email), row.recipientEmail)))
+        .where(ownerCondition)
         .returning({ id: user.id })
       if (!verifiedOwner) return failure('email-mismatch')
 

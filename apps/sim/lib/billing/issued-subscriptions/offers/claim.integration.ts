@@ -34,6 +34,7 @@ import {
   outboxEvent,
   permissions,
   project,
+  session,
   subscription,
   user,
   workspace,
@@ -77,6 +78,9 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   isBillingEnabled: true,
 }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
 
 import { NextRequest } from 'next/server'
 import type { AdminSubscriptionOfferTerms } from '@/lib/api/contracts/v1/admin/subscription-offers'
@@ -668,6 +672,38 @@ describe('proving the inbox', () => {
       .from(user)
       .where(eq(user.id, recipient.id))
     expect(row?.emailVerified).toBe(true)
+  })
+
+  it('signs out the other sessions of an account the link first verifies', async () => {
+    const recipient = await createUser({ verified: false })
+    const issued = await offer(teamTerms(recipient.email))
+    const now = new Date()
+    const [claiming, other] = [generateId(), generateId()]
+    await db.insert(session).values(
+      [claiming, other].map((id) => ({
+        id,
+        token: generateId(),
+        userId: recipient.id,
+        expiresAt: new Date(now.getTime() + 3_600_000),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+
+    expect(
+      await acceptSubscriptionOffer({
+        offerId: issued.id,
+        token: issued.token,
+        userId: recipient.id,
+        sessionId: claiming,
+        userEmail: recipient.email,
+        userName: recipient.name,
+        workspaceIds: [],
+      })
+    ).toMatchObject({ success: true })
+    expect(
+      await db.select({ id: session.id }).from(session).where(eq(session.userId, recipient.id))
+    ).toEqual([{ id: claiming }])
   })
 })
 

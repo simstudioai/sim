@@ -92,6 +92,7 @@ export const claimSubscriptionOffer: OperationUseCase<
       offerId: input.offerId,
       token: input.token,
       userId: session.userId,
+      sessionId: session.sessionId,
       userEmail: account.email,
       userName: account.name,
       workspaceIds: input.workspaceIds,

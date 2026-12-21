@@ -16,6 +16,7 @@ import { createLogger } from '@sim/logger'
 import { isEmailInSSODomain } from '@sim/utils/sso-domain'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, gt, isNull, sql } from 'drizzle-orm'
+import { revokeAccessBeforeFirstVerification } from '@/lib/auth/first-verification'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { ssoJitAdmissionOperation } from '@/lib/auth/sso/application/operations'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -74,6 +75,7 @@ interface SuccessfulAdmission {
 
 async function runAdmissionTransaction(
   userId: string,
+  sessionId: string,
   providerId: string
 ): Promise<SuccessfulAdmission> {
   return db.transaction(async (tx) => {
@@ -128,7 +130,8 @@ async function runAdmissionTransaction(
         })
         .from(user)
         .where(eq(user.id, userId))
-        .limit(1),
+        .limit(1)
+        .for('update'),
       tx
         .select({ id: account.id })
         .from(account)
@@ -153,6 +156,11 @@ async function runAdmissionTransaction(
      * SCIM-created users can never connect accounts.
      */
     if (!userRow.emailVerified) {
+      await revokeAccessBeforeFirstVerification(tx, userId, {
+        kind: 'sign-in',
+        providerId,
+        keepSessionId: sessionId,
+      })
       await tx
         .update(user)
         .set({ emailVerified: true, updatedAt: new Date() })
@@ -406,7 +414,11 @@ export const admitSsoUser: OperationUseCase<
   operation: ssoJitAdmissionOperation,
   async execute({ principal, input }) {
     assertOperationPrincipal(principal, ssoJitAdmissionOperation)
-    const admission = await runAdmissionTransaction(principal.userId, input.providerId)
+    const admission = await runAdmissionTransaction(
+      principal.userId,
+      principal.sessionId,
+      input.providerId
+    )
     await runProvisioningPostCommitEffects(principal.userId, admission)
     return admission.result
   },

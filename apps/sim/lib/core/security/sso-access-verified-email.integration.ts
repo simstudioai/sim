@@ -68,7 +68,12 @@ function authRequest(path: string, body: object) {
   return auth.handler(
     new Request(`http://localhost:3000/api/auth${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        /** The browser's own session, as the verify page sends it. */
+        cookie: requestHeaders.current.get('cookie') ?? '',
+      },
       body: JSON.stringify(body),
     })
   )
@@ -338,7 +343,10 @@ describe('SSO access for a signed-in visitor on the allow-list', () => {
         )
       )
       expect((await read.json()).user).toMatchObject({ email: visitorEmail, emailVerified: true })
-      expect(await openSessions()).toEqual(before)
+      /** The open session stays as it was; only the visitor's other sessions end. */
+      const after = await openSessions()
+      expect(after).toHaveLength(1)
+      expect(before).toContainEqual(after[0])
       expect(await chatAccess()).toMatchObject({ authorized: true })
     } finally {
       await db.delete(organization).where(eq(organization.id, organizationId))
