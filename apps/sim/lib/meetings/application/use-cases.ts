@@ -90,18 +90,16 @@ const appendMeetSpeakers = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<
-    MeetingInput & { offsetMs: number; turns: recording.ShownSpeaker[] }
-  >) {
+  }: OrganizationUseCaseContext<MeetingInput & { turns: recording.ShownSpeaker[] }>) {
     return recording.appendShownSpeakers(context, input)
   },
 })
 
 /**
  * Who Google Meet showed speaking, as the browser extension saw it, for the call its owner is
- * recording now, and whether they still are. The browser's clock may be off, so the turns come
- * with when they were sent by it. With no recording, or only a paused or abandoned one, nothing is
- * kept and the extension stops sending.
+ * recording now, and whether they still are. With no recording, or only a paused or abandoned one,
+ * nothing is kept and the extension stops sending. The browser's clock may be off, so each answer
+ * tells Sim's, which the extension puts its turns on.
  *
  * A Meet call left open beside the recorded one can show someone speaking too. Those turns only
  * make the evidence less clear, as naming needs one name shown over most of a voice's speech, so
@@ -115,23 +113,22 @@ export const recordMeetSpeakers = defineAuthorizedCredentialUserUseCase({
     request,
   }: {
     principal: SessionPrincipal
-    input: { sentAt: number; turns: recording.ShownSpeaker[] }
+    input: { turns: recording.ShownSpeaker[] }
     request?: OrchestrationRequestContext
   }) {
-    const receivedAt = Date.now()
-    const live = await recording.findLiveRecording(principal.userId, new Date(receivedAt))
-    if (!live) return { recording: false }
+    const now = Date.now()
+    const live = await recording.findLiveRecording(principal.userId)
+    if (!live) return { recording: false, now }
     const recorded = await appendMeetSpeakers.execute({
       principal,
       request,
       input: {
         organizationId: live.organizationId,
         meetingId: live.id,
-        offsetMs: receivedAt - input.sentAt,
         turns: input.turns,
       },
     })
-    return { recording: recorded }
+    return { recording: recorded, now }
   },
 })
 

@@ -62,7 +62,7 @@ function nameOf(tile: Element): string {
 /**
  * Who Meet shows speaking now, when that is one person besides the owner in a call of three or
  * more: null while it shows nobody, the owner alone, more than one person, or someone whose name
- * another person in the call also has.
+ * another person in the call, the owner included, also has.
  */
 export function readSpeaker(root: ParentNode): string | null {
   const selfName = clean(root.querySelector(SELF)?.getAttribute('data-self-name'))
@@ -79,11 +79,11 @@ export function readSpeaker(root: ParentNode): string | null {
   }
   // A call of two is named from who is in it instead, and the desktop app does that.
   if (people.size < MIN_PEOPLE) return null
-  const others = [...people.values()].filter(
-    ({ name, self }) => !self && (selfName === '' || name !== selfName)
-  )
-  const speaking = others.filter(({ lit }) => lit)
+  const everyone = [...people.values()]
+  const speaking = everyone.filter(({ self, lit }) => lit && !self)
   if (speaking.length !== 1) return null
   const [{ name }] = speaking
-  return name !== '' && others.filter((person) => person.name === name).length === 1 ? name : null
+  const isTheirsAlone =
+    name !== selfName && everyone.filter((person) => person.name === name).length === 1
+  return name !== '' && isTheirsAlone ? name : null
 }

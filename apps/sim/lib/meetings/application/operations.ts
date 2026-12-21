@@ -43,8 +43,8 @@ export const meetingOperations = {
     ...member,
   }),
   /**
-   * Not organization-scoped: it finds the caller's own recording, in whichever organization that
-   * is, and stores through {@link meetingOperations.append} there.
+   * Not organization-scoped, as the extension names no organization: it finds the caller's own
+   * recording, and stores through {@link meetingOperations.append} in that recording's.
    */
   // permission-group-exempt: what it stores is authorized as append, which requires meetings.record.
   recordMeetSpeakers: defineOperation({

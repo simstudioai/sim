@@ -44,6 +44,9 @@ let shortHostVisits = 0
 /** What the extension sent Sim about Meet speakers, and how; and whether Sim says it records. */
 const meetRequests: { body: unknown; session: boolean; origin: string | null }[] = []
 let meetRecording = true
+let meetFailing = false
+/** How far the fixture's clock runs ahead of the browser's. */
+const SIM_AHEAD_MS = 90_000
 const fixture = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
@@ -55,7 +58,10 @@ const fixture = Bun.serve({
         session: request.headers.get('cookie')?.includes('fixture-session=present') === true,
         origin: request.headers.get('origin'),
       })
-      return Response.json({ recording: meetRecording })
+      if (meetFailing) return new Response(null, { status: 503 })
+      // Each answer takes a little longer or shorter than the last, as over a real network.
+      const now = Date.now() + SIM_AHEAD_MS + (meetRequests.length % 3) * 40
+      return Response.json({ recording: meetRecording, now })
     }
     if (url.pathname === '/sign-in')
       return new Response('Fixture session created', {
@@ -1485,6 +1491,7 @@ try {
         ${tile('cy', 'spaces/a/devices/4', 'Cy Park')}
         ${tile('dee', 'spaces/a/devices/5', 'Dee Roy')}
         ${tile('other-dee', 'spaces/a/devices/6', 'Dee Roy')}
+        ${tile('namesake', 'spaces/a/devices/7', 'Owner Person')}
         ${tile('ana-presenting', 'spaces/a/devices/2', 'Ana Lima (presenting)')}
         <p>MEET_CHAT_SENTINEL</p>
       </main></body></html>`
@@ -1513,7 +1520,8 @@ try {
       }
       const sentTurns = () =>
         meetRequests.flatMap(
-          ({ body }) => (body as { turns: { name: string; startAt: number }[] }).turns
+          ({ body }) =>
+            (body as { turns: { name: string; startAt: number; endAt: number }[] }).turns
         )
 
       await meet.goto('https://meet.google.com/abc-defg-hij')
@@ -1523,10 +1531,12 @@ try {
       assert(meetRequests.length === 0, 'Meet speakers were sent before being turned on')
 
       // Turning it on reads the call already open, without reloading it.
+      const onAt = Date.now()
       await meetSwitch(true)
       await meet.bringToFront()
       await show(['#ana .inner'], 'outline')
       await show(['#owner'], 'outline')
+      await show(['#namesake', '#ben'], 'outline')
       await show(['#ben', '#cy .frame'], 'outline')
       await show(['#dee .inner'], 'outline')
       await show(['#ben'], 'border')
@@ -1540,20 +1550,29 @@ try {
       for (const { body, session, origin } of meetRequests) {
         assert(session, 'Meet speakers were sent without the session')
         assert(origin === `chrome-extension://${extensionId}`, 'Meet speakers came from elsewhere')
-        const sent = body as { sentAt: number; turns: Record<string, unknown>[] }
-        expect(Object.keys(sent).sort()).toEqual(['sentAt', 'turns'])
+        const sent = body as { turns: Record<string, unknown>[] }
+        expect(Object.keys(sent)).toEqual(['turns'])
         for (const turn of sent.turns) {
           expect(Object.keys(turn).sort()).toEqual(['endAt', 'name', 'startAt'])
           const ms = Number(turn.endAt) - Number(turn.startAt)
           assert(ms >= 400 && ms <= 2_000, `A turn of ${ms}ms does not match what Meet showed`)
+          const shownAt = Number(turn.startAt) - SIM_AHEAD_MS
+          assert(shownAt > onAt && shownAt < Date.now(), "A turn was not put on Sim's clock")
         }
         assert(!JSON.stringify(body).includes('SENTINEL'), 'Page content left the Meet page')
       }
 
+      // Turns that keep coming, each under a batch's wait after the last, do not put it off.
+      const steady = sentTurns().length
+      for (const speaker of ['#ben', '#cy', '#ben', '#cy', '#ben', '#cy'])
+        await show([speaker], 'outline')
+      assert(sentTurns().length > steady, 'Turns that keep coming were never sent')
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 6)
+
       // Not recording: the turns in hand are answered no, and nothing more goes until Sim is asked again.
       meetRecording = false
       await show(['#ben'], 'outline')
-      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(5)
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 7)
       const asked = meetRequests.length
       await show(['#cy .frame'], 'outline')
       await sleep(7_000)
@@ -1584,16 +1603,36 @@ try {
       await sleep(6_000)
       const again = sentTurns().slice(before)
       assert(again.length === 1, 'Two copies read the call after turning it on again')
-      assert(again[0].startAt > offAt, 'The copy reading before it was turned off kept reading')
+      assert(
+        again[0].startAt > offAt + SIM_AHEAD_MS,
+        'The copy reading before it was turned off kept reading'
+      )
+
+      // A batch whose answer is lost goes again with the very same times, so Sim knows it, and no
+      // sooner for a turn that comes meanwhile.
+      const lost = sentTurns().length
+      meetFailing = true
+      await show(['#ben'], 'outline')
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(lost + 1)
+      meetFailing = false
+      const failed = meetRequests.length
+      await show(['#cy'], 'outline')
+      await sleep(7_000)
+      assert(meetRequests.length === failed, 'A new turn cut short the wait after a failure')
+      await expect.poll(() => sentTurns().length, { timeout: 75_000 }).toBe(lost + 3)
+      const [first, resent, newer] = sentTurns().slice(lost)
+      expect(resent).toEqual(first)
+      expect(newer.name).toBe('Cy Park')
 
       // A call of two is left to the desktop app.
+      const three = sentTurns().length
       await meet.evaluate(() => {
-        for (const id of ['ben', 'cy', 'dee', 'other-dee', 'ana-presenting'])
+        for (const id of ['ben', 'cy', 'dee', 'other-dee', 'namesake', 'ana-presenting'])
           document.getElementById(id)?.remove()
       })
       await show(['#ana .inner'], 'outline')
       await sleep(6_000)
-      assert(sentTurns().length === before + 1, 'A call of two was named from Meet')
+      assert(sentTurns().length === three, 'A call of two was named from Meet')
 
       await meetSwitch(false)
       await meet.close()

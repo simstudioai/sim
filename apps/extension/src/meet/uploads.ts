@@ -35,17 +35,34 @@ const turnsMessageSchema = z.object({
 
 /**
  * What waits to be sent, kept in session storage, which Chrome holds in memory only, so a worker
- * stopped while idle picks it up again. `recording` is whether Sim last said this person records,
- * and so takes their turns; until it has said so it is asked first, so that no name leaves before
- * a recording is known to want it.
+ * stopped while idle picks it up again.
  */
 const stateSchema = z.object({
+  /** By the browser's clock. */
   pending: z.array(meetSpeakerTurnSchema),
+  /**
+   * Whether Sim last said this person records, and so takes their turns. Until it has said so it is
+   * asked first, so that no name leaves before a recording is known to want it.
+   */
   recording: z.boolean(),
-  askAgainAt: z.number(),
+  /** When Sim is next sent to, no matter what else comes to wait; null leaves it to the next turn. */
+  dueAt: z.number().nullable(),
+  /** How far Sim's clock runs ahead of the browser's. */
+  offsetMs: z.number(),
+  /**
+   * Whether some of `pending` was sent and never answered. Sim may have kept it, and knows it again
+   * only by the same times, so `offsetMs` stays as it was until it is answered.
+   */
+  unanswered: z.boolean(),
 })
 type UploadState = z.output<typeof stateSchema>
-const FRESH: UploadState = { pending: [], recording: false, askAgainAt: 0 }
+const FRESH: UploadState = {
+  pending: [],
+  recording: false,
+  dueAt: null,
+  offsetMs: 0,
+  unanswered: false,
+}
 
 let enabled = false
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -71,43 +88,63 @@ async function saveState(state: UploadState) {
   await chrome.storage.session.set({ [STATE_KEY]: state })
   if (timer) clearTimeout(timer)
   timer = null
-  if (!enabled || state.pending.length === 0) {
+  if (!enabled || state.pending.length === 0 || state.dueAt === null) {
     await chrome.alarms.clear(ALARM)
     return
   }
-  const delayMs = state.recording ? BATCH_MS : Math.max(state.askAgainAt - Date.now(), 0)
-  timer = setTimeout(() => void serially(upload), delayMs)
-  await chrome.alarms.create(ALARM, { when: Date.now() + Math.max(delayMs, ALARM_MIN_MS) })
+  timer = setTimeout(() => void serially(upload), Math.max(state.dueAt - Date.now(), 0))
+  await chrome.alarms.create(ALARM, { when: Math.max(state.dueAt, Date.now() + ALARM_MIN_MS) })
 }
 
 /** Sends what Meet showed, or while nothing records, asks only whether something does now. */
 async function upload() {
   const state = await readState()
+  // The timer and the alarm can both come for one send, and either a moment early.
+  if (state.dueAt === null || state.dueAt > Date.now()) return saveState(state)
   if (!enabled || state.pending.length === 0) return
-  const turns = state.recording ? state.pending : []
+  const turns = state.recording
+    ? state.pending.map(({ name, startAt, endAt }) => ({
+        name,
+        startAt: startAt + state.offsetMs,
+        endAt: endAt + state.offsetMs,
+      }))
+    : []
+  // Saved first, so that a worker stopped while sending sends the same again.
+  if (turns.length > 0)
+    await chrome.storage.session.set({ [STATE_KEY]: { ...state, unanswered: true } })
   let answered = false
   let recording = false
+  let { offsetMs } = state
   try {
+    const sentAt = Date.now()
     const response = await fetch(`${SIM_ORIGIN}${MEET_SPEAKERS_PATH}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ sentAt: Date.now(), turns }),
+      body: JSON.stringify({ turns }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     })
     // Refused, as when signed out, is final; a busy or failing Sim may pass, so the turns wait.
     answered = response.status < 500 && response.status !== 429
-    recording =
-      response.ok && meetSpeakersAnswerSchema.parse(await response.json()).recording === true
+    if (response.ok) {
+      const answer = meetSpeakersAnswerSchema.parse(await response.json())
+      recording = answer.recording
+      offsetMs = Math.round(answer.now - (sentAt + Date.now()) / 2)
+    }
   } catch {
     logger.warn('Could not send who Meet showed speaking')
   }
+  // Kept, or seen while nothing was recording: either way these are not to be sent again.
+  const pending = answered && (turns.length > 0 || !recording) ? [] : state.pending
+  const unanswered = pending.length > 0 && (state.unanswered || turns.length > 0)
+  const nextAt = pending.length > 0 ? Date.now() : null
   // Turning it off waits for this, then lets go of everything, so nothing comes back after it.
   await saveState({
-    // Sim drops what came before the recording started, so turns kept for later can only be late.
-    pending: answered && turns.length > 0 ? [] : state.pending,
+    pending,
     recording,
-    askAgainAt: recording ? 0 : Date.now() + ASK_AGAIN_MS,
+    dueAt: recording ? nextAt : Date.now() + ASK_AGAIN_MS,
+    offsetMs: unanswered ? state.offsetMs : offsetMs,
+    unanswered,
   })
 }
 
@@ -117,6 +154,7 @@ async function queueTurns(turns: UploadState['pending']): Promise<boolean> {
   await saveState({
     ...state,
     pending: [...state.pending, ...turns].slice(-MEET_SPEAKER_TURNS_MAX),
+    dueAt: state.dueAt ?? Date.now() + BATCH_MS,
   })
   return true
 }

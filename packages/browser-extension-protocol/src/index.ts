@@ -167,7 +167,7 @@ export const MEET_SPEAKER_NAME_MAX_LENGTH = 100
 /** Turns per request, as many as one recording upload carries. */
 export const MEET_SPEAKER_TURNS_MAX = 1_000
 
-/** Epoch milliseconds on the clock of the browser that sent them. */
+/** Epoch milliseconds on Sim's clock, which each answer tells. */
 const epochMs = z.number().int().nonnegative()
 
 /** Someone Meet showed speaking, alone, from `startAt` to `endAt`. */
@@ -183,13 +183,15 @@ export const meetSpeakerTurnSchema = z.object({
 export type MeetSpeakerTurn = z.input<typeof meetSpeakerTurnSchema>
 
 /**
- * Turns, and when they were sent by the same clock, so Sim can place them on its own clock however
- * far the browser's is off. An empty list only asks whether Sim takes turns now.
+ * Turns to keep. Sent again with the same times, as when the answer was lost, each is kept once.
+ * An empty list only asks whether Sim takes turns now.
  */
 export const meetSpeakersSchema = z.object({
-  sentAt: epochMs,
   turns: z.array(meetSpeakerTurnSchema).max(MEET_SPEAKER_TURNS_MAX),
 })
 
-/** Whether the sender is recording a meeting, and so whether to keep sending. */
-export const meetSpeakersAnswerSchema = z.object({ recording: z.boolean() })
+/**
+ * Whether the sender is recording a meeting, and so whether to keep sending; and Sim's clock, for
+ * the sender to put its turns on however far its own is off.
+ */
+export const meetSpeakersAnswerSchema = z.object({ recording: z.boolean(), now: epochMs })

@@ -469,8 +469,8 @@ function isLive(row: Recording, now: Date): boolean {
   return row.status === 'recording' && !isStale(row, now) && !isSpent(row, now)
 }
 
-/** The meeting this person is recording now, in whichever organization: one at most. */
-export async function findLiveRecording(userId: string, now: Date): Promise<Recording | null> {
+/** The meeting this person is recording now: one at most. */
+export async function findLiveRecording(userId: string): Promise<Recording | null> {
   const [row] = await db
     .select(recordingColumns)
     .from(meeting)
@@ -481,10 +481,10 @@ export async function findLiveRecording(userId: string, now: Date): Promise<Reco
         isNull(meeting.deletedAt)
       )
     )
-  return row && isLive(row, now) ? row : null
+  return row && isLive(row, new Date()) ? row : null
 }
 
-/** Someone a meeting app showed speaking, from `startAt` to `endAt` on the clock that saw it. */
+/** Someone a meeting app showed speaking, from `startAt` to `endAt` on Sim's clock. */
 export interface ShownSpeaker {
   name: string
   startAt: number
@@ -493,21 +493,20 @@ export interface ShownSpeaker {
 
 /**
  * Keeps who a meeting app showed speaking, seen apart from the recorder, while the meeting records.
- * The turns' clock runs `offsetMs` behind Sim's. A meeting's time runs on from its start through
- * every pause and resume, as its Mac's clock does, so wall time alone places a turn. Under the
- * meeting's lock, so that a pause or Stop committed first turns them away: false, with nothing
- * kept, once it no longer records.
+ * A meeting's time runs on from its start through every pause and resume, as its Mac's clock does,
+ * so wall time alone places a turn, and one sent again lands where it did before and is kept once.
+ * Under the meeting's lock, so that a pause or Stop committed first turns them away: false, with
+ * nothing kept, once it no longer records.
  */
 export async function appendShownSpeakers(
   actor: MeetingActor,
-  input: { meetingId: string; offsetMs: number; turns: ShownSpeaker[] }
+  input: { meetingId: string; turns: ShownSpeaker[] }
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, actor, input.meetingId, 'share')
     if (!isLive(row, new Date())) return false
     const startedAt = row.startedAt.getTime()
-    const meetingMs = (at: number) =>
-      Math.min(Math.max(at + input.offsetMs - startedAt, 0), MEETING_MAX_DURATION_MS)
+    const meetingMs = (at: number) => Math.min(Math.max(at - startedAt, 0), MEETING_MAX_DURATION_MS)
     const turns = input.turns.flatMap(({ name, startAt, endAt }) => {
       const startMs = meetingMs(startAt)
       const endMs = meetingMs(endAt)
