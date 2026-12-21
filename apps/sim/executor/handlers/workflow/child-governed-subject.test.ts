@@ -18,6 +18,8 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { getUserPermissionConfig } from '@/lib/permission-groups/resolve.server'
 import { getBlock } from '@/blocks/registry'
 import { Executor } from '@/executor'
 import { BlockType } from '@/executor/constants'
@@ -196,16 +198,16 @@ describe.each([
 
   it('counts the governed person’s grants when the run counts them', async () => {
     // Their group allows only calls; a grant of theirs adds the reply block.
-    mockGetUserPermissionConfig.mockImplementation(
-      async (subject: unknown, _workspaceId: unknown, options: { grants: boolean }) =>
-        subject === REQUESTING_MEMBER
-          ? {
-              allowedIntegrations: [
-                BlockType.WORKFLOW_INPUT,
-                ...(options.grants ? [BlockType.RESPONSE] : []),
-              ],
-            }
-          : null
+    vi.mocked(getUserPermissionConfig).mockImplementation(async (subject, _workspaceId, options) =>
+      subject === REQUESTING_MEMBER
+        ? {
+            ...DEFAULT_PERMISSION_GROUP_CONFIG,
+            allowedIntegrations: [
+              BlockType.WORKFLOW_INPUT,
+              ...(options.grants ? [BlockType.RESPONSE] : []),
+            ],
+          }
+        : null
     )
 
     await expect(
