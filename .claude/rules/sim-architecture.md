@@ -52,6 +52,6 @@ feature/
 
 ## Enterprise features (`ee/`)
 
-Code under `apps/sim/ee/` is under the Sim Enterprise License (`apps/sim/ee/LICENSE`), not Apache 2.0. A feature folder groups its code by role (`api/`, `application/`, `components/`, `hooks/`, `lib/`), as `ee/workspace-forking` does. Next.js `page.tsx`, `layout.tsx`, and `route.ts` files stay under `app/` where routing needs them and import from `@/ee/...`.
+Code under `apps/sim/ee/` is under the Sim Enterprise License (`apps/sim/ee/LICENSE`), not Apache 2.0. A feature folder groups its code by role (`api/`, `application/`, `components/`, `hooks/`, `internal/` for in-process tool surfaces, `lib/`), as `ee/workspace-forking` does. Next.js `page.tsx`, `layout.tsx`, and `route.ts` files stay under `app/` where routing needs them and import from `@/ee/...`.
 
 Sim Search lives in `apps/sim/ee/sim-search` (live providers in `live/`) and Slack search in `apps/sim/ee/slack-search`. Put new Search code there, not in `lib/` or `hooks/queries`: React Query hooks go in the feature's `hooks/`, and Search's in-process tool catalog in `ee/sim-search/internal/` (audits scan both as they do `hooks/queries` and `lib/internal`). Connectors, ordinary knowledge-base search (`lib/knowledge/search`), and route contracts (`lib/api/contracts`, Search's included) stay Apache.
