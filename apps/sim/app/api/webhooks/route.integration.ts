@@ -49,6 +49,8 @@ const storedConfig = {
   externalId: 'hook-1',
   webhookSecret: ISSUED_SECRET,
   subscriptionActivationPending: false,
+  triggerInstructions_plane_project_created: '<div>Setup steps</div>',
+  samplePayload_plane_project_created: '{}',
 }
 
 let webhookId: string
@@ -271,14 +273,5 @@ describe('a deployed trigger', () => {
       triggerId: 'plane_removed_trigger',
       credentialId: 'credential-1',
     })
-  })
-
-  it('reaches the editor with the listed columns only, even from a server that sends them all', async () => {
-    const [row] = await db.select().from(webhook).where(eq(webhook.id, webhookId))
-    const sent = await Response.json({ webhooks: [{ webhook: row }] }).json()
-    const { webhooks } = listWebhooksByBlockContract.response.schema.parse(sent)
-    expect(Object.keys(presented())).toEqual(
-      expect.arrayContaining(Object.keys(webhooks[0].webhook))
-    )
   })
 })

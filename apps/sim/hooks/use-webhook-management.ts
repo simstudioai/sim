@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { omit } from '@sim/utils/object'
 import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -114,10 +115,9 @@ export function useWebhookManagement({
   )
 
   /** Deploy sets this key, so the live webhook has it and the draft does not. */
-  const deployedRoutingKey = providerWebhookUrl
-    ? webhook?.providerConfig?.[providerWebhookUrl.routingKeySubBlockId]
-    : null
-  const providerRoutingKey = typeof deployedRoutingKey === 'string' ? deployedRoutingKey : null
+  const providerRoutingKey = toStringOrNull(
+    providerWebhookUrl && webhook?.providerConfig?.[providerWebhookUrl.routingKeySubBlockId]
+  )
 
   /**
    * Derived only when the caller actually renders the URL. `getBaseUrl()` throws

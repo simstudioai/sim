@@ -2,7 +2,8 @@ import type { webhook } from '@sim/db/schema'
 import { toRecord } from '@sim/utils/object'
 import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
 import type { WebhookData } from '@/lib/api/contracts/webhooks'
-import { getAllTriggers, getTrigger, isTriggerValid } from '@/triggers'
+import { isTriggerValid } from '@/triggers'
+import { TRIGGER_REGISTRY } from '@/triggers/registry'
 import type { TriggerConfig } from '@/triggers/types'
 
 type WebhookRow = typeof webhook.$inferSelect
@@ -18,11 +19,14 @@ type PresentedWebhook = { [Field in keyof Required<WebhookData>]: WebhookData[Fi
  */
 const UNDECLARED_CONFIG_KEYS = ['triggerId', 'credentialId', 'allowedIps', 'formId']
 
-/** The webhook's trigger, or all of its provider's when it names none that Sim has. */
+/**
+ * The webhook's trigger, or all of its provider's when it names none that Sim has. Read as declared:
+ * `getTrigger` suffixes the ids of UI fields, which `SYSTEM_SUBBLOCK_IDS` would then not match.
+ */
 function webhookTriggers(triggerId: unknown, provider: string | null): TriggerConfig[] {
   return typeof triggerId === 'string' && isTriggerValid(triggerId)
-    ? [getTrigger(triggerId)]
-    : getAllTriggers().filter((trigger) => trigger.provider === provider)
+    ? [TRIGGER_REGISTRY[triggerId]]
+    : Object.values(TRIGGER_REGISTRY).filter((trigger) => trigger.provider === provider)
 }
 
 /**
