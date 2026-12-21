@@ -31,7 +31,11 @@ import * as repository from '@/lib/meetings/repository'
 import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
 import type { SpeakerTurn } from '@/lib/meetings/voice-names'
-import { currentRealtimeSpeechModel, hasSTTService } from '@/lib/speech/realtime'
+import {
+  currentRealtimeSpeechModel,
+  hasSTTService,
+  isElevenLabsSpeech,
+} from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingUseCases')
 
@@ -94,7 +98,8 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
       if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
       await recording.billRecordedTime(alive.id)
     }
-    const keyterms = await readMeetingKeyterms(alive.id)
+    // Only ElevenLabs takes key terms.
+    const keyterms = isElevenLabsSpeech() ? await readMeetingKeyterms(alive.id) : undefined
     // Terms that would change what its sessions are billed as wait for its next session.
     const billedAlike = currentRealtimeSpeechModel('meeting', keyterms) === alive.sttModel
     return { ...alive, ...(billedAlike && { keyterms }) }

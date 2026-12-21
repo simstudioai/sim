@@ -264,3 +264,21 @@ export async function refineMeeting(
   }
   await deleteUploaded(uploaded)
 }
+
+/**
+ * One attempt at a capture's second transcription. A failure is thrown for another attempt, and on
+ * the last one gives up on it, which asks for the summary from the live lines.
+ */
+export async function refineOrAbandon(request: RefineRequest, lastAttempt: boolean): Promise<void> {
+  try {
+    await refineMeeting(request, { lastAttempt })
+  } catch (error) {
+    if (!lastAttempt) throw error
+    logger.error('Gave up on transcribing a meeting again', {
+      meetingId: request.meetingId,
+      capture: request.capture,
+      error: getErrorMessage(error),
+    })
+    await abandonRefinement(request, 'never_finished')
+  }
+}

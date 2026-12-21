@@ -6,9 +6,9 @@ import { MEETING_SPEAKER_TURNS_MAX } from '@/lib/meetings/constants'
 import { nameVoices, type SpeakerTurn } from '@/lib/meetings/voice-names'
 
 /**
- * Naming a meeting's voices reads all it was shown, so one naming waits for another to commit. An
- * upload that changes labels, names or turns takes this before any of their rows, so that two
- * uploads never wait on each other in opposite orders.
+ * Naming a meeting's voices reads all it was shown, so one naming waits for another to commit:
+ * {@link assignAppNames} takes this. An upload that changes labels, names or turns takes it before
+ * writing any of their rows, so that two uploads never wait on each other in opposite orders.
  */
 export function holdNaming(tx: DbTransaction, meetingId: string): Promise<void> {
   return acquireAdvisoryXactLock(tx, 'meeting_speaker_names', `meeting-speaker-names:${meetingId}`)

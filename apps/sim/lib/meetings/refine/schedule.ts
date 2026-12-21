@@ -6,8 +6,8 @@ import type { DbTransaction } from '@/lib/db/types'
 import { REFINE_AUDIO_WAIT_MS } from '@/lib/meetings/refine/constants'
 import { MEETING_REFINE_EVENT, type RefineRequest } from '@/lib/meetings/refine/event'
 
-/** Started at least twice, each start with its own retries. */
-const MAX_STARTS = 3
+/** Tries where it runs in this process; on Trigger.dev, one start, then the check-back. */
+const MAX_ATTEMPTS = 3
 
 /** A track of a capture's audio the recorder holds, and its size. */
 export interface DeclaredAudio {
@@ -66,7 +66,7 @@ export async function holdSummaryForAudio(
   const request: RefineRequest = { meetingId: ended.id, capture: ended.capture, summaryRequestId }
   await enqueueOutboxEvent(tx, MEETING_REFINE_EVENT, request, {
     availableAt: new Date(Date.now() + REFINE_AUDIO_WAIT_MS),
-    maxAttempts: MAX_STARTS,
+    maxAttempts: MAX_ATTEMPTS,
   })
 }
 

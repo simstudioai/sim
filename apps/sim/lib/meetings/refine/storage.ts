@@ -84,14 +84,20 @@ export async function deleteAudio(storageKey: string): Promise<void> {
   }
 }
 
-/** Deletes a row's audio from storage and records that it is gone. */
+/**
+ * Deletes a row's audio from storage, and records that it is gone once its upload URL can no
+ * longer write: until then an upload finishing late could store it again, so the row stays with
+ * the audio sweep, which deletes it again.
+ */
 export async function deleteStoredAudio(row: {
   meetingId: string
   capture: number
   track: 'me' | 'others'
   storageKey: string
+  createdAt: Date
 }): Promise<void> {
   await deleteAudio(row.storageKey)
+  if (Date.now() < row.createdAt.getTime() + REFINE_URL_TTL_MS) return
   await db
     .update(meetingAudio)
     .set({ objectDeletedAt: new Date() })

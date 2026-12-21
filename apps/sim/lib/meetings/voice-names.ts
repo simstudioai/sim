@@ -23,6 +23,14 @@ export interface SpeakerTurn extends Span {
 const MIN_SPEECH_MS = 3_000
 /** The name it takes was shown over this much of its speech. */
 const MIN_AGREEMENT_MS = 2_000
+/**
+ * An indicator can stay lit a few seconds after its speaker stops, over whoever speaks next. So the
+ * name must also have been shown over this share of the voice's speech, up to
+ * {@link AGREEMENT_BEYOND_LINGER_MS}.
+ */
+const MIN_SHARE_OF_SPEECH = 0.8
+/** More agreement than a lingering indicator could give. */
+const AGREEMENT_BEYOND_LINGER_MS = 5_000
 /** Of the speech the app showed someone for, this much went to the one name. */
 const MIN_MAJORITY = 0.6
 /** Of all its speech, the app showed someone over this much. */
@@ -40,6 +48,18 @@ const DEFAULT_LAG_MS = -300
 /** Someone shown speaking over this much of the owner's own speech, and more than others', is them. */
 const MIN_OWNER_MS = 2_000
 
+/**
+ * Display names that name a device, a room or nobody in particular, not a person: what Zoom, Meet
+ * and Teams show for someone who joined from a phone or a meeting room, by dialling in, or as a
+ * guest. Matched against a name as {@link comparable} spells it.
+ */
+const NOT_A_PERSON = [
+  /\b(iphone|ipad|android|galaxy|pixel)\b/,
+  /\b(conference room|meeting room|boardroom)\b|^room\b/,
+  /^(guest|zoom user|call-in user)\b/,
+  /^\+?[\d\s().*-]{6,}$/,
+]
+
 /** What each voice is called, where the app gave evidence either way: null leaves it unnamed. */
 type VoiceNames = Map<string, string | null>
 
@@ -51,6 +71,7 @@ type VoiceNames = Map<string, string | null>
  * shown speaking, nobody is credited. Whoever the app showed speaking while the owner spoke, more
  * than while the others did, is the owner, and names no voice. When the app showed too little of
  * anyone speaking during a voice, the only person in the call besides the owner names it instead.
+ * A device, a room or a placeholder shown in place of a person leaves the voice unnamed.
  */
 export function nameVoices(input: {
   others: readonly VoiceSpeech[]
@@ -105,9 +126,14 @@ function choose({ byName, coveredMs }: Credit, speechMs: number): string | null 
   const [first, second] = [...byName].sort(([, a], [, b]) => b - a)
   if (!first) return null
   const [name, ms] = first
-  if (ms < MIN_AGREEMENT_MS || ms < coveredMs * MIN_MAJORITY) return null
+  const minAgreementMs = Math.max(
+    MIN_AGREEMENT_MS,
+    Math.min(speechMs * MIN_SHARE_OF_SPEECH, AGREEMENT_BEYOND_LINGER_MS)
+  )
+  if (ms < minAgreementMs || ms < coveredMs * MIN_MAJORITY) return null
   if (second && ms < second[1] * MIN_LEAD) return null
-  return name
+  const spelled = comparable(name)
+  return NOT_A_PERSON.some((pattern) => pattern.test(spelled)) ? null : name
 }
 
 /** How long each name was shown alone over these lines. */

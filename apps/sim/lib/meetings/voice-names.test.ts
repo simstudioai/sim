@@ -105,6 +105,37 @@ describe('nameVoices', () => {
     })
   })
 
+  it('does not name a short voice after the one before, whose indicator stayed lit into it', () => {
+    // Sam speaks 3.2 s right after Dana; Zoom keeps Dana lit over 2.2 s of it, then shows Sam.
+    expect(
+      names(
+        [said('Speaker 1', 0, 10_000), said('Speaker 2', 10_000, 13_200)],
+        [shown('Dana', 0, 12_500), shown('Sam', 12_500, 13_500)]
+      )
+    ).toEqual({ 'Speaker 1': 'Dana', 'Speaker 2': null })
+  })
+
+  it('names no voice after a device, a room or a placeholder shown in place of a person', () => {
+    for (const name of [
+      'Dana’s iPhone',
+      'Galaxy S23',
+      'Conference Room 4B',
+      'Boardroom',
+      'Room 12',
+      'Guest',
+      'Zoom user',
+      'Call-in User 2',
+      '+1 (415) 555-0100',
+    ]) {
+      expect(names([said('Speaker 1', 0, 4_000)], [shown(name, 0, 4_000)])).toEqual({
+        'Speaker 1': null,
+      })
+    }
+    expect(names([said('Speaker 1', 0, 4_000)], [shown('Roomi Pixley', 0, 4_000)])).toEqual({
+      'Speaker 1': 'Roomi Pixley',
+    })
+  })
+
   it('says nothing of a voice the app showed nobody for, so its name stands', () => {
     expect(
       names(

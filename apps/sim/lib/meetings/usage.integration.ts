@@ -426,6 +426,13 @@ describe('key terms', () => {
     expect(new URL(next.url).searchParams.getAll('keyterms')).toEqual(['Dana Kim'])
     expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
   })
+
+  it('gives none where the provider takes none', async () => {
+    chooseOpenAI()
+    const id = await start()
+    await invite(id)
+    expect((await beat(id)).keyterms).toBeUndefined()
+  })
 })
 
 describe('speech sessions', () => {
