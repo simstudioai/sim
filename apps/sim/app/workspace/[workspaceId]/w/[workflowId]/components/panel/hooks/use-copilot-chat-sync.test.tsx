@@ -2,26 +2,32 @@
  * @vitest-environment jsdom
  */
 import { act } from 'react'
+import {
+  apiClientRequestMock,
+  apiClientRequestMockFns,
+} from '@sim/testing/mocks/api-client-request.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockRequestJson } = vi.hoisted(() => ({ mockRequestJson: vi.fn() }))
-vi.mock('@/lib/api/client/request', () => ({ requestJson: mockRequestJson }))
+vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import { useCopilotChatSync } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/hooks/use-copilot-chat-sync'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
 import { copilotChatsKeys, useCopilotChats } from '@/hooks/queries/copilot-chats'
 
+const { mockRequestJson } = apiClientRequestMockFns
 const WORKFLOW_ID = 'workflow-1'
 
 function listed(id: string) {
   return { id, title: null, workflowId: WORKFLOW_ID, updatedAt: '2026-01-01', activeStreamId: null }
 }
 
-/** Long enough for a resolved read to reach the cache, notify and render. */
+/** Lets a resolved read reach the cache, notify and render. */
 function settle() {
-  return new Promise((resolve) => setTimeout(resolve, 60))
+  return act(async () => {
+    await vi.advanceTimersByTimeAsync(20)
+  })
 }
 
 /** The panel's chat selection over the real list query; `resolved` is the conversation's chat. */
@@ -46,30 +52,36 @@ async function renderPanelSelection() {
     return null
   }
 
-  const render = (resolved?: string) =>
-    act(async () => {
+  const render = async (resolved?: string) => {
+    act(() => {
       root.render(
         <QueryClientProvider client={client}>
           <Panel resolved={resolved} />
         </QueryClientProvider>
       )
-      await settle()
     })
+    await settle()
+  }
   await render()
   return {
     render,
     selections,
-    refreshList: () =>
-      act(async () => {
-        await client.invalidateQueries({ queryKey: copilotChatsKeys.list(WORKFLOW_ID) })
-        await settle()
-      }),
+    refreshList: async () => {
+      void client.invalidateQueries({ queryKey: copilotChatsKeys.list(WORKFLOW_ID) })
+      await settle()
+    },
     unmount: () => act(() => root.unmount()),
   }
 }
 
 describe('useCopilotChatSync', () => {
-  beforeEach(() => mockRequestJson.mockReset())
+  beforeEach(() => {
+    mockRequestJson.mockReset()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('stays in the chat a first message creates while the list is still being read', async () => {
     mockRequestJson.mockResolvedValueOnce({ chats: [] })
@@ -87,12 +99,12 @@ describe('useCopilotChatSync', () => {
   it('leaves a chat another tab deleted', async () => {
     mockRequestJson.mockResolvedValueOnce({ chats: [listed('deleted'), listed('kept')] })
     const panel = await renderPanelSelection()
-    await act(settle)
+    await settle()
     expect(panel.selections.at(-1)).toBe('deleted')
 
     mockRequestJson.mockResolvedValueOnce({ chats: [listed('kept')] })
     await panel.refreshList()
-    await act(settle)
+    await settle()
 
     expect(panel.selections.at(-1)).toBeUndefined()
     panel.unmount()

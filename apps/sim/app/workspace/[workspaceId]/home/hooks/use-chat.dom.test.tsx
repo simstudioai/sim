@@ -5246,6 +5246,13 @@ describe('useChat remount send recovery', () => {
   )
 
   describe('keeps what was sent or shown on screen', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     const DETAIL_PATH = '/api/mothership/chats/[chatId]'
 
     function chatHistory(
@@ -5321,7 +5328,7 @@ describe('useChat remount send recovery', () => {
           await getResult().sendMessage('Compare the tables')
         })
         await act(async () => {
-          await sleep(20)
+          await vi.advanceTimersByTimeAsync(20)
         })
 
         expect(getResult().error).toBe('Try again shortly.')
@@ -5346,11 +5353,11 @@ describe('useChat remount send recovery', () => {
       const { getResult } = renderUseChat()
       await act(async () => {
         void getResult().sendMessage('Summarize the tables')
-        await sleep(20)
+        await vi.advanceTimersByTimeAsync(20)
       })
       await act(async () => {
         stream.write('Reading them now.')
-        await sleep(80)
+        await vi.advanceTimersByTimeAsync(80)
       })
       expect(transcript(getResult)).toEqual([
         'user: Summarize the tables',
@@ -5361,7 +5368,7 @@ describe('useChat remount send recovery', () => {
         void getResult()
           .stopGeneration()
           .catch(() => {})
-        await sleep(20)
+        await vi.advanceTimersByTimeAsync(20)
       })
 
       expect(transcript(getResult)).toEqual([
@@ -5379,11 +5386,11 @@ describe('useChat remount send recovery', () => {
       const { getResult } = renderUseChatInChat(chatId, chatHistory(chatId))
       await act(async () => {
         void getResult().sendMessage('Summarize the tables')
-        await sleep(20)
+        await vi.advanceTimersByTimeAsync(20)
       })
       await act(async () => {
         stream.write('Reading them now.')
-        await sleep(80)
+        await vi.advanceTimersByTimeAsync(80)
       })
       await act(async () => {
         queryClient.setQueryData(
@@ -5400,7 +5407,7 @@ describe('useChat remount send recovery', () => {
         void getResult()
           .stopGeneration()
           .catch(() => {})
-        await sleep(20)
+        await vi.advanceTimersByTimeAsync(20)
       })
 
       expect(transcript(getResult)).toEqual([
@@ -5443,11 +5450,14 @@ describe('useChat remount send recovery', () => {
         )
       })
       const { getResult } = renderUseChatInChat(chatId, running)
-      await waitFor(() => transcript(getResult).includes('assistant: Reading them now.'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200)
+      })
+      expect(transcript(getResult)).toContain('assistant: Reading them now.')
 
       await act(async () => {
         await queryClient.refetchQueries({ queryKey: mothershipChatKeys.detail(chatId) })
-        await sleep(20)
+        await vi.advanceTimersByTimeAsync(20)
       })
 
       expect(getResult().isSending).toBe(true)
