@@ -97,6 +97,7 @@ import {
 } from '@/main/browser-agent/session-cookies'
 import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
+import { attachClientHints } from '@/main/client-hints'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { suggestedFilename, uniqueDownloadPath } from '@/main/downloads'
 import { withinWindow } from '@/main/input-activity'
@@ -2024,6 +2025,7 @@ function configureAgentPartition(ses: Session): void {
   if (configuredPartitions.has(ses)) return
   configuredPartitions.add(ses)
   keepSessionCookiesAcrossRestarts(ses)
+  attachClientHints(ses)
   configureBrowserPasskeys(ses)
   ses.setPermissionRequestHandler(browserPermissions.request)
   ses.setPermissionCheckHandler(browserPermissions.check)
@@ -3772,9 +3774,7 @@ function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
     const timeout = setTimeout(() => stopLoad(true), TAB_RESTORE_TIMEOUT_MS)
     try {
       // An unloaded tab gets its whole history back, as Chrome restores a discarded tab.
-      const load = history
-        ? contents.navigationHistory.restore(history)
-        : contents.loadURL(pending.url)
+      const load = history ? restoreTabHistory(contents, history) : contents.loadURL(pending.url)
       void Promise.resolve(load).then(
         () => finish(true),
         () => finish(false)
@@ -3783,6 +3783,34 @@ function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
       finish(false)
     }
   })
+}
+
+/**
+ * Loads a tab's saved history back. Electron's `navigationHistory.restore` swaps the tab's
+ * user-agent override for one without client-hint metadata (electron/electron#55246), which
+ * empties `navigator.userAgentData` in the restored page while its requests still carry the
+ * hints. Setting the same user agent again as the restored page's navigation starts puts the
+ * metadata back; Chromium takes a user-agent change made there without reloading the page.
+ */
+async function restoreTabHistory(
+  contents: WebContents,
+  history: NonNullable<AgentTab['restoreHistory']>
+): Promise<void> {
+  const userAgent = contents.getUserAgent()
+  const reapply = ({
+    isMainFrame,
+    isSameDocument,
+  }: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
+    if (!isMainFrame || isSameDocument) return
+    contents.removeListener('did-start-navigation', reapply)
+    contents.setUserAgent(userAgent)
+  }
+  contents.on('did-start-navigation', reapply)
+  try {
+    await contents.navigationHistory.restore(history)
+  } finally {
+    contents.removeListener('did-start-navigation', reapply)
+  }
 }
 
 function createPendingTabRestore(tab: AgentTab, url: string): PendingTabRestore {

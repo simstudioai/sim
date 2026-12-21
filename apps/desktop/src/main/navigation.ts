@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { isLoopbackHostname } from '@sim/security/ssrf'
+import { isLoopbackHostname, isLoopbackIp } from '@sim/security/ssrf'
 import { isValidEmailSyntax } from '@sim/utils/string'
 import { shell } from 'electron'
 import { scrubUrl } from '@/main/observability'
@@ -46,6 +46,16 @@ const AUTH_SURFACE_PREFIXES: readonly string[] = [
 ]
 
 const MCP_POPUP_NAME_PREFIX = 'mcp-oauth-'
+
+/**
+ * A URL Chromium treats as potentially trustworthy: `https:` or `wss:`, or a loopback host on
+ * any scheme (W3C Secure Contexts).
+ */
+export function isPotentiallyTrustworthyUrl(url: URL): boolean {
+  if (url.protocol === 'https:' || url.protocol === 'wss:') return true
+  const host = url.hostname
+  return isLoopbackHostname(host) || isLoopbackIp(host) || host.endsWith('.localhost')
+}
 
 export function parseHttpUrl(raw: string): URL | null {
   try {

@@ -934,6 +934,13 @@ test.describe('browser tools', () => {
     await selectTabInPanel(tools, shown.tabId)
     await expect.poll(async () => (await tools.tabs()).activeTabId).toBe(shown.tabId)
     const historyLength = await tools.inPage<number>(idleUrl, 'history.length')
+    // Electron's history restore drops the tab's client-hint metadata unless the desktop puts it back.
+    const userAgentData = `navigator.userAgentData.getHighEntropyValues(['fullVersionList', 'platformVersion'])
+      .then((high) => JSON.stringify({ brands: navigator.userAgentData.brands, platform: navigator.userAgentData.platform, high }))`
+    const identity = await tools.inPage<string>(idleUrl, userAgentData)
+    expect(JSON.parse(identity).brands).toContainEqual(
+      expect.objectContaining({ brand: 'Chromium' })
+    )
 
     // Moving to another chat and back sweeps for idle tabs; the clock says 31 minutes passed.
     await tools.app.evaluate(() => {
@@ -971,6 +978,7 @@ test.describe('browser tools', () => {
     await selectTabInPanel(tools, idle.tabId)
     await expect.poll(() => tools.pollPage(idleUrl, 'history.length')).toBe(historyLength)
     expect(historyLength).toBeGreaterThan(1)
+    expect(await tools.inPage(idleUrl, userAgentData)).toBe(identity)
   })
 
   test('keeps data: popups denied', async ({ tools, toolsSite }) => {
