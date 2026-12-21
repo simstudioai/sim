@@ -33,7 +33,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
     setError(null)
     try {
       const scopes = getPerRequestOAuthLinkScopes(providerId)
-      await client.oauth2.link({
+      const { error: linkError } = await client.oauth2.link({
         providerId,
         callbackURL: completeUrl,
         ...(scopes && { scopes }),
@@ -44,6 +44,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
         // that the complete page can't read — so it would look like success.
         errorCallbackURL: completeUrl,
       })
+      if (linkError) setError(linkError.message || 'Failed to start the connection.')
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to start the connection.'))
     }

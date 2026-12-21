@@ -13,6 +13,7 @@ import {
   ChipModalHeader,
   type ComboboxOption,
   handleKeyboardActivation,
+  Skeleton,
 } from '@sim/emcn'
 import { Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -24,6 +25,7 @@ import {
   SUPPORTED_FIELD_TYPES,
   TAG_SLOT_CONFIG,
 } from '@/lib/knowledge/constants'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   type TagDefinition,
   useKnowledgeBaseTagDefinitions,
@@ -35,6 +37,10 @@ import {
 } from '@/hooks/queries/kb/knowledge'
 
 const logger = createLogger('BaseTagsModal')
+
+function formatDocumentCount(count: number): string {
+  return `${count} document${count !== 1 ? 's' : ''}`
+}
 
 interface DocumentListProps {
   documents: Array<{ id: string; name: string; tagValue: string }>
@@ -84,7 +90,13 @@ interface BaseTagsModalProps {
 }
 
 export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsModalProps) {
-  const { tagDefinitions: kbTagDefinitions } = useKnowledgeBaseTagDefinitions(knowledgeBaseId)
+  const {
+    tagDefinitions: kbTagDefinitions,
+    isLoaded: tagsLoaded,
+    isError: tagsFailed,
+    isFetching: isFetchingTags,
+    refetch: refetchTags,
+  } = useKnowledgeBaseTagDefinitions(knowledgeBaseId)
 
   const createTagMutation = useCreateTagDefinition()
   const deleteTagMutation = useDeleteTagDefinition()
@@ -98,11 +110,16 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
     fieldType: 'text',
   })
 
-  const { data: tagUsageData = [], refetch: refetchTagUsage } = useTagUsageQuery(knowledgeBaseId, {
-    enabled: open,
-  })
+  const {
+    data: tagUsageData,
+    isError: tagUsageFailed,
+    isFetching: isFetchingTagUsage,
+    refetch: refetchTagUsage,
+  } = useTagUsageQuery(knowledgeBaseId, { enabled: open })
 
-  const getTagUsage = (tagSlot: string): TagUsageData => {
+  /** Null while the counts are unread or their last read failed, so neither shows as zero. */
+  const getTagUsage = (tagSlot: string): TagUsageData | null => {
+    if (!tagUsageData || tagUsageFailed) return null
     return (
       tagUsageData.find((usage) => usage.tagSlot === tagSlot) || {
         tagName: '',
@@ -225,6 +242,16 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
 
   const selectedTagUsage = selectedTag ? getTagUsage(selectedTag.tagSlot) : null
 
+  const tagUsageError = tagUsageFailed && (
+    <SettingsQueryErrorState
+      error={null}
+      fallback='Failed to load document counts'
+      isRetrying={isFetchingTagUsage}
+      onRetry={() => void refetchTagUsage()}
+      variant='inline'
+    />
+  )
+
   const handleClose = (openState: boolean) => {
     if (!openState) {
       setIsCreatingTag(false)
@@ -251,19 +278,38 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
             submitOnEnter={false}
             title={
               <>
-                Tags:{' '}
-                <span className='pl-1.5 text-[var(--text-tertiary)]'>
-                  {kbTagDefinitions.length} defined
-                </span>
+                Tags
+                {tagsLoaded && !tagsFailed && (
+                  <>
+                    :{' '}
+                    <span className='pl-1.5 text-[var(--text-tertiary)]'>
+                      {kbTagDefinitions.length} defined
+                    </span>
+                  </>
+                )}
               </>
             }
           >
             <div className='flex flex-col gap-2'>
-              {kbTagDefinitions.length === 0 && !isCreatingTag && (
+              {tagsFailed ? (
+                <SettingsQueryErrorState
+                  error={null}
+                  fallback='Failed to load tags'
+                  isRetrying={isFetchingTags}
+                  onRetry={() => void refetchTags()}
+                  variant='inline'
+                />
+              ) : (
+                !tagsLoaded && <Skeleton className='h-10 w-full rounded-lg' />
+              )}
+
+              {tagsLoaded && !tagsFailed && kbTagDefinitions.length === 0 && !isCreatingTag && (
                 <div className='rounded-md border p-4 text-center'>
                   <p className='text-caption text-[var(--text-tertiary)]'>No tags yet</p>
                 </div>
               )}
+
+              {kbTagDefinitions.length > 0 && tagUsageError}
 
               {kbTagDefinitions.map((tag) => {
                 const usage = getTagUsage(tag.tagSlot)
@@ -287,7 +333,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                     </span>
                     <div className='mb-[-1.5px] h-[14px] w-[1.25px] shrink-0 rounded-full bg-[var(--border-1)]' />
                     <span className='min-w-0 flex-1 text-caption text-[var(--text-muted)]'>
-                      {usage.documentCount} document{usage.documentCount !== 1 ? 's' : ''}
+                      {usage && formatDocumentCount(usage.documentCount)}
                     </span>
                     <div className='flex shrink-0 items-center gap-1'>
                       <Button
@@ -310,7 +356,9 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                 <Button
                   variant='default'
                   onClick={openTagCreator}
-                  disabled={!SUPPORTED_FIELD_TYPES.some((type) => hasAvailableSlots(type))}
+                  disabled={
+                    !tagsLoaded || !SUPPORTED_FIELD_TYPES.some((type) => hasAvailableSlots(type))
+                  }
                   className='w-full'
                 >
                   Add tag
@@ -410,7 +458,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
           { text: selectedTag?.displayName ?? 'this tag', bold: true },
           '? ',
           {
-            text: `It will be removed from ${selectedTagUsage?.documentCount || 0} document${selectedTagUsage?.documentCount !== 1 ? 's' : ''}.`,
+            text: `It will be removed from ${selectedTagUsage ? formatDocumentCount(selectedTagUsage.documentCount) : 'every document that uses it'}.`,
             error: true,
           },
           ' This cannot be undone.',
@@ -422,6 +470,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
           pendingLabel: 'Deleting...',
         }}
       >
+        {tagUsageError}
         {selectedTagUsage && selectedTagUsage.documentCount > 0 && (
           <ChipModalField type='custom' title='Affected documents'>
             <DocumentList
@@ -443,15 +492,19 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
         </ChipModalHeader>
         <ChipModalBody>
           <div className='flex flex-col gap-2 px-2'>
-            <p className='text-[var(--text-secondary)]'>
-              {selectedTagUsage?.documentCount || 0} document
-              {selectedTagUsage?.documentCount !== 1 ? 's use' : ' uses'} this tag.
-            </p>
+            {tagUsageError ||
+              (!selectedTagUsage && <Skeleton className='h-10 w-full rounded-lg' />)}
+            {selectedTagUsage && (
+              <p className='text-[var(--text-secondary)]'>
+                {formatDocumentCount(selectedTagUsage.documentCount)}
+                {selectedTagUsage.documentCount !== 1 ? ' use' : ' uses'} this tag.
+              </p>
+            )}
 
-            {selectedTagUsage?.documentCount !== 0 && (
+            {selectedTagUsage && selectedTagUsage.documentCount > 0 && (
               <DocumentList
-                documents={selectedTagUsage?.documents || []}
-                totalCount={selectedTagUsage?.documentCount || 0}
+                documents={selectedTagUsage.documents}
+                totalCount={selectedTagUsage.documentCount}
               />
             )}
           </div>

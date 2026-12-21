@@ -7,7 +7,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { authClientMock } from '@sim/testing/mocks/auth-client.mock'
+import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { libDesktopMock } from '@sim/testing/mocks/lib-desktop.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
@@ -21,7 +21,7 @@ const { oauthProviders } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/oauth', () => ({ OAUTH_PROVIDERS: oauthProviders }))
 
-import { useOAuthConnections } from '@/hooks/queries/oauth/connections'
+import { useConnectOAuthService, useOAuthConnections } from '@/hooks/queries/oauth/connections'
 
 describe('useOAuthConnections', () => {
   afterEach(() => {
@@ -85,6 +85,37 @@ describe('useOAuthConnections', () => {
 
     expect(services?.find((service) => service.id === 'github-token')?.isConnected).toBe(false)
     expect(services?.find((service) => service.id === 'dub')?.isConnected).toBe(true)
+    act(() => root.unmount())
+  })
+})
+
+describe('useConnectOAuthService', () => {
+  it('fails when Better Auth refuses the link, which it reports without throwing', async () => {
+    authClientMockFns.mockClient.oauth2.link.mockResolvedValue({
+      data: null,
+      error: { message: 'Invalid origin', status: 403, statusText: 'FORBIDDEN' },
+    })
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const root = createRoot(document.createElement('div'))
+    let connect: ReturnType<typeof useConnectOAuthService>['mutateAsync'] | undefined
+    function Probe() {
+      connect = useConnectOAuthService().mutateAsync
+      return null
+    }
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    act(() =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Probe />
+        </QueryClientProvider>
+      )
+    )
+
+    await act(async () => {
+      await expect(
+        connect?.({ providerId: 'google-email', callbackURL: 'https://sim.test/integrations' })
+      ).rejects.toThrow('Invalid origin')
+    })
     act(() => root.unmount())
   })
 })

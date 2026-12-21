@@ -64,6 +64,11 @@ export function useTagDefinitions(
   return {
     tagDefinitions,
     isLoading: query.isLoading,
+    /** False until a read succeeds, so an unread or failed list is not mistaken for an empty one. */
+    isLoaded: query.data !== undefined,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
     error: query.error ? getErrorMessage(query.error) : null,
     fetchTagDefinitions,
     saveTagDefinitions,

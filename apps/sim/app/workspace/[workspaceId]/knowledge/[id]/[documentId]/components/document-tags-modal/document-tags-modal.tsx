@@ -14,6 +14,7 @@ import {
   ChipModalHeader,
   handleKeyboardActivation,
   Label,
+  Skeleton,
 } from '@sim/emcn'
 import { Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -27,6 +28,7 @@ import {
 } from '@/lib/knowledge/constants'
 import type { DocumentTag } from '@/lib/knowledge/tags/types'
 import type { DocumentData } from '@/lib/knowledge/types'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   type TagDefinition,
   useKnowledgeBaseTagDefinitions,
@@ -95,6 +97,15 @@ export function DocumentTagsModal({
   const { saveTagDefinitions, tagDefinitions, fetchTagDefinitions } = documentTagHook
   const { tagDefinitions: kbTagDefinitions, fetchTagDefinitions: refreshTagDefinitions } = kbTagHook
 
+  /** Matching a tag to its definition, and offering names not yet used, needs both lists. */
+  const tagsLoaded = documentTagHook.isLoaded && kbTagHook.isLoaded
+  const tagsFailed = documentTagHook.isError || kbTagHook.isError
+
+  const retryFailedReads = () => {
+    if (documentTagHook.isError) void documentTagHook.refetch()
+    if (kbTagHook.isError) void kbTagHook.refetch()
+  }
+
   const [documentTags, setDocumentTags] = useState<DocumentTag[]>([])
   const [editingTagIndex, setEditingTagIndex] = useState<number | null>(null)
   const [isCreatingTag, setIsCreatingTag] = useState(false)
@@ -132,46 +143,23 @@ export function DocumentTagsModal({
     setDocumentTags(newTags)
   }, [])
 
-  const handleSaveDocumentTags = useCallback(
-    async (tagsToSave: DocumentTag[]) => {
-      if (!documentData) return
+  /** Sends only the changed slot, so a tag missing from a stale list is never cleared. */
+  const saveTagValue = async (slot: string, value: string) => {
+    if (!documentData) return
 
-      const tagData: Record<string, string> = {}
+    const tagData = { [slot]: value.trim() }
+    await updateDocumentTags({ knowledgeBaseId, documentId, tags: tagData })
 
-      ALL_TAG_SLOTS.forEach((slot) => {
-        const tag = tagsToSave.find((t) => t.slot === slot)
-        if (tag?.value.trim()) {
-          tagData[slot] = tag.value.trim()
-        } else {
-          tagData[slot] = ''
-        }
-      })
-
-      await updateDocumentTags({
-        knowledgeBaseId,
-        documentId,
-        tags: tagData,
-      })
-
-      onDocumentUpdate?.(tagData)
-      await fetchTagDefinitions()
-    },
-    [
-      documentData,
-      knowledgeBaseId,
-      documentId,
-      updateDocumentTags,
-      fetchTagDefinitions,
-      onDocumentUpdate,
-    ]
-  )
+    onDocumentUpdate?.(tagData)
+    await fetchTagDefinitions()
+  }
 
   const handleRemoveTag = async (index: number) => {
-    const updatedTags = documentTags.filter((_, i) => i !== index)
-    handleTagsChange(updatedTags)
+    const { slot } = documentTags[index]
+    handleTagsChange(documentTags.filter((_, i) => i !== index))
 
     try {
-      await handleSaveDocumentTags(updatedTags)
+      await saveTagValue(slot, '')
     } catch (error) {
       logger.error('Error removing tag:', error)
     }
@@ -318,7 +306,7 @@ export function DocumentTagsModal({
         }
       }
 
-      await handleSaveDocumentTags(updatedTags)
+      await saveTagValue(targetSlot, formData.value)
 
       setEditTagForm({
         displayName: '',
@@ -333,6 +321,8 @@ export function DocumentTagsModal({
   }
 
   const isTagEditing = editingTagIndex !== null || isCreatingTag
+  const showsNewTagForm =
+    tagsLoaded && (isCreatingTag || documentTags.length === 0) && editingTagIndex === null
   const tagNameConflict = hasTagNameConflict(editTagForm.displayName)
 
   const hasTagChanges = () => {
@@ -349,6 +339,7 @@ export function DocumentTagsModal({
   }
 
   const canSaveTag =
+    tagsLoaded &&
     editTagForm.displayName.trim() &&
     editTagForm.value.trim() &&
     !tagNameConflict &&
@@ -383,6 +374,18 @@ export function DocumentTagsModal({
       <ChipModalBody>
         <ChipModalField type='custom' title='Tags' submitOnEnter={false}>
           <div className='space-y-2'>
+            {tagsFailed ? (
+              <SettingsQueryErrorState
+                error={null}
+                fallback='Failed to load tags'
+                isRetrying={documentTagHook.isFetching || kbTagHook.isFetching}
+                onRetry={retryFailedReads}
+                variant='inline'
+              />
+            ) : (
+              !tagsLoaded && <Skeleton className='h-10 w-full rounded-lg' />
+            )}
+
             {documentTags.map((tag, index) => (
               <div key={tag.displayName} className='space-y-2'>
                 <div
@@ -567,14 +570,14 @@ export function DocumentTagsModal({
               <Button
                 variant='default'
                 onClick={openTagCreator}
-                disabled={!canAddNewTag}
+                disabled={!tagsLoaded || !canAddNewTag}
                 className='w-full'
               >
                 Add tag
               </Button>
             )}
 
-            {(isCreatingTag || documentTags.length === 0) && editingTagIndex === null && (
+            {showsNewTagForm && (
               <div className='space-y-2 rounded-md border p-3'>
                 <div className='flex flex-col gap-2'>
                   <Label htmlFor='newTagName'>Tag name</Label>
