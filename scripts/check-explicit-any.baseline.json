@@ -1214,7 +1214,7 @@
     "apps/sim/ee/sim-search/components/integrations/live-search-settings.tsx": 1,
     "apps/sim/ee/sim-search/components/integrations/search-source-setup.test.tsx": 7,
     "apps/sim/ee/sim-search/components/settings/search-mcp-connection.test.tsx": 3,
-    "apps/sim/ee/sim-search/hooks/search-history.ts": 2,
+    "apps/sim/ee/sim-search/hooks/search-history.ts": 1,
     "apps/sim/ee/slack-search/application/setup.test.ts": 1,
     "apps/sim/ee/slack-search/lib/assistant-stream.ts": 2,
     "apps/sim/ee/workspace-forking/application/admit-sync.ts": 5,
