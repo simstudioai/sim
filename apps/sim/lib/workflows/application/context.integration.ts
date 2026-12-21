@@ -9,6 +9,7 @@ import {
   resumeQueue,
   user,
   workflow,
+  workflowDeploymentVersion,
   workflowExecutionLogs,
   workflowExecutionSnapshots,
   workspace,
@@ -34,6 +35,7 @@ const activeRunId = generateId()
 const archivedWorkflowRunId = generateId()
 const archivedWorkspaceRunId = generateId()
 const snapshotId = generateId()
+const deploymentVersionId = generateId()
 const resumedRunId = generateId()
 const conflictingRunId = generateId()
 const finishedRunId = generateId()
@@ -83,12 +85,25 @@ beforeAll(async () => {
       updatedAt: now,
     }))
   )
+  // An inactive version: a live run keeps the version it started on after a newer deploy.
+  await db.insert(workflowDeploymentVersion).values({
+    id: deploymentVersionId,
+    workflowId: activeWorkflowId,
+    version: 1,
+    state: { blocks: {}, edges: [], loops: {}, parallels: {} },
+    isActive: false,
+  })
   await db
     .insert(workflowExecutionSnapshots)
     .values({ id: snapshotId, workflowId: activeWorkflowId, stateHash: snapshotId, stateData: {} })
   await db.insert(workflowExecutionLogs).values(
     [
-      { executionId: activeRunId, workflowId: activeWorkflowId, workspaceId: activeWorkspaceId },
+      {
+        executionId: activeRunId,
+        workflowId: activeWorkflowId,
+        workspaceId: activeWorkspaceId,
+        deploymentVersionId,
+      },
       {
         executionId: archivedWorkflowRunId,
         workflowId: archivedWorkflowId,
@@ -221,7 +236,7 @@ describe('workflow application contexts in PostgreSQL', () => {
       workspaceId: activeWorkspaceId,
       allowPersonalApiKeys: false,
       billedAccountUserId: ownerId,
-      deploymentVersionId: null,
+      deploymentVersionId,
     })
   })
 
@@ -236,6 +251,7 @@ describe('workflow application contexts in PostgreSQL', () => {
       runId: resumedRunId,
       workflowId: activeWorkflowId,
       workspaceId: activeWorkspaceId,
+      deploymentVersionId,
     })
   })
 
