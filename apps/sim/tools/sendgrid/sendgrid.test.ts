@@ -88,6 +88,7 @@ describe('SendGrid JSON requests', () => {
   it.each([
     ['blank entries in comma-separated text', 'list-1, , list-2,', ['list-1', 'list-2']],
     ['an array', ['list-1', ' list-2 '], ['list-1', 'list-2']],
+    ['the JSON text of an array', '["list-1", "list-2"]', ['list-1', 'list-2']],
   ])('sends only real list IDs when they are given as %s', (_label, listIds, expected) => {
     const sent = sentJson(sendGridAddContactTool, { email: 'ana@example.com', listIds })
     expect(sent).toMatchObject({ list_ids: expected })
@@ -99,15 +100,29 @@ describe('SendGrid JSON requests', () => {
     ).not.toHaveProperty('list_ids')
   })
 
-  it.each(['False', ' FALSE ', 'no', '0'])('sends active as 0 for %j', (active) => {
+  it.each(['False', ' FALSE ', 'no', 'off', '0'])('sends active as 0 for %j', (active) => {
     const sent = sentJson(sendGridCreateTemplateVersionTool, {
       templateId: 'd-123',
       name: 'Spring',
       subject: 'Hi',
+      plainContent: 'Hi',
       active,
     })
     expect(sent).toMatchObject({ active: 0 })
   })
+
+  it.each([{}, { htmlContent: ' ', plainContent: '' }])(
+    'refuses an active template version with no content, given %j',
+    (content) => {
+      const version = { templateId: 'd-123', name: 'Spring', subject: 'Hi', ...content }
+      expect(() => sentJson(sendGridCreateTemplateVersionTool, version)).toThrow(
+        'An active template version needs HTML or plain text content'
+      )
+      expect(
+        sentJson(sendGridCreateTemplateVersionTool, { ...version, active: false })
+      ).toMatchObject({ active: 0 })
+    }
+  )
 
   it('wraps a single contact object in a list', () => {
     const sent = sentJson(sendGridAddContactsToListTool, {

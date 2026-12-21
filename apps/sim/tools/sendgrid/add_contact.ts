@@ -4,7 +4,7 @@ import type {
   SendGridContactObject,
   SendGridContactRequest,
 } from '@/tools/sendgrid/types'
-import { parseJsonParam, SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
+import { parseJsonParam, parseListIds, SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -83,12 +83,7 @@ export const sendGridAddContactTool: ToolConfig<AddContactParams, ContactResult>
         contacts: [contact],
       }
 
-      // A reference to another block's output can resolve to an array.
-      const listIds = (
-        Array.isArray(params.listIds) ? params.listIds : String(params.listIds ?? '').split(',')
-      )
-        .map((id) => String(id).trim())
-        .filter(Boolean)
+      const listIds = parseListIds(params.listIds)
       if (listIds.length > 0) body.list_ids = listIds
 
       return body
