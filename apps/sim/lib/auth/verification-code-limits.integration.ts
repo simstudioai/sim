@@ -409,6 +409,26 @@ describe('limits on emailed verification codes', () => {
     }
   })
 
+  it.each([
+    ['the account’s browser', true],
+    ['another browser', false],
+  ])(
+    'takes nothing back when a new code for %s fails to mail once all mails are used',
+    async (_label, known) => {
+      const { email, cookie } = await signUp(office)
+      for (let request = 0; request < 4; request++) await requestCode(email, office, cookie)
+      await db
+        .update(verification)
+        .set({ value: `${lastCode(email)}:3` })
+        .where(eq(verification.identifier, `email-verification-otp-${email}`))
+      emailMailerMockFns.mockSendEmail.mockResolvedValueOnce({ success: false, message: 'down' })
+      await (known ? requestCode(email, office, cookie) : requestCode(email, elsewhere()))
+      expect(codesSentTo(email)).toHaveLength(6)
+
+      expect((await requestCode(email, office, cookie)).status).toBe(429)
+    }
+  )
+
   it('neither mails nor accepts a code for an account that is already verified', async () => {
     const { email, cookie } = await signUp()
     await markVerified(email, true)

@@ -179,10 +179,11 @@ async function readAsker(ctx: HookContext): Promise<Asker | null> {
 }
 
 /**
- * What this request's mail is decided to be: `counted` against the mailbox limit already, `new`, a
- * code mailed even when the limit is used up, or `none`, for an address already verified.
+ * What this request's mail is decided to be: `counted` against the mailbox limit already,
+ * `uncounted`, a new code mailed although the limit is used up, `new`, a new code still to be
+ * counted and mailed either way, or `none`, for an address already verified.
  */
-const mailDecisions = new WeakMap<object, 'counted' | 'new' | 'none'>()
+const mailDecisions = new WeakMap<object, 'counted' | 'uncounted' | 'new' | 'none'>()
 
 /**
  * Whether the code the plugin is about to mail is a new one: none is live, or the live one has
@@ -201,14 +202,15 @@ async function startsNewCode(ctx: HookContext, email: string): Promise<boolean> 
 async function limitRequest(ctx: HookContext, { email, ip, accountId, known }: Asker) {
   if (accountId && known) {
     if (await startsNewCode(ctx, email)) {
-      await count([mailboxLimit(email)]).catch(() => null)
+      const counted = await count([mailboxLimit(email)]).catch(() => null)
+      mailDecisions.set(ctx.context, counted?.allowed ? 'counted' : 'uncounted')
     } else {
       await countOrRefuse(
         [mailboxLimit(email)],
         'Too many codes requested. Enter the last one we sent, or'
       )
+      mailDecisions.set(ctx.context, 'counted')
     }
-    mailDecisions.set(ctx.context, 'counted')
     return
   }
   /** Says nothing about a full mailbox, which only an address with an account has. */
@@ -280,33 +282,35 @@ async function accountAwaitingCode(ctx: HookContext): Promise<string | null> {
 }
 
 /**
- * Whether one more code may be mailed to an address, counting it. When it may not, the last one
- * mailed still works: asking again renews that code, and a new code is always mailed. An address
- * already verified gets none, and the code made for it is dropped, as for an address without an
- * account.
+ * Whether one more code may be mailed to an address, counting it, and whether it was counted, so
+ * that only a count that was made is taken back. When it may not be mailed, the last one mailed
+ * still works: asking again renews that code, and a new code is always mailed. An address already
+ * verified gets none, and the code made for it is dropped, as for an address without an account.
  */
 export async function countCodeMail(
   email: string,
   authContext?: { internalAdapter: { deleteVerificationByIdentifier(id: string): Promise<void> } }
-): Promise<boolean> {
+): Promise<{ mail: boolean; counted: boolean }> {
   const decided = authContext ? mailDecisions.get(authContext) : undefined
   if (decided === 'none') {
     await authContext?.internalAdapter.deleteVerificationByIdentifier(codeIdentifier(email))
-    return false
+    return { mail: false, counted: false }
   }
-  if (decided === 'counted') return true
+  if (decided === 'counted' || decided === 'uncounted') {
+    return { mail: true, counted: decided === 'counted' }
+  }
   try {
     const { allowed } = await count([mailboxLimit(email)])
-    if (allowed || decided === 'new') return true
+    if (allowed || decided === 'new') return { mail: true, counted: allowed }
     logger.warn('Not mailing an address the same verification code again for now')
-    return false
+    return { mail: false, counted: false }
   } catch (error) {
     logger.error('Verification code limits cannot be read, so the code is mailed', { error })
-    return true
+    return { mail: true, counted: false }
   }
 }
 
-/** Takes back {@link countCodeMail} for a code that could not be mailed. */
+/** Takes back what {@link countCodeMail} counted, for a code that could not be mailed. */
 export async function uncountCodeMail(email: string): Promise<void> {
   await uncount([mailboxLimit(email)])
 }

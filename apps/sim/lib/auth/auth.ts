@@ -1572,7 +1572,8 @@ export const auth = betterAuth({
           logger.info('Skipping email verification')
           return
         }
-        if (!(await countCodeMail(data.email, ctx?.context))) return
+        const { mail, counted } = await countCodeMail(data.email, ctx?.context)
+        if (!mail) return
         try {
           if (!data.email) {
             throw new Error('Email is required')
@@ -1605,7 +1606,7 @@ export const auth = betterAuth({
             throw new Error(`Failed to send verification code: ${result.message}`)
           }
         } catch (error) {
-          await uncountCodeMail(data.email)
+          if (counted) await uncountCodeMail(data.email)
           logger.error('Error sending verification code:', {
             error,
             email: data.email,
