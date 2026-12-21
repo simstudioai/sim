@@ -1,3 +1,4 @@
+import { createRouteContext } from '@sim/testing/helpers/http'
 /**
  * The v1 public API authorizes in `app/api/v1/middleware.ts` rather than
  * through `authorizeWorkspaceOperation`, so none of the capabilities the funnel
@@ -158,7 +159,10 @@ describe('v1 permission-group capability gate', () => {
     mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
     governedBy({ hideTablesTab: true })
 
-    const response = await getTables(get(`/api/v1/tables?workspaceId=${WORKSPACE_ID}`))
+    const response = await getTables(
+      get(`/api/v1/tables?workspaceId=${WORKSPACE_ID}`),
+      createRouteContext({})
+    )
 
     expect(response.status).toBe(403)
     expect(mockListTables).not.toHaveBeenCalled()
