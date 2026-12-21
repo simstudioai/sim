@@ -239,13 +239,32 @@ export async function createDurableSecretProvenanceRegistry(
  */
 export function hashDurableSecretProvenanceValue(value: unknown): string | undefined {
   const hash = createHash('sha256')
+  return writeDurableSecretProvenanceValue(value, (chunk) => hash.update(chunk))
+    ? hash.digest('hex')
+    : undefined
+}
+
+/** The exact text {@link hashDurableSecretProvenanceValue} hashes, under the same bounds. */
+export function serializeDurableSecretProvenanceValue(value: unknown): string | undefined {
+  let text = ''
+  return writeDurableSecretProvenanceValue(value, (chunk) => {
+    text += chunk
+  })
+    ? text
+    : undefined
+}
+
+function writeDurableSecretProvenanceValue(
+  value: unknown,
+  write: (chunk: string) => void
+): boolean {
   const ancestors = new WeakSet<object>()
   let bytes = 0
 
   const append = (chunk: string): boolean => {
     bytes += Buffer.byteLength(chunk, 'utf8')
     if (bytes > MAX_DURABLE_HASH_BYTES) return false
-    hash.update(chunk)
+    write(chunk)
     return true
   }
 
@@ -303,5 +322,5 @@ export function hashDurableSecretProvenanceValue(value: unknown): string | undef
     }
   }
 
-  return visit(value, 0) ? hash.digest('hex') : undefined
+  return visit(value, 0)
 }
