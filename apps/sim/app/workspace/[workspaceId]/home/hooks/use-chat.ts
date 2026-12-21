@@ -5635,10 +5635,14 @@ export function useChat(
     clearActiveTurn,
   ])
 
+  const retryChatHistory = useCallback(() => {
+    void refetchChatHistory()
+  }, [refetchChatHistory])
+
   return {
     messages,
     isChatHistoryPending,
-    retryChatHistory: isChatHistoryLoadError ? () => void refetchChatHistory() : undefined,
+    retryChatHistory: isChatHistoryLoadError ? retryChatHistory : undefined,
     isSending,
     error:
       error ??
