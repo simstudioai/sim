@@ -167,11 +167,6 @@ function windowsOf({ startMs, endMs }: Timed): number[] {
   return Array.from({ length: last - first + 1 }, (_, index) => first + index)
 }
 
-function labelNumber(label: string): number {
-  const number = Number(label.replace(/^Speaker /, ''))
-  return Number.isInteger(number) ? number : 0
-}
-
 /**
  * The label each voice the second transcription heard takes, by how much it spoke where the live
  * transcript had a label. Voices and labels are paired one to one, most shared speech first, so a
@@ -232,10 +227,7 @@ export function labelVoices(
     taken.add(label)
   }
 
-  let next = Math.max(
-    highestLabel,
-    ...live.map(({ speakerLabel }) => (speakerLabel ? labelNumber(speakerLabel) : 0))
-  )
+  let next = highestLabel
   const rest = [...talk]
     .filter(([voice]) => !labels.has(voice))
     .sort((a, b) => b[1] - a[1] || compareStrings(a[0], b[0]))

@@ -21,16 +21,14 @@ describe('buildBatchRequest', () => {
     expect(body.get('infer_speaker_names')).toBeNull()
   })
 
-  it('tells voices apart and names them on the other people’s track, at most 32', () => {
+  it('tells voices apart and names them on the other people’s track', () => {
     const { body } = buildBatchRequest({
       source: { url: 'https://storage.test/audio.ogg' },
       diarize: true,
       keyterms: [],
-      numSpeakers: 40,
     })
     expect(body.get('diarize')).toBe('true')
     expect(body.get('infer_speaker_names')).toBe('true')
-    expect(body.get('num_speakers')).toBe('32')
   })
 })
 

@@ -8,12 +8,10 @@ import { isRecordLike } from '@sim/utils/object'
 /** One element of the accessibility tree, as `meeting-speakers.node` reads it. */
 interface AxNode {
   role: string
-  subrole?: string
   roleDescription?: string
   title?: string
   description?: string
   value?: string
-  identifier?: string
   children?: AxNode[]
 }
 
@@ -247,12 +245,10 @@ export function parseAxNode(value: unknown, depth = 0): AxNode | null {
     : undefined
   return {
     role: value.role,
-    subrole: text('subrole'),
     roleDescription: text('roleDescription'),
     title: text('title'),
     description: text('description'),
     value: text('value'),
-    identifier: text('identifier'),
     ...(children ? { children } : {}),
   }
 }

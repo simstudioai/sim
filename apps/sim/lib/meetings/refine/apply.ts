@@ -9,7 +9,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, eq, inArray, isNotNull, isNull, max, notExists, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, max, notExists, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   MEETING_LINE_OVERHEAD_BYTES,
@@ -139,22 +139,6 @@ async function relabelSpeakers(
         notExists(heard)
       )
     )
-  const [unheard] = await tx
-    .select({ count: sql<number>`count(*)::int` })
-    .from(meetingSpeaker)
-    .where(
-      and(
-        eq(meetingSpeaker.meetingId, meetingId),
-        isNotNull(meetingSpeaker.ownerName),
-        notExists(heard)
-      )
-    )
-  if (unheard && unheard.count > 0) {
-    logger.warn('Owner-named voices no longer heard after a second transcription', {
-      meetingId,
-      count: unheard.count,
-    })
-  }
 }
 
 /**
@@ -332,13 +316,7 @@ export async function finishRefinement(
     await tx
       .update(meetingAudio)
       .set({ status: 'failed', failureReason: 'not_used' })
-      .where(
-        and(
-          ofCapture,
-          eq(meetingAudio.status, 'uploaded'),
-          usedTracks.length > 0 ? notInArray(meetingAudio.track, usedTracks) : undefined
-        )
-      )
+      .where(and(ofCapture, eq(meetingAudio.status, 'uploaded')))
     for (const { track, audioMs, model } of used) {
       await queueBatchUsage(tx, {
         meetingId: held.id,

@@ -89,8 +89,6 @@ interface EvalConfig {
   batch?: {
     /** How the audio is sent: as recorded, or encoded as the desktop encodes it. */
     audio: 'wav' | 'opus24' | 'opus16'
-    /** Whether ElevenLabs is told how many people speak, as invitees would tell it. */
-    numSpeakers: boolean
   }
 }
 
@@ -122,31 +120,25 @@ const CONFIGS: Readonly<Record<string, EvalConfig>> = {
     description: "The server's batch request after Stop (scribe_v3), the WAV as recorded",
     keyterms: false,
     params: {},
-    batch: { audio: 'wav', numSpeakers: false },
+    batch: { audio: 'wav' },
   },
   'batch-opus24': {
     description: 'Batch, with the audio encoded as the desktop does: Opus at 24 kbps',
     keyterms: false,
     params: {},
-    batch: { audio: 'opus24', numSpeakers: false },
+    batch: { audio: 'opus24' },
   },
   'batch-opus16': {
     description: 'Batch, with the audio encoded as Opus at 16 kbps',
     keyterms: false,
     params: {},
-    batch: { audio: 'opus16', numSpeakers: false },
-  },
-  'batch-numspeakers': {
-    description: 'Batch, told how many people speak (an upper bound on what invitees would give)',
-    keyterms: false,
-    params: {},
-    batch: { audio: 'wav', numSpeakers: true },
+    batch: { audio: 'opus16' },
   },
   'batch-keyterms': {
     description: "Batch with the scenario's domain terms",
     keyterms: true,
     params: {},
-    batch: { audio: 'wav', numSpeakers: false },
+    batch: { audio: 'wav' },
   },
 }
 
@@ -795,7 +787,6 @@ async function transcribeInBatch(
   const request = {
     diarize: true,
     keyterms: config.keyterms ? keytermsFor(meeting.id) : [],
-    ...(config.batch.numSpeakers ? { numSpeakers: meeting.referenceSpeakers.length } : {}),
   }
   const audio = await batchAudio(meeting, config.batch.audio)
   const started = performance.now()
