@@ -163,9 +163,7 @@
               "expected": "number",
               "code": "invalid_type",
               "received": "NaN",
-              "path": [
-                "limit"
-              ],
+              "path": ["limit"],
               "message": "limit must be a number"
             }
           ],
@@ -408,9 +406,7 @@
             {
               "expected": "number",
               "code": "invalid_type",
-              "path": [
-                "limit"
-              ],
+              "path": ["limit"],
               "message": "Limit must be a number"
             }
           ],
@@ -814,9 +810,7 @@
             {
               "expected": "string",
               "code": "invalid_type",
-              "path": [
-                "workspaceId"
-              ],
+              "path": ["workspaceId"],
               "message": "Workspace ID is required"
             }
           ],
