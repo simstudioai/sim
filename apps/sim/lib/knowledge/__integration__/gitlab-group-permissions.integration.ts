@@ -48,13 +48,13 @@ import {
   loadConnectorPermissionSnapshot,
   readConnectorPermissionGrants,
 } from '@/lib/knowledge/connectors/permission-store'
+import { searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { decodeLiveReference } from '@/lib/knowledge/search/live-reference'
 import { updateManagedSearchSource } from '@/ee/sim-search/application/manage-search-sources'
 import {
   readSearchSourcePermissions,
   replaceSearchSourcePermissions,
 } from '@/ee/sim-search/application/source-permissions'
-import { searchLiveKnowledge } from '@/ee/sim-search/live/application'
-import { decodeLiveReference } from '@/ee/sim-search/live/reference'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 describe('GitLab group Search permission boundary', () => {

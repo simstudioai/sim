@@ -15,8 +15,6 @@ import {
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { shareReadBudget } from '@/lib/knowledge/search/read-budget'
-import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import {
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
@@ -26,9 +24,11 @@ import {
   type LiveKnowledgeSearchData,
   readLiveDocument,
   searchLiveKnowledge,
-} from '@/ee/sim-search/live/application'
-import { separateMessages } from '@/ee/sim-search/live/pages'
-import { LiveReadError } from '@/ee/sim-search/live/read-error'
+} from '@/lib/knowledge/live/application'
+import { separateMessages } from '@/lib/knowledge/live/pages'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
+import { shareReadBudget } from '@/lib/knowledge/search/read-budget'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('OrganizationSearchTools')

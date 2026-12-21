@@ -25,7 +25,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     staleAudioDeleted: audio.deleted,
     staleAudioFailed: audio.failed,
   }
-  if (result.failed > 0 || audio.failed > 0) {
+  // Audio that could not be deleted is logged and tried again next run, never failing the cron.
+  if (result.failed > 0) {
     return NextResponse.json({ error: 'Meetings watchdog failed', ...result }, { status: 500 })
   }
   return NextResponse.json({ success: true, ...result })

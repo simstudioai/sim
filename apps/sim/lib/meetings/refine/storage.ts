@@ -1,8 +1,5 @@
-import { db } from '@sim/db'
-import { meetingAudio } from '@sim/db/schema'
 import { describeError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { and, eq } from 'drizzle-orm'
 import { MEETING_AUDIO_CONTENT_TYPE, REFINE_URL_TTL_MS } from '@/lib/meetings/refine/constants'
 import { type PendingUpload, uploadIdOf } from '@/lib/meetings/refine/schedule'
 import { deleteFile, generatePresignedDownloadUrl } from '@/lib/uploads/core/storage-service'
@@ -82,24 +79,4 @@ export async function deleteAudio(storageKey: string): Promise<void> {
       (isRecordLike(error) && error.statusCode === 404)
     if (!gone) throw error
   }
-}
-
-/** Deletes a row's audio from storage and records that it is gone. */
-export async function deleteStoredAudio(row: {
-  meetingId: string
-  capture: number
-  track: 'me' | 'others'
-  storageKey: string
-}): Promise<void> {
-  await deleteAudio(row.storageKey)
-  await db
-    .update(meetingAudio)
-    .set({ objectDeletedAt: new Date() })
-    .where(
-      and(
-        eq(meetingAudio.meetingId, row.meetingId),
-        eq(meetingAudio.capture, row.capture),
-        eq(meetingAudio.track, row.track)
-      )
-    )
 }

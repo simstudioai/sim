@@ -10,21 +10,21 @@ import { admitContent } from '@/lib/core/application'
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
-import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
-import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
-import { type DirectoryIdentity, resolveDirectoryIdentities } from '@/lib/people/repository'
-import { getUserEmailById } from '@/lib/users/queries'
-import { rankContributors, type RankedContributor } from '@/ee/sim-search/lib/experts/rank'
-import { listLiveAccounts } from '@/ee/sim-search/live/accounts'
+import { listLiveAccounts } from '@/lib/knowledge/live/accounts'
 import {
   connectHint,
   type LiveContributionItem,
   liveCoverage,
   notConnectedSources,
   searchLiveKnowledge,
-} from '@/ee/sim-search/live/application'
-import { safeContent } from '@/ee/sim-search/live/candidates'
+} from '@/lib/knowledge/live/application'
+import { safeContent } from '@/lib/knowledge/live/candidates'
+import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
+import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
+import { type DirectoryIdentity, resolveDirectoryIdentities } from '@/lib/people/repository'
+import { getUserEmailById } from '@/lib/users/queries'
+import { rankContributors, type RankedContributor } from '@/ee/sim-search/lib/experts/rank'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /** Items each account contributes to the ranking; the merge across accounts does not cut them. */

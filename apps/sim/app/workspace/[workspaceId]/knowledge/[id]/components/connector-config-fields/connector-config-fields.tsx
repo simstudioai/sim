@@ -4,6 +4,10 @@ import { Button, ChipCombobox, ChipInput, ChipModalField, ChipTextarea, Tooltip 
 import { ArrowLeftRight, CircleInfo } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
+import type {
+  SourceSelectionLabel,
+  SourceSelectionLabels,
+} from '@/lib/knowledge/connectors/source-identity'
 import type { Credential } from '@/lib/oauth/types'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { isConnectorFieldRequired } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
@@ -13,10 +17,6 @@ import type {
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import type {
-  SourceSelectionLabel,
-  SourceSelectionLabels,
-} from '@/ee/sim-search/lib/source-identity'
 
 export interface ConnectorConfigFieldsProps {
   scope?: ResourceScope

@@ -32,8 +32,8 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import {
   migrateOrganization,
+  needsMigration,
   type Options,
-  organizationsToMigrate,
 } from '@/scripts/migrate-permission-group-members'
 
 const organizationId = generateId()
@@ -262,14 +262,16 @@ describe('moving the people named on permission groups onto grants', () => {
       generalScopesGranted: false,
     })
 
-    const groups = await db
-      .select({ mode: permissionGroup.membershipMode })
-      .from(permissionGroup)
-      .where(eq(permissionGroup.organizationId, organizationId))
-    expect(groups.every(({ mode }) => mode === 'inherit')).toBe(true)
-    expect(await organizationsToMigrate(organizationId)).toEqual([])
+    /** Only the list both releases would read differently is cleared. */
+    const stillListed = await db
+      .select({ groupId: permissionGroupMember.permissionGroupId })
+      .from(permissionGroupMember)
+      .where(eq(permissionGroupMember.organizationId, organizationId))
+    expect(stillListed.map(({ groupId }) => groupId).sort()).toEqual(
+      [groupIds.basic, groupIds.creators].sort()
+    )
+    expect(needsMigration(await migrateOrganization(organizationId, options()))).toBe(false)
 
-    /** Each group the migration changes says why in its own history, under a named actor. */
     const history = await db
       .select({
         resourceId: auditLog.resourceId,
@@ -277,15 +279,90 @@ describe('moving the people named on permission groups onto grants', () => {
         description: auditLog.description,
       })
       .from(auditLog)
-      .where(inArray(auditLog.resourceId, [groupIds.existing, groupIds.basic, groupIds.sandbox]))
-    expect(history).toHaveLength(3)
+      .where(inArray(auditLog.resourceId, Object.values(groupIds)))
+    expect(history.map(({ resourceId }) => resourceId).sort()).toEqual(
+      [groupIds.existing, groupIds.sandbox].sort()
+    )
     expect(history.every(({ actorName }) => actorName === 'Permission group migration')).toBe(true)
     expect(history.find(({ resourceId }) => resourceId === groupIds.existing)?.description).toBe(
       'Permission group "Existing" stopped listing 1 workspace now listed by "Sandbox"'
     )
-    expect(history.find(({ resourceId }) => resourceId === groupIds.basic)?.description).toBe(
-      'Permission group "Basic" no longer names people or maps a directory group; it governs workspaces only'
-    )
+  })
+
+  it('adds people named since to the grant an earlier run made, and logs that run too', async () => {
+    const decided = options({
+      apply: true,
+      decisions: new Map([[groupIds.sandbox, 'workspaces']]),
+      acceptedGrants: new Set([groupIds.creators]),
+    })
+    await migrateOrganization(organizationId, decided)
+    await db.insert(permissionGroupMember).values({
+      id: generateId(),
+      permissionGroupId: groupIds.creators,
+      organizationId,
+      userId: colleagueId,
+    })
+
+    const again = await migrateOrganization(organizationId, decided)
+    expect(again.blockers).toEqual([])
+    expect(again.grants.map(({ people }) => people)).toEqual([[colleagueId]])
+    expect(again.applied).toBe(true)
+
+    const grants = await db
+      .select({ id: accessGrant.id })
+      .from(accessGrant)
+      .where(eq(accessGrant.organizationId, organizationId))
+    expect(grants).toHaveLength(1)
+    const onGrant = await db
+      .select({ userId: accessGrantMember.userId })
+      .from(accessGrantMember)
+      .where(eq(accessGrantMember.grantId, grants[0].id))
+    expect(onGrant.map(({ userId }) => userId).sort()).toEqual([creatorId, colleagueId].sort())
+    expect(await resolvePersonalKeyAccess(colleagueId, organizationId)).toMatchObject({
+      searchApiGranted: true,
+      generalScopesGranted: true,
+    })
+    const history = await db
+      .select({ description: auditLog.description })
+      .from(auditLog)
+      .where(eq(auditLog.resourceId, grants[0].id))
+    expect(history).toHaveLength(2)
+  })
+
+  it('adds no one to a grant that has since gained other items', async () => {
+    const decided = options({
+      apply: true,
+      decisions: new Map([[groupIds.sandbox, 'workspaces']]),
+      acceptedGrants: new Set([groupIds.creators]),
+    })
+    await migrateOrganization(organizationId, decided)
+    const [grant] = await db
+      .select({ id: accessGrant.id })
+      .from(accessGrant)
+      .where(eq(accessGrant.organizationId, organizationId))
+    const [item] = await db
+      .select()
+      .from(accessGrantItem)
+      .where(eq(accessGrantItem.grantId, grant.id))
+      .limit(1)
+    await db
+      .insert(accessGrantItem)
+      .values({ ...item, id: generateId(), targetKey: 'feature:hideTablesTab' })
+    await db.insert(permissionGroupMember).values({
+      id: generateId(),
+      permissionGroupId: groupIds.creators,
+      organizationId,
+      userId: colleagueId,
+    })
+
+    const again = await migrateOrganization(organizationId, decided)
+    expect(again.applied).toBe(false)
+    expect(again.blockers.join(' ')).toContain('no longer gives exactly this access')
+    const onGrant = await db
+      .select({ userId: accessGrantMember.userId })
+      .from(accessGrantMember)
+      .where(eq(accessGrantMember.grantId, grant.id))
+    expect(onGrant).toEqual([{ userId: creatorId }])
   })
 
   it('releases a group so its people get what everyone else in the workspace gets', async () => {
@@ -348,8 +425,8 @@ describe('moving the people named on permission groups onto grants', () => {
       .update(permissionGroup)
       .set({ membershipMode: 'inherit' })
       .where(eq(permissionGroup.organizationId, organizationId))
-    expect(await organizationsToMigrate(organizationId)).toEqual([organizationId])
     const plan = await migrateOrganization(organizationId, options())
+    expect(needsMigration(plan)).toBe(true)
     expect(plan.blockers.join(' ')).toContain(`Workspace ${sandboxWorkspaceId} would be listed by`)
   })
 })

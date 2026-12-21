@@ -5,8 +5,8 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { recordSearchIntegrationActivity } from '@/lib/organizations/member-activity/record'
-import type { LiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
 
 export const searchActivityOperations = {
   recordOpen: defineOrganizationOperation({

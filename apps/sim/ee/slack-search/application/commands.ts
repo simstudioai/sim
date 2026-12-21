@@ -1,8 +1,8 @@
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
 import {
   authorizeSlackSearchInstallation,
   requireSlackInstallationPrincipal,

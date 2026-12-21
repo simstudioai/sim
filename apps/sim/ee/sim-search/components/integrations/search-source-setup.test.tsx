@@ -83,7 +83,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/hooks/use-oauth-return', () => ({ useOAuthReturnForKBConnectors: mocks.oauthReturn }))
-vi.mock('@/hooks/queries/search-integrations', () => ({
+vi.mock('@/ee/sim-search/hooks/search-integrations', () => ({
   useUpdateSearchIntegration: () => ({ mutate: mocks.updateSearchIntegration }),
 }))
 vi.mock('@/hooks/use-github-installation-setup', () => ({

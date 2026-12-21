@@ -2,8 +2,8 @@ import { auditLog } from '@sim/db/schema'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
 import { and, inArray } from 'drizzle-orm'
+import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
 import { auditOutcome } from '@/ee/audit-logs/lib/outcome'
-import { buildOrgScopeCondition } from '@/ee/audit-logs/lib/query'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
   decodeTimeCursor,

@@ -48,6 +48,7 @@ export {
   userCredentialRefusalError,
   WorkspaceApiKeyAuthorizationError,
   WorkspaceApiKeyScopeAuthorizationError,
+  workspaceCapabilitySubject,
 } from '@/lib/core/application/workspace-authorization'
 export {
   defineWorkspaceOperation,

@@ -32,6 +32,7 @@ import {
   tallyReconciliationWindows,
   visitReconciliationMatches,
 } from '@/lib/knowledge/connectors/reconciliation-window'
+import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/knowledge/connectors/search-sync-interval'
 import {
   IMAGES_DEFERRED_NOTICE,
   SOURCE_CONTENT_ERROR,
@@ -68,7 +69,6 @@ import { SEMANTIC_IMAGE_MIME_TYPES } from '@/lib/knowledge/documents/image-extra
 import { hardDeleteDocuments } from '@/lib/knowledge/documents/service'
 import { googleCompanyUserContextSchema } from '@/connectors/google-workspace/company-work'
 import type { ConnectorConfig, ExternalDocument, SyncResult } from '@/connectors/types'
-import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/ee/sim-search/lib/constants'
 
 interface ContentPassInput {
   connectorId: string

@@ -3,9 +3,9 @@ import type { ApplicationOperation, OperationUseCase } from '@/lib/core/applicat
 import { isOutboundRoutingEnabled } from '@/lib/core/network/config.server'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import {
-  findSlackSearchInstallation,
   loadSlackSearchCredential,
   type SlackSearchInstallation,
 } from '@/ee/slack-search/application/repository'

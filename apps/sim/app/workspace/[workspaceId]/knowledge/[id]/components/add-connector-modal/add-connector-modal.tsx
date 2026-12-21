@@ -23,6 +23,10 @@ import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-sco
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import { initialConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
+import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/knowledge/connectors/search-sync-interval'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getCanonicalScopesForProvider,
   getProviderIdFromServiceId,
@@ -76,10 +80,6 @@ import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
 import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
-import { getSearchConnectionLabels } from '@/ee/sim-search/lib/connection-labels'
-import { getConnectorAccessAvailability } from '@/ee/sim-search/lib/connectors'
-import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/ee/sim-search/lib/constants'
-import { liveSearchSourceMeta } from '@/ee/sim-search/live/source-settings'
 import { type CreateConnectorParams, useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'

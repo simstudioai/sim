@@ -300,7 +300,7 @@ export async function resolveUserPermissionConfigsForWorkspaces(
  * deployments can constrain integrations without touching the DB.
  */
 async function resolveUserAccessControlContextForOrganization(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   organizationId: string | null,
   options: PermissionResolutionOptions,
@@ -324,7 +324,7 @@ async function resolveUserAccessControlContextForOrganization(
 
   const [resolved, grantItems] = await Promise.all([
     resolveWorkspaceGroup(organizationId, workspaceId, executor ?? db),
-    !options.grants
+    !options.grants || userId === null
       ? []
       : loadHeldAccessGrantItems(
           userId,
@@ -351,9 +351,13 @@ async function resolveUserAccessControlContextForOrganization(
  * Resolves Access Control from an organization ID obtained from an already
  * access-checked workspace. This function does not independently authorize the
  * user for the workspace; callers must establish that boundary first.
+ *
+ * `userId` is the person acting, whose grants count when `options.grants` says so. Pass `null`
+ * when no person acts, as for a workspace or organization API key: the workspace's group applies
+ * alone.
  */
 export async function resolveVerifiedUserAccessControlContext(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   organizationId: string | null,
   options: PermissionResolutionOptions,
@@ -380,7 +384,7 @@ export async function resolveVerifiedUserAccessControlContext(
  * should pass it, rather than paying for a second lookup of a value it has.
  */
 export async function getUserPermissionConfig(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   options: PermissionResolutionOptions,
   executor?: DbOrTx

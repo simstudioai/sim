@@ -10,7 +10,7 @@ import {
   buildFilterConditions,
   buildOrgScopeCondition,
   queryAuditLogs,
-} from '@/ee/audit-logs/lib/query'
+} from '@/lib/audit-logs/query'
 
 const organizationId = generateId()
 const otherOrganizationId = generateId()

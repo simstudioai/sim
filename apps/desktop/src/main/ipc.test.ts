@@ -79,6 +79,7 @@ const { mockCoordinator } = vi.hoisted(() => ({
     noteFormState: vi.fn(),
     noteFillResult: vi.fn(),
     noteLoginSubmitted: vi.fn(),
+    notePasswordTyped: vi.fn(),
     requestPicker: vi.fn(async () => {}),
     noteNavigation: vi.fn(),
     forget: vi.fn(),
@@ -1474,6 +1475,7 @@ describe('registerIpcHandlers', () => {
       'browser-credentials:list-fill-options',
       'browser-credentials:login-submitted',
       'browser-credentials:never-saved',
+      'browser-credentials:password-typed',
       'browser-credentials:picker',
       'browser-credentials:reveal',
       'browser-credentials:revoke-agent-sign-in',
@@ -1552,6 +1554,19 @@ describe('registerIpcHandlers', () => {
       browserPageEvent.sender,
       capture
     )
+  })
+
+  it('takes a typed password of any length a vault entry may have', () => {
+    const { on } = collectHandlers()
+    const handler = on.get('browser-credentials:password-typed')
+    const browserPageEvent = {
+      senderFrame: { url: 'https://example.com/login' },
+      sender: { isBrowserTab: true },
+    }
+    const typed = { origin: 'https://example.com', fieldId: 'field-1', password: 'x'.repeat(600) }
+
+    handler?.(browserPageEvent, typed)
+    expect(mockCoordinator.notePasswordTyped).toHaveBeenCalledWith(browserPageEvent.sender, typed)
   })
 
   it('lists and fills only for the renderer-active browser scope', async () => {

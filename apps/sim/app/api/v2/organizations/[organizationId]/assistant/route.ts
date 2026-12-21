@@ -13,11 +13,11 @@ import {
 } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { v2KnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
-import type { OrganizationSearchChatResult } from '@/lib/knowledge/application/chat'
-import type { SearchChatAnswerUpdate } from '@/lib/knowledge/application/chat-answer-stream'
 import { organizationForms } from '@/lib/knowledge/application/operations'
 import { v2Data, v2Error, v2HttpError } from '@/app/api/v2/lib/response'
 import { organizationSearchAuth } from '@/ee/sim-search/api/organization-search-auth'
+import type { OrganizationSearchChatResult } from '@/ee/sim-search/application/chat'
+import type { SearchChatAnswerUpdate } from '@/ee/sim-search/application/chat-answer-stream'
 import { askOrganizationAssistant } from '@/ee/sim-search/application/organization-assistant-api'
 
 export const dynamic = 'force-dynamic'

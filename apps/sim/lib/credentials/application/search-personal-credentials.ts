@@ -27,13 +27,13 @@ import { verifyAndBuildServiceAccountSecret } from '@/lib/credentials/service-ac
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { normalizeFlowOrigin, normalizeFlowWorkspaceId } from '@/lib/flow/client'
 import { normalizeJamaInstanceUrl } from '@/lib/jama/client'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import {
   listOrganizationSearchApprovals,
   lockOrganizationSearchApproval,
   requireOrganizationSearchApproval,
 } from '@/lib/knowledge/search/integration-policy'
-import { SAVED_MEMBER_SEARCH_PROVIDER_IDS } from '@/ee/sim-search/live/provider-catalog'
-import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
+import { SAVED_MEMBER_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 
 const searchPersonalCredentialOperations = {
   save: defineOrganizationOperation({

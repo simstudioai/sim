@@ -22,7 +22,7 @@ import {
   useConfigureSlackSearch,
   useRemoveSlackSearch,
   useSlackSearchInstallations,
-} from '@/hooks/queries/slack-search'
+} from '@/ee/slack-search/hooks/slack-search'
 
 /** Organization-owned Search bots are installed through the dedicated OAuth wizard. */
 export function OrganizationSearchSlack() {

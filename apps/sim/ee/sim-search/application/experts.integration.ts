@@ -18,7 +18,7 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import type { LiveContributionItem } from '@/ee/sim-search/live/application'
+import type { LiveContributionItem } from '@/lib/knowledge/live/application'
 
 const { liveItems, peopleOpen, directoryWithheld, nothingSearched } = vi.hoisted(() => ({
   directoryWithheld: { value: false },
@@ -28,8 +28,8 @@ const { liveItems, peopleOpen, directoryWithheld, nothingSearched } = vi.hoisted
   peopleOpen: { value: true },
 }))
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
-vi.mock('@/ee/sim-search/live/application', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/ee/sim-search/live/application')>()),
+vi.mock('@/lib/knowledge/live/application', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/live/application')>()),
   searchLiveKnowledge: {
     execute: async ({
       input,

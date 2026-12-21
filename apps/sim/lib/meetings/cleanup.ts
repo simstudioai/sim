@@ -27,6 +27,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { departedCutoff, purgeCutoff, transcriptCutoff } from '@/lib/meetings/retention'
+import { deleteSpeakerTurns } from '@/lib/meetings/speaker-turns'
 import { deleteCopilotChatTx } from '@/lib/mothership/chat/deletion'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 
@@ -130,7 +131,7 @@ async function deleteLines(meetingId: string): Promise<void> {
     if (deleted.count < LINE_BATCH_SIZE) break
   }
   // Names come from what was said, so they go with it, once nothing is left to name.
-  await cleanupDb.delete(meetingSpeakerTurn).where(eq(meetingSpeakerTurn.meetingId, meetingId))
+  await deleteSpeakerTurns(cleanupDb, [meetingId])
   await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
 }
 
@@ -285,7 +286,7 @@ async function expireTranscripts(sweep: Sweep): Promise<void> {
     ),
     async () => async (meetingId) => {
       await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
-      await cleanupDb.delete(meetingSpeakerTurn).where(eq(meetingSpeakerTurn.meetingId, meetingId))
+      await deleteSpeakerTurns(cleanupDb, [meetingId])
       await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
       return false
     }

@@ -31,8 +31,8 @@ const hoisted = vi.hoisted(() => ({
   audit: vi.fn(),
   policies: vi.fn(),
 }))
-vi.mock('@/ee/sim-search/live/policy-store', async (original) => ({
-  ...(await original<typeof import('@/ee/sim-search/live/policy-store')>()),
+vi.mock('@/lib/knowledge/live/policy-store', async (original) => ({
+  ...(await original<typeof import('@/lib/knowledge/live/policy-store')>()),
   loadLiveSearchPolicies: hoisted.policies,
 }))
 vi.mock('@/lib/core/application', () => ({ recordProjectedUseCaseAuditEntries: hoisted.audit }))
@@ -50,7 +50,7 @@ vi.mock('@/lib/integrations/tool-projection', () => ({
 }))
 
 import { resolveOrganizationPersonalToken } from '@/lib/credentials/application/resolve-organization-personal-token'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 
 const mocks = {
   ...hoisted,

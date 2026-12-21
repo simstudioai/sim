@@ -5,9 +5,9 @@ import {
   OAuthAccessTokenExpiredError,
 } from '@/lib/core/application/oauth-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import { v2CaughtOrchestrationError } from '@/app/api/v2/lib/response'
 import { callerErrorMessage } from '@/ee/sim-search/application/organization-tools'
-import { LiveReadError } from '@/ee/sim-search/live/read-error'
 
 /** The message the v2 envelope gives a classified failure, which the Search MCP has always shown. */
 async function v2Message(error: unknown) {

@@ -75,7 +75,7 @@ const { model, dispatch, listRuns, outbox, flags, usage, detached, startWait } =
     dispatch: vi.fn(),
     listRuns: vi.fn(),
     outbox: { failAfterEnqueue: false },
-    flags: { included: false as boolean | null, triggerDev: true },
+    flags: { included: false as boolean | null, triggerDev: true, insideRun: false },
     usage: vi.fn(),
     detached: [] as Promise<void>[],
     /** Holds a start's wait until the test has read what Stop stored. */
@@ -112,11 +112,12 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
   isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
 }))
-vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
-  get isTriggerDevEnabled() {
-    return flags.triggerDev
-  },
+vi.mock('@/lib/core/config/trigger-availability', () => ({
+  isTriggerAvailable: () => flags.triggerDev,
+}))
+vi.mock('@/lib/core/config/trigger-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/trigger-runtime')>()),
+  isInsideTriggerRun: () => flags.insideRun,
 }))
 vi.mock('@trigger.dev/sdk', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@trigger.dev/sdk')>()
@@ -329,6 +330,7 @@ beforeEach(async () => {
   outbox.failAfterEnqueue = false
   flags.included = false
   flags.triggerDev = true
+  flags.insideRun = false
   usage.mockReset().mockResolvedValue({ isExceeded: false })
   startWait.held = Promise.resolve()
 })
@@ -1346,6 +1348,17 @@ describe('starting a summary', () => {
     await startsFinished()
     expect(dispatch).toHaveBeenCalledTimes(1)
     expect(dispatch.mock.calls[0].slice(0, 2)).toEqual(['meetings-summarize', request.payload])
+  })
+
+  it('leaves it to the outbox inside a Trigger.dev run, which may be frozen once it returns', async () => {
+    flags.insideRun = true
+    const id = await stopped()
+    expect(dispatch).not.toHaveBeenCalled()
+    const [request] = await requests(id)
+    expect(request.status).toBe('pending')
+    await makeDue(request.id)
+    await deliver(request.id)
+    expect(dispatch).toHaveBeenCalledTimes(1)
   })
 
   it('leaves a start that failed to the outbox', async () => {

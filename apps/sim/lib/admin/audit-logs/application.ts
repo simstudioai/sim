@@ -4,8 +4,8 @@ import { and, count, desc, eq } from 'drizzle-orm'
 import { adminAuditLogOperations } from '@/lib/admin/audit-logs/operations'
 import { defineAdminUseCase } from '@/lib/admin/operation'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
+import { type AuditLogFilterParams, buildFilterConditions } from '@/lib/audit-logs/query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { type AuditLogFilterParams, buildFilterConditions } from '@/ee/audit-logs/lib/query'
 
 function toAdminAuditLog(log: typeof auditLog.$inferSelect) {
   return {

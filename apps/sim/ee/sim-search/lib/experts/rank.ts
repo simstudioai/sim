@@ -1,5 +1,5 @@
-import type { LiveContributionItem } from '@/ee/sim-search/live/application'
-import type { LiveContributionRole } from '@/ee/sim-search/live/types'
+import type { LiveContributionItem } from '@/lib/knowledge/live/application'
+import type { LiveContributionRole } from '@/lib/knowledge/live/types'
 
 /** How much each kind of contribution says about expertise. */
 const ROLE_WEIGHT: Record<LiveContributionRole, number> = {

@@ -48,7 +48,7 @@ vi.mock('@/ee/audit-logs/lib/authorization', () => ({
   resolveDefaultAuditOrganization: hoisted.resolveDefaultOrganization,
 }))
 
-vi.mock('@/ee/audit-logs/lib/query', () => ({
+vi.mock('@/lib/audit-logs/query', () => ({
   getOrgWorkspaceIds: hoisted.getOrgWorkspaceIds,
   buildOrgScopeCondition: hoisted.buildOrgScopeCondition,
   decodeAuditLogCursor: hoisted.decodeAuditLogCursor,

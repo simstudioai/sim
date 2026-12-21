@@ -20,6 +20,8 @@ import {
   type IntegrationGateConfig,
   projectIntegrationToolsForViewer,
 } from '@/lib/integrations/tool-projection'
+import { requiresScopedRetrieval } from '@/lib/knowledge/live/policy-schema'
+import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { executeOrganizationSecretUseCase } from '@/lib/mothership/application/execute-organization-secret-use-case'
@@ -49,8 +51,6 @@ import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertion
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
 import { isHiddenFromDisplay } from '@/blocks/types'
-import { requiresScopedRetrieval } from '@/ee/sim-search/live/policy-schema'
-import { livePolicyFor, loadLiveSearchPolicies } from '@/ee/sim-search/live/policy-store'
 import { deriveHostedApiKeySupport } from '@/tools/hosted-api-key'
 import { getToolMetadata } from '@/tools/metadata'
 

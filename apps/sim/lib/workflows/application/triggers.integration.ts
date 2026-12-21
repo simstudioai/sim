@@ -708,38 +708,49 @@ check('a workflow run’s executor delegation may enable, ungoverned by the grou
   }
 })
 
-check('the webhook capability gates enabling only, and only governed callers', async () => {
-  await setWebhookTriggersWithheld(true)
-  try {
-    await expect(setBlock('hook', true)).rejects.toMatchObject({
-      detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-    })
-    expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
+check(
+  'the webhook capability gates enabling only, for members and workspace keys alike',
+  async () => {
+    await setWebhookTriggersWithheld(true)
+    try {
+      await expect(setBlock('hook', true)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+      await expect(setBlock('hook', true, workspaceKey)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+      expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
+    } finally {
+      await setWebhookTriggersWithheld(false)
+    }
 
     const byKey = await setBlock('hook', true, workspaceKey)
     expect(byKey.changes).toHaveLength(1)
     expect((await webhookRow(liveWebhookId)).isActive).toBe(true)
 
-    const disabled = await setBlock('hook', false)
-    expect(disabled.changes).toHaveLength(1)
-    expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
-  } finally {
-    await setWebhookTriggersWithheld(false)
-  }
+    await setWebhookTriggersWithheld(true)
+    try {
+      const disabled = await setBlock('hook', false)
+      expect(disabled.changes).toHaveLength(1)
+      expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
+    } finally {
+      await setWebhookTriggersWithheld(false)
+    }
 
-  const enabled = await setWorkflowTriggerEnabled.execute({
-    principal: writer,
-    input: { target: { kind: 'row', table: 'webhook', id: liveWebhookId }, enabled: true },
-  })
-  expect(enabled.trigger).toMatchObject({ kind: 'webhook', enabled: true })
-  for (const id of [candidateWebhookId, retiredWebhookId, oldWebhookId]) {
-    expect((await webhookRow(id)).isActive).toBe(false)
+    const enabled = await setWorkflowTriggerEnabled.execute({
+      principal: writer,
+      input: { target: { kind: 'row', table: 'webhook', id: liveWebhookId }, enabled: true },
+    })
+    expect(enabled.trigger).toMatchObject({ kind: 'webhook', enabled: true })
+    for (const id of [candidateWebhookId, retiredWebhookId, oldWebhookId]) {
+      expect((await webhookRow(id)).isActive).toBe(false)
+    }
+    await expect.poll(async () => (await auditRows(liveWebhookId)).length).toBe(3)
+    expect((await auditRows(liveWebhookId)).every((row) => row.action === 'webhook.updated')).toBe(
+      true
+    )
   }
-  await expect.poll(async () => (await auditRows(liveWebhookId)).length).toBe(3)
-  expect((await auditRows(liveWebhookId)).every((row) => row.action === 'webhook.updated')).toBe(
-    true
-  )
-})
+)
 
 check('enabling a poller clears its failures and backoff but keeps its config', async () => {
   // The group's webhook setting governs generic webhooks only, so it never holds a poller back.

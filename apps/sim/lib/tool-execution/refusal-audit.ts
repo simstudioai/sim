@@ -30,9 +30,11 @@ export type ToolRefusalReason =
   | 'INSUFFICIENT_WORKSPACE_ROLE'
 
 type RefusedCallContext = ToolCallAuditContext &
-  Pick<
-    InternalToolOperationContext,
-    'workspaceId' | 'organizationId' | 'workflowId' | 'executionId' | 'runId' | 'callerPrincipal'
+  Partial<
+    Pick<
+      InternalToolOperationContext,
+      'workspaceId' | 'organizationId' | 'workflowId' | 'executionId' | 'runId' | 'callerPrincipal'
+    >
   >
 
 interface ToolRefusal {

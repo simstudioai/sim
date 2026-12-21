@@ -1,6 +1,10 @@
 import { admissionGateMock, admissionGateMockFns } from '@sim/testing/mocks/admission-gate.mock'
 import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import {
+  slackSearchInstallationMock,
+  slackSearchInstallationMockFns,
+} from '@sim/testing/mocks/slack-search-installation.mock'
+import {
   webhooksProcessorMock,
   webhooksProcessorMockFns,
 } from '@sim/testing/mocks/webhooks-processor.mock'
@@ -11,6 +15,8 @@ const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch } = vi.hois
   mockVerifySignature: vi.fn(),
   mockDispatchSearch: vi.fn(),
 }))
+
+vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 
 vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockDispatchSearch }))
 
@@ -27,6 +33,8 @@ vi.mock('@/lib/webhooks/providers/slack', () => ({
 }))
 
 import { POST } from '@/app/api/webhooks/slack/custom/[credentialId]/route'
+
+const mockFindInstallation = slackSearchInstallationMockFns.mockFindSlackSearchInstallation
 
 const { mockParseWebhookBody, mockFindWebhooksByRoutingKey, mockDispatchResolvedWebhookTarget } =
   webhooksProcessorMockFns
@@ -60,6 +68,7 @@ function webhook(id: string) {
 describe('Slack custom-bot webhook route', () => {
   beforeEach(() => {
     mockDispatchSearch.mockResolvedValue(undefined)
+    mockFindInstallation.mockResolvedValue({ id: 'installation-1' })
     mockHandleChallenge.mockReturnValue(null)
     mockVerifySignature.mockReturnValue(null)
     mockParseWebhookBody.mockResolvedValue({
@@ -110,6 +119,14 @@ describe('Slack custom-bot webhook route', () => {
     mockDispatchSearch.mockRejectedValue(new Error('Queue unavailable'))
     const response = await POST(makeRequest(), context)
     expect(response.status).toBeGreaterThanOrEqual(500)
+    expect(mockDispatchResolvedWebhookTarget).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Slack search alone for a bot without a Search installation', async () => {
+    mockFindInstallation.mockResolvedValue(null)
+    const response = await POST(makeRequest(), context)
+    expect(response.status).toBe(200)
+    expect(mockDispatchSearch).not.toHaveBeenCalled()
     expect(mockDispatchResolvedWebhookTarget).toHaveBeenCalledOnce()
   })
 

@@ -21,15 +21,14 @@ import {
 } from '@/lib/api/contracts/v2/source-resources'
 import { catalogDelegationPolicy } from '@/lib/catalog/application/authorization'
 import {
-  capabilityGovernedPrincipalUserId,
   defineAuthorizedWorkspaceUseCase,
   type WorkspaceAuthorizationContext,
+  workspaceCapabilitySubject,
   type WorkspaceDelegationPolicy,
 } from '@/lib/core/application'
 import { discoverMcpServerToolsUseCase } from '@/lib/mcp/application/use-cases'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { isColumnType } from '@/lib/table/column-types'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
@@ -173,12 +172,12 @@ async function loadWorkflowInputs(
  * so a member restricted from one still gets the workflows and the rest.
  */
 async function visibleSections(principal: Principal, context: WorkspaceAuthorizationContext) {
-  const governedUserId = capabilityGovernedPrincipalUserId(principal)
+  const subject = workspaceCapabilitySubject(principal)
   const withheld = async (capability: StaticPermissionGroupCapability) =>
-    governedUserId !== null &&
+    subject !== null &&
     context.workspaceOrganizationId !== null &&
-    isWorkspaceCapabilityWithheld(governedUserId, context.workspaceId, capability, {
-      grants: principalHoldsGrants(principal, governedUserId),
+    isWorkspaceCapabilityWithheld(subject.userId, context.workspaceId, capability, {
+      grants: subject.grants,
       organizationId: context.workspaceOrganizationId,
     })
   // permission-group-enforced: secrets.manage — omits the env names section, as the env-var autocomplete's workspace environment read refuses

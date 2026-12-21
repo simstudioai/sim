@@ -70,7 +70,9 @@ const v2MeetingSchema = v2MeetingListItemSchema
       .describe('Private notes of the owner. Null for everyone else, and when there are none.'),
     transcriptAvailable: z
       .boolean()
-      .describe('Whether the caller can read the transcript. Lines are added while recording.'),
+      .describe(
+        'Whether the caller can read the transcript. Lines are added while recording, and can be replaced shortly after it stops.'
+      ),
     transcriptUnavailableReason: z
       .enum(['imported', 'sharing_off', 'retention'])
       .nullable()
@@ -97,7 +99,7 @@ const v2MeetingTranscriptLineSchema = z
       .number()
       .int()
       .describe(
-        'Number of the line in this transcript. Numbers rise through the transcript and can skip. Links in the summary name a line by it.'
+        'Number of the line in this transcript. Numbers rise through the transcript and can skip. Links in the summary name a line by it. Where meetings are transcribed again after recording, the lines of a recording can be replaced and renumbered shortly after it stops.'
       ),
     kind: z
       .enum(['speech', 'gap'])

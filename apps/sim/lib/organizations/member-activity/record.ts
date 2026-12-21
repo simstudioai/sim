@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm'
 import type { LiveSearchAccountStatus } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { ResourceScope } from '@/lib/core/resource-scope'
-import type { LiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 
 const logger = createLogger('OrganizationMemberActivity')
 

@@ -31,11 +31,9 @@ import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/avail
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
+import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
-import {
-  ensureSharedSlackAppRow,
-  slackBotCredentialVersion,
-} from '@/ee/slack-search/lib/app-configuration'
+import { ensureSharedSlackAppRow } from '@/ee/slack-search/lib/app-configuration'
 import {
   SLACK_SEARCH_SCOPES,
   SLACK_SHARED_SEARCH_BOT_SCOPES,

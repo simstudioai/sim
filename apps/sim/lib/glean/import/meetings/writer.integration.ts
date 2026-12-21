@@ -27,6 +27,7 @@ import type { DbTransaction } from '@/lib/db/types'
 import { meetingWriter } from '@/lib/glean/import/meetings/writer'
 import { ledgerUpdateFor } from '@/lib/glean/import/writer'
 import type { GleanMeetingItem } from '@/lib/glean/types'
+import { searchLiveKnowledge } from '@/lib/knowledge/live/application'
 import { shareMeeting, unshareMeeting } from '@/lib/meetings/application/shares'
 import { openMeetingSpeechSession } from '@/lib/meetings/application/speech'
 import { retryMeetingSummary } from '@/lib/meetings/application/summary'
@@ -60,7 +61,6 @@ import { readMeetingReference } from '@/lib/meetings/live-reference'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { endAbandonedRecordings } from '@/lib/meetings/recording'
 import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
-import { searchLiveKnowledge } from '@/ee/sim-search/live/application'
 
 vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')

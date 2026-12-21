@@ -23,15 +23,16 @@ interface WorkspaceCapabilityOptions extends PermissionResolutionOptions {
 }
 
 /**
- * Throws when `userId`'s group in `workspaceId` withholds `capability`, counting their grants
- * when `grants` says they are the person acting.
+ * Throws when the group governing `workspaceId` withholds `capability`, counting `userId`'s
+ * grants when `grants` says they are the person acting. `null` for `userId` is a caller with no
+ * person, such as a workspace API key: the group applies alone.
  *
  * A no-op when no group governs the user, so a personal workspace or a
  * non-enterprise organization is unaffected. An explicit executor reads current
  * policy directly; otherwise both forms share the per-request memo.
  */
 export async function assertWorkspaceCapability(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
   options: WorkspaceCapabilityOptions,
@@ -54,7 +55,7 @@ export async function assertWorkspaceCapability(
  * own response shape, or a policy that reports a structured decision.
  */
 export async function isWorkspaceCapabilityWithheld(
-  userId: string,
+  userId: string | null,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
   options: WorkspaceCapabilityOptions

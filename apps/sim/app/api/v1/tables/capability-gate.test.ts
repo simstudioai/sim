@@ -1,12 +1,10 @@
 /**
  * `/api/v1/tables/[tableId]/**` shares `checkAccess` with the raw internal
  * `/api/table/**` routes, and `checkAccess` gates `tables.use` inside itself.
- * That gate is correct for the internal routes — `checkSessionOrInternalAuth`
- * rejects `x-api-key`, so every caller there is a person. v1 authenticates with
- * an API key, and a WORKSPACE key reports its creator's user id: gating on that
- * id applies a bystander's permission group to every caller of a shared
- * credential, which is exactly what `principal-scope.server.ts` and the
- * `workspace_api_key` branch of `authorizeWorkspaceOperation` refuse to do.
+ * v1 authenticates with an API key, and a WORKSPACE key reports its creator's
+ * user id: the gate must hold it to the workspace's group alone, never the
+ * creator's grants, as the `workspace_api_key` branch of
+ * `authorizeWorkspaceOperation` does.
  *
  * These run the real middleware and the real `checkAccess` against the real
  * route — only the credential, the rate bucket, the workspace role, the table
@@ -122,9 +120,25 @@ beforeEach(() => {
 })
 
 describe('tables.use gate on /api/v1/tables/[tableId]', () => {
-  it('lets a workspace API key through even when its CREATOR is denied Tables', async () => {
+  it("refuses a workspace API key its workspace's group withholds Tables from", async () => {
     mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
     governedBy({ hideTablesTab: true })
+
+    const response = await readTable()
+    const body = await response.json()
+
+    expect(response.status).toBe(403)
+    expect(body.error).toMatch(REFUSAL)
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+      null,
+      WORKSPACE_ID,
+      expect.anything(),
+      { grants: false }
+    )
+  })
+
+  it('lets a workspace API key through when no group withholds Tables', async () => {
+    mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
 
     const response = await readTable()
     const body = await response.json()

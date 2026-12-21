@@ -33,6 +33,7 @@ import {
   loadScopedManagedMcpRuntimeCredential,
   saveManagedMcpRuntimeTokens,
 } from '@/lib/credentials/managed-mcp'
+import { listManagedMcpSearchAccounts } from '@/lib/knowledge/live/mcp-accounts'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import * as oauth from '@/lib/mcp/oauth/auth'
 import { createCoordinatedMcpOauthFetch } from '@/lib/mcp/oauth/coordinated-fetch'
@@ -43,7 +44,6 @@ import {
 } from '@/lib/mcp/oauth/provider'
 import { getOrCreateOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 import { mcpService } from '@/lib/mcp/service'
-import { listManagedMcpSearchAccounts } from '@/ee/sim-search/live/mcp-accounts'
 
 const SECRET = 'isolated-shared-client-secret'
 const SHARED_CLIENTS = [

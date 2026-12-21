@@ -1,12 +1,12 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { OperationUseCase } from '@/lib/core/application'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import {
   organizationSearchChat,
   type OrganizationSearchChatInput,
   type OrganizationSearchChatResult,
-} from '@/lib/knowledge/application/chat'
-import { API_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
-import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
+} from '@/ee/sim-search/application/chat'
+import { API_CHAT_SURFACE } from '@/ee/sim-search/application/chat-history'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /**

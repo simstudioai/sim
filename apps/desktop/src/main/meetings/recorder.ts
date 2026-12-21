@@ -160,7 +160,8 @@ export class MeetingRecorder {
   /** Sim answered as it should, answered that it cannot, or did not answer. */
   private connection: 'online' | 'failing' | 'offline' = 'online'
   private asleepSince: number | null = null
-  private disposed = false
+  /** Aborted once the account is let go of; an upload under way stops with it. */
+  private readonly disposal = new AbortController()
   private beating: Promise<void> = Promise.resolve()
   /** The last recording being heard out, which must be over before another is heard. */
   private ending: Promise<void> = Promise.resolve()
@@ -181,7 +182,7 @@ export class MeetingRecorder {
       vault,
       report: (meeting, body) => deps.client.reportAudio(meeting, body),
       put,
-      isDisposed: () => this.disposed,
+      disposal: this.disposal.signal,
     })
     this.uploader = new MeetingUploader({
       client: deps.client,
@@ -376,7 +377,7 @@ export class MeetingRecorder {
 
   /** Lets go of the account at once. What the outbox holds is for the caller to keep or delete. */
   dispose(): void {
-    this.disposed = true
+    this.disposal.abort()
     this.stopTimers()
     this.uploader.dispose()
     this.deps.capture.abort()
@@ -489,6 +490,10 @@ export class MeetingRecorder {
       else if (!error.transient) await this.handleRefusal(error, id, 'speech')
       return { retryAfterMs: error.detail.retryAfterMs ?? null }
     }
+  }
+
+  private get disposed(): boolean {
+    return this.disposal.signal.aborted
   }
 
   private live(): Meeting | null {
@@ -919,6 +924,8 @@ export class MeetingRecorder {
     if (!meeting || meeting.phase === 'stopped') return
     this.deps.capture.abort()
     void this.deps.audio.vault.discard(meeting.id)
+    // Named, as it may have no audio yet, and what is still on its way must not be kept.
+    void this.deps.audio.vault.discard(meeting.id, meeting.capture)
     this.close(meeting, 'stopped', notice)
     void this.uploader.sendNow()
   }

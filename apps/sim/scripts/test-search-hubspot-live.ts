@@ -4,8 +4,8 @@ import { dirname } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
-import { readHubSpotMcp, searchHubSpotMcp } from '@/ee/sim-search/live/hubspot-mcp'
-import { createManagedSearchMcpClient } from '@/ee/sim-search/live/managed-mcp'
+import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/knowledge/live/hubspot-mcp'
+import { createManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 
 /**
  * Read-only real HubSpot acceptance using the current member grant. Run from apps/sim:

@@ -71,27 +71,43 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
   })
 
   /**
-   * The executor exemption. A run — or a revert, or a fork copy — persists a
-   * graph the workspace already holds, and blocking it on the triggering
-   * member's group would fail a run for a block the deployment was authorized
-   * with. Every such caller states that by passing a `null` subject.
+   * A platform write (a run, a revert, a fork copy) passes no workspace, and no group governs it.
+   * An authoring write with no person, such as a workspace API key, follows the workspace's group
+   * alone.
    */
-  it('writes for an actorless caller even when the workspace withholds the block type', async () => {
-    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
-      allowedIntegrations: ['slack'],
-    })
+  it.each([
+    ['writes for a platform caller', null, true],
+    ['refuses an authoring write with no person', 'workspace-1', false],
+  ] as const)(
+    '%s when the workspace withholds the block type',
+    async (_label, workspaceId, writes) => {
+      permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+        allowedIntegrations: ['slack'],
+      })
 
-    await expect(
-      saveWorkflowToNormalizedTables(
+      const saved = saveWorkflowToNormalizedTables(
         'workflow-1',
         stateWith('gmail'),
-        { subjectHoldsGrants: false, workspaceId: 'workspace-1', subjectUserId: null },
+        { subjectHoldsGrants: false, workspaceId, subjectUserId: null },
         dbChainMock.db
       )
-    ).resolves.toMatchObject({ success: true })
-    expect(mocks.saveRaw).toHaveBeenCalled()
-    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).not.toHaveBeenCalled()
-  })
+
+      if (writes) {
+        await expect(saved).resolves.toMatchObject({ success: true })
+        expect(mocks.saveRaw).toHaveBeenCalled()
+        expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).not.toHaveBeenCalled()
+      } else {
+        await expect(saved).rejects.toMatchObject({ code: 'forbidden' })
+        expect(mocks.saveRaw).not.toHaveBeenCalled()
+        expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+          null,
+          'workspace-1',
+          undefined,
+          { grants: false }
+        )
+      }
+    }
+  )
 
   /**
    * The refusal must not be folded into the `{ success: false }` union: every

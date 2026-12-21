@@ -307,6 +307,18 @@ it('keeps each track’s audio through a pause, and hands all of it on before sa
   expect(keepers.log.sort()).toEqual(['finish me', 'finish others'])
 })
 
+it('keeps a meeting started while the last is still stopping apart from its audio', async () => {
+  capture({ type: 'start', elapsedMs: 0, microphone: null, keepAudio: true })
+  await handOn()
+  capture({ type: 'halt', id: 1, pausing: false })
+  capture({ type: 'start', elapsedMs: 0, microphone: null, keepAudio: true })
+  await handOn()
+  await handOn()
+  expect(halted()).toEqual([1])
+  expect(keepers.made).toEqual(['me', 'others', 'me', 'others'])
+  expect(keepers.log.sort()).toEqual(['finish me', 'finish others'])
+})
+
 it('keeps no audio of a meeting whose organization does not have it transcribed again', async () => {
   capture({ type: 'halt', id: 1, pausing: false })
   await handOn()

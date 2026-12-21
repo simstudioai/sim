@@ -877,14 +877,19 @@ describe('speakers', () => {
     expect(finished).toHaveBeenCalled()
   })
 
-  it('names no line for a segment it reported no line for', async () => {
+  it('says who spoke a segment that made no line, under a ref no line has', async () => {
     await listen(3 * SECOND)
     sessions[0].events.onSegment({ text: '', words: null, index: 2 })
     sessions[0].events.onSpeaker?.(2, 'speaker_0')
     say(sessions[0], 'hello', 3)
     sessions[0].events.onSpeaker?.(3, 'speaker_1')
-    const refs = lines().map(({ ref }) => ref)
-    expect(speakers().filter(([ref]) => refs.includes(ref))).toEqual([[refs[0], 'speaker_1']])
+    const [{ ref = '' }] = lines()
+    const session = ref.slice(0, ref.lastIndexOf(':'))
+    expect(lines()).toHaveLength(1)
+    expect(speakers()).toEqual([
+      [`${session}:2`, 'speaker_0'],
+      [ref, 'speaker_1'],
+    ])
   })
 
   it('tells what the people of a session are called, by that session', async () => {

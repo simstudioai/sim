@@ -22,7 +22,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const gate = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
-  return { available: true, included: false as boolean | null, limits: vi.fn() }
+  return {
+    available: true,
+    included: false as boolean | null,
+    limits: vi.fn(),
+    trigger: false,
+    dispatch: vi.fn(),
+  }
 })
 /** This deployment stores files locally, which ElevenLabs could not read; here it need not. */
 vi.mock('@/lib/meetings/refine/availability', () => ({
@@ -47,6 +53,13 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
   isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || gate.included,
 }))
+vi.mock('@/lib/core/config/trigger-availability', () => ({
+  isTriggerAvailable: () => gate.trigger,
+}))
+vi.mock('@trigger.dev/sdk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@trigger.dev/sdk')>()
+  return { ...actual, tasks: { ...actual.tasks, trigger: gate.dispatch } }
+})
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/core/attribution')>()),
   checkAttributedUsageLimits: gate.limits,
@@ -329,6 +342,8 @@ beforeEach(async () => {
   gate.available = true
   gate.included = false
   gate.limits.mockReset().mockResolvedValue({ isExceeded: false })
+  gate.trigger = false
+  gate.dispatch.mockReset()
   elevenLabs.requests = []
   answerWith(REFINED)
   organizationId = await addOrganization()
@@ -456,11 +471,12 @@ describe('replacing a capture’s lines', () => {
     expect(await summaryDueInMs(id)).toBeLessThanOrEqual(NOTES_WINDOW_MS)
     expect(await pendingSummaries(id)).toHaveLength(1)
     for (const key of keys) expect(await stored(key)).toBe(false)
+    // Their upload URLs can still write, so the sweep deletes them again.
     expect(
       (await audioRows(id)).map(({ status, objectDeletedAt }) => [status, !!objectDeletedAt])
     ).toEqual([
-      ['transcribed', true],
-      ['transcribed', true],
+      ['transcribed', false],
+      ['transcribed', false],
     ])
 
     const request = elevenLabs.requests.find(({ form }) => form.get('diarize') === 'true')
@@ -629,14 +645,17 @@ describe('falling back to the live transcript', () => {
     expect(elevenLabs.requests).toEqual([])
   })
 
-  it('replaces nothing once the summary has begun', async () => {
+  it.each([
+    { summary: 'being started', status: 'processing' as const, attempts: 0 },
+    { summary: 'running on Trigger.dev', status: 'pending' as const, attempts: 1 },
+  ])('replaces nothing once the summary is $summary', async ({ status, attempts }) => {
     const id = await start()
     await stop(id)
     await upload(id)
     const { summaryRequestId } = await meetingState(id)
     await db
       .update(outboxEvent)
-      .set({ status: 'processing', lockedAt: new Date() })
+      .set({ status, attempts, lockedAt: status === 'processing' ? new Date() : null })
       .where(eq(outboxEvent.id, summaryRequestId ?? ''))
     await refine(id)
     expect((await lines(id)).map(({ seq }) => seq)).toEqual([0, 1, 2, 3])
@@ -719,6 +738,74 @@ describe('falling back to the live transcript', () => {
   })
 })
 
+describe('transcribing again on Trigger.dev', () => {
+  /** Delivers the capture's refine event now, as the outbox's next pass would. */
+  async function deliverRefine(meetingId: string) {
+    const [event] = await outboxEvents(MEETING_REFINE_EVENT, 'meetingId', meetingId)
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: new Date() })
+      .where(eq(outboxEvent.id, event.id))
+    await deliver(event.id, MEETING_REFINE_EVENT)
+  }
+
+  beforeEach(() => {
+    gate.trigger = true
+  })
+
+  it('asks for one run there, and gives up on the last attempt when it never ran', async () => {
+    const id = await start()
+    await stop(id)
+    await upload(id)
+    await deliverRefine(id)
+    expect(gate.dispatch).toHaveBeenCalledTimes(1)
+    expect(elevenLabs.requests).toEqual([])
+    expect(await summaryDueInMs(id)).toBeGreaterThan(10 * MINUTE_MS)
+
+    await deliverRefine(id)
+    const [first, second] = gate.dispatch.mock.calls.map(([, , options]) => options.idempotencyKey)
+    expect(second).toBe(first)
+
+    await deliverRefine(id)
+    expect(gate.dispatch).toHaveBeenCalledTimes(2)
+    expect(await summaryDueInMs(id)).toBeLessThanOrEqual(NOTES_WINDOW_MS)
+    expect((await audioRows(id)).map(({ failureReason }) => failureReason)).toEqual([
+      'never_finished',
+      'never_finished',
+    ])
+  })
+
+  it('starts it on the next attempt when Trigger.dev could not be reached', async () => {
+    gate.dispatch.mockRejectedValueOnce(new Error('Trigger.dev is down'))
+    const id = await start()
+    await stop(id)
+    await upload(id)
+    await deliverRefine(id)
+    await deliverRefine(id)
+    expect(gate.dispatch).toHaveBeenCalledTimes(2)
+    expect((await audioRows(id)).map(({ status }) => status)).toEqual(['uploaded', 'uploaded'])
+    expect(await summaryDueInMs(id)).toBeGreaterThan(10 * MINUTE_MS)
+  })
+
+  it('leaves what its run did alone at the check-back', async () => {
+    const id = await start()
+    await stop(id)
+    await upload(id)
+    await deliverRefine(id)
+    await refine(id)
+    const refined = await lines(id)
+
+    await deliverRefine(id)
+    expect(gate.dispatch).toHaveBeenCalledTimes(1)
+    expect(await lines(id)).toEqual(refined)
+    expect((await audioRows(id)).map(({ status }) => status)).toEqual([
+      'transcribed',
+      'transcribed',
+    ])
+    expect(await pendingSummaries(id)).toHaveLength(1)
+  })
+})
+
 describe('billing a second transcription', () => {
   async function billed(meetingId: string) {
     for (const event of await outboxEvents(MEETING_BATCH_USAGE_EVENT, 'meetingId', meetingId)) {
@@ -790,6 +877,24 @@ describe('the audio sweep', () => {
     )
     expect(await stored(youngKey)).toBe(true)
     expect((await audioRows(young)).every(({ objectDeletedAt }) => objectDeletedAt === null)).toBe(
+      true
+    )
+  })
+
+  it('deletes again audio an upload stored after it was first deleted', async () => {
+    const id = await start()
+    await stop(id)
+    await upload(id)
+    await refine(id)
+    const lateKey = await putAudio(id, 'me')
+    await db
+      .update(meetingAudio)
+      .set({ createdAt: ago(MEETING_AUDIO_MAX_AGE_MS + MINUTE_MS) })
+      .where(eq(meetingAudio.meetingId, id))
+
+    await deleteStaleMeetingAudio()
+    expect(await stored(lateKey)).toBe(false)
+    expect((await audioRows(id)).every(({ objectDeletedAt }) => objectDeletedAt !== null)).toBe(
       true
     )
   })

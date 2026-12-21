@@ -4,6 +4,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describeSearchSource, SOURCE_LABELS_KEY } from '@/lib/knowledge/connectors/source-identity'
 import {
   useConnectorConfigFields,
   type UseConnectorConfigFieldsOptions,
@@ -13,7 +14,6 @@ import { gmailConnectorMeta } from '@/connectors/gmail/meta'
 import { googleCalendarConnectorMeta } from '@/connectors/google-calendar/meta'
 import { googleDriveConnectorMeta } from '@/connectors/google-drive/meta'
 import type { ConnectorMeta } from '@/connectors/types'
-import { describeSearchSource, SOURCE_LABELS_KEY } from '@/ee/sim-search/lib/source-identity'
 
 describe('useConnectorConfigFields member configuration', () => {
   let container: HTMLDivElement

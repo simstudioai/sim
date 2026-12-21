@@ -45,9 +45,9 @@ import { slackCredentialGroupProviderAdapter } from '@/lib/credential-groups/sla
 import { createOrganizationAccountsGroup } from '@/lib/credential-groups/workspace-accounts'
 import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
 import { approveSearchIntegration } from '@/ee/sim-search/application/search-integrations'
-import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 import {
   configureSlackSearchInstallation,
   listSlackSearchInstallations,

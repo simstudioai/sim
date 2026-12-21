@@ -515,7 +515,7 @@ export class SpeechTrack {
           // A line still set aside has no place to take its speaker yet; the first part of one
           // split at the boundary was reported, and takes it now.
           if (setAside) listener.deferredSpeakers.set(index, speaker)
-          // A speaker for a segment that made no line names a line nobody has, and is ignored.
+          // For a segment that made no line, the main process knows no such line and drops this.
           if (!setAside || setAside.rest) this.emitSpeaker(listener, index, speaker)
         },
         onSpeakersMerged: (from, to) => {

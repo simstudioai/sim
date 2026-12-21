@@ -11,11 +11,11 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isHosted } from '@/lib/core/config/env-flags'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
+import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
+import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
 import { McpClient } from '@/lib/mcp/client'
-import { NativeSearchError } from '@/ee/sim-search/live/http'
-import type { ManagedSearchMcpClient } from '@/ee/sim-search/live/managed-mcp'
-import { managedMcpPayload } from '@/ee/sim-search/live/managed-mcp-payload'
-import { readZoomMcp, searchZoomMcp } from '@/ee/sim-search/live/zoom-mcp'
 
 /** Official Zoom MCP wire shapes over real HTTP; synthetic data, not live Zoom acceptance. */
 const logger = createLogger('SearchZoomE2E')

@@ -3,12 +3,12 @@
 import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/auth-ui'
 import { redirect } from 'next/navigation'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
+import { useSlackSearchOnboarding } from '@/ee/slack-search/hooks/slack-search-onboarding'
 import {
   slackSearchIntegrationsPath,
   slackSearchOnboardingPath,
 } from '@/ee/slack-search/lib/onboarding'
 import { useOAuthSwitchAccount } from '@/hooks/queries/oauth-provider'
-import { useSlackSearchOnboarding } from '@/hooks/queries/slack-search-onboarding'
 
 interface SlackSearchOnboardingProps {
   token: string

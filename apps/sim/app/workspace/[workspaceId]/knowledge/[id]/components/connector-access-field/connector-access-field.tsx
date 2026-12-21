@@ -14,6 +14,7 @@ import {
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { slackSearchSetupHref } from '@/lib/knowledge/connectors/search-setup-navigation'
 import { connectorMemberProvider } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import {
   SettingsEmptyState,
@@ -21,7 +22,6 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import type { ConnectorMeta } from '@/connectors/types'
-import { slackSearchSetupHref } from '@/ee/sim-search/lib/setup-navigation'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
 
 export interface ConnectorAccessSelection {

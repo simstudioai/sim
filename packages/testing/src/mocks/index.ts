@@ -540,6 +540,10 @@ export {
 } from './selector-credential-bundle.mock'
 export { selectorCredentialsMock, selectorCredentialsMockFns } from './selector-credentials.mock'
 export { simSearchConnectorsMock, simSearchConnectorsMockFns } from './sim-search-connectors.mock'
+export {
+  slackSearchInstallationMock,
+  slackSearchInstallationMockFns,
+} from './slack-search-installation.mock'
 // Storage mocks (browser localStorage/sessionStorage)
 export { createMockStorage, setupGlobalStorageMocks } from './storage.mock'
 // Storage service mocks (for @/lib/uploads/core/storage-service)

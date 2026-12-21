@@ -16,10 +16,10 @@ import {
 } from '@/lib/credential-groups/providers'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import { providerIdsForService } from '@/lib/oauth/utils'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
-import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchSavedMemberProvider,

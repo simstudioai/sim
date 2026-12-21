@@ -14,7 +14,7 @@ import {
   getCredentialGroupProviderId,
   isCredentialGroupStandardOAuthProvider,
 } from '@/lib/credential-groups/providers'
-import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 
 /**
  * The providers this deployment can actually enroll.

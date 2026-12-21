@@ -1928,6 +1928,29 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         fillCoordinator()?.noteLoginSubmitted(sender as WebContents, { origin, username, password })
       },
     },
+    // A password the user typed, from the isolated browser preload, struck from the agent's reads.
+    'browser-credentials:password-typed': {
+      kind: 'send',
+      gate: 'browser-page',
+      deviationReason:
+        'only the isolated browser preload sees what the user typed into a password field; app renderers have no page to report on',
+      requires: 'browser',
+      passSender: true,
+      handler: (sender, typed) => {
+        if (!isRecordLike(typed)) return
+        const { origin, fieldId, password } = typed
+        if (
+          typeof origin !== 'string' ||
+          origin.length > MAX_CREDENTIAL_ORIGIN_LENGTH ||
+          typeof fieldId !== 'string' ||
+          !ID_PATTERN.test(fieldId) ||
+          typeof password !== 'string' ||
+          password.length > MAX_SECRET_VALUE_LENGTH
+        )
+          return
+        fillCoordinator()?.notePasswordTyped(sender as WebContents, { origin, fieldId, password })
+      },
+    },
     // The browser preload's word on whether the page kept the user's find or ask-about-page key.
     // Main acts on it only while that keypress is pending, so a page can at most decline it.
     'browser-agent:page-key': {

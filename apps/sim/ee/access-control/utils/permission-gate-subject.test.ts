@@ -68,16 +68,20 @@ describe('the subject a run’s permission gate is decided about', () => {
     )
   })
 
-  /** A declared `null` is the actorless run: there is no group to consult. */
-  it('consults no group when the run declares no acting person', async () => {
-    await assertPermissionsAllowed({
-      userId: 'workspace-billing-owner',
-      workspaceId: 'workspace-1',
-      toolId: 'exa_search',
-      ctx: runDeclaring(null),
-    })
+  /** A declared `null` is the actorless run: the workspace's group applies alone, never the payer. */
+  it('holds a run that declares no acting person to the workspace group alone', async () => {
+    await expect(
+      assertPermissionsAllowed({
+        userId: 'workspace-billing-owner',
+        workspaceId: 'workspace-1',
+        toolId: 'exa_search',
+        ctx: runDeclaring(null),
+      })
+    ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
-    expect(mocks.getUserPermissionConfig).not.toHaveBeenCalled()
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
+      grants: false,
+    })
   })
 
   /** Every surface with exactly one person declares nothing and is unchanged. */

@@ -105,6 +105,80 @@ describe('nameVoices', () => {
     })
   })
 
+  it('does not name a short voice after the one before, whose indicator stayed lit into it', () => {
+    // Sam speaks 3.2 s right after Dana; Zoom keeps Dana lit over 2.2 s of it, then shows Sam.
+    expect(
+      names(
+        [said('Speaker 1', 0, 10_000), said('Speaker 2', 10_000, 13_200)],
+        [shown('Dana', 0, 12_500), shown('Sam', 12_500, 13_500)]
+      )
+    ).toEqual({ 'Speaker 1': 'Dana', 'Speaker 2': null })
+  })
+
+  it('does not name a voice that only interjects while someone else stays lit after them', () => {
+    const others: VoiceSpeech[] = []
+    for (let i = 0; i < 10; i++) {
+      others.push(said('Speaker 1', i * 5_000, i * 5_000 + 4_000))
+      others.push(said('Speaker 2', i * 5_000 + 4_000, i * 5_000 + 5_000))
+    }
+    expect(names(others, [shown('Dana', 0, 51_000)])).toEqual({
+      'Speaker 1': 'Dana',
+      'Speaker 2': null,
+    })
+  })
+
+  it('names the only other person in the call when they were shown speaking too briefly', () => {
+    const others = [said('Speaker 1', 0, 5_000)]
+    const pair = [alone('Owen', 0, 60_000), alone('Dana', 0, 60_000)]
+    expect(names(others, [shown('Dana', 0, 3_300), ...pair], [], 'Owen')).toEqual({
+      'Speaker 1': 'Dana',
+    })
+    expect(names(others, [shown('Sam', 0, 3_300), ...pair], [], 'Owen')).toEqual({
+      'Speaker 1': null,
+    })
+  })
+
+  it('names no voice after a device, a room or a placeholder shown in place of a person', () => {
+    for (const name of [
+      'Dana’s iPhone',
+      'iPhone 15',
+      'Galaxy S23',
+      'Pixel 8',
+      'Dana’s Pixel',
+      'Conference Room 4B',
+      'Boardroom',
+      'Board Room',
+      'Conf Room 3',
+      'Huddle Room 2',
+      'Room 12',
+      'Guest',
+      'Guest 2',
+      'Guest (unverified)',
+      'Zoom user',
+      'Call-in User 2',
+      '+1 (415) 555-0100',
+    ]) {
+      expect(names([said('Speaker 1', 0, 4_000)], [shown(name, 0, 4_000)])).toEqual({
+        'Speaker 1': null,
+      })
+    }
+  })
+
+  it('names a voice after a person whose name reads like a device, a room or a guest', () => {
+    for (const name of [
+      'Guest, John',
+      'Room, Adrian',
+      'Galaxy Smith',
+      'Ana Pixel',
+      'Roomi Pixley',
+      'Iphoneé Diaz',
+    ]) {
+      expect(names([said('Speaker 1', 0, 4_000)], [shown(name, 0, 4_000)])).toEqual({
+        'Speaker 1': name,
+      })
+    }
+  })
+
   it('says nothing of a voice the app showed nobody for, so its name stands', () => {
     expect(
       names(

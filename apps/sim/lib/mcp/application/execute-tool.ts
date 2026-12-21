@@ -206,24 +206,25 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       )
     }
     const userId = requireMcpCredentialUserId(principal)
-    /** Gated on whom the run's own gate decided about; the credentials stay the actor's. */
+    /**
+     * Gated on whom the run's own gate decided about, or on the workspace's group alone for a run
+     * no person started; the credentials stay the actor's.
+     */
     const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
       capabilityGovernedPrincipalSubject(principal)
-    if (capabilityGovernedUserId) {
-      try {
-        await assertPermissionsAllowed({
-          userId: capabilityGovernedUserId,
-          workspaceId: context.workspaceId,
-          toolKind: 'mcp',
-          grants: capabilityGovernedHoldsGrants,
-        })
-      } catch (error) {
-        recordPermissionGroupRefusal(error, {
-          toolId: createMcpToolId(context.server.id, input.toolName),
-          context: { callerPrincipal: principal, workspaceId: context.workspaceId, workflowId: '' },
-        })
-        throw error
-      }
+    try {
+      await assertPermissionsAllowed({
+        userId: capabilityGovernedUserId ?? undefined,
+        workspaceId: context.workspaceId,
+        toolKind: 'mcp',
+        grants: capabilityGovernedHoldsGrants,
+      })
+    } catch (error) {
+      recordPermissionGroupRefusal(error, {
+        toolId: createMcpToolId(context.server.id, input.toolName),
+        context: { callerPrincipal: principal, workspaceId: context.workspaceId },
+      })
+      throw error
     }
     input.signal?.throwIfAborted()
 

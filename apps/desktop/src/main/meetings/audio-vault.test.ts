@@ -70,6 +70,16 @@ it('refuses a file that was changed on disk', async () => {
   await expect(readAll()).rejects.toThrow()
 })
 
+it('refuses a record that claims more than the file holds, before making room for it', async () => {
+  hear()
+  await vault.seal(TARGET)
+  const path = join(dir, files()[0])
+  const bytes = readFileSync(path)
+  bytes.writeUInt32BE(0xffff_ffff, 0)
+  writeFileSync(path, bytes)
+  await expect(readAll()).rejects.toThrow('not as it was written')
+})
+
 it('cannot read what another run wrote, which deletes it at launch', async () => {
   hear()
   await vault.seal(TARGET)
@@ -111,6 +121,31 @@ it('takes nothing more once sealed, and nothing at all of a track given up on', 
   hear(TARGET, 'me')
   expect(vault.sealed(TARGET, 'me')).toEqual(sealed)
   expect(vault.tracksFor(TARGET).map(({ track }) => track)).toEqual(['me'])
+})
+
+it('opens no file for audio that comes once its capture was sealed or discarded', async () => {
+  hear(TARGET, 'me')
+  await vault.seal(TARGET)
+  hear(TARGET, 'others')
+  // Sealing waits for whatever was opened, so a file would be there by now.
+  await vault.seal(TARGET)
+  expect(files()).toHaveLength(1)
+
+  await vault.discard(TARGET.meetingId)
+  hear(TARGET, 'me')
+  await vault.seal(TARGET)
+  expect(files()).toEqual([])
+
+  const unheard = { ...TARGET, capture: 2 }
+  await vault.discard(unheard.meetingId, unheard.capture)
+  hear(unheard)
+  await vault.seal(unheard)
+  expect(files()).toEqual([])
+
+  const resumed = { ...TARGET, capture: 3 }
+  hear(resumed)
+  await vault.seal(resumed)
+  expect(files()).toHaveLength(1)
 })
 
 it('places a later run of the encoder where the file had got to', async () => {

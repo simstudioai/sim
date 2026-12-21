@@ -3,7 +3,7 @@ import type { ModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 interface ModelVendorSubject {
-  /** The person whose group decides, or `null` when nobody is acting and no group applies. */
+  /** The person acting, or `null` for a caller with no person, such as an API key: the group alone. */
   userId: string | null
   workspaceId?: string | null
   organizationId?: string | null
@@ -11,12 +11,15 @@ interface ModelVendorSubject {
   grants: boolean
 }
 
-/** Whether the acting person's group lets a surface outside the tool executor call a model vendor. */
+/**
+ * Whether the governing group lets a surface outside the tool executor call a model vendor: the
+ * workspace's group, else the organization's default group, else nothing restricts it.
+ */
 export async function isModelVendorAllowed(
   vendor: ModelVendorId,
-  { userId, workspaceId, organizationId, grants }: ModelVendorSubject
+  subject: ModelVendorSubject
 ): Promise<boolean> {
-  if (!userId) return true
+  const { userId, workspaceId, organizationId, grants } = subject
   const config = workspaceId
     ? await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
     : organizationId

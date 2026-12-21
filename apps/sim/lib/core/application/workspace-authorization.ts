@@ -43,20 +43,15 @@ import {
 import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 /**
- * The person whose permission group governs `principal`, or `null` when no
- * group applies to it.
+ * The person acting for `principal`, whose grants may count toward its workspace's group, or
+ * `null` when no person acts.
  *
- * THE one statement of that rule, for the checks that cannot ride on an
- * operation's `capability` because they need the resource in hand — an import's
- * block allowlist, a bulk download's item count. Those sites otherwise reach for
- * whatever user id is nearest, and the nearest one is usually a bystander: a
- * workspace key's creator, or the billing owner an attribution helper
- * substituted. Both would apply a stranger's group to a caller the funnel
- * deliberately passes ungated.
+ * Never whatever user id is nearest, which is usually a bystander: a workspace key's creator, or
+ * the billing owner an attribution helper substituted. A check that gates on the group uses
+ * {@link workspaceCapabilitySubject}, which also holds an API key to its workspace's group.
  *
- * Mirrors {@link authorizeWorkspaceOperation} exactly, including its executor
- * exemption: a run carries the role of whoever triggered it but not their
- * capabilities.
+ * Mirrors {@link authorizeWorkspaceOperation}, including its executor exemption: a run carries
+ * the role of whoever triggered it but not their capabilities.
  */
 export function capabilityGovernedPrincipalUserId(principal: Principal): string | null {
   switch (principal.kind) {
@@ -82,6 +77,21 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
       return subject?.kind === 'sim_user' ? subject.userId : null
     }
   }
+}
+
+/**
+ * Who the workspace's group gates `principal` as, for a check that needs the resource in hand, or
+ * `null` when no group applies. A workspace or organization API key acts as no person, so the
+ * group gates it alone (`userId: null`); otherwise {@link capabilityGovernedPrincipalUserId} with
+ * {@link principalHoldsGrants}, as {@link authorizeWorkspaceOperation} decides.
+ */
+export function workspaceCapabilitySubject(
+  principal: Principal
+): { userId: string | null; grants: boolean } | null {
+  if (principal.kind === 'workspace_api_key' || principal.kind === 'organization_api_key')
+    return { userId: null, grants: false }
+  const userId = capabilityGovernedPrincipalUserId(principal)
+  return userId === null ? null : { userId, grants: principalHoldsGrants(principal, userId) }
 }
 
 /**
@@ -286,15 +296,12 @@ function requirePermission(
 }
 
 /**
- * Refuses an operation whose capability the caller's permission group withholds.
- *
- * Runs only for a principal that stands for a person: an actorless caller,
- * such as a workspace API key, is held to its own scope and role ceiling — see
- * {@link authorizeWorkspaceOperation} for why it passes through rather than
- * being denied.
+ * Refuses an operation whose capability the workspace's permission group withholds. `userId` is
+ * the person acting, whose grants count when `grants` says so; `null` is a caller with no person,
+ * such as a workspace or organization API key, held to the group alone.
  */
 async function requireCapability(
-  userId: string,
+  userId: string | null,
   grants: boolean,
   context: WorkspaceAuthorizationContext,
   operation: WorkspaceOperation,
@@ -629,12 +636,10 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       return
     }
     /**
-     * A workspace API key authorizes as the workspace, so there is no user and
-     * therefore no permission group to resolve — the operation's `capability`
-     * does not apply. Substituting the key's creator would apply a bystander's
-     * group to every caller of a shared key, and would break the key outright
-     * once that person left the organization. The escape is closed at the door
-     * instead: minting a workspace key is itself capability-gated.
+     * A workspace API key authorizes as the workspace, so it is held to the workspace's group,
+     * which governs everything done there, and holds no one's grants. Never the key creator's:
+     * that would apply a bystander's grants to every caller of a shared key and change with
+     * their membership.
      */
     case 'workspace_api_key':
       if (principal.workspaceId !== context.workspaceId) {
@@ -646,13 +651,15 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
       }
+      await requireCapability(null, false, context, operation, options?.executor)
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
-    /** The organization's own authority, in its own workspaces only; no person, so no capability. */
+    /** The organization's own authority, in its own workspaces only, held to each one's group. */
     case 'organization_api_key':
       if (context.workspaceOrganizationId !== principal.organizationId) {
         throw new NoWorkspaceAccessError()
       }
+      await requireCapability(null, false, context, operation, options?.executor)
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
     case 'resource_delegated':
@@ -718,19 +725,10 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
        * The same reasoning with no subject at all: a deployed workflow acts on
        * the workspace's behalf rather than any one member's.
        *
-       * Be careful what this does *not* say. The block, tool and model gate
-       * still runs, but for an actorless run — a schedule, a webhook, a
-       * workspace-key call — `useAuthenticatedUserAsActor` is false, so
-       * `preprocessing.ts` falls back to `resolveSystemBillingAttribution` and
-       * the actor becomes the workspace's billing owner. Those gates therefore
-       * resolve the *payer's* permission group, not the workspace's and not
-       * nobody's. That predates this change and is not a capability the funnel
-       * can reach, but it means a member denied a tool can still reach it by
-       * putting the workflow on a schedule, and a billing owner who happens to
-       * sit in a restrictive group narrows every unattended run in the
-       * workspace. Fixing it means deciding what a workspace itself is allowed
-       * to do, which is a policy question this exemption deliberately leaves
-       * open.
+       * The run's block, tool and model gates still hold it to the workspace's
+       * group: an actorless run — a schedule, a webhook, a workspace-key call —
+       * counts no one's grants, and the group governing a workspace is the same
+       * whoever the run bills. Operation capabilities are not rechecked here.
        */
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
