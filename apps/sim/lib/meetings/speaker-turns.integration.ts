@@ -1,8 +1,8 @@
 /**
  * Naming voices after who Zoom, Meet or Teams showed speaking, against real PostgreSQL: turns kept
  * once however often they are sent and only up to a meeting's cap, the owner's name over the app's
- * over speech-to-text's, names given again when the labels change, and turns let go of once the
- * notes are written.
+ * over speech-to-text's, and names given again when the labels change. Removing turns once the
+ * notes are done is covered by the cleanup suite.
  */
 import { db } from '@sim/db'
 import { meeting, meetingSegment, meetingSpeaker, meetingSpeakerTurn } from '@sim/db/schema'
