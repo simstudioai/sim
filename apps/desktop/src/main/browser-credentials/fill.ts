@@ -67,8 +67,6 @@ export interface FillCoordinatorDeps {
   openPasswordSettings?: () => void
   /** Whether the agent is acting on a page now, so its keys never drive the user's list. */
   agentActing?: (contents: WebContents) => boolean
-  /** Whether the agent can reach `contents`, so its requests are checked for a password the user fills there. */
-  agentReaches?: (contents: WebContents) => boolean
 }
 
 interface FillTarget {
@@ -429,16 +427,10 @@ export class FillCoordinator {
       const password = state.hasPasswordField ? credential.password : undefined
       const byAgent = target.agentScopeId !== undefined
       // Every filled password is struck from what the agent reads, so a tab it reaches only later
-      // shows it nothing either. The page itself is masked only for the agent's own fills, so the
-      // user's reveal toggle and their own form keep working; requests carrying the user's are
-      // refused once the agent can reach the tab.
-      if (password)
-        agentSecrets.remember(
-          password,
-          contents,
-          state.origin,
-          byAgent ? {} : { agentReaches: () => this.deps.agentReaches?.(contents) === true }
-        )
+      // shows it nothing either. Only the agent's own fills are masked in the page and kept out of
+      // its requests, so the user's reveal toggle and their own form keep working.
+      if (password && byAgent) agentSecrets.rememberAgentFill(password, contents, state.origin)
+      else if (password) agentSecrets.rememberUserEntry(password, contents, state.origin)
       try {
         contents.send('browser-credentials:fill', {
           requestId,
@@ -781,16 +773,15 @@ export class FillCoordinator {
 
   /**
    * A password the user typed into a page, struck from the agent's reads like a filled one, so
-   * the agent never learns it from that tab, however much later it arrives there. Requests are
-   * left alone. An empty value means the user cleared the field, which forgets what they had
-   * typed there.
+   * the agent never learns it from that tab, however much later it arrives there. An empty value
+   * means the user cleared the field, which forgets what they had typed there.
    */
   notePasswordTyped(contents: WebContents, typed: CredentialPasswordTyped): void {
     const origin = normalizeOrigin(typed.origin)
     if (this.disposed || contents.isDestroyed() || origin === null) return
     if (origin !== normalizeOrigin(contents.getURL())) return
     if (!typed.password) agentSecrets.forget(contents, typed.fieldId)
-    else agentSecrets.remember(typed.password, contents, origin, { field: typed.fieldId })
+    else agentSecrets.rememberUserEntry(typed.password, contents, origin, typed.fieldId)
   }
 
   /**

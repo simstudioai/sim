@@ -3194,7 +3194,7 @@ function initializeTabView(
       const agentOwned = agentOwnsPopupFrom(contents)
       const background = details.disposition === 'background-tab'
       // Its request would be refused too; denied here, the address never reaches the tab strip.
-      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url, contents))
+      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
         return { action: 'deny' }
       const adopt = canAdoptPopup(contents, details.url)
       // Only Chromium can carry a form POST with its initiator; never reissue one as a GET.

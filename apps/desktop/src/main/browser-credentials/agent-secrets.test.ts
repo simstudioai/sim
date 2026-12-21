@@ -28,7 +28,7 @@ function page(id = 1, url = 'https://example.com/login') {
 describe('passwords the agent filled', () => {
   it('are struck from reads in every form a page or script can give them', () => {
     const secrets = new AgentSecrets()
-    secrets.remember(SECRET, page().contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, page().contents, 'https://example.com')
     const canonical = new URL(`https://example.com/login?p=${SECRET}`).href
     for (const read of [
       `value=${JSON.stringify(SECRET)}`,
@@ -56,7 +56,7 @@ describe('passwords the agent filled', () => {
 
   it('are found in an address however it was encoded, so its request is refused', () => {
     const secrets = new AgentSecrets()
-    secrets.remember('ab+cd%ef', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('ab+cd%ef', page().contents, 'https://example.com')
     expect(secrets.contains(new URL('https://example.com/?p=ab+cd%ef').href)).toBe(true)
     expect(secrets.contains(`https://example.com/?p=${encodeURI('ab+cd%ef')}`)).toBe(true)
     expect(secrets.contains('https://example.com/dashboard')).toBe(false)
@@ -68,7 +68,7 @@ describe('passwords the agent filled', () => {
     const other = page()
     ;(other.contents as { id: number }).id = 2
     expect(secrets.watches(undefined)).toBe(false)
-    secrets.remember(SECRET, filled.contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, filled.contents, 'https://example.com')
     expect(secrets.watches(filled.contents)).toBe(true)
     expect(secrets.watches(undefined)).toBe(true)
     expect(secrets.watches(other.contents)).toBe(false)
@@ -76,65 +76,65 @@ describe('passwords the agent filled', () => {
 
   it('strike a password that contains another one without leaving part of either', () => {
     const secrets = new AgentSecrets()
-    secrets.remember('hunter2024', page().contents, 'https://example.com')
-    secrets.remember('hunter2024-extended', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('hunter2024', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('hunter2024-extended', page().contents, 'https://example.com')
     expect(secrets.redact('value="hunter2024-extended"')).toBe('value="[redacted]"')
   })
 
   it('handle the longest password the vault accepts without stalling', () => {
     const secrets = new AgentSecrets()
     const long = 'x'.repeat(65_536)
-    secrets.remember(long, page().contents, 'https://example.com')
+    secrets.rememberAgentFill(long, page().contents, 'https://example.com')
     expect(secrets.redact(`value="${long.slice(0, 4_000)}"`)).toBe('value="[redacted]"')
   })
 
   it('refuse a request with a short password only where it is a whole URL value', () => {
     const secrets = new AgentSecrets()
-    secrets.remember('test', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('test', page().contents, 'https://example.com')
     expect(secrets.contains('https://test.example/x')).toBe(false)
     expect(secrets.contains('https://example.com/?p=test&next=1')).toBe(true)
 
-    secrets.remember('password', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('password', page().contents, 'https://example.com')
     expect(secrets.contains('https://example.com/forgot-password')).toBe(false)
     expect(secrets.contains('https://example.com/?p=pass%77ord')).toBe(true)
   })
 
   it('strike a short password from a read wherever it stands as a word of its own', () => {
     const secrets = new AgentSecrets()
-    secrets.remember('hunter22', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('hunter22', page().contents, 'https://example.com')
     expect(secrets.redact('Your password: hunter22')).toBe('Your password: [redacted]')
     expect(secrets.redact('mot de passe «hunter22».')).toBe('mot de passe «[redacted]».')
     expect(secrets.redact('value="hunter22"')).toBe('value="[redacted]"')
     // Never inside a longer word, in any script.
     expect(secrets.redact('xhunter22 hunter22é hunter223')).toBe('xhunter22 hunter22é hunter223')
 
-    secrets.remember('test', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('test', page().contents, 'https://example.com')
     expect(secrets.redact('Latest test results')).toBe('Latest [redacted] results')
   })
 
   it('strike a short password a read holds encoded, by the same word rule', () => {
     const secrets = new AgentSecrets()
-    secrets.remember('p@ss', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('p@ss', page().contents, 'https://example.com')
     expect(secrets.redact('code: p%2540ss.')).toBe('code: [redacted].')
     expect(secrets.redact('/u/p%2540ss/x')).toBe('/u/[redacted]/x')
 
-    secrets.remember('a@ b', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('a@ b', page().contents, 'https://example.com')
     expect(secrets.redact('x a%40 b y')).toBe('x [redacted] y')
   })
 
   it('leave reads alone for a password of three characters or fewer, but still refuse requests', () => {
     const secrets = new AgentSecrets()
-    secrets.remember('ab', page().contents, 'https://example.com')
+    secrets.rememberAgentFill('ab', page().contents, 'https://example.com')
     expect(secrets.redact('ab cd ab')).toBe('ab cd ab')
     expect(secrets.contains('https://example.com/?p=ab')).toBe(true)
 
-    secrets.remember(' ab ', page().contents, 'https://example.com')
+    secrets.rememberAgentFill(' ab ', page().contents, 'https://example.com')
     expect(secrets.redact('ab cd')).toBe('ab cd')
   })
 
   it('rewrite only the line a password was decoded from, leaving the rest of the text', () => {
     const secrets = new AgentSecrets()
-    secrets.remember(SECRET, page().contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, page().contents, 'https://example.com')
     expect(secrets.redact(`C++\nhttps://example.com/?p=${SECRET.replace(' ', '+')}\na+b`)).toBe(
       'C++\nhttps://example.com/?p=[redacted]\na+b'
     )
@@ -151,8 +151,8 @@ describe('passwords the agent filled', () => {
     const first = page()
     const second = page()
     ;(second.contents as { id: number }).id = 2
-    secrets.remember(SECRET, first.contents, 'https://example.com')
-    secrets.remember(SECRET, second.contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, first.contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, second.contents, 'https://example.com')
     second.fire('destroyed')
     expect(secrets.contains(SECRET)).toBe(true)
   })
@@ -161,7 +161,7 @@ describe('passwords the agent filled', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const secrets = new AgentSecrets()
     const { contents, fire } = page()
-    secrets.remember(SECRET, contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, contents, 'https://example.com')
     const day = 24 * 60 * 60_000
     vi.spyOn(performance, 'now').mockReturnValue(performance.now() + day)
     vi.advanceTimersByTime(day)
@@ -174,7 +174,7 @@ describe('passwords the agent filled', () => {
   it('are forgotten when the page leaves for another site or closes', () => {
     const secrets = new AgentSecrets()
     const { contents, fire } = page()
-    secrets.remember(SECRET, contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, contents, 'https://example.com')
     fire('did-navigate', {}, 'https://example.com/home')
     expect(secrets.contains(SECRET)).toBe(true)
     fire('did-navigate', {}, 'https://other.example/')
@@ -183,28 +183,30 @@ describe('passwords the agent filled', () => {
 })
 
 describe('passwords the user entered', () => {
-  const USER = { agentReaches: () => false }
-
-  it('are struck from reads before the agent reaches their tab, and its requests checked after', () => {
+  it.each([
+    ['picked', undefined],
+    ['typed', 'field-1'],
+  ])('are struck from reads but never refuse a request when %s', (_how, field) => {
     const secrets = new AgentSecrets()
     const { contents, fire } = page()
-    let reached = false
-    secrets.remember(SECRET, contents, 'https://example.com', { agentReaches: () => reached })
-    expect(secrets.redact(`Your password is ${SECRET}`, contents)).toBe(
-      'Your password is [redacted]'
-    )
+    secrets.rememberUserEntry('hunter2024', contents, 'https://example.com', field)
     expect(secrets.watches(contents)).toBe(false)
-    expect(secrets.watches(undefined)).toBe(false)
-    const navigation = { url: `https://example.com/?p=${SECRET}`, preventDefault: vi.fn() }
-    fire('will-frame-navigate', navigation)
-    expect(navigation.preventDefault).not.toHaveBeenCalled()
 
-    reached = true
+    // The agent's own fill has the page's requests checked, for that password alone.
+    secrets.rememberAgentFill(SECRET, contents, 'https://example.com')
     expect(secrets.watches(contents)).toBe(true)
-    fire('will-frame-navigate', navigation)
-    expect(navigation.preventDefault).toHaveBeenCalled()
-    fire('did-navigate', {}, 'https://other.example/')
-    expect(secrets.redact(SECRET, contents)).toBe(SECRET)
+    const url = 'https://example.com/login?password=hunter2024'
+    const signIn = { url, preventDefault: vi.fn() }
+    fire('will-frame-navigate', signIn)
+    expect(signIn.preventDefault).not.toHaveBeenCalled()
+    expect(secrets.contains(url)).toBe(false)
+    const leak = {
+      url: `https://example.com/?p=${encodeURIComponent(SECRET)}`,
+      preventDefault: vi.fn(),
+    }
+    fire('will-frame-navigate', leak)
+    expect(leak.preventDefault).toHaveBeenCalled()
+    expect(secrets.redact(url, contents)).toBe('https://example.com/login?password=[redacted]')
   })
 
   it('apply only to their own tab and pages on their origin, never to other sites', () => {
@@ -213,17 +215,15 @@ describe('passwords the user entered', () => {
     const sameSite = page(2, 'https://x.example/account').contents
     const otherSite = page(3, 'https://y.example/').contents
     // A page can put words of its choosing in a field the user types into.
-    secrets.remember('Unauthorized', typedIn, 'https://x.example', USER)
+    secrets.rememberUserEntry('Unauthorized', typedIn, 'https://x.example')
     const read = 'Status: Unauthorized'
     expect(secrets.redact(read, typedIn)).toBe('Status: [redacted]')
     expect(secrets.redact(read, sameSite)).toBe('Status: [redacted]')
     expect(secrets.redact(read, otherSite)).toBe(read)
     expect(secrets.redact(read)).toBe(read)
-    expect(secrets.contains('https://y.example/?q=Unauthorized', otherSite)).toBe(false)
-    expect(secrets.contains('https://y.example/?q=Unauthorized')).toBe(false)
 
     // The agent's own fill still applies everywhere.
-    secrets.remember(SECRET, typedIn, 'https://x.example')
+    secrets.rememberAgentFill(SECRET, typedIn, 'https://x.example')
     expect(secrets.redact(SECRET, otherSite)).toBe('[redacted]')
     expect(secrets.redact(SECRET)).toBe('[redacted]')
   })
@@ -238,38 +238,19 @@ describe('passwords the user entered', () => {
       frame === loginFrame ? login : undefined
     )
     try {
-      secrets.remember(SECRET, login, 'https://x.example', USER)
+      secrets.rememberUserEntry(SECRET, login, 'https://x.example')
       expect(secrets.redact(`got ${SECRET}`, popup)).toBe('got [redacted]')
-      expect(secrets.contains(`https://y.example/?p=${encodeURIComponent(SECRET)}`, popup)).toBe(
-        true
-      )
       expect(secrets.redact(SECRET, page(3, 'https://y.example/other').contents)).toBe(SECRET)
     } finally {
       vi.mocked(webContents.fromFrame).mockReset()
     }
   })
 
-  it('never refuse a request for what the user typed, even beside a filled password', () => {
-    const secrets = new AgentSecrets()
-    const { contents, fire } = page()
-    const agentReaches = () => true
-    secrets.remember('2024', contents, 'https://example.com', { field: '1' })
-    expect(secrets.watches(contents)).toBe(false)
-
-    secrets.remember(SECRET, contents, 'https://example.com', { agentReaches })
-    expect(secrets.watches(contents)).toBe(true)
-    const report = { url: 'https://example.com/report?year=2024', preventDefault: vi.fn() }
-    fire('will-frame-navigate', report)
-    expect(report.preventDefault).not.toHaveBeenCalled()
-    expect(secrets.contains(report.url, contents)).toBe(false)
-    expect(secrets.redact(report.url, contents)).toBe('https://example.com/report?year=[redacted]')
-  })
-
   it('stay struck in a tab whose address carried them, whatever site it goes to', () => {
     const secrets = new AgentSecrets()
     const { contents, fire } = page()
-    secrets.remember(SECRET, contents, 'https://example.com', { field: '1' })
-    secrets.remember('never-in-address', contents, 'https://example.com', { field: '2' })
+    secrets.rememberUserEntry(SECRET, contents, 'https://example.com', '1')
+    secrets.rememberUserEntry('never-in-address', contents, 'https://example.com', '2')
     const url = `https://other.example/?p=${encodeURIComponent(SECRET)}`
     fire('did-navigate', {}, url)
     expect(secrets.redact(url, contents)).toBe('https://other.example/?p=[redacted]')
@@ -286,19 +267,9 @@ describe('passwords the user entered', () => {
     const secrets = new AgentSecrets()
     const url = `https://example.com/login?p=${encodeURIComponent(SECRET)}`
     const { contents, fire } = page(1, url)
-    secrets.remember(SECRET, contents, 'https://example.com', { field: '1' })
+    secrets.rememberUserEntry(SECRET, contents, 'https://example.com', '1')
     fire('did-navigate', {}, 'https://other.example/')
     expect(secrets.redact(url, contents)).toBe('https://example.com/login?p=[redacted]')
-  })
-
-  it('are forgotten with their site when filled, so they never refuse what another site sends', () => {
-    const secrets = new AgentSecrets()
-    const { contents, fire } = page()
-    secrets.remember('admin1', contents, 'https://example.com', { agentReaches: () => true })
-    fire('did-navigate', {}, 'https://example.com/u/admin1')
-    expect(secrets.watches(contents)).toBe(true)
-    fire('did-navigate', {}, 'https://other.example/')
-    expect(secrets.watches(contents)).toBe(false)
   })
 
   it('strike a long pasted password as entered', () => {
@@ -307,7 +278,7 @@ describe('passwords the user entered', () => {
     const long = Array.from({ length: 600 }, (_, index) =>
       String.fromCharCode(97 + (index % 26))
     ).join('')
-    secrets.remember(long, contents, 'https://example.com', { field: '1' })
+    secrets.rememberUserEntry(long, contents, 'https://example.com', '1')
     expect(secrets.redact(`value="${long}"`, contents)).toBe('value="[redacted]"')
   })
 
@@ -315,7 +286,7 @@ describe('passwords the user entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
     const long = 'saved-password '.repeat(40).trim()
-    secrets.remember(long, contents, 'https://example.com', USER)
+    secrets.rememberUserEntry(long, contents, 'https://example.com')
     const encoded = Buffer.from(long).toString('base64')
     expect(secrets.redact(`token ${encoded}`, contents)).not.toContain(encoded)
   })
@@ -323,9 +294,8 @@ describe('passwords the user entered', () => {
   it('keep only the latest value typed into a field', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
-    const options = { field: '1' }
-    secrets.remember('typed-pass', contents, 'https://example.com', options)
-    secrets.remember('typed-password', contents, 'https://example.com', options)
+    secrets.rememberUserEntry('typed-pass', contents, 'https://example.com', '1')
+    secrets.rememberUserEntry('typed-password', contents, 'https://example.com', '1')
     expect(secrets.redact('typed-pass typed-password', contents)).toBe('typed-pass [redacted]')
   })
 
@@ -333,9 +303,12 @@ describe('passwords the user entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
     for (let index = 0; index < 20; index++) {
-      secrets.remember(`typed-password-${index}`, contents, 'https://example.com', {
-        field: String(index),
-      })
+      secrets.rememberUserEntry(
+        `typed-password-${index}`,
+        contents,
+        'https://example.com',
+        String(index)
+      )
     }
     expect(secrets.redact('typed-password-3', contents)).toBe('typed-password-3')
     expect(secrets.redact('typed-password-4', contents)).toBe('[redacted]')
@@ -345,13 +318,12 @@ describe('passwords the user entered', () => {
   it('never push a password the agent filled out of the list', () => {
     const secrets = new AgentSecrets()
     const filled = page()
-    secrets.remember(SECRET, filled.contents, 'https://example.com')
+    secrets.rememberAgentFill(SECRET, filled.contents, 'https://example.com')
     for (let index = 0; index < 150; index++) {
-      secrets.remember(
+      secrets.rememberUserEntry(
         `typed-password-${index}`,
         page(index + 2).contents,
-        'https://example.com',
-        USER
+        'https://example.com'
       )
     }
     expect(secrets.redact(SECRET)).toBe('[redacted]')
