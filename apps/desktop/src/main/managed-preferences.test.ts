@@ -2,8 +2,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readManagedBoolean } from '@/main/managed-preferences'
+
+vi.mock('@/main/windows-helper', () => import('@/test/windows-helper-mock'))
 
 const DOMAIN = 'ai.sim.desktop'
 
@@ -74,5 +76,47 @@ describe.skipIf(process.platform !== 'darwin')('readManagedBoolean', () => {
 
     expect(read()).toBeNull()
     expect(read('ai.sim.other')).toBeNull()
+  })
+})
+
+/** Against the real registry, whose policy keys only an administrator (as on CI) can write. */
+describe.runIf(process.platform === 'win32')('readManagedBoolean on Windows', () => {
+  const domain = `ai.sim.desktop.test-${process.pid}`
+  const machine = `HKLM\\Software\\Policies\\${domain}`
+  const user = `HKCU\\Software\\Policies\\${domain}`
+  const own = `HKCU\\Software\\${domain}`
+  const read = () => readManagedBoolean(domain, 'disableAutoUpdates')
+  const reg = (...args: string[]) => execFileSync('reg.exe', args, { stdio: 'ignore' })
+  const write = (key: string, value: string, type = 'REG_DWORD') =>
+    reg('add', key, '/v', 'disableAutoUpdates', '/t', type, '/d', value, '/f')
+
+  afterEach(() => {
+    for (const key of [machine, user, own]) {
+      try {
+        reg('delete', key, '/f')
+      } catch {}
+    }
+  })
+
+  it("reads a user's policy, and lets the machine's override it", () => {
+    write(user, '1')
+    expect(read()).toBe(true)
+
+    write(machine, '0')
+    expect(read()).toBe(false)
+  })
+
+  it('ignores a value outside the policy keys, which the user could write', () => {
+    write(own, '1')
+
+    expect(read()).toBeNull()
+  })
+
+  it('treats a value that is not 1 or 0 as unset', () => {
+    write(machine, 'true', 'REG_SZ')
+    expect(read()).toBeNull()
+
+    write(machine, '2')
+    expect(read()).toBeNull()
   })
 })

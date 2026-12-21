@@ -372,19 +372,18 @@ const NOOP_UPDATER_HANDLE: UpdaterHandle = {
 }
 
 /**
- * Shell state when an organization deploys and updates Sim itself: a
- * configuration profile sets `disableAutoUpdates` in the app's preference domain
- * (its bundle ID, `ai.sim.desktop` for production), the key Claude Desktop also
- * uses. Sim then never checks for, downloads, or offers an update.
+ * Shell state when an organization deploys and updates Sim itself: a macOS
+ * configuration profile or a Windows policy sets `disableAutoUpdates` for the
+ * app's ID (`ai.sim.desktop` for production), the key Claude Desktop also uses.
+ * Sim then never checks for, downloads, or offers an update.
  */
 const POLICY_DISABLED_UPDATER_HANDLE: UpdaterHandle = {
   ...NOOP_UPDATER_HANDLE,
   getState: () => ({ status: 'idle', disabledByPolicy: true }),
 }
 
-/** Reads only the profile-installed value, so a user cannot opt out with `defaults write`. */
-function updatesDisabledByPolicy(platform: NodeJS.Platform): boolean {
-  if (platform !== 'darwin') return false
+/** Reads only what an administrator set, so a user cannot opt out on their own. */
+function updatesDisabledByPolicy(): boolean {
   const bundleId = CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].appId
   return readManagedBoolean(bundleId, 'disableAutoUpdates') === true
 }
@@ -567,7 +566,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
     }
     clearInstallState()
   }
-  if (updatesDisabledByPolicy(platformName)) {
+  if (updatesDisabledByPolicy()) {
     deps.events.record('update_disabled_by_policy', {})
     return POLICY_DISABLED_UPDATER_HANDLE
   }
