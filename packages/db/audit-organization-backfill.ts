@@ -50,6 +50,9 @@ export async function backfillAuditOrganizations(
     deadline,
   }: AuditOrganizationBackfillOptions
 ): Promise<AuditOrganizationBackfillResult> {
+  if (!Number.isInteger(batchBlocks) || batchBlocks < 1) {
+    throw new Error('batchBlocks must be a positive integer')
+  }
   const [{ blocks }] = await sql<{ blocks: number }[]>`
     SELECT (pg_relation_size('audit_log') / current_setting('block_size')::int)::int AS blocks
   `
