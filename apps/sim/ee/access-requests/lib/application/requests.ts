@@ -134,15 +134,43 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
     const organizationId = context.organizationId
     if (!organizationId)
       return { enabled: false, organizationId, entries: [], total: 0, hasMore: false }
-    const enabled = await isAccessRequestEnabled(organizationId, executor)
-    const catalog = await loadAccessRequestCatalog(
-      {
-        userId: subjectUserId,
-        organizationId,
-        workspaceId: context.workspaceId,
-      },
-      input.targetKind
-    )
+    const [enabled, catalog, policy, pending] = await Promise.all([
+      isAccessRequestEnabled(organizationId, executor),
+      loadAccessRequestCatalog(
+        {
+          userId: subjectUserId,
+          organizationId,
+          workspaceId: context.workspaceId,
+        },
+        input.targetKind
+      ),
+      /** Only a budget is asked about: it reads no group policy, so none is loaded. */
+      input.targetKind === 'workspace_usage_limit'
+        ? { entitled: false, group: null, grantItems: [], limit: null }
+        : loadAccessRequestPolicy(executor, context, subjectUserId),
+      executor
+        .select({
+          id: permissionAccessRequest.id,
+          targetKey: permissionAccessRequest.targetKey,
+          membershipId: permissionAccessRequest.membershipId,
+          groupId: permissionAccessRequest.groupId,
+          workspaceId: permissionAccessRequest.workspaceId,
+        })
+        .from(permissionAccessRequest)
+        .where(
+          and(
+            eq(permissionAccessRequest.organizationId, organizationId),
+            eq(permissionAccessRequest.requesterId, subjectUserId),
+            or(
+              eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input)),
+              eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(organizationId))
+            ),
+            eq(permissionAccessRequest.status, 'pending'),
+            input.targetKey ? eq(permissionAccessRequest.targetKey, input.targetKey) : undefined
+          )
+        )
+        .limit(ACCESS_REQUEST_MAX_PENDING),
+    ])
     const search = input.search?.toLowerCase() ?? ''
     const targets = listAccessRequestTargets(catalog).filter((target) => {
       const description = describeAccessRequestTarget(target, catalog)
@@ -155,33 +183,6 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       )
     })
     const offset = input.offset ?? 0
-    /** Only a budget is asked about: it reads no group policy, so none is loaded. */
-    const policy =
-      input.targetKind === 'workspace_usage_limit'
-        ? { entitled: false, group: null, grantItems: [], limit: null }
-        : await loadAccessRequestPolicy(executor, context, subjectUserId)
-    const pending = await executor
-      .select({
-        id: permissionAccessRequest.id,
-        targetKey: permissionAccessRequest.targetKey,
-        membershipId: permissionAccessRequest.membershipId,
-        groupId: permissionAccessRequest.groupId,
-        workspaceId: permissionAccessRequest.workspaceId,
-      })
-      .from(permissionAccessRequest)
-      .where(
-        and(
-          eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, subjectUserId),
-          or(
-            eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input)),
-            eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(organizationId))
-          ),
-          eq(permissionAccessRequest.status, 'pending'),
-          input.targetKey ? eq(permissionAccessRequest.targetKey, input.targetKey) : undefined
-        )
-      )
-      .limit(ACCESS_REQUEST_MAX_PENDING)
     const pendingMemberLimit = pending.find((row) => row.targetKey === 'usage_limit:member')
     const memberLimitMembershipMatches = pendingMemberLimit
       ? await hasCurrentMemberLimitMembership(executor, context, subjectUserId, pendingMemberLimit)

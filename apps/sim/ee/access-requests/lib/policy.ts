@@ -55,10 +55,11 @@ export async function loadAccessRequestPolicy(
     (isHosted
       ? await isOrganizationOnEnterprisePlan(organizationId, 'return-false', executor)
       : isAccessControlEnabled)
-  const [group, grantItems] = !entitled
-    ? [null, []]
-    : await loadGroupAndGrants(userId, organizationId, context.workspaceId, executor)
-  const limit = isHosted ? await loadMemberLimit(executor, organizationId, userId) : null
+  const [governing, limit] = await Promise.all([
+    entitled ? loadGroupAndGrants(userId, organizationId, context.workspaceId, executor) : null,
+    isHosted ? loadMemberLimit(executor, organizationId, userId) : null,
+  ])
+  const [group, grantItems] = governing ?? [null, []]
   return { entitled, group, grantItems, limit }
 }
 
