@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { sentinelConfigSchema } from '@/lib/data-drains/destinations/sentinel-config'
-import { splunkConfigSchema } from '@/lib/data-drains/destinations/splunk-config'
+import { sentinelConfigSchema } from '@/ee/data-drains/lib/destinations/sentinel-config'
+import { splunkConfigSchema } from '@/ee/data-drains/lib/destinations/splunk-config'
 import {
   azureBlobConfigBodySchema,
   bigqueryConfigBodySchema,
@@ -18,7 +18,7 @@ import {
   snowflakeConfigBodySchema,
   updateDataDrainBodySchema,
   webhookConfigBodySchema,
-} from '@/lib/data-drains/validation'
+} from '@/ee/data-drains/lib/validation'
 
 const drainDestinationResponseSchema = z.discriminatedUnion('destinationType', [
   z.object({

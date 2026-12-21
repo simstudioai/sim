@@ -11,10 +11,10 @@ import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
 import { initializeSessionFileProvenance } from '@/lib/execution/remote-sandbox/session-file-provenance'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import type { WorkspaceFileSecretProvenance } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
+import { buildOrgScopeCondition } from '@/ee/audit-logs/lib/query'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 vi.mock('@/lib/core/config/redis', () => redisConfigMock)

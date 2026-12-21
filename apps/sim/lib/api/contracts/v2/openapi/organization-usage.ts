@@ -20,8 +20,8 @@ import {
 } from '@/lib/api/contracts/v2/organization-usage'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
-import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
 import { workspaceBudgetOperations } from '@/lib/billing/application/workspace-budgets/operations'
+import { organizationUsageOperations } from '@/ee/organization-usage/application/operations'
 
 export const organizationUsageOpenApiRoutes = [
   defineOpenApiRoute(

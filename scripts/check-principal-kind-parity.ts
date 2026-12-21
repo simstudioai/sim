@@ -12,7 +12,12 @@ import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SCAN_ROOT = 'apps/sim/lib'
+const SCAN_ROOTS = [
+  'apps/sim/lib',
+  'apps/sim/ee/audit-logs',
+  'apps/sim/ee/data-drains',
+  'apps/sim/ee/organization-usage',
+]
 const OPERATIONS_FILE = 'operations.ts'
 
 /** The pair that must travel together. */
@@ -154,7 +159,7 @@ export function auditSource(file: string, source: string): { findings: Finding[]
 }
 
 function main(): void {
-  const files = walk(join(ROOT, SCAN_ROOT), [])
+  const files = SCAN_ROOTS.flatMap((root) => walk(join(ROOT, root), []))
     .map((file) => relative(ROOT, file))
     .sort()
 
@@ -168,11 +173,11 @@ function main(): void {
 
   if (pairs === 0 && findings.length === 0) {
     findings.push({
-      file: SCAN_ROOT,
+      file: SCAN_ROOTS.join(', '),
       line: 1,
       message:
         `no principalKinds literal naming both ${USER_CREDENTIAL_PRINCIPAL_KINDS.join(' and ')} ` +
-        `was found under ${SCAN_ROOT}. Either no operation admits user credentials any more, or ` +
+        `was found under ${SCAN_ROOTS.join(' or ')}. Either no operation admits user credentials any more, or ` +
         'policies are now written in a form this audit cannot read — both mean it is passing ' +
         'without checking anything.',
     })

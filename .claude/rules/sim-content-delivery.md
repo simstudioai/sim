@@ -9,6 +9,7 @@ paths:
   - "apps/sim/lib/workflows/application/**"
   - "apps/sim/lib/mothership/chat/application/**"
   - "apps/sim/lib/**/application/operations.ts"
+  - "apps/sim/ee/**/application/operations.ts"
   - "apps/sim/lib/mothership/agent-cli/**"
   - "apps/sim/lib/mothership/tools/**"
   - "apps/sim/app/api/v2/**"
