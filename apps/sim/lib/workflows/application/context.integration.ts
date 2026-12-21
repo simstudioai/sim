@@ -36,6 +36,8 @@ const archivedWorkspaceRunId = generateId()
 const snapshotId = generateId()
 const resumedRunId = generateId()
 const conflictingRunId = generateId()
+const finishedRunId = generateId()
+const unclaimedResumeRunId = generateId()
 const workspaceIds = [activeWorkspaceId, archivedWorkspaceId]
 const workflowIds = [activeWorkflowId, archivedWorkflowId, archivedWorkspaceWorkflowId]
 
@@ -102,20 +104,28 @@ beforeAll(async () => {
         workflowId: activeWorkflowId,
         workspaceId: activeWorkspaceId,
       },
+      {
+        executionId: finishedRunId,
+        workflowId: activeWorkflowId,
+        workspaceId: activeWorkspaceId,
+        status: 'completed',
+      },
     ].map((row) => ({
-      ...row,
       id: generateId(),
       stateSnapshotId: snapshotId,
       level: 'info',
       status: 'running',
+      ...row,
       trigger: 'api',
       startedAt: now,
     }))
   )
-  // A claimed resume runs under its own id; `conflictingRunId` also has a log of its own.
-  for (const [parentExecutionId, newExecutionId, workflowId] of [
-    [activeRunId, resumedRunId, activeWorkflowId],
-    [archivedWorkflowRunId, conflictingRunId, archivedWorkflowId],
+  // A claimed resume runs under its own id; `conflictingRunId` also has a log of its own, and a
+  // pending resume has no authority yet.
+  for (const [parentExecutionId, newExecutionId, workflowId, status] of [
+    [activeRunId, resumedRunId, activeWorkflowId, 'claimed'],
+    [archivedWorkflowRunId, conflictingRunId, archivedWorkflowId, 'claimed'],
+    [activeRunId, unclaimedResumeRunId, activeWorkflowId, 'pending'],
   ]) {
     const pausedExecutionId = generateId()
     await db.insert(pausedExecutions).values({
@@ -132,7 +142,7 @@ beforeAll(async () => {
       parentExecutionId,
       newExecutionId,
       contextId: generateId(),
-      status: 'claimed',
+      status,
     })
   }
 })
@@ -235,10 +245,12 @@ describe('workflow application contexts in PostgreSQL', () => {
     ).rejects.toThrow('conflicting durable authority bindings')
   })
 
-  it('reads an unknown run or a mismatched asserted workflow as run not found', async () => {
-    await expect(
-      resolveActiveWorkflowExecutionApplicationContext({ runId: generateId() })
-    ).rejects.toMatchObject(notFound('Run not found'))
+  it('reads an unknown, finished or unclaimed run, or a mismatched asserted workflow, as run not found', async () => {
+    for (const runId of [generateId(), finishedRunId, unclaimedResumeRunId]) {
+      await expect(
+        resolveActiveWorkflowExecutionApplicationContext({ runId })
+      ).rejects.toMatchObject(notFound('Run not found'))
+    }
     await expect(
       resolveActiveWorkflowExecutionApplicationContext({
         runId: activeRunId,
