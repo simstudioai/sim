@@ -201,8 +201,9 @@ export const rollbackWorkspaceFork = defineForkUseCase<
     description: `Rolled back the last promote into "${context.workspace.name}"`,
     metadata: { otherWorkspaceId: input.otherWorkspaceId, ...result },
   }),
-  async afterSuccess({ context, input, result }) {
+  async afterSuccess({ principal, context, input, result }) {
     try {
+      const attribution = resolvePrincipalAuditAttribution(principal)
       const [other] = await db
         .select({ name: workspace.name, actorName: user.name })
         .from(workspace)
@@ -221,7 +222,7 @@ export const rollbackWorkspaceFork = defineForkUseCase<
             ? `Undid the last sync from "${otherName}" — ${pendingActivations} deployment(s) still activating`
             : `Undid the last sync from "${otherName}"`,
         metadata: {
-          actorName: other?.actorName ?? undefined,
+          actorName: attribution.actorId ? (other?.actorName ?? undefined) : attribution.actorName,
           otherWorkspaceId: input.otherWorkspaceId,
           otherWorkspaceName: otherName,
           restored: result.restored,
