@@ -305,6 +305,19 @@ jobs:
         uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
+      # The exporter and uploader suites use only temporary directories, loopback ports and their
+      # own reports, never the docs content the generator checks rewrite, and each keeps about one
+      # core busy. They run beside the generator chain instead of after it (about 2 minutes saved).
+      - name: Verify GitLab CSV export over HTTPS
+        id: gitlab-export
+        background: true
+        run: python3 apps/docs/scripts/test-gitlab-export-e2e.py
+      - name: Verify permission imports over HTTPS
+        id: permission-upload
+        background: true
+        env:
+          PERMISSION_UPLOAD_REPORT_PATH: apps/docs/test-results/permission-upload-e2e.json
+        run: python3 apps/docs/scripts/test-permission-upload-e2e.py
       - name: Generate documentation modules
         uses: ./.github/actions/docs-content-cache
         with:
@@ -319,12 +332,7 @@ jobs:
       - name: Verify native header edge cases
         if: ${{ !cancelled() && steps.generators.outcome != 'skipped' }}
         run: bun run --cwd apps/docs test:headers:e2e
-      - name: Verify GitLab CSV export over HTTPS
-        run: python3 apps/docs/scripts/test-gitlab-export-e2e.py
-      - name: Verify permission imports over HTTPS
-        env:
-          PERMISSION_UPLOAD_REPORT_PATH: apps/docs/test-results/permission-upload-e2e.json
-        run: python3 apps/docs/scripts/test-permission-upload-e2e.py
+      - wait: [gitlab-export, permission-upload]
       - name: Bound the generated content cache
         if: always()
         run: bash .github/actions/docs-content-cache/prune.sh content

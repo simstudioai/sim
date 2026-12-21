@@ -4,3 +4,10 @@
 self-hosted-runner:
   labels:
     - linux-x64-8-core
+
+# actionlint 1.7.12 predates the background, parallel, wait, wait-all and cancel step keys.
+paths:
+  .github/workflows/docs-negotiation.yml:
+    ignore:
+      - 'unexpected key "(background|parallel|wait|wait-all|cancel)"'
+      - 'step must run script'
