@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/browser-extension.yml'
+      - '.github/actions/apt-snapshot/**'
+      - '.github/scripts/install-playwright.sh'
       - 'apps/extension/**'
       - 'packages/browser-extension-protocol/**'
       - 'apps/sim/app/extension/**'
@@ -53,7 +55,10 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/apt-snapshot
+        with:
+          set: chromium
+      - run: bash ../../.github/scripts/install-playwright.sh chromium
         working-directory: apps/extension
       - run: bun run type-check && bun run build && bun run test:e2e
         working-directory: apps/extension
