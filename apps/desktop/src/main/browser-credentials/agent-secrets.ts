@@ -7,10 +7,10 @@ const MAX_SECRETS = 100
 /** Most passwords one page keeps from the user; the oldest goes first. */
 const MAX_USER_SECRETS_PER_PAGE = 16
 /**
- * Longest password the user entered that is kept in every encoded form; a longer one is matched
- * only as entered, so a long paste rebuilt on every keystroke stays cheap.
+ * Longest typed password that is kept in every encoded form; a longer one is matched only as
+ * typed, so a long paste rebuilt on every keystroke stays cheap. Filled passwords have no limit.
  */
-const MAX_ENCODED_USER_SECRET_LENGTH = 512
+const MAX_ENCODED_TYPED_LENGTH = 512
 /** Pages whose own set of passwords to strike is kept between changes. */
 const MAX_SCOPED_SOURCES = 64
 /** Shortest head of a password worth matching where a page read cut a value short. */
@@ -147,10 +147,10 @@ export class AgentSecrets {
     secret: string,
     contents: WebContents,
     origin: string,
-    { agentReaches, key = secret }: RememberOptions = {}
+    { agentReaches, key }: RememberOptions = {}
   ): void {
     const values = [...new Set([secret, secret.replace(/\s+/g, ' ').trim()])].filter(Boolean)
-    const encoded = !agentReaches || secret.length <= MAX_ENCODED_USER_SECRET_LENGTH
+    const encoded = key === undefined || secret.length <= MAX_ENCODED_TYPED_LENGTH
     const forms = new Set<string>()
     const cuts = new Set<string>()
     for (const value of values) {
@@ -175,7 +175,7 @@ export class AgentSecrets {
       }
     }
     const list = agentReaches ? this.userEntries : this.entries
-    const entryKey = `${contents.id}:${key}`
+    const entryKey = `${contents.id}:${key ?? secret}`
     if (agentReaches && !list.has(entryKey)) {
       const onPage = [...list.rkeys()].filter((oldest) => list.peek(oldest)?.contents === contents)
       if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) list.delete(onPage[0])

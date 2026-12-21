@@ -259,6 +259,15 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(`value="${long}"`, contents)).toBe('value="[redacted]"')
   })
 
+  it('strike an encoded copy of a long saved password the user filled', () => {
+    const secrets = new AgentSecrets()
+    const { contents } = page()
+    const long = 'saved-password '.repeat(40).trim()
+    secrets.remember(long, contents, 'https://example.com', USER)
+    const encoded = Buffer.from(long).toString('base64')
+    expect(secrets.redact(`token ${encoded}`, contents)).not.toContain(encoded)
+  })
+
   it('keep only the latest value typed into a field', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
