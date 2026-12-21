@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /**
  * Keeps personal API keys and OAuth access tokens admitted together in semantic
- * operation policies. Resolves local named arrays and spreads; an unreadable
- * value policy fails the audit instead of disappearing from its coverage.
+ * operation policies. Resolves local named arrays, spreads, and conditionals
+ * (each branch is checked as its own policy); an unreadable value policy fails
+ * the audit instead of disappearing from its coverage.
  * Principal branching and declarations outside application/operations.ts still
  * require application authorization tests.
  */
@@ -12,13 +13,10 @@ import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SCAN_ROOTS = [
-  'apps/sim/lib',
-  'apps/sim/ee/audit-logs',
-  'apps/sim/ee/data-drains',
-  'apps/sim/ee/organization-usage',
-]
+const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/ee']
 const OPERATIONS_FILE = 'operations.ts'
+/** Bounds the policies one declaration's conditionals can expand into. */
+const MAX_ALTERNATIVES = 64
 
 /** The pair that must travel together. */
 export const USER_CREDENTIAL_PRINCIPAL_KINDS = ['personal_api_key', 'oauth_access_token'] as const
@@ -59,8 +57,9 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
   }
   collect(file)
 
-  function readKinds(node: ts.Node, seen = new Set<string>()): string[] | undefined {
-    if (ts.isStringLiteral(node)) return [node.text]
+  /** Every kind list the expression can produce: one per combination of conditional branches. */
+  function readKinds(node: ts.Node, seen = new Set<string>()): string[][] | undefined {
+    if (ts.isStringLiteral(node)) return [[node.text]]
     if (ts.isLiteralTypeNode(node)) return readKinds(node.literal, seen)
     if (ts.isTypeOperatorNode(node)) return readKinds(node.type, seen)
     if (
@@ -86,32 +85,55 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
       return readKinds(initializer, new Set([...seen, node.text]))
     }
     if (ts.isSpreadElement(node)) return readKinds(node.expression, seen)
+    if (ts.isConditionalExpression(node)) {
+      const whenTrue = readKinds(node.whenTrue, seen)
+      const whenFalse = readKinds(node.whenFalse, seen)
+      if (!whenTrue || !whenFalse) return undefined
+      const alternatives = [...whenTrue, ...whenFalse]
+      return alternatives.length > MAX_ALTERNATIVES ? undefined : alternatives
+    }
     if (ts.isArrayLiteralExpression(node) || ts.isTupleTypeNode(node)) {
-      const kinds: string[] = []
+      let alternatives: string[][] = [[]]
       for (const element of node.elements) {
         const resolved = readKinds(element, seen)
         if (!resolved) return undefined
-        kinds.push(...resolved)
+        alternatives = alternatives.flatMap((prefix) =>
+          resolved.map((kinds) => [...prefix, ...kinds])
+        )
+        if (alternatives.length > MAX_ALTERNATIVES) return undefined
       }
-      return kinds
+      return alternatives
     }
     return undefined
   }
 
-  function visit(node: ts.Node): void {
+  /** The expression a `principalKinds` member declares, or `null` for any other node. */
+  function policyValue(node: ts.Node): ts.Node | undefined | null {
     if (
-      (ts.isPropertyAssignment(node) || ts.isPropertySignature(node)) &&
-      node.name.getText(file).replace(/['"]/g, '') === 'principalKinds'
+      !(
+        ts.isPropertyAssignment(node) ||
+        ts.isPropertySignature(node) ||
+        ts.isShorthandPropertyAssignment(node)
+      ) ||
+      node.name.getText(file).replace(/['"]/g, '') !== 'principalKinds'
     ) {
-      const value = ts.isPropertyAssignment(node) ? node.initializer : node.type
-      const kinds = value && readKinds(value)
+      return null
+    }
+    if (ts.isPropertyAssignment(node)) return node.initializer
+    if (ts.isShorthandPropertyAssignment(node)) return node.name
+    return node.type
+  }
+
+  function visit(node: ts.Node): void {
+    const value = policyValue(node)
+    if (value !== null) {
+      const alternatives = value && readKinds(value)
+      const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1
       /** Generic interfaces are checked at their concrete value definitions. */
-      if (kinds || ts.isPropertyAssignment(node)) {
-        declarations.push({
-          line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
-          kinds: kinds ?? [],
-          ...(kinds ? {} : { unresolved: true }),
-        })
+      if (alternatives) {
+        for (const kinds of alternatives) declarations.push({ line, kinds })
+      } else if (!ts.isPropertySignature(node)) {
+        declarations.push({ line, kinds: [], unresolved: true })
       }
     }
     ts.forEachChild(node, visit)

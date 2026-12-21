@@ -40,4 +40,37 @@ describe('principal policy parsing', () => {
       expect(findings[0].message).toContain('Cannot resolve principalKinds')
     }
   )
+
+  it('checks each branch of a conditional policy as its own policy', () => {
+    expect(
+      auditSource(
+        FILE,
+        `
+      const DIRECT = ['session', 'personal_api_key', 'oauth_access_token'] as const
+      const op = (review: boolean) => ({
+        principalKinds: [...DIRECT, ...(review ? (['organization_api_key'] as const) : [])],
+      })
+    `
+      )
+    ).toEqual({ findings: [], pairs: 2 })
+    const { findings } = auditSource(
+      FILE,
+      `const op = (r: boolean) => ({ principalKinds: r ? ['personal_api_key', 'oauth_access_token'] : ['personal_api_key'] })`
+    )
+    expect(findings).toHaveLength(1)
+    expect(findings[0].message).toContain("without 'oauth_access_token'")
+  })
+
+  it('reads a shorthand policy and fails closed when it is not a local constant', () => {
+    expect(
+      auditSource(
+        FILE,
+        "const principalKinds = ['personal_api_key']; const op = { principalKinds }"
+      ).findings[0].message
+    ).toContain("without 'oauth_access_token'")
+    expect(
+      auditSource(FILE, 'const op = (principalKinds: string[]) => ({ principalKinds })').findings[0]
+        .message
+    ).toContain('Cannot resolve principalKinds')
+  })
 })
