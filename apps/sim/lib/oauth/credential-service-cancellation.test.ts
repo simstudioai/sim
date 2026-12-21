@@ -171,7 +171,9 @@ describe('client credential token refresh after a failed mint', () => {
 
   /**
    * Resolves with fake timers running, so an in-mint retry pause elapses without real waiting.
-   * Runs timers only until this call settles: other work in the worker may keep rescheduling one.
+   * Lets the call settle before running any timer, then runs them one at a time only while it
+   * still waits: other work in the worker may leave a timer pending, and advancing to it after the
+   * call settled would move the clock past the window under test.
    */
   async function resolveFor(
     credentialId: string,
@@ -187,6 +189,7 @@ describe('client credential token refresh after a failed mint', () => {
       .finally(() => {
         settled = true
       })
+    await vi.advanceTimersByTimeAsync(0)
     while (!settled) await vi.advanceTimersToNextTimerAsync()
     return outcome
   }
@@ -437,26 +440,29 @@ describe('client credential token refresh after a failed mint', () => {
     })
   })
 
-  it('waits at least 5 seconds before asking again after an outage, whatever the jitter', async () => {
-    const lowestJitter = vi
-      .spyOn(globalThis.crypto, 'getRandomValues')
-      .mockImplementation((array) => array)
-    try {
+  it.each([
+    ['lowest', 0],
+    ['highest', 0xffffffff],
+  ])(
+    'waits at least 5 seconds before asking again after an outage, at the %s jitter',
+    async (jitter, randomWord) => {
+      vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((array) => {
+        if (array instanceof Uint32Array) array.fill(randomWord)
+        return array
+      })
       const mint = minter()
       mint.mockImplementation(async () => {
         vi.setSystemTime(Date.now() + 10_000)
         throw unavailable()
       })
 
-      await resolveFor('ramp-outage-floor')
+      await resolveFor(`ramp-outage-floor-${jitter}`)
       vi.advanceTimersByTime(4_900)
-      await resolveFor('ramp-outage-floor')
+      await resolveFor(`ramp-outage-floor-${jitter}`)
 
       expect(mint).toHaveBeenCalledOnce()
-    } finally {
-      lowestJitter.mockRestore()
     }
-  })
+  )
 
   it('replays a coordinated failure exactly as long as the coordinated layer still replays it', async () => {
     encryptionMockFns.mockDecryptSecret.mockResolvedValue({
