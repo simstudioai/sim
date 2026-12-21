@@ -44,11 +44,11 @@ describe('SpeakerTurnLog', () => {
 
   it('sends names as Sim takes them, and none it would refuse', () => {
     const log = new SpeakerTurnLog()
-    log.observe(0, speaking('  Da\u0000na  ', '   ', 'x'.repeat(150)))
+    log.observe(0, speaking('  Da\u0000na  ', '   ', `${'x'.repeat(99)}😀`))
     log.observe(500, speaking())
     expect(log.take(false)).toEqual([
       { kind: 'speaking', name: 'Dana', startMs: 0, endMs: 500 },
-      { kind: 'speaking', name: 'x'.repeat(100), startMs: 0, endMs: 500 },
+      { kind: 'speaking', name: 'x'.repeat(99), startMs: 0, endMs: 500 },
     ])
   })
 

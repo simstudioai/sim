@@ -20,9 +20,12 @@ const BATCH_SIZE = 100
  * an upload that finished after its audio was first deleted. No upload URL can still write by now,
  * so only here does a row record that its object is gone. One whose deletion keeps failing goes to
  * the back, so it never holds up the rest, and is tried again next time.
- * Rows long done are forgotten.
+ * Rows long done are forgotten. No deletion starts after `budgetMs`; what is left waits for the
+ * next sweep.
  */
-export async function deleteStaleMeetingAudio(): Promise<{ deleted: number; failed: number }> {
+export async function deleteStaleMeetingAudio(
+  budgetMs: number
+): Promise<{ deleted: number; failed: number }> {
   const now = Date.now()
   const stale = await db
     .select({
@@ -43,6 +46,7 @@ export async function deleteStaleMeetingAudio(): Promise<{ deleted: number; fail
   let deleted = 0
   let failed = 0
   for (const row of stale) {
+    if (Date.now() - now >= budgetMs) break
     const track = and(
       eq(meetingAudio.meetingId, row.meetingId),
       eq(meetingAudio.capture, row.capture),

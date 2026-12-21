@@ -38,9 +38,14 @@ interface BatchRequest {
   numSpeakers?: number
 }
 
-/** A word as ElevenLabs timed it, in seconds from the start of the file. */
+/**
+ * A word as ElevenLabs timed it, in seconds from the start of the file. In languages written
+ * without spaces, such as Japanese, Chinese and Thai, it is often a single character.
+ */
 export interface BatchWord {
   text: string
+  /** Whether a space comes before it. */
+  spaced: boolean
   start: number
   end: number
   speakerId: string | null
@@ -115,7 +120,7 @@ function speakerNamesOf(answer: Record<string, unknown>): Record<string, string>
   return names
 }
 
-/** The words of an answer, in order. Spacing, audio events and untimed words are left out. */
+/** The words of an answer, in order. Audio events and untimed words are left out. */
 export function parseBatchTranscript(text: string): BatchTranscript {
   const answer = tryParseJson(text)
   const parsed = answerSchema.safeParse(answer)
@@ -124,9 +129,11 @@ export function parseBatchTranscript(text: string): BatchTranscript {
   }
   const words: BatchWord[] = []
   let untimed = 0
+  let spaced = false
   for (const entry of parsed.data.words) {
     const word = wordSchema.safeParse(entry)
-    if (!word.success || word.data.type !== 'word') continue
+    if (word.data?.type === 'spacing') spaced = true
+    if (word.data?.type !== 'word') continue
     const { text: spoken, start, end, speaker_id: speakerId } = word.data
     if (!spoken.trim()) continue
     if (start == null || end == null) {
@@ -135,10 +142,12 @@ export function parseBatchTranscript(text: string): BatchTranscript {
     }
     words.push({
       text: spoken.trim(),
+      spaced,
       start,
       end: Math.max(start, end),
       speakerId: speakerId ?? null,
     })
+    spaced = false
   }
   // Words it heard but could not place cannot become lines; that is no transcript, not silence.
   if (words.length === 0 && untimed > 0) {

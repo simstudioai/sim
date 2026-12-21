@@ -98,7 +98,7 @@ export function buildLines(
       fileStartMs - current.fileEndMs < LINE_PAUSE_MS &&
       current.line.text.length + 1 + word.text.length <= MEETING_SEGMENT_TEXT_MAX_LENGTH
     ) {
-      current.line.text = `${current.line.text} ${word.text}`
+      current.line.text += word.spaced ? ` ${word.text}` : word.text
       current.line.endMs = Math.max(current.line.endMs, endMs)
       current.fileEndMs = fileEndMs
       continue
@@ -116,8 +116,13 @@ export function buildLines(
   return lines
 }
 
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
+
+/** Words in any language, those written without spaces included. */
 export function countWords(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length
+  let words = 0
+  for (const { isWordLike } of wordSegmenter.segment(text)) if (isWordLike) words += 1
+  return words
 }
 
 /**
