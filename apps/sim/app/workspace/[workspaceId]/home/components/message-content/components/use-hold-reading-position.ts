@@ -3,12 +3,18 @@ import { type RefObject, useEffect } from 'react'
 /** Within this distance of the bottom the transcript follows its end, not a reading position. */
 const FOLLOWING_THRESHOLD_PX = 30
 
+interface UseHoldReadingPositionProps {
+  ref: RefObject<HTMLElement | null>
+  /** Only the transcript's last row needs it: the virtualizer compensates the others. */
+  enabled: boolean
+}
+
 /**
  * Keeps what the user is reading still while `ref` changes height above it. The transcript's
  * virtualizer never compensates its last row, which otherwise only grows at its bottom edge, but
  * a run header at the top of that row grows with each step and folds when the turn settles.
  */
-export function useHoldReadingPosition(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+export function useHoldReadingPosition({ ref, enabled }: UseHoldReadingPositionProps) {
   useEffect(() => {
     const element = ref.current
     const scroller = element?.closest('[data-transcript-scroller]')

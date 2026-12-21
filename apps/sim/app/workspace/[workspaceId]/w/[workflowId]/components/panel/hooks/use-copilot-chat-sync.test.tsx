@@ -34,11 +34,11 @@ function settle() {
 async function renderPanelSelection() {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const root = createRoot(document.createElement('div'))
+  let root = createRoot(document.createElement('div'))
   const selections: Array<string | undefined> = []
 
   function Panel({ resolved }: { resolved?: string }) {
-    const { data: chats = [] } = useCopilotChats(WORKFLOW_ID)
+    const { data: chats } = useCopilotChats(WORKFLOW_ID)
     const { chatId, setChatId } = useCopilotChatSelection(WORKFLOW_ID)
     selections.push(chatId)
     useCopilotChatSync({
@@ -70,6 +70,20 @@ async function renderPanelSelection() {
       void client.invalidateQueries({ queryKey: copilotChatsKeys.list(WORKFLOW_ID) })
       await settle()
     },
+    /** Opens the panel again after the cached list was dropped, as on a later visit. */
+    reopen: async () => {
+      act(() => root.unmount())
+      client.removeQueries({ queryKey: copilotChatsKeys.list(WORKFLOW_ID) })
+      act(() => {
+        root = createRoot(document.createElement('div'))
+        root.render(
+          <QueryClientProvider client={client}>
+            <Panel />
+          </QueryClientProvider>
+        )
+      })
+      await settle()
+    },
     unmount: () => act(() => root.unmount()),
   }
 }
@@ -93,6 +107,22 @@ describe('useCopilotChatSync', () => {
     const selectedAt = panel.selections.indexOf('created-chat')
     expect(selectedAt).toBeGreaterThan(-1)
     expect(new Set(panel.selections.slice(selectedAt))).toEqual(new Set(['created-chat']))
+    panel.unmount()
+  })
+
+  it.each([
+    ['is still loading', () => new Promise(() => {})],
+    ['failed to load', () => Promise.reject(new Error('Service unavailable'))],
+  ])('stays in the open chat while the list %s', async (_, read) => {
+    mockRequestJson.mockResolvedValueOnce({ chats: [listed('open')] })
+    const panel = await renderPanelSelection()
+    await settle()
+    expect(panel.selections.at(-1)).toBe('open')
+
+    mockRequestJson.mockImplementation(read)
+    await panel.reopen()
+
+    expect(panel.selections.at(-1)).toBe('open')
     panel.unmount()
   })
 

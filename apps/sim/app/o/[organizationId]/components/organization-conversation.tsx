@@ -325,7 +325,7 @@ function OrganizationConversationContent({
       fileAttachments,
     })
   }, [draftKey, files.attachedFiles])
-  useChatErrorToast(chat.error)
+  useChatErrorToast({ error: chat.error })
   const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })

@@ -358,11 +358,12 @@ export const Panel = memo(function Panel() {
   const copilotDraftScopeKey = copilotDraftKey(workspaceId, copilotDraftWorkflowId, copilotChatId)
 
   const {
-    data: copilotChatList = EMPTY_COPILOT_CHATS,
+    data: copilotChatsRead,
     isLoading: isCopilotChatListLoading,
     isLoadingError: isCopilotChatListFailed,
     refetch: refetchCopilotChatList,
   } = useCopilotChats(isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined)
+  const copilotChatList = copilotChatsRead ?? EMPTY_COPILOT_CHATS
   const [isCopilotHistoryOpen, setIsCopilotHistoryOpen] = useState(false)
 
   const copilotChatTitle = useMemo(
@@ -420,12 +421,12 @@ export const Panel = memo(function Panel() {
       },
     })
   )
-  useChatErrorToast(copilotError)
+  useChatErrorToast({ error: copilotError })
 
   const { listChat, skipAutoSelect } = useCopilotChatSync({
     workflowId: activeWorkflowId ?? undefined,
     enabled: isCopilotTabAvailable,
-    chats: copilotChatList,
+    chats: copilotChatsRead,
     chatId: copilotChatId,
     resolvedChatId: copilotResolvedChatId,
     setChatId: setCopilotChatId,

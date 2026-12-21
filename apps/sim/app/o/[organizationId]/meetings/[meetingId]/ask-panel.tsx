@@ -140,7 +140,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
   }
 
   const { error, messages, messageQueue } = chat
-  useChatErrorToast(error)
+  useChatErrorToast({ error })
 
   /** A question Sim refuses to take is nowhere in the chat, so it goes back to be asked again. */
   useEffect(() => {

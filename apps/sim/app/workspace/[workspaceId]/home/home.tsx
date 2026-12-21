@@ -152,7 +152,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     dispatchingHeadId,
     getCurrentRequestId,
   } = chat
-  useChatErrorToast(error)
+  useChatErrorToast({ error })
   const panel = useChatResourcePanel(chat, controller, userId)
   const {
     isResourceCollapsed,

@@ -6,7 +6,8 @@ interface UseCopilotChatSyncProps {
   workflowId: string | undefined
   /** The Chat tab is available, so an empty list means no chats rather than a list never read. */
   enabled: boolean
-  chats: readonly CopilotChatListItem[]
+  /** The workflow's chats, or `undefined` until a read succeeds: only a read list can show a chat is gone. */
+  chats: readonly CopilotChatListItem[] | undefined
   /** The chat the panel shows. */
   chatId: string | undefined
   /** The chat the conversation is in, which a first message creates. */
@@ -64,7 +65,7 @@ export function useCopilotChatSync({
   }, [workflowId])
 
   useEffect(() => {
-    if (!workflowId || !enabled) return
+    if (!workflowId || !enabled || !chats) return
     if (chatId) {
       if (!chats.some((chat) => chat.id === chatId)) setChatId(undefined)
       return

@@ -69,7 +69,7 @@ interface RunSummaryProps extends RunTiming {
  */
 export function RunSummary({ isLast, expanded, onToggle, children, ...timing }: RunSummaryProps) {
   const ref = useRef<HTMLDivElement>(null)
-  useHoldReadingPosition(ref, isLast)
+  useHoldReadingPosition({ ref, enabled: isLast })
   const header = (
     <span className={ACTIVITY_LABEL_CLASS}>
       <span className='tabular-nums select-none'>
