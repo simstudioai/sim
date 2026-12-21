@@ -53,6 +53,11 @@ export interface SubblockIdMigration {
    */
   whenOperation?: readonly string[]
   /**
+   * Apply only when the block is in trigger mode with one of these triggers selected. Needed when
+   * the legacy ID was shared by a trigger field and an action field of the same block.
+   */
+  whenTrigger?: readonly string[]
+  /**
    * Apply only when the stored value passes this check. Needed when the legacy
    * ID served two incompatible value spaces that the stored `operation` alone
    * cannot separate, because a value written under one operation survives a
@@ -116,6 +121,17 @@ function isFieldProjection(value: unknown): boolean {
  * secret onto a live subblock.
  */
 export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration[]> = {
+  /**
+   * The chat trigger's `chatId` field became `triggerChatId`. The Select Chat action field used the
+   * same ID, so only blocks running the chat trigger are renamed.
+   */
+  microsoft_teams: [
+    {
+      from: 'chatId',
+      to: 'triggerChatId',
+      whenTrigger: ['microsoftteams_chat_subscription'],
+    },
+  ],
   microsoft_excel: [{ from: 'valueInputOption', to: '_removed_valueInputOption' }],
   microsoft_excel_v2: [
     { from: 'valueInputOption', to: '_removed_valueInputOption' },
@@ -440,13 +456,22 @@ function selectedOperation(
   return typeof value === 'string' && value !== '' ? value : null
 }
 
+/** The trigger a block in trigger mode has selected, or `null` when it runs as an action. */
+function selectedTrigger(
+  triggerMode: boolean | undefined,
+  subBlocks: Record<string, BlockState['subBlocks'][string]>
+): string | null {
+  if (!triggerMode) return null
+  const value = storedSubblockValue(subBlocks.selectedTriggerId)
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
 /**
  * Migrates legacy subblock IDs inside a single block's subBlocks map.
  * Returns a new subBlocks record if anything changed, or the original if not.
  */
 function migrateBlockSubblockIds(
-  blockType: string,
-  subBlocks: Record<string, BlockState['subBlocks'][string]>,
+  { type: blockType, triggerMode, subBlocks }: BlockState,
   migrations: readonly SubblockIdMigration[]
 ): { subBlocks: Record<string, BlockState['subBlocks'][string]>; migrated: boolean } {
   let touched = false
@@ -462,9 +487,10 @@ function migrateBlockSubblockIds(
   const result = { ...subBlocks }
   const blockConfig = getBlock(blockType)
   const operation = selectedOperation(subBlocks)
+  const trigger = selectedTrigger(triggerMode, subBlocks)
   let migrated = false
 
-  for (const { from, to, whenOperation, whenValue } of migrations) {
+  for (const { from, to, whenOperation, whenTrigger, whenValue } of migrations) {
     if (!(from in result)) continue
 
     // A `_removed_` target means the field no longer exists in the block. Drop
@@ -478,12 +504,13 @@ function migrateBlockSubblockIds(
       continue
     }
 
-    if (whenOperation) {
-      // Scoped renames only fire for the operation that owned the written
-      // value. The source ID is still a live control for some other operation,
-      // so applying one outside its scope would steal that operation's value —
-      // and so would deleting the source outside its scope.
-      if (operation === null || !whenOperation.includes(operation)) continue
+    if (whenOperation || whenTrigger) {
+      // Scoped renames only fire for the operation or trigger that owned the
+      // written value. The source ID can be a live control for some other
+      // operation, so applying one outside its scope would steal that
+      // operation's value — and so would deleting the source outside its scope.
+      if (whenOperation && (operation === null || !whenOperation.includes(operation))) continue
+      if (whenTrigger && (trigger === null || !whenTrigger.includes(trigger))) continue
 
       /**
        * The collision guard for a scoped rename, and the whole discriminator
@@ -605,7 +632,7 @@ export function migrateSubblockIds(blocks: Record<string, BlockState>): {
     const normalized = migrateGreenhouseAgentInputs(migrateMcpOperationControls(block))
     const migrations = SUBBLOCK_ID_MIGRATIONS[block.type]
     const renamed = migrations
-      ? migrateBlockSubblockIds(block.type, normalized.subBlocks, migrations)
+      ? migrateBlockSubblockIds(normalized, migrations)
       : { subBlocks: normalized.subBlocks, migrated: false }
     const purged = dropParkedSubblocks(renamed.subBlocks)
     const changedSubBlocks = renamed.migrated || purged.dropped
