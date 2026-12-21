@@ -761,7 +761,6 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
       )}
       {canEdit && (
         <ColumnDropdown
-          placement='toolbar'
           columns={columns}
           blocked={!canMutateSchema}
           onPickType={handleAddColumnOfType}

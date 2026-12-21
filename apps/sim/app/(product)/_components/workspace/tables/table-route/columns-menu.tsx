@@ -1,6 +1,9 @@
 'use client'
 
+import type { IconName } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { columnTypeGlyph } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
+import { enrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
 import {
   type ColumnDefinition,
   getColumnId,
@@ -16,7 +19,17 @@ interface ColumnsMenuProps {
 }
 
 /**
- * Shows and hides grid columns. A workflow group's outputs follow its own toggle, which flips them
+ * A group's glyph as its header draws it: the workflow glyph, or the enrichment's mark, with the
+ * enrichments glyph for a provider's brand, which a menu row cannot draw.
+ */
+function groupGlyph(group: WorkflowGroup | undefined): IconName {
+  if (group?.type !== 'enrichment') return 'I118'
+  const mark = enrichmentMark(group.enrichmentId)
+  return typeof mark === 'string' ? mark : 'sparkles'
+}
+
+/**
+ * Shows and hides grid columns, each row led by its column's glyph and checked while it shows. A workflow group's outputs follow its own toggle, which flips them
  * all at once; the group's spanning header is derived from the outputs still visible, so hiding them
  * all removes it. The menu stays open while columns are toggled.
  */
@@ -60,7 +73,7 @@ export function ColumnsMenu({
       return {
         id,
         label: col.name,
-        icon: visible ? 'eye' : 'eye-off',
+        icon: columnTypeGlyph(col.type),
         checked: visible,
         onSelect: () => toggle([id], visible),
       }
@@ -74,7 +87,7 @@ export function ColumnsMenu({
       rows.push({
         id: `group:${groupId}`,
         label: groupById.get(groupId)?.name ?? 'Workflow',
-        icon: visibleCount > 0 ? 'eye' : 'eye-off',
+        icon: groupGlyph(groupById.get(groupId)),
         separatorBefore: rows.length > 0,
         checked: allVisible,
         onSelect: () => toggle(childIds, allVisible),
@@ -85,7 +98,7 @@ export function ColumnsMenu({
         rows.push({
           id,
           label: col.name,
-          icon: visible ? 'eye' : 'eye-off',
+          icon: columnTypeGlyph(col.type),
           checked: visible,
           onSelect: () => toggle([id], visible),
         })

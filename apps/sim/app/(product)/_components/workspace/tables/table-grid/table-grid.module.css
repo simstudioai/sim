@@ -52,8 +52,7 @@
 .gutter,
 .gutterHeader,
 .headerCell,
-.groupCell,
-.addColumnCell {
+.groupCell {
   border-inline-end: var(--spacing-stroke-default) solid var(--ui-divider);
   border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
   vertical-align: middle;
@@ -72,8 +71,7 @@
 .headerCell,
 .groupCell,
 .metaGutter,
-.metaCell,
-.addColumnCell {
+.metaCell {
   background: var(--ui-canvas);
 }
 .cell[data-pinned] {
@@ -483,12 +481,6 @@
     display: none;
   }
 }
-.addColumnCell {
-  padding-block: 0;
-  padding-inline: var(--spacing-4);
-  text-align: start;
-}
-
 /* The meta row above grouped columns: each workflow or enrichment group's name and Run. */
 .groupCell {
   position: relative;

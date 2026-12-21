@@ -24,7 +24,10 @@ import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import type { ColumnConfig } from '@/app/(product)/_components/workspace/tables/column-config/column-config'
 import { enrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
-import { ColumnDropdown } from '@/app/(product)/_components/workspace/tables/table-grid/column-dropdown'
+import {
+  NewColumnHeader,
+  newColumnActions,
+} from '@/app/(product)/_components/workspace/tables/table-grid/column-dropdown'
 import {
   COL_WIDTH,
   ColumnHeader,
@@ -4666,6 +4669,23 @@ export function TableGrid({
     onRunAll: () => handleRunColumn(groupId, 'all'),
   })
 
+  const handleOpenNewColumnMenu = (x: number, y: number) => {
+    closeContextMenu()
+    setHeaderMenu({
+      label: 'New column',
+      x,
+      y,
+      actions: () =>
+        newColumnActions({
+          columns,
+          blockedReason: schemaLockedReason,
+          onPickType: handleAddColumnOfType,
+          onPickWorkflow: handleAddWorkflowColumn,
+          onPickEnrichment: onOpenEnrichments,
+        }),
+    })
+  }
+
   const handleOpenRunMenu = (groupId: string, x: number, y: number) => {
     closeContextMenu()
     setHeaderMenu({
@@ -4974,17 +4994,10 @@ export function TableGrid({
                         )
                       })}
                       {userPermissions.canEdit && (
-                        <th className={styles.addColumnCell}>
-                          <ColumnDropdown
-                            placement='header'
-                            columns={columns}
-                            disabled={addColumnMutation.isPending}
-                            blocked={!canMutateSchema}
-                            onPickType={handleAddColumnOfType}
-                            onPickWorkflow={handleAddWorkflowColumn}
-                            onPickEnrichment={onOpenEnrichments}
-                          />
-                        </th>
+                        <NewColumnHeader
+                          disabled={addColumnMutation.isPending}
+                          onOpen={handleOpenNewColumnMenu}
+                        />
                       )}
                     </tr>
                   </>
