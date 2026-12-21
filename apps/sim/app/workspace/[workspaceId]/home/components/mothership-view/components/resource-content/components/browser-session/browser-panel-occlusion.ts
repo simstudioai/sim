@@ -22,6 +22,8 @@ import {
 
 const SNAPSHOT_DECODE_TIMEOUT_MS = 3_000
 const SNAPSHOT_PAINT_TIMEOUT_MS = 1_000
+/** How long the window must hold its size before the picture behind a modal is retaken. */
+const MODAL_RESIZE_SETTLE_MS = 100
 const OVERLAY_RETRY_LIMIT = 3
 
 /** Full-screen modal/takeover effects that must composite above the native page. */
@@ -510,7 +512,7 @@ export function useBrowserPanelOcclusion(
   )
 
   const reconcile = useCallback(
-    async (version: number): Promise<boolean> => {
+    async (version: number, resized: boolean): Promise<boolean> => {
       if (!mountedRef.current || version !== transitionVersionRef.current) return false
 
       let desired = desiredLayer()
@@ -533,13 +535,14 @@ export function useBrowserPanelOcclusion(
       /** Reuse valid frames across layer changes to avoid revealing through an overlay. */
       if (nativeHiddenRef.current) {
         const frame = snapshotRenderRef.current?.frame
-        if (
-          desired === 'modal' ||
-          (frame &&
-            (!activeTabIdRef.current || frame.tabId === activeTabIdRef.current) &&
-            snapshotMatchesHost(frame, getHostRectRef.current?.() ?? null))
-        ) {
-          if (frame) updateSnapshotLayer(desired)
+        const fits = frame && snapshotMatchesHost(frame, getHostRectRef.current?.() ?? null)
+        // An opening modal stays invisible until this settles, so it never waits for a new frame.
+        const reusable =
+          desired === 'modal'
+            ? !resized || !frame || fits
+            : fits && (!activeTabIdRef.current || frame.tabId === activeTabIdRef.current)
+        if (reusable) {
+          updateSnapshotLayer(desired)
           return true
         }
       }
@@ -660,25 +663,30 @@ export function useBrowserPanelOcclusion(
     [desiredLayer, scopeId, settlePaint, toFrame, updateSnapshotLayer, updateSnapshotRender]
   )
 
-  const scheduleReconcile = useCallback(async (): Promise<boolean> => {
-    const version = ++transitionVersionRef.current
-    cancelPreparationRef.current?.()
-    cancelPreparationRef.current = null
-    cancelPendingPaint()
-    // A capture the transition dropped (superseded, undecodable, misaligned) frees its image now.
-    const settle = () =>
-      reconcile(version).finally(() => releaseFrameUrls(snapshotRenderRef.current?.frame.src))
-    const run = reconcileChainRef.current.then(settle, settle)
-    reconcileChainRef.current = run
-    let current = run
-    let ready = await current
-    /** A newer request can service the same overlay while superseding its original transition. */
-    while (!ready && mountedRef.current && current !== reconcileChainRef.current) {
-      current = reconcileChainRef.current
-      ready = await current
-    }
-    return ready
-  }, [cancelPendingPaint, reconcile, releaseFrameUrls])
+  const scheduleReconcile = useCallback(
+    async (resized = false): Promise<boolean> => {
+      const version = ++transitionVersionRef.current
+      cancelPreparationRef.current?.()
+      cancelPreparationRef.current = null
+      cancelPendingPaint()
+      // A capture the transition dropped (superseded, undecodable, misaligned) frees its image now.
+      const settle = () =>
+        reconcile(version, resized).finally(() =>
+          releaseFrameUrls(snapshotRenderRef.current?.frame.src)
+        )
+      const run = reconcileChainRef.current.then(settle, settle)
+      reconcileChainRef.current = run
+      let current = run
+      let ready = await current
+      /** A newer request can service the same overlay while superseding its original transition. */
+      while (!ready && mountedRef.current && current !== reconcileChainRef.current) {
+        current = reconcileChainRef.current
+        ready = await current
+      }
+      return ready
+    },
+    [cancelPendingPaint, reconcile, releaseFrameUrls]
+  )
 
   const clearBrowserOverlay = useCallback(() => {
     const onOwnershipLost = activeOverlayOwnershipLostRef.current
@@ -811,8 +819,18 @@ export function useBrowserPanelOcclusion(
       attributes: true,
       attributeFilter: ['data-native-surface-occlusion'],
     })
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
+    const handleResize = () => {
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(() => {
+        if (screenOcclusionPresentRef.current) void scheduleReconcile(true)
+      }, MODAL_RESIZE_SETTLE_MS)
+    }
+    window.addEventListener('resize', handleResize)
     return () => {
       observer.disconnect()
+      clearTimeout(settleTimer)
+      window.removeEventListener('resize', handleResize)
       if (screenOcclusionPresentRef.current) {
         screenOcclusionPresentRef.current = false
         void scheduleReconcile()

@@ -1388,7 +1388,7 @@ export function BrowserSession({
               align='start'
               side='bottom'
               sideOffset={4}
-              className='w-[var(--radix-popover-trigger-width)] p-1'
+              className='w-[max(var(--radix-popover-trigger-width),320px)] p-1'
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
