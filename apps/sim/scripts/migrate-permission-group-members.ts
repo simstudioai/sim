@@ -6,6 +6,10 @@
  * right before the release that stops reading group members: that release applies each group to
  * everyone in its workspaces. Both releases read the result alike.
  *
+ * It can run again: people added to a group since join the grant an earlier run made. A group keeps
+ * its member list unless it now governs everyone in its workspaces, since only there do both
+ * releases read that list differently.
+ *
  *   bun run scripts/migrate-permission-group-members.ts [--organization-id=<id>] \
  *     [--decide=<groupId>:workspaces|release]... [--accept-grant=<groupId>]... [--apply]
  *
@@ -18,19 +22,21 @@ import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   accessGrant,
+  accessGrantItem,
+  accessGrantMember,
   member,
   permissionGroup,
   permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   scimGroupMapping,
-  scimProjectionGrant,
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
+import { generateId } from '@sim/utils/id'
 import { canonicalJson } from '@sim/utils/object'
 import { and, asc, eq, exists, inArray, isNull, ne, or, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -78,6 +84,15 @@ interface GroupRow {
   workspaceIds: string[]
 }
 
+interface SharedGrant {
+  id: string
+  /** Applies in every workspace and outside them, with no end date. */
+  permanentEverywhere: boolean
+  itemKeys: Set<string>
+  /** Person → when their place on the grant ends, or `null`. */
+  members: Map<string, Date | null>
+}
+
 interface OrganizationState {
   organizationId: string
   /** Oldest first, the order the old resolver broke ties in. */
@@ -86,12 +101,15 @@ interface OrganizationState {
   orgMemberIds: Set<string>
   workspacePeople: Map<string, string[]>
   personWorkspaces: Map<string, string[]>
-  sharedGrantNames: Set<string>
+  /** The organization's grants, personal ones aside, by name. */
+  sharedGrants: Map<string, SharedGrant>
   directoryMappings: { id: string; permissionGroupId: string }[]
 }
 
 interface GrantPlan {
   group: GroupRow
+  /** The grant an earlier run made for this group, which `people` join; `null` makes one. */
+  existingGrantId: string | null
   name: string
   items: ExpandedAccessGrantItem[]
   people: string[]
@@ -139,10 +157,11 @@ function parseOptions(argv: readonly string[]): Options {
 }
 
 /**
- * Organizations with anything to move: a group naming people, a non-default group in `explicit`
- * mode, or a directory mapping to a group.
+ * Organizations that may have something to move: a group naming people, a non-default group in
+ * `explicit` mode, a directory mapping to a group, or a workspace two groups list. Planning one
+ * decides ({@link needsMigration}).
  */
-export async function organizationsToMigrate(only: string | null): Promise<string[]> {
+async function candidateOrganizations(only: string | null): Promise<string[]> {
   const listed = alias(permissionGroupWorkspace, 'listed')
   const otherListing = alias(permissionGroupWorkspace, 'other_listing')
   const otherGroup = alias(permissionGroup, 'other_group')
@@ -283,7 +302,12 @@ async function loadOrganizationState(
         )
       ),
     executor
-      .select({ name: accessGrant.name })
+      .select({
+        id: accessGrant.id,
+        name: accessGrant.name,
+        appliesEverywhere: accessGrant.appliesEverywhere,
+        endsAt: accessGrant.endsAt,
+      })
       .from(accessGrant)
       .where(
         and(eq(accessGrant.organizationId, organizationId), isNull(accessGrant.personalUserId))
@@ -309,6 +333,38 @@ async function loadOrganizationState(
           )
         )
     : []
+  const sharedGrants = new Map<string, SharedGrant>()
+  if (grants.length) {
+    const grantIds = grants.map((grant) => grant.id)
+    const [itemRows, memberRows] = await Promise.all([
+      executor
+        .select({ grantId: accessGrantItem.grantId, key: accessGrantItem.targetKey })
+        .from(accessGrantItem)
+        .where(inArray(accessGrantItem.grantId, grantIds)),
+      executor
+        .select({
+          grantId: accessGrantMember.grantId,
+          userId: accessGrantMember.userId,
+          endsAt: accessGrantMember.endsAt,
+        })
+        .from(accessGrantMember)
+        .where(inArray(accessGrantMember.grantId, grantIds)),
+    ])
+    const byId = new Map<string, SharedGrant>()
+    for (const { id, name, appliesEverywhere, endsAt } of grants) {
+      const grant = {
+        id,
+        permanentEverywhere: appliesEverywhere && endsAt === null,
+        itemKeys: new Set<string>(),
+        members: new Map<string, Date | null>(),
+      }
+      byId.set(id, grant)
+      sharedGrants.set(name, grant)
+    }
+    for (const { grantId, key } of itemRows) byId.get(grantId)?.itemKeys.add(key)
+    for (const { grantId, userId, endsAt } of memberRows)
+      byId.get(grantId)?.members.set(userId, endsAt)
+  }
   return {
     organizationId,
     groups,
@@ -324,7 +380,7 @@ async function loadOrganizationState(
       (row) => row.userId,
       (row) => row.workspaceId
     ),
-    sharedGrantNames: new Set(grants.map((row) => row.name)),
+    sharedGrants,
     directoryMappings: mappings.flatMap((row) =>
       row.permissionGroupId ? [{ id: row.id, permissionGroupId: row.permissionGroupId }] : []
     ),
@@ -416,6 +472,11 @@ function countBy(entries: readonly string[]) {
   return counts
 }
 
+/** Whether `grant` gives every one of `items` everywhere, for good. */
+function givesForGood(grant: SharedGrant, items: readonly ExpandedAccessGrantItem[]) {
+  return grant.permanentEverywhere && items.every((item) => grant.itemKeys.has(item.key))
+}
+
 async function planOrganization(
   state: OrganizationState,
   options: Options,
@@ -452,7 +513,7 @@ async function planOrganization(
       )
   }
 
-  const names = new Set(state.sharedGrantNames)
+  const sharedGrants = [...state.sharedGrants.values()]
   const grants: GrantPlan[] = []
   for (const group of named) {
     const keys = accountItems(group, defaultConfig)
@@ -474,13 +535,27 @@ async function planOrganization(
         block(group, `the default group withholds ${key} from requests, so no grant can give it.`)
     /** Named apart from the group, so Check access and the audit log never show two "X"s. */
     const name = `${group.name} (people)`
-    if (names.has(name)) {
-      block(group, `a grant named "${name}" already exists: rename it first.`)
+    const current = [...group.members].filter((userId) => state.orgMemberIds.has(userId))
+    const people = current.filter(
+      (userId) =>
+        !sharedGrants.some(
+          (grant) => givesForGood(grant, items) && grant.members.get(userId) === null
+        )
+    )
+    if (people.length === 0) continue
+    const existing = state.sharedGrants.get(name) ?? null
+    /** An exact match: people who join get everything the grant holds, not only `items`. */
+    if (existing && !(givesForGood(existing, items) && existing.itemKeys.size === items.length)) {
+      block(
+        group,
+        `the grant "${name}" no longer gives exactly this access everywhere: rename it first.`
+      )
       continue
     }
-    const people = [...group.members].filter((userId) => state.orgMemberIds.has(userId))
-    if (people.length === 0) continue
-    names.add(name)
+    if (existing && people.some((userId) => existing.members.has(userId))) {
+      block(group, `the grant "${name}" ends for someone the group names: settle that date first.`)
+      continue
+    }
     const widened = keys.includes(API_KEYS_ITEM)
       ? countBy(
           people.flatMap((userId) =>
@@ -501,14 +576,18 @@ async function planOrganization(
       )
     grants.push({
       group,
+      existingGrantId: existing?.id ?? null,
       name,
       items,
       people,
-      formerMembers: group.members.size - people.length,
+      formerMembers: group.members.size - current.length,
       widened: [...widened].map(([workspaceId, count]) => ({ workspaceId, people: count })),
     })
   }
-  if (state.sharedGrantNames.size + grants.length > MAX_ACCESS_GRANTS_PER_ORGANIZATION)
+  if (
+    state.sharedGrants.size + grants.filter((grant) => !grant.existingGrantId).length >
+    MAX_ACCESS_GRANTS_PER_ORGANIZATION
+  )
     blockers.push(
       `The organization would hold more than ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants.`
     )
@@ -564,13 +643,18 @@ async function planOrganization(
   return { state, grants, decisions, blockers }
 }
 
+/** Whether anything is left to move or decide; false for an organization already migrated. */
+export function needsMigration(plan: OrganizationPlan): boolean {
+  return plan.grants.length > 0 || plan.decisions.length > 0 || plan.blockers.length > 0
+}
+
 function printPlan(plan: OrganizationPlan) {
   const { state } = plan
   console.log(`\nOrganization ${state.organizationId}`)
   for (const grant of plan.grants) {
     const dropped = grant.formerMembers ? ` (${grant.formerMembers} former members dropped)` : ''
     console.log(
-      `  Grant "${grant.name}" to ${grant.people.length} people, everywhere: ${grant.items.map((item) => item.key).join(', ')}${dropped}`
+      `  ${grant.existingGrantId ? 'Existing grant' : 'Grant'} "${grant.name}" to ${grant.people.length} ${grant.existingGrantId ? 'more people' : 'people'}, everywhere: ${grant.items.map((item) => item.key).join(', ')}${dropped}`
     )
     for (const { workspaceId, people } of grant.widened)
       console.log(`    Opens API keys for ${people} of them in workspace ${workspaceId}`)
@@ -588,24 +672,19 @@ function printPlan(plan: OrganizationPlan) {
         )
     }
   }
-  const defaultMembers = state.defaultGroup?.members.size ?? 0
-  if (defaultMembers) console.log(`  Drop ${defaultMembers} default group members (never counted)`)
-  const defaultMappings = state.directoryMappings.filter(
-    (mapping) => mapping.permissionGroupId === state.defaultGroup?.id
-  ).length
-  if (defaultMappings)
-    console.log(`  Drop ${defaultMappings} directory mappings to the default group (did nothing)`)
   for (const blocker of plan.blockers) console.log(`  BLOCKED: ${blocker}`)
 }
 
 async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
   const { organizationId } = plan.state
+  /** Each run records its own entries: a later run over the same group is a change of its own. */
+  const runId = generateId()
   const audit = (
     id: string,
     entry: Omit<Parameters<typeof recordAuditOnce>[1], 'actorId' | 'actorName'>
   ) =>
     recordAuditOnce(
-      `migrate-permission-group-members:${id}`,
+      `migrate-permission-group-members:${runId}:${id}`,
       {
         actorId: null,
         actorName: 'Permission group migration',
@@ -615,14 +694,16 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
       tx
     )
   for (const grant of plan.grants) {
-    const grantId = await insertAccessGrantRecord(tx, organizationId, null, {
-      name: grant.name,
-      reason: `Carried over from the people named on the permission group "${grant.group.name}"`,
-      endsAt: null,
-      items: grant.items,
-      workspaceIds: [],
-      directoryGroupId: null,
-    })
+    const grantId =
+      grant.existingGrantId ??
+      (await insertAccessGrantRecord(tx, organizationId, null, {
+        name: grant.name,
+        reason: `Carried over from the people named on the permission group "${grant.group.name}"`,
+        endsAt: null,
+        items: grant.items,
+        workspaceIds: [],
+        directoryGroupId: null,
+      }))
     for (const batch of chunkArray(grant.people, MEMBER_BATCH_SIZE))
       await insertAccessGrantMembers(
         tx,
@@ -632,11 +713,15 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
         batch.map((userId) => ({ userId, endsAt: null }))
       )
     await audit(`grant:${grant.group.id}`, {
-      action: AuditAction.ACCESS_GRANT_CREATED,
+      action: grant.existingGrantId
+        ? AuditAction.ACCESS_GRANT_MEMBER_ADDED
+        : AuditAction.ACCESS_GRANT_CREATED,
       resourceType: AuditResourceType.ACCESS_GRANT,
       resourceId: grantId,
       resourceName: grant.name,
-      description: `Created access grant "${grant.name}" for the people named on permission group "${grant.group.name}"`,
+      description: grant.existingGrantId
+        ? `Added ${grant.people.length} people named on permission group "${grant.group.name}" to access grant "${grant.name}"`
+        : `Created access grant "${grant.name}" for the people named on permission group "${grant.group.name}"`,
       metadata: {
         permissionGroupId: grant.group.id,
         items: grant.items.map((item) => item.key),
@@ -644,7 +729,6 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
       },
     })
   }
-  const groupIds = plan.state.groups.map((group) => group.id)
   const nonDefaultIds = plan.state.groups.filter((group) => !group.isDefault).map((g) => g.id)
   for (const { group, decision } of plan.decisions) {
     const dropped: SQL | undefined =
@@ -668,70 +752,43 @@ async function applyOrganization(tx: DbTransaction, plan: OrganizationPlan) {
       metadata: { workspaceIds: group.workspaceIds, memberUserIds: [...group.members] },
     })
   }
-  /** Every other group the migration changes gets its own entry, so its history shows why. */
-  const decided = new Set(plan.decisions.map(({ group }) => group.id))
-  const claimed = plan.decisions.flatMap(({ group, decision }) =>
-    decision === 'workspaces'
-      ? group.workspaceIds.map((workspaceId) => ({ workspaceId, group }))
-      : []
-  )
+  const claims = plan.decisions.filter(({ decision }) => decision === 'workspaces')
+  const claimedIds = claims.map(({ group }) => group.id)
+  /** A group that loses a workspace to another gets its own entry, so its history shows why. */
   for (const group of plan.state.groups) {
-    if (decided.has(group.id)) continue
-    const lost = group.isDefault
-      ? []
-      : claimed.filter(
-          ({ workspaceId, group: claimer }) =>
-            claimer.id !== group.id && group.workspaceIds.includes(workspaceId)
-        )
-    const mappings = plan.state.directoryMappings.filter(
-      (mapping) => mapping.permissionGroupId === group.id
+    if (group.isDefault || plan.decisions.some((decision) => decision.group.id === group.id))
+      continue
+    const lost = claims.flatMap(({ group: claimer }) =>
+      claimer.workspaceIds
+        .filter((workspaceId) => group.workspaceIds.includes(workspaceId))
+        .map((workspaceId) => ({ workspaceId, claimer: claimer.name }))
     )
-    if (lost.length === 0 && group.members.size === 0 && mappings.length === 0) continue
-    const changes = [
-      ...(group.members.size > 0 || mappings.length > 0
-        ? ['no longer names people or maps a directory group; it governs workspaces only']
-        : []),
-      ...(lost.length > 0
-        ? [
-            `stopped listing ${lost.length} workspace${lost.length === 1 ? '' : 's'} now listed by ${[...new Set(lost.map(({ group: claimer }) => `"${claimer.name}"`))].join(' and ')}`,
-          ]
-        : []),
-    ]
-    await audit(`cleanup:${group.id}`, {
+    if (lost.length === 0) continue
+    const claimers = [...new Set(lost.map(({ claimer }) => `"${claimer}"`))].join(' and ')
+    await audit(`workspaces:${group.id}`, {
       action: AuditAction.PERMISSION_GROUP_UPDATED,
       resourceType: AuditResourceType.PERMISSION_GROUP,
       resourceId: group.id,
       resourceName: group.name,
-      description: `Permission group "${group.name}" ${changes.join('; ')}`,
-      metadata: {
-        droppedWorkspaceIds: lost.map(({ workspaceId }) => workspaceId),
-        droppedMemberCount: group.members.size,
-        droppedDirectoryMappingIds: mappings.map((mapping) => mapping.id),
-      },
+      description: `Permission group "${group.name}" stopped listing ${lost.length} workspace${lost.length === 1 ? '' : 's'} now listed by ${claimers}`,
+      metadata: { droppedWorkspaceIds: lost.map(({ workspaceId }) => workspaceId) },
     })
   }
+  if (claimedIds.length === 0) return
   await tx
     .delete(permissionGroupMember)
-    .where(inArray(permissionGroupMember.permissionGroupId, groupIds))
+    .where(inArray(permissionGroupMember.permissionGroupId, claimedIds))
   await tx
     .update(permissionGroup)
     .set({ membershipMode: 'inherit' })
-    .where(inArray(permissionGroup.id, groupIds))
-  await tx.delete(scimGroupMapping).where(inArray(scimGroupMapping.permissionGroupId, groupIds))
-  await tx
-    .delete(scimProjectionGrant)
-    .where(
-      and(
-        eq(scimProjectionGrant.targetKind, 'permission_group'),
-        inArray(scimProjectionGrant.targetId, groupIds)
-      )
-    )
+    .where(inArray(permissionGroup.id, claimedIds))
 }
 
 /** What both releases need to read the result alike, checked before commit. */
 async function assertMigrated(tx: DbTransaction, organizationId: string) {
   const groups = await loadGroups(tx, organizationId)
-  const problems = groups.flatMap((group) => [
+  const governing = groups.filter((group) => !group.isDefault && group.workspaceIds.length > 0)
+  const problems = governing.flatMap((group) => [
     ...(group.members.size ? [`group ${group.id} still names people`] : []),
     ...(group.membershipMode !== 'inherit' ? [`group ${group.id} is not in inherit mode`] : []),
   ])
@@ -767,7 +824,7 @@ export async function migrateOrganization(
       options,
       catalog
     )
-    if (plan.blockers.length) return { ...plan, applied: false }
+    if (plan.blockers.length || !needsMigration(plan)) return { ...plan, applied: false }
     await applyOrganization(tx, plan)
     await assertMigrated(tx, organizationId)
     return { ...plan, applied: true }
@@ -776,10 +833,9 @@ export async function migrateOrganization(
 
 async function main() {
   const options = parseOptions(process.argv.slice(2))
-  const organizationIds = await organizationsToMigrate(options.organizationId)
-  console.log(
-    `${options.apply ? 'APPLY' : 'DRY RUN'}: ${organizationIds.length} organizations to migrate`
-  )
+  const organizationIds = await candidateOrganizations(options.organizationId)
+  console.log(options.apply ? 'APPLY' : 'DRY RUN')
+  let toMigrate = 0
   let applied = 0
   let blocked = 0
   const seenGroupIds = new Set<string>()
@@ -787,6 +843,8 @@ async function main() {
     try {
       const plan = await migrateOrganization(organizationId, options)
       for (const group of plan.state.groups) seenGroupIds.add(group.id)
+      if (!needsMigration(plan)) continue
+      toMigrate++
       printPlan(plan)
       if (plan.blockers.length) blocked++
       if (plan.applied) {
@@ -794,6 +852,7 @@ async function main() {
         console.log('  Applied.')
       }
     } catch (error) {
+      toMigrate++
       blocked++
       logger.error('Organization not migrated', { organizationId, error: getErrorMessage(error) })
     }
@@ -802,7 +861,7 @@ async function main() {
     if (!seenGroupIds.has(groupId))
       console.log(`WARNING: ${groupId} names no group in the organizations migrated.`)
   console.log(
-    `\n${options.apply ? `Applied ${applied}` : 'Nothing written'}; ${blocked} organizations blocked.`
+    `\n${toMigrate} organizations to migrate. ${options.apply ? `Applied ${applied}` : 'Nothing written'}; ${blocked} organizations blocked.`
   )
   process.exitCode = blocked ? 1 : 0
 }
