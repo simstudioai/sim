@@ -5345,6 +5345,101 @@ describe('useChat remount send recovery', () => {
       }
     )
 
+    it('sends what is written after a refused message', async () => {
+      const chatId = 'chat-after-refusal'
+      const history = chatHistory(chatId)
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+      )
+      const posted: string[] = []
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+          return fetchStub(input, init)
+        }
+        posted.push(JSON.parse(String(init.body)).message)
+        return posted.length === 1
+          ? Response.json({ error: 'Not allowed here.' }, { status: 403 })
+          : new Promise<Response>(() => {})
+      })
+      const { getResult } = renderUseChatInChat(chatId, history)
+      await act(async () => {
+        await getResult().sendMessage('Refused question')
+      })
+      await act(async () => {
+        void getResult().sendMessage('Next question')
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(posted).toEqual(['Refused question', 'Next question'])
+      expect(getResult().messageQueue.map((message) => message.content)).toEqual([
+        'Refused question',
+      ])
+    })
+
+    it('returns a refused message to its own chat after the user opened another', async () => {
+      const history = chatHistory('chat-left')
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+      )
+      const post = holdFirstSend()
+      const { getResult, navigate } = renderUseChatInChat('chat-left', history)
+      await act(async () => {
+        void getResult().sendMessage('Compare the tables')
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      navigate('chat-opened', chatHistory('chat-opened'))
+      await act(async () => {
+        post.resolve(Response.json({ error: 'Try again shortly.' }, { status: 429 }))
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(
+        useMothershipQueueStore.getState().queues['chat-left']?.map(({ content }) => content)
+      ).toEqual(['Compare the tables'])
+      expect(getResult().messages).toEqual([])
+      expect(getResult().error).toBeNull()
+    })
+
+    it('attaches to a turn that started although its send came back as a server error', async () => {
+      const chatId = 'chat-admitted-then-failed'
+      const streamReads: string[] = []
+      let sentId = ''
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(
+          contract.path === DETAIL_PATH
+            ? {
+                chat: chatHistory(
+                  chatId,
+                  sentId ? [userRow(sentId, 'Summarize the tables')] : [],
+                  sentId || null
+                ),
+              }
+            : { chats: [] }
+        )
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/api/mothership/chat/stream')) {
+          streamReads.push(url)
+          return new Promise<Response>(() => {})
+        }
+        if (url !== '/api/mothership/chat' || init?.method !== 'POST') return fetchStub(input, init)
+        sentId = JSON.parse(String(init.body)).userMessageId
+        return Response.json({ error: 'Bad gateway' }, { status: 502 })
+      })
+      const { getResult } = renderUseChatInChat(chatId, chatHistory(chatId))
+      await act(async () => {
+        await getResult().sendMessage('Summarize the tables')
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100)
+      })
+
+      expect(getResult().messageQueue).toEqual([])
+      expect(getResult().isSending).toBe(true)
+      expect(streamReads.some((url) => url.includes(sentId))).toBe(true)
+    })
+
     it('keeps the first message of a new chat when it is stopped before the chat is read', async () => {
       mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
         contract.path === DETAIL_PATH ? new Promise(() => {}) : Promise.resolve({ chats: [] })

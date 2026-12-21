@@ -75,6 +75,15 @@ export function withoutRequeueFields(entry: QueuedMothershipMessage): QueuedMoth
   return rest
 }
 
+/**
+ * Whether a message holds back what was written after it. One the server refused waits for the user
+ * without blocking the chat; a correction that still needs a Stop keeps its place, since it answers
+ * the response being stopped.
+ */
+export function holdsPlace(message: QueuedMothershipMessage): boolean {
+  return message.hold !== 'user' || message.queuedSendHandoff?.stopRequired === true
+}
+
 /** The payload of a send, without fields it does not set. */
 export function sendPayload(source: SendPayload): SendPayload {
   return {

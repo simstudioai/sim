@@ -198,6 +198,7 @@ import {
 } from './send-handoff'
 import {
   acceptedMessageIds,
+  holdsPlace,
   needsResendCheck,
   requeuedFields,
   type RequeueReason,
@@ -2997,15 +2998,12 @@ export function useChat(
           return { error: false, aborted: true }
         }
         throw err
-      } finally {
       }
     },
     [
       applyReconnectReplaySelection,
       fetchStreamBatch,
       seedStreamBatchPreviewSessions,
-      setTransportIdle,
-      setTransportStreaming,
       setTransportStreaming,
     ]
   )
@@ -3318,6 +3316,7 @@ export function useChat(
         setTransportStreaming()
         streamIdRef.current = streamId
         if (previousStreamId !== streamId) {
+          resetStreamingBuffers()
           attachActiveTurn(
             queryClient.getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId)),
             streamId
@@ -3896,6 +3895,17 @@ export function useChat(
         )
       }
 
+      /**
+       * A refused message is not in its chat's transcript, so it goes back to the queue for the
+       * user to send again. A server error can come after the message got in, so its resend is
+       * checked against the transcript.
+       */
+      const refusedSend = (status: number): WithdrawnSendResult => ({
+        userMessageId,
+        reason: 'failed',
+        admissionUnknown: status >= 500,
+      })
+
       let gen: number | undefined
       let streamTargetChatId: string | undefined
       let admission: PendingChatAdmission | undefined
@@ -4087,15 +4097,24 @@ export function useChat(
            in its own chat rather than read as a turn this view no longer shows. */
         if (streamGenRef.current !== gen && response.status !== 409) {
           await response.body?.cancel()
-          return consumedByTranscript
+          if (response.ok || !requestChatId) return consumedByTranscript
+          rollbackOptimisticSend()
+          return refusedSend(response.status)
         }
         if (admittedChatId && !requestChatId) {
           adoptNewChatEffort(admittedChatId, true)
           requestChatId = admittedChatId
           streamTargetChatId = admittedChatId
           adoptResolvedChatId(admittedChatId, { replaceHomeHistory: true, invalidateList: true })
-          /** The chat's own transcript takes the message over before anything streams into it. */
+          /**
+           * The chat's own transcript takes the message over before anything streams into it. The
+           * read fills in what only the server knows, such as the chat's mode.
+           */
           applyOptimisticSend()
+          void queryClient.prefetchQuery({
+            ...mothershipChatHistoryQueryOptions(admittedChatId),
+            staleTime: 0,
+          })
         }
 
         // Capture for propagation on side-channel calls + non-React
@@ -4243,17 +4262,12 @@ export function useChat(
           )
           finalize({
             error: true,
+            /** The turn may be running after a server error, so this view stays free to attach to it. */
+            streamTerminal: response.status < 500,
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
-          /**
-           * The refusal is not in the chat's transcript, so its message goes back to the queue for
-           * the user to send again. A server error can come after the message got in, so its
-           * resend is checked against the transcript. A new chat has no queue to return to and
-           * keeps showing the message.
-           */
-          return requestChatId
-            ? { userMessageId, reason: 'failed', admissionUnknown: response.status >= 500 }
-            : consumedByTranscript
+          /** A new chat has no queue to return to, so it keeps showing the message. */
+          return requestChatId ? refusedSend(response.status) : consumedByTranscript
         }
 
         if (queuedSendHandoff) {
@@ -4517,7 +4531,9 @@ export function useChat(
       // queued while the previous turn streamed must go out first, so a fresh
       // send lands behind them instead of jumping the line in the drain gap
       // after a turn ends.
-      const queuedAheadCount = (queueStore.queues[activeChatKey] ?? EMPTY_MESSAGE_QUEUE).length
+      const queuedAheadCount = (queueStore.queues[activeChatKey] ?? EMPTY_MESSAGE_QUEUE).filter(
+        holdsPlace
+      ).length
       if (
         shouldQueueOutgoingMessage(
           Boolean(sendingRef.current || hasPendingChatAdmission()),
@@ -4875,6 +4891,8 @@ export function useChat(
         if (stoppedTurn && completedTurnRef.current?.userMessage.id === sid) {
           updateCompletedTurn(null)
         }
+        /** The next read must re-attach even when it matches the one taken during the stop. */
+        appliedChatHistoryKeyRef.current = undefined
       }
       clearActiveTurn()
       streamReaderRef.current?.cancel().catch(() => {})
@@ -5294,7 +5312,7 @@ export function useChat(
 
         const queueState = useMothershipQueueStore.getState()
         const activeChatKey = chatKeyRef.current
-        const msg = queueState.queues[activeChatKey]?.[0]
+        const msg = queueState.queues[activeChatKey]?.find(holdsPlace)
         if (!msg || msg.hold) continue
         /** An automatic retry waits out its delay; the drain effect wakes it. */
         if (msg.retry && msg.retry.notBefore > Date.now()) continue
@@ -5509,12 +5527,14 @@ export function useChat(
   // `notifyTurnEnded`. Idempotent — the dispatch loop dedupes.
   const chatHistoryReady = chatHistory !== undefined
   const remoteActiveStreamId = chatHistory?.activeStreamId ?? null
-  const queueHeadHeld = messageQueue[0]?.hold !== undefined
-  const queueHeadNotBefore = messageQueue[0]?.retry?.notBefore
+  const queueHead = messageQueue.find(holdsPlace)
+  const hasQueueHead = queueHead !== undefined
+  const queueHeadHeld = queueHead?.hold !== undefined
+  const queueHeadNotBefore = queueHead?.retry?.notBefore
   const [sendRetryWakeup, setSendRetryWakeup] = useState(0)
   useEffect(() => {
     if (!scopeKey) return
-    if (messageQueue.length === 0 || queueHeadHeld || chatPlanRequired) return
+    if (!hasQueueHead || queueHeadHeld || chatPlanRequired) return
     if (queueHeadNotBefore !== undefined && queueHeadNotBefore > Date.now()) {
       const timer = setTimeout(
         () => setSendRetryWakeup((wakeups) => wakeups + 1),
@@ -5532,6 +5552,7 @@ export function useChat(
     organizationId,
     scopeKey,
     messageQueue.length,
+    hasQueueHead,
     queueHeadHeld,
     chatPlanRequired,
     queueHeadNotBefore,
