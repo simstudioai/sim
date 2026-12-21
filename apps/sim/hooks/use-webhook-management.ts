@@ -35,7 +35,7 @@ interface WebhookManagementState {
 function resolveEffectiveTriggerId(
   blockId: string,
   triggerId: string | undefined,
-  webhook?: { providerConfig?: { triggerId?: string } }
+  webhook?: { providerConfig?: { triggerId?: unknown } | null }
 ): string | undefined {
   if (triggerId && isTriggerValid(triggerId)) {
     return triggerId

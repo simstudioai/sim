@@ -18,7 +18,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
-import type { DeploymentOperationSummary } from '@/lib/api/contracts/deployments'
+import type { DeploymentOperationSummary, UnverifiedTrigger } from '@/lib/api/contracts/deployments'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { getInputFormatExample as getInputFormatExampleUtil } from '@/lib/workflows/operations/deployment-utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -187,6 +187,7 @@ export function DeployModal({
   const attemptErrorMessage =
     deploymentInfoData?.latestDeploymentAttempt?.error?.message ??
     (deploymentAttemptStatus === 'failed' ? 'Deployment failed' : null)
+  const unverifiedTriggers = deploymentInfoData?.unverifiedTriggers ?? []
 
   const isWorkflowStillActive = (targetWorkflowId: string) => {
     return useWorkflowRegistry.getState().activeWorkflowId === targetWorkflowId
@@ -639,6 +640,7 @@ export function DeployModal({
             isDeploymentSettling={isDeploymentSettling}
             attemptStatus={deploymentAttemptStatus}
             attemptErrorMessage={attemptErrorMessage}
+            unverifiedTriggers={unverifiedTriggers}
             onDeploy={onDeploy}
             onRedeploy={handleRedeploy}
             onUndeploy={() => {
@@ -758,19 +760,23 @@ interface StatusBadgeProps {
   needsRedeployment: boolean
   attemptStatus?: DeploymentAttemptStatus
   attemptErrorMessage?: string | null
+  /** The live triggers whose provider never verified their webhook. */
+  unverifiedTriggers: UnverifiedTrigger[]
 }
 
 /**
  * Lifecycle-aware deployment status badge. Pending attempts render amber
  * (labelled Retrying once an attempt has recorded a transient error), failed
  * attempts render red with the failure reason in a tooltip, and a settled
- * live deployment falls back to the Live/Update states.
+ * live deployment falls back to the Live/Update states, unless a trigger's
+ * provider never verified it.
  */
 function StatusBadge({
   isDeployed,
   needsRedeployment,
   attemptStatus,
   attemptErrorMessage,
+  unverifiedTriggers,
 }: StatusBadgeProps) {
   if (attemptStatus === 'preparing' || attemptStatus === 'activating') {
     const isRetrying = Boolean(attemptErrorMessage)
@@ -817,6 +823,25 @@ function StatusBadge({
 
   if (!isDeployed) return null
 
+  if (unverifiedTriggers.length > 0) {
+    return (
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <Badge variant='red' size='lg' dot className='cursor-default'>
+            {unverifiedTriggers.length === 1 ? 'Trigger unverified' : 'Triggers unverified'}
+          </Badge>
+        </Tooltip.Trigger>
+        <Tooltip.Content side='top' className='max-w-[320px]'>
+          {unverifiedTriggers.map(({ blockId, message }) => (
+            <p key={blockId} className='text-caption'>
+              {message}
+            </p>
+          ))}
+        </Tooltip.Content>
+      </Tooltip.Root>
+    )
+  }
+
   return (
     <Badge variant={needsRedeployment ? 'amber' : 'green'} size='lg' dot>
       {needsRedeployment ? 'Update deployment' : 'Live'}
@@ -833,6 +858,7 @@ interface GeneralFooterProps {
   isDeploymentSettling: boolean
   attemptStatus?: DeploymentAttemptStatus
   attemptErrorMessage?: string | null
+  unverifiedTriggers: UnverifiedTrigger[]
   onDeploy: () => Promise<void>
   onRedeploy: () => Promise<void>
   onUndeploy: () => void
@@ -847,6 +873,7 @@ function GeneralFooter({
   isDeploymentSettling,
   attemptStatus,
   attemptErrorMessage,
+  unverifiedTriggers,
   onDeploy,
   onRedeploy,
   onUndeploy,
@@ -864,6 +891,7 @@ function GeneralFooter({
         needsRedeployment={needsRedeployment}
         attemptStatus={attemptStatus}
         attemptErrorMessage={attemptErrorMessage}
+        unverifiedTriggers={unverifiedTriggers}
       />
       {blockedMessage && (
         <div
@@ -895,7 +923,7 @@ function GeneralFooter({
     )
   }
 
-  const hasUpdateAction = needsRedeployment || isDeploymentSettling
+  const hasUpdateAction = needsRedeployment || isDeploymentSettling || unverifiedTriggers.length > 0
 
   const undeployAction = {
     label: isUndeploying ? 'Undeploying...' : 'Undeploy',

@@ -271,10 +271,13 @@ export interface WorkflowBlockViewProps {
   webhookProvider?: string
   webhookPath?: string
   webhookProviderName?: string
-  isWebhookConfigured?: boolean
   isWebhookDisabled?: boolean
-  webhookId?: string
-  onReactivateWebhook?: () => void
+  /** Rendered verbatim in the disabled-webhook tooltip. */
+  webhookDisabledReason?: string
+  /** What clicking the disabled-webhook badge does, and the tooltip line that says so. */
+  webhookBadgeAction?: { hint: string; onClick: () => void }
+  /** Why the provider never confirmed the live webhook; shows the badge, verbatim in its tooltip. */
+  webhookUnverifiedMessage?: string
 
   /** Selects this block in the editor panel. */
   onSelect?: () => void
@@ -372,10 +375,10 @@ export function WorkflowBlockView({
   webhookProvider,
   webhookPath,
   webhookProviderName,
-  isWebhookConfigured,
   isWebhookDisabled,
-  webhookId,
-  onReactivateWebhook,
+  webhookDisabledReason,
+  webhookBadgeAction,
+  webhookUnverifiedMessage,
   onSelect,
   contentRef,
   actionBar,
@@ -898,18 +901,18 @@ export function WorkflowBlockView({
               </Tooltip.Root>
             )}
 
-            {isWebhookConfigured && isWebhookDisabled && webhookId && (
+            {isWebhookDisabled && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   <Badge
                     variant='amber'
-                    className={onReactivateWebhook && 'cursor-pointer'}
+                    className={webhookBadgeAction && 'cursor-pointer'}
                     dot
                     onClick={
-                      onReactivateWebhook &&
+                      webhookBadgeAction &&
                       ((e) => {
                         e.stopPropagation()
-                        onReactivateWebhook()
+                        webhookBadgeAction.onClick()
                       })
                     }
                   >
@@ -917,9 +920,23 @@ export function WorkflowBlockView({
                   </Badge>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
-                  <span className='text-sm'>
-                    {onReactivateWebhook ? 'Click to reactivate' : 'This webhook is disabled'}
-                  </span>
+                  {webhookDisabledReason && <p className='text-sm'>{webhookDisabledReason}</p>}
+                  <p className='text-sm'>
+                    {webhookBadgeAction?.hint ?? 'This webhook is disabled'}
+                  </p>
+                </Tooltip.Content>
+              </Tooltip.Root>
+            )}
+
+            {webhookUnverifiedMessage && (
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <Badge variant='red' dot>
+                    unverified
+                  </Badge>
+                </Tooltip.Trigger>
+                <Tooltip.Content className='max-w-[300px]'>
+                  <p className='text-sm'>{webhookUnverifiedMessage}</p>
                 </Tooltip.Content>
               </Tooltip.Root>
             )}
