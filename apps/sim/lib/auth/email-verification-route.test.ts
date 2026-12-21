@@ -16,8 +16,11 @@ it('offers no code where email sign-in, which the code goes through, is off', as
   emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
   setEnv({ GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' })
   setEnvFlags({ isEmailVerificationEnabled: true, registrationMode: 'open' })
-  expect(await resolveEmailVerificationRoute()).toEqual({ kind: 'code' })
+  expect(await resolveEmailVerificationRoute('visitor@example.com')).toEqual({ kind: 'code' })
 
   setEnvFlags({ registrationMode: 'no-email' })
-  expect(await resolveEmailVerificationRoute()).toEqual({ kind: 'sign_in', providers: 'Google' })
+  expect(await resolveEmailVerificationRoute('visitor@example.com')).toEqual({
+    kind: 'sign_in',
+    providers: 'Google',
+  })
 })
