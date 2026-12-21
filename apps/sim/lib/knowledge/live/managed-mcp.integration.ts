@@ -781,14 +781,30 @@ describe('managed Search operation sessions', () => {
       const found = await search()
       expect(found.results).toHaveLength(0)
       expect(found.live?.accounts[0].status).toBe('unavailable')
-      expect(events.slice(offset).map((event) => event.method)).toEqual([
-        'initialize',
-        'tools/list',
-        'tools/list',
-      ])
+      const methods = events.slice(offset).map((event) => event.method)
+      expect(methods.filter((method) => method === 'tools/list')).toHaveLength(2)
+      expect(methods).not.toContain('lucid_get_document_metadata')
       expect(openTransports.size).toBe(0)
     } finally {
       failDiscovery = false
+    }
+  })
+  it('sends a Lucid search while its tool list is still loading', async () => {
+    const searchReceived = createDeferred<void>()
+    const giveUp = setTimeout(() => searchReceived.reject(new Error('Search waited')), 2_000)
+    onDiscovery = () => searchReceived.promise
+    onTool = async (name) => {
+      if (name === 'search') searchReceived.resolve()
+    }
+    try {
+      const found = await search()
+      expect(found.live?.accounts[0].status).toBe('ok')
+      expect(found.results).toHaveLength(1)
+      expect(openTransports.size).toBe(0)
+    } finally {
+      clearTimeout(giveUp)
+      onDiscovery = undefined
+      onTool = undefined
     }
   })
   it.each(['initialize', 'discovery', 'content'] as const)(

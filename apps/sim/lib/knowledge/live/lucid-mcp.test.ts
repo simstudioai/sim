@@ -217,4 +217,23 @@ describe('searchLucidMcp', () => {
       )
     ).rejects.toBe(aborted)
   })
+
+  it('browses a folder on a connection whose tool list was still loading', async () => {
+    let loaded = false
+    const client: ManagedSearchMcpClient = {
+      listed: async () => {
+        loaded = true
+      },
+      hasTool: () => loaded,
+      call: async () => ({ items: [] }),
+    }
+    await expect(
+      searchLucidMcp(client, {
+        query: '',
+        scopes: [],
+        limit: 10,
+        native: { provider: 'lucid', query: '', browse: 'folder' },
+      })
+    ).resolves.toMatchObject({ documents: [] })
+  })
 })
