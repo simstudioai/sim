@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
@@ -7,8 +8,12 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  OrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
+import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import { linkStartingEvent } from '@/lib/meetings/application/calendar'
 import {
@@ -18,6 +23,7 @@ import {
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
+import { MEETING_MAX_DURATION_MS } from '@/lib/meetings/constants'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
@@ -75,6 +81,54 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
     }
   >) {
     return recording.appendLines(await loadMeetingReader(context), input)
+  },
+})
+
+/**
+ * Who Google Meet showed speaking, as the browser extension saw it, for the call its owner is
+ * recording now. A recording's time runs on from its start through every pause and resume, as its
+ * Mac's clock does, so wall time alone places a turn: the browser says how long ago it was, and
+ * Sim's own clock says when that is. A turn while it was paused overlaps no speech and names
+ * nobody. With no recording, or only a paused one, nothing is kept and the extension stops sending.
+ *
+ * A Meet call left open beside the recorded one can show someone speaking too. Those turns only
+ * make the evidence less clear, as naming needs one name shown over most of a voice's speech, so
+ * they leave voices unnamed rather than misnamed.
+ */
+export const recordMeetSpeakers = defineAuthorizedCredentialUserUseCase({
+  operation: meetingOperations.recordMeetSpeakers,
+  async execute({
+    principal,
+    input,
+    request,
+  }: {
+    principal: SessionPrincipal
+    input: { sentAt: number; turns: { name: string; startAt: number; endAt: number }[] }
+    request?: OrchestrationRequestContext
+  }) {
+    const live = await recording.findLiveRecording(principal.userId)
+    if (!live) return { recording: false }
+    /** When the meeting started, by the browser's clock. */
+    const zeroAt = live.startedAt.getTime() + input.sentAt - Date.now()
+    const meetingMs = (at: number) => Math.min(Math.max(at - zeroAt, 0), MEETING_MAX_DURATION_MS)
+    const speakerTurns = input.turns.flatMap(({ name, startAt, endAt }) => {
+      const startMs = meetingMs(startAt)
+      const endMs = meetingMs(endAt)
+      return endMs > startMs ? [{ kind: 'speaking' as const, name, startMs, endMs }] : []
+    })
+    if (speakerTurns.length > 0) {
+      await appendMeetingLines.execute({
+        principal,
+        request,
+        input: {
+          organizationId: live.organizationId,
+          meetingId: live.id,
+          lines: [],
+          speakerTurns,
+        },
+      })
+    }
+    return { recording: true }
   },
 })
 

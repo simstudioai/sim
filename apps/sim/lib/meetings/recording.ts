@@ -465,6 +465,30 @@ export async function startRecording(actor: MeetingActor, input: StartInput): Pr
 }
 
 /**
+ * The meeting this person is recording now, not paused, in whichever organization: a person has
+ * one recording at most.
+ */
+export async function findLiveRecording(
+  userId: string
+): Promise<Pick<Recording, 'id' | 'organizationId' | 'startedAt'> | null> {
+  const [row] = await db
+    .select({
+      id: meeting.id,
+      organizationId: meeting.organizationId,
+      startedAt: meeting.startedAt,
+    })
+    .from(meeting)
+    .where(
+      and(
+        eq(meeting.ownerUserId, userId),
+        eq(meeting.status, 'recording'),
+        isNull(meeting.deletedAt)
+      )
+    )
+  return row ?? null
+}
+
+/**
  * Whether a meeting takes this line. Lines keep the capture they were heard in, so a resumed
  * meeting still takes what its Mac was holding from before: after a crash that speech is nowhere
  * else.
