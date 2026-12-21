@@ -53,8 +53,8 @@ describe('unprepared queries sent in one round trip', () => {
     )
     for (;;) {
       const [{ waiting }] = await gate<{ waiting: number }[]>`
-        SELECT count(*)::int AS waiting FROM pg_locks
-        WHERE locktype = 'advisory' AND NOT granted AND objid = ${lockKey}::bigint::oid`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`
       if (waiting > 0) return { held }
       await sleep(10)
     }
