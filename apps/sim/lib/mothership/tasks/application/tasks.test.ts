@@ -1,8 +1,8 @@
 import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { authBanMock, authBanMockFns } from '@sim/testing/mocks/auth-ban.mock'
+import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { copilotHttpMock, copilotHttpMockFns } from '@sim/testing/mocks/copilot-http.mock'
 import {
   mothershipAgentUrlMock,
@@ -74,7 +74,7 @@ const mocks = {
 }
 
 const principal = createTrustedCopilotPrincipal(
-  { userId: 'u', workspaceId: 'w', delegationId: 'test' },
+  { userIsActing: true, userId: 'u', workspaceId: 'w', delegationId: 'test' },
   { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
 )
 const input = {
@@ -160,7 +160,7 @@ describe('durable workflow watches', () => {
   })
   it('conceals a different chat owner', async () => {
     const other = createTrustedCopilotPrincipal(
-      { userId: 'other', workspaceId: 'w', delegationId: 'test' },
+      { userIsActing: true, userId: 'other', workspaceId: 'w', delegationId: 'test' },
       { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
     )
     await expect(

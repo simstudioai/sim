@@ -5,8 +5,8 @@ import { dirname, resolve } from 'node:path'
 import {
   type Browser,
   type BrowserContext,
-  expect as browserExpect,
   chromium,
+  expect as browserExpect,
   type Locator,
   type Page,
   webkit,
@@ -977,7 +977,9 @@ async function exerciseViewport(
           })
           const fileChooser = page.waitForEvent('filechooser')
           await page.getByRole('button', { name: 'Attach files', exact: true }).tap()
-          await (await fileChooser).setFiles([
+          await (
+            await fileChooser
+          ).setFiles([
             {
               name: 'mobile-image.png',
               mimeType: 'image/png',

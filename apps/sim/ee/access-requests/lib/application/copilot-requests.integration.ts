@@ -26,6 +26,7 @@ import '@/app/api/v2/workspaces/[workspaceId]/access-requests/route'
 import '@/app/api/v2/workspaces/[workspaceId]/access-requests/discovery/route'
 import '@/app/api/v2/workspaces/[workspaceId]/access-requests/[requestId]/cancel/route'
 import '@/app/api/v2/organizations/[organizationId]/access-requests/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -41,6 +42,7 @@ function chat(userId: string, chatWorkspaceId = workspaceId) {
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
+    secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing: true },
   })
   return (path: string, body?: unknown) =>
     withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>

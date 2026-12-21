@@ -160,7 +160,7 @@ function ExtensionOrganizationConversation({
       ? routes.searchChat(selectedChatId)
       : routes.chat(selectedChatId)
     : requestMode === 'assistant'
-      ? routes.search
+      ? `${routes.search}?mode=assistant`
       : routes.home
   return (
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>
@@ -186,7 +186,7 @@ function ExtensionOrganizationConversation({
                 appHref={appHref}
               />
               {composer.captureError && (
-                <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+                <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
                   {composer.captureError}
                 </p>
               )}

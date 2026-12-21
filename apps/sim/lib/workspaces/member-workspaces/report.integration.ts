@@ -67,12 +67,12 @@ vi.mock('@/lib/projects/rollout.server', async (importOriginal) => ({
 }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
+import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import {
   RETIRED_WORKSPACE_REPORT_KINDS,
   type RetiredWorkspaceItem,
   type RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
-import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import type { SettingsContext } from '@/lib/mothership/application/settings-context'
@@ -486,8 +486,8 @@ describe('retired workspace report in PostgreSQL', () => {
       const { workspace: summary, counts } = await readReport()
       expect(summary.memberUserId).toBe(leaverId)
       expect(summary.member?.email).toBe(emailOf(leaverId))
-      expect(summary.deletesAt.getTime() - summary.retiredAt.getTime()).toBe(
-        RETIRED_WORKSPACE_RETENTION_DAYS * DAY_MS
+      expect(summary.deletesAt).toEqual(
+        new Date(summary.retiredAt.getTime() + RETIRED_WORKSPACE_RETENTION_DAYS * DAY_MS)
       )
       /** The member workspace starts with its default agent workflow. */
       expect(counts).toEqual({
@@ -778,6 +778,7 @@ describe('retired workspace report in PostgreSQL', () => {
         principal: {
           kind: 'organization_delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: userId,
           organizationId,
           audience: 'sim:settings',
@@ -835,7 +836,7 @@ describe('retired workspace report in PostgreSQL', () => {
       expect((events[0].payload as { data: unknown }).data).toEqual({
         workspaceId: secondWorkspaceId,
         memberUserId: secondLeaverId,
-        deletesAt: summary.deletesAt.toISOString(),
+        deletesAt: summary.deletesAt?.toISOString(),
       })
     })
 

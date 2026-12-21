@@ -27,10 +27,10 @@
 import { compareStrings } from '@sim/utils/string'
 import { KIND_DIRS, resourceAddress } from '@sim/workspace-code'
 import {
-  type CredentialDecl,
-  type CredentialsDecl,
   credentialCodec,
+  type CredentialDecl,
   credentialFingerprint,
+  type CredentialsDecl,
 } from '@sim/workspace-code/kinds/credentials'
 import { fileKindGroupKey } from '@sim/workspace-code/kinds/entries'
 import type { CursorKey } from '@/lib/api/list-query'

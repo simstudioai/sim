@@ -1736,7 +1736,7 @@ export function useUndoRedo() {
 
           window.__skipDiffRecording = true
           try {
-            // Manually apply the proposed state and set up diff store (similar to setProposedChanges but with original baseline)
+            // Apply the proposed state and set up the diff store against the original baseline
             const diffStore = useWorkflowDiffStore.getState()
 
             // Apply proposed state WITH markers locally (for this user's diff UI)
@@ -1797,7 +1797,6 @@ export function useUndoRedo() {
               diffAnalysis: null,
               diffMetadata: null,
               diffError: null,
-              _triggerMessageId: null,
             })
 
             // Apply the after-accept state (without markers) and broadcast
@@ -1845,7 +1844,6 @@ export function useUndoRedo() {
               diffAnalysis: null,
               diffMetadata: null,
               diffError: null,
-              _triggerMessageId: null,
             })
 
             // Apply the after-reject state (baseline) and broadcast

@@ -26,9 +26,8 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
-  # Allow ingress from cron pods (every cron job curls /api/schedules/execute,
-  # webhook polls, etc. against the app service)
-  {{- if .Values.cronjobs.enabled }}
+  # The background job scheduler calls the app Service.
+  {{- if .Values.cron.enabled }}
   - from:
     - podSelector:
         matchLabels:

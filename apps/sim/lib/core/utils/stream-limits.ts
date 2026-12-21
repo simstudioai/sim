@@ -1,5 +1,6 @@
 import { toError } from '@sim/utils/errors'
 import { containsNulCharacter } from '@sim/utils/string'
+import { contentLength, declaredBodyLength } from '@/lib/core/utils/proxied-body'
 
 export const DEFAULT_MAX_ERROR_BODY_BYTES = 64 * 1024
 
@@ -44,23 +45,14 @@ export function assertKnownSizeWithinLimit(size: number, maxBytes: number, label
   }
 }
 
-function getContentLength(
-  headers: { get(name: string): string | null } | undefined
-): number | null {
-  const rawLength = headers?.get('content-length')
-  if (!rawLength) return null
-  const parsed = Number.parseInt(rawLength, 10)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
-}
-
 export function assertContentLengthWithinLimit(
   headers: { get(name: string): string | null } | undefined,
   maxBytes: number,
   label: string
 ): void {
-  const contentLength = getContentLength(headers)
-  if (contentLength !== null) {
-    assertKnownSizeWithinLimit(contentLength, maxBytes, label)
+  const declaredLength = declaredBodyLength(headers)
+  if (declaredLength !== null) {
+    assertKnownSizeWithinLimit(declaredLength, maxBytes, label)
   }
 }
 
@@ -341,10 +333,10 @@ export async function readResponseToBufferWithLimit(
     return Buffer.alloc(0)
   }
 
-  const contentLength = getContentLength(response.headers ?? options.headers)
+  const knownLength = contentLength(response.headers ?? options.headers)
   try {
-    if (contentLength !== null) {
-      assertKnownSizeWithinLimit(contentLength, options.maxBytes, options.label)
+    if (knownLength !== null) {
+      assertKnownSizeWithinLimit(knownLength, options.maxBytes, options.label)
     }
   } catch (error) {
     if (isPayloadSizeLimitError(error)) {
@@ -352,7 +344,7 @@ export async function readResponseToBufferWithLimit(
     }
     throw error
   }
-  if (!options.allowNoBodyFallback && !response.body && contentLength === null) {
+  if (!options.allowNoBodyFallback && !response.body && knownLength === null) {
     throw new PayloadSizeLimitError({
       label: options.label,
       maxBytes: options.maxBytes,

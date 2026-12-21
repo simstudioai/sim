@@ -20,13 +20,7 @@ import { normalizeAttributePath, normalizeScimBoolean } from '@/ee/scim/lib/prot
 
 /** Attributes a User filter may name, mapped to the field the repository knows. */
 export type ScimUserFilterField =
-  | 'id'
-  | 'userName'
-  | 'externalId'
-  | 'email'
-  | 'workEmail'
-  | 'primaryEmail'
-  | 'active'
+  'id' | 'userName' | 'externalId' | 'email' | 'workEmail' | 'primaryEmail' | 'active'
 
 /** Attributes a Group filter may name. */
 export type ScimGroupFilterField = 'id' | 'displayName' | 'externalId'

@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { folder } from '@sim/db/schema'
 import { and, type Column, count, eq, isNotNull, isNull } from 'drizzle-orm'
 import type { FolderApi, FolderResourceType } from '@/lib/api/contracts/folders'
-import { type ListSortOrder, listOrderBy, searchFilter } from '@/lib/api/list-query'
+import { listOrderBy, type ListSortOrder, searchFilter } from '@/lib/api/list-query'
 import type { DbOrTx } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { FolderCollectionFullError, FolderCollectionLimitExceededError } from '@/lib/folders/errors'
@@ -11,8 +11,8 @@ import {
   buildFolderPathIndex,
   encodeFolderPathSegment,
   type FolderPathIndex,
-  ROOT_FOLDER_PATH,
   requireNonRootFolderPath,
+  ROOT_FOLDER_PATH,
 } from '@/lib/folders/paths'
 import { folderResourceLabel } from '@/lib/folders/resource-traits'
 import {
@@ -256,9 +256,7 @@ export function resolveFolderPathFromIndex(
  * workspace root), and `noMatch` is a path that names no active folder.
  */
 export type FolderPathFilter =
-  | { kind: 'unfiltered' }
-  | { kind: 'folder'; folderId: string | null }
-  | { kind: 'noMatch' }
+  { kind: 'unfiltered' } | { kind: 'folder'; folderId: string | null } | { kind: 'noMatch' }
 
 /**
  * Resolves a list's `folderPath` filter, treating a path that names no active

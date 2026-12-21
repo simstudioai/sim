@@ -43,8 +43,7 @@ export interface KnowledgeOrchestrationFailure {
  * is there.
  */
 export type KnowledgeOrchestrationResult<TData extends object = object> =
-  | ({ success: true } & TData)
-  | KnowledgeOrchestrationFailure
+  ({ success: true } & TData) | KnowledgeOrchestrationFailure
 
 export function fail(
   error: string,

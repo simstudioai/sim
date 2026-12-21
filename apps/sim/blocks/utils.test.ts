@@ -71,6 +71,7 @@ import {
   getAgentModelOptions,
   getApiKeyCondition,
   getApiKeyRequiredCondition,
+  getDecisionModelOptions,
   getModelCapabilityCondition,
   getModelFieldDefaults,
   getModelOptions,
@@ -413,6 +414,15 @@ describe('model options', () => {
     expect(ids(getModelOptions())).toEqual(['gpt-4o'])
     expect(ids(getModelOptionsWithAuto())).toEqual(['sim-auto', 'gpt-4o'])
     expect(ids(getAgentModelOptions())).toEqual(['sim-auto', 'gpt-4o'])
+  })
+
+  it('lists evaluation models after every chat model, whichever source lists them first', () => {
+    mockProviders.value.base.models = ['jev-latest', 'gpt-4o']
+    mockProviders.value.ollama = { models: ['llama3.1:8b'], isLoading: false }
+    for (const options of [getAgentModelOptions(), getDecisionModelOptions()]) {
+      expect(ids(options)).toEqual(['gpt-4o', 'llama3.1:8b', 'jev-latest'])
+    }
+    expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o', 'llama3.1:8b'])
   })
 
   it('never offers Auto on self-hosted Sim', () => {

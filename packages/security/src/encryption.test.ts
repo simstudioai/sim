@@ -1,6 +1,16 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { decrypt, encrypt, isSealed, seal, sealedKeyId, sealingKeyId, unseal } from './encryption'
+import {
+  decrypt,
+  encrypt,
+  isSealed,
+  seal,
+  sealedKeyId,
+  sealingKeyId,
+  SecretDecryptionError,
+  type SecretDecryptionFailure,
+  unseal,
+} from './encryption'
 
 const KEY = Buffer.from('0'.repeat(64), 'hex')
 const CONTEXT = 'account.refresh_token'
@@ -85,7 +95,7 @@ describe('unseal', () => {
 
   it('rejects an envelope sealed under a different key', () => {
     expect(() => unseal(seal('token', KEY, CONTEXT), randomBytes(32), CONTEXT)).toThrow(
-      /different key/
+      expect.objectContaining({ reason: 'wrong-key' })
     )
   })
 
@@ -104,7 +114,69 @@ describe('unseal', () => {
   it('treats a raw token that only starts like an envelope as unsealed', () => {
     for (const value of ['enc:v1:raw-provider-token', `${seal('token', KEY, CONTEXT)}:extra`]) {
       expect(isSealed(value)).toBe(false)
-      expect(() => unseal(value, KEY, CONTEXT)).toThrow(/not a sealed envelope/)
+      expect(() => unseal(value, KEY, CONTEXT)).toThrow(
+        expect.objectContaining({ reason: 'malformed' })
+      )
     }
+  })
+})
+
+describe('a secret that does not decrypt', () => {
+  const flipLast = (hex: string) => `${hex.slice(0, -1)}${hex.endsWith('0') ? '1' : '0'}`
+  const withLastPart = (value: string, last: (part: string) => string) => {
+    const parts = value.split(':')
+    parts[parts.length - 1] = last(parts[parts.length - 1])
+    return parts.join(':')
+  }
+  const encrypted = async () => (await encrypt('stored-secret', KEY)).encrypted
+  const sealed = () => seal('stored-secret', KEY, CONTEXT)
+
+  it.each<[string, () => unknown, SecretDecryptionFailure]>([
+    ['decrypt: not iv:ciphertext:authTag', () => decrypt('plain-value', KEY), 'malformed'],
+    [
+      'decrypt: empty iv',
+      async () => decrypt(`:${(await encrypted()).split(':').slice(1).join(':')}`, KEY),
+      'malformed',
+    ],
+    [
+      'decrypt: short auth tag',
+      async () =>
+        decrypt(
+          withLastPart(await encrypted(), () => 'ab'),
+          KEY
+        ),
+      'malformed',
+    ],
+    [
+      'decrypt: different key',
+      async () => decrypt(await encrypted(), randomBytes(32)),
+      'auth-failed',
+    ],
+    [
+      'decrypt: tampered auth tag',
+      async () => decrypt(withLastPart(await encrypted(), flipLast), KEY),
+      'auth-failed',
+    ],
+    [
+      'decrypt: unusable key',
+      async () => decrypt(await encrypted(), Buffer.alloc(16)),
+      'key-unavailable',
+    ],
+    ['unseal: not an envelope', () => unseal('enc:v1:raw', KEY, CONTEXT), 'malformed'],
+    ['unseal: different key', () => unseal(sealed(), randomBytes(32), CONTEXT), 'wrong-key'],
+    ['unseal: different context', () => unseal(sealed(), KEY, 'account.id_token'), 'auth-failed'],
+    [
+      'unseal: tampered auth tag',
+      () => unseal(withLastPart(sealed(), flipLast), KEY, CONTEXT),
+      'auth-failed',
+    ],
+    ['unseal: unusable key', () => unseal(sealed(), Buffer.alloc(16), CONTEXT), 'key-unavailable'],
+  ])('%s fails with the one generic message', async (_, attempt, reason) => {
+    const error = await Promise.resolve()
+      .then(attempt)
+      .catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(SecretDecryptionError)
+    expect(error).toMatchObject({ reason, message: 'Stored secret could not be decrypted' })
+    expect(String((error as Error).stack)).not.toContain('stored-secret')
   })
 })

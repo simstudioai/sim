@@ -30,8 +30,7 @@ const PROJECT_UPLOAD_OPERATIONS = [
 ] as const
 
 type UploadOperation =
-  | (typeof WORKSPACE_UPLOAD_OPERATIONS)[number]
-  | (typeof PROJECT_UPLOAD_OPERATIONS)[number]
+  (typeof WORKSPACE_UPLOAD_OPERATIONS)[number] | (typeof PROJECT_UPLOAD_OPERATIONS)[number]
 
 async function uploadFile<Operation extends UploadOperation>(
   connect: () => Connection<Operation>,

@@ -84,6 +84,7 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
         <ChipModalField
           type='input'
           title='Username'
+          placeholder='Enter username'
           value={username}
           onChange={setUsername}
           autoComplete='username'
@@ -93,6 +94,7 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
           type='input'
           inputType='password'
           title='Password'
+          placeholder='Enter password'
           value={password}
           onChange={setPassword}
           autoComplete='current-password'

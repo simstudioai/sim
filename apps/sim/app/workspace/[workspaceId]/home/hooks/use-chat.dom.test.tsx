@@ -19,7 +19,7 @@
  * request it aborted was accepted.
  */
 
-import { type ReactNode, act as reactAct, StrictMode, useEffect, useState } from 'react'
+import { act as reactAct, type ReactNode, StrictMode, useEffect, useState } from 'react'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
@@ -2305,7 +2305,7 @@ describe('useChat remount send recovery', () => {
             kind: 'browser_tab',
             tabId: 'tab-a',
             label: 'Browser',
-            selection: { text: 'Selected passage', title: 'x'.repeat(513) },
+            selection: { text: 'x'.repeat(100_001) },
           },
         ],
         stopRequired: true,

@@ -98,12 +98,10 @@ describe('top-level activity groups', () => {
           group.items.flatMap((item) => (item.type === 'tool' ? [item.data.id] : []))
         )
       ).toEqual([['a1', 'a2', 'b1', 'a3', 'a4']])
-      const completed = blocks.map(
-        (block): ContentBlock => ({
-          ...block,
-          toolCall: block.toolCall ? { ...block.toolCall, status: 'success' } : undefined,
-        })
-      )
+      const completed = blocks.map((block): ContentBlock => ({
+        ...block,
+        toolCall: block.toolCall ? { ...block.toolCall, status: 'success' } : undefined,
+      }))
       const stillRunning = [...completed.slice(0, -1), blocks.at(-1)!]
       expect(parseBlocks(stillRunning)).toHaveLength(3)
       const finished = parseBlocks(completed)
@@ -129,12 +127,10 @@ describe('top-level activity groups', () => {
       mainText('Now checking the updated inputs.'),
       activityReference('a2', 'Checking invoice inputs'),
       activityReference('b2', 'Checking customer inputs'),
-    ].map(
-      (block): ContentBlock => ({
-        ...block,
-        toolCall: block.toolCall ? { ...block.toolCall, status: 'success' } : undefined,
-      })
-    )
+    ].map((block): ContentBlock => ({
+      ...block,
+      toolCall: block.toolCall ? { ...block.toolCall, status: 'success' } : undefined,
+    }))
     const segments = parseBlocks(blocks)
     expect(segments.map((segment) => segment.type)).toEqual([
       'agent_group',
@@ -161,12 +157,10 @@ describe('top-level activity groups', () => {
       activityCall('a1', 'Checking invoice inputs'),
       activityCall('b1', 'Checking customer inputs'),
       activityReference('a2', 'Checking invoice inputs'),
-    ].map(
-      (block): ContentBlock => ({
-        ...block,
-        toolCall: { ...block.toolCall!, status: 'success' },
-      })
-    )
+    ].map((block): ContentBlock => ({
+      ...block,
+      toolCall: { ...block.toolCall!, status: 'success' },
+    }))
     const open = parseBlocks(completed, true)
     expect(open).toHaveLength(3)
     expect(open).toMatchObject([

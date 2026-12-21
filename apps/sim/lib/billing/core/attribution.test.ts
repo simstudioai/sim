@@ -39,10 +39,6 @@ const {
 const { mockGetOrganizationSubscription } = billingCoreMockFns
 const { mockGetHighestPriorityPersonalSubscription } = billingPlanMockFns
 
-afterAll(() => {
-  resetDbChainMock()
-})
-
 const ORG_SUBSCRIPTION = {
   id: 'sub-org-b',
   plan: 'team_25000',
@@ -53,7 +49,10 @@ const ORG_SUBSCRIPTION = {
   periodEnd: new Date('2026-08-01T00:00:00.000Z'),
 }
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('resolveBillingAttribution', () => {
   beforeEach(() => {

@@ -53,12 +53,12 @@ export function SamplePanels({
       )}
     >
       <div className='flex min-h-11 items-center gap-2 px-3'>
-        <span id={selectorId} className='shrink-0 font-medium text-docs-control'>
+        <span id={selectorId} className='shrink-0 text-docs-control font-medium'>
           {label}
         </span>
         {presentation === 'tabs' ? (
           <>
-            <div className='@[480px]/sample:block hidden min-w-0'>
+            <div className='hidden min-w-0 @[480px]/sample:block'>
               <TabsList aria-label={`${label} language`}>
                 {items.map((item) => (
                   <TabsTrigger key={item.value} value={item.value}>

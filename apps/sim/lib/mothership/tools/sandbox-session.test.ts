@@ -127,7 +127,13 @@ describe('deployment-owned workbench tooling', () => {
       organizationId: 'org',
       userId: 'user',
       principal: createTrustedOrganizationCopilotPrincipal(
-        { userId: 'user', organizationId: 'org', chatId: 'chat', delegationId: 'run' },
+        {
+          userIsActing: true,
+          userId: 'user',
+          organizationId: 'org',
+          chatId: 'chat',
+          delegationId: 'run',
+        },
         { audience: 'sim:function-executions', ttlMs: 60_000 }
       ),
     })

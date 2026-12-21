@@ -1,13 +1,13 @@
 import { db } from '@sim/db'
 import { workflowMcpServer, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { actionableApiKeyError } from '@/lib/api-key/policy-messages'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 const logger = createLogger('McpDiscoverAPI')
 
@@ -41,17 +41,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId)
-    const accessibleWorkspaceIds = accessibleRows.map((row) => row.workspace.id)
-
-    const workspaceIds =
-      auth.apiKeyType === 'workspace' && auth.workspaceId
-        ? accessibleWorkspaceIds.filter((workspaceId) => workspaceId === auth.workspaceId)
-        : accessibleWorkspaceIds
-
-    if (workspaceIds.length === 0) {
-      return NextResponse.json({ success: true, servers: [] })
-    }
+    const accessibleWorkspaceIds = accessibleWorkspaceIdsQuery(userId)
 
     const servers = await db
       .select({
@@ -74,7 +64,10 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       .leftJoin(workspace, eq(workflowMcpServer.workspaceId, workspace.id))
       .where(
         and(
-          sql`${workflowMcpServer.workspaceId} IN ${workspaceIds}`,
+          inArray(workflowMcpServer.workspaceId, accessibleWorkspaceIds),
+          auth.apiKeyType === 'workspace' && auth.workspaceId
+            ? eq(workflowMcpServer.workspaceId, auth.workspaceId)
+            : undefined,
           isNull(workflowMcpServer.deletedAt),
           isNull(workspace.archivedAt)
         )

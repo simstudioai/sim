@@ -1,8 +1,8 @@
 import { dbChainMockFns, hasMockCondition, resetDbChainMock, schemaMock } from '@sim/testing'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   providersModelsMock,
   providersModelsMockFns,
@@ -210,6 +210,32 @@ describe('getBYOKKey', () => {
       .mockResolvedValueOnce([storedOrganizationKey(uniqueOrganizationId(), 'org-key')])
     mockIsOrganizationBYOKEntitled.mockRejectedValueOnce(new Error('entitlement unavailable'))
     await expect(getBYOKKey(uniqueWorkspaceId(), 'openai')).rejects.toThrow()
+    expect(mockDecryptSecret).not.toHaveBeenCalled()
+  })
+
+  it("uses an organization's own entitled pool for work that belongs to no workspace", async () => {
+    const organizationId = uniqueOrganizationId()
+    dbChainMockFns.orderBy.mockResolvedValue([storedOrganizationKey(organizationId, 'org-key')])
+
+    await expect(getBYOKKey({ organizationId }, 'openai')).resolves.toEqual({
+      apiKey: 'decrypted-org-key',
+      isBYOK: true,
+      scope: 'organization',
+    })
+    expect(mockIsOrganizationBYOKEntitled).toHaveBeenCalledWith(organizationId)
+    expect(
+      hasMockCondition(
+        dbChainMockFns.where.mock.calls.at(-1)?.[0],
+        (node) =>
+          node.type === 'eq' &&
+          node.left === schemaMock.organizationBYOKKeys.organizationId &&
+          node.right === organizationId
+      )
+    ).toBe(true)
+
+    mockIsOrganizationBYOKEntitled.mockResolvedValueOnce(false)
+    mockDecryptSecret.mockClear()
+    await expect(getBYOKKey({ organizationId }, 'openai')).resolves.toBeNull()
     expect(mockDecryptSecret).not.toHaveBeenCalled()
   })
 

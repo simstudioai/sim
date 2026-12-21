@@ -35,8 +35,19 @@ export const logOperations = {
     workspaceApiKey: 'allow',
     capability: 'none',
     contentDelivery: 'none',
-    principalKinds: [...PUBLIC_API_PRINCIPAL_KINDS, 'delegated'],
+    principalKinds: ['session', ...PUBLIC_API_PRINCIPAL_KINDS, 'delegated'],
     delegatedServices: ['copilot'],
+  }),
+  /**
+   * The whole-workspace CSV download: every execution payload the workspace recorded, the widest
+   * read in the product, so a permission group withholds it separately from reading one log.
+   */
+  export: defineWorkspaceOperation({
+    id: 'logs.export',
+    minimumRole: 'read',
+    workspaceApiKey: 'deny',
+    capability: 'logs.export',
+    principalKinds: ['session'],
   }),
   // permission-group-exempt: as with the list, the group projects trace spans and cost out of the response rather than refusing the read
   readDetail: defineWorkspaceOperation({

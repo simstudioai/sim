@@ -15,9 +15,9 @@ import { catalogBlock } from '@sim/workflow-code/catalog/view'
 import { SOURCE_BASE_FILE } from '@sim/workflow-code/limits'
 import { SDK_MAJOR } from '@sim/workflow-code/sdk'
 import {
+  checkedBlockTypes,
   COOKBOOK_EXAMPLES,
   CORE_DTS,
-  checkedBlockTypes,
   defaultBlockFiles,
   fullBlockFiles,
   generateSdkTypes,
@@ -44,11 +44,11 @@ import {
   FILE_CONCURRENCY,
   readSourceJson,
   readSourceText,
-  SOURCE_SDK_DIR as SDK_DIR,
   SOURCE_AGENTS_FILE,
   SOURCE_EXAMPLES_DIR,
   SOURCE_GITATTRIBUTES_FILE,
   SOURCE_GITIGNORE_FILE,
+  SOURCE_SDK_DIR as SDK_DIR,
   type SourceDirChange,
   updateSourceDir,
   withMissingLines,
@@ -57,9 +57,9 @@ import {
   AGENTS_POINTER_MARKER,
   agentsPointer,
   CLI_LOOP_RUN,
+  primerFor,
   type PrimerKind,
   type PrimerSurface,
-  primerFor,
   primerSurface,
 } from './source-primer'
 import { shellWord } from './source-ui'

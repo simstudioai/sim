@@ -22,6 +22,7 @@ interface PathNavigationExecutionContext {
   userId?: string
   /** The principal behind the run; knowledge-base files hydrated along the path are read as them. */
   principal?: WorkflowExecutionPrincipal
+  executorDelegationOrigin?: ExecutionContext['executorDelegationOrigin']
   metadata?: { requestId?: string }
   base64MaxBytes?: number
 }

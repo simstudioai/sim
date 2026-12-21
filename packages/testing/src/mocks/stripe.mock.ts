@@ -123,8 +123,7 @@ interface SubscriptionUpdateParams {
   items?: Array<{ id: string; quantity?: number; price?: string }>
   /** `''` resumes collection, as in Stripe's API. */
   pause_collection?:
-    | { behavior: InMemoryStripePauseCollection['behavior']; resumes_at?: number }
-    | ''
+    { behavior: InMemoryStripePauseCollection['behavior']; resumes_at?: number } | ''
 }
 
 interface CustomerUpdateParams {

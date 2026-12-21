@@ -25,6 +25,8 @@ export interface RenderedArtifact {
   file: RenderedFile
   /** Its comments, where the file is Glean's own and nothing can be added to it. */
   comments: RenderedFile | null
+  /** An archive of the files that go with it. */
+  otherFiles: RenderedFile | null
   notes: GleanImportNote[]
 }
 
@@ -217,6 +219,9 @@ export function renderArtifact(item: GleanArtifactItem): RenderedArtifact {
         comments.length === 0
           ? null
           : rendered(`${named} - comments.md`, 'text/markdown', commentsSection(comments)),
+      otherFiles: item.otherFiles
+        ? rendered(`${named} - other files.zip`, item.otherFiles.mimeType, item.otherFiles.bytes)
+        : null,
       notes,
     }
   }
@@ -233,6 +238,7 @@ export function renderArtifact(item: GleanArtifactItem): RenderedArtifact {
         added ? appendToHtml(body, added) : body
       ),
       comments: null,
+      otherFiles: null,
       notes,
     }
   }
@@ -244,6 +250,7 @@ export function renderArtifact(item: GleanArtifactItem): RenderedArtifact {
   return {
     file: rendered(nameWith(stem, '.md'), 'text/markdown', `${parts.join('\n\n')}\n`),
     comments: null,
+    otherFiles: null,
     notes,
   }
 }

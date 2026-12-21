@@ -85,7 +85,13 @@ function discoveredServerIds() {
 }
 function principal() {
   return createTrustedOrganizationCopilotPrincipal(
-    { userId: 'actor', organizationId: 'org-1', chatId: 'chat-1', delegationId: 'catalog-1' },
+    {
+      userIsActing: true,
+      userId: 'actor',
+      organizationId: 'org-1',
+      chatId: 'chat-1',
+      delegationId: 'catalog-1',
+    },
     { audience: INTEGRATION_CATALOG_AUDIENCE, ttlMs: 60_000 }
   )
 }
@@ -630,7 +636,7 @@ describe('catalog authorization', () => {
       expect(result.operations.map((operation) => operation.toolId)).toEqual(['gmail_send'])
       expect(mocks.build).toHaveBeenCalledWith(
         'actor',
-        { schemaSurface: 'copilot', organizationId: 'org-1' },
+        { schemaSurface: 'copilot', organizationId: 'org-1', grants: true },
         undefined
       )
     }
@@ -669,7 +675,12 @@ describe('catalog authorization', () => {
   )
   it('rejects workspace scope substitution before loading the requested workspace', async () => {
     const caller = createTrustedCopilotPrincipal(
-      { userId: 'actor', workspaceId: 'workspace-1', delegationId: 'catalog-1' },
+      {
+        userIsActing: true,
+        userId: 'actor',
+        workspaceId: 'workspace-1',
+        delegationId: 'catalog-1',
+      },
       { audience: INTEGRATION_CATALOG_AUDIENCE, ttlMs: 60_000 }
     )
     await expect(

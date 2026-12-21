@@ -105,10 +105,18 @@ export async function holdRole(
   { userId, organizationId }: GleanImportPerson,
   role: 'member' | 'admin'
 ): Promise<void> {
-  await requireOrganizationSubjectMembership(userId, organizationId, role, 'none', undefined, {
-    executor: tx,
-    forShare: true,
-  })
+  await requireOrganizationSubjectMembership(
+    userId,
+    organizationId,
+    role,
+    'none',
+    true,
+    undefined,
+    {
+      executor: tx,
+      forShare: true,
+    }
+  )
 }
 
 /**

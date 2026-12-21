@@ -1,11 +1,18 @@
 'use client'
 
 import { memo, useState } from 'react'
+import { cn } from '@sim/emcn'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
 import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-stored-bytes-probe'
 import { useFileContentSource } from '@/hooks/use-file-content-source'
-import { PREVIEW_LOADING_OVERLAY, PreviewError, UnsupportedPreview } from './preview-shared'
+import {
+  FILE_LOAD_FAILED,
+  PREVIEW_LOADING_OVERLAY,
+  PreviewError,
+  TRANSPARENCY_GRID,
+  UnsupportedPreview,
+} from './preview-shared'
 import { ZoomablePreview } from './zoomable-preview'
 
 const HEIC_MIME_TYPE_RE = /^image\/hei[cf]\b/i
@@ -43,10 +50,15 @@ export const ImagePreview = memo(function ImagePreview({ file, workspaceId }: Im
     else setAsRendition(true)
   }
 
-  if (status === 'undecodable') return <UnsupportedPreview name={file.name} />
-  if (status === 'unavailable') {
-    return <PreviewError label='image' error='Failed to fetch file content' />
+  if (status === 'undecodable') {
+    return (
+      <UnsupportedPreview
+        name={file.name}
+        reason="This image is damaged or in a format that can't be shown here. Download it to view it."
+      />
+    )
   }
+  if (status === 'unavailable') return <PreviewError label='image' error={FILE_LOAD_FAILED} />
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col'>
@@ -54,7 +66,10 @@ export const ImagePreview = memo(function ImagePreview({ file, workspaceId }: Im
         <img
           src={src}
           alt={file.name}
-          className='max-h-full max-w-full select-none rounded-md object-contain'
+          className={cn(
+            'max-h-full max-w-full rounded-md object-contain select-none',
+            status === 'loaded' && TRANSPARENCY_GRID
+          )}
           draggable={false}
           loading='eager'
           onLoad={() => setStatus('loaded')}

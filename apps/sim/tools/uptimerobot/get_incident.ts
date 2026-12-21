@@ -4,10 +4,10 @@ import {
   INCIDENT_DETAIL_OUTPUT_PROPERTIES,
   mapIncidentDetail,
   UPTIMEROBOT_API_BASE,
-  type UptimeRobotGetIncidentParams,
-  type UptimeRobotIncidentResponse,
   uptimeRobotError,
+  type UptimeRobotGetIncidentParams,
   uptimeRobotHeaders,
+  type UptimeRobotIncidentResponse,
 } from '@/tools/uptimerobot/types'
 
 export const uptimeRobotGetIncidentTool: ToolConfig<

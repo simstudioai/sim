@@ -8,10 +8,12 @@ import {
   validateGoogleCloudProject,
 } from '@/lib/core/security/input-validation'
 import type { StreamingExecution } from '@/executor/types'
+import { executeEvaluation } from '@/providers/evaluation/execute'
 import { executeGeminiRequest } from '@/providers/gemini/core'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
 import { isGemini3OrLaterModel } from '@/providers/utils'
+import { vertexDecisionsAdapter } from '@/providers/vertex/decisions'
 
 const logger = createLogger('VertexProvider')
 
@@ -42,7 +44,7 @@ export const vertexProvider: ProviderConfig = {
     const vertexLocation = (
       request.vertexLocation ||
       env.VERTEX_LOCATION ||
-      (isGemini3OrLaterModel(model) ? 'global' : 'us-central1')
+      (request.evaluation || isGemini3OrLaterModel(model) ? 'global' : 'us-central1')
     ).toLowerCase()
 
     if (!vertexProject) {
@@ -71,6 +73,10 @@ export const vertexProvider: ProviderConfig = {
       throw new Error(
         'Access token is required for Vertex AI. Run `gcloud auth print-access-token` to get one, or use a service account.'
       )
+    }
+
+    if (request.evaluation) {
+      return executeEvaluation(request, vertexDecisionsAdapter(vertexProject, vertexLocation))
     }
 
     logger.info('Creating Vertex AI client', {

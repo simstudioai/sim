@@ -25,7 +25,7 @@ spec:
           enabled the inline Secret renders empty and would hash to a constant).
           Rotated values inside the external store still can't be detected at
           render time — ESO's own reconciliation handles those. */}}
-        checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-app.yaml") .) (include (print $.Template.BasePath "/external-secret-app.yaml") .) | sha256sum }}
+        checksum/secret: {{ include "sim.appSecretChecksum" . }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -61,8 +61,7 @@ spec:
             need to be mapped when externalSecrets.enabled=true.
           */}}
           env:
-            - name: DATABASE_URL
-              value: {{ include "sim.databaseUrl" . | quote }}
+            {{- include "sim.databaseUrlEnv" . | nindent 12 }}
             {{- if .Values.telemetry.enabled }}
             {{- $nodeEnv := default (default "production" (index (.Values.realtime.envDefaults | default dict) "NODE_ENV")) (index (.Values.realtime.env | default dict) "NODE_ENV") }}
             # OpenTelemetry configuration
@@ -74,16 +73,6 @@ spec:
               value: {{ .Chart.AppVersion | quote }}
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-realtime,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
-            {{- end }}
-            {{- /*
-              Realtime writes workflow fields, so it follows the app's workflow secret sealing
-              opt-out wherever the app sets it inline (app.env inlining, app.envDefaults,
-              extraEnvVars). A realtime-level override still wins: it is rendered after this.
-            */}}
-            {{- range (include "sim.envOverrides" (dict "root" . "component" "app") | fromYamlArray) }}
-            {{- if eq (toString .name) "ENCRYPT_WORKFLOW_SECRETS" }}
-            - {{ toYaml . | nindent 14 | trim }}
-            {{- end }}
             {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
             {{- with include "sim.envOverrides" (dict "root" . "component" "realtime") | trim }}

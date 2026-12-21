@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { EvaluationAdapter } from '@/providers/evaluation/execute'
+import { OPENAI_DECISION_LIMITS } from '@/providers/evaluation/limits'
 import {
   assertDecisionLimits,
   probabilitySchema,
@@ -11,8 +12,6 @@ import type {
   RefusedAnswer,
 } from '@/providers/evaluation/types'
 import { toOpenAIModelUsage } from '@/providers/openai/utils'
-
-const MAX_QUESTIONS = 400
 
 /**
  * OpenAI serves decisions from a chat model on a separate endpoint, at a different price. Sim lists
@@ -129,11 +128,25 @@ export const openaiDecisionsAdapter: EvaluationAdapter = {
   url: 'https://api.openai.com/v1/decisions',
   headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
   buildBody: (call) => {
-    assertDecisionLimits(call, MAX_QUESTIONS)
-    const { model, state, questions } = call
+    assertDecisionLimits(call, OPENAI_DECISION_LIMITS)
+    const { model, state, questions, media } = call
     return {
       model: model.replace(DECISIONS_SUFFIX, ''),
-      input: toEvaluationText(state),
+      input:
+        media.length === 0
+          ? toEvaluationText(state)
+          : [
+              {
+                role: 'user',
+                content: [
+                  { type: 'input_text', text: toEvaluationText(state) },
+                  ...media.map(({ mimeType, data }) => ({
+                    type: 'input_image',
+                    image_url: `data:${mimeType};base64,${data}`,
+                  })),
+                ],
+              },
+            ],
       questions: Object.entries(questions).map(([id, question]) => toOpenAIQuestion(id, question)),
     }
   },

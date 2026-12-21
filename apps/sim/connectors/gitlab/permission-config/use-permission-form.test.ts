@@ -53,4 +53,50 @@ describe('GitLab permission file selection', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('lets a new CSV source save both files or neither, but never one', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const root = createRoot(document.createElement('div'))
+    let form: ReturnType<typeof useGitLabPermissionForm> | undefined
+    function Probe() {
+      form = useGitLabPermissionForm()
+      return null
+    }
+    const current = () => {
+      if (!form) throw new Error('Permission form was not mounted')
+      return form
+    }
+    const csv = (content: string, filename: string) =>
+      Object.assign(new File([content], filename), {
+        arrayBuffer: async () => new TextEncoder().encode(content).buffer,
+      })
+    try {
+      act(() => root.render(createElement(Probe)))
+      act(() => current().setMode('csv'))
+      expect(current().complete).toBe(true)
+      await act(async () => {
+        await current().selectFile('userMapping', csv('1,a@example.test', 'users.csv'))
+      })
+      expect(current().complete).toBe(false)
+      await act(async () => {
+        await current().selectFile('projectPermissions', csv('group/project,1', 'projects.csv'))
+      })
+      expect(current().complete).toBe(true)
+
+      act(() =>
+        current().reset({
+          provider: 'gitlab',
+          mode: 'administrator',
+          revision: 1,
+          userMapping: null,
+          projectPermissions: null,
+        })
+      )
+      act(() => current().setMode('csv'))
+      expect(current().complete).toBe(false)
+    } finally {
+      act(() => root.unmount())
+      vi.unstubAllGlobals()
+    }
+  })
 })

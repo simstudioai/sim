@@ -12,8 +12,8 @@ import type { DbTransaction } from '@/lib/db/types'
 import { publishStagedSnapshot } from '@/lib/people/sync/projection'
 import {
   pendingManagers,
-  type StageRun,
   stageRelationships,
+  type StageRun,
   stageUsers,
 } from '@/lib/people/sync/stage'
 import type { DirectoryPerson } from '@/lib/people/sync/types'

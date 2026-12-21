@@ -40,6 +40,14 @@ describe('organization settings access', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
+  it('opens personal API keys for a member the organization gate refuses', async () => {
+    mocks.authorize.mockResolvedValue(false)
+    const page = await OrganizationSettingsSectionPage({
+      params: Promise.resolve({ organizationId: 'organization', section: 'personal-api-keys' }),
+    })
+    expect(page.props).toMatchObject({ plane: 'account', section: 'personal-api-keys' })
+  })
+
   it.each(['admin', 'mothership'])(
     'conceals %s from organization admins without platform authority',
     async (section) => {

@@ -20,6 +20,7 @@ import {
   cleanupExecutionBase64Cache,
   hydrateUserFilesWithBase64,
 } from '@/lib/uploads/utils/user-file-base64.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { UserFile } from '@/executor/types'
 
 const mockCreateKnowledgeAccessProvider =
@@ -86,6 +87,65 @@ describe('hydrateUserFilesWithBase64', () => {
     expect(hydrated.file).not.toHaveProperty('base64')
   })
 
+  it('keeps inline bytes unchanged', async () => {
+    mockRedis.get.mockResolvedValue(Buffer.from('stored').toString('base64'))
+    const file: UserFile = {
+      id: 'file-1',
+      name: 'notes.txt',
+      key: 'workspace/workspace-1/notes.txt',
+      url: '',
+      size: 1,
+      type: 'text/plain',
+      base64: Buffer.from('x').toString('base64'),
+    }
+
+    const hydrated = await hydrateUserFilesWithBase64({ file }, { executionId: 'execution-1' })
+
+    expect(hydrated.file.base64).toBe(file.base64)
+    expect(mockRedis.eval).not.toHaveBeenCalled()
+  })
+
+  it('renders a page again for a reader who may open an image the last one could not', async () => {
+    const entitled = createSessionPrincipal({ userId: 'user-2' })
+    const cache = new Map<string, string>()
+    mockRedis.get.mockImplementation(async (key: string) => cache.get(key) ?? null)
+    mockRedis.set.mockImplementation(async (key: string, value: string) => {
+      cache.set(key, value)
+      return 'OK'
+    })
+    mockDownloadServableFileFromStorage.mockImplementation(
+      async (
+        _file: unknown,
+        _requestId: string,
+        _logger: unknown,
+        options: { reader: FileReader }
+      ) => ({
+        buffer: Buffer.from((await options.reader()) === entitled ? 'with image' : 'URL only'),
+        contentType: 'text/html',
+        contributingFiles: [],
+        dependsOnReferencedFiles: true,
+      })
+    )
+    const file: UserFile = {
+      id: 'file-1',
+      name: 'report.html',
+      key: 'workspace/workspace-1/report.html',
+      url: '',
+      size: 1,
+      type: 'text/html',
+    }
+    const hydrateFor = async (reader: FileReader) => {
+      const hydrated = await hydrateUserFilesWithBase64(
+        { file },
+        { maxBytes: 100, userId: 'user-1', reader }
+      )
+      return Buffer.from(hydrated.file.base64 ?? '', 'base64').toString()
+    }
+
+    expect(await hydrateFor(() => null)).toBe('URL only')
+    expect(await hydrateFor(() => entitled)).toBe('with image')
+  })
+
   it('uses rendered size when generated source metadata exceeds the inline limit', async () => {
     const rendered = Buffer.from('%PDF')
     mockDownloadServableFileFromStorage.mockResolvedValueOnce({
@@ -125,6 +185,33 @@ describe('hydrateUserFilesWithBase64', () => {
 
     expect(hydrated.file).not.toHaveProperty('base64')
     expect(hydrated.file.size).toBe(11)
+  })
+
+  it('stops the storage download at maxSourceBytes when a file understates its size', async () => {
+    mockDownloadServableFileFromStorage.mockResolvedValueOnce({
+      buffer: Buffer.from('tiny'),
+      contentType: 'image/png',
+    })
+    const file: UserFile = {
+      id: 'file-1',
+      name: 'photo.png',
+      key: 'workspace/2f1d8c3e-5b6a-4c7d-8e9f-0a1b2c3d4e5f/photo.png',
+      url: '',
+      size: 1,
+      type: 'image/png',
+    }
+
+    await hydrateUserFilesWithBase64(
+      { file },
+      { maxBytes: 10, maxSourceBytes: 10, userId: 'user-1' }
+    )
+
+    expect(mockDownloadServableFileFromStorage).toHaveBeenCalledWith(
+      file,
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ maxBytes: 10 })
+    )
   })
 
   it('bypasses a byte-only cache when model hydration must verify document contributors', async () => {
@@ -228,7 +315,7 @@ describe('hydrateUserFilesWithBase64', () => {
         'user-1',
         undefined,
         'knowledge-base',
-        { knowledgeAccess: access }
+        { knowledgeAccess: access, workspaceId: 'workspace' }
       )
     }
   )

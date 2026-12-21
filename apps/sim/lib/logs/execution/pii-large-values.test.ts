@@ -357,9 +357,8 @@ describe('redactLargeValueRefs with PII_REF_CONCURRENCY set', () => {
   it('masks refs when the deployment sets the ref concurrency (env values arrive as strings)', async () => {
     setEnv({ PII_REF_CONCURRENCY: '2' })
     vi.resetModules()
-    const { redactLargeValueRefs: redactWithConfiguredConcurrency } = await import(
-      '@/lib/logs/execution/pii-large-values'
-    )
+    const { redactLargeValueRefs: redactWithConfiguredConcurrency } =
+      await import('@/lib/logs/execution/pii-large-values')
     chunkData.set(REF.id, { note: 'contact bob', id: 42 })
 
     const result = await redactWithConfiguredConcurrency(

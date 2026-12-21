@@ -32,8 +32,8 @@ other generator). One pass (`generateAllBlockDocs`):
 
 1. **Copies icons** `apps/sim/components/icons.tsx` → `apps/docs/components/icons.tsx` and
    builds `apps/docs/components/ui/icon-mapping.ts`.
-2. **Block pass** — for each integration block (`category: 'tools'`, plus the `memory` /
-   `knowledge` / `table` / `enrichment` / `logs` / `deployments` exceptions), writes `integrations/<service>.mdx`:
+2. **Block pass** — for each integration block (`category: 'tools'`, plus the
+   native blocks in `DOCUMENTED_NATIVE_BLOCK_TYPES`), writes `integrations/<service>.mdx`:
    integration frontmatter + preserved introduction + `## OAuth scopes` when applicable +
    `## Use the block` + `## Actions`. Credential requirements precede the action reference.
 3. **Trigger pass** (`generateAllTriggerDocs`) — reads `apps/sim/triggers/<provider>/` and
@@ -123,9 +123,10 @@ content files or changing links, search results, or the docs manifest.
 ## CI
 
 CI checks generated freshness through `bun run check:docs` and the public catalog through
-`bun run check:integration-catalog`. Regenerate locally and commit the outputs with their
-owning source changes. Run the generator a second time and confirm it produces no further
-changes. Check that every authored region and registered guide survives, all action/trigger
-and field references remain complete, preserved anchors work, and the production docs build
-renders the affected pages. The separate main-branch docs workflow updates search embeddings;
-it does not author or commit these integration references.
+`bun run check:integration-catalog`, which also fails when any block's `docsLink` opens no
+docs page. Regenerate locally and commit the outputs with their owning source changes. Run
+the generator a second time and confirm it produces no further changes. Check that every
+authored region and registered guide survives, all action/trigger and field references
+remain complete, preserved anchors work, and the production docs build renders the affected
+pages. The separate main-branch docs workflow updates search embeddings; it does not author
+or commit these integration references.

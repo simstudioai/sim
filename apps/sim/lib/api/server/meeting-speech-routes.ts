@@ -10,9 +10,9 @@ const TRACK_RATE_LIMIT = {
   refillIntervalMs: 60_000,
 } as const
 /**
- * One person, across all their meetings, so that moving to a new one buys nothing. Both tracks need
- * eight sessions an hour; twenty leaves room for a reconnect every ten minutes, and the burst for a
- * bad connection at the start.
+ * One person, across all their meetings, so that moving to a new one buys nothing. A session lasts
+ * up to two hours, so both tracks need a few an hour at most; this leaves room for a reconnect every
+ * few minutes and a burst for a bad connection at the start.
  */
 const PERSON_RATE_LIMIT = {
   maxTokens: 16,

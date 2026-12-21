@@ -138,6 +138,7 @@ export async function authorizeSelectorCredential(input: {
     return {
       suppliedId,
       providerId: row.providerId,
+      credentialType: row.type === 'service_account' ? 'service_account' : 'oauth',
       organization: { principal: input.principal, organizationId: input.scope.organizationId },
     }
   }

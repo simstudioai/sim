@@ -1,8 +1,9 @@
 import { createLogger } from '@sim/logger'
+import { isPlainRecord } from '@sim/utils/object'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import {
-  type AutoRoutingResult,
   addAutoRoutingCost,
+  type AutoRoutingResult,
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
 } from '@/lib/model-router/resolve'
@@ -16,14 +17,21 @@ import {
   isRouterV2BlockType,
   ROUTER,
 } from '@/executor/constants'
+import {
+  buildRouteQuestion,
+  readRouteDecision,
+  type RouteDecision,
+  toDecisionState,
+} from '@/executor/handlers/router/decision'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
+import { prepareEvaluationFiles } from '@/executor/utils/model-files.server'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ResolvedSecretInputPath } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
-import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
-import type { ProviderRequest } from '@/providers/types'
+import { isAutoModel, isEvaluationModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 
@@ -39,6 +47,17 @@ interface RouteDefinition {
  * Handler for Router blocks that dynamically select execution paths.
  * Supports both legacy router (block-based) and router_v2 (port-based).
  */
+/**
+ * Where a secret could have resolved into the names of the Router's files, in every shape the
+ * Files field accepts: each name of a list, the whole JSON text, or a single file's name.
+ */
+function fileNameInputPaths(files: unknown): ResolvedSecretInputPath[] {
+  if (Array.isArray(files)) return files.map((_, index) => ['files', String(index), 'name'])
+  if (typeof files === 'string') return [['files']]
+  if (isPlainRecord(files)) return [['files', 'name']]
+  return []
+}
+
 export class RouterBlockHandler implements BlockHandler {
   constructor(private pathTracker?: any) {}
 
@@ -220,10 +239,11 @@ export class RouterBlockHandler implements BlockHandler {
       ...(Array.isArray(inputs.routes)
         ? inputs.routes.map((_, index) => ['routes', String(index), 'value'] as const)
         : [['routes'] as const]),
+      ...fileNameInputPaths(inputs.files),
     ]
     const modelInputProjection = projectResolvedModelInput(
       ctx.resolvedSecretTraceRegistry,
-      { context: inputs.context, routes: inputs.routes },
+      { context: inputs.context, routes: inputs.routes, files: inputs.files },
       modelInputPaths
     )
     if (!modelInputProjection.complete) {
@@ -263,6 +283,7 @@ export class RouterBlockHandler implements BlockHandler {
     }
 
     try {
+      const isDecision = isEvaluationModel(routerConfig.model)
       const messages = [{ role: 'user', content: routerConfig.context }]
       const systemPrompt = generateRouterV2Prompt(routerConfig.context, modelRoutes)
       const resolved = await this.resolveModel(
@@ -276,12 +297,17 @@ export class RouterBlockHandler implements BlockHandler {
 
       await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
       const providerId = getProviderFromModel(resolved.model)
+      const files = isDecision
+        ? await prepareEvaluationFiles(
+            ctx,
+            inputs.files,
+            resolved.model,
+            modelInputProjection.value.files
+          )
+        : undefined
 
       const providerRequest: ProviderRequest = {
         model: resolved.model,
-        systemPrompt: resolved.systemPrompt,
-        context: JSON.stringify(messages),
-        temperature: ROUTER.INFERENCE_TEMPERATURE,
         apiKey: routerConfig.apiKey,
         azureEndpoint: inputs.azureEndpoint,
         azureApiVersion: inputs.azureApiVersion,
@@ -292,31 +318,44 @@ export class RouterBlockHandler implements BlockHandler {
         bedrockRegion: routerConfig.bedrockRegion,
         workflowId: ctx.workflowId,
         workspaceId: ctx.workspaceId,
-        responseFormat: {
-          name: 'router_response',
-          schema: {
-            type: 'object',
-            properties: {
-              route: {
-                type: 'string',
-                description: 'The selected route ID or NO_MATCH',
+        ...(isDecision
+          ? {
+              evaluation: {
+                state: toDecisionState(routerConfig.context),
+                questions: buildRouteQuestion(modelRoutes),
+                ...(files && { files }),
               },
-              reasoning: {
-                type: 'string',
-                description: 'Brief explanation of why this route was chosen',
+            }
+          : {
+              systemPrompt: resolved.systemPrompt,
+              context: JSON.stringify(messages),
+              temperature: ROUTER.INFERENCE_TEMPERATURE,
+              responseFormat: {
+                name: 'router_response',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    route: {
+                      type: 'string',
+                      description: 'The selected route ID or NO_MATCH',
+                    },
+                    reasoning: {
+                      type: 'string',
+                      description: 'Brief explanation of why this route was chosen',
+                    },
+                  },
+                  required: ['route', 'reasoning'],
+                  additionalProperties: false,
+                },
+                strict: true,
               },
-            },
-            required: ['route', 'reasoning'],
-            additionalProperties: false,
-          },
-          strict: true,
-        },
+            }),
       }
 
       const { result, usedFallback } = await executeModelRequestWithFallbacks({
         block,
         configuredModel: routerConfig.model,
-        fallbackModels: inputs.fallbackModels,
+        fallbackModels: isDecision ? undefined : inputs.fallbackModels,
         fallbackSystemPrompt: systemPrompt,
         autoBackups: resolved.autoRouting?.backups,
         retry: nodeMetadata?.retry,
@@ -327,22 +366,9 @@ export class RouterBlockHandler implements BlockHandler {
         credentials: { inputs: routerConfig, callerLabel: 'vertex-router' },
       })
 
-      let chosenRouteId: string
-      let reasoning = ''
-
-      try {
-        const parsedResponse = JSON.parse(result.content)
-        chosenRouteId = parsedResponse.route?.trim() || ''
-        reasoning = parsedResponse.reasoning || ''
-      } catch (error) {
-        logger.error('Router response was not valid JSON despite responseFormat', {
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-          responseContentType: typeof result.content,
-          responseContentLength:
-            typeof result.content === 'string' ? result.content.length : undefined,
-        })
-        chosenRouteId = result.content.trim()
-      }
+      const { chosenRouteId, reasoning, confidence } = isDecision
+        ? readRouteDecision(result, routes)
+        : this.readChatRoute(result)
 
       if (chosenRouteId === 'NO_MATCH' || chosenRouteId.toUpperCase() === 'NO_MATCH') {
         logger.info('Router determined no route matches the context, routing to error path')
@@ -402,6 +428,7 @@ export class RouterBlockHandler implements BlockHandler {
         },
         selectedRoute: chosenRoute.id,
         reasoning,
+        ...(confidence !== undefined && { confidence }),
         selectedPath: targetBlock
           ? {
               blockId: targetBlock.id,
@@ -419,6 +446,25 @@ export class RouterBlockHandler implements BlockHandler {
         errorName: error instanceof Error ? error.name : 'UnknownError',
       })
       throw error
+    }
+  }
+
+  /** Reads the route a chat model returned as JSON. */
+  private readChatRoute(result: ProviderResponse): RouteDecision {
+    try {
+      const parsedResponse = JSON.parse(result.content)
+      return {
+        chosenRouteId: parsedResponse.route?.trim() || '',
+        reasoning: parsedResponse.reasoning || '',
+      }
+    } catch (error) {
+      logger.error('Router response was not valid JSON despite responseFormat', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+        responseContentType: typeof result.content,
+        responseContentLength:
+          typeof result.content === 'string' ? result.content.length : undefined,
+      })
+      return { chosenRouteId: result.content.trim(), reasoning: '' }
     }
   }
 

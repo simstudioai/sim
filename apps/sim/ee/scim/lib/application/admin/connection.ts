@@ -1,6 +1,6 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { type ScimConnectionSettings, scimConnection, scimRequestLog } from '@sim/db/schema'
+import { scimConnection, type ScimConnectionSettings, scimRequestLog } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { desc, eq } from 'drizzle-orm'
 import type { ScimConnectionSettingsInput } from '@/lib/api/contracts/organization-scim'
@@ -36,7 +36,7 @@ export interface ConfigureScimConnectionInput {
 export const configureScimConnection = defineAuthorizedScimAdminUseCase({
   operation: scimAdminOperations.configure,
   async execute({ input, context }: ScimAdminUseCaseArgs<ConfigureScimConnectionInput>) {
-    const { created, previousStatus, status } = await db.transaction(async (tx) => {
+    const { created, previousStatus, status, changes } = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, context.organizationId)
       const [existing] = await tx
         .select({
@@ -81,14 +81,22 @@ export const configureScimConnection = defineAuthorizedScimAdminUseCase({
       }
       if (existing && nextStatus !== existing.status)
         await markScimPeopleChanged(tx, context.organizationId)
-      return { created: !existing, previousStatus: existing?.status ?? null, status: nextStatus }
+      return {
+        created: !existing,
+        previousStatus: existing?.status ?? null,
+        status: nextStatus,
+        changes: auditChanges(
+          { ...existing?.settings, status: existing?.status },
+          { ...nextSettings, status: nextStatus }
+        ),
+      }
     })
 
     const view = await loadConnectionView(context.organizationId)
     if (!view || view.status !== status) {
       throw new OrchestrationError('internal', 'The connection could not be read back')
     }
-    return { connection: view, created, previousStatus }
+    return { connection: view, created, previousStatus, changes }
   },
   /** The action names the transition: enabling (first time or again), disabling, or editing in place. */
   projectAudit: ({ result }) => ({
@@ -100,7 +108,7 @@ export const configureScimConnection = defineAuthorizedScimAdminUseCase({
         : AuditAction.SCIM_CONNECTION_SETTINGS_UPDATED,
     resourceType: AuditResourceType.SCIM_CONNECTION,
     resourceId: result.connection.id,
-    metadata: { status: result.connection.status },
+    metadata: { status: result.connection.status, changes: result.changes },
   }),
 })
 

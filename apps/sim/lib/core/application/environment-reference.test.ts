@@ -6,15 +6,22 @@ import {
   resolvePrincipalEnvironmentVariable,
 } from '@/lib/core/application/environment-reference'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 
 const WORKSPACE_ID = 'workspace-1'
 
-function copilotPrincipal({ admitted = true } = {}) {
+const RUN_AUTHORITY: TurnSecretAuthority = {
+  secretActorUserId: 'user-1',
+  userIsActing: true,
+  secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
+}
+
+function copilotPrincipal({ admitted = true, authority = RUN_AUTHORITY } = {}) {
   const principal = createCopilotChatPrincipal(
-    { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+    { userIsActing: true, userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
     'sim:chat-deployments'
   )
-  if (admitted) markCopilotWorkspaceInvocation(principal)
+  if (admitted) markCopilotWorkspaceInvocation(principal, authority)
   return principal
 }
 
@@ -50,6 +57,53 @@ describe('resolveCopilotSecretReference', () => {
       WORKSPACE_ID,
       ['CHAT_PASSWORD']
     )
+  })
+
+  it.each([
+    [
+      'a run with no secret actor',
+      {
+        secretActorUserId: null,
+        secretMountPolicy: RUN_AUTHORITY.secretMountPolicy,
+        userIsActing: false,
+      },
+    ],
+    [
+      'a name outside the run mount policy',
+      {
+        secretActorUserId: 'user-1',
+        userIsActing: true,
+        secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['OTHER'] },
+      },
+    ],
+  ])('refuses a reference for %s without reading the environment', async (_case, authority) => {
+    environment({ CHAT_PW: 'value' })
+    await expect(
+      resolveCopilotSecretReference(
+        copilotPrincipal({ authority }),
+        WORKSPACE_ID,
+        '{{CHAT_PW}}',
+        'password'
+      )
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    expect(environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables).not.toHaveBeenCalled()
+  })
+
+  it('resolves a name the run mounted by selection', async () => {
+    environment({ CHAT_PW: 'value' })
+    const authority = {
+      secretActorUserId: 'user-1',
+      userIsActing: true,
+      secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['CHAT_PW'] },
+    }
+    await expect(
+      resolveCopilotSecretReference(
+        copilotPrincipal({ authority }),
+        WORKSPACE_ID,
+        '{{CHAT_PW}}',
+        'password'
+      )
+    ).resolves.toBe('value')
   })
 
   it('refuses an unset variable by name instead of storing the placeholder', async () => {

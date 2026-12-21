@@ -4,8 +4,8 @@ import {
 } from '@sim/workflow-code/catalog/canonical-index'
 import {
   BLOCK_DIMENSIONS,
-  CONTAINER_DIMENSIONS,
   clampNoteBlockTotalHeight,
+  CONTAINER_DIMENSIONS,
   getNoteBlockHeight,
 } from '@sim/workflow-renderer/dimensions'
 import { isNoteContentEmpty } from '@sim/workflow-renderer/note-content'

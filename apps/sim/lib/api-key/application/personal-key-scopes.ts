@@ -1,5 +1,6 @@
 import {
   GENERAL_API_SCOPES,
+  generalApiScope,
   isGeneralApiScope,
   type PersonalApiKeyScope,
 } from '@sim/db/personal-api-key-scopes'
@@ -9,11 +10,12 @@ import {
   capabilityDeniedBy,
   capabilityRefusal,
 } from '@/lib/permission-groups/capability-assertions'
-import { resolveSearchApiAccess } from '@/lib/permission-groups/resolve.server'
+import { resolvePersonalKeyAccess } from '@/lib/permission-groups/resolve.server'
 
 /**
  * The scopes `userId` may put on a new personal API key. The key form offers exactly these, and
- * creation refuses any other. Every request rechecks the same rules, so a key never outlives them.
+ * creation refuses any other, in settings and through `sim login` alike. Every request rechecks the
+ * same rules, so a key never outlives them.
  */
 export async function listAvailablePersonalKeyScopes(
   userId: string
@@ -22,13 +24,19 @@ export async function listAvailablePersonalKeyScopes(
   const membership = await getUserOrganization(userId)
   if (!membership) return general
   const { organizationId } = membership
-  const [{ config, granted }, searchAvailable] = await Promise.all([
-    resolveSearchApiAccess(userId, organizationId),
-    isKnowledgeMemberAccessAvailable({ organizationId }),
-  ])
-  // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so the organization's default group decides
-  const scopes = capabilityDeniedBy('api_keys.manage', config) ? [] : general
-  if (!granted || !searchAvailable || capabilityDeniedBy('knowledge.use', config)) return scopes
+  const { config, searchApiGranted, generalScopesGranted } = await resolvePersonalKeyAccess(
+    userId,
+    organizationId
+  )
+  // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so the default group and grants that apply everywhere decide it ({@link resolvePersonalKeyAccess})
+  const scopes = generalScopesGranted ? general : []
+  if (
+    !searchApiGranted ||
+    capabilityDeniedBy('knowledge.use', config) ||
+    !(await isKnowledgeMemberAccessAvailable({ organizationId }))
+  ) {
+    return scopes
+  }
   return capabilityDeniedBy('copilot.use', config)
     ? [...scopes, 'search:read']
     : [...scopes, 'search:read', 'assistant:use']
@@ -45,4 +53,12 @@ export async function personalKeyScopesRefusal(
   return withheld.some(isGeneralApiScope)
     ? capabilityRefusal('api_keys.manage')
     : `You cannot create a key with ${withheld.join(' and ')}. Ask an organization admin for access.`
+}
+
+/** {@link personalKeyScopesRefusal} for the General API key `sim login` mints with `access`. */
+export function generalPersonalKeyRefusal(
+  userId: string,
+  access: 'read' | 'write'
+): Promise<string | null> {
+  return personalKeyScopesRefusal(userId, [generalApiScope(access)])
 }

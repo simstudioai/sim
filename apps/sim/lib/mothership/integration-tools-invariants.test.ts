@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.unmock('@/tools/registry')
+
 import { getExposedIntegrationTools } from '@/lib/integrations/tool-catalog'
 import { BLOCK_REGISTRY } from '@/blocks/registry-maps'
 
@@ -22,5 +25,23 @@ describe('exposed integration tool invariants', () => {
       .map((tool) => `${tool.blockType} publishes ${tool.toolId}, which it does not declare`)
 
     expect(drift).toEqual([])
+  })
+
+  it('withholds the tools of blocks that act on Sim itself, which Chat reaches through its own tools', () => {
+    const exposed = new Set(getExposedIntegrationTools().map((tool) => tool.toolId))
+    const withheld = [
+      'function_execute',
+      'workflow_executor',
+      'knowledge_search',
+      'table_insert_row',
+      'file_write',
+      'logs_query_runs',
+      'deployments_deploy',
+      'enrichment_run',
+      'mcp_run_operation',
+    ].filter((toolId) => exposed.has(toolId))
+
+    expect(withheld).toEqual([])
+    expect(exposed.has('http_request')).toBe(true)
   })
 })

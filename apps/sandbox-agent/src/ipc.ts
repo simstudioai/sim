@@ -199,7 +199,7 @@ export async function pumpData(
     while (true) {
       const { value, done } = await reader.read()
       if (done) break
-      for (let offset = 0; offset < value.byteLength; ) {
+      for (let offset = 0; offset < value.byteLength;) {
         const allowed = await gate.acquire(
           Math.min(MAX_DATA_FRAME_BYTES, value.byteLength - offset)
         )

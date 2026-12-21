@@ -20,8 +20,8 @@ import {
   type PausedBillingAttributionStore,
   type PausedExecutionCandidate,
   runPausedBillingAttributionBackfill,
-  type SubscriptionCandidate,
   selectFrozenPersonalSubscription,
+  type SubscriptionCandidate,
 } from './script-migrations/0002_backfill_paused_billing_attribution'
 
 const ORGANIZATION_ATTRIBUTION: BillingAttributionSnapshot = {

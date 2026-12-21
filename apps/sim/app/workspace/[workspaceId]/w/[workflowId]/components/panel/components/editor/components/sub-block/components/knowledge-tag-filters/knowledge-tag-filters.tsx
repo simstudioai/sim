@@ -4,9 +4,9 @@ import { useRef } from 'react'
 import {
   Badge,
   Button,
+  cn,
   Combobox,
   type ComboboxOption,
-  cn,
   handleKeyboardActivation,
   Input,
   Label,
@@ -219,8 +219,8 @@ export function KnowledgeTagFilters({
 
     return (
       <div className='space-y-1'>
-        <Label className='text-muted-foreground text-xs'>Tag filters</Label>
-        <div className='text-muted-foreground text-sm'>
+        <Label className='text-xs text-muted-foreground'>Tag filters</Label>
+        <div className='text-sm text-muted-foreground'>
           {appliedFilters > 0 ? `${appliedFilters} filter(s) applied` : 'No filters'}
         </div>
       </div>
@@ -243,7 +243,7 @@ export function KnowledgeTagFilters({
       }}
     >
       <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {filter.collapsed ? filter.tagName || `Filter ${index + 1}` : `Filter ${index + 1}`}
         </span>
         {filter.collapsed && filter.tagName && (
@@ -328,7 +328,7 @@ export function KnowledgeTagFilters({
           disabled={isReadOnly}
           autoComplete='off'
           placeholder={placeholder}
-          className='allow-scroll w-full overflow-auto text-transparent caret-foreground [letter-spacing:inherit]'
+          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
         />
         <div
           ref={(el) => {
@@ -382,7 +382,7 @@ export function KnowledgeTagFilters({
     const isBetween = filter.operator === 'between'
 
     return (
-      <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+      <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
         <div className='flex flex-col gap-1.5'>
           <Label className='text-small'>Tag</Label>
           <Combobox
@@ -410,7 +410,7 @@ export function KnowledgeTagFilters({
           {isBetween ? (
             <div className='flex items-center gap-2'>
               <div className='flex-1'>{renderValueInput(filter, 'tagValue')}</div>
-              <span className='shrink-0 text-muted-foreground text-xs'>to</span>
+              <span className='shrink-0 text-xs text-muted-foreground'>to</span>
               <div className='flex-1'>{renderValueInput(filter, 'valueTo')}</div>
             </div>
           ) : (

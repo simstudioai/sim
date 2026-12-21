@@ -23,13 +23,13 @@ import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
+  getEvaluationModels,
   getHostedModels,
   getModelSunsetStatus,
   getProviderIcon,
   getProviderModels,
   isAutoModel,
   isCustomModelId,
-  isEvaluationModel,
   orderModelIdsByReleaseDate,
   resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
@@ -259,10 +259,15 @@ export function getModelOptions() {
 
 /**
  * {@link getModelOptions} plus Auto (hosted only), for a block whose handler resolves
- * sim-auto through the model router before any provider lookup (router, evaluator).
+ * sim-auto through the model router before any provider lookup (the legacy Router).
  */
 export function getModelOptionsWithAuto() {
   return buildModelOptions({ includeEvaluation: false, includeAuto: true })
+}
+
+/** Router and Evaluator support Auto, and evaluation models answer them as typed questions. */
+export function getDecisionModelOptions() {
+  return buildModelOptions({ includeEvaluation: true, includeAuto: true })
 }
 
 /** Agent supports Auto and both conversational and native evaluation models. */
@@ -281,6 +286,7 @@ export function getAgentModelOptions() {
 export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new Map([
   [getModelOptions, { auto: false }],
   [getModelOptionsWithAuto, { auto: true }],
+  [getDecisionModelOptions, { auto: true }],
 ])
 
 /**
@@ -311,7 +317,8 @@ export function isCatalogModelField(subBlock: Pick<SubBlockConfig, 'id' | 'optio
 export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
   return (
     subBlock.id === 'model' &&
-    (subBlock.options === getAgentModelOptions || subBlock.options === getModelOptionsWithAuto)
+    (subBlock.options === getAgentModelOptions ||
+      MODEL_OPTION_SOURCES.get(subBlock.options)?.auto === true)
   )
 }
 
@@ -379,12 +386,15 @@ function buildModelOptions({
     ])
   )
 
+  const evaluationModels = new Set(getEvaluationModels())
   const options: ModelOption[] = allModels
     .filter(
       (model) =>
         getModelSunsetStatus(model) !== 'deprecated' &&
-        (includeEvaluation || !isEvaluationModel(model))
+        (includeEvaluation || !evaluationModels.has(model))
     )
+    // Evaluation models go last: a field whose default is unavailable takes the first option.
+    .sort((a, b) => Number(evaluationModels.has(a)) - Number(evaluationModels.has(b)))
     .map((model) => {
       const icon = getProviderIcon(model)
       const openModel = getOpenModelPresentation(model)
@@ -905,7 +915,7 @@ export function getProviderCredentialSubBlocks(
       id: 'vertexLocation',
       title: 'Vertex AI Location',
       type: 'short-input',
-      placeholder: 'us-central1',
+      placeholder: 'global',
       connectionDroppable: false,
       required: true,
       condition: getModelProviderCondition('vertex'),

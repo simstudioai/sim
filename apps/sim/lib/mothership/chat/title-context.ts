@@ -15,6 +15,7 @@ const CONTEXT_LIMIT = 6000
 /** Optional, names-only orientation for the background title request. */
 export async function buildChatTitleContext(input: {
   userId?: string
+  userIsActing: boolean
   workspaceId?: string
   organizationId?: string
   chatId?: string
@@ -27,6 +28,7 @@ export async function buildChatTitleContext(input: {
         principal: createTrustedOrganizationCopilotPrincipal(
           {
             userId: input.userId,
+            userIsActing: input.userIsActing,
             organizationId: input.organizationId,
             chatId: input.chatId,
             delegationId: `title:${input.chatId}`,
@@ -42,7 +44,12 @@ export async function buildChatTitleContext(input: {
     if (!input.workspaceId || input.organizationId) return undefined
     const { workspace } = await getPublicWorkspace.execute({
       principal: createCopilotChatPrincipal(
-        { userId: input.userId, workspaceId: input.workspaceId, chatId: input.chatId },
+        {
+          userId: input.userId,
+          userIsActing: input.userIsActing,
+          workspaceId: input.workspaceId,
+          chatId: input.chatId,
+        },
         'sim:workspaces'
       ),
       input: { workspaceId: input.workspaceId },

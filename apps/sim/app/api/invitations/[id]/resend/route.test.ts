@@ -174,7 +174,7 @@ describe('POST /api/invitations/[id]/resend', () => {
   it('refuses an organization invitation the organization default group withholds, even when its granted workspace allows', async () => {
     mockGetInvitationById.mockResolvedValue({ ...workspaceInvitation, kind: 'organization' })
     mockValidateInvitationsAllowed.mockImplementation(
-      async (_userId: string, scope: { organizationId?: string }) => {
+      async (_userId: string, _grants: boolean, scope: { organizationId?: string }) => {
         if (scope.organizationId) throw new MockInvitationsNotAllowedError()
       }
     )
@@ -188,7 +188,7 @@ describe('POST /api/invitations/[id]/resend', () => {
 
   it('refuses a workspace invitation whose admitting organization withholds invitations', async () => {
     mockValidateInvitationsAllowed.mockImplementation(
-      async (_userId: string, scope: { organizationId?: string }) => {
+      async (_userId: string, _grants: boolean, scope: { organizationId?: string }) => {
         if (scope.organizationId) throw new MockInvitationsNotAllowedError()
       }
     )

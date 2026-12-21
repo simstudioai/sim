@@ -43,15 +43,15 @@ import {
 } from '@sim/realtime-protocol/file-doc'
 import {
   FILE_DOC_ROOM_TYPES,
-  type FileDocOwner,
-  type FileDocTarget,
   fileDocAdmissionRoom,
+  type FileDocOwner,
   fileDocOwnerWireFields,
   fileDocRoom,
+  type FileDocTarget,
   fileDocTargetFromRoom,
   parseFileDocTarget,
 } from '@sim/realtime-protocol/file-doc-target'
-import { type RoomRef, roomName } from '@sim/realtime-protocol/rooms'
+import { roomName, type RoomRef } from '@sim/realtime-protocol/rooms'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'

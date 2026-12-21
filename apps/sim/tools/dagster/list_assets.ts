@@ -95,8 +95,7 @@ export const listAssetsTool: ToolConfig<DagsterListAssetsParams, DagsterListAsse
     const data = await parseDagsterGraphqlResponse<{ assetsOrError?: unknown }>(response)
 
     const result = data.data?.assetsOrError as
-      | { nodes?: DagsterAssetGraphqlNode[]; cursor?: string | null; message?: string }
-      | undefined
+      { nodes?: DagsterAssetGraphqlNode[]; cursor?: string | null; message?: string } | undefined
     if (!result) throw new Error('Unexpected response from Dagster')
 
     if (!Array.isArray(result.nodes)) {

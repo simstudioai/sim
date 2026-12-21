@@ -24,10 +24,10 @@ import {
   isResponseFunctionCallEvent,
   iterateResponsesStreamEvents,
   parseResponsesUsage,
+  responseContainsFunctionCall,
   type ResponsesInputItem,
   type ResponsesToolCall,
   type ResponsesToolChoice,
-  responseContainsFunctionCall,
   toOpenAIModelUsage,
 } from '@/providers/openai/utils'
 import { executeProviderTool } from '@/providers/runtime-context'
@@ -35,8 +35,8 @@ import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-eve
 import {
   isAbortError,
   parseToolArguments,
-  type StreamingToolLoopComplete,
   settleOpenTools,
+  type StreamingToolLoopComplete,
   terminateToolLoop,
 } from '@/providers/streaming-tool-loop-shared'
 import type { ProviderRequest, TimeSegment } from '@/providers/types'

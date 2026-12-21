@@ -55,6 +55,9 @@ import { createMeetingCapture } from '@/main/meetings/capture-window'
 const SECOND = 1_000
 
 let capture: ReturnType<typeof createMeetingCapture>
+let chosen: string | null
+let microphones: unknown[]
+let heard: unknown[]
 
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 /** The page has heard out the nth time it was told to stop. */
@@ -67,12 +70,17 @@ function heardOut(nth: number): void {
 beforeEach(() => {
   vi.useFakeTimers()
   opened.pages = []
+  chosen = null
+  microphones = []
+  heard = []
   capture = createMeetingCapture({
-    onEvent: () => {},
+    onEvent: (event) => void heard.push(event),
     onCrash: () => {},
     openSpeechSession: async () => ({ retryAfterMs: null }),
+    microphone: () => chosen,
+    onMicrophones: (found) => void microphones.push(found),
   })
-  capture.start(0)
+  capture.start(0, false)
 })
 
 afterEach(() => {
@@ -85,7 +93,7 @@ it.each(['pause', 'halt'] as const)(
   async (how) => {
     void capture.pause()
     await advance(SECOND)
-    capture.start(SECOND)
+    capture.start(SECOND, false)
     heardOut(0)
     await advance(13.5 * SECOND)
     let over = false
@@ -104,7 +112,7 @@ it.each(['pause', 'halt'] as const)(
 it('hears out a stop though the pause before it is heard out only now', async () => {
   void capture.pause()
   await advance(SECOND)
-  capture.start(SECOND)
+  capture.start(SECOND, false)
   await advance(0)
   let over = false
   void capture.halt().then(() => {
@@ -123,7 +131,7 @@ it('hears out a stop though the pause before it is heard out only now', async ()
 it('goes on hearing a meeting resumed before its pause was heard out', async () => {
   void capture.pause()
   await advance(SECOND)
-  capture.start(SECOND)
+  capture.start(SECOND, false)
   heardOut(0)
   await advance(60 * SECOND)
   expect(opened.pages[0].destroyed).toBe(false)
@@ -144,4 +152,20 @@ it('does not wait for ever for a page that never answers', async () => {
   await advance(5 * SECOND)
   await stopped
   expect(opened.pages[0].destroyed).toBe(true)
+})
+
+it('hears through the microphone chosen, and hands the ones the page sees to the menu alone', async () => {
+  chosen = 'usb'
+  capture.start(SECOND, false)
+  capture.switchMicrophone(null)
+  await advance(0)
+  const [page] = opened.pages
+  expect(page.commands.slice(1)).toEqual([
+    { type: 'start', elapsedMs: SECOND, microphone: 'usb', keepAudio: false },
+    { type: 'microphone', microphone: null },
+  ])
+  const found = [{ deviceId: 'usb', label: 'USB Mic' }]
+  page.say({ type: 'microphones', microphones: found })
+  expect(microphones).toEqual([found])
+  expect(heard).toEqual([])
 })

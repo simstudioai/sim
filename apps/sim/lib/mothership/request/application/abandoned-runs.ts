@@ -40,14 +40,17 @@ const shutdown = new AbortController()
 async function takeOver(run: UnownedRun): Promise<void> {
   const delegationId = `takeover:${run.id}`
   const delegation = { audience: RUN_TAKEOVER_AUDIENCE, ttlMs: DELEGATION_TTL_MS }
-  const { userId, chatId, workspaceId, organizationId } = run
+  const { userId, chatId, workspaceId, organizationId, userIsActing } = run
   const principal = organizationId
     ? createTrustedOrganizationCopilotPrincipal(
-        { userId, organizationId, chatId, delegationId },
+        { userId, userIsActing, organizationId, chatId, delegationId },
         delegation
       )
     : workspaceId
-      ? createTrustedCopilotPrincipal({ userId, workspaceId, chatId, delegationId }, delegation)
+      ? createTrustedCopilotPrincipal(
+          { userId, userIsActing, workspaceId, chatId, delegationId },
+          delegation
+        )
       : null
   if (!principal) return
   const input = { streamId: run.streamId }

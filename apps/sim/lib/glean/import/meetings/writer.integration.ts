@@ -27,6 +27,7 @@ import type { DbTransaction } from '@/lib/db/types'
 import { meetingWriter } from '@/lib/glean/import/meetings/writer'
 import { ledgerUpdateFor } from '@/lib/glean/import/writer'
 import type { GleanMeetingItem } from '@/lib/glean/types'
+import { searchLiveKnowledge } from '@/lib/knowledge/live/application'
 import { shareMeeting, unshareMeeting } from '@/lib/meetings/application/shares'
 import { openMeetingSpeechSession } from '@/lib/meetings/application/speech'
 import { retryMeetingSummary } from '@/lib/meetings/application/summary'
@@ -60,7 +61,6 @@ import { readMeetingReference } from '@/lib/meetings/live-reference'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { endAbandonedRecordings } from '@/lib/meetings/recording'
 import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
-import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
 
 vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
@@ -367,7 +367,7 @@ describe('a past meeting comes over', () => {
   ])('with a summary kept whole when it has %s', async (_, summary) => {
     const { id } = await imported({ summary })
 
-    expect((await page(id)).summary).toEqual({ gist: '', body: summary })
+    expect((await page(id)).summary).toEqual({ gist: '', body: summary, edited: false })
   })
 
   it('with a first paragraph that reads as plain text in a list, and the rest as it was', async () => {
@@ -837,7 +837,10 @@ describe('an imported meeting among recorded ones', () => {
       expect(settled).toMatchObject({ reason: { code: 'not_found' } })
     }
     await expect(
-      retryMeetingSummary.execute({ ...base, input: { organizationId, meetingId } })
+      retryMeetingSummary.execute({
+        ...base,
+        input: { organizationId, meetingId, replaceEdits: true },
+      })
     ).rejects.toMatchObject({ code: 'conflict' })
     await endAbandonedRecordings()
     await failAbandonedSummaries()

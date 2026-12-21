@@ -19,8 +19,7 @@ const MAX_DURABLE_HASH_DEPTH = 100
 const MAX_DURABLE_HASH_BYTES = 16 * 1024 * 1024
 
 export type DurableSecretProvenance =
-  | { status: 'exact'; entries: readonly DurableSecretProvenanceEntry[] }
-  | { status: 'unknown' }
+  { status: 'exact'; entries: readonly DurableSecretProvenanceEntry[] } | { status: 'unknown' }
 
 export const EXACT_EMPTY_DURABLE_SECRET_PROVENANCE = Object.freeze({
   status: 'exact' as const,
@@ -67,8 +66,7 @@ export function durableSecretProvenanceFromRegistry(
 export function isPrivateSecretProvenanceScopeCompatible(
   sourceScope: ResolvedSecretTraceScopeV1 | undefined,
   destinationScope:
-    | { workspaceId: string; userId?: string }
-    | { userId: string; workspaceId?: undefined }
+    { workspaceId: string; userId?: string } | { userId: string; workspaceId?: undefined }
 ): sourceScope is ResolvedSecretTraceScopeV1 {
   if (!sourceScope) return false
   if (destinationScope.workspaceId !== undefined) {
@@ -82,8 +80,7 @@ export function durableSecretProvenanceFromPrivateBundle(
   value: unknown,
   selectionKey: string,
   destinationScope:
-    | { workspaceId: string; userId?: string }
-    | { userId: string; workspaceId?: undefined }
+    { workspaceId: string; userId?: string } | { userId: string; workspaceId?: undefined }
 ): DurableSecretProvenance | undefined {
   if (!isPrivateSecretProvenanceBundleV1(value)) return undefined
   const bundle: PrivateSecretProvenanceBundleV1 = value

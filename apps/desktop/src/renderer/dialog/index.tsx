@@ -5,9 +5,16 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalSurface,
+  cn,
 } from '@sim/emcn'
 import { createRoot } from 'react-dom/client'
-import { initializeShellPage, mountShellModal, shellWindow } from '@/renderer/shell'
+import {
+  cardDrawsShadow,
+  cardRoom,
+  initializeShellPage,
+  mountShellModal,
+  shellWindow,
+} from '@/renderer/shell'
 import type { ShellDialogConfiguration } from '@/shared/shell'
 import '@/renderer/shell.css'
 
@@ -29,7 +36,8 @@ function ShellDialog({ configuration }: ShellDialogProps) {
       aria-modal='true'
       aria-labelledby='dialog-title'
       aria-describedby={text ? 'dialog-message' : undefined}
-      className='max-h-screen'
+      className={cn(cardDrawsShadow && 'shadow-overlay')}
+      style={{ maxHeight: `calc(100vh - ${cardRoom.height}px)` }}
     >
       <ChipModalHeader
         onClose={close}

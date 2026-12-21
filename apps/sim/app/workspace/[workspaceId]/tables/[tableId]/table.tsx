@@ -26,8 +26,8 @@ import { getColumnId } from '@/lib/table/column-keys'
 import { withCellValueFilter } from '@/lib/table/query-builder/cell-filter'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
 import {
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
@@ -1392,17 +1392,14 @@ export function Table({
     [tableData, canOpenLockSettings]
   )
 
-  // Announce the lock state once per table on open. Unlike the re-rendering
-  // permission gates, this fires once and can't self-correct, so it waits for
-  // `canAdmin` to settle instead of treating loading as permitted.
   const announcedLockTableIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!tableData || userPermissions.isLoading) return
+    if (!tableData) return
     if (announcedLockTableIdRef.current === tableData.id) return
     announcedLockTableIdRef.current = tableData.id
     if (lockedNouns(tableData.locks).length === 0) return
     showBlockedToast('status')
-  }, [tableData, userPermissions.isLoading, showBlockedToast])
+  }, [tableData, showBlockedToast])
 
   // A notice must not outlive the table it describes — its action targets
   // whichever table is current. Keyed on `tableId` so an embedded swap that

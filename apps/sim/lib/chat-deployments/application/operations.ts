@@ -93,4 +93,16 @@ export const chatDeploymentOperations = {
     contentDelivery: 'none',
     ...CHAT_DEPLOYMENT_ADMIN_POLICY,
   }),
+  /**
+   * Decrypts a password-gated deployment's current password for the admin
+   * editing it. Session only: the deploy modal is its one caller, and a
+   * plaintext secret has no reason to reach an API key or an agent.
+   */
+  revealPassword: defineWorkspaceOperation({
+    id: 'chat_deployments.reveal_password',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    capability: 'deploy.chat',
+    principalKinds: ['session'],
+  }),
 } as const

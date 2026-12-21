@@ -79,6 +79,7 @@ export const systemPreferences = {
   askForMediaAccess: vi.fn(() => Promise.resolve(true)),
   canPromptTouchID: vi.fn(() => false),
   promptTouchID: vi.fn(() => Promise.resolve()),
+  getUserDefault: vi.fn((_key: string, _type: string): unknown => false),
 }
 
 export const nativeTheme = {
@@ -221,6 +222,10 @@ function createWebContentsMock() {
     setIgnoreMenuShortcuts: vi.fn(),
     getZoomFactor: vi.fn(() => 1),
     setZoomFactor: vi.fn(),
+    setVisualZoomLevelLimits: vi.fn(() => Promise.resolve()),
+    isCurrentlyAudible: vi.fn(() => false),
+    isAudioMuted: vi.fn(() => false),
+    setAudioMuted: vi.fn(),
     forcefullyCrashRenderer: vi.fn(),
     copy: vi.fn(),
     paste: vi.fn(),
@@ -235,6 +240,7 @@ function createWebContentsMock() {
       return Promise.resolve(image)
     }),
     executeJavaScript: vi.fn(() => Promise.resolve(undefined)),
+    executeJavaScriptInIsolatedWorld: vi.fn(() => Promise.resolve('')),
     setWindowOpenHandler: vi.fn(),
     navigationHistory: {
       canGoBack: vi.fn(() => false),
@@ -254,7 +260,11 @@ function createWebContentsMock() {
       setPermissionRequestHandler: vi.fn(),
       setPermissionCheckHandler: vi.fn(),
       setUserAgent: vi.fn(),
-      webRequest: { onBeforeRequest: vi.fn(), onHeadersReceived: vi.fn() },
+      webRequest: {
+        onBeforeRequest: vi.fn(),
+        onBeforeSendHeaders: vi.fn(),
+        onHeadersReceived: vi.fn(),
+      },
       on: vi.fn(),
     },
   }
@@ -333,6 +343,7 @@ export class BrowserWindow {
   setVisibleOnAllWorkspaces = vi.fn()
   setAlwaysOnTop = vi.fn()
   removeMenu = vi.fn()
+  setIgnoreMouseEvents = vi.fn()
   getSize = vi.fn(() => [1180, 850])
   getContentSize = vi.fn(() => [1180, 850])
   contentView = {

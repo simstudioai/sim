@@ -28,7 +28,7 @@ const v2SecretNameSchema = z
   .describe('Secret name containing only letters, numbers, and underscores.')
 
 /** Secret metadata. The stored value is intentionally absent from every response schema. */
-export const v2SecretSchema = z
+const v2SecretSchema = z
   .object({
     name: v2SecretNameSchema,
     scope: v2SecretScopeSchema,

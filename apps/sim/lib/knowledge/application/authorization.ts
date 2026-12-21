@@ -12,8 +12,7 @@ interface KnowledgeResourceIdentifiers {
 }
 
 export interface KnowledgeAuthorizationContext
-  extends WorkspaceAuthorizationContext,
-    KnowledgeResourceIdentifiers {
+  extends WorkspaceAuthorizationContext, KnowledgeResourceIdentifiers {
   organizationId?: undefined
 }
 
@@ -23,8 +22,7 @@ export interface KnowledgeOrganizationAuthorizationContext extends KnowledgeReso
 }
 
 export type KnowledgeResourceAuthorizationContext =
-  | KnowledgeAuthorizationContext
-  | KnowledgeOrganizationAuthorizationContext
+  KnowledgeAuthorizationContext | KnowledgeOrganizationAuthorizationContext
 
 export const knowledgeDelegationPolicy = {
   audience: KNOWLEDGE_DELEGATION_AUDIENCE,

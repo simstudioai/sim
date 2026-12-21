@@ -1,13 +1,15 @@
 ---
-title: Scaling and high availability
-description: Replicas, connection pooling, autoscaling, and where the limits are
+title: Scaling, background jobs, and observability
+description: Replicas and connection pooling, the scheduler and its jobs, and health, logs, and tracing
 ---
 
 import { Callout } from '@/components/ui/callout'
 
+This page covers running more than one replica, the scheduler that drives background jobs, and the health checks, logs, and traces to watch.
+
 ## Prerequisites before scaling past one replica
 
-Every replica must reach the same [Redis](/platform/self-hosting/redis), and uploads need shared [object storage](/platform/self-hosting/object-storage): local storage is per pod, and the chart [refuses to render](/platform/self-hosting/object-storage#more-than-one-app-replica) more than one app replica without it.
+Every replica must reach the same [Redis](/platform/self-hosting/storage#redis), and uploads need shared [object storage](/platform/self-hosting/storage#object-storage): local storage is per pod, and the chart [refuses to render](/platform/self-hosting/storage#more-than-one-app-replica) more than one app replica without it.
 
 ## What scales how
 
@@ -17,7 +19,7 @@ Every replica must reach the same [Redis](/platform/self-hosting/redis), and upl
 | **realtime** | Horizontal | All replicas share one Redis (Socket.IO adapter) |
 | **postgresql** | Vertical + read replicas | The eventual bottleneck |
 | **redis** | Vertical / HA pair | Coordination only; small |
-| **cronjobs** | Fixed | One call per tick regardless of replica count |
+| **cron** | Fixed, one replica | One call per tick regardless of app replica count |
 
 ## Scaling the app
 
@@ -79,10 +81,11 @@ Each process can open more than one database pool. Budget the sum of active pool
 | `search` | 5 | None | `DATABASE_URL_SEARCH` | File search reads |
 | `billing` | 4 | None | `DATABASE_URL_BILLING` | Usage-ledger and threshold-billing writes |
 | `auth` | 3 | None | `DATABASE_URL_AUTH` | Session and API-key lookups |
+| `scim` | 3 | None | `DATABASE_URL_SCIM` | Directory (SCIM) provisioning writes |
 
-`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the five app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
+`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the six app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
 
-The app opens a workload pool on first use, always on the primary, so one app process can open up to 37 primary connections plus its read-replica pool. CronJob pods make HTTP calls to the app; they do not open their own PostgreSQL pools.
+The app opens a workload pool on first use, always on the primary, so one app process can open up to 40 primary connections plus its read-replica pool. The `cron` scheduler makes HTTP calls to the app; it opens no PostgreSQL pool.
 
 A pooler such as **PgBouncer** can separate app replica count from database connection count. Before using transaction pooling, verify the application's session-lock requirements and give the migrator a [direct, non-pooled connection](/platform/self-hosting/upgrades#migration-environment). Point the chart at the pooler as an [external database](/platform/self-hosting/kubernetes#external-database). Set the pooler's server-connection budget for your database and verify the resulting workload before increasing replicas.
 
@@ -117,6 +120,8 @@ Starting estimates for a managed database:
 Embeddings, logs, and table data grow with usage and retention, not member count; configure storage growth and alerts.
 
 ## Execution concurrency
+
+<span id="concurrency" />
 
 `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment, whatever the replica count. Raise it only with memory and database headroom.
 
@@ -163,7 +168,258 @@ podDisruptionBudget:
 
 For the database password and secret options, see [Choose the database](/platform/self-hosting/kubernetes#external-database). Pair this with managed PostgreSQL with point-in-time recovery, Redis in an HA tier, versioned object storage, and a pinned chart version.
 
+## Background jobs [#background-jobs]
+
+Scheduled workflows, polling triggers, connector syncs, and maintenance run when a scheduler calls authenticated app endpoints. Helm and Compose both run the `simstudioai/cron` scheduler with the [same jobs on the same schedules](#shipped-jobs).
+
+### Job authentication
+
+<span id="authentication" />
+
+Every endpoint expects `CRON_SECRET` as a bearer token, and the app and scheduler must hold the same value:
+
+```bash
+curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/schedules/execute
+```
+
+The shipped schedulers call the app's internal address; keep these endpoints off the public internet, where `CRON_SECRET` would be their only protection.
+
+### Scheduler on Kubernetes
+
+<span id="kubernetes" />
+
+The chart runs one `cron` Deployment from the `simstudioai/cron` image: [supercronic](https://github.com/aptible/supercronic) with the schedule in `docker/crontab`, calling the app Service. It is on by default (`cron.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Its image is tagged with the chart's `appVersion`; when you pin `app.image.tag`, set `cron.image.tag` to the same release. Each call has the request timeout of its line (`curl -m`), and a job whose previous run is still going skips that tick.
+
+```bash
+kubectl logs -n simstudio deploy/sim-cron -f
+```
+
+Healthy output shows `msg="job succeeded"` for each run. To add, drop, or reschedule jobs, paste `docker/crontab` from your release into `cron.crontab` and edit it; the chart mounts it in place of the built-in schedule.
+
+### Scheduler on Docker Compose
+
+<span id="docker-compose" />
+
+The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Compose refuses to start the stack without `CRON_SECRET` in `.env`.
+
+```bash
+docker compose logs -f cron
+```
+
+Healthy output shows `msg="job succeeded"` for each run. The crontab is baked into the cron image; to change it, copy `docker/crontab` from your release, edit it, and mount it with an overlay:
+
+```yaml
+# cron-custom.yml — add it to COMPOSE_FILE in .env, then: docker compose up -d cron
+services:
+  cron:
+    volumes:
+      - ./sim-crontab:/etc/sim/crontab:ro
+```
+
+### Jobs you schedule yourself [#schedule-upload-session-cleanup]
+
+The shipped schedules leave these out. Add them as operator-owned jobs with the same `CRON_SECRET`:
+
+| Endpoint | When | Does |
+| --- | --- | --- |
+| `/api/cron/cleanup-tasks` | Every deployment, hourly | Expires abandoned upload sessions and their partial uploads. With retention on, it also applies Chat-task retention |
+| `/api/logs/cleanup` | With `DATA_RETENTION_ENABLED`, daily | Log retention |
+| `/api/cron/cleanup-soft-deletes` | With `DATA_RETENTION_ENABLED`, daily | Purges soft-deleted resources past retention |
+| `/api/cron/cleanup-file-versions` | With `DATA_RETENTION_ENABLED`, daily | Deletes previous file versions past retention |
+
+Add a line per endpoint to your own crontab: `cron.crontab` on Helm, or the mounted crontab on Compose:
+
+```text
+0 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-tasks"
+```
+
+Retention windows themselves are set per organization; see [Data retention](/platform/enterprise/data-retention).
+
+### Verify the scheduler
+
+<span id="verify" />
+
+Deploy a workflow with an every-minute Schedule trigger and watch its logs. A run should appear within two minutes. If not, read the scheduler logs: `401` means `CRON_SECRET` differs, and `202` means the endpoint accepted the call, not that a schedule was due.
+
+### Shipped jobs [#shipped-jobs]
+
+Generated from `docker/crontab`, the schedule both Helm and Compose run.
+
+{/* self-hosting-cron-jobs:begin — generated by `bun run generate:self-hosting-docs`; do not edit between markers */}
+
+| Job | Endpoint | Schedule | Does |
+| --- | --- | --- | --- |
+| `schedule-execution` | `/api/schedules/execute` | `*/1 * * * *` | Runs scheduled workflows |
+| `gmail-webhook-poll` | `/api/webhooks/poll/gmail` | `*/1 * * * *` | Polls Gmail for the Gmail trigger |
+| `outlook-webhook-poll` | `/api/webhooks/poll/outlook` | `*/1 * * * *` | Polls Outlook for the Outlook trigger |
+| `rss-webhook-poll` | `/api/webhooks/poll/rss` | `*/1 * * * *` | Polls feeds for the RSS trigger |
+| `imap-webhook-poll` | `/api/webhooks/poll/imap` | `*/1 * * * *` | Polls mailboxes for the IMAP trigger |
+| `google-sheets-webhook-poll` | `/api/webhooks/poll/google-sheets` | `*/1 * * * *` | Polls Google Sheets for the Sheets trigger |
+| `google-drive-webhook-poll` | `/api/webhooks/poll/google-drive` | `*/1 * * * *` | Polls Google Drive for the Drive trigger |
+| `google-calendar-webhook-poll` | `/api/webhooks/poll/google-calendar` | `*/1 * * * *` | Polls Google Calendar for the Calendar trigger |
+| `hubspot-webhook-poll` | `/api/webhooks/poll/hubspot` | `*/1 * * * *` | Polls HubSpot for the HubSpot trigger |
+| `microsoft-ad-webhook-poll` | `/api/webhooks/poll/microsoft-ad` | `*/1 * * * *` | Polls Microsoft Entra ID for the Azure AD trigger |
+| `renew-subscriptions` | `/api/cron/renew-subscriptions` | `0 */12 * * *` | Renews Microsoft Teams chat subscriptions (Graph expires them after about three days) and refreshes Airtable webhooks (disabled seven days after the last refresh) |
+| `billing-cycle-close` | `/api/cron/billing-cycle-close` | `0 */6 * * *` | Billing only: collects final overage and resets per-period usage trackers |
+| `reconcile-billing-seats` | `/api/cron/reconcile-billing-seats` | `0 * * * *` | Billing only: reconciles subscription seats; safe to disable without billing |
+| `reconcile-inbox-entitlement` | `/api/cron/reconcile-inbox-entitlement` | `0 3 * * *` | Turns off Sim Mailer and releases its address for workspaces whose plan no longer includes it |
+| `workspace-events-poll` | `/api/workspace-events/poll` | `*/15 * * * *` | Fires workspace event triggers |
+| `time-pause-resume-poll` | `/api/resume/poll` | `*/1 * * * *` | Resumes workflows paused on a timer |
+| `connector-sync` | `/api/knowledge/connectors/sync` | `*/5 * * * *` | Syncs knowledge base connectors |
+| `connector-member-sync` | `/api/knowledge/connectors/member-sync` | `*/5 * * * *` | Syncs per-member content and access for indexed connectors |
+| `connector-directory-sync` | `/api/knowledge/connectors/directory-sync` | `*/5 * * * *` | Refreshes stored groups for indexed administrator-mode connectors |
+| `run-data-drains` | `/api/cron/run-data-drains` | `*/15 * * * *` | Runs the enterprise data drains that are due |
+| `people-directory-sync` | `/api/cron/people-directory-sync` | `*/5 * * * *` | Refreshes connected People directories and delivers pending SCIM changes |
+| `scim-reconcile` | `/api/cron/scim-reconcile` | `17 * * * *` | Re-applies SCIM directory group mappings |
+| `cleanup-table-row-ttl` | `/api/cron/cleanup-table-row-ttl` | `*/15 * * * *` | Deletes table rows whose TTL column has expired |
+| `cleanup-oauth-tokens` | `/api/cron/cleanup-oauth-tokens` | `0 * * * *` | Deletes OAuth access and refresh tokens after their retention tail |
+| `cleanup-credential-group-links` | `/api/cron/cleanup-credential-group-links` | `20 * * * *` | Deletes Credential Group connection-request logs and expired connect links |
+| `cleanup-activity-history` | `/api/cron/cleanup-activity-history` | `45 4 * * *` | Deletes organization activity history after 400 days and directory changes after 90 |
+| `archive-retired-workspaces` | `/api/cron/archive-retired-workspaces` | `50 4 * * *` | Archives member workspaces retired more than 90 days ago |
+| `inactive-workspace-report` | `/api/cron/inactive-workspace-report` | `0 15 * * *` | Emails organization owners and admins the workspaces nobody has used in 90 days, once a month per organization |
+| `unused-document-review` | `/api/cron/unused-document-review` | `25 15 * * *` | Archives unused uploaded documents left unanswered for 30 days and emails each uploader a weekly digest |
+| `expire-access-requests` | `/api/cron/expire-access-requests` | `55 * * * *` | Closes workspace membership requests left pending for 30 days |
+| `cleanup-source-staging` | `/api/cron/cleanup-source-staging` | `30 * * * *` | Deletes files staged for a workspace source apply a day after last use |
+| `cleanup-sandbox-images` | `/api/cron/cleanup-sandbox-images` | `30 4 * * *` | Deletes unused prebuilt sandbox images past their retention window |
+| `cleanup-session-sandboxes` | `/api/cron/cleanup-session-sandboxes` | `*/5 * * * *` | Stops idle chat workbenches and removes finished Kubernetes sandbox pods |
+| `cleanup-detached-connectors` | `/api/cron/cleanup-detached-connectors` | `40 * * * *` | Deletes disconnected knowledge base sources whose restore window has passed |
+| `outbox-process` | `/api/webhooks/outbox/process` | `*/1 * * * *` | Completes and retries follow-up work from billing, membership, and deployment changes |
+| `workspace-file-search-dispatch` | `/api/cron/workspace-file-search-dispatch` | `*/1 * * * *` | Dispatches indexing work for workspace file search |
+| `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
+| `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on |
+| `fold-table-row-changes` | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Updates each table's row count and version from recent row changes |
+| `usage-rollup` | `/api/cron/usage-rollup` | `*/1 * * * *` | Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup in the self-hosting scaling guide) |
+| `cleanup-stale-executions` | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records |
+| `idempotency-cleanup` | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |
+
+{/* self-hosting-cron-jobs:end */}
+
+#### Usage cost rollup
+
+Optional; nothing breaks if you skip it. Once the rollup is on, usage limits and billing pages sum a payer's usage from daily totals instead of from every charge. A new install starts with it on; an install upgraded with existing usage keeps summing every charge until you turn it on. An upgrade that adds weekly totals leaves the reads that use them summing every charge until you repeat these steps:
+
+1. Keep the `usage-rollup` job running. Its log reports `backfillComplete: true` once usage from before the upgrade is folded in.
+2. From `apps/sim` in a checkout of your release, with `DATABASE_URL` set, run `bun scripts/verify-usage-rollup.ts --limit=20`. It only reads, and exits `1` unless the backfill is complete and every compared total matches. "Nothing was compared" means no payer had usage in the last 30 days: run it again later.
+3. After a clean run: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true;`. Setting it back to `false` returns every read to summing each charge.
+
+#### Data drains
+
+Each app process runs at most two data drain jobs at a time. When a release adds a drain cadence or destination, apply its migrations and deploy every app replica before using it.
+
+## Observability [#observability]
+
+### Health endpoints
+
+| Service | Endpoint | Returns |
+|---|---|---|
+| app | `GET /api/health` | `{"status":"ok","timestamp":"..."}` |
+| realtime | `GET /health` on port 3002 | `{"status":"ok"}` |
+
+<Callout type="warn">
+  `/api/health` is a **liveness** signal only: it returns `200` while the process serves HTTP, without checking the database, Redis, or object storage. Check dependencies with the [checks in Go to production](/platform/self-hosting/production#checklist).
+</Callout>
+
+### Kubernetes probes
+
+The chart's app probes, on the container port:
+
+| Probe | Path | Budget |
+|---|---|---|
+| `startupProbe` | `/api/health` | 60 × 5s = **5 minutes** to become ready |
+| `livenessProbe` | `/api/health` | 6 × 30s = 180s of failure before restart |
+| `readinessProbe` | `/api/health` | 3 × 10s = ~30s to shift traffic |
+
+Realtime uses `/health` with a 150-second startup budget. A cold Next.js start can take minutes, so if you override `app.startupProbe`, keep its budget well above your observed cold start, or the pod restarts mid-boot in a loop.
+
+### Logs [#logs]
+
+Both services log structured JSON to stdout; collect them with whatever you run, such as Fluent Bit, Vector, the Datadog Agent, or Loki. Every API request carries a request ID on all its log lines. Workflow execution logs live in PostgreSQL and the app's **Logs** view.
+
+<Callout type="warn">
+  In production the logger defaults to `ERROR`, so a healthy deployment can appear to log nothing. `sim-setup` and the Helm chart set `LOG_LEVEL` to `INFO`. With a manual `.env` or `app.secrets.existingSecret`, set it yourself.
+</Callout>
+
+```bash
+kubectl logs -n simstudio -l app.kubernetes.io/component=app --tail=200 -f
+kubectl logs -n simstudio -l app.kubernetes.io/component=realtime --tail=200 -f
+kubectl logs -n simstudio deploy/sim-app -c migrations --tail=100
+```
+
+```bash
+docker compose logs -f simstudio
+```
+
+On Compose, set log rotation in Docker's `daemon.json` (`"log-opts": {"max-size": "10m", "max-file": "3"}`), or container logs grow without limit.
+
+#### Redacting PII from logs
+
+Deploying the PII service alone does not mask logs. Follow [PII redaction](/platform/self-hosting/security#pii-redaction) and enable the **Logs** stage in [Data retention](/platform/enterprise/data-retention).
+
+### Metrics
+
+The app and realtime expose no `/metrics` endpoint and send no CloudWatch metrics, even with AWS credentials configured, and the chart ships no ServiceMonitor. Alert on the signals that exist:
+
+- **Kubernetes state**: pod restarts, `CrashLoopBackOff`, OOMKills, replicas vs desired, PVC usage (kube-state-metrics). `kubectl top pods -n simstudio` shows current usage against the limits.
+- **Ingress or load balancer**: request rate, 5xx rate, p99 latency, WebSocket connections.
+- **PostgreSQL**: connections vs `max_connections`, replication lag, disk, long-running queries.
+- **Redis**: memory, evictions, connected clients.
+- **Background jobs**: the `cron` scheduler's logs, which record each job run and its result.
+
+### What to alert on
+
+| Alert | Why it matters |
+|---|---|
+| App pod restart loop / OOMKilled | Executions die mid-run |
+| The `cron` scheduler pod is not running, or its logs show `job failed` for the same job repeatedly | Scheduled workflows and polling triggers may have stopped |
+| Ingress 5xx rate above baseline | Broad user impact |
+| PostgreSQL connections above 80% of `max_connections` | The next replica or traffic spike starts failing |
+| PostgreSQL disk above 80% | Knowledge base embeddings grow steadily |
+| Redis unreachable | Rate limiting, one-time passcodes, live collaboration, and status updates depend on it |
+| Certificate expiry within 14 days | Especially with manually managed certs |
+| Object storage 4xx/5xx rate | Broken uploads usually show here first |
+
+A successful job call can mean work was accepted, not completed; also check the expected runs in the app.
+
+### Telemetry [#telemetry]
+
+`NEXT_TELEMETRY_DISABLED=1` (or `true`) turns off the server's OpenTelemetry SDK, browser collection on newly loaded pages, and the `/api/telemetry` relay that forwards browser events. It is already `1` on the Helm chart (`app.envDefaults`), in `docker-compose.prod.yml` and `docker-compose.local.yml`, which `sim-setup` installs use (set `0` in `.env` to opt in). The image does not set it, so a plain `docker run` or a source run sends telemetry unless you set it.
+
+- **Server SDK.** Against a collector you configure, it exports traces, metrics, and log records to `/v1/traces`, `/v1/metrics`, and `/v1/logs` under one base endpoint. To the anonymous default, `https://telemetry.simstudio.ai/v1/traces`, it sends traces only and never `OTEL_EXPORTER_OTLP_HEADERS`. Default instrumentation records usage, performance, errors, and AI/LLM traces rather than workflow content, but log records at or above `LOG_LEVEL` carry metadata, error messages, and stack traces that can include account IDs, emails, and URLs.
+- **Browser.** While telemetry is on, collection waits for the signed-in user's saved preference. **Settings → General → Privacy → Share browser diagnostics with Sim** stops optional browser diagnostics and discards queued events; it does not stop server spans. With Access Control, an organization can turn it off for every member with the **Browser Telemetry** permission. The relay posts each event to `TELEMETRY_ENDPOINT` as-is, or to `https://telemetry.simstudio.ai/v1/traces` when it is unset, never with `OTEL_EXPORTER_OTLP_HEADERS`.
+- **Message content.** `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` is off by default. `true`, `1`, `yes`, or `on` captures Chat prompts, assistant text, tool arguments, and previews.
+
+### Tracing
+
+Enable the chart's collector and application telemetry together:
+
+```yaml
+telemetry:
+  enabled: true
+app:
+  envDefaults:
+    NEXT_TELEMETRY_DISABLED: null
+```
+
+<Callout type="warn">
+  `telemetry.enabled` alone deploys a collector that receives nothing while `NEXT_TELEMETRY_DISABLED=1`; `null` removes the inherited key. This also enables browser collection, subject to each account's preference.
+</Callout>
+
+Or point the app at a collector you run:
+
+| Variable | Purpose |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector base endpoint (OTLP over HTTP). Sim appends each signal's path; per-signal endpoint variables are not read |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated. With headers and no endpoint, server telemetry is off |
+| `OTEL_SERVICE_NAME` | Service name on server spans. Defaults to `mothership`; the Helm chart sets `sim-app` |
+| `OTEL_RESOURCE_ATTRIBUTES` | Extra resource attributes, such as `deployment.environment=prod` |
+| `OTEL_TRACES_SAMPLER_ARG` | Sampling ratio, `0`–`1` (default 1.0) |
+| `TELEMETRY_ENDPOINT` | Full URL for browser events. Server telemetry uses it only when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset. Defaults to `https://telemetry.simstudio.ai/v1/traces` |
+| `TELEMETRY_SAMPLING_RATIO` | Legacy sampling ratio; wins over `OTEL_TRACES_SAMPLER_ARG` |
+
+The server endpoint resolves to `OTEL_EXPORTER_OTLP_ENDPOINT`, then `TELEMETRY_ENDPOINT`, then the anonymous default `https://telemetry.simstudio.ai/v1/traces`. For the chart's Jaeger export, point `telemetry.jaeger.endpoint` at Jaeger's **OTLP gRPC port (4317)**.
+
 ## Related docs
 
-- [Observability](/platform/self-hosting/observability)
-- [Upgrades](/platform/self-hosting/upgrades)
+- [Go to production](/platform/self-hosting/production)
+- [Upgrades and backups](/platform/self-hosting/upgrades)
+- [PostgreSQL, Redis, and object storage](/platform/self-hosting/storage)

@@ -22,6 +22,7 @@ export const executeTikTokTool: InternalToolOperationHandler = async (request) =
 
   return executeTikTokUploadVideoDraft(parsed.data, {
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
     requestId: request.requestId,
     signal: request.signal,
   })

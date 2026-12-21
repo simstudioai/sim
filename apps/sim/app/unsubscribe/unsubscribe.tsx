@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthHeader, AuthButton as Chip, AuthLoader as Loader } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthHeader, AuthLoader as Loader } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSearchParams } from 'next/navigation'
 import type { UnsubscribeType } from '@/lib/api/contracts/user'

@@ -103,6 +103,25 @@ export async function foldTableRowChanges(tableId: string): Promise<boolean> {
   })
 }
 
+/**
+ * How many rows the table holds, or 0 when it is not in `workspaceId`: what `count(*)` over them
+ * returns, without reading them. Reads `executor`, or the primary.
+ */
+export async function readCurrentRowCount(
+  tableId: string,
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<number> {
+  const [row] = await executor
+    .select({ rowCount: currentRowCountSql })
+    .from(userTableDefinitions)
+    .where(
+      and(eq(userTableDefinitions.id, tableId), eq(userTableDefinitions.workspaceId, workspaceId))
+    )
+    .limit(1)
+  return row?.rowCount ?? 0
+}
+
 /** Outcome of one fold sweep. */
 export interface FoldSweepResult {
   /** Tables whose log rows were folded into their definition row. */

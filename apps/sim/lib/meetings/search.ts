@@ -6,10 +6,12 @@ import {
   meetingNote,
   meetingPassage,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   user,
 } from '@sim/db/schema'
 import { and, eq, exists, gte, lt, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm'
+import { significantTerms } from '@/lib/knowledge/search/text-match'
 import {
   loadMeetingReader,
   type MeetingActor,
@@ -19,7 +21,7 @@ import {
 } from '@/lib/meetings/access'
 import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 import { formatMeetingLine, type MeetingLine } from '@/lib/meetings/content'
-import { significantTerms } from '@/lib/sim-search/live/text-match'
+import { speakerNameColumn } from '@/lib/meetings/lines'
 
 /** A meeting has at most this many passages of its transcript in one search. */
 const PASSAGES_PER_MEETING = 2
@@ -70,7 +72,10 @@ interface MatchRow extends Record<string, unknown> {
   gist: string | null
   body: string | null
   lines:
-    | Pick<MeetingLine, 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'>[]
+    | Pick<
+        MeetingLine,
+        'kind' | 'track' | 'speakerLabel' | 'speakerName' | 'text' | 'startMs' | 'endMs'
+      >[]
     | null
 }
 
@@ -164,7 +169,10 @@ export async function searchMeetings(
         ) shown ON true
         LEFT JOIN LATERAL (
           SELECT json_agg(json_build_object('kind', l.kind, 'track', l.track,
-            'speakerLabel', l.speaker_label, 'text', l.text,
+            'speakerLabel', l.speaker_label,
+            'speakerName', (SELECT ${speakerNameColumn} FROM ${meetingSpeaker}
+              WHERE ${meetingSpeaker.meetingId} = l.meeting_id AND ${meetingSpeaker.label} = l.speaker_label),
+            'text', l.text,
             'startMs', l.start_ms, 'endMs', l.end_ms) ORDER BY l.seq) AS lines
           FROM (
             SELECT * FROM ${meetingSegment} around

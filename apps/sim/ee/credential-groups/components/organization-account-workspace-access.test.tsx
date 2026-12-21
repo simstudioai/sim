@@ -12,8 +12,8 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type {
-  UpdateOrganizationAccountWorkspaceAccessBody,
   OrganizationAccountWorkspaceAccess as WorkspaceAccess,
+  UpdateOrganizationAccountWorkspaceAccessBody,
 } from '@/lib/api/contracts/organization-accounts'
 import type { OrganizationWorkspaceGrantModal } from '@/ee/credential-groups/components/organization-workspace-grant-modal'
 

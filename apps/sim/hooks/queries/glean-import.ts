@@ -14,6 +14,11 @@ import {
 } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  getGleanImportAdoptionContract,
+  getGleanImportContract,
+  getGleanImportReportContract,
+  getGleanImportSettingsContract,
+  getGleanOrganizationImportContract,
   type GleanImport,
   type GleanImportAdoptionMember,
   type GleanImportItem,
@@ -23,25 +28,20 @@ import {
   type GleanImportSettings,
   type GleanOrganizationImport,
   type GleanOrganizationRun,
-  getGleanImportAdoptionContract,
-  getGleanImportContract,
-  getGleanImportReportContract,
-  getGleanImportSettingsContract,
-  getGleanOrganizationImportContract,
   listGleanImportAdoptionMembersContract,
   listGleanImportItemsContract,
   listGleanOrganizationItemsContract,
   listGleanOrganizationResultsContract,
   remindGleanImportMembersContract,
   type StartGleanImportRunBody,
-  type StartGleanOrganizationRunBody,
   startGleanImportRunContract,
+  type StartGleanOrganizationRunBody,
   startGleanOrganizationRunContract,
   type UpdateGleanImportItemBody,
-  type UpdateGleanImportSelectionBody,
-  type UpdateGleanImportSettingsBody,
   updateGleanImportItemContract,
+  type UpdateGleanImportSelectionBody,
   updateGleanImportSelectionContract,
+  type UpdateGleanImportSettingsBody,
   updateGleanImportSettingsContract,
 } from '@/lib/api/contracts/glean-import'
 import {
@@ -550,6 +550,7 @@ export function useGleanOrganizationResults(organizationId: string, runId: strin
       return null
     },
     staleTime: Number.POSITIVE_INFINITY,
+    // rq-lint-allow: staleTime is infinite; each open reads the latest run outcome once
     refetchOnMount: 'always',
   })
 }

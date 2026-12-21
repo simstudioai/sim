@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { type SourceImportChoiceMode, sourceImportChoice, sourceImportItem } from '@sim/db/schema'
+import { sourceImportChoice, type SourceImportChoiceMode, sourceImportItem } from '@sim/db/schema'
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { type GleanImportActor, notesWith } from '@/lib/glean/import/conditions'

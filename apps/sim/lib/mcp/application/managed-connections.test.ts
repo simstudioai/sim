@@ -25,6 +25,7 @@ const hoisted = vi.hoisted(() => ({
   available: vi.fn(),
   workspace: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@/lib/billing/core/workspace-access', () => billingWorkspaceAccessMock)
 vi.mock('@/lib/credential-groups/availability', () => ({
   isCredentialGroupsAvailable: hoisted.available,

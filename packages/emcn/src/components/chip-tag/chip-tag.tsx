@@ -66,15 +66,15 @@ const chipTagVariants = cva(
   {
     variants: {
       variant: {
-        mono: 'h-5 gap-[3px] px-1 bg-[var(--surface-5)] text-[var(--text-primary)] dark:bg-[var(--surface-4)]',
+        mono: 'h-5 gap-[3px] bg-[var(--surface-5)] px-1 text-[var(--text-primary)] dark:bg-[var(--surface-4)]',
         field:
-          'h-5 gap-[3px] px-1 bg-[var(--surface-6)] text-[var(--text-primary)] dark:bg-[var(--surface-3)]',
-        gray: 'h-5 gap-[3px] px-1 border border-[var(--border-1)] bg-[var(--surface-5)] text-[var(--text-secondary)]',
-        solid: 'h-5 gap-[3px] px-1 bg-[var(--text-secondary)] text-[var(--text-inverse)]',
+          'h-5 gap-[3px] bg-[var(--surface-6)] px-1 text-[var(--text-primary)] dark:bg-[var(--surface-3)]',
+        gray: 'h-5 gap-[3px] border border-[var(--border-1)] bg-[var(--surface-5)] px-1 text-[var(--text-secondary)]',
+        solid: 'h-5 gap-[3px] bg-[var(--text-secondary)] px-1 text-[var(--text-inverse)]',
         workflow: 'h-5 gap-[3px] px-1',
         brand: 'h-5 gap-[3px] px-1',
         invite:
-          'h-5 gap-1.5 px-1 border border-[var(--border-1)] bg-[var(--surface-5)] text-[var(--text-body)] dark:bg-[var(--surface-4)]',
+          'h-5 gap-1.5 border border-[var(--border-1)] bg-[var(--surface-5)] px-1 text-[var(--text-body)] dark:bg-[var(--surface-4)]',
       },
       invalid: { true: '', false: '' },
       tone: {
@@ -98,7 +98,7 @@ const chipTagVariants = cva(
       {
         variant: 'invite',
         invalid: true,
-        className: 'bg-[var(--badge-error-bg)] text-[var(--text-error)] border-transparent',
+        className: 'border-transparent bg-[var(--badge-error-bg)] text-[var(--text-error)]',
       },
       {
         variant: 'workflow',
@@ -136,8 +136,7 @@ type ChipTagIcon = ComponentType<{ className?: string }>
  * Props for {@link ChipTag}.
  */
 export interface ChipTagProps
-  extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'>,
-    VariantProps<typeof chipTagVariants> {
+  extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'>, VariantProps<typeof chipTagVariants> {
   /** Tag content — typically a short label, number, percentage, or recipient. */
   children: ReactNode
   /** Dynamic provider fill used by the `brand` variant. */
@@ -225,7 +224,7 @@ export function ChipTag({
             onClick={onRightIconClick}
             disabled={rightIconDisabled}
             aria-label={rightIconLabel}
-            className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] hover-hover:opacity-100 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50'
+            className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 hover-hover:opacity-100'
           >
             <RightIcon className={iconClass} />
           </button>

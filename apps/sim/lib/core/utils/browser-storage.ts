@@ -1,14 +1,13 @@
+import { createLogger } from '@sim/logger'
 import {
   type WorkspaceSearchFilters,
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/knowledge/search'
-import { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 /**
  * Safe localStorage utilities with SSR support
  * Provides clean error handling and type safety for browser storage operations
  */
-
-import { createLogger } from '@sim/logger'
+import { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 import type {
   ChatRequestMode,
   FileAttachmentForApi,

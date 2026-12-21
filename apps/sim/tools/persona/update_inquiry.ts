@@ -4,10 +4,10 @@ import {
   buildPersonaHeaders,
   INQUIRY_OUTPUT_PROPERTIES,
   mapInquiry,
-  PERSONA_API_BASE,
   parseJsonObjectParam,
   parsePersonaResponse,
   parseStringArrayParam,
+  PERSONA_API_BASE,
 } from '@/tools/persona/utils'
 import { PERSONA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'

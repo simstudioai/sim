@@ -14,8 +14,8 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipTextarea,
-  type ComboboxOption,
   cn,
+  type ComboboxOption,
   toast,
 } from '@sim/emcn'
 import { Loader, X } from '@sim/emcn/icons'
@@ -371,7 +371,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             type='text'
             name='fakeusernameremembered'
             autoComplete='username'
-            className='-left-[9999px] pointer-events-none absolute opacity-0'
+            className='pointer-events-none absolute -left-[9999px] opacity-0'
             tabIndex={-1}
             readOnly
           />
@@ -481,7 +481,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                       setValue('regexStrictBoundaries', checked === true)
                     }
                   />
-                  <span className='text-[var(--text-primary)] text-sm'>
+                  <span className='text-sm text-[var(--text-primary)]'>
                     Each match is its own chunk (don&apos;t merge)
                   </span>
                 </label>
@@ -543,7 +543,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                       >
                         {file.name}
                       </span>
-                      <span className='shrink-0 text-[var(--text-muted)] text-xs'>
+                      <span className='shrink-0 text-xs text-[var(--text-muted)]'>
                         {formatFileSize(file.size)}
                       </span>
                       <div className='flex shrink-0 items-center gap-1'>

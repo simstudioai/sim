@@ -9,6 +9,7 @@
 import { isRecordLike } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { toolResultError } from '@/executor/handlers/pi/cloud/shared'
+import type { ExecutionContext } from '@/executor/types'
 import { executeTool } from '@/tools'
 import { GITHUB_GRAPHQL_URL, githubGraphQlHeaders, readGraphQlData } from '@/tools/github/graphql'
 import {
@@ -34,6 +35,8 @@ export interface PullRequestCoordinates {
   repo: string
   pullNumber: number
   githubToken: string
+  /** The workflow run a write to the pull request is audited under. */
+  auditRun?: ExecutionContext
 }
 
 export interface PullRequestSnapshot {

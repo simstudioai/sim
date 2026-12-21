@@ -1,8 +1,9 @@
 import type { ApplicationOperation } from '@/lib/core/application'
 import { assertOperationCapability } from '@/lib/core/application/operation'
 
-export interface CredentialGroupEnrollmentOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface CredentialGroupEnrollmentOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly principalKind: 'credential_group_enrollment'
 }
 

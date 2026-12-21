@@ -11,8 +11,8 @@ import {
 } from '@/lib/billing/core/attribution'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { requireAllowedWorkspacePrincipal } from '@/lib/core/application/workspace-authorization'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
@@ -20,7 +20,7 @@ import { getCostMultiplier } from '@/lib/core/config/env-flags'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { DICTATION_MAX_SESSION_MS } from '@/lib/speech/config'
-import { SpeechTokenError, selectRealtimeSpeechAdapter } from '@/lib/speech/realtime'
+import { selectRealtimeSpeechAdapter, SpeechTokenError } from '@/lib/speech/realtime'
 import { dictationSessionCost } from '@/lib/speech/realtime/catalog'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -144,7 +144,7 @@ export const createSpeechToken = {
         input: { ...scope, protocols: input.protocols },
       })
     }
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationSpeechTokenOperation,
       scope

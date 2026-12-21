@@ -173,7 +173,7 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
         }
       />
       {answer.error && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {answer.error.message}
         </p>
       )}

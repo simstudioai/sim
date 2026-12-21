@@ -32,7 +32,7 @@ import {
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
 import { showShellDialog } from '@/main/dialogs'
-import { type FileIdentity, fileEntryKind, sameFileIdentity } from '@/main/file-identity'
+import { fileEntryKind, type FileIdentity, sameFileIdentity } from '@/main/file-identity'
 import type {
   LocalFilesystemGrantStore,
   PersistedLocalFilesystemGrant,

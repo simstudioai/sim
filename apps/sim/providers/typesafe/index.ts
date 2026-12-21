@@ -18,7 +18,10 @@ const jevAdapter: EvaluationAdapter = {
   vendor: 'TypeSafe',
   url: 'https://api.typesafe.ai/v1/systemone',
   headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
-  buildBody: (call) => call,
+  buildBody: ({ media, ...call }) => {
+    if (media.length > 0) throw new Error(`${call.model} reads text and JSON, not files`)
+    return call
+  },
   parseResponse: (response) => {
     const result = responseSchema.safeParse(response)
     if (!result.success) throw new Error('TypeSafe returned an invalid evaluation response')

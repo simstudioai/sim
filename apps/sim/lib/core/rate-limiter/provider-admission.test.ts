@@ -195,10 +195,12 @@ describe('provider admission', () => {
     const pending = waitForProviderAdmission({ ...INPUT, signal: controller.signal })
     const rejected = expect(pending).rejects.toThrow('cancelled')
     await vi.advanceTimersByTimeAsync(0)
+    /** Compared across the synchronous abort, so timers other code left in the worker don't count. */
+    const timersWhileWaiting = vi.getTimerCount()
     controller.abort(new Error('cancelled'))
+    expect(vi.getTimerCount()).toBe(timersWhileWaiting - 1)
     await rejected
     expect(consumeTokens).toHaveBeenCalledTimes(1)
-    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('refuses a wait beyond the caller budget and fails closed on storage errors', async () => {

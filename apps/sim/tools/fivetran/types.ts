@@ -201,8 +201,7 @@ export interface FivetranGetGroupResponse extends ToolResponse {
 }
 
 export interface FivetranListConnectionsParams
-  extends FivetranAuthParams,
-    FivetranPaginationParams {
+  extends FivetranAuthParams, FivetranPaginationParams {
   groupId?: string
   schema?: string
 }
@@ -280,8 +279,7 @@ interface FivetranSetupTestParams extends FivetranAuthParams {
 }
 
 export interface FivetranRunConnectionSetupTestsParams
-  extends FivetranSetupTestParams,
-    FivetranConnectionParams {}
+  extends FivetranSetupTestParams, FivetranConnectionParams {}
 
 export interface FivetranSchemaConfigResponse extends ToolResponse {
   output: FivetranSchemaConfig
@@ -299,8 +297,7 @@ export interface FivetranUpdateConnectionTableParams extends FivetranConnectionP
 }
 
 export interface FivetranGetSyncHistoryParams
-  extends FivetranConnectionParams,
-    FivetranPaginationParams {
+  extends FivetranConnectionParams, FivetranPaginationParams {
   startTime?: string
   endTime?: string
 }
@@ -339,16 +336,14 @@ export interface FivetranDestinationParams extends FivetranAuthParams {
 }
 
 export interface FivetranRunDestinationSetupTestsParams
-  extends FivetranSetupTestParams,
-    FivetranDestinationParams {}
+  extends FivetranSetupTestParams, FivetranDestinationParams {}
 
 export interface FivetranDestinationResponse extends ToolResponse {
   output: { destination: FivetranDestination }
 }
 
 export interface FivetranListTransformationsParams
-  extends FivetranAuthParams,
-    FivetranPaginationParams {
+  extends FivetranAuthParams, FivetranPaginationParams {
   groupId?: string
   projectId?: string
   transformationType?: string

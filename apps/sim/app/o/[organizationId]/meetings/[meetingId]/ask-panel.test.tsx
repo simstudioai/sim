@@ -36,13 +36,16 @@ const MEETING: Meeting = {
   owner: { id: 'user-1', name: 'Grace' },
   isOwner: true,
   summary: null,
-  outOfUsage: false,
+  summaryFailure: null,
   importSource: null,
   notes: null,
   calendarEvent: null,
   attendees: [],
+  speakers: [],
   transcriptUnavailable: null,
+  outOfUsage: false,
   transcriptFullAtMs: null,
+  transcriptRevision: 0,
   recorder: null,
 }
 const QUESTION = 'Who owns the launch?'

@@ -163,6 +163,7 @@ function delegated(
   return {
     kind: 'resource_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: userId,
     audience: 'sim:project-files',
     delegationId: generateId(),
@@ -628,7 +629,6 @@ describe('Mothership origin navigation and independent Project authority', () =>
             organizationId: f.organizationId,
             createdBy: f.ownerId,
             name: 'Revoked capability',
-            membershipMode: 'inherit',
             config: revoke === 'copilot' ? { hideCopilot: true } : { hideFilesTab: true },
           })
           await db.insert(permissionGroupWorkspace).values({

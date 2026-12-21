@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getWorkspaceCsvPreviewContract,
@@ -35,6 +35,7 @@ async function fetchWorkspaceCsvPreview(
 /**
  * Fetches the first {@link CSV_PREVIEW_MAX_ROWS} rows of a CSV via the streaming preview route.
  * The server reads only that prefix from storage, so this is safe for arbitrarily large files.
+ * The rows on screen stay until those of a newer version arrive, so key the caller by file.
  */
 export function useWorkspaceCsvPreview(
   workspaceId: string,
@@ -48,5 +49,6 @@ export function useWorkspaceCsvPreview(
     queryFn: ({ signal }) => fetchWorkspaceCsvPreview(workspaceId, fileId, key, version, signal),
     enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
     staleTime: WORKSPACE_CSV_PREVIEW_STALE_TIME,
+    placeholderData: keepPreviousData,
   })
 }

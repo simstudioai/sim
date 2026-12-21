@@ -30,6 +30,7 @@ import type {
   BrowserAddToChatPayload,
   BrowserCredentialMetadata,
   BrowserDownloadsState,
+  BrowserPageReference,
   BrowserSiteInfo,
   BrowserToolbarCommand,
   DesktopAppearanceTheme,
@@ -325,6 +326,11 @@ export async function cancelActiveBrowserTools(scopeIds: Iterable<string>): Prom
   await Promise.all([...exactCancellations, ...scopeCancellations])
 }
 
+/** Whether the installed shell handles a panel action that older shells ignore. */
+export function supportsBrowserPanelAction(action: BrowserPanelAction['action']): boolean {
+  return bridge()?.optionalPanelActions?.includes(action) === true
+}
+
 /** Browser-chrome commands from the panel header; fire-and-forget. */
 export function sendBrowserPanelAction(
   action: BrowserPanelAction['action'],
@@ -459,6 +465,18 @@ export function onBrowserAddToChat(
   return (
     bridge()?.onAddToChat((payload) => {
       if (payload.scopeId === scopeId) callback(payload)
+    }) ?? (() => {})
+  )
+}
+
+/** Routes a whole-page Ask About This Page only to the browser panel for its owning chat. */
+export function onBrowserAddPageToChat(
+  callback: (page: BrowserPageReference) => void,
+  scopeId = currentBrowserScopeId()
+): () => void {
+  return (
+    bridge()?.onAddPageToChat?.((page) => {
+      if (page.scopeId === scopeId) callback(page)
     }) ?? (() => {})
   )
 }
@@ -625,11 +643,14 @@ export function reportBrowserPanelBounds(
   bridge()?.setPanelBounds(bounds, anchor, scopeId)
 }
 
-/** Captures the live page without hiding or resizing it. */
+/**
+ * Captures the live page without hiding or resizing it, as PNG bytes. A shell
+ * that predates byte snapshots returns a data URL instead.
+ */
 export function captureBrowserPanelSnapshot(
   scopeId = currentBrowserScopeId()
 ): Promise<BrowserPanelSnapshot | null> {
-  return bridge()?.capturePanelSnapshot(scopeId) ?? Promise.resolve(null)
+  return bridge()?.capturePanelSnapshot(scopeId, 'png') ?? Promise.resolve(null)
 }
 
 /** Whether the installed shell supports the strict pre-paint force-hide fallback. */

@@ -4,9 +4,9 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { dataDrainOperations } from '@/lib/data-drains/application/operations'
-import { authorizeDataDrainOperation, runDataDrain } from '@/lib/data-drains/application/use-cases'
-import { dataDrainRouteErrorPolicy } from '@/lib/data-drains/route-policy'
+import { authorizeDataDrainOperation, runDataDrain } from '@/ee/data-drains/application/drains'
+import { dataDrainOperations } from '@/ee/data-drains/application/operations'
+import { dataDrainRouteErrorPolicy } from '@/ee/data-drains/lib/route-policy'
 
 export const POST = defineInternalJsonRoute({
   contract: runDataDrainContract,

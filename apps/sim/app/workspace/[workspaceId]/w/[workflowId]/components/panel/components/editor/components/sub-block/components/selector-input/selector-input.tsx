@@ -74,7 +74,7 @@ export function SelectorInput({
 
   if (!selectorKey) {
     return (
-      <div className='w-full rounded border p-4 text-center text-muted-foreground text-sm'>
+      <div className='w-full rounded border p-4 text-center text-sm text-muted-foreground'>
         Not available for {serviceId}
       </div>
     )

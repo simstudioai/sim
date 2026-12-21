@@ -26,7 +26,7 @@ function ProgressRows({ rows }: ProgressRowsProps) {
         <li
           key={label}
           className={cn(
-            'flex items-center gap-2.5 border-[var(--border)] border-b px-3 py-3 text-sm last:border-b-0',
+            'flex items-center gap-2.5 border-b border-[var(--border)] px-3 py-3 text-sm last:border-b-0',
             state === 'waiting' ? 'text-[var(--text-muted)]' : 'text-[var(--text-body)]'
           )}
         >
@@ -67,7 +67,7 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
     <SettingsSection label='Looking through your Glean' action={account}>
       <div className='flex flex-col gap-4'>
         <p
-          className='flex items-start gap-2 text-pretty text-[var(--text-body)] text-sm'
+          className='flex items-start gap-2 text-sm text-pretty text-[var(--text-body)]'
           role='status'
         >
           {!isPaused && (
@@ -116,7 +116,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
     <SettingsSection label='Importing from Glean' action={account}>
       <div className='flex flex-col gap-4'>
         <div className='flex flex-col gap-3'>
-          <p className='text-pretty text-[var(--text-body)] text-sm'>
+          <p className='text-sm text-pretty text-[var(--text-body)]'>
             {done.toLocaleString()} of {countLabel(total, 'item')}. You can leave this page. Sim
             keeps going and shows the result here.
           </p>

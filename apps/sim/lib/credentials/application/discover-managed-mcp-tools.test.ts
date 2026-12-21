@@ -256,7 +256,12 @@ describe('discoverManagedMcpToolsUseCase', () => {
         },
       })
       const caller = createTrustedCopilotPrincipal(
-        { userId: 'execution-user', workspaceId: context.workspaceId, delegationId: 'catalog' },
+        {
+          userIsActing: true,
+          userId: 'execution-user',
+          workspaceId: context.workspaceId,
+          delegationId: 'catalog',
+        },
         { audience: INTEGRATION_CATALOG_AUDIENCE, ttlMs: 60_000 }
       )
       const result = await readIntegrationCatalog.execute({ principal: caller, input })
@@ -283,7 +288,12 @@ describe('discoverManagedMcpToolsUseCase', () => {
   )
   it('catalog rejects substituted executor subject before credential discovery', async () => {
     const caller = createTrustedCopilotPrincipal(
-      { userId: 'execution-user', workspaceId: context.workspaceId, delegationId: 'catalog' },
+      {
+        userIsActing: true,
+        userId: 'execution-user',
+        workspaceId: context.workspaceId,
+        delegationId: 'catalog',
+      },
       { audience: INTEGRATION_CATALOG_AUDIENCE, ttlMs: 60_000 }
     )
     const input = IntegrationCatalogRequest.parse({
@@ -309,7 +319,12 @@ describe('discoverManagedMcpToolsUseCase', () => {
     })
     mocks.config.mockResolvedValue({ hideCopilot: true })
     const caller = createTrustedCopilotPrincipal(
-      { userId: 'execution-user', workspaceId: context.workspaceId, delegationId: 'catalog' },
+      {
+        userIsActing: true,
+        userId: 'execution-user',
+        workspaceId: context.workspaceId,
+        delegationId: 'catalog',
+      },
       { audience: INTEGRATION_CATALOG_AUDIENCE, ttlMs: 60_000 }
     )
     const chatInput = IntegrationCatalogRequest.parse({ mode: 'agent', query: 'gmail' })

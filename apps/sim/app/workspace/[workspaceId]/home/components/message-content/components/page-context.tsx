@@ -30,7 +30,7 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
 
   return (
     <span
-      className='ph-no-capture inline-flex min-w-0 max-w-[min(220px,100%)] align-middle'
+      className='ph-no-capture inline-flex max-w-[min(220px,100%)] min-w-0 align-middle'
       role={onRemove ? 'group' : undefined}
       aria-label={onRemove ? 'Page attached to next message' : undefined}
     >
@@ -64,7 +64,7 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
             >
               {hostname}
             </ChipLink>
-            <time className='text-[var(--text-muted)] text-caption' dateTime={snapshot.capturedAt}>
+            <time className='text-caption text-[var(--text-muted)]' dateTime={snapshot.capturedAt}>
               {new Date(snapshot.capturedAt).toLocaleString(undefined, {
                 dateStyle: 'short',
                 timeStyle: 'short',
@@ -72,20 +72,20 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
             </time>
           </div>
           {snapshot.truncated && (
-            <p className='text-[var(--text-muted)] text-caption'>Some page text was left out.</p>
+            <p className='text-caption text-[var(--text-muted)]'>Some page text was left out.</p>
           )}
           <pre
             ref={setPreview}
             {...scrollFadeAttributes(edges)}
             className={cn(
-              'max-h-[50dvh] overflow-auto whitespace-pre-wrap break-words py-3 font-sans text-small',
+              'max-h-[50dvh] overflow-auto py-3 font-sans text-small break-words whitespace-pre-wrap',
               scrollFadeClass
             )}
           >
             {snapshot.text}
           </pre>
           {onRemove && (
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Saved in this chat when you send your message.
             </p>
           )}

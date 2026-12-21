@@ -37,7 +37,7 @@ const {
     mockS3ClientConstructor: vi.fn().mockImplementation(
       class {
         constructor() {
-          // biome-ignore lint/correctness/noConstructorReturn: vitest 4 constructs mocks via Reflect.construct; returning the object overrides the instance so `new S3Client()` yields the shared mock the tests assert on
+          // eslint-disable-next-line no-constructor-return -- vitest 4 constructs mocks via Reflect.construct; returning the object overrides the instance so `new S3Client()` yields the shared mock the tests assert on
           return mockS3Client
         }
       }

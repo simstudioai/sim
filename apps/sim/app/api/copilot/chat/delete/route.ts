@@ -4,10 +4,10 @@ import { deleteCopilotChatContract } from '@/lib/api/contracts/copilot'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { deleteCopilotChat } from '@/lib/mothership/chat/deletion'
 import { isConversation } from '@/lib/mothership/chat/kind'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 
 const logger = createLogger('DeleteChatAPI')
 

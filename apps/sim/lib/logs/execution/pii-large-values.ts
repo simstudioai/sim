@@ -21,8 +21,8 @@ import type { CustomPiiPattern } from '@/lib/guardrails/pii-entities'
 import {
   PiiRedactionError,
   type PiiRedactionFailureMode,
-  REDACTION_FAILED_MARKER,
   type RedactablePayload,
+  REDACTION_FAILED_MARKER,
   redactObjectStrings,
 } from '@/lib/logs/execution/pii-redaction'
 

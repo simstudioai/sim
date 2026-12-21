@@ -136,11 +136,10 @@ export async function finishUsagePeriodRestatement(subscriptionId: string): Prom
       )
     )
   for (const event of events) {
-    let payload = restatementPayloadSchema.parse(event.payload)
+    const payload = restatementPayloadSchema.parse(event.payload)
     let result = await restateBatch(payload)
     while (result.status === 'more') {
-      payload = { ...payload, createdFrom: result.createdFrom }
-      result = await restateBatch(payload)
+      result = await restateBatch({ ...payload, createdFrom: result.createdFrom })
     }
   }
 }

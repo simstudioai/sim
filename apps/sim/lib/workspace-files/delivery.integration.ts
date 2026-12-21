@@ -32,6 +32,7 @@ import {
   runWorkflowOutsideContentDelivery,
 } from '@/lib/core/application'
 import { createFileReadTransport } from '@/lib/mothership/agent-cli/file-read-transport'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
   createOwnedWorkspaceFile,
   uploadWorkspaceFile,
@@ -343,7 +344,11 @@ describe('Downloads addressed by a files/ VFS path', () => {
       transport: async () => {
         throw new Error('A single-file download never leaves the process')
       },
-      invocation: { userId: f.editorId, workspaceId: f.workspaceId },
+      invocation: {
+        userId: f.editorId,
+        workspaceId: f.workspaceId,
+        secretAuthority: NO_SECRET_AUTHORITY,
+      },
     })
     const download = async (reference: string) => {
       const response = await transport(

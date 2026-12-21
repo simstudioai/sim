@@ -8,6 +8,7 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -123,6 +124,10 @@ export class McpClient {
 
     if (!this.config.url) {
       throw new McpError('URL required for Streamable HTTP transport')
+    }
+    // A header still sealed did not open under this deployment's key; never send it upstream.
+    if (Object.values(this.config.headers ?? {}).some(isSealed)) {
+      throw new McpError('An MCP server header could not be decrypted')
     }
 
     if (

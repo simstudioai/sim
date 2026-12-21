@@ -36,6 +36,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { deleteOrganizationWebhookEndpointsTx } from '@/lib/organization-webhooks/application'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 import { enqueueOrganizationResourceCleanup } from '@/lib/organizations/resource-cleanup'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getOrganizationOwnerId } from '@/lib/workspaces/policy'
@@ -367,7 +368,7 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
     }
 
     const [newOwnerMember] = await db
-      .select({ id: member.id })
+      .select({ id: member.id, seatClass: member.seatClass })
       .from(member)
       .innerJoin(user, eq(member.userId, user.id))
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
@@ -375,6 +376,7 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
     if (!newOwnerMember) {
       throw new OrchestrationError('validation', 'Target user is not a member of this organization')
     }
+    assertRoleFitsSeatClass('owner', newOwnerMember.seatClass)
 
     const result = await transferOrganizationOwnership({
       organizationId,
@@ -397,6 +399,8 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
         newOwnerUserId,
         workspacesReassigned: result.workspacesReassigned,
         billedAccountReassigned: result.billedAccountReassigned,
+        newOwnerCreditLimitCleared: result.newOwnerCreditLimitCleared,
+        formerOwnerSetToNoLimit: result.formerOwnerSetToNoLimit,
       },
       request,
     })

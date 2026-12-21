@@ -106,7 +106,11 @@ function addPriorConversationUsage(
 }
 
 async function prepareProviderFileAttachments(request: ProviderRequest): Promise<ProviderRequest> {
-  const attachments = (request.messages ?? []).flatMap((message) => message.files ?? [])
+  const evaluationFiles = request.evaluation?.files ?? []
+  const attachments = [
+    ...(request.messages ?? []).flatMap((message) => message.files ?? []),
+    ...evaluationFiles,
+  ]
   if (attachments.length === 0) return request
 
   let safeAttachments: typeof attachments
@@ -125,6 +129,11 @@ async function prepareProviderFileAttachments(request: ProviderRequest): Promise
 
   if (safeAttachments.length === attachments.length) return request
   const safe = new Set(safeAttachments)
+  // A decision has no message to carry a notice, and an answer about some of its files is wrong.
+  const withheld = evaluationFiles.find((file) => !safe.has(file))
+  if (withheld) {
+    throw new Error(`File "${withheld.name}" could not be verified for model use`)
+  }
   logger.warn('Omitting model attachments with unsafe secret provenance', {
     attachmentCount: attachments.length,
     omittedCount: attachments.length - safeAttachments.length,

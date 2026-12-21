@@ -17,7 +17,8 @@ export type RetiredItemActor = WorkspaceArchiveActor | { kind: 'organization_api
 
 /**
  * Records what became of one kind of live item in a retired workspace, before the change that takes
- * them out of it: all of them, or only `itemIds`. An item that already has an outcome for this
+ * them out of it: all of them, only `itemIds`, or only those of the workflows `parentItemIds` (a
+ * workflow's schedules and deployments share its fate). An item that already has an outcome for this
  * retirement keeps it. Returns how many were recorded.
  */
 export async function recordItemOutcomesTx(
@@ -26,10 +27,11 @@ export async function recordItemOutcomesTx(
     workspaceId: string
     kind: RetiredWorkspaceReportKind
     itemIds?: readonly string[]
+    parentItemIds?: readonly string[]
     actor: RetiredItemActor
   } & ({ outcome: 'deleted' } | { outcome: 'moved'; targetWorkspaceId: string })
 ): Promise<number> {
-  const { workspaceId, kind, itemIds, actor, outcome } = record
+  const { workspaceId, kind, itemIds, parentItemIds, actor, outcome } = record
   const [recorded] = await tx.execute<{ n: number }>(sql`
     WITH recorded AS (
       INSERT INTO ${retiredWorkspaceItemOutcome} (id, organization_id, source_workspace_id,
@@ -43,6 +45,7 @@ export async function recordItemOutcomesTx(
       FROM ${workspace} AS source CROSS JOIN ${liveItems(kind, workspaceId)} AS live
       WHERE source.id = ${workspaceId}
         ${itemIds ? sql`AND live.id = ANY(${textArrayLiteral(itemIds)})` : sql``}
+        ${parentItemIds ? sql`AND live.parent_item_id = ANY(${textArrayLiteral(parentItemIds)})` : sql``}
       ON CONFLICT (source_workspace_id, retired_at, item_kind, item_id) DO NOTHING
       RETURNING 1
     )

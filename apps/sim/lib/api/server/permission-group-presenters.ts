@@ -6,7 +6,3 @@ export function presentPermissionGroup<T extends { createdAt: Date; updatedAt: D
     updatedAt: group.updatedAt.toISOString(),
   }
 }
-
-export function presentPermissionGroupMember<T extends { assignedAt: Date }>(member: T) {
-  return { ...member, assignedAt: member.assignedAt.toISOString() }
-}

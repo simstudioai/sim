@@ -3,8 +3,8 @@ import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/o
 import {
   countRetiredWorkspaceItems,
   findRetiredWorkspaceSummary,
-  type ListRetiredWorkspaceItemsInput,
   listRetiredWorkspaceItems,
+  type ListRetiredWorkspaceItemsInput,
 } from '@/lib/workspaces/retirement/report'
 
 interface RetiredWorkspaceInput {

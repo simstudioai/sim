@@ -48,16 +48,16 @@ export function WorkspaceBudgetModal({
     updateBudget.reset()
   }
 
+  const title = workspaceName ? `Monthly budget for ${workspaceName}` : 'Monthly budget'
+
   return (
     <ChipModal
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
       dismissDisabled={updateBudget.isPending}
-      srTitle='Monthly budget'
+      srTitle={title}
     >
-      <ChipModalHeader onClose={close}>
-        {workspaceName ? `Monthly budget for ${workspaceName}` : 'Monthly budget'}
-      </ChipModalHeader>
+      <ChipModalHeader onClose={close}>{title}</ChipModalHeader>
       {open && (
         <WorkspaceBudgetContent
           organizationId={organizationId}

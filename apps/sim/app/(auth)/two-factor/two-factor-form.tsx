@@ -92,7 +92,8 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
   })
   const [method, setMethod] = useState<CodeMethod>('totp')
   const [code, setCode] = useState('')
-  const [trustDevice, setTrustDevice] = useState(false)
+  /** Read on submit, not tracked in state, so a box ticked before hydration counts as it looks. */
+  const trustDeviceRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   /** Auto-submit on the sixth digit and Enter can both fire; only the first request counts. */
@@ -151,7 +152,11 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
       logger.warn('Invalid callback URL detected and blocked:', { url: callbackUrlParam })
     }
     verify.mutate(
-      { code: submitted, method: activeMethod, trustDevice },
+      {
+        code: submitted,
+        method: activeMethod,
+        trustDevice: trustDeviceRef.current?.checked ?? false,
+      },
       {
         onSuccess: () => {
           redirectingRef.current = true
@@ -306,11 +311,10 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           )}
         >
           <input
+            ref={trustDeviceRef}
             type='checkbox'
             className='au:size-4 au:shrink-0 au:accent-[var(--auth-accent)]'
-            checked={trustDevice}
             disabled={busy}
-            onChange={(event) => setTrustDevice(event.target.checked)}
           />
           Don’t ask again on this device for 30 days
         </label>

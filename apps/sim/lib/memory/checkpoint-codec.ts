@@ -1,5 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 
 /** Hex ciphertext plus authentication overhead stays below the 4 MiB turn-state storage cap. */
 export const MAX_MEMORY_CHECKPOINT_BYTES = 2 * 1024 * 1024 - 1024
@@ -105,7 +105,7 @@ export async function decryptMemoryCheckpoint(encrypted: string): Promise<unknow
   const { decrypted } = await decryptSecret(encrypted, { logFailure: false })
   if (Buffer.byteLength(decrypted, 'utf8') > MAX_MEMORY_CHECKPOINT_BYTES)
     throw new Error('Memory checkpoint exceeds its byte limit')
-  return restoreMemoryCheckpoint(JSON.parse(decrypted))
+  return restoreMemoryCheckpoint(parseSecretJson(decrypted, { logFailure: false }))
 }
 
 /** Decodes the same bounded byte envelope inside an already encrypted memory artifact. */

@@ -11,11 +11,11 @@ import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'dri
 import type { WorkflowListItem } from '@/lib/api/contracts/workflows'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   numberKey,
   resumeKeyset,
   searchFilter,
@@ -26,7 +26,7 @@ import {
   loadWorkflowFromNormalizedTables,
   loadWorkflowsFromNormalizedTables,
 } from '@/lib/workflows/persistence/utils'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 type WorkflowListScope = 'active' | 'archived' | 'all'
 
@@ -365,14 +365,15 @@ export async function listWorkflowsForUser({
     return rows.map(toListItem)
   }
 
-  const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId, 'all')
-  const workspaceIds = accessibleRows.map((row) => row.workspace.id)
-  if (workspaceIds.length === 0) return []
-
   const rows = await db
     .select(listColumns)
     .from(workflow)
-    .where(scopeCondition(scope, inArray(workflow.workspaceId, workspaceIds)))
+    .where(
+      scopeCondition(
+        scope,
+        inArray(workflow.workspaceId, accessibleWorkspaceIdsQuery(userId, 'all'))
+      )
+    )
     .orderBy(...orderByClause)
   return rows.map(toListItem)
 }

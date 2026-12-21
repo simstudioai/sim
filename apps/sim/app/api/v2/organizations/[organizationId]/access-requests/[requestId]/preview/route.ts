@@ -10,7 +10,7 @@ export const GET = defineV2JsonRoute({
   operation: accessRequestOperations.preview,
   rateLimit: v2RateLimits.publicApi,
   errorPolicy: v2AccessRequestErrorPolicy,
-  mapInput: ({ params }) => params,
+  mapInput: ({ params, query }) => ({ ...params, ...query }),
   useCase: previewAccessRequest,
   present: (preview) => ({ data: preview }),
 })

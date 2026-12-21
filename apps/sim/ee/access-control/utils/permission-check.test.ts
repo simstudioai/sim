@@ -66,42 +66,28 @@ interface WorkspaceGroupRow {
   id?: string
   name?: string
   config: Record<string, unknown>
-  isMember?: boolean
-  hasMembers?: boolean
 }
 
 /**
- * Queue one group-resolution pass. resolveWorkspaceGroup selects non-default
- * groups targeting the workspace first (FROM permissionGroup INNER JOIN
- * permissionGroupWorkspace, awaited at `orderBy`); each row carries
- * `isMember`/`hasMembers` booleans, and a row with neither flag set reads as
- * an all-members group. Only when no workspace group wins does
- * resolveDefaultGroup select the org default (also FROM permissionGroup, with
- * `limit(1)`). Both selects read the same table, so the queue holds the
- * workspace-group set first and the default-group set second.
+ * Queue one group-resolution pass. resolveWorkspaceGroup reads the governing group in one select
+ * on permissionGroup: the group listing `workspace-1`, else the organization's default.
  */
 function queueGroupResolution(
   workspaceGroups: WorkspaceGroupRow[] = [],
   defaultGroup: Array<{ config: Record<string, unknown> }> = []
 ) {
-  /** Every row carries the column default the resolver reads, as a real row would. */
   queueTableRows(
     permissionGroup,
-    workspaceGroups.map((row) => ({ membershipMode: 'inherit', ...row }))
+    workspaceGroups.length
+      ? workspaceGroups.slice(0, 1).map((row) => ({ isDefault: false, ...row }))
+      : defaultGroup.map((row) => ({ isDefault: true, ...row }))
   )
-  queueTableRows(permissionGroup, defaultGroup)
 }
-
-afterAll(resetDbChainMock)
 
 /** The global registry mock's getBlock, driven per-test in this suite. */
 const mockGetBlock = getBlock as Mock
 
 const defaultGetBlockImpl = mockGetBlock.getMockImplementation()
-
-afterAll(() => {
-  mockGetBlock.mockImplementation(defaultGetBlockImpl as () => unknown)
-})
 
 /**
  * Default every block to non-legacy. `vi.clearAllMocks()` (used by the
@@ -118,7 +104,11 @@ beforeAll(() => {
   setEnvFlags({ isAccessControlEnabled: true, isHosted: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  mockGetBlock.mockImplementation(defaultGetBlockImpl as () => unknown)
+  resetDbChainMock()
+})
 
 describe('getUserPermissionConfig (org + entitlement gating)', () => {
   beforeEach(() => {
@@ -129,7 +119,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
   it('returns null when the workspace has no organization', async () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({ organizationId: null })
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config).toBeNull()
     expect(mockIsOrganizationOnEnterprisePlan).not.toHaveBeenCalled()
@@ -144,7 +134,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({ organizationId: null })
     mockGetAllowedIntegrationsFromEnv.mockReturnValue(['slack'])
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.allowedIntegrations).toEqual(['slack_v2'])
   })
@@ -153,7 +143,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({ organizationId: 'org-1' })
     mockIsOrganizationOnEnterprisePlan.mockResolvedValue(false)
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config).toBeNull()
   })
@@ -162,7 +152,7 @@ describe('getUserPermissionConfig (org + entitlement gating)', () => {
     setEnterpriseOrgWorkspace()
     queueGroupResolution([], [{ config: { disableSkills: true } }])
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
     expect(config?.disableSkills).toBe(true)
   })
@@ -174,72 +164,40 @@ describe('access control context resolution', () => {
     mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
   })
 
-  it('returns the explicit governing group and its effective config', async () => {
+  it('returns the workspace group and its effective config', async () => {
     mockIsOrganizationOnEnterprisePlan.mockResolvedValue(true)
     queueGroupResolution([
-      {
-        id: 'group-explicit',
-        name: 'Engineering',
-        config: { disableMcpTools: true },
-        isMember: true,
-        hasMembers: true,
-      },
+      { id: 'group-workspace', name: 'Engineering', config: { disableMcpTools: true } },
     ])
 
     await expect(
-      resolveVerifiedUserAccessControlContext('user-123', 'workspace-1', 'org-1')
+      resolveVerifiedUserAccessControlContext('user-123', 'workspace-1', 'org-1', { grants: true })
     ).resolves.toEqual({
       organizationId: 'org-1',
       entitled: true,
-      permissionGroup: {
-        id: 'group-explicit',
-        name: 'Engineering',
-        resolution: 'explicit-member',
-      },
+      permissionGroup: { id: 'group-workspace', name: 'Engineering', resolution: 'workspace' },
       config: expect.objectContaining({ disableMcpTools: true }),
     })
   })
 })
 
-describe('getUserPermissionConfig (workspace-group precedence)', () => {
+describe('getUserPermissionConfig (workspace group)', () => {
   beforeEach(() => {
     resetDbChainMock()
     mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
     setEnterpriseOrgWorkspace()
   })
 
-  it('governs all members (including non-listed) via an all-members group', async () => {
-    queueGroupResolution([
-      { id: 'g', config: { disableSkills: true }, isMember: false, hasMembers: false },
-    ])
-
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
-
-    expect(config?.disableSkills).toBe(true)
-  })
-
-  it('prefers an explicit-member group over an all-members group on the same workspace', async () => {
-    queueGroupResolution([
-      { id: 'all', config: { disableMcpTools: true }, isMember: false, hasMembers: false },
-      { id: 'explicit', config: { disableSkills: true }, isMember: true, hasMembers: true },
-    ])
-
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
-
-    expect(config?.disableSkills).toBe(true)
-    expect(config?.disableMcpTools).toBe(false)
-  })
-
-  it('a narrowed group (has members) does not govern a non-member; falls back to default', async () => {
+  it('governs everyone in the workspace through the group that lists it, not the default', async () => {
     queueGroupResolution(
-      [{ id: 'narrowed', config: { disableSkills: true }, isMember: false, hasMembers: true }],
+      [{ id: 'g', config: { disableSkills: true } }],
       [{ config: { disableCustomTools: true } }]
     )
 
-    const config = await getUserPermissionConfig('user-123', 'workspace-1')
+    const config = await getUserPermissionConfig('user-123', 'workspace-1', { grants: true })
 
-    expect(config?.disableCustomTools).toBe(true)
-    expect(config?.disableSkills).toBe(false)
+    expect(config?.disableSkills).toBe(true)
+    expect(config?.disableCustomTools).toBe(false)
   })
 })
 
@@ -420,7 +378,12 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
     queueGroupResolution([{ config: { disableMcpTools: true } }])
 
     await expect(
-      assertPermissionsAllowed({ userId: 'user-123', workspaceId: 'workspace-1', toolKind: 'mcp' })
+      assertPermissionsAllowed({
+        grants: false,
+        userId: 'user-123',
+        workspaceId: 'workspace-1',
+        toolKind: 'mcp',
+      })
     ).rejects.toBeInstanceOf(McpToolsNotAllowedError)
   })
 })
@@ -428,6 +391,7 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
 describe('assertPermissionsAllowed (model vendors)', () => {
   const callFal = () =>
     assertPermissionsAllowed({
+      grants: false,
       userId: 'user-123',
       workspaceId: 'workspace-1',
       modelVendor: 'falai',
@@ -462,14 +426,14 @@ describe('validatePublicFileSharing', () => {
   it('throws when public file sharing is fully disabled', async () => {
     queueGroupResolution([{ config: { disablePublicFileSharing: true } }])
     await expect(
-      validatePublicFileSharing('user-123', 'workspace-1', 'password')
+      validatePublicFileSharing('user-123', 'workspace-1', true, 'password')
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 
   it('throws when the auth type is not in the allow-list', async () => {
     queueGroupResolution([{ config: { allowedFileShareAuthTypes: ['password', 'sso'] } }])
     await expect(
-      validatePublicFileSharing('user-123', 'workspace-1', 'public')
+      validatePublicFileSharing('user-123', 'workspace-1', true, 'public')
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 })
@@ -484,7 +448,7 @@ describe('validateChatDeployAuth', () => {
   it('throws when the auth type is not in the allow-list', async () => {
     queueGroupResolution([{ config: { allowedChatDeployAuthTypes: ['password', 'sso'] } }])
     await expect(
-      validateChatDeployAuth('user-123', 'workspace-1', 'public')
+      validateChatDeployAuth('user-123', 'workspace-1', true, 'public')
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 })
@@ -502,6 +466,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         model: 'gpt-4',
@@ -514,6 +479,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'discord',
@@ -526,6 +492,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         toolId: 'slack_canvas',
@@ -540,6 +507,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'slack',
@@ -556,6 +524,7 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         blockType: 'slack',
@@ -569,11 +538,67 @@ describe('assertPermissionsAllowed', () => {
 
     await expect(
       assertPermissionsAllowed({
+        grants: false,
         userId: 'user-123',
         workspaceId: 'workspace-1',
         toolKind: 'custom',
       })
     ).rejects.toBeInstanceOf(CustomToolsNotAllowedError)
+  })
+})
+
+describe('assertPermissionsAllowed (a tool run with no block of its own)', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
+    setEnterpriseOrgWorkspace()
+  })
+
+  const runTool = (toolOwnerBlockTypes: readonly string[]) =>
+    assertPermissionsAllowed({
+      grants: false,
+      userId: 'user-123',
+      workspaceId: 'workspace-1',
+      toolId: 'github_create_issue',
+      toolOwnerBlockTypes,
+    })
+
+  it('refuses a tool when the allowlist admits none of the blocks that expose it', async () => {
+    queueGroupResolution([{ config: { allowedIntegrations: ['slack'] } }])
+
+    await expect(runTool(['github', 'github_v2'])).rejects.toBeInstanceOf(
+      IntegrationNotAllowedError
+    )
+  })
+
+  it('admits a tool when any one block that exposes it is allowed', async () => {
+    queueGroupResolution([{ config: { allowedIntegrations: ['github_v2'] } }])
+
+    await expect(runTool(['github', 'github_v2'])).resolves.toBeUndefined()
+  })
+
+  it('does not let an exempt retired owner admit a tool a governed block also exposes', async () => {
+    queueGroupResolution([{ config: { allowedIntegrations: ['slack'] } }])
+    mockGetBlock.mockImplementation((type) =>
+      type === 'thinking' ? { hideFromToolbar: true } : undefined
+    )
+
+    await expect(runTool(['thinking', 'github'])).rejects.toBeInstanceOf(IntegrationNotAllowedError)
+  })
+
+  it('judges a call with no workspace by its organization default group', async () => {
+    queueTableRows(permissionGroup, [{ config: { allowedIntegrations: ['slack'] } }])
+
+    await expect(
+      assertPermissionsAllowed({
+        grants: false,
+        userId: 'user-123',
+        workspaceId: undefined,
+        organizationId: 'org-1',
+        toolId: 'function_execute',
+        toolOwnerBlockTypes: ['function'],
+      })
+    ).rejects.toBeInstanceOf(IntegrationNotAllowedError)
   })
 })
 
@@ -588,10 +613,10 @@ describe('transactional invitation permission checks', () => {
   it('bypasses a cached allow decision when the transaction sees a newly restricted workspace', async () => {
     await withPermissionGroupScope(async () => {
       queueGroupResolution([], [{ config: { disableInvitations: false } }])
-      await validateInvitationsAllowed('actor', { workspaceId: 'workspace-1' })
+      await validateInvitationsAllowed('actor', true, { workspaceId: 'workspace-1' })
       queueGroupResolution([], [{ config: { disableInvitations: true } }])
       await expect(
-        validateInvitationsAllowed('actor', { workspaceId: 'workspace-1' }, db)
+        validateInvitationsAllowed('actor', true, { workspaceId: 'workspace-1' }, db)
       ).rejects.toBeInstanceOf(InvitationsNotAllowedError)
     })
     expect(mockGetWorkspaceWithOwner).toHaveBeenLastCalledWith('workspace-1', {
@@ -604,7 +629,7 @@ describe('transactional invitation permission checks', () => {
   it('resolves organization admission on the transaction executor', async () => {
     queueTableRows(permissionGroup, [{ config: { disableInvitations: true } }])
     await expect(
-      validateInvitationsAllowed('actor', { organizationId: 'org-1' }, db)
+      validateInvitationsAllowed('actor', true, { organizationId: 'org-1' }, db)
     ).rejects.toBeInstanceOf(InvitationsNotAllowedError)
     expect(mockIsOrganizationOnEnterprisePlan).toHaveBeenCalledWith('org-1', db)
   })

@@ -137,9 +137,8 @@ export const instantlyHandler: WebhookProviderHandler = {
       throw new WebhookDeploymentConfigurationError('Instantly trigger ID is required.')
     }
 
-    const { getInstantlySubscriptionEventTypeForTrigger } = await import(
-      '@/triggers/instantly/utils'
-    )
+    const { getInstantlySubscriptionEventTypeForTrigger } =
+      await import('@/triggers/instantly/utils')
     const eventType = getInstantlySubscriptionEventTypeForTrigger(triggerId)
     if (!eventType) {
       throw new Error(`Unknown Instantly trigger type: ${triggerId}`)

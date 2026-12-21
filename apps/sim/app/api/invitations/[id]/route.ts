@@ -149,6 +149,10 @@ export const PATCH = withRouteHandler(
             'Role updates are only valid on organization-scoped invitations',
             400,
           ],
+          'search-only-role': [
+            'A Search-only invitation can’t offer the Admin role. Send a new invitation with Platform access.',
+            409,
+          ],
           'organization-forbidden': [
             'Only an organization owner or admin can change invitation roles',
             403,

@@ -1281,7 +1281,12 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           tiers: [{ aboveInputTokens: 272000, input: 0.2, cachedInput: 0.02, output: 0 }],
           updatedAt: '2026-12-17',
         },
-        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        capabilities: {
+          evaluation: true,
+          memory: false,
+          inputs: ['image'],
+          toolUsageControl: false,
+        },
         contextWindow: 1050000,
         releaseDate: '2026-10-06',
       },
@@ -1945,6 +1950,29 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        id: 'claude-sonnet-5-6',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.1,
+          output: 10.0,
+          updatedAt: '2026-12-21',
+        },
+        capabilities: {
+          forcedToolUse: false,
+          nativeStructuredOutputs: true,
+          maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-21',
+        recommended: true,
+      },
+      {
         id: 'claude-sonnet-5-5',
         pricing: {
           input: 2.0,
@@ -1966,7 +1994,6 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-28',
-        recommended: true,
       },
       {
         id: 'claude-sonnet-5',
@@ -1990,6 +2017,29 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        id: 'claude-opus-5-6',
+        pricing: {
+          input: 4.0,
+          cachedInput: 0.2,
+          output: 20.0,
+          updatedAt: '2026-12-21',
+        },
+        capabilities: {
+          forcedToolUse: false,
+          nativeStructuredOutputs: true,
+          maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-21',
+        recommended: true,
+      },
+      {
         id: 'claude-opus-5-5',
         pricing: {
           input: 4.0,
@@ -2010,7 +2060,6 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-22',
-        recommended: true,
       },
       {
         id: 'claude-opus-5',
@@ -2515,6 +2564,16 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        mirrorOf: 'claude-opus-5-6',
+        id: 'azure-anthropic/claude-opus-5-6',
+        pricing: { updatedAt: '2026-12-21' },
+      },
+      {
+        mirrorOf: 'claude-sonnet-5-6',
+        id: 'azure-anthropic/claude-sonnet-5-6',
+        pricing: { updatedAt: '2026-12-21' },
+      },
+      {
         mirrorOf: 'claude-opus-5-5',
         id: 'azure-anthropic/claude-opus-5-5',
         pricing: { updatedAt: '2026-10-07' },
@@ -2988,7 +3047,12 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gemini-decision-2',
         pricing: { input: 0.1, output: 0, updatedAt: '2026-12-17' },
-        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        capabilities: {
+          evaluation: true,
+          memory: false,
+          inputs: ['image', 'document'],
+          toolUsageControl: false,
+        },
         contextWindow: 262144,
         releaseDate: '2026-12-15',
       },
@@ -3160,6 +3224,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         id: 'vertex/deep-research-pro-preview-12-2025',
         pricing: { updatedAt: '2026-06-11' },
         sunset: { status: 'deprecated', replacedBy: null },
+      },
+      {
+        mirrorOf: 'gemini-decision-2',
+        id: 'vertex/gemini-decision-2',
+        pricing: { updatedAt: '2026-12-17' },
       },
     ],
   },
@@ -7207,6 +7276,11 @@ export function getEvaluationModels(): string[] {
 
 export function isEvaluationModel(modelId: string): boolean {
   return getModelCapabilities(modelId)?.evaluation === true
+}
+
+/** Decision models that read files beside their state: those whose `inputs` name a kind. */
+export function getFileReadingEvaluationModels(): string[] {
+  return getEvaluationModels().filter((modelId) => getModelInputs(modelId).length > 0)
 }
 
 /**

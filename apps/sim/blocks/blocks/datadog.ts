@@ -1654,7 +1654,7 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
 The query uses facet syntax: facet:value
 Examples:
 - "security:attack status:high" - High severity attack signals
-- "@workflow.rule.name:\"Brute Force\"" - Signals from a specific rule
+- "@workflow.rule.name:"Brute Force"" - Signals from a specific rule
 - "source:cloudtrail status:critical" - Critical CloudTrail signals
 
 Return ONLY the search query string - no explanations.`,
@@ -1768,7 +1768,7 @@ Return ONLY the search query string - no explanations.`,
 The query uses facet syntax: facet:value
 Examples:
 - "service:checkout AND @http.status_code:[500 TO 599]" - Server errors in checkout
-- "env:prod resource_name:\"GET /cart\"" - Spans for a specific endpoint
+- "env:prod resource_name:"GET /cart"" - Spans for a specific endpoint
 - "@duration:>1000000000" - Spans slower than one second (duration is in nanoseconds)
 
 Return ONLY the search query string - no explanations.`,

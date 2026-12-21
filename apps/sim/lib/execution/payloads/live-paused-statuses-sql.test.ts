@@ -10,9 +10,8 @@ vi.unmock('@sim/db/schema')
 process.env.DATABASE_URL ??= 'postgresql://user:pass@localhost:5432/test'
 
 const { PgDialect } = await import('drizzle-orm/pg-core')
-const { LIVE_PAUSED_REFERENCE_STATUSES, unreferencedLargeValuePredicate } = await import(
-  '@/lib/execution/payloads/large-value-metadata'
-)
+const { LIVE_PAUSED_REFERENCE_STATUSES, unreferencedLargeValuePredicate } =
+  await import('@/lib/execution/payloads/large-value-metadata')
 
 describe('unreferencedLargeValuePredicate SQL', () => {
   const { sql: text, params } = new PgDialect().sqlToQuery(unreferencedLargeValuePredicate())

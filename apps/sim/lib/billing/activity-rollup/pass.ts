@@ -41,9 +41,9 @@ import {
   workflowRunsStartedIn,
 } from '@/lib/billing/activity-rollup/source'
 import {
+  acquireLease,
   ACTIVITY_ROLLUP_VERSION,
   type ActivityRollupState,
-  acquireLease,
   extendLease,
   readRollupState,
   refreshHeartbeat,

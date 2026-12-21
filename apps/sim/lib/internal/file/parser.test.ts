@@ -15,7 +15,6 @@ import {
   storageServiceMockFns,
 } from '@sim/testing'
 import { fileParsersMock, fileParsersMockFns } from '@sim/testing/mocks/file-parsers.mock'
-import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
   setUploadsConfig,
   uploadsConfigMock,
@@ -27,6 +26,7 @@ import {
 } from '@sim/testing/mocks/uploads-execution.mock'
 import { uploadsMetadataMock } from '@sim/testing/mocks/uploads-metadata.mock'
 import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
+import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import { workspaceFileManagerMock } from '@sim/testing/mocks/workspace-file-manager.mock'
 import {
   workspaceFileSecretProvenanceMock,

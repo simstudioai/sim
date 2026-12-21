@@ -120,6 +120,7 @@ describe('SSO JIT admission', () => {
       userId: 'user-1',
       organizationId: 'org-1',
       role: 'member',
+      organizationLock: 'shared',
     })
     expect(mockApplySessionPolicyToNewMember).toHaveBeenCalledWith('user-1', 'org-1')
     expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
@@ -179,6 +180,7 @@ describe('SSO JIT admission', () => {
     expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(dbChainMock.db, {
       userId: 'user-1',
       organizationIds: ['org-1'],
+      organizationLock: 'shared',
     })
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
@@ -234,6 +236,7 @@ describe('SSO JIT admission', () => {
     expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(dbChainMock.db, {
       userId: 'user-1',
       organizationIds: ['org-1'],
+      organizationLock: 'shared',
     })
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
@@ -328,6 +331,7 @@ describe('SSO JIT admission', () => {
       userId: 'user-1',
       organizationId: 'org-1',
       role: 'member',
+      organizationLock: 'shared',
       skipSeatValidation: true,
       organizationSubscriptionId: 'subscription-current',
     })
@@ -352,6 +356,7 @@ describe('SSO JIT admission', () => {
       userId: 'user-1',
       organizationId: 'org-1',
       role: 'member',
+      organizationLock: 'shared',
       organizationSubscriptionId: 'subscription-current',
     })
   })

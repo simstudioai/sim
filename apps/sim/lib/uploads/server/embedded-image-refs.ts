@@ -12,6 +12,7 @@ import {
   storedFileId,
 } from '@/lib/uploads/utils/embedded-image-ref'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
+import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 
 /** Hard cap on embedded images collected for a bulk export bundle. */
 export const MAX_EMBEDDED_IMAGES = 50
@@ -120,10 +121,15 @@ export function hasEmbeddedFileRef(
   return visit(content, matches, owner) === 'accepted'
 }
 
-/** How a document stored as `mimeType` is displayed, for {@link hasEmbeddedFileRef}. */
+/**
+ * How a document stored as `mimeType` is displayed, for {@link hasEmbeddedFileRef}. A Sim page is
+ * HTML: one written as Markdown page source is rendered before its images are looked for.
+ */
 export function embedScanFormat(mimeType: string): 'markdown' | 'html' {
   const type = mimeType.split(';')[0].trim().toLowerCase()
-  return type === 'text/html' || type === 'application/xhtml+xml' ? 'html' : 'markdown'
+  const isHtml =
+    type === 'text/html' || type === 'application/xhtml+xml' || type === SIM_PAGE_CONTENT_TYPE
+  return isHtml ? 'html' : 'markdown'
 }
 
 /** Stops at the first accepted `<img>` reference in an HTML document. */

@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
   Button,
+  cn,
   Code,
   Combobox,
-  cn,
   FieldDivider,
   handleKeyboardActivation,
   Input,
@@ -193,7 +193,7 @@ function CollapsibleSection({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
 
   return (
-    <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-[var(--border)] border-b px-3 py-2.5'>
+    <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
       <div
         className='group flex cursor-pointer items-center justify-between'
         onClick={() => setIsExpanded(!isExpanded)}
@@ -230,7 +230,7 @@ function CollapsibleSection({
         <>
           {isEmpty ? (
             <div className='rounded-md bg-[var(--surface-3)] px-2.5 py-2'>
-              <span className='text-[var(--text-tertiary)] text-caption'>{emptyMessage}</span>
+              <span className='text-caption text-[var(--text-tertiary)]'>{emptyMessage}</span>
             </div>
           ) : (
             children
@@ -318,7 +318,7 @@ function ConnectionsSection({
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t',
+        'flex shrink-0 flex-col overflow-hidden border-t border-[var(--border)]',
         !isResizing && 'transition-[height] duration-100 ease-out'
       )}
       style={{ height: `${height}px` }}
@@ -350,11 +350,11 @@ function ConnectionsSection({
         <ChevronUp
           className={cn('size-[14px] transition-transform', !isAtMinHeight && 'rotate-180')}
         />
-        <div className='text-[var(--text-primary)] text-small'>Connections</div>
+        <div className='text-small text-[var(--text-primary)]'>Connections</div>
       </div>
 
       {/* Content - styled like ConnectionBlocks */}
-      <div className='flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-1.5 pb-2'>
+      <div className='flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
         {connections.map((connection) => {
           const isExpanded = expandedBlocks.has(connection.blockId)
           const hasFields = connection.fields.length > 0
@@ -603,7 +603,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
   }
 
   return (
-    <div className='flex-1 overflow-y-auto overflow-x-hidden pt-2 pb-2'>
+    <div className='flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-2'>
       {/* Type Selection - matches SubflowEditor */}
       <div>
         <Label className='mb-[6.5px] block pl-0.5 text-small'>
@@ -641,7 +641,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
                   {isConditionMode ? '<counter.value> < 10' : "['item1', 'item2', 'item3']"}
                 </Code.Placeholder>
                 <div
-                  className='min-h-[24px] whitespace-pre-wrap break-all px-3 py-2 font-mono text-[var(--text-secondary)] text-small'
+                  className='min-h-[24px] px-3 py-2 font-mono text-small break-all whitespace-pre-wrap text-[var(--text-secondary)]'
                   style={{ pointerEvents: 'none' }}
                 >
                   {editorValue || (
@@ -1055,11 +1055,11 @@ function PreviewEditorContent({
     const subflowName = block.name || (isLoop ? 'Loop' : 'Parallel')
 
     return (
-      <div className='relative flex size-full flex-col overflow-hidden border-[var(--border)] border-l bg-[var(--surface-1)]'>
+      <div className='relative flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
         {/* Header - styled like subflow header */}
-        <div className='mx-[-1px] flex shrink-0 items-center gap-2 rounded-b-[4px] border-[var(--border)] border-x border-b bg-[var(--surface-4)] px-3 py-1.5'>
+        <div className='mx-[-1px] flex shrink-0 items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <BlockTile blockType={block.type} size='lg' />
-          <OverflowText label={subflowName} className='flex-1 text-[var(--text-primary)] text-sm' />
+          <OverflowText label={subflowName} className='flex-1 text-sm text-[var(--text-primary)]' />
           {onClose && (
             <Button
               aria-label='Close preview'
@@ -1075,7 +1075,7 @@ function PreviewEditorContent({
 
         {/* Subflow Configuration */}
         <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
-          <div className='flex-1 overflow-y-auto overflow-x-hidden'>
+          <div className='flex-1 overflow-x-hidden overflow-y-auto'>
             <div className='readonly-preview px-2'>
               <style>{READONLY_PREVIEW_STYLES}</style>
               <SubflowConfigDisplay block={block} loop={loopConfig} parallel={parallelConfig} />
@@ -1088,15 +1088,15 @@ function PreviewEditorContent({
 
   if (!blockConfig) {
     return (
-      <div className='flex size-full flex-col overflow-hidden border-[var(--border)] border-l bg-[var(--surface-1)]'>
-        <div className='mx-[-1px] flex items-center gap-2 rounded-b-[4px] border-[var(--border)] border-x border-b bg-[var(--surface-4)] px-3 py-1.5'>
+      <div className='flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
+        <div className='mx-[-1px] flex items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <div className='flex size-[18px] items-center justify-center rounded-sm bg-[var(--surface-3)]' />
-          <span className='text-[var(--text-primary)] text-sm'>
+          <span className='text-sm text-[var(--text-primary)]'>
             {block.name || 'Unknown Block'}
           </span>
         </div>
         <div className='p-3'>
-          <p className='text-[var(--text-secondary)] text-small'>Block settings not found</p>
+          <p className='text-small text-[var(--text-secondary)]'>Block settings not found</p>
         </div>
       </div>
     )
@@ -1145,13 +1145,13 @@ function PreviewEditorContent({
         : 'gray'
 
   return (
-    <div className='relative flex size-full flex-col overflow-hidden border-[var(--border)] border-l bg-[var(--surface-1)]'>
+    <div className='relative flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
       {/* Header - styled like editor */}
-      <div className='mx-[-1px] flex shrink-0 items-center gap-2 rounded-b-[4px] border-[var(--border)] border-x border-b bg-[var(--surface-4)] px-3 py-1.5'>
+      <div className='mx-[-1px] flex shrink-0 items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
         {block.type !== 'note' && <BlockTile blockType={block.type} size='lg' />}
         <OverflowText
           label={block.name || blockConfig.name}
-          className='flex-1 text-[var(--text-primary)] text-sm'
+          className='flex-1 text-sm text-[var(--text-primary)]'
         />
         {onClose && (
           <Button
@@ -1170,10 +1170,10 @@ function PreviewEditorContent({
       <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
         {/* Main content sections */}
         <div ref={subBlocksRef} className='subblocks-section flex flex-1 flex-col overflow-hidden'>
-          <div className='flex-1 overflow-y-auto overflow-x-hidden'>
+          <div className='flex-1 overflow-x-hidden overflow-y-auto'>
             {/* Not Executed Banner - shown when in execution mode but block wasn't executed */}
             {isBlockNotExecuted && (
-              <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-[var(--border)] border-b px-3 py-2.5'>
+              <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
                 <div className='flex items-center justify-between'>
                   <Badge variant='gray-secondary' size='sm' dot>
                     Not run
@@ -1184,14 +1184,14 @@ function PreviewEditorContent({
 
             {/* Execution Status & Duration Header */}
             {executionData && (executionData.status || executionData.durationMs !== undefined) && (
-              <div className='flex min-w-0 items-center justify-between overflow-hidden border-[var(--border)] border-b px-3 py-2.5'>
+              <div className='flex min-w-0 items-center justify-between overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
                 {executionData.status && (
                   <Badge variant={statusVariant} size='sm' dot>
                     <span className='capitalize'>{executionData.status}</span>
                   </Badge>
                 )}
                 {executionData.durationMs !== undefined && (
-                  <span className='text-[var(--text-tertiary)] text-caption'>
+                  <span className='text-caption text-[var(--text-tertiary)]'>
                     {formatDuration(executionData.durationMs, { precision: 2 })}
                   </span>
                 )}
@@ -1350,7 +1350,7 @@ function PreviewEditorContent({
             {isWorkflowBlock && childWorkflowId && (
               <div className='px-2 pt-3'>
                 <div className='subblock-content flex flex-col gap-[9.5px]'>
-                  <div className='pl-0.5 text-[var(--text-primary)] text-small leading-none'>
+                  <div className='pl-0.5 text-small leading-none text-[var(--text-primary)]'>
                     Workflow preview
                   </div>
                   <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
@@ -1369,7 +1369,7 @@ function PreviewEditorContent({
                       </div>
                     ) : resolvedChildWorkflowState ? (
                       <>
-                        <div className='[&_.react-flow__handle]:hidden! size-full [&_*:active]:cursor-grabbing! [&_*]:cursor-grab!'>
+                        <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
                           <PreviewWorkflow
                             workflowState={resolvedChildWorkflowState}
                             height={160}
@@ -1407,7 +1407,7 @@ function PreviewEditorContent({
                       </>
                     ) : (
                       <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                        <span className='text-[var(--text-tertiary)] text-small'>
+                        <span className='text-small text-[var(--text-tertiary)]'>
                           {isBlockNotExecuted
                             ? 'Not run'
                             : isMissingChildWorkflow
@@ -1459,7 +1459,7 @@ function PreviewEditorContent({
                 </div>
               ) : (
                 <div className='py-4 text-center'>
-                  <p className='text-[var(--text-secondary)] text-small'>No configurable fields</p>
+                  <p className='text-small text-[var(--text-secondary)]'>No configurable fields</p>
                 </div>
               )}
             </div>

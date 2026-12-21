@@ -7,9 +7,13 @@
 
 import { omit } from '@sim/utils/object'
 import { z } from 'zod'
-import { mothershipBlockDetailSchema } from '@/lib/api/contracts/mothership-catalog'
+import {
+  type MothershipBlockDetail,
+  mothershipBlockDetailSchema,
+} from '@/lib/api/contracts/mothership-catalog'
 import { type V2BlockDetail, v2BlockDetailSchema } from '@/lib/api/contracts/v2/catalog'
 import { projectBlockOutputs } from '@/lib/catalog/projection/block-detail'
+import { isOperationGate } from '@/lib/catalog/projection/subblock'
 import { resolveDeniedBlockOperations } from '@/lib/integrations/tool-projection'
 import { withModelHints } from '@/lib/mothership/agent-cli/model-hints'
 import { withToolBindingHints } from '@/lib/mothership/agent-cli/tool-binding-hints'
@@ -20,18 +24,30 @@ import { createModelAccessGate } from '@/lib/permission-groups/model-access'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
+import { evaluatorMetricsValueSchema } from '@/lib/workflows/evaluator-metrics'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
+import { getBlock } from '@/blocks'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveModelDefaults } from '@/providers/deployment-default-model'
+import { EVALUATION_QUESTIONS_FIELD, questionsSchema } from '@/providers/evaluation/schema'
 import { isAutoModel } from '@/providers/models'
 
 export interface CurationViewer {
   workspaceId: string
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`; unset counts no grants. */
+  userIsActing?: boolean
 }
 
-const { $schema: _schemaVersion, ...inputFormatSchema } = z.toJSONSchema(inputFormatValueSchema)
+const { $schema: _inputFormatVersion, ...inputFormatSchema } =
+  z.toJSONSchema(inputFormatValueSchema)
+const { $schema: _questionsVersion, ...evaluationQuestionsSchema } = z.toJSONSchema(questionsSchema)
+const { $schema: _metricsVersion, ...evaluatorMetricsSchema } = z.toJSONSchema(
+  evaluatorMetricsValueSchema
+)
+
+const outputConditionSchema = mothershipBlockDetailSchema.shape.outputs.valueType.shape.condition
 
 function parseBlockDetail(stdout: string): V2BlockDetail | null {
   try {
@@ -125,30 +141,66 @@ function withViewerModelDefault(
   }
 }
 
+/** The JSON Schema a field's value must satisfy, for fields whose editor stores structured JSON. */
+function valueSchemaFor(field: V2BlockDetail['inputSchema'][number]) {
+  if (field.type === 'input-format') return inputFormatSchema
+  if (field.id === EVALUATION_QUESTIONS_FIELD) return evaluationQuestionsSchema
+  if (field.type === 'eval-input') return evaluatorMetricsSchema
+  return undefined
+}
+
+function withValueSchemas(detail: V2BlockDetail): MothershipBlockDetail {
+  let changed = false
+  const inputSchema = detail.inputSchema.map((field) => {
+    const valueSchema = valueSchemaFor(field)
+    if (!valueSchema) return field
+    changed = true
+    return { ...field, valueSchema }
+  })
+  return changed ? { ...detail, inputSchema } : detail
+}
+
+/**
+ * Publishes when an output is produced, in the condition shape the block's fields use. An output
+ * gated on the operation is already listed under that operation, so it carries none.
+ */
+function withOutputConditions(detail: MothershipBlockDetail): MothershipBlockDetail {
+  const declared = getBlock(detail.id)?.outputs ?? {}
+  const outputs: MothershipBlockDetail['outputs'] = {}
+  let changed = false
+  for (const [key, output] of Object.entries(detail.outputs)) {
+    const definition = declared[key]
+    const parsed =
+      typeof definition === 'object'
+        ? outputConditionSchema.safeParse(definition.condition).data
+        : undefined
+    const condition = parsed && !isOperationGate(parsed) ? parsed : undefined
+    outputs[key] = condition ? { ...output, condition } : output
+    if (condition) changed = true
+  }
+  return changed ? { ...detail, outputs } : detail
+}
+
 /** Static hints follow the existing authorized read and per-viewer operation projection. */
 export async function curateBlockDetail(
   result: AgentCliRawResult,
   viewer: CurationViewer
 ): Promise<AgentCliRawResult> {
-  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId)
+  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId, {
+    grants: viewer.userIsActing === true,
+  })
   const permitted = await curatePermittedBlockDetail(result, config)
   if (permitted.exitCode !== 0) return permitted
   const parsed = parseBlockDetail(permitted.stdout)
   if (!parsed) return permitted
-  const detail = withViewerModelDefault(parsed, config)
+  const detail = withValueSchemas(withViewerModelDefault(parsed, config))
   const hasInputFormat = detail.inputSchema.some((field) => field.type === 'input-format')
   let enriched = withModelHints(
     hasInputFormat
-      ? {
-          ...detail,
-          inputSchema: detail.inputSchema.map((field) =>
-            field.type === 'input-format' ? { ...field, valueSchema: inputFormatSchema } : field
-          ),
-          outputs: projectBlockOutputs(getBlockOutputs(detail.id)),
-        }
+      ? { ...detail, outputs: projectBlockOutputs(getBlockOutputs(detail.id)) }
       : detail
   )
-  enriched = withToolBindingHints(enriched)
+  enriched = withOutputConditions(withToolBindingHints(enriched))
   if (enriched === parsed) return permitted
   return { ...permitted, stdout: JSON.stringify(mothershipBlockDetailSchema.parse(enriched)) }
 }

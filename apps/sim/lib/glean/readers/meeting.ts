@@ -3,8 +3,8 @@ import { chunkArray } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
 import {
-  type GleanArtifactLocation,
   gleanArtifactIdOf,
+  type GleanArtifactLocation,
   gleanDocumentsSchema,
   isGoneProblem,
   isLastingProblem,

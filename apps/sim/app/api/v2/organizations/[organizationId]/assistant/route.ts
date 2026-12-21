@@ -7,23 +7,23 @@ import { parseRequest } from '@/lib/api/server'
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
-  V2RouteInfrastructureError,
   v2InvalidBodyResponse,
   v2RateLimits,
+  V2RouteInfrastructureError,
 } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { organizationSearchAuth } from '@/lib/knowledge/api/organization-search-auth'
 import { v2KnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
-import type { OrganizationSearchChatResult } from '@/lib/knowledge/application/chat'
-import type { SearchChatAnswerUpdate } from '@/lib/knowledge/application/chat-answer-stream'
 import { organizationForms } from '@/lib/knowledge/application/operations'
-import { askOrganizationAssistant } from '@/lib/knowledge/application/organization-assistant-api'
 import { v2Data, v2Error, v2HttpError } from '@/app/api/v2/lib/response'
+import { organizationSearchAuth } from '@/ee/sim-search/api/organization-search-auth'
+import type { OrganizationSearchChatResult } from '@/ee/sim-search/application/chat'
+import type { SearchChatAnswerUpdate } from '@/ee/sim-search/application/chat-answer-stream'
+import { askOrganizationAssistant } from '@/ee/sim-search/application/organization-assistant-api'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
-/** Above the Assistant's own three-minute limit, which answers with an error the caller can read. */
-export const maxDuration = 300
+/** Above the Assistant's own five-minute limit, which answers with an error the caller can read. */
+export const maxDuration = 360
 
 const logger = createLogger('V2OrganizationAssistantAPI')
 

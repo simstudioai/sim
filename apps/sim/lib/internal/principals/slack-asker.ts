@@ -5,9 +5,9 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { confirmSlackDirectAsk, type SlackDirectAskResult } from '@/lib/internal/slack/direct-ask'
-import { findLinkedSlackAccounts } from '@/lib/knowledge/application/slack-search/identity'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getSlackBotCredential } from '@/lib/oauth/credential-service'
+import { findLinkedSlackAccounts } from '@/ee/slack-search/application/identity'
 import type { SlackAsk } from '@/executor/types'
 
 const REFUSALS: Record<Exclude<SlackDirectAskResult, 'confirmed' | 'unavailable'>, string> = {
@@ -17,7 +17,7 @@ const REFUSALS: Record<Exclude<SlackDirectAskResult, 'confirmed' | 'unavailable'
     'The Slack bot cannot read the message that started this run. Give it permission to read message history in this kind of conversation, then reinstall it.',
   bot_disconnected: 'Slack no longer accepts this bot’s connection. Reconnect the bot in Sim.',
   other_workspace:
-    'The person asking is not in the Slack workspace where the bot is installed, so Sim cannot search as them.',
+    'The person asking is not in the Slack workspace where the bot is installed, so Sim cannot act as them.',
   not_confirmed: 'Slack did not confirm who sent the message that started this run.',
 }
 
@@ -40,7 +40,7 @@ async function requireConfirmedAsk(
   if (result === 'unavailable')
     throw new OrchestrationError(
       'unavailable',
-      'Slack could not be reached to confirm who is asking, so nothing was searched. Try again shortly.'
+      'Slack could not be reached to confirm who is asking, so Sim did not act as them. Try again shortly.'
     )
   if (result !== 'confirmed') throw new OrchestrationError('forbidden', REFUSALS[result])
   confirmedAsks.add(ask)
@@ -77,7 +77,7 @@ export async function requireSlackAskerUserId(
     const url = new URL(organizationRoutes(organizationId).integrations, getBaseUrl()).href
     throw new OrchestrationError(
       'forbidden',
-      `The person asking has not connected their Slack account to Sim, so nothing was searched. They can connect it at ${url}, then ask again.`
+      `The person asking has not connected their Slack account to Sim, so Sim cannot act as them. They can connect it at ${url}, then ask again.`
     )
   }
   if (people.size > 1)

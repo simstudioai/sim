@@ -80,7 +80,7 @@ const functionConfig = {
 
 /**
  * Builds a minimal one-block workflow whose knowledge block carries the two
- * subblock keys `edit_workflow` is allowed to write.
+ * subblock keys a workflow edit is allowed to write.
  */
 function makeKnowledgeWorkflow(tagFiltersValue: unknown) {
   return {
@@ -345,8 +345,7 @@ describe('sanitizeForCopilot credential-routed trigger routing', () => {
     )
 
     const routing = result.blocks['slack-1'].inputs?.[TRIGGER_ROUTING_FIELD] as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
     expect(routing?.model).toBe('credential-routed')
     expect(routing?.selectedCredentialId).toBe('cred-123')
     expect(String(routing?.note)).toContain('no per-workflow webhook URL')

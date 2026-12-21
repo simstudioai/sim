@@ -183,6 +183,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       billingInterval: resolveBillingInterval(displayedSubscription),
       cancelAtPeriodEnd: displayedSubscription?.cancelAtPeriodEnd ?? false,
       totalSeats: rawBillingData?.totalSeats ?? 0,
+      memberSeats: rawBillingData?.memberSeats ?? 0,
       usedSeats: rawBillingData?.usedSeats ?? 0,
       seatsCount: rawBillingData?.seatsCount ?? 0,
       totalCurrentUsage: rawBillingData?.totalCurrentUsage ?? 0,

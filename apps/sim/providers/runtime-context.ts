@@ -26,7 +26,7 @@ import type { TokenUsageCost } from '@/providers/pricing'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import { getPreparedProviderToolInputProvenance } from '@/providers/tool-input-provenance'
 import type { ProviderId } from '@/providers/types'
-import { type ExecuteToolOptions, executeTool } from '@/tools'
+import { executeTool, type ExecuteToolOptions } from '@/tools'
 import { getToolParams } from '@/tools/metadata'
 import type { ToolResponse } from '@/tools/types'
 

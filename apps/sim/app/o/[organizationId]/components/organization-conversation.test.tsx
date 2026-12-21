@@ -124,7 +124,7 @@ beforeEach(() => {
     searchAccess: { memberScoped: true },
     mothershipAvailable: true,
     canBuild: true,
-    viewer: { isAdmin: false, canUseSearchMcp: true },
+    viewer: { userId: 'reader', isAdmin: false, canUseSearchMcp: true },
   })
   mocks.apiKeys.mockReturnValue({ data: { personalKeys: [] } })
   mockAuthorizedApps([{ apps: [], nextCursor: null }])
@@ -197,14 +197,17 @@ it('isolates saved drafts by user, organization, and conversation', async () => 
   )
   expect(composerProps().value).toBe('Chat A follow-up')
   expect(composerProps().files.attachedFiles[0]?.key).toBe('image-key')
-  mockSession.mockReturnValue({ data: { user: { id: 'other-user' } } })
+  const readerContext = toRecord(mockContext())
+  mockContext.mockReturnValue({
+    ...readerContext,
+    viewer: { ...toRecord(readerContext.viewer), userId: 'other-user' },
+  })
   await act(async () =>
     renderHome(<OrganizationConversation chatId='chat-a' requestMode='assistant' />)
   )
   expect(composerProps().value).toBe('')
-  mockSession.mockReturnValue({ data: { user: { id: 'reader' } } })
   mockContext.mockReturnValue({
-    ...toRecord(mockContext()),
+    ...readerContext,
     organization: { id: 'other-org', name: 'Other' },
   })
   await act(async () =>

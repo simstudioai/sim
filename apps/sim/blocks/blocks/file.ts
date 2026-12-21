@@ -1431,6 +1431,18 @@ export const FileV5Block: BlockConfig = {
       condition: { field: 'operation', value: 'file_write' },
     },
     {
+      id: 'encoding',
+      title: 'Content Encoding',
+      type: 'dropdown' as SubBlockType,
+      options: [
+        { label: 'Text (UTF-8)', id: 'utf-8' },
+        { label: 'Base64 (binary file)', id: 'base64' },
+      ],
+      value: () => 'utf-8',
+      condition: { field: 'operation', value: 'file_write' },
+      mode: 'advanced',
+    },
+    {
       id: 'contentType',
       title: 'Content Type',
       type: 'short-input' as SubBlockType,
@@ -2010,6 +2022,7 @@ export const FileV5Block: BlockConfig = {
             fileName: params.fileName,
             folderPath: optionalText(params.writeFolderRef) ?? modelFolderPath,
             content: omitContent ? undefined : params.content,
+            encoding: optionalText(params.encoding),
             ...(fileInput ? { fileInput } : {}),
             contentType: params.contentType ?? undefined,
             overwrite: params.overwrite === true || params.overwrite === 'true',
@@ -2310,6 +2323,10 @@ export const FileV5Block: BlockConfig = {
     fileType: { type: 'string', description: 'File type for fetch' },
     fileName: { type: 'string', description: 'Name for a new file (write)' },
     content: { type: 'string', description: 'File content to write' },
+    encoding: {
+      type: 'string',
+      description: 'How content is encoded: utf-8 (text) or base64 (binary file bytes) (write)',
+    },
     writeFileInput: {
       type: 'json',
       description: 'An existing file to store in the workspace, instead of text content',

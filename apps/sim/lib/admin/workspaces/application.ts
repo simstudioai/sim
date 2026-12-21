@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { folder as folderTable, workflow, workspace } from '@sim/db/schema'
 import { and, count, eq, type InferSelectModel, isNull } from 'drizzle-orm'
@@ -129,20 +130,30 @@ export const listAdminWorkspaceWorkflows = defineAdminUseCase(
 
 export const deleteAdminWorkspaceWorkflows = defineAdminUseCase(
   adminWorkspaceOperations.deleteWorkflows,
-  async ({ input }: AdminUseCaseArgs<{ workspaceId: string }>) => {
+  async ({ input, audit }: AdminUseCaseArgs<{ workspaceId: string }>) => {
     const { workspaceId } = input
-    await requireAdminWorkspace(workspaceId, { includeArchived: false })
+    const workspaceData = await requireAdminWorkspace(workspaceId, { includeArchived: false })
 
-    const [active] = await db
+    const active = await db
       .select({ id: workflow.id })
       .from(workflow)
       .where(and(eq(workflow.workspaceId, workspaceId), isNull(workflow.archivedAt)))
-      .limit(1)
-    if (!active) return { success: true as const, deleted: 0 }
+    if (active.length === 0) return { success: true as const, deleted: 0 }
 
     const deleted = await archiveWorkflowsForWorkspace(workspaceId, {
       requestId: `admin-workspace-${workspaceId}`,
     })
+    if (deleted > 0) {
+      audit({
+        workspaceId,
+        action: AuditAction.WORKFLOW_DELETED,
+        resourceType: AuditResourceType.WORKSPACE,
+        resourceId: workspaceId,
+        resourceName: workspaceData.name,
+        description: `Admin API deleted ${deleted} workflow(s) in workspace "${workspaceData.name}"`,
+        metadata: { deletedCount: deleted, workflowIds: active.map(({ id }) => id) },
+      })
+    }
     return { success: true as const, deleted }
   }
 )

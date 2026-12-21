@@ -1,9 +1,9 @@
 import { isUserCredentialPrincipal } from '@sim/auth/principal'
 import {
-  type V2SkillEditor,
   v2GrantSkillEditorContract,
   v2ListSkillEditorsContract,
   v2RevokeSkillEditorContract,
+  type V2SkillEditor,
 } from '@/lib/api/contracts/v2/skills'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import {

@@ -110,6 +110,8 @@ export interface ExecuteWorkflowOptions {
    * trigger genuinely has a person distinct from the one it bills.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
 }
 
 export interface WorkflowInfo {
@@ -171,6 +173,7 @@ export async function executeWorkflow(
       workspaceId,
       userId: actorUserId,
       capabilityGovernedUserId: streamConfig?.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: streamConfig?.capabilityGovernedHoldsGrants,
       principal,
       billingAttribution,
       workflowUserId: workflow.userId,

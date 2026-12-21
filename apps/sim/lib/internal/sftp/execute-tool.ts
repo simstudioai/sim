@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import type { z } from 'zod'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import {
   executeSftpDelete,
   executeSftpDownload,
@@ -51,6 +52,8 @@ async function executeParsed<S extends z.ZodType>(
   }
   return execute(parsed.data, {
     userId,
+    workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     requestId: request.requestId,
     signal: request.signal,
   })

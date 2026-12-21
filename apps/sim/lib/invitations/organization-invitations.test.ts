@@ -68,10 +68,16 @@ const context = {
   inviterId: 'admin-user',
   inviterName: 'Admin',
   inviterEmail: 'admin@example.com',
+  inviterHoldsGrants: true,
 }
 const revision = new Date('2026-09-07T12:00:00Z')
 const create = () =>
-  createOrganizationInvitation({ context, email: ' Person@example.com ', role: 'member' })
+  createOrganizationInvitation({
+    context,
+    email: ' Person@example.com ',
+    role: 'member',
+    seatClass: 'platform',
+  })
 
 beforeEach(() => {
   resetDbChainMock()

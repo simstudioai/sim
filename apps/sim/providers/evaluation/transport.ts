@@ -12,6 +12,7 @@ import { PROVIDER_HEADERS_TIMEOUT_MS } from '@/providers/transport'
 const logger = createLogger('EvaluationTransport')
 
 const MAX_EVALUATION_RESPONSE_BYTES = 10 * 1024 * 1024
+/** The most a request carries besides its files' bytes, which `MAX_EVALUATION_FILE_BYTES` caps. */
 export const MAX_EVALUATION_REQUEST_BYTES = 10 * 1024 * 1024
 
 const MAX_ERROR_RESPONSE_BYTES = 64 * 1024
@@ -28,7 +29,7 @@ function describeFailure(text: string): string | undefined {
     const error = isRecordLike(body) ? body.error : undefined
     if (!isRecordLike(error)) return undefined
     if (typeof error.message === 'string' && /\bexceeds\b.*\btokens?\b/i.test(error.message)) {
-      return 'the state and questions exceed the model token limit'
+      return 'the state, files and questions exceed the model token limit'
     }
     const details = Array.isArray(error.details) ? error.details.filter(isRecordLike) : []
     return [error.code, ...details.map(({ reason }) => reason)].find(
@@ -45,7 +46,11 @@ interface EvaluationHttpRequest {
   url: string
   headers: Record<string, string>
   body: unknown
+  /** Transport for an endpoint that needs its own. */
+  fetch?: typeof fetch
   abortSignal?: AbortSignal
+  /** Base64 characters of the files in the body, allowed on top of `MAX_EVALUATION_REQUEST_BYTES`. */
+  fileBytes?: number
 }
 
 /** Posts one evaluation, retrying transient failures under the shared provider policy. */
@@ -54,9 +59,11 @@ export async function postEvaluation({
   url,
   headers,
   body,
+  fetch: send = outboundFetch,
   abortSignal,
+  fileBytes = 0,
 }: EvaluationHttpRequest): Promise<unknown> {
-  const payload = stringifyBoundedJson(body, MAX_EVALUATION_REQUEST_BYTES)
+  const payload = stringifyBoundedJson(body, MAX_EVALUATION_REQUEST_BYTES + fileBytes)
   if (payload === undefined) {
     throw new Error(`${vendor} evaluation request exceeds the size or JSON complexity limit`)
   }
@@ -64,7 +71,7 @@ export async function postEvaluation({
   const response = await fetchWithProviderRetry(
     () => {
       const timeout = AbortSignal.timeout(PROVIDER_HEADERS_TIMEOUT_MS)
-      return outboundFetch(url, {
+      return send(url, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: payload,

@@ -20,13 +20,13 @@ kubectl --namespace $NS logs deploy/sim-app -c migrations --tail=200 2>/dev/null
 
 **Cause:** `helm install` / `helm upgrade` ran without the required secrets set.
 
-**Fix:** Generate and pass the four required secrets (see `references/secrets.md`). For production, switch to `existingSecret` or ESO instead of `--set` (see `references/install-paths.md`).
+**Fix:** Generate and pass the five required secrets (see `references/secrets.md`). For production, switch to `existingSecret` or ESO instead of `--set` (see `references/install-paths.md`).
 
 ---
 
 ## `Error: execution error ...: Required key 'X' is missing: externalSecrets.enabled=true but the key is neither set in app.env nor mapped in externalSecrets.remoteRefs.app`
 
-**Cause:** ESO is enabled but one of the required keys (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, or `CRON_SECRET` when cronjobs are enabled) isn't mapped via `remoteRefs.app`. The chart fails fast at template time to avoid CrashLoopBackOff later.
+**Cause:** ESO is enabled but one of the required keys (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `API_ENCRYPTION_KEY`, or `CRON_SECRET` while `cron.enabled`) isn't mapped via `remoteRefs.app`. The chart fails fast at template time to avoid CrashLoopBackOff later.
 
 **Fix:** Add the mapping:
 
@@ -37,7 +37,7 @@ externalSecrets:
       <KEY>: path/in/your/secret/store
 ```
 
-Or, if you really don't need cronjobs, set `cronjobs.enabled=false` to drop the `CRON_SECRET` requirement.
+Or, if something else calls the job endpoints, set `cron.enabled=false` to drop the `CRON_SECRET` requirement.
 
 ---
 
@@ -117,9 +117,9 @@ kubectl describe ingress -n sim
 
 ---
 
-## CronJob pods fail with `CreateContainerConfigError: couldn't find key CRON_SECRET in Secret`
+## The cron pod fails with `CreateContainerConfigError: couldn't find key CRON_SECRET in Secret`
 
-**Cause:** `cronjobs.enabled=true` (the default) but `CRON_SECRET` isn't in the app Secret. Two paths:
+**Cause:** `cron.enabled=true` (the default) but `CRON_SECRET` isn't in the app Secret. Two paths:
 
 1. Inline mode: `app.env.CRON_SECRET=""` — the chart will fail at template time. If you somehow got past that, regenerate and set it.
 2. Existing-Secret mode: your pre-created Secret doesn't include `CRON_SECRET`. Add it:
@@ -129,7 +129,7 @@ kubectl describe ingress -n sim
    ```
 3. ESO mode: missing `remoteRefs.app.CRON_SECRET` mapping. Add it.
 
-Or set `cronjobs.enabled=false` if you don't need scheduled jobs.
+Or set `cron.enabled=false` if something else calls the job endpoints.
 
 ---
 

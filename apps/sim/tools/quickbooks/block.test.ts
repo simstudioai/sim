@@ -167,7 +167,8 @@ describe('QuickBooks block wiring for documented tool parameters', () => {
       (subBlock) => subBlock.id === 'transactionId'
     )
     expect(readField).toBeDefined()
-    const mutationOperations = (mutationField?.condition as { value: string[] }).value
+    if (!mutationField) throw new Error('the QuickBooks block has no transactionId field')
+    const mutationOperations = (mutationField.condition as { value: string[] }).value
     for (const readOperation of [
       'quickbooks_read_sales_transactions',
       'quickbooks_read_purchasing_transactions',

@@ -10,9 +10,12 @@ import { parseGitLabCsv } from '@/connectors/gitlab/permission-config/parser'
 import { getGitLabUploadSizeError } from '@/connectors/gitlab/permission-config/request-size'
 import {
   GITLAB_CSV_MAX_BYTES,
+  gitLabCsvFilesOptional,
   type GitLabCsvKind,
 } from '@/connectors/gitlab/permission-config/types'
 import type { DiscoveryWait } from '@/hooks/queries/kb/connectors'
+
+const kinds = ['userMapping', 'projectPermissions'] as const
 
 interface SelectedFile {
   upload?: { filename: string; content: string }
@@ -31,14 +34,12 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
   )
   const [files, setFiles] = useState<Partial<Record<GitLabCsvKind, SelectedFile>>>({})
   const [apiKey, setApiKey] = useState('')
+  const filesOptional = gitLabCsvFilesOptional(saved)
+  const provided = kinds.filter((kind) => files[kind]?.upload || saved?.[kind]).length
   const complete =
     mode === 'administrator' ||
-    (['userMapping', 'projectPermissions'] as const).every(
-      (kind) =>
-        !files[kind]?.error &&
-        !files[kind]?.loading &&
-        Boolean(files[kind]?.upload || saved?.[kind])
-    )
+    (kinds.every((kind) => !files[kind]?.error && !files[kind]?.loading) &&
+      (provided === kinds.length || (filesOptional && provided === 0)))
   const dirty =
     mode !== (saved?.mode ?? 'administrator') ||
     Boolean(apiKey) ||
@@ -96,6 +97,7 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
     discovery,
     setDiscovery,
     saved,
+    filesOptional,
     files,
     apiKey,
     setApiKey,

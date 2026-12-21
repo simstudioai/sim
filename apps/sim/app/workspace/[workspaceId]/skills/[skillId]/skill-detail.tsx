@@ -272,6 +272,8 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
       <AddPeopleModal
         open={shareOpen}
+        kind='skill'
+        name={skill.name}
         onOpenChange={setShareOpen}
         existingMemberEmails={editors.existingEditorEmails}
         addMember={editors.addEditor}

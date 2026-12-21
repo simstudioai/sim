@@ -1,5 +1,6 @@
 import type {
   DesktopMeetingActionResult,
+  DesktopMeetingMicrophones,
   DesktopMeetingPolicy,
   DesktopMeetingRecording,
   DesktopMeetingStart,
@@ -33,6 +34,18 @@ export const meetingsBridge: Pick<SimDesktopApi, 'meetings' | 'meetingsNeedNewer
             ipcRenderer.invoke('meetings:retry-track', track),
           openCallAudioSettings: (): Promise<boolean> =>
             ipcRenderer.invoke('meetings:open-call-audio-settings'),
+          openMicrophoneSettings: (): Promise<boolean> =>
+            ipcRenderer.invoke('meetings:open-microphone-settings'),
+          getMicrophones: (): Promise<DesktopMeetingMicrophones> =>
+            ipcRenderer.invoke('meetings:get-microphones'),
+          chooseMicrophone: (deviceId: string | null): Promise<void> =>
+            ipcRenderer.invoke('meetings:choose-microphone', deviceId),
+          onMicrophones: (callback: (microphones: DesktopMeetingMicrophones) => void) => {
+            const listener = (_event: unknown, microphones: DesktopMeetingMicrophones) =>
+              callback(microphones)
+            ipcRenderer.on('meetings:microphones', listener)
+            return () => ipcRenderer.removeListener('meetings:microphones', listener)
+          },
           onRecording: (callback: (recording: DesktopMeetingRecording | null) => void) => {
             const listener = (_event: unknown, recording: DesktopMeetingRecording | null) =>
               callback(recording)

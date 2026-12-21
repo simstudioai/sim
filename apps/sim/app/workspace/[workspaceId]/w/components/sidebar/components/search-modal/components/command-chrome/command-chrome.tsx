@@ -70,7 +70,7 @@ export const CommandSearch = forwardRef<HTMLInputElement, CommandSearchProps>(
         <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
         <Command.Input
           ref={ref}
-          className='-ml-1 h-8 min-w-0 flex-1 cursor-text bg-transparent indent-1 text-[var(--text-body)] text-sm outline-hidden placeholder:text-[var(--text-muted)] focus:outline-hidden'
+          className='-ml-1 h-8 min-w-0 flex-1 cursor-text bg-transparent indent-1 text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-muted)] focus:outline-hidden'
           onKeyDown={handleKeyDown}
           {...props}
         />
@@ -107,7 +107,7 @@ export const CommandFadedList = forwardRef<HTMLDivElement, CommandListProps>(
       <Command.List
         ref={setRefs}
         className={cn(
-          'overflow-y-auto overflow-x-hidden px-1.5 pt-12 pb-1.5 [--scroll-fade-inset:3rem] [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col',
+          'overflow-x-hidden overflow-y-auto px-1.5 pt-12 pb-1.5 [--scroll-fade-inset:3rem] [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col',
           scrollFadeClass,
           className
         )}

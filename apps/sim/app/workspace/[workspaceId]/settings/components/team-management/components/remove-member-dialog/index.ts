@@ -1,1 +1,1 @@
-export { RemoveMemberDialog } from './remove-member-dialog'
+export { type MemberRemovalTarget, MemberRemovalDialog } from './member-removal-dialog'

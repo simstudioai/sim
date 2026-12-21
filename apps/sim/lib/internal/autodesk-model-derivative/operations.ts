@@ -8,9 +8,9 @@ import type {
   AutodeskQueryPropertiesInput,
 } from '@/lib/internal/autodesk-model-derivative/schema'
 import {
+  autodeskJsonRequest,
   type AutodeskJsonResult,
   AutodeskOperationError,
-  autodeskJsonRequest,
   readStorageDownload,
   storageRequest,
 } from '@/lib/internal/autodesk-oss/client'

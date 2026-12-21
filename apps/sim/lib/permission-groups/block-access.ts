@@ -14,19 +14,21 @@ const UNIVERSAL_ENTRY_POINT = 'start_trigger'
  * Three kinds are exempt:
  *  - `start_trigger`: the universal workflow entry point. A workflow must be
  *    startable whatever the integration allowlist says.
- *  - A retired block with no successor. It is hidden from the toolbar and from
- *    the Access Control editor, so an admin has no row to permit it on and
- *    nothing to permit it *as*; denying it would silently break the older
- *    workflows still carrying it.
  *  - A retired entry point — `starter`, `manual_trigger`, `api_trigger`,
  *    `chat_trigger` — whose successor is `start_trigger`. It is judged as the
  *    universal entry point, and the universal entry point is exempt, so it must
  *    be too. The editor never offers `start_trigger` as an allowlist row, so
  *    without this every active allowlist refuses every workflow still carrying
  *    an old starter block.
+ *  - A hidden utility block with no successor that is not an integration
+ *    (`thinking`, `vision`, `credential_group`). No admin row governs it.
  *
- * A *superseded* block is deliberately not exempt. Legacy `slack` talks to
- * Slack exactly as `slack_v2` does, so exempting it let an allowlist naming
+ * A hidden *integration* is deliberately not exempt, retired or not: Instagram
+ * and Spotify are hidden from the toolbar but still reach their services, so
+ * they are editor rows an admin can deny like any other integration.
+ *
+ * A *superseded* block is deliberately not exempt either. Legacy `slack` talks
+ * to Slack exactly as `slack_v2` does, so exempting it let an allowlist naming
  * `slack_v2` be satisfied by `slack` — reachable through workflow import, the
  * API, or a Copilot-built workflow, and invisible to the admin who configured
  * the allowlist. It is judged as its successor instead; see
@@ -40,7 +42,8 @@ export function isBlockTypeAccessControlExempt(blockType: string): boolean {
   const block = getBlockDisplay(blockType)
   if (block?.hideFromToolbar !== true) return false
   const successor = resolveAccessControlBlockType(blockType)
-  return successor === blockType || successor === UNIVERSAL_ENTRY_POINT
+  if (successor === UNIVERSAL_ENTRY_POINT) return true
+  return successor === blockType && block.category !== 'tools'
 }
 
 /**

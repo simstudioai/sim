@@ -2,7 +2,7 @@ import { meeting, meetingNote, meetingSummary } from '@sim/db/schema'
 import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { eq, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { type SummaryPage, summaryMarkdown } from '@/lib/meetings/summary/page'
+import { summaryMarkdown, type SummaryPage } from '@/lib/meetings/summary/page'
 
 /** A meeting's notes or summary as one Markdown document. */
 export interface MeetingDoc {
@@ -43,8 +43,7 @@ export async function readMeetingDoc(
 
 /** What its owner made of a document. */
 export type MeetingDocEdit =
-  | { part: 'notes'; content: string }
-  | ({ part: 'summary' } & SummaryPage)
+  { part: 'notes'; content: string } | ({ part: 'summary' } & SummaryPage)
 
 /**
  * Saves an owner's edit, returning the document's new version. The caller holds the meeting's lock
