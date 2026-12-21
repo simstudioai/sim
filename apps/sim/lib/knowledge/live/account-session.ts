@@ -184,7 +184,11 @@ export async function openLiveAccountSession(
         'unavailable',
         'This provider does not support managed MCP Search.'
       )
-    return createManagedSearchMcpClient(owner, userId, account.id, provider, signal, input.searches)
+    return createManagedSearchMcpClient(owner, userId, account.id, provider, signal, {
+      searches: input.searches,
+      // Lucid's server is slow per call, and its arguments don't depend on the advertised schemas.
+      callWhileListing: provider === 'lucid',
+    })
   }
   const memberPolicy = livePolicyFor(input.policies, provider)
   const mcp = await openMcp()

@@ -73,7 +73,7 @@ const client = () =>
     config.credentialId,
     'hubspot',
     AbortSignal.timeout(30_000),
-    4
+    { searches: 4 }
   )
 const ids = (documents: { id: string }[]) =>
   documents.map((document) => document.id.split(':').at(-1)!).sort()

@@ -227,6 +227,7 @@ async function browseFolder(
     invalid('Lucid folder browsing requires an empty query without search operators.')
   if (native.project && !/^[1-9]\d{0,14}$/.test(native.project))
     invalid('Lucid folder browsing requires a numeric folder ID.')
+  await client.listed?.()
   if (client.hasTool?.('lucid_list_folder_contents') !== true)
     invalid('Lucid folder browsing is unavailable on this connection.')
   if (native.kind && !PRODUCTS.some((product) => product === native.kind))
