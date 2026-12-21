@@ -645,14 +645,17 @@ describe('falling back to the live transcript', () => {
     expect(elevenLabs.requests).toEqual([])
   })
 
-  it('replaces nothing once the summary has begun', async () => {
+  it.each([
+    { summary: 'being started', status: 'processing' as const, attempts: 0 },
+    { summary: 'running on Trigger.dev', status: 'pending' as const, attempts: 1 },
+  ])('replaces nothing once the summary is $summary', async ({ status, attempts }) => {
     const id = await start()
     await stop(id)
     await upload(id)
     const { summaryRequestId } = await meetingState(id)
     await db
       .update(outboxEvent)
-      .set({ status: 'processing', lockedAt: new Date() })
+      .set({ status, attempts, lockedAt: status === 'processing' ? new Date() : null })
       .where(eq(outboxEvent.id, summaryRequestId ?? ''))
     await refine(id)
     expect((await lines(id)).map(({ seq }) => seq)).toEqual([0, 1, 2, 3])
@@ -750,7 +753,7 @@ describe('transcribing again on Trigger.dev', () => {
     gate.trigger = true
   })
 
-  it('starts one run there, and gives up at the check-back on a run that never ran', async () => {
+  it('asks for one run there, and gives up on the last attempt when it never ran', async () => {
     const id = await start()
     await stop(id)
     await upload(id)
@@ -760,12 +763,28 @@ describe('transcribing again on Trigger.dev', () => {
     expect(await summaryDueInMs(id)).toBeGreaterThan(10 * MINUTE_MS)
 
     await deliverRefine(id)
-    expect(gate.dispatch).toHaveBeenCalledTimes(1)
+    const [first, second] = gate.dispatch.mock.calls.map(([, , options]) => options.idempotencyKey)
+    expect(second).toBe(first)
+
+    await deliverRefine(id)
+    expect(gate.dispatch).toHaveBeenCalledTimes(2)
     expect(await summaryDueInMs(id)).toBeLessThanOrEqual(NOTES_WINDOW_MS)
     expect((await audioRows(id)).map(({ failureReason }) => failureReason)).toEqual([
       'never_finished',
       'never_finished',
     ])
+  })
+
+  it('starts it on the next attempt when Trigger.dev could not be reached', async () => {
+    gate.dispatch.mockRejectedValueOnce(new Error('Trigger.dev is down'))
+    const id = await start()
+    await stop(id)
+    await upload(id)
+    await deliverRefine(id)
+    await deliverRefine(id)
+    expect(gate.dispatch).toHaveBeenCalledTimes(2)
+    expect((await audioRows(id)).map(({ status }) => status)).toEqual(['uploaded', 'uploaded'])
+    expect(await summaryDueInMs(id)).toBeGreaterThan(10 * MINUTE_MS)
   })
 
   it('leaves what its run did alone at the check-back', async () => {

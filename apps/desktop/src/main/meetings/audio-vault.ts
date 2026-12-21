@@ -90,8 +90,10 @@ interface Entry {
   timeline: AudioSpan[]
 }
 
-const entryKey = ({ meetingId, capture }: AudioTarget, track: DesktopMeetingTrack) =>
-  `${meetingId}\n${capture}\n${track}`
+const captureKey = ({ meetingId, capture }: AudioTarget) => `${meetingId}\n${capture}`
+
+const entryKey = (target: AudioTarget, track: DesktopMeetingTrack) =>
+  `${captureKey(target)}\n${track}`
 
 /** A record: its ciphertext's length, its nonce, the ciphertext and its tag. */
 function encryptRecord(entry: Entry, plain: Uint8Array): Buffer {
@@ -108,6 +110,8 @@ function encryptRecord(entry: Entry, plain: Uint8Array): Buffer {
 
 export class AudioVault {
   private readonly entries = new Map<string, Entry>()
+  /** Captures sealed or discarded: audio that comes late for one would open a file nothing seals. */
+  private readonly ended = new Set<string>()
 
   constructor(private readonly dir: string) {}
 
@@ -172,6 +176,7 @@ export class AudioVault {
    * {@link KEEP_SEALED_MS} whether or not Sim is ever reached.
    */
   async seal(target: AudioTarget): Promise<void> {
+    this.ended.add(captureKey(target))
     const expiry = setTimeout(
       () => void this.discard(target.meetingId, target.capture),
       KEEP_SEALED_MS
@@ -255,10 +260,12 @@ export class AudioVault {
 
   /** Deletes a meeting's audio, of one capture or all of them, and forgets its keys. */
   async discard(meetingId: string, capture?: number): Promise<void> {
+    if (capture !== undefined) this.ended.add(captureKey({ meetingId, capture }))
     const removing: Promise<void>[] = []
     for (const [key, entry] of this.entries) {
       const [id, entryCapture] = key.split('\n')
       if (id !== meetingId || (capture !== undefined && Number(entryCapture) !== capture)) continue
+      this.ended.add(captureKey({ meetingId, capture: Number(entryCapture) }))
       removing.push(this.destroy(key, entry))
     }
     await Promise.all(removing)
@@ -275,6 +282,7 @@ export class AudioVault {
   }
 
   private openEntry(target: AudioTarget, track: DesktopMeetingTrack): Entry | null {
+    if (this.ended.has(captureKey(target))) return null
     const key = entryKey(target, track)
     const existing = this.entries.get(key)
     if (existing) return existing.state === 'open' ? existing : null

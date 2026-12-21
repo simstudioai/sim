@@ -123,6 +123,31 @@ it('takes nothing more once sealed, and nothing at all of a track given up on', 
   expect(vault.tracksFor(TARGET).map(({ track }) => track)).toEqual(['me'])
 })
 
+it('opens no file for audio that comes once its capture was sealed or discarded', async () => {
+  hear(TARGET, 'me')
+  await vault.seal(TARGET)
+  hear(TARGET, 'others')
+  // Sealing waits for whatever was opened, so a file would be there by now.
+  await vault.seal(TARGET)
+  expect(files()).toHaveLength(1)
+
+  await vault.discard(TARGET.meetingId)
+  hear(TARGET, 'me')
+  await vault.seal(TARGET)
+  expect(files()).toEqual([])
+
+  const unheard = { ...TARGET, capture: 2 }
+  await vault.discard(unheard.meetingId, unheard.capture)
+  hear(unheard)
+  await vault.seal(unheard)
+  expect(files()).toEqual([])
+
+  const resumed = { ...TARGET, capture: 3 }
+  hear(resumed)
+  await vault.seal(resumed)
+  expect(files()).toHaveLength(1)
+})
+
 it('places a later run of the encoder where the file had got to', async () => {
   hear(TARGET, 'me', 5_000)
   // The page was opened again after a long pause: its encoder counts from nothing.

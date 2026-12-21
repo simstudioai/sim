@@ -80,7 +80,8 @@ interface HeldMeeting {
  * The meeting, locked until commit, while its summary still waits for this capture's second
  * transcription and has not begun: resumed, deleted, given another summary request, or with that
  * summary started, it is null. The summary's outbox row is locked too, and the outbox claims rows
- * with `SKIP LOCKED`, so the summary cannot begin before this commits.
+ * with `SKIP LOCKED`, so the summary cannot begin before this commits. One running on Trigger.dev
+ * is `pending` again while the outbox waits to check on it, with an attempt used by its start.
  */
 async function holdAwaitingMeeting(
   tx: DbTransaction,
@@ -100,11 +101,11 @@ async function holdAwaitingMeeting(
     .for('update')
   if (!row) return null
   const [summary] = await tx
-    .select({ status: outboxEvent.status })
+    .select({ status: outboxEvent.status, attempts: outboxEvent.attempts })
     .from(outboxEvent)
     .where(eq(outboxEvent.id, request.summaryRequestId))
     .for('update')
-  return summary?.status === 'pending' ? row : null
+  return summary?.status === 'pending' && summary.attempts === 0 ? row : null
 }
 
 /**

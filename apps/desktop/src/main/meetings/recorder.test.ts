@@ -1652,23 +1652,6 @@ describe('audio kept for Sim to transcribe again', () => {
     )
   })
 
-  it('keeps no audio that comes once the recording is over, which nothing would seal', async () => {
-    sim.wantsAudio = { expiresAt: later() }
-    await recordWithAudio()
-    await recorder.stop()
-    await advance(MINUTE)
-    await vi.waitFor(() => {
-      expect(audioFiles()).toEqual([])
-      expect(state?.phase).toBe('stopped')
-    })
-    // Packets the page still had queued.
-    hearAudio('me')
-    // Files are opened on the thread pool, which the fake clock doesn't drive.
-    vi.useRealTimers()
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(audioFiles()).toEqual([])
-  })
-
   it('deletes the audio at once when Sim does not ask for it', async () => {
     await recordWithAudio()
     // Files are written on the thread pool, which a few turns of the event loop may not outlast.

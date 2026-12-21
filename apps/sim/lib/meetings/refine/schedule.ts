@@ -6,7 +6,7 @@ import type { DbTransaction } from '@/lib/db/types'
 import { REFINE_AUDIO_WAIT_MS } from '@/lib/meetings/refine/constants'
 import { MEETING_REFINE_EVENT, type RefineRequest } from '@/lib/meetings/refine/event'
 
-/** Tries where it runs in this process; on Trigger.dev, one start, then the check-back. */
+/** Tries where it runs in this process; on Trigger.dev, starts, the last giving up instead. */
 const MAX_ATTEMPTS = 3
 
 /** A track of a capture's audio the recorder holds, and its size. */

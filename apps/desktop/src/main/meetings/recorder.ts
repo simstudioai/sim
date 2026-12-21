@@ -393,16 +393,11 @@ export class MeetingRecorder {
     const meetingId = meeting.id
     const target = { meetingId, capture: meeting.capture }
     switch (event.type) {
-      // The last audio comes while saving; once that is over, nothing would seal a new file.
       case 'audio':
-        if (meeting.keepsAudio && meeting.phase !== 'stopped') {
-          this.deps.audio.vault.packet(target, event)
-        }
+        if (meeting.keepsAudio) this.deps.audio.vault.packet(target, event)
         break
       case 'audio-span':
-        if (meeting.keepsAudio && meeting.phase !== 'stopped') {
-          this.deps.audio.vault.span(target, event)
-        }
+        if (meeting.keepsAudio) this.deps.audio.vault.span(target, event)
         break
       case 'audio-failed':
         this.deps.audio.vault.fail(target, event.track, event.reason)
@@ -929,6 +924,8 @@ export class MeetingRecorder {
     if (!meeting || meeting.phase === 'stopped') return
     this.deps.capture.abort()
     void this.deps.audio.vault.discard(meeting.id)
+    // Named, as it may have no audio yet, and what is still on its way must not be kept.
+    void this.deps.audio.vault.discard(meeting.id, meeting.capture)
     this.close(meeting, 'stopped', notice)
     void this.uploader.sendNow()
   }
