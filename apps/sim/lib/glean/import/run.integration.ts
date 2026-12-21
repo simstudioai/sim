@@ -689,7 +689,6 @@ describe('a listing that cannot be finished', () => {
 
   it('starts over when its place in it no longer works after a wait', async () => {
     const person = await addPerson()
-    await run(person, 'manual')
     glean.pageSize = 1
     glean.items = [document('a'), document('b')]
     let begun = 0
@@ -701,7 +700,7 @@ describe('a listing that cannot be finished', () => {
       }
     }
 
-    expect(await run(person, 'scheduled')).toMatchObject({ status: 'completed', error: null })
+    expect(await run(person, 'manual')).toMatchObject({ status: 'completed', error: null })
     expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md', 'Document b.md'])
   })
 
@@ -804,47 +803,63 @@ describe('a meeting whose parts Glean lists apart', () => {
     parts,
   })
 
-  it('imports artifacts while a meeting page is still in flight', async () => {
+  it('lists meetings in a preview after an earlier listing fails, without making it wait', async () => {
     const person = await addPerson()
-    const release = createDeferred<void>()
-    glean.items = [document('a'), meeting({ notes: part('notes') })]
-    glean.beforeDiscover = async (kind) => {
-      if (kind === 'meeting') await release.promise
+    wiring.kinds.reverse()
+    glean.items = [meeting({ notes: part('notes') })]
+    glean.beforeDiscover = (kind) => {
+      if (kind === 'artifact') throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
     }
-    const { run: started } = await startRun(person, 'manual')
-    const working = workOnRun(started.id)
-    try {
-      await vi.waitFor(
-        async () => expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md']),
-        { timeout: 5000 }
-      )
-      expect(meetings.size).toBe(0)
-    } finally {
-      release.resolve()
-      await working
-    }
-    expect(meetings.size).toBe(1)
-    expect(await runRow(started.id)).toMatchObject({ status: 'completed' })
+    const { run: started } = await startRun(person, 'preview')
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'failed',
+      progress: { unlisted: ['artifact'] },
+      counts: { meeting: { found: 1 } },
+    })
   })
 
-  it.each(['preview', 'manual'] as const)(
-    'keeps meetings available after an earlier artifact listing fails in a %s run',
-    async (trigger) => {
-      const person = await addPerson()
-      wiring.kinds.reverse()
-      glean.items = [meeting({ notes: part('notes') })]
-      glean.beforeDiscover = (kind) => {
-        if (kind === 'artifact') throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+  it('brings meetings in an import while an earlier listing that failed waits', async () => {
+    const person = await addPerson()
+    wiring.kinds.reverse()
+    glean.items = [document('a'), meeting({ notes: part('notes') })]
+    let down = true
+    glean.beforeDiscover = (kind) => {
+      if (down && kind === 'artifact') {
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
       }
-      const { run: started } = await startRun(person, trigger)
-      expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
-      expect(await runRow(started.id)).toMatchObject({
-        status: 'failed',
-        progress: { unlisted: ['artifact'] },
-        counts: { meeting: { found: 1, imported: trigger === 'manual' ? 1 : 0 } },
-      })
     }
-  )
+    const { run: started } = await startRun(person, 'manual')
+    expect(await workOnRun(started.id)).toMatchObject({
+      next: 'continue',
+      resumeAt: expect.any(Date),
+    })
+    expect(meetings.size).toBe(1)
+    expect((await runRow(started.id)).progress).toMatchObject({ jobs: { artifact: { waits: 1 } } })
+
+    down = false
+    expect(await finish(started.id)).toMatchObject({ status: 'completed', error: null })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
+  it('leaves a run to the next worker when Sim fails, rather than blame Glean', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    const artifacts = importWith(artifactFileWriter)
+    wiring.kinds = [importWith(meetingWriter), artifacts]
+    const failing = vi
+      .spyOn(artifacts, 'isAvailable')
+      .mockRejectedValueOnce(new Error('Connection terminated'))
+    try {
+      const { run: started } = await startRun(person, 'manual')
+      expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+      expect(await runRow(started.id)).toMatchObject({ status: 'running', error: null })
+      expect(await finish(started.id)).toMatchObject({ status: 'completed', error: null })
+      expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+    } finally {
+      failing.mockRestore()
+    }
+  })
 
   it('saves another kind before a scheduled retry and resumes only the interrupted page', async () => {
     const person = await addPerson()
@@ -931,7 +946,7 @@ describe('a meeting whose parts Glean lists apart', () => {
     }
   })
 
-  it('stops queued items across both types as soon as an item loses authorization', async () => {
+  it('stops the queued items as soon as one loses authorization', async () => {
     const person = await addPerson()
     glean.items = Array.from({ length: 6 }, (_, i) => [
       document(String(i)),
@@ -1904,42 +1919,35 @@ describe('what Glean did not open', () => {
     }
   }
 
-  it.each(['preview', 'manual'] as const)(
-    'continues a %s run past a failed second meeting page without a delayed worker',
-    async (trigger) => {
-      const person = await addPerson()
-      glean.items = [document('a')]
-      listMeetings([100, 1])
-      glean.beforeDiscover = (kind, { cursor }) => {
-        if (kind === 'meeting' && cursor) {
-          throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
-        }
+  it('ends a preview past a failed second meeting page at once, with what it listed', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    listMeetings([100, 1])
+    glean.beforeDiscover = (kind, { cursor }) => {
+      if (kind === 'meeting' && cursor) {
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
       }
-      const { run: started } = await startRun(person, trigger)
-
-      expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
-      expect(await runRow(started.id)).toMatchObject({
-        status: 'failed',
-        error: 'glean_unavailable',
-        progress: { unlisted: ['meeting'] },
-        counts: { artifact: { found: 1 } },
-      })
-      expect(named(await filesIn(person.workspaceId))).toEqual(
-        trigger === 'manual' ? ['Document a.md'] : []
-      )
-      expect(readDiscoveryState((await importOf(person)).discoveryState).meeting).toBeUndefined()
     }
-  )
+    const { run: started } = await startRun(person, 'preview')
+
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'failed',
+      error: 'glean_unavailable',
+      progress: { unlisted: ['meeting'] },
+      counts: { artifact: { found: 1 } },
+    })
+    expect(readDiscoveryState((await importOf(person)).discoveryState).meeting).toBeUndefined()
+  })
 
   it.each(['manual', 'scheduled'] as const)(
-    'still retries meeting discovery for a %s run when appropriate',
+    'lists meetings again after a wait in a %s run',
     async (trigger) => {
       const person = await addPerson()
       await run(person, 'manual')
       let attempts = 0
       glean.beforeDiscover = (kind) => {
         if (kind !== 'meeting' || attempts++ > 0) return
-        if (trigger === 'manual') throw throttled()
         throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
       }
       expect(await run(person, trigger)).toMatchObject({ status: 'completed' })

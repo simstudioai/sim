@@ -1,3 +1,4 @@
+import { describeError } from '@sim/utils/errors'
 import type { GleanUnreadableReason } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
 
@@ -42,11 +43,18 @@ export class GleanToolError extends ConnectorSourceError {
   }
 }
 
-/** Connector status can be synthesized by the MCP client. Never log provider messages or arguments. */
+/**
+ * What may be logged of a failure: its kind and code, never a message, which can hold Glean's own
+ * text, the arguments sent to it, or what a failed query was given.
+ */
 export function gleanFailureFields(error: unknown) {
-  if (error instanceof GleanUnreadableError)
+  if (error instanceof GleanUnreadableError) {
     return { errorType: 'unreadable', unreadableReason: error.reason }
-  if (!(error instanceof ConnectorSourceError)) return { errorType: 'unexpected' }
+  }
+  if (!(error instanceof ConnectorSourceError)) {
+    const { name, code } = describeError(error)
+    return { errorType: 'unexpected', name, code }
+  }
   return {
     errorType: error instanceof GleanToolError ? 'tool' : 'source',
     tool: error instanceof GleanToolError ? error.tool : undefined,

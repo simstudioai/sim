@@ -122,16 +122,12 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
   return { email: person.email, name: person.name }
 }
 
-const LOGGABLE_DOCUMENT_PROBLEMS = new Set([
-  'DOC_ID_NOT_FOUND',
-  'DOC_FETCH_BY_ID_FAILED',
-  'PERMISSION_DENIED',
-  'UNKNOWN_ERROR_LINK',
-])
+/** A problem Glean names by code, as `DOC_FETCH_BY_ID_FAILED`; anything else may be text. */
+const PROBLEM_CODE = /^[A-Z][A-Z0-9_]{0,63}$/
 
-/** Glean can return arbitrary text in problemType. Only known codes belong in diagnostics. */
+/** What may be logged of a page's problem: its code, so that one never seen before is noticed. */
 export function documentProblemForLog(problemType: string): string {
-  return LOGGABLE_DOCUMENT_PROBLEMS.has(problemType) ? problemType : 'filtered'
+  return PROBLEM_CODE.test(problemType) ? problemType : 'not_a_code'
 }
 
 /**

@@ -803,22 +803,23 @@ describe('meetings', () => {
       )
     })
 
-    it('counts transcript problem codes without logging private text or recording URLs', async () => {
+    it('counts transcript problems by code, new ones too, and never logs text or links', async () => {
       fill(4)
       glean.transcripts[0].problem = 'UNKNOWN_ERROR_LINK'
       glean.transcripts[1].problem = 'UNKNOWN_ERROR_LINK'
       glean.transcripts[2].problem = 'private meeting details'
-      glean.transcripts[3].problem = 'PRIVATE_MEETING_TITLE'
+      glean.transcripts[3].problem = 'NEW_GLEAN_PROBLEM'
       const warnings = vi.spyOn(Logger.prototype, 'warn')
       try {
         await openSession().discover('meeting', {})
         expect(warnings.mock.calls).toContainEqual([
           'Glean could not open meeting transcripts',
-          { recordings: 4, problemCounts: { UNKNOWN_ERROR_LINK: 2, filtered: 2 } },
+          {
+            recordings: 4,
+            problemCounts: { UNKNOWN_ERROR_LINK: 2, NEW_GLEAN_PROBLEM: 1, not_a_code: 1 },
+          },
         ])
-        expect(JSON.stringify(warnings.mock.calls)).not.toMatch(
-          /private meeting details|PRIVATE_MEETING_TITLE|https?:/
-        )
+        expect(JSON.stringify(warnings.mock.calls)).not.toMatch(/private meeting details|https?:/)
       } finally {
         warnings.mockRestore()
       }

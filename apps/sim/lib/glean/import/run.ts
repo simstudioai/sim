@@ -2,13 +2,13 @@ import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
+import { omit } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
 import {
   maybeNotifyStorageLimitForBillingContext,
   resolveStorageBillingContext,
 } from '@/lib/billing/storage'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
-import { createConcurrencyLimit } from '@/lib/core/utils/concurrency'
 import type { DbTransaction } from '@/lib/db/types'
 import { gleanFailureFields } from '@/lib/glean/errors'
 import { askedToImport } from '@/lib/glean/import/conditions'
@@ -50,7 +50,6 @@ import {
 import {
   GleanPermissionError,
   GleanRegistrationError,
-  GleanRunStoppedError,
   GleanSignInChangedError,
   GleanSignInError,
   gleanTrouble,
@@ -79,7 +78,6 @@ const BATCH_SIZE = 12
 const PUT_OFF_BATCH_SIZE = 500
 /** Items of one person's read and written at once. */
 const ITEM_CONCURRENCY = 3
-const KIND_CONCURRENCY = 2
 /** Items in a row Glean would not give before the run stops for a while. */
 const MAX_WAITS_IN_A_ROW = 3
 /** Removals a store may fail to answer before the others are left for the next run. */
@@ -106,12 +104,15 @@ class SliceOverError extends Error {
   }
 }
 
+/** One kind has to wait for Glean, or Sim, while the others go on. */
 class KindWait extends Error {
   constructor(readonly resumeAt: Date) {
-    super('This type can resume later')
+    super('This kind can go on later')
+    this.name = 'KindWait'
   }
 }
 
+/** When to try again after this many waits in a row; undefined once it has waited enough. */
 function nextWait(waits: number): Date | undefined {
   if (waits < WAITS_MS.length) return new Date(Date.now() + WAITS_MS[waits])
 }
@@ -138,51 +139,39 @@ class Slice {
     private readonly signal: AbortSignal
   ) {}
 
-  private readonly serial = createConcurrencyLimit(1)
-  private readonly itemSlot = createConcurrencyLimit(ITEM_CONCURRENCY)
-  private failure?: { error: unknown }
-
-  private stop(error: unknown): never {
-    this.failure ??= { error }
-    throw this.failure.error
-  }
-
+  /**
+   * Brings each kind in turn. One that has to wait is left until its time and the others go on; the
+   * run is then handed back for when the first of them may go on.
+   */
   async work(): Promise<void> {
     const { kinds, organizationKinds } = gleanImportWiring
     const imports = this.held.person.scope === 'organization' ? organizationKinds : kinds
+    // Glean opened, so waiting to open it starts over.
     this.progress = { ...this.progress, waits: 0 }
-    await mapWithConcurrency(imports, KIND_CONCURRENCY, async (entry) => {
-      if (this.progress.done.includes(entry.kind)) return
-      const due = this.progress.jobs[entry.kind]?.resumeAt
-      if (due && Date.parse(due) > Date.now()) return
-      try {
-        this.checkTime()
-        await this.processKind(entry)
-      } catch (error) {
-        if (error instanceof SliceOverError && !error.resumeAt) throw error
-        this.stop(error)
-      }
-    }).catch((error) => {
-      throw this.failure?.error ?? error
-    })
-    const pending = imports.flatMap(({ kind }) => {
-      const due = this.progress.jobs[kind]?.resumeAt
-      return due ? [Date.parse(due)] : []
-    })
-    if (pending.length) throw new SliceOverError(new Date(Math.min(...pending)))
+    for (const kindImport of imports) {
+      if (this.progress.done.includes(kindImport.kind)) continue
+      const resumeAt = this.progress.jobs[kindImport.kind]?.resumeAt
+      if (resumeAt && Date.parse(resumeAt) > Date.now()) continue
+      this.checkTime()
+      await this.workOnKind(kindImport)
+    }
+    const waiting = Object.values(this.progress.jobs).flatMap((job) =>
+      job?.resumeAt ? [Date.parse(job.resumeAt)] : []
+    )
+    if (waiting.length > 0) throw new SliceOverError(new Date(Math.min(...waiting)))
   }
 
-  private async processKind(kindImport: GleanKindImport): Promise<void> {
+  private async workOnKind(kindImport: GleanKindImport): Promise<void> {
     const { kind } = kindImport
     const context = { runId: this.held.runId, trigger: this.held.trigger, kind }
-    const started = Date.now()
+    const startedAt = Date.now()
     let stage = 'availability'
-    let failed = false
-    logger.info('Glean import type started', { ...context, waits: this.waits(kind) })
+    logger.info('Glean import kind started', { ...context, waits: this.waits(kind) })
     try {
       const { organizationId, userId, scope } = this.held.person
       const available = await kindImport.isAvailable(organizationId, userId)
       const readable = this.capabilities.readable[kind].ok
+      // A person is told of each kind they cannot read. An admin looks for nothing else.
       if (available && !readable && scope === 'organization') throw new GleanPermissionError()
       if (available && readable) {
         if (this.held.trigger !== 'retry' && !this.progress.jobs[kind]?.listed) {
@@ -197,69 +186,38 @@ class Slice {
           stage = 'import'
           await this.bring(kindImport)
         }
-      } else stage = 'skipped'
-    } catch (error) {
-      if (this.failure) throw this.failure.error
-      if (error instanceof GleanRunStoppedError || error instanceof SliceOverError) throw error
-      if (this.signal.aborted) throw new SliceOverError()
-      if (isSignInLost(error)) throw new GleanSignInError('needs_reauth')
-      if (error instanceof KindWait) {
-        logger.warn('Glean import type deferred', {
-          ...context,
-          stage,
-          waits: this.waits(kind),
-          resumeAt: error.resumeAt.toISOString(),
-          elapsedMs: Date.now() - started,
-        })
-        return
       }
-      logger.error('Glean import type failed', { ...context, stage, ...gleanFailureFields(error) })
-      failed = true
+    } catch (error) {
+      if (!(error instanceof KindWait)) throw error
+      logger.warn('Glean import kind put off', {
+        ...context,
+        stage,
+        waits: this.waits(kind),
+        resumeAt: error.resumeAt.toISOString(),
+        elapsedMs: Date.now() - startedAt,
+      })
+      return
     }
     await this.save((progress) => {
-      const jobs = { ...progress.jobs }
-      delete jobs[kind]
-      const unlisted =
-        failed && !progress.unlisted.includes(kind)
-          ? [...progress.unlisted, kind]
-          : progress.unlisted
-      return { ...progress, jobs, unlisted, done: [...progress.done, kind] }
+      return { ...progress, jobs: omit(progress.jobs, [kind]), done: [...progress.done, kind] }
     })
-    logger.info('Glean import type finished', {
+    logger.info('Glean import kind finished', {
       ...context,
       stage,
       incomplete: this.progress.unlisted.includes(kind),
-      elapsedMs: Date.now() - started,
-    })
-  }
-
-  /** Read the latest snapshot inside the gate. A failed commit stops every writer on this lease. */
-  private async checkpoint(
-    update: (progress: GleanRunProgress) => Promise<GleanRunProgress>
-  ): Promise<void> {
-    await this.serial(async () => {
-      // Commit work already in flight even if the slice expired during a request.
-      if (this.failure) throw this.failure.error
-      try {
-        this.progress = await update(this.progress)
-      } catch (error) {
-        this.stop(error)
-      }
+      elapsedMs: Date.now() - startedAt,
     })
   }
 
   private async save(
-    change: (progress: GleanRunProgress) => GleanRunProgress = (p) => p
+    change: (progress: GleanRunProgress) => GleanRunProgress = (progress) => progress
   ): Promise<void> {
-    await this.checkpoint(async (progress) => {
-      const next = change(progress)
-      await withRun(this.held, 'update', (tx) => saveProgressInTx(tx, this.held, next))
-      return next
-    })
+    const next = change(this.progress)
+    await withRun(this.held, 'update', (tx) => saveProgressInTx(tx, this.held, next))
+    this.progress = next
   }
 
   private checkTime(): void {
-    if (this.failure) throw this.failure.error
     if (this.signal.aborted || Date.now() >= this.endsAt) throw new SliceOverError()
   }
 
@@ -267,38 +225,19 @@ class Slice {
     return this.progress.jobs[kind]?.waits ?? 0
   }
 
-  private async waitAWhile(kind: GleanItemKind, shared = false): Promise<void> {
+  /**
+   * Puts the kind off until what failed may work again; returns only when it has waited enough.
+   * Throttling is the person's whole allowance, so then the whole run waits.
+   */
+  private async waitAWhile(kind: GleanItemKind, { throttled = false } = {}): Promise<void> {
     const waits = this.waits(kind)
     const resumeAt = nextWait(waits)
     if (!resumeAt) return
-    await this.save((p) => withJob(p, kind, { waits: waits + 1, resumeAt: resumeAt.toISOString() }))
-    if (shared) {
-      logger.warn('Glean import throttled', {
-        runId: this.held.runId,
-        kind,
-        waits: waits + 1,
-        resumeAt: resumeAt.toISOString(),
-      })
-      this.stop(new SliceOverError(resumeAt))
-    }
-    throw new KindWait(resumeAt)
-  }
-
-  private mapItems<T, R>(rows: T[], work: (row: T) => Promise<R>) {
-    return mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
-      this.itemSlot(async () => {
-        // The slice budget admits whole batches. A slow queue lookup must still make progress.
-        if (this.failure) throw this.failure.error
-        if (this.signal.aborted) throw new SliceOverError()
-        try {
-          return await work(row)
-        } catch (error) {
-          if (error instanceof GleanRunStoppedError) this.stop(error)
-          if (isSignInLost(error)) this.stop(new GleanSignInError('needs_reauth'))
-          throw error
-        }
-      })
+    await this.save((progress) =>
+      withJob(progress, kind, { waits: waits + 1, resumeAt: resumeAt.toISOString() })
     )
+    if (throttled) throw new SliceOverError(resumeAt)
+    throw new KindWait(resumeAt)
   }
 
   private async startListing(kind: GleanItemKind): Promise<GleanListing> {
@@ -318,7 +257,7 @@ class Slice {
   private async list(kind: GleanItemKind): Promise<void> {
     if (!this.progress.jobs[kind]?.listing) {
       const listing = await this.startListing(kind)
-      await this.save((p) => withJob(p, kind, { listing }))
+      this.progress = withJob(this.progress, kind, { listing })
     }
     for (;;) {
       this.checkTime()
@@ -362,22 +301,29 @@ class Slice {
           listing.cursor !== undefined &&
           listing.restarts < MAX_LISTING_RESTARTS
         ) {
-          await this.checkpoint((p) => restartListing(this.held, p, listing))
+          this.progress = await restartListing(this.held, this.progress, listing)
           continue
         }
-        // Interactive listings expose partial results now. Scheduled syncs can retry in the background.
-        if (!refused && !lasting) {
-          if (reason === 'rate_limited') await this.waitAWhile(kind, true)
-          else if (this.held.trigger === 'scheduled' || this.held.person.scope === 'organization')
-            await this.waitAWhile(kind)
+        // A preview shows what it listed rather than make the person wait for the rest.
+        if (
+          !refused &&
+          !lasting &&
+          (reason === 'rate_limited' || this.held.trigger !== 'preview')
+        ) {
+          await this.waitAWhile(kind, { throttled: reason === 'rate_limited' })
         }
-        await this.save((p) => ({
-          ...withJob(p, kind, { listing: undefined, listed: true, waits: 0, resumeAt: undefined }),
-          unlisted: [...p.unlisted, kind],
+        await this.save((progress) => ({
+          ...withJob(progress, kind, {
+            listing: undefined,
+            listed: true,
+            waits: 0,
+            resumeAt: undefined,
+          }),
+          unlisted: [...progress.unlisted, kind],
         }))
         return
       }
-      await this.checkpoint((p) => recordPage(this.held, p, listing, page))
+      this.progress = await recordPage(this.held, this.progress, listing, page)
       await this.count()
     }
   }
@@ -392,10 +338,10 @@ class Slice {
   ): Promise<void> {
     const rows = await readUnlisted(this.held, listing, BATCH_SIZE)
     if (rows.length === 0) {
-      await this.checkpoint((p) => endCheckedListing(this.held, p, listing))
+      this.progress = await endCheckedListing(this.held, this.progress, listing)
       return
     }
-    const answers = await this.mapItems(rows, async (row) => {
+    const answers = await mapWithConcurrency(rows, ITEM_CONCURRENCY, async (row) => {
       try {
         return { id: row.id, status: (await this.session.read(refOf(row))).status }
       } catch (error) {
@@ -416,18 +362,16 @@ class Slice {
       answers.filter(({ status }) => status === wanted).map(({ id }) => id)
     const unanswered = having('unanswered').length
     const check = { afterId: rows[rows.length - 1].id, unproven: unproven || unanswered > 0 }
-    await this.checkpoint((p) =>
-      recordChecked(
-        this.held,
-        p,
-        listing,
-        { goneIds: having('gone'), presentIds: having('ok') },
-        check
-      )
+    this.progress = await recordChecked(
+      this.held,
+      this.progress,
+      listing,
+      { goneIds: having('gone'), presentIds: having('ok') },
+      check
     )
     // Not waited on, or a few it never answers for would hold up the import each time.
     if (unanswered === rows.length) {
-      await this.checkpoint((p) => endCheckedListing(this.held, p, { ...listing, check }))
+      this.progress = await endCheckedListing(this.held, this.progress, { ...listing, check })
     }
     await this.count()
   }
@@ -470,21 +414,22 @@ class Slice {
       const sections = new Set(rows.map((row) => row.section as GleanImportSection))
       const destinations =
         workspaceId === null ? {} : await ensureFolders(this.held, workspaceId, sections)
-      const attempts = await this.mapItems(rows, (row) =>
+      const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
         importItem(this.held, this.session, kindImport, row, destinations, this.signal)
       )
       unfinished += attempts.filter((attempt) => attempt === 'unfinished').length
-      for (const attempt of attempts)
+      for (const attempt of attempts) {
         waitsInARow = attempt === 'waiting' || attempt === 'rate_limited' ? waitsInARow + 1 : 0
+      }
       const settled = attempts.includes('settled')
-      if (settled && this.waits(kind)) await this.save((p) => withJob(p, kind, { waits: 0 }))
+      if (settled) this.progress = withJob(this.progress, kind, { waits: 0 })
       if (!(await this.count())) await this.save()
       if (settled && workspaceId !== null) {
         await notifyFileListChanged({ entityType: 'workspace', entityId: workspaceId })
         await warnOfStorageLimit(workspaceId)
       }
       if (waitsInARow >= MAX_WAITS_IN_A_ROW) {
-        await this.waitAWhile(kind, attempts.includes('rate_limited'))
+        await this.waitAWhile(kind, { throttled: attempts.includes('rate_limited') })
         await this.putOffRest(
           kind,
           'remote' in kindImport ? kindImport.remote.unavailable : 'glean_unavailable'
@@ -507,7 +452,7 @@ class Slice {
       const page = { afterId, limit: MAX_UNANSWERED_REMOVALS }
       const rows = await readTakeOuts(this.held, kind, missingSince, page)
       if (rows.length === 0) return
-      const attempts = await this.mapItems(rows, (row) =>
+      const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
         removeRemotely(this.held, kindImport, missingSince, row, this.signal)
       )
       unanswered += attempts.filter((attempt) => attempt === 'waiting').length
@@ -538,14 +483,9 @@ class Slice {
   private async count(): Promise<boolean> {
     const startedAt = Date.now()
     if (startedAt < this.countAgainAt) return false
-    await this.checkpoint(async (progress) => {
-      if (startedAt >= this.countAgainAt) {
-        await saveCounts(this.held, progress)
-        const tookMs = Date.now() - startedAt
-        this.countAgainAt = Date.now() + Math.max(COUNTS_EVERY_MS, tookMs * 20)
-      }
-      return progress
-    })
+    await saveCounts(this.held, this.progress)
+    const tookMs = Date.now() - startedAt
+    this.countAgainAt = Date.now() + Math.max(COUNTS_EVERY_MS, tookMs * 20)
     return true
   }
 }
