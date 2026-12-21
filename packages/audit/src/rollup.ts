@@ -1,9 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import {
+  ambientAuditContext,
   ambientAuditCorrelation,
-  ambientSurface,
   type AuditLogParams,
+  type AuditRequestContext,
   insertDeferredAuditEntry,
 } from './log'
 
@@ -38,8 +39,8 @@ export interface AuditRollupSummary {
  */
 export interface AuditRollupEntry {
   /**
-   * What must match, beyond the workspace, actor, action, resource, and surface
-   * the rollup key always includes, for two occurrences to share a row.
+   * What must match, beyond the workspace, actor, action, resource, surface, and
+   * impersonating operator the rollup key always includes, for two occurrences to share a row.
    */
   key: string
   /** The row a lone occurrence writes. Its request must be absent: a merged row has no single client. */
@@ -65,7 +66,7 @@ interface RollupScope {
 interface PendingRollup {
   scope: RollupScope | undefined
   first: AuditRollupEntry
-  surface: string | undefined
+  ambient: AuditRequestContext
   firstAt: Date
   lastAt: Date
   entries: number
@@ -88,7 +89,7 @@ let nextScopeId = 0
  * ends naturally still writes it.
  */
 export function recordAuditRollup(recorded: AuditRollupEntry): void {
-  const surface = ambientSurface()
+  const ambient = rollupContext()
   const scope = scopeStorage.getStore()
   // The row is written after the correlated work ends, so it takes the id with it now, and only
   // occurrences of one correlation share a row.
@@ -108,7 +109,8 @@ export function recordAuditRollup(recorded: AuditRollupEntry): void {
   const key = JSON.stringify([
     scope?.id ?? null,
     correlationId ?? null,
-    surface ?? null,
+    ambient.surface ?? null,
+    ambient.context?.impersonatedBy ?? null,
     params.workspaceId ?? null,
     params.actorId,
     params.actorName ?? null,
@@ -133,7 +135,7 @@ export function recordAuditRollup(recorded: AuditRollupEntry): void {
   const rollup: PendingRollup = {
     scope,
     first: entry,
-    surface,
+    ambient,
     firstAt: now,
     lastAt: now,
     entries: 1,
@@ -163,6 +165,15 @@ export async function withAuditRollupScope<T>(work: () => Promise<T>): Promise<T
       .map(([key]) => key)
     if (keys.length > 0) startWrite(keys.map(take))
     await Promise.all(scope.writes)
+  }
+}
+
+/** What every occurrence of a merged row shares: a row spanning requests names no single one. */
+function rollupContext(): AuditRequestContext {
+  const { surface, context } = ambientAuditContext()
+  return {
+    surface,
+    ...(context?.impersonatedBy ? { context: { impersonatedBy: context.impersonatedBy } } : {}),
   }
 }
 
@@ -251,7 +262,7 @@ function drainWrites(): void {
 
 async function writeRollup(rollup: PendingRollup): Promise<void> {
   try {
-    await insertDeferredAuditEntry(toAuditParams(rollup), rollup.surface)
+    await insertDeferredAuditEntry(toAuditParams(rollup), rollup.ambient)
   } catch (error) {
     logger.error('Failed to record audit log rollup', {
       error,

@@ -4,7 +4,7 @@ import { stripe } from '@better-auth/stripe'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
 import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capabilities'
-import { createLogger, setRequestAuth } from '@sim/logger'
+import { createLogger, setRequestAuth, setRequestSession } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { betterAuth, type BetterAuthOptions, type User } from 'better-auth'
@@ -2002,8 +2002,19 @@ export async function enforceTwoFactorRequirement(
  * every session is resolved, so the many routes that authenticate by calling
  * `getSession` directly are attributed without each one remembering to.
  */
-function recordSessionAuth<T extends { user?: { id?: string } } | null>(session: T): T {
-  if (session?.user?.id) setRequestAuth({ kind: 'session' }, { preserveExisting: true })
+function recordSessionAuth<T extends { user?: { id?: string }; session: { id: string } } | null>(
+  session: T
+): T {
+  if (!session?.user?.id) return session
+  setRequestAuth({ kind: 'session' }, { preserveExisting: true })
+  /** Better Auth's inferred session type omits plugin fields; read them untyped. */
+  const current: Record<string, unknown> = { ...session.session }
+  setRequestSession({
+    id: session.session.id,
+    ...(typeof current.impersonatedBy === 'string'
+      ? { impersonatedBy: current.impersonatedBy }
+      : {}),
+  })
   return session
 }
 

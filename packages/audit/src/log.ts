@@ -55,6 +55,75 @@ function correlatedMetadata(metadata: Record<string, unknown> = {}): Record<stri
 }
 
 /**
+ * Credential kinds whose request comes straight from the actor's own client. Delegated, system, and
+ * internal calls arrive from Sim's infrastructure or a provider, whose address would be misread as
+ * the actor's.
+ */
+const DIRECT_CALLER_AUTH_KINDS = new Set([
+  'session',
+  'personal_api_key',
+  'workspace_api_key',
+  'organization_api_key',
+  'oauth_access_token',
+  'scim_connection',
+  'admin',
+])
+
+/** What the request being served says about every entry recorded while serving it. */
+export interface AuditRequestContext {
+  surface?: string
+  /** The request itself, when its client is the actor's own. */
+  request?: AuditLogParams['request']
+  /** Stored as `metadata.context`: what ties the entry to its request, session, and operator. */
+  context?: { requestId?: string; sessionId?: string; impersonatedBy?: string }
+}
+
+/** Reads the {@link AuditRequestContext} of the request being served; empty outside a request. */
+export function ambientAuditContext(): AuditRequestContext {
+  const ambient = getRequestContext()
+  if (!ambient) return {}
+  const { requestId, session, headers, auth } = ambient
+  return {
+    surface: ambient.client?.surface,
+    ...(headers && auth && DIRECT_CALLER_AUTH_KINDS.has(auth.kind) ? { request: { headers } } : {}),
+    context: {
+      requestId,
+      ...(session ? { sessionId: session.id } : {}),
+      ...(session?.impersonatedBy ? { impersonatedBy: session.impersonatedBy } : {}),
+    },
+  }
+}
+
+/**
+ * Bytes of metadata an entry may hold. Kept under the smallest row limit of the SIEM destinations
+ * audit entries are exported to (64,000 bytes), with room for the entry's other fields.
+ */
+const MAX_METADATA_BYTES = 48_000
+
+/**
+ * `metadata`, without its largest fields when it is over {@link MAX_METADATA_BYTES}. The dropped
+ * fields are named in `truncatedFields`, so a reader can tell the entry is partial.
+ */
+function boundedMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
+  const sizeOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? '', 'utf8')
+  let size = sizeOf(metadata)
+  if (size <= MAX_METADATA_BYTES) return metadata
+
+  const kept = { ...metadata }
+  const truncatedFields: string[] = []
+  const largestFirst = Object.keys(metadata)
+    .map((name) => ({ name, size: sizeOf(metadata[name]) }))
+    .sort((a, b) => b.size - a.size)
+  for (const field of largestFirst) {
+    if (size <= MAX_METADATA_BYTES) break
+    delete kept[field.name]
+    truncatedFields.push(field.name)
+    size -= field.size
+  }
+  return { ...kept, truncatedFields }
+}
+
+/**
  * Fire-and-forget audit log write. Never throws; failures are logged.
  * Resolves actorName/actorEmail from the user table when both are omitted.
  */
@@ -93,15 +162,16 @@ export function recordAuditBatch(entries: AuditLogParams[]): void {
  * are taken as-is — lazy actor resolution is layered on top by
  * {@link recordAudit} only.
  *
- * The surface is passed explicitly: immediate writes take it from
- * {@link ambientSurface}, deferred writes from when the entry was recorded.
+ * The request context is passed explicitly: immediate writes take it from
+ * {@link ambientAuditContext}, deferred writes from when the entry was recorded.
  */
 function buildAuditRow(
   params: AuditLogParams,
   actor: { actorId: string | null; actorName?: string | null; actorEmail?: string | null },
-  surface: string | undefined,
+  ambient: AuditRequestContext,
   id = generateShortId()
 ) {
+  const request = params.request ?? ambient.request
   return {
     id,
     workspaceId: params.workspaceId || null,
@@ -113,33 +183,27 @@ function buildAuditRow(
     actorEmail: actor.actorEmail ?? undefined,
     resourceName: params.resourceName,
     description: params.description,
-    metadata: correlatedMetadata(params.metadata),
-    ipAddress: params.request ? clientIpResolver.resolve(params.request.headers) : undefined,
-    userAgent: params.request?.headers.get('user-agent') ?? undefined,
-    surface,
+    metadata: boundedMetadata({
+      ...correlatedMetadata(params.metadata),
+      ...(ambient.context ? { context: ambient.context } : {}),
+    }),
+    ipAddress: request ? clientIpResolver.resolve(request.headers) : undefined,
+    userAgent: request?.headers.get('user-agent') ?? undefined,
+    surface: ambient.surface,
   }
 }
 
 /**
- * The surface of the request being served, which the route wrapper resolves
- * once per request, so every entry recorded while serving it is attributed
- * without each caller passing it. It is absent outside a request.
- */
-export function ambientSurface(): string | undefined {
-  return getRequestContext()?.client?.surface
-}
-
-/**
  * Writes an entry recorded earlier, outside the request that produced it, with
- * the surface captured when it was recorded. Throws on failure so the caller
+ * the request context captured when it was recorded. Throws on failure so the caller
  * logs what it lost.
  */
 export async function insertDeferredAuditEntry(
   params: AuditLogParams,
-  surface: string | undefined
+  ambient: AuditRequestContext
 ): Promise<void> {
   const actor = await resolveAuditActor(params)
-  await db.insert(auditLog).values(buildAuditRow(params, actor, surface))
+  await db.insert(auditLog).values(buildAuditRow(params, actor, ambient))
 }
 
 /**
@@ -157,17 +221,18 @@ export async function recordAuditOnce(
 ): Promise<void> {
   if (!id.trim()) throw new Error('Idempotent audit ID must not be empty')
 
+  const ambient = ambientAuditContext()
   const actor = await resolveAuditActor(params, executor)
   await executor
     .insert(auditLog)
-    .values(buildAuditRow(params, actor, ambientSurface(), id))
+    .values(buildAuditRow(params, actor, ambient, id))
     .onConflictDoNothing({ target: auditLog.id })
 }
 
 async function insertAuditLogBatch(entries: AuditLogParams[]): Promise<void> {
   if (entries.length === 0) return
 
-  const surface = ambientSurface()
+  const ambient = ambientAuditContext()
   const rows = entries.map((params) =>
     buildAuditRow(
       params,
@@ -176,7 +241,7 @@ async function insertAuditLogBatch(entries: AuditLogParams[]): Promise<void> {
         actorName: params.actorName,
         actorEmail: params.actorEmail,
       },
-      surface
+      ambient
     )
   )
 
@@ -186,8 +251,9 @@ async function insertAuditLogBatch(entries: AuditLogParams[]): Promise<void> {
 }
 
 async function insertAuditLog(params: AuditLogParams): Promise<void> {
+  const ambient = ambientAuditContext()
   const actor = await resolveAuditActor(params)
-  await db.insert(auditLog).values(buildAuditRow(params, actor, ambientSurface()))
+  await db.insert(auditLog).values(buildAuditRow(params, actor, ambient))
 }
 
 async function resolveAuditActor(
