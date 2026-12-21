@@ -188,22 +188,22 @@ export const updateSurveyTool: ToolConfig<PostHogUpdateSurveyParams, PostHogUpda
       body: (params) => {
         const body: Record<string, any> = {}
 
-        if (params.name !== undefined) body.name = params.name
-        if (params.description !== undefined) body.description = params.description
-        if (params.type !== undefined) body.type = params.type
+        if (params.name != null) body.name = params.name
+        if (params.description != null) body.description = params.description
+        if (params.type != null) body.type = params.type
         if (params.questions) body.questions = JSON.parse(params.questions)
-        if (params.startDate !== undefined) body.start_date = params.startDate
-        if (params.endDate !== undefined) body.end_date = params.endDate
+        if (params.startDate != null) body.start_date = params.startDate
+        if (params.endDate != null) body.end_date = params.endDate
         if (params.appearance) body.appearance = JSON.parse(params.appearance)
         if (params.conditions) body.conditions = JSON.parse(params.conditions)
         if (params.targetingFlagFilters) {
           body.targeting_flag_filters = JSON.parse(params.targetingFlagFilters)
         }
-        if (params.linkedFlagId !== undefined && params.linkedFlagId !== '') {
+        if (params.linkedFlagId != null && params.linkedFlagId !== '') {
           body.linked_flag_id = params.linkedFlagId
         }
-        if (params.responsesLimit !== undefined) body.responses_limit = params.responsesLimit
-        if (params.archived !== undefined) body.archived = params.archived
+        if (params.responsesLimit != null) body.responses_limit = params.responsesLimit
+        if (params.archived != null) body.archived = params.archived
 
         return body
       },

@@ -35,10 +35,10 @@ const buildUpdateCalendarUrl = (params: GoogleCalendarUpdateCalendarParams) => {
 
 const buildUpdateCalendarBody = (params: GoogleCalendarUpdateCalendarParams) => {
   const body: Record<string, string> = {}
-  if (params.summary !== undefined) body.summary = params.summary
-  if (params.description !== undefined) body.description = params.description
-  if (params.location !== undefined) body.location = params.location
-  if (params.timeZone !== undefined) body.timeZone = params.timeZone
+  if (params.summary != null) body.summary = params.summary
+  if (params.description != null) body.description = params.description
+  if (params.location != null) body.location = params.location
+  if (params.timeZone != null) body.timeZone = params.timeZone
   return body
 }
 

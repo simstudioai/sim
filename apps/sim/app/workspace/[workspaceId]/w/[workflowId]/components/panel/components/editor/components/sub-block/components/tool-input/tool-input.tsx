@@ -45,6 +45,7 @@ import {
   reindexToolCanonicalModes,
   resolveDependencyValue,
 } from '@/lib/workflows/subblocks/visibility'
+import { seedToolRowParams } from '@/lib/workflows/tool-input/seeds'
 import { buildToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
 import {
   buildAgentToolUsageControlCanonicalKey,
@@ -111,7 +112,7 @@ import type { ActiveSearchTarget } from '@/stores/panel/editor/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import { getToolMetadata } from '@/tools/metadata'
-import { buildSubBlocksFromJsonSchema, encodeToolParamValue } from '@/tools/param-shape'
+import { buildSubBlocksFromJsonSchema } from '@/tools/param-shape'
 import {
   formatParameterLabel,
   getSubBlocksForToolInput,
@@ -778,27 +779,17 @@ export const ToolInput = memo(function ToolInput({
       const initialSubBlocks = getSubBlocksForToolInput(
         toolId,
         toolBlock.type,
-        undefined,
+        defaultOperation ? { operation: defaultOperation } : undefined,
         {},
         toolBlock
       )
       if (!initialSubBlocks) return
 
-      const initialParams: Record<string, string> = {}
-
-      initialSubBlocks.subBlocks.forEach((sb) => {
-        if (initialParams[sb.id] !== undefined) return
-        const seeded = sb.value ? sb.value({}) : sb.defaultValue
-        if (seeded !== undefined && seeded !== null) {
-          initialParams[sb.id] = encodeToolParamValue(seeded)
-        }
-      })
-
       const newTool: StoredTool = {
         type: toolBlock.type,
         title: toolBlock.name,
         toolId: toolId,
-        params: initialParams,
+        params: seedToolRowParams(initialSubBlocks.subBlocks, defaultOperation),
         isExpanded: true,
         operation: defaultOperation,
         usageControl: 'auto',

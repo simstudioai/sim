@@ -152,19 +152,19 @@ export const updateDnsRecordTool: ToolConfig<
        * `comment` is deliberately not guarded: an empty comment is how the API
        * clears a stored comment, which is a real thing a caller asks for.
        */
-      if (params.type !== undefined && params.type !== '') body.type = params.type
-      if (params.name !== undefined && params.name !== '') body.name = params.name
-      if (params.content !== undefined && params.content !== '') body.content = params.content
-      if (params.ttl !== undefined) body.ttl = Number(params.ttl)
-      if (params.proxied !== undefined) body.proxied = params.proxied
-      if (params.priority !== undefined) body.priority = Number(params.priority)
-      if (params.comment !== undefined) body.comment = params.comment
+      if (params.type != null && params.type !== '') body.type = params.type
+      if (params.name != null && params.name !== '') body.name = params.name
+      if (params.content != null && params.content !== '') body.content = params.content
+      if (params.ttl != null) body.ttl = Number(params.ttl)
+      if (params.proxied != null) body.proxied = params.proxied
+      if (params.priority != null) body.priority = Number(params.priority)
+      if (params.comment != null) body.comment = params.comment
       const tags = parseCsvParam(params.tags)
       if (tags) body.tags = tags
-      if (params.settings !== undefined && params.settings !== '')
+      if (params.settings != null && params.settings !== '')
         body.settings = parseJsonObjectParam(params.settings, 'settings')
-      if (params.private_routing !== undefined) body.private_routing = params.private_routing
-      if (params.data !== undefined && params.data !== '')
+      if (params.private_routing != null) body.private_routing = params.private_routing
+      if (params.data != null && params.data !== '')
         body.data = parseJsonObjectParam(params.data, 'data')
       if (params.clearComment === true) body.comment = ''
       return body

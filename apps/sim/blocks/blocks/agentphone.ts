@@ -347,6 +347,7 @@ export const AgentPhoneBlock: BlockConfig = {
       id: 'metadata',
       title: 'Metadata',
       type: 'long-input',
+      nullClears: true,
       placeholder: '{"customerName":"Jane","orderId":"ORD-12345"}',
       condition: { field: 'operation', value: 'update_conversation' },
       wandConfig: {

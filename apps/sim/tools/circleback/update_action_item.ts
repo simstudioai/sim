@@ -72,8 +72,8 @@ export const updateActionItemTool: ToolConfig<
     headers: (params) => circlebackHeaders(params.apiKey),
     body: (params) => {
       const body: Record<string, unknown> = {}
-      if (params.title !== undefined && params.title !== '') body.title = params.title
-      if (params.description !== undefined && params.description !== '') {
+      if (params.title != null && params.title !== '') body.title = params.title
+      if (params.description != null && params.description !== '') {
         body.description = params.description
       }
       if (params.assigneeProfileId !== undefined && params.assigneeProfileId !== '') {

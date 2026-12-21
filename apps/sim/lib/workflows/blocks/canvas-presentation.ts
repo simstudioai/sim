@@ -1,3 +1,4 @@
+import { resolveCreationValue } from '@/lib/workflows/subblocks/defaults'
 import { resolveDropdownLabel } from '@/lib/workflows/subblocks/display'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 
@@ -42,15 +43,8 @@ export function getDefaultBlockName(config: CanvasPresentationConfig): string {
 
   const seeded: Record<string, unknown> = {}
   for (const subBlock of config.subBlocks) {
-    if (typeof subBlock.value === 'function') {
-      try {
-        seeded[subBlock.id] = subBlock.value({})
-      } catch {
-        /* A generator needing values cannot run here; the fallbacks cover it. */
-      }
-    } else if (subBlock.defaultValue !== undefined) {
-      seeded[subBlock.id] = subBlock.defaultValue
-    }
+    const created = resolveCreationValue(subBlock, {})
+    if (created !== undefined) seeded[subBlock.id] = created
   }
 
   const operationTitle = getOperationTitle(

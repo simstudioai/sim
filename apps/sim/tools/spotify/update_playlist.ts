@@ -64,9 +64,9 @@ export const spotifyUpdatePlaylistTool: ToolConfig<
     }),
     body: (params) => {
       const body: Record<string, any> = {}
-      if (params.name !== undefined) body.name = params.name
-      if (params.description !== undefined) body.description = params.description
-      if (params.public !== undefined) body.public = params.public
+      if (params.name) body.name = params.name
+      if (params.description) body.description = params.description
+      if (typeof params.public === 'boolean') body.public = params.public
       return body
     },
   },

@@ -90,7 +90,7 @@ export const stripeUpdateProductTool: ToolConfig<
 
       if (params.name) formData.append('name', params.name)
       if (params.description) formData.append('description', params.description)
-      if (params.active !== undefined) formData.append('active', String(params.active))
+      if (params.active != null) formData.append('active', String(params.active))
 
       if (params.images) {
         params.images.forEach((image: string, index: number) => {

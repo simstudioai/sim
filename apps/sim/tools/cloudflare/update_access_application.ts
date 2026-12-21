@@ -342,10 +342,10 @@ export const updateAccessApplicationTool: ToolConfig<
       const allowedIdps = parseCsvParam(params.allowedIdps)
       if (allowedIdps) body.allowed_idps = allowedIdps
 
-      if (params.appLauncherVisible !== undefined) {
+      if (params.appLauncherVisible != null) {
         body.app_launcher_visible = params.appLauncherVisible
       }
-      if (params.autoRedirectToIdentity !== undefined) {
+      if (params.autoRedirectToIdentity != null) {
         body.auto_redirect_to_identity = params.autoRedirectToIdentity
       }
       if (params.customDenyMessage) body.custom_deny_message = params.customDenyMessage
@@ -364,75 +364,69 @@ export const updateAccessApplicationTool: ToolConfig<
       const targetCriteria = parseJsonArrayParam(params.targetCriteria, 'Target Criteria')
       if (targetCriteria) body.target_criteria = targetCriteria
 
-      if (params.destinations !== undefined && params.destinations !== '')
+      if (params.destinations != null && params.destinations !== '')
         body.destinations = parseJsonArrayParam(params.destinations, 'destinations')
-      if (params.oauth_configuration !== undefined && params.oauth_configuration !== '')
+      if (params.oauth_configuration != null && params.oauth_configuration !== '')
         body.oauth_configuration = parseJsonObjectParam(
           params.oauth_configuration,
           'oauth_configuration'
         )
-      if (params.self_hosted_domains !== undefined && params.self_hosted_domains !== '')
+      if (params.self_hosted_domains != null && params.self_hosted_domains !== '')
         body.self_hosted_domains = parseJsonArrayParam(
           params.self_hosted_domains,
           'self_hosted_domains'
         )
-      if (params.user_populations !== undefined && params.user_populations !== '')
+      if (params.user_populations != null && params.user_populations !== '')
         body.user_populations = parseJsonArrayParam(params.user_populations, 'user_populations')
-      if (params.allow_authenticate_via_warp !== undefined)
+      if (params.allow_authenticate_via_warp != null)
         body.allow_authenticate_via_warp = params.allow_authenticate_via_warp
-      if (params.allow_iframe !== undefined) body.allow_iframe = params.allow_iframe
-      if (params.cors_headers !== undefined && params.cors_headers !== '')
+      if (params.allow_iframe != null) body.allow_iframe = params.allow_iframe
+      if (params.cors_headers != null && params.cors_headers !== '')
         body.cors_headers = parseJsonObjectParam(params.cors_headers, 'cors_headers')
-      if (
-        params.custom_non_identity_deny_url !== undefined &&
-        params.custom_non_identity_deny_url !== ''
-      )
+      if (params.custom_non_identity_deny_url != null && params.custom_non_identity_deny_url !== '')
         body.custom_non_identity_deny_url = params.custom_non_identity_deny_url
-      if (params.custom_pages !== undefined && params.custom_pages !== '')
+      if (params.custom_pages != null && params.custom_pages !== '')
         body.custom_pages = parseJsonArrayParam(params.custom_pages, 'custom_pages')
-      if (params.eager_redirect_cookie_setting !== undefined)
+      if (params.eager_redirect_cookie_setting != null)
         body.eager_redirect_cookie_setting = params.eager_redirect_cookie_setting
-      if (params.enable_binding_cookie !== undefined)
+      if (params.enable_binding_cookie != null)
         body.enable_binding_cookie = params.enable_binding_cookie
-      if (params.http_only_cookie_attribute !== undefined)
+      if (params.http_only_cookie_attribute != null)
         body.http_only_cookie_attribute = params.http_only_cookie_attribute
-      if (params.mfa_config !== undefined && params.mfa_config !== '')
+      if (params.mfa_config != null && params.mfa_config !== '')
         body.mfa_config = parseJsonObjectParam(params.mfa_config, 'mfa_config')
-      if (params.options_preflight_bypass !== undefined)
+      if (params.options_preflight_bypass != null)
         body.options_preflight_bypass = params.options_preflight_bypass
-      if (params.path_cookie_attribute !== undefined)
+      if (params.path_cookie_attribute != null)
         body.path_cookie_attribute = params.path_cookie_attribute
       if (
-        params.read_service_tokens_from_header !== undefined &&
+        params.read_service_tokens_from_header != null &&
         params.read_service_tokens_from_header !== ''
       )
         body.read_service_tokens_from_header = params.read_service_tokens_from_header
-      if (
-        params.same_site_cookie_attribute !== undefined &&
-        params.same_site_cookie_attribute !== ''
-      )
+      if (params.same_site_cookie_attribute != null && params.same_site_cookie_attribute !== '')
         body.same_site_cookie_attribute = params.same_site_cookie_attribute
-      if (params.scim_config !== undefined && params.scim_config !== '')
+      if (params.scim_config != null && params.scim_config !== '')
         body.scim_config = parseJsonObjectParam(params.scim_config, 'scim_config')
-      if (params.service_auth_401_redirect !== undefined)
+      if (params.service_auth_401_redirect != null)
         body.service_auth_401_redirect = params.service_auth_401_redirect
-      if (params.skip_interstitial !== undefined) body.skip_interstitial = params.skip_interstitial
-      if (params.use_clientless_isolation_app_launcher_url !== undefined)
+      if (params.skip_interstitial != null) body.skip_interstitial = params.skip_interstitial
+      if (params.use_clientless_isolation_app_launcher_url != null)
         body.use_clientless_isolation_app_launcher_url =
           params.use_clientless_isolation_app_launcher_url
-      if (params.app_launcher_logo_url !== undefined && params.app_launcher_logo_url !== '')
+      if (params.app_launcher_logo_url != null && params.app_launcher_logo_url !== '')
         body.app_launcher_logo_url = params.app_launcher_logo_url
-      if (params.bg_color !== undefined && params.bg_color !== '') body.bg_color = params.bg_color
-      if (params.footer_links !== undefined && params.footer_links !== '')
+      if (params.bg_color != null && params.bg_color !== '') body.bg_color = params.bg_color
+      if (params.footer_links != null && params.footer_links !== '')
         body.footer_links = parseJsonArrayParam(params.footer_links, 'footer_links')
-      if (params.header_bg_color !== undefined && params.header_bg_color !== '')
+      if (params.header_bg_color != null && params.header_bg_color !== '')
         body.header_bg_color = params.header_bg_color
-      if (params.landing_page_design !== undefined && params.landing_page_design !== '')
+      if (params.landing_page_design != null && params.landing_page_design !== '')
         body.landing_page_design = parseJsonObjectParam(
           params.landing_page_design,
           'landing_page_design'
         )
-      if (params.skip_app_launcher_login_page !== undefined)
+      if (params.skip_app_launcher_login_page != null)
         body.skip_app_launcher_login_page = params.skip_app_launcher_login_page
       return body
     },

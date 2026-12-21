@@ -76,8 +76,8 @@ export const updatePageElementAltTextTool: ToolConfig<
       if (!objectId) throw new Error('Object ID is required')
 
       const updateRequest: Record<string, unknown> = { objectId }
-      if (params.title !== undefined) updateRequest.title = params.title
-      if (params.description !== undefined) updateRequest.description = params.description
+      if (params.title != null) updateRequest.title = params.title
+      if (params.description != null) updateRequest.description = params.description
 
       return { requests: [{ updatePageElementAltText: updateRequest }] }
     },

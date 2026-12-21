@@ -136,19 +136,19 @@ export const updateUserTool: ToolConfig<ThriveUpdateUserParams, ThriveUserRespon
     headers: (params) => getThriveHeaders(params.tenantId, params.apiKey),
     body: (params) => {
       const body: Record<string, any> = {}
-      if (params.firstName !== undefined) body.firstName = params.firstName
-      if (params.lastName !== undefined) body.lastName = params.lastName
-      if (params.email !== undefined) body.email = params.email
+      if (params.firstName != null) body.firstName = params.firstName
+      if (params.lastName != null) body.lastName = params.lastName
+      if (params.email != null) body.email = params.email
       if (params.loginMethod) body.loginMethod = params.loginMethod
       if (params.role) body.role = params.role
-      if (params.jobTitle !== undefined) body.jobTitle = params.jobTitle
-      if (params.managerRef !== undefined) body.managerRef = params.managerRef
-      if (params.startDate !== undefined) body.startDate = params.startDate
-      if (params.endDate !== undefined) body.endDate = params.endDate
-      if (params.timeZone !== undefined) body.timeZone = params.timeZone
-      if (params.languageCode !== undefined) body.languageCode = params.languageCode
-      if (params.sso !== undefined) body.sso = params.sso
-      if (params.domain !== undefined) body.domain = params.domain
+      if (params.jobTitle != null) body.jobTitle = params.jobTitle
+      if (params.managerRef != null) body.managerRef = params.managerRef
+      if (params.startDate != null) body.startDate = params.startDate
+      if (params.endDate != null) body.endDate = params.endDate
+      if (params.timeZone != null) body.timeZone = params.timeZone
+      if (params.languageCode != null) body.languageCode = params.languageCode
+      if (params.sso != null) body.sso = params.sso
+      if (params.domain != null) body.domain = params.domain
       if (params.additionalFields) {
         body.additionalFields = parseThriveJsonObject(params.additionalFields, 'additionalFields')
       }

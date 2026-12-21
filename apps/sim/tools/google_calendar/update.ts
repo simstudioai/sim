@@ -133,7 +133,7 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
       const calendarId = params.calendarId || 'primary'
       const queryParams = new URLSearchParams()
 
-      if (params.sendUpdates !== undefined) {
+      if (params.sendUpdates != null) {
         queryParams.append('sendUpdates', params.sendUpdates)
       }
       if (params.addGoogleMeet) {
@@ -160,23 +160,23 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
         assertRecurringTimeZone([params.startDateTime, params.endDateTime], params.timeZone)
       }
 
-      if (params.summary !== undefined) {
+      if (params.summary != null) {
         updateData.summary = params.summary
       }
 
-      if (params.description !== undefined) {
+      if (params.description != null) {
         updateData.description = params.description
       }
 
-      if (params.location !== undefined) {
+      if (params.location != null) {
         updateData.location = params.location
       }
 
-      if (params.startDateTime !== undefined) {
+      if (params.startDateTime) {
         updateData.start = buildEventDateTime(params.startDateTime, params.timeZone)
       }
 
-      if (params.endDateTime !== undefined) {
+      if (params.endDateTime) {
         updateData.end = buildEventDateTime(params.endDateTime, params.timeZone)
       }
 

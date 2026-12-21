@@ -70,9 +70,9 @@ export const updateMeetingTool: ToolConfig<
     headers: (params) => circlebackHeaders(params.apiKey),
     body: (params) => {
       const body: Record<string, string> = {}
-      if (params.name !== undefined && params.name !== '') body.name = params.name
-      if (params.notes !== undefined && params.notes !== '') body.notes = params.notes
-      if (params.privateNotes !== undefined && params.privateNotes !== '') {
+      if (params.name != null && params.name !== '') body.name = params.name
+      if (params.notes != null && params.notes !== '') body.notes = params.notes
+      if (params.privateNotes != null && params.privateNotes !== '') {
         body.privateNotes = params.privateNotes
       }
       return body

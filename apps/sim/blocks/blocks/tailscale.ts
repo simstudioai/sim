@@ -592,6 +592,7 @@ export const TailscaleBlock: BlockConfig = {
           id: 'auditor',
         },
       ],
+      fillWhenShown: 'owner',
       condition: {
         field: 'operation',
         value: 'set_user_role',

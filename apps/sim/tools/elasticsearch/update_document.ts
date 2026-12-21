@@ -93,7 +93,7 @@ export const updateDocumentTool: ToolConfig<
         }
       )}`
 
-      if (params.retryOnConflict !== undefined) {
+      if (params.retryOnConflict != null) {
         url += `?retry_on_conflict=${params.retryOnConflict}`
       }
 

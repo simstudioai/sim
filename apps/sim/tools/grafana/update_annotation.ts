@@ -83,7 +83,7 @@ export const updateAnnotationTool: ToolConfig<
     body: (params) => {
       const body: Record<string, unknown> = {}
 
-      if (params.text !== undefined) body.text = params.text
+      if (params.text != null) body.text = params.text
       if (params.time) body.time = params.time
       if (params.timeEnd) body.timeEnd = params.timeEnd
 

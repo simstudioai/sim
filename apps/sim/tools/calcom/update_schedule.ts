@@ -97,19 +97,19 @@ export const updateScheduleTool: ToolConfig<
         availability?: CalcomAvailability[]
       } = {}
 
-      if (params.name !== undefined) {
+      if (params.name != null) {
         body.name = params.name
       }
 
-      if (params.timeZone !== undefined) {
+      if (params.timeZone != null) {
         body.timeZone = params.timeZone
       }
 
-      if (params.isDefault !== undefined) {
+      if (params.isDefault != null) {
         body.isDefault = params.isDefault
       }
 
-      if (params.availability !== undefined) {
+      if (params.availability != null) {
         body.availability = params.availability
       }
 

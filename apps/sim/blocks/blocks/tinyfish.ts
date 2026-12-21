@@ -203,6 +203,7 @@ Return ONLY the JSON Schema - no explanations, no extra text.`,
       title: 'Proxy Country',
       type: 'dropdown',
       options: PROXY_COUNTRY_OPTIONS,
+      fillWhenShown: 'US',
       condition: {
         field: 'operation',
         value: AUTOMATION_OPERATIONS,

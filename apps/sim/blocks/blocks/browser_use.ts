@@ -80,6 +80,7 @@ export const BrowserUseBlock: BlockConfig = {
         { label: 'Claude Opus 5', id: 'claude-opus-5' },
         { label: 'Llama 4 Maverick', id: 'llama-4-maverick-17b-128e-instruct' },
       ],
+      fillWhenShown: 'browser-use-llm',
     },
     {
       id: 'profile_id',
@@ -110,6 +111,7 @@ export const BrowserUseBlock: BlockConfig = {
         { label: 'Enabled', id: 'true' },
         { label: 'Disabled', id: 'false' },
       ],
+      fillWhenShown: 'auto',
       mode: 'advanced',
     },
     {

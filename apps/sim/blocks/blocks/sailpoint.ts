@@ -396,6 +396,7 @@ export const SailPointBlock: BlockConfig = {
         { label: 'Type-ahead query', id: 'TYPEAHEAD' },
       ],
       value: (params) => (params.operation === 'sailpoint_search_aggregate' ? '' : 'SAILPOINT'),
+      dependsOn: ['operation'],
       condition: { field: 'operation', value: SEARCH_OPERATIONS },
       required: {
         field: 'operation',

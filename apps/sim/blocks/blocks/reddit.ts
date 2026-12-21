@@ -2,7 +2,7 @@ import { RedditIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { isToolCall, mapperOperation } from '@/blocks/utils'
+import { isToolCall, mapperOperation, parseOptionalBooleanInput } from '@/blocks/utils'
 
 const REPORT_REASON_FIELD = ['reportReason', 'reportOtherReason'] as const
 
@@ -255,6 +255,7 @@ export const RedditBlock: BlockConfig = {
         { label: 'Year', id: 'year' },
         { label: 'All Time', id: 'all' },
       ],
+      fillWhenShown: 'hour',
       condition: {
         field: 'operation',
         value: 'get_posts',
@@ -371,6 +372,7 @@ export const RedditBlock: BlockConfig = {
         { label: 'Year', id: 'year' },
         { label: 'All Time', id: 'all' },
       ],
+      fillWhenShown: 'hour',
       condition: { field: 'operation', value: 'get_controversial' },
     },
     {
@@ -435,6 +437,7 @@ Return ONLY the search query - no explanations, no extra text.`,
         { label: 'Year', id: 'year' },
         { label: 'All Time', id: 'all' },
       ],
+      fillWhenShown: 'hour',
       condition: { field: 'operation', value: 'search' },
     },
     {
@@ -765,6 +768,7 @@ Return ONLY the message content - no meta-commentary.`,
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
+      fillWhenShown: 'false',
       condition: { field: 'operation', value: 'get_messages' },
       mode: 'advanced',
     },
@@ -805,6 +809,7 @@ Return ONLY the message content - no meta-commentary.`,
         { label: 'Year', id: 'year' },
         { label: 'All Time', id: 'all' },
       ],
+      fillWhenShown: 'hour',
       condition: {
         field: 'operation',
         value: ['get_user_posts', 'get_user_comments'],
@@ -964,6 +969,7 @@ Return ONLY the message content - no meta-commentary.`,
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
+      fillWhenShown: 'false',
       condition: { field: 'operation', value: 'mod_distinguish' },
       mode: 'advanced',
     },
@@ -1375,7 +1381,7 @@ Return ONLY the message content - no meta-commentary.`,
           return {
             id: pick(inputs.modThingId, 'id'),
             how: pick(inputs.distinguishHow, 'how'),
-            sticky: optionalFlag(inputs.distinguishSticky, 'sticky'),
+            sticky: parseOptionalBooleanInput(pick(inputs.distinguishSticky, 'sticky')),
             oauthCredential,
           }
         }

@@ -165,6 +165,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       condition: { field: 'operation', value: 'create' },
       dependsOn: ['operation'],
       options: noChangeOptionsUnless(['create'], TASK_STATUS_OPTIONS),
+      fillWhenShown: 'needsAction',
     },
 
     {
@@ -213,6 +214,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       id: 'due',
       title: 'New Due Date',
       type: 'short-input',
+      nullClears: true,
       placeholder: '2025-06-03T00:00:00.000Z',
       condition: { field: 'operation', value: 'update' },
       wandConfig: {
@@ -252,6 +254,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
         { label: 'Yes', id: 'true' },
         { label: 'No', id: 'false' },
       ],
+      fillWhenShown: 'true',
     },
     {
       id: 'showHidden',

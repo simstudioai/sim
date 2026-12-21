@@ -45,8 +45,8 @@ export const linqUpdateChatTool: ToolConfig<LinqUpdateChatParams, LinqUpdateChat
     headers: (params) => linqHeaders(params.apiKey),
     body: (params) => {
       const body: Record<string, unknown> = {}
-      if (params.displayName !== undefined) body.display_name = params.displayName
-      if (params.groupChatIcon !== undefined) body.group_chat_icon = params.groupChatIcon
+      if (params.displayName != null) body.display_name = params.displayName
+      if (params.groupChatIcon != null) body.group_chat_icon = params.groupChatIcon
       return body
     },
   },

@@ -54,9 +54,9 @@ export const linqUpdateContactCardTool: ToolConfig<
     headers: (params) => linqHeaders(params.apiKey),
     body: (params) => {
       const body: Record<string, unknown> = {}
-      if (params.firstName !== undefined) body.first_name = params.firstName
-      if (params.lastName !== undefined) body.last_name = params.lastName
-      if (params.imageUrl !== undefined) body.image_url = params.imageUrl
+      if (params.firstName != null) body.first_name = params.firstName
+      if (params.lastName != null) body.last_name = params.lastName
+      if (params.imageUrl != null) body.image_url = params.imageUrl
       return body
     },
   },

@@ -107,6 +107,7 @@
     "check:unused-exports": "bun run scripts/check-unused-exports.ts",
     "check:explicit-any": "bun run scripts/check-explicit-any.ts",
     "check:mapper-operation": "bun run scripts/check-mapper-operation.ts",
+    "check:update-defaults": "bun run apps/sim/scripts/check-update-defaults.ts",
     "check:file-names": "bun run scripts/check-file-names.ts",
     "check:source-conventions": "bun run scripts/check-source-conventions.ts",
     "check:test-types": "bun run scripts/check-test-types.ts",

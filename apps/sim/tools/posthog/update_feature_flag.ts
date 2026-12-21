@@ -128,11 +128,11 @@ export const updateFeatureFlagTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = {}
 
-      if (params.name !== undefined) {
+      if (params.name != null) {
         body.name = params.name
       }
 
-      if (params.key !== undefined && params.key !== '') {
+      if (params.key != null && params.key !== '') {
         body.key = params.key
       }
 
@@ -144,15 +144,15 @@ export const updateFeatureFlagTool: ToolConfig<
         }
       }
 
-      if (params.active !== undefined) {
+      if (params.active != null) {
         body.active = params.active
       }
 
-      if (params.ensureExperienceContinuity !== undefined) {
+      if (params.ensureExperienceContinuity != null) {
         body.ensure_experience_continuity = params.ensureExperienceContinuity
       }
 
-      if (params.rolloutPercentage !== undefined) {
+      if (params.rolloutPercentage != null) {
         body.rollout_percentage = params.rolloutPercentage
       }
 

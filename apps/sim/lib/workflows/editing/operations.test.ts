@@ -79,6 +79,28 @@ const MOCK_REGISTRY_BLOCKS: Record<string, any> = {
       { id: 'triggerConfig', type: 'trigger-config' },
     ],
   },
+  playlist: {
+    type: 'playlist',
+    name: 'Playlist',
+    tools: { access: ['playlist_create', 'playlist_update'] },
+    subBlocks: [
+      {
+        id: 'operation',
+        type: 'dropdown',
+        options: [
+          { label: 'Create', id: 'create' },
+          { label: 'Update', id: 'update' },
+        ],
+      },
+      {
+        id: 'public',
+        type: 'switch',
+        value: (params: Record<string, unknown>) =>
+          params.operation === 'create' ? true : undefined,
+        dependsOn: ['operation'],
+      },
+    ],
+  },
   jira: {
     type: 'jira',
     name: 'Jira',
@@ -331,7 +353,54 @@ function makeDependentWorkflow() {
   }
 }
 
+function makePlaylistWorkflow(operation: string, isPublic: boolean | null) {
+  return {
+    blocks: {
+      'playlist-1': {
+        id: 'playlist-1',
+        type: 'playlist',
+        name: 'Playlist 1',
+        position: { x: 0, y: 0 },
+        enabled: true,
+        subBlocks: {
+          operation: { id: 'operation', type: 'dropdown', value: operation },
+          public: { id: 'public', type: 'switch', value: isPublic },
+        },
+        outputs: {},
+        data: {},
+      },
+    },
+    edges: [],
+    loops: {},
+    parallels: {},
+  }
+}
+
 describe('handleEditOperation dependent inputs', () => {
+  it("unsets a create default when the operation changes to an update, so the update doesn't send it", () => {
+    const { state } = applyOperationsToWorkflowState(makePlaylistWorkflow('create', true), [
+      {
+        operation_type: 'edit',
+        block_id: 'playlist-1',
+        params: { inputs: { operation: 'update' } },
+      },
+    ])
+
+    expect(state.blocks['playlist-1'].subBlocks.public.value).toBeNull()
+  })
+
+  it('brings back the create default when the operation changes to a create', () => {
+    const { state } = applyOperationsToWorkflowState(makePlaylistWorkflow('update', null), [
+      {
+        operation_type: 'edit',
+        block_id: 'playlist-1',
+        params: { inputs: { operation: 'create' } },
+      },
+    ])
+
+    expect(state.blocks['playlist-1'].subBlocks.public.value).toBe(true)
+  })
+
   it('clears omitted descendants transitively when a parent changes', () => {
     const { state } = applyOperationsToWorkflowState(makeDependentWorkflow(), [
       {

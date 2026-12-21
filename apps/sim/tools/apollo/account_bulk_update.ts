@@ -117,7 +117,7 @@ export const apolloAccountBulkUpdateTool: ToolConfig<
           'Apollo account bulk update cannot combine account_ids with array-form account_attributes. Use account_ids with name/owner_id (or object-form account_attributes), or use array-form account_attributes alone (each entry carries its own id).'
         )
       }
-      if (params.async !== undefined) body.async = params.async
+      if (params.async != null) body.async = params.async
       return body
     },
   },

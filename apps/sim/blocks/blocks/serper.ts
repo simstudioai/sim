@@ -59,6 +59,7 @@ export const SerperBlock: BlockConfig = {
         { label: '50', id: '50' },
         { label: '100', id: '100' },
       ],
+      fillWhenShown: '10',
     },
     {
       id: 'gl',
@@ -72,6 +73,7 @@ export const SerperBlock: BlockConfig = {
         { label: 'DE', id: 'DE' },
         { label: 'FR', id: 'FR' },
       ],
+      fillWhenShown: 'US',
     },
     {
       id: 'hl',
@@ -84,6 +86,7 @@ export const SerperBlock: BlockConfig = {
         { label: 'de', id: 'de' },
         { label: 'it', id: 'it' },
       ],
+      fillWhenShown: 'en',
     },
     {
       id: 'apiKey',

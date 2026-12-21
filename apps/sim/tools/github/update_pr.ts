@@ -73,10 +73,10 @@ export const updatePRTool: ToolConfig<UpdatePRParams, PRResponse> = {
     }),
     body: (params) => {
       const body: Record<string, any> = {}
-      if (params.title !== undefined) body.title = params.title
-      if (params.body !== undefined) body.body = params.body
+      if (params.title != null) body.title = params.title
+      if (params.body != null) body.body = params.body
       if (params.state) body.state = params.state
-      if (params.base !== undefined) body.base = params.base
+      if (params.base != null) body.base = params.base
       return body
     },
   },

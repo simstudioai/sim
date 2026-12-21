@@ -88,7 +88,7 @@ export const modDistinguishTool: ToolConfig<
         api_type: 'json',
       })
 
-      if (params.sticky !== undefined) {
+      if (params.sticky != null) {
         formData.append('sticky', params.sticky.toString())
       }
 

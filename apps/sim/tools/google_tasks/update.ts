@@ -55,7 +55,7 @@ export const updateTool: ToolConfig<GoogleTasksUpdateParams, GoogleTasksResponse
       required: false,
       visibility: 'user-or-llm',
       description:
-        'New due date in RFC 3339 format. Google Tasks stores only the date; the time is discarded',
+        'New due date in RFC 3339 format. Google Tasks stores only the date; the time is discarded. Pass null to remove the due date.',
     },
     status: {
       type: 'string',
@@ -74,8 +74,8 @@ export const updateTool: ToolConfig<GoogleTasksUpdateParams, GoogleTasksResponse
     }),
     body: (params) => {
       const body: Record<string, unknown> = {}
-      if (params.title !== undefined) body.title = params.title
-      if (params.notes !== undefined) body.notes = params.notes
+      if (params.title != null) body.title = params.title
+      if (params.notes != null) body.notes = params.notes
       if (params.due !== undefined) body.due = params.due
       if (params.status) body.status = params.status
       return body

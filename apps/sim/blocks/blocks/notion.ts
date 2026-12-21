@@ -6,6 +6,7 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   createVersionedToolSelector,
   mapperOperation,
+  parseOptionalBooleanInput,
   parseOptionalJsonInput,
 } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
@@ -382,6 +383,7 @@ export const NotionBlock: BlockConfig = {
         { label: 'Pages Only', id: 'page' },
         { label: 'Databases Only', id: 'database' },
       ],
+      fillWhenShown: 'all',
       condition: { field: 'operation', value: 'notion_search' },
     },
     // Create Database Fields
@@ -705,16 +707,9 @@ export const NotionBlock: BlockConfig = {
           }
         }
 
-        // Coerce archived flag — agent calls deliver "true"/"false" strings
-        let coercedArchived
-        if (
-          operation === 'notion_update_block' &&
-          archived !== undefined &&
-          archived !== '' &&
-          archived !== 'unchanged'
-        ) {
-          coercedArchived = archived === true || archived === 'true'
-        }
+        // "Leave unchanged" ('unchanged') parses to undefined, like an empty value
+        const coercedArchived =
+          operation === 'notion_update_block' ? parseOptionalBooleanInput(archived) : undefined
 
         let coercedPageSize: number | undefined
         if (pageSize !== undefined && pageSize !== null && pageSize !== '') {
