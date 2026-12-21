@@ -276,7 +276,7 @@ describe('API request bodies past the proxy limit', () => {
   })
 })
 
-describe('signed-in login with an OAuth authorize callback', () => {
+describe('login callbacks with a session cookie', () => {
   function signedInLogin(callbackUrl: string) {
     const url = new URL('https://app.sim.test/login')
     url.searchParams.set('callbackUrl', callbackUrl)
@@ -284,6 +284,16 @@ describe('signed-in login with an OAuth authorize callback', () => {
       headers: { cookie: 'better-auth.session_token=session-token.signature' },
     })
   }
+
+  it('preserves the Zoom install callback when an expired session leaves a cookie', async () => {
+    const response = await proxy(signedInLogin('/marketplace/zoom'))
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('keeps the signed-in redirect for other Marketplace destinations', async () => {
+    const response = await proxy(signedInLogin('/marketplace/zoom/other'))
+    expect(response.headers.get('location')).toBe('https://app.sim.test/home')
+  })
 
   it('shows the form so an OAuth client can reauthenticate its user', async () => {
     const response = await proxy(

@@ -26,6 +26,9 @@ export const LANDING_HREF = '/?home'
  */
 export const WORKSPACES_PATH = '/workspace'
 
+/** The Zoom Marketplace install link doubles as the return path after sign-in. */
+export const ZOOM_MARKETPLACE_PATH = '/marketplace/zoom'
+
 /** Root of the organization surface; `/o` alone resolves like {@link APP_ENTRY_PATH}. */
 const ORGANIZATIONS_PATH = '/o'
 
