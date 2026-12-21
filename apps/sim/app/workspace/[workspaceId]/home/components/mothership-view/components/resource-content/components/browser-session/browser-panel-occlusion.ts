@@ -683,6 +683,17 @@ export function useBrowserPanelOcclusion(
         current = reconcileChainRef.current
         ready = await current
       }
+      // A modal that opened over an outdated frame, or cut a retake short, still gets a new one.
+      const frame = snapshotRenderRef.current?.frame
+      if (
+        ready &&
+        !resized &&
+        screenOcclusionPresentRef.current &&
+        frame &&
+        !snapshotMatchesHost(frame, getHostRectRef.current?.() ?? null)
+      ) {
+        void scheduleReconcile(true)
+      }
       return ready
     },
     [cancelPendingPaint, reconcile, releaseFrameUrls]
