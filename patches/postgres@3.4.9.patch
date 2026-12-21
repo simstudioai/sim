@@ -305,20 +305,20 @@ index c7fba3dace..8d66c0e913 100644
      target_session_attrs: null
    }
 diff --git a/types/index.d.ts b/types/index.d.ts
-index 13c3432f76..db262d26ad 100644
+index 13c3432f76..b81ff7edc8 100644
 --- a/types/index.d.ts
 +++ b/types/index.d.ts
 @@ -113,6 +113,13 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
     * @default true
     */
    fetch_types: boolean;
-+    /**
-+     * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
-+     * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type; one
-+     * whose parameters include an array of no known element type is still described.
-+     * @default true
-+     */
-+    describe_unsafe: boolean;
++  /**
++   * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
++   * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type; one
++   * whose parameters include an array of no known element type is still described.
++   * @default true
++   */
++  describe_unsafe: boolean;
    /**
     * Publications to subscribe to (only relevant when calling `sql.subscribe()`)
     * @default 'alltables'

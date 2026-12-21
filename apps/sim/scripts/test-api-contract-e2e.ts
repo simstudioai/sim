@@ -222,6 +222,7 @@ async function countRoundTrips(
     const before = await readRoundTrips()
     const response = await request()
     await response.text()
+    assert.notEqual(response.status, 429, 'The suite was rate limited, so nothing it saw counts')
     // An early refusal costs less than the real answer, so it must never become the count.
     assert.equal(response.status, expectedStatus, 'A counted request answered differently')
     // Writes left running after the response (an audit row, a key's last use) land in this wait,
