@@ -371,7 +371,8 @@ export const USER_OUTPUT_PROPERTIES = {
   skype: { type: 'string', description: 'Skype handle', optional: true },
   email: {
     type: 'string',
-    description: 'Email address (requires users:read.email scope)',
+    description:
+      'Email address. Empty when the connection was not granted users:read.email. The Sim app connection used in workflows does not request it; use a custom Slack bot with that scope.',
     optional: true,
   },
   is_bot: { type: 'boolean', description: 'Whether the user is a bot' },
@@ -433,7 +434,8 @@ export const USER_SUMMARY_OUTPUT_PROPERTIES = {
   display_name: { type: 'string', description: 'Display name shown in Slack' },
   email: {
     type: 'string',
-    description: 'Email address (requires users:read.email scope)',
+    description:
+      'Email address. Empty when the connection was not granted users:read.email. The Sim app connection used in workflows does not request it; use a custom Slack bot with that scope.',
     optional: true,
   },
   is_bot: { type: 'boolean', description: 'Whether the user is a bot' },

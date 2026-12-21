@@ -24,7 +24,8 @@ export const slackListUserConversationsTool = createSlackWebApiTool({
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated public_channel, private_channel, mpim, im.',
+      description:
+        'Comma-separated public_channel, private_channel, mpim, im (default: public_channel). mpim needs a connection granted mpim:read, such as a custom Slack bot with that scope.',
     },
     exclude_archived: {
       type: 'boolean',

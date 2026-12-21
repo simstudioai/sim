@@ -524,6 +524,12 @@ export interface SubBlockConfig {
    */
   credentialKind?: 'service-account' | 'any'
   /**
+   * Operations whose tool needs a scope the service's OAuth app never requests, so an `'any'`
+   * picker drops its OAuth group for them. It narrows what can be picked, not what runs: a saved
+   * OAuth credential keeps its value, still shows by name, and still reaches the provider.
+   */
+  serviceAccountOperations?: readonly string[]
+  /**
    * Overrides the credential picker's section and connect-row copy. Unset keys
    * fall back to generic provider-derived labels.
    */

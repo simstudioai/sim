@@ -441,7 +441,8 @@ export const SLACK_WORKFLOW_OPERATIONS: readonly SlackWorkflowOperation[] = [
         title: 'Conversation Types',
         type: 'string',
         required: false,
-        description: 'Comma-separated public_channel, private_channel, mpim, im.',
+        description:
+          'Comma-separated public_channel, private_channel, mpim, im (default: public_channel). mpim needs a connection granted mpim:read, such as a custom Slack bot with that scope.',
       },
       {
         id: 'slack_list_user_conversations_exclude_archived',
