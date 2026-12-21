@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TerminalRunResult } from '@sim/terminal-protocol'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { TerminalService } from '@/main/terminal'
 import { spawnTerminalPty } from '@/main/terminal/pty'
 import { buildShellLaunch, detectShell } from '@/main/terminal/shell-integration'
@@ -144,6 +144,9 @@ async function run(
   return response.result as TerminalRunResult
 }
 
+/** The shell `finishFirstLaunch` is waiting on, stopped after the suite if that never finished. */
+let firstLaunch: ReturnType<typeof spawnTerminalPty> | null = null
+
 /**
  * Launches `shell` as the app does and uses it once, waiting however long that takes. A fresh
  * runner reads a shell's files from its system disk the first time, while Windows is still busy
@@ -170,7 +173,13 @@ async function finishFirstLaunch(shell: ShellUnderTest): Promise<void> {
   pty.onData((data) => {
     output += data
   })
-  const exited = new Promise<void>((resolve) => pty.onExit(resolve))
+  firstLaunch = pty
+  const exited = new Promise<void>((resolve) =>
+    pty.onExit(() => {
+      firstLaunch = null
+      resolve()
+    })
+  )
   const promptDrawn = (count: number) =>
     Promise.race([
       vi.waitFor(() => expect(output.split(']633;B;first-launch').length - 1).toBe(count), {
@@ -201,6 +210,8 @@ describe.runIf(process.platform === 'win32')('the agent terminal on Windows', ()
   beforeAll(async () => {
     for (const shell of SHELLS) if (existsSync(shell.path)) await finishFirstLaunch(shell)
   }, FIRST_LAUNCHES_TIMEOUT_MS)
+
+  afterAll(() => firstLaunch?.kill())
 
   afterEach(() => {
     service?.dispose()
