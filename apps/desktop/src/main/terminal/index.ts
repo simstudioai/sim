@@ -66,7 +66,8 @@ const logger = createLogger('DesktopTerminal')
 
 /**
  * How long a just-spawned shell gets to reach its first prompt. It begins our startup files
- * before anything of the user's runs, so one that has not within seconds was never instrumented.
+ * before anything of the user's runs, so one that has shown text for seconds without them was never
+ * instrumented, while one whose screen is still blank may only be slow to launch.
  * The user's own files get far longer, since a heavy `.zshrc` (oh-my-zsh, nvm, pyenv) is slow on
  * a cold start and slower on a busy machine; past that, it is waiting on something.
  */
