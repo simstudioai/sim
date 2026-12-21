@@ -47,6 +47,8 @@ struct Budget {
   int maxNodes;
   int nodes = 0;
   bool exhausted = false;
+  /** Something was left unread: an element that would not answer, or past a depth or child cap. */
+  bool partial = false;
 
   bool Spend() {
     if (!exhausted && (nodes >= maxNodes || Clock::now() >= deadline)) exhausted = true;
@@ -113,7 +115,10 @@ NSArray* Children(id value) {
 NSDictionary* Snapshot(AXUIElementRef element, int depth, Budget& budget) {
   if (!budget.Spend()) return nil;
   NSArray* values = ReadAttributes(element, NodeAttributes());
-  if (!values) return nil;
+  if (!values) {
+    budget.partial = true;
+    return nil;
+  }
   NSString* role = Text(values[0]);
   NSString* subrole = Text(values[1]);
   BOOL secure = [role isEqualToString:@"AXSecureTextField"] ||
@@ -141,7 +146,12 @@ NSDictionary* Snapshot(AXUIElementRef element, int depth, Budget& budget) {
   if (identifier) node[@"identifier"] = identifier;
   BOOL hasText = title || description || value || identifier;
 
-  if (secure || depth >= kMaxDepth) return hasText ? node : nil;
+  if (secure) return hasText ? node : nil;
+  // A roster missing someone could pass for a call of two, so anything cut short says so.
+  id children = values[6];
+  NSUInteger childCount = [children isKindOfClass:[NSArray class]] ? [children count] : 0;
+  if (childCount > kMaxChildren || (depth >= kMaxDepth && childCount > 0)) budget.partial = true;
+  if (depth >= kMaxDepth) return hasText ? node : nil;
   NSMutableArray* kept = [NSMutableArray array];
   for (id child in Children(values[6])) {
     NSDictionary* snapshot = Snapshot((__bridge AXUIElementRef)child, depth + 1, budget);
@@ -265,7 +275,7 @@ NSString* Read(const std::string& request) {
       NSDictionary* root = Snapshot(found, 0, budget);
       CFRelease(found);
       if (!root) return Json(@{@"status" : @"unreadable"});
-      return Json(@{@"status" : @"ok", @"complete" : @(!budget.exhausted), @"root" : root});
+      return Json(@{@"status" : @"ok", @"complete" : @(!budget.exhausted && !budget.partial), @"root" : root});
     }
   }
   return Json(@{@"status" : @"no_call"});

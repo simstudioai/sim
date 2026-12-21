@@ -229,7 +229,7 @@ describe('naming voices after the meeting app', () => {
     expect(await turnCount(id)).toBe(4)
   })
 
-  it('names voices from turns that come after the notes, and keeps none of them', async () => {
+  it('names voices from turns that come after the notes, keeping them for labels still to come', async () => {
     const id = await twoVoices()
     // Ended while its Mac was away, so it still takes what the Mac sends when it is back.
     await db
@@ -238,7 +238,8 @@ describe('naming voices after the meeting app', () => {
       .where(eq(meeting.id, id))
     await upload(id, { speakerTurns: [shown('Dana', 0)] })
     expect(await namesOf(id)).toEqual(['Dana', null])
-    expect(await turnCount(id)).toBe(0)
+    // Later label batches name from them too; the cleanup sweep removes them after.
+    expect(await turnCount(id)).toBe(1)
   })
 
   it('does nothing for a meeting the app showed nobody in', async () => {

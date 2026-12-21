@@ -318,6 +318,7 @@ export function createDesktopSettingsService(
       return read()
     },
     setMeetingSpeakerNames(enabled) {
+      persistSetting(deps.config, 'meetingSpeakerNames', enabled)
       deps.setMeetingSpeakerNames?.(enabled)
       return read()
     },

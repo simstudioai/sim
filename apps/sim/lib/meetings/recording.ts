@@ -37,12 +37,7 @@ import {
   type PendingUpload,
   pendingUploads,
 } from '@/lib/meetings/refine/schedule'
-import {
-  assignAppNames,
-  deleteSpeakerTurns,
-  holdNaming,
-  storeSpeakerTurns,
-} from '@/lib/meetings/speaker-turns'
+import { assignAppNames, holdNaming, storeSpeakerTurns } from '@/lib/meetings/speaker-turns'
 import { type SpeakerName, storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
 import { automaticTitle } from '@/lib/meetings/title'
@@ -686,10 +681,6 @@ async function tryAppend(
     // labels too, as no Stop is left to come and name them.
     if (turns.length > 0 || (!isActive(row) && input.speakers?.length)) {
       await assignAppNames(tx, row.id)
-    }
-    // Its notes are written or given up on, so nothing would name its voices from these again.
-    if (turns.length > 0 && (row.status === 'ready' || row.status === 'failed')) {
-      await deleteSpeakerTurns(tx, [row.id])
     }
     if ((added > 0 || fills) && !isActive(row)) await summarizeLateLines(tx, row.id)
     /** A line that does not fit is accepted too, so the recorder is never left holding it. */

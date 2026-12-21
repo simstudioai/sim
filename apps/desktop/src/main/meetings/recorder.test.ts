@@ -1703,7 +1703,8 @@ describe('audio kept for Sim to transcribe again', () => {
     await recorder.stop()
     await advance(MINUTE)
     expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
-    expect(audioFiles()).toEqual([])
+    // Deleting the files runs on the thread pool, which the fake clock alone doesn't drive.
+    await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
 
   it('names no audio in a Stop a later run sends: the keys went with the run that recorded it', async () => {
