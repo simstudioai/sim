@@ -246,6 +246,12 @@ async function handleWebhookDelivery(
 
   /** One target refusing a delivery meant for another is ordinary; all of them refusing it is not. */
   let isRefusedByAll = true
+  const recordIfRefusedByAll = () => {
+    if (!isRefusedByAll) return
+    const [{ webhook, workflow }] = webhooksForPath
+    recordRejectedWebhookRequest(webhook, workflow, request)
+  }
+
   let authenticatedLegacySlackAlias = false
   let firstLegacySlackAuthError: NextResponse | null = null
   const legacySlackDispatchResults: WebhookDispatchResult[] = []
@@ -279,6 +285,7 @@ async function handleWebhookDelivery(
     !authenticatedLegacySlackAlias &&
     directWebhooksForPath.length === 0
   ) {
+    recordIfRefusedByAll()
     return (
       firstLegacySlackAuthError ??
       new NextResponse('Unauthorized - Invalid Slack signature', { status: 401 })
@@ -307,15 +314,11 @@ async function handleWebhookDelivery(
   }
   const dispatchTargetCount = directWebhooksForPath.length + legacySlackDispatchResults.length
 
-  let refusedBy: (typeof directWebhooksForPath)[number] | undefined
-  const recordRefusedByAll = () => {
-    if (isRefusedByAll && refusedBy) {
-      recordRejectedWebhookRequest(refusedBy.webhook, refusedBy.workflow, request)
-    }
-  }
-
-  for (const target of directWebhooksForPath) {
-    const { webhook: foundWebhook, workflow: foundWorkflow, triggerBlockDeployed } = target
+  for (const {
+    webhook: foundWebhook,
+    workflow: foundWorkflow,
+    triggerBlockDeployed,
+  } of directWebhooksForPath) {
     const provider = foundWebhook.provider
     if (!provider) {
       isRefusedByAll = false
@@ -340,13 +343,12 @@ async function handleWebhookDelivery(
       requestId
     )
     if (authError) {
-      if (isRefusal(authError)) refusedBy ??= target
-      else isRefusedByAll = false
+      if (!isRefusal(authError)) isRefusedByAll = false
       if (dispatchTargetCount > 1) {
         logger.warn(`Auth failed for webhook ${foundWebhook.id}, continuing to next`, { requestId })
         continue
       }
-      recordRefusedByAll()
+      recordIfRefusedByAll()
       return authError
     }
     isRefusedByAll = false
@@ -399,7 +401,7 @@ async function handleWebhookDelivery(
     responses.push(dispatchResult.response)
   }
 
-  recordRefusedByAll()
+  recordIfRefusedByAll()
 
   if (responses.length === 0) {
     if (failures.length > 0) {
