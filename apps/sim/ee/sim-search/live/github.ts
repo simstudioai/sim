@@ -1,10 +1,7 @@
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { SEARCH_QUALIFIER, withoutStopwords } from '@/lib/knowledge/search/text-match'
 import { oldestInstant } from '@/ee/sim-search/live/activity-page'
-import {
-  dateSortDirection,
-  hasDateBounds,
-  nativeDateBounds,
-  nativeText,
-} from '@/ee/sim-search/live/dates'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import { readDiscussionSection } from '@/ee/sim-search/live/discussion'
 import {
   array,
@@ -15,7 +12,6 @@ import {
   string,
 } from '@/ee/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/ee/sim-search/live/pages'
-import { SEARCH_QUALIFIER, withoutStopwords } from '@/ee/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,

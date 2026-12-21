@@ -1,4 +1,9 @@
 import { OrganizationSearchIcon } from '@/components/icons'
+import {
+  ORGANIZATION_SEARCH_OPERATIONS,
+  ORGANIZATION_SEARCH_TOOL_IDS,
+  organizationSearchToolId,
+} from '@/lib/internal/organization-search/catalog'
 import type { BlockConfig } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
@@ -6,11 +11,6 @@ import {
   parseOptionalJsonInput,
   parseOptionalNumberInput,
 } from '@/blocks/utils'
-import {
-  ORGANIZATION_SEARCH_OPERATIONS,
-  ORGANIZATION_SEARCH_TOOL_IDS,
-  organizationSearchToolId,
-} from '@/ee/sim-search/internal/catalog'
 
 const OPERATION_IDS = new Set<string>(ORGANIZATION_SEARCH_OPERATIONS.map(({ id }) => id))
 

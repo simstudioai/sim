@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { significantTerms, termCoverage } from '@/lib/knowledge/search/text-match'
 import { dateSortDirection } from '@/ee/sim-search/live/dates'
 import { NativeSearchError } from '@/ee/sim-search/live/http'
 import { joinMessages } from '@/ee/sim-search/live/pages'
-import { significantTerms, termCoverage } from '@/ee/sim-search/live/text-match'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/ee/sim-search/live/types'
 
 /**

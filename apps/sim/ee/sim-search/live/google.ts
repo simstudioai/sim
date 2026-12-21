@@ -2,13 +2,11 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
+import { providerText } from '@/lib/knowledge/provider-text'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { withoutStopwords } from '@/lib/knowledge/search/text-match'
 import { collaboratorNames, oldestInstant } from '@/ee/sim-search/live/activity-page'
-import {
-  dateSortDirection,
-  hasDateBounds,
-  nativeDateBounds,
-  nativeText,
-} from '@/ee/sim-search/live/dates'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import { readDiscussionSection } from '@/ee/sim-search/live/discussion'
 import { driveDownloadExtension, readDriveFileContent } from '@/ee/sim-search/live/drive-content'
 import {
@@ -21,8 +19,6 @@ import {
 } from '@/ee/sim-search/live/http'
 import { interleaveByRank } from '@/ee/sim-search/live/pages'
 import { permitsResources } from '@/ee/sim-search/live/policy'
-import { providerText } from '@/ee/sim-search/live/text'
-import { withoutStopwords } from '@/ee/sim-search/live/text-match'
 import {
   type LiveContributor,
   liveContributor,

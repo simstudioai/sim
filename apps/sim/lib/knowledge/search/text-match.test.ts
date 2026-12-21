@@ -5,7 +5,7 @@ import {
   jiraTextClause,
   queryRelevance,
   withoutStopwords,
-} from '@/ee/sim-search/live/text-match'
+} from '@/lib/knowledge/search/text-match'
 
 describe('text match clauses', () => {
   it('matches either term of a two-term query, leaving out stopwords', () => {

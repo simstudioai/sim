@@ -5,6 +5,8 @@ import {
   resolveConnectorAccessToken,
   resolveConnectorTokenUserId,
 } from '@/lib/knowledge/connectors/access-token'
+import { LIVE_SEARCH_PROVIDER_CATALOG } from '@/lib/knowledge/search/live-provider-catalog'
+import { confluenceTextClause } from '@/lib/knowledge/search/text-match'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { scopeAtlassianQuery } from '@/ee/sim-search/live/atlassian'
 import type { CodaMcpClient } from '@/ee/sim-search/live/coda-mcp'
@@ -21,10 +23,8 @@ import {
 } from '@/ee/sim-search/live/http'
 import { permitsResources } from '@/ee/sim-search/live/policy'
 import type { LiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
-import { LIVE_SEARCH_PROVIDER_CATALOG } from '@/ee/sim-search/live/provider-catalog'
 import { loadLiveGitHubSources, loadLiveServiceSource } from '@/ee/sim-search/live/service-sources'
 import { liveSourcePolicy } from '@/ee/sim-search/live/source-policy'
-import { confluenceTextClause } from '@/ee/sim-search/live/text-match'
 import type { NativeClient, NativeDocument, NativeSearchInput } from '@/ee/sim-search/live/types'
 
 interface LiveServiceSession {

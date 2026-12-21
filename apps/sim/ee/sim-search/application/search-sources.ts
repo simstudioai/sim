@@ -12,13 +12,13 @@ import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/avail
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOwnerContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
+import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
 import {
   SEARCH_SOURCE_CANDIDATE_PAGE_SIZE,
   SEARCH_SOURCE_PAGE_SIZE,
 } from '@/lib/knowledge/constants'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { getConnectorMeta } from '@/connectors/registry'
-import { describeSearchSource } from '@/ee/sim-search/lib/source-identity'
 
 export interface ListSearchSourcesInput extends ResourceOwner {
   /** The list endpoint the adapter's cursors belong to; binds every cursor to it. */

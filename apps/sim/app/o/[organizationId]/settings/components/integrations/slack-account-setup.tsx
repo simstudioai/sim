@@ -9,11 +9,14 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { useQueryState } from 'nuqs'
+import {
+  searchSetupParam,
+  searchSetupReturnParam,
+} from '@/lib/knowledge/connectors/search-setup-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SlackManagedUsersModal } from '@/ee/credential-groups/components/slack-managed-users-modal'
-import { searchSetupParam, searchSetupReturnParam } from '@/ee/sim-search/lib/params'
 import {
   useEnsureOrganizationAccounts,
   useOrganizationAccounts,

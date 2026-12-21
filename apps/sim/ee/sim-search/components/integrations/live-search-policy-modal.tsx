@@ -18,11 +18,14 @@ import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import {
+  searchSetupParam,
+  serializeSearchSetup,
+} from '@/lib/knowledge/connectors/search-setup-params'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
-import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
-import { searchSetupParam, serializeSearchSetup } from '@/ee/sim-search/lib/params'
 import {
   defaultLiveSearchPolicy,
   LIVE_SEARCH_SERVICE_PROVIDERS,

@@ -18,6 +18,7 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
+import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { parseCitationRecord } from '@/lib/mothership/chat/citation-evidence'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
@@ -54,7 +55,6 @@ import {
   stripInteractiveCards,
 } from '@/ee/sim-search/application/chat-citations'
 import { API_CHAT_SURFACE, SEARCH_MCP_CHAT_SURFACE } from '@/ee/sim-search/application/chat-history'
-import { organizationSearchChatOperation } from '@/ee/sim-search/application/chat-operations'
 import { projectOrganizationToolResult } from '@/ee/sim-search/application/organization-tool-result'
 import {
   isResolvedSecretModelContentUnchanged,

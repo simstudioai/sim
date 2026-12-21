@@ -4,7 +4,7 @@ import {
   buildFilterConditions,
   buildOrgScopeCondition,
   decodeAuditLogCursor,
-} from '@/ee/audit-logs/lib/query'
+} from '@/lib/audit-logs/query'
 
 const ORG_ID = 'org-1'
 const MEMBER_IDS = ['user-1', 'user-2']

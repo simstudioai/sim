@@ -1,6 +1,13 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { providerText } from '@/lib/knowledge/provider-text'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import {
+  confluenceTextClause,
+  holdsHalfTheTerms,
+  jiraTextClause,
+} from '@/lib/knowledge/search/text-match'
 import { collaboratorNames, oldestInstant } from '@/ee/sim-search/live/activity-page'
-import { dateSortDirection, nativeDateBounds, nativeText } from '@/ee/sim-search/live/dates'
+import { dateSortDirection, nativeText } from '@/ee/sim-search/live/dates'
 import {
   array,
   NativeSearchError,
@@ -11,12 +18,6 @@ import {
 } from '@/ee/sim-search/live/http'
 import { interleaveByRank } from '@/ee/sim-search/live/pages'
 import type { LiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
-import { providerText } from '@/ee/sim-search/live/text'
-import {
-  confluenceTextClause,
-  holdsHalfTheTerms,
-  jiraTextClause,
-} from '@/ee/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,

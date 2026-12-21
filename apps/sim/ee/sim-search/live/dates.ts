@@ -53,24 +53,6 @@ export function withImpliedListingBound(
   return { ...filters, endDate: now.toISOString() }
 }
 
-/** Native bounds may be widened for provider precision; returned metadata is checked exactly. */
-export function nativeDateBounds(input: Pick<NativeSearchInput, 'filters'>): {
-  start?: string
-  end?: string
-} {
-  const filters = input.filters
-  const start = [filters?.startDate, filters?.modifiedAfter]
-    .filter((value): value is string => Boolean(value))
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0]
-  const end = [filters?.endDate, filters?.modifiedBefore]
-    .filter((value): value is string => Boolean(value))
-    .sort((a, b) => Date.parse(a) - Date.parse(b))[0]
-  return {
-    ...(start ? { start: new Date(start).toISOString() } : {}),
-    ...(end ? { end: new Date(end).toISOString() } : {}),
-  }
-}
-
 /** Calendar and provider dates are checked separately from the record's modification date. */
 export function matchesSourceDates(
   document: NativeDocument,

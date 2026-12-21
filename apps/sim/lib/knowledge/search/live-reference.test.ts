@@ -5,7 +5,7 @@ import {
   type LiveReference,
   liveReferenceOwner,
   readLiveReference,
-} from '@/ee/sim-search/live/reference'
+} from '@/lib/knowledge/search/live-reference'
 
 const owner = liveReferenceOwner('reader', 'workspace:w')
 

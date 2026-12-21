@@ -3,6 +3,10 @@ import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { searchExpertsInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import {
+  expertReportingLineHint,
+  ORGANIZATION_TOOL_CATALOG,
+} from '@/lib/internal/organization-search/catalog'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
   executeCopilotOrganizationKnowledgeUseCase,
@@ -10,10 +14,6 @@ import {
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
 import { searchExperts } from '@/ee/sim-search/application/experts'
-import {
-  expertReportingLineHint,
-  ORGANIZATION_TOOL_CATALOG,
-} from '@/ee/sim-search/internal/catalog'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('SearchExpertsTool')

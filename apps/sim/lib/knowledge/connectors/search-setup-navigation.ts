@@ -1,5 +1,5 @@
+import { searchSetupReturnParam } from '@/lib/knowledge/connectors/search-setup-params'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { searchSetupReturnParam } from '@/ee/sim-search/lib/params'
 
 /** Where an organization admin sets up Sim Search sources. */
 export function organizationSearchSetupPath(organizationId: string): string {

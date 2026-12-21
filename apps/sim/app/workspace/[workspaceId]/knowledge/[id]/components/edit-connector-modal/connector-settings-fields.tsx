@@ -13,6 +13,11 @@ import { ChevronDown, ChevronRight, Plus } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
+import type {
+  SourceSelectionLabel,
+  SourceSelectionLabels,
+} from '@/lib/knowledge/connectors/source-identity'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getProviderIdFromServiceId,
   getServiceAccountProviderForProviderId,
@@ -50,11 +55,6 @@ import {
 } from '@/connectors/gitlab/permission-config/fields'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import type {
-  SourceSelectionLabel,
-  SourceSelectionLabels,
-} from '@/ee/sim-search/lib/source-identity'
-import { liveSearchSourceMeta } from '@/ee/sim-search/live/source-settings'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'

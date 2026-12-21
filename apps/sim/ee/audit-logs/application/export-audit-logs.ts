@@ -1,14 +1,14 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { defineAuthorizedAuditLogUseCase } from '@/ee/audit-logs/application/authorized-audit-log-use-case'
-import { auditLogOperations } from '@/ee/audit-logs/application/operations'
-import { AUDIT_LOG_CSV_HEADER, toAuditLogCsvRow } from '@/ee/audit-logs/lib/csv'
 import {
   type AuditLogFilterParams,
   type AuditLogListScope,
   getOrgWorkspaceIds,
   queryAuditLogs,
-} from '@/ee/audit-logs/lib/query'
+} from '@/lib/audit-logs/query'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { defineAuthorizedAuditLogUseCase } from '@/ee/audit-logs/application/authorized-audit-log-use-case'
+import { auditLogOperations } from '@/ee/audit-logs/application/operations'
+import { AUDIT_LOG_CSV_HEADER, toAuditLogCsvRow } from '@/ee/audit-logs/lib/csv'
 
 const EXPORT_MAX_ROWS = 10_000
 const EXPORT_PAGE_ROWS = 100

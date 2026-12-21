@@ -12,12 +12,12 @@ import { noop } from '@sim/utils/helpers'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type { SearchOpenSurface } from '@/lib/api/contracts/knowledge/search-activity'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
+import { isLiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { handleExternalLinkClick } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import { useRecordSearchOpen } from '@/ee/sim-search/hooks/search-activity'
 import { useRecordSearchHistory } from '@/ee/sim-search/hooks/search-history'
-import { isLiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
 
 interface SourceHistoryContextValue {
   recordSource: (source: ViewedSearchSource) => void

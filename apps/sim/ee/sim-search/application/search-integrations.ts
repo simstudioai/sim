@@ -25,6 +25,7 @@ import {
   listOrganizationSearchApprovals,
   lockOrganizationSearchApproval,
 } from '@/lib/knowledge/search/integration-policy'
+import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-catalog'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
@@ -41,7 +42,6 @@ import {
   normalizeLiveSearchPolicy,
 } from '@/ee/sim-search/live/policy-schema'
 import { livePolicyFor, loadLiveSearchPolicies } from '@/ee/sim-search/live/policy-store'
-import { supportsLiveSearchMode } from '@/ee/sim-search/live/provider-catalog'
 import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
 import { loadLiveServiceSource } from '@/ee/sim-search/live/service-sources'
 import {

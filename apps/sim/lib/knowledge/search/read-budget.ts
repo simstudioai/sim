@@ -1,4 +1,4 @@
-import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/ee/sim-search/live/read-window'
+import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/knowledge/search/read-window'
 
 /**
  * Characters of document text one batched read call returns. With about a thousand characters of

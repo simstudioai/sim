@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { searchSetupParam, searchSetupReturnParam } from '@/ee/sim-search/lib/params'
+import {
+  searchSetupParam,
+  searchSetupReturnParam,
+} from '@/lib/knowledge/connectors/search-setup-params'
 
 describe('Search setup navigation', () => {
   it('rejects arbitrary redirects and keeps the empty picker value', () => {

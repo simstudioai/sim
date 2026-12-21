@@ -3,6 +3,10 @@ import { isPlainRecord } from '@sim/utils/object'
 import { z } from 'zod'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
+import {
+  ORGANIZATION_TOOL_CATALOG,
+  organizationToolNameForId,
+} from '@/lib/internal/organization-search/catalog'
 import { createExecutorOrganizationPrincipal } from '@/lib/internal/principals/executor'
 import {
   classifyInternalToolIdentityFault,
@@ -14,10 +18,6 @@ import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/avail
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
 import { withSearchDiagnosticScope } from '@/lib/knowledge/search/diagnostics'
 import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
-import {
-  ORGANIZATION_TOOL_CATALOG,
-  organizationToolNameForId,
-} from '@/ee/sim-search/internal/catalog'
 import { respondWithResultProvenance } from '@/ee/sim-search/internal/provenance'
 import { LiveReadError } from '@/ee/sim-search/live/read-error'
 

@@ -22,6 +22,8 @@ import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/au
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
+import { liveReferenceOwner } from '@/lib/knowledge/search/live-reference'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { openLiveAccountSession } from '@/ee/sim-search/live/account-session'
 import { listLiveAccounts, resolveListedLiveAccount } from '@/ee/sim-search/live/accounts'
@@ -45,9 +47,7 @@ import {
 import { NativeSearchError } from '@/ee/sim-search/live/http'
 import { joinMessages } from '@/ee/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/ee/sim-search/live/policy-store'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/ee/sim-search/live/provider-catalog'
 import { supportsActivity } from '@/ee/sim-search/live/providers'
-import { liveReferenceOwner } from '@/ee/sim-search/live/reference'
 import type { LiveAccount, NativeActivityEvent } from '@/ee/sim-search/live/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 

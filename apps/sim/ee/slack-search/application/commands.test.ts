@@ -12,7 +12,7 @@ vi.mock('@/ee/slack-search/application/authorization', () => ({
 vi.mock('@/ee/slack-search/application/process-message', () => ({
   receiveSlackSearchMessage: { execute: m.receive },
 }))
-vi.mock('@/ee/sim-search/lib/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   SEARCH_CONNECTORS: [{ type: 'slack', providerId: 'slack' }],
 }))

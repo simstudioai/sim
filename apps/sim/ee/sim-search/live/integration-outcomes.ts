@@ -1,5 +1,5 @@
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import type { SearchIntegrationOutcome } from '@/lib/organizations/member-activity/record'
-import type { LiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
 
 /** Failures, most severe first. */
 const FAILURE_SEVERITY: readonly SearchIntegrationOutcome[] = [

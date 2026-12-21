@@ -1,15 +1,11 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import {
-  dateSortDirection,
-  hasDateBounds,
-  nativeDateBounds,
-  nativeText,
-} from '@/ee/sim-search/live/dates'
+import { providerText } from '@/lib/knowledge/provider-text'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import { NativeSearchError, string } from '@/ee/sim-search/live/http'
 import type { ManagedSearchMcpClient } from '@/ee/sim-search/live/managed-mcp'
 import { collectNativePages } from '@/ee/sim-search/live/pages'
-import { providerText } from '@/ee/sim-search/live/text'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/ee/sim-search/live/types'
 
 const CRM_TYPES = {

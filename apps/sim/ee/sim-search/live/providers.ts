@@ -1,4 +1,8 @@
 import { MAX_NATIVE_QUERIES_PER_ACCOUNT } from '@/lib/api/contracts/mothership-assistant-tools'
+import {
+  LIVE_SEARCH_PROVIDER_IDS,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
 import { readAirtable, searchAirtable } from '@/ee/sim-search/live/airtable'
 import {
   atlassianActivity,
@@ -27,10 +31,6 @@ import { readGoogleMeet, searchGoogleMeet } from '@/ee/sim-search/live/google-me
 import { NativeSearchError } from '@/ee/sim-search/live/http'
 import { readJama, searchJama } from '@/ee/sim-search/live/jama'
 import { linearActivity, readLinear, searchLinear } from '@/ee/sim-search/live/linear'
-import {
-  LIVE_SEARCH_PROVIDER_IDS,
-  type LiveSearchProviderId,
-} from '@/ee/sim-search/live/provider-catalog'
 import { readSlack, searchSlack, slackActivity } from '@/ee/sim-search/live/slack'
 import type {
   NativeActivityInput,

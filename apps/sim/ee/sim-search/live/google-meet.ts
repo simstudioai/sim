@@ -1,7 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { isRecordLike } from '@sim/utils/object'
-import { nativeDateBounds, nativeText } from '@/ee/sim-search/live/dates'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { nativeText } from '@/ee/sim-search/live/dates'
 import { NativeSearchError } from '@/ee/sim-search/live/http'
 import type {
   NativeClient,

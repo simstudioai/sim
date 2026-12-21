@@ -17,7 +17,7 @@ import {
   type AuditLogFilterParams,
   type AuditLogListScope,
   queryAuditLogs,
-} from '@/ee/audit-logs/lib/query'
+} from '@/lib/audit-logs/query'
 
 const organizationId = generateId()
 const memberId = generateId()

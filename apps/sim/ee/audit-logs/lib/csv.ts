@@ -1,5 +1,5 @@
+import type { queryAuditLogs } from '@/lib/audit-logs/query'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
-import type { queryAuditLogs } from '@/ee/audit-logs/lib/query'
 
 export const AUDIT_LOG_CSV_HEADER = toCsvRow([
   'Date',

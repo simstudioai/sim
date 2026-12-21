@@ -1,13 +1,10 @@
 import { normalizeEmail } from '@sim/utils/string'
 import { LRUCache } from 'lru-cache'
 import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { significantTerms, termCoverage, withoutStopwords } from '@/lib/knowledge/search/text-match'
 import { verifiedGitLabEmail } from '@/connectors/gitlab/permissions'
-import {
-  dateSortDirection,
-  hasDateBounds,
-  nativeDateBounds,
-  nativeText,
-} from '@/ee/sim-search/live/dates'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import { readDiscussionSection } from '@/ee/sim-search/live/discussion'
 import {
   array,
@@ -18,7 +15,6 @@ import {
   string,
 } from '@/ee/sim-search/live/http'
 import { collectNativePages } from '@/ee/sim-search/live/pages'
-import { significantTerms, termCoverage, withoutStopwords } from '@/ee/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,

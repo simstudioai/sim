@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, devtools, persist } from 'zustand/middleware'
 import type { ConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
-import type { SourceSelectionLabels } from '@/ee/sim-search/lib/source-identity'
+import type { SourceSelectionLabels } from '@/lib/knowledge/connectors/source-identity'
 import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 
 export interface ConnectorSetupDraft {

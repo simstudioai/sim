@@ -24,6 +24,11 @@ import {
 import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import {
+  gitLabAnyTermQuery,
+  holdsHalfTheTerms,
+  significantTerms,
+} from '@/lib/knowledge/search/text-match'
+import {
   GITLAB_GROUP_MAX_PROJECTS,
   gitLabGroupMatchesConfig,
   type GitLabGroupScope,
@@ -72,11 +77,6 @@ import {
   ANY_TERM_BUDGET_MS,
   rankPartialMatches,
 } from '@/ee/sim-search/live/term-fallback'
-import {
-  gitLabAnyTermQuery,
-  holdsHalfTheTerms,
-  significantTerms,
-} from '@/ee/sim-search/live/text-match'
 import type {
   LiveAccount,
   NativeActivityInput,

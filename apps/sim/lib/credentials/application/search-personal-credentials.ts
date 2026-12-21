@@ -31,7 +31,7 @@ import {
   lockOrganizationSearchApproval,
   requireOrganizationSearchApproval,
 } from '@/lib/knowledge/search/integration-policy'
-import { SAVED_MEMBER_SEARCH_PROVIDER_IDS } from '@/ee/sim-search/live/provider-catalog'
+import { SAVED_MEMBER_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
 
 const searchPersonalCredentialOperations = {

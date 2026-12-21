@@ -94,6 +94,11 @@ vi.mock('@/executor/utils/resolved-secret-content-projection', () => ({
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import { withSearchDiagnostics } from '@/lib/knowledge/search/diagnostics'
 import {
+  decodeLiveReference,
+  encodeLiveReference,
+  liveReferenceOwner,
+} from '@/lib/knowledge/search/live-reference'
+import {
   matchesLiveFilters,
   readLiveDocument,
   searchLiveKnowledge,
@@ -103,11 +108,6 @@ import { NativeSearchError } from '@/ee/sim-search/live/http'
 import { createPolicyVerifier } from '@/ee/sim-search/live/policy'
 import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 import { livePolicyFor } from '@/ee/sim-search/live/policy-store'
-import {
-  decodeLiveReference,
-  encodeLiveReference,
-  liveReferenceOwner,
-} from '@/ee/sim-search/live/reference'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 workspaceAuthzMockFns.mockPermissionSatisfies.mockImplementation(

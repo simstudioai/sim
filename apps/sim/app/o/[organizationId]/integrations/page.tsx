@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { slackSearchOnboardingInputSchema } from '@/lib/api/contracts/knowledge/slack'
 import { getSession } from '@/lib/auth'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import {
   searchConnectionPath,
   searchConnectionTargetSchema,
@@ -11,7 +12,6 @@ import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { OrganizationIntegrations } from '@/app/o/[organizationId]/integrations/integrations'
 import { loadIntegrationConnectionParams } from '@/app/o/[organizationId]/integrations/search-params'
-import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
 import { slackSearchIntegrationsPath } from '@/ee/slack-search/lib/onboarding'
 
 export const metadata: Metadata = {

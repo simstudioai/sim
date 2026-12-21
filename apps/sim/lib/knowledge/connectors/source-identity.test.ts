@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { confluenceConnectorMeta } from '@/connectors/confluence/meta'
-import { gitlabConnectorMeta } from '@/connectors/gitlab/meta'
-import { googleDriveConnectorMeta } from '@/connectors/google-drive/meta'
 import {
   createSourceLabelMetadata,
   describeSearchSource,
@@ -9,7 +6,10 @@ import {
   readSourceSelectionLabels,
   searchSourceIdentity,
   SOURCE_LABELS_KEY,
-} from '@/ee/sim-search/lib/source-identity'
+} from '@/lib/knowledge/connectors/source-identity'
+import { confluenceConnectorMeta } from '@/connectors/confluence/meta'
+import { gitlabConnectorMeta } from '@/connectors/gitlab/meta'
+import { googleDriveConnectorMeta } from '@/connectors/google-drive/meta'
 
 describe('Search source identity', () => {
   it('keeps separate sites, source filters, GitLab hosts and repositories distinct', () => {

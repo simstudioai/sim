@@ -35,12 +35,12 @@ import {
   updateKnowledgeConnector,
 } from '@/lib/knowledge/application/connectors'
 import { refreshConnectorDirectory } from '@/lib/knowledge/connectors/external-group-sync'
-import { readLiveDocument, searchLiveKnowledge } from '@/ee/sim-search/live/application'
 import {
   decodeLiveReference,
   encodeLiveReference,
   liveReferenceOwner,
-} from '@/ee/sim-search/live/reference'
+} from '@/lib/knowledge/search/live-reference'
+import { readLiveDocument, searchLiveKnowledge } from '@/ee/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 interface FixturePerson {

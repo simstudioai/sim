@@ -8,7 +8,7 @@ vi.mock('@/lib/settings/application/organization-section-access', () => ({
   authorizeOrganizationSettingsSection: mocks.authorize,
 }))
 vi.mock('next/navigation', () => nextNavigationMock)
-vi.mock('@/ee/sim-search/lib/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   SEARCH_SOURCE_TYPES: [
     ['jira', { name: 'Jira' }],

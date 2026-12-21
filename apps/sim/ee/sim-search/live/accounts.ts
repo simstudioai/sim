@@ -19,6 +19,12 @@ import { getPersonalOAuthCredentials } from '@/lib/credentials/personal'
 import { flowHeaders, normalizeFlowOrigin } from '@/lib/flow/client'
 import { resolveKnowledgeWorkspaceContext } from '@/lib/knowledge/application/contexts'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import {
+  LIVE_SEARCH_PROVIDER_CATALOG,
+  liveSearchProviderForCredential,
+  SAVED_MEMBER_SEARCH_PROVIDER_IDS,
+  supportsLiveSearchMode,
+} from '@/lib/knowledge/search/live-provider-catalog'
 import { resolveCredentialTokenBundle } from '@/lib/oauth/credential-service'
 import {
   isAdminGitLabAccountId,
@@ -27,12 +33,6 @@ import {
 } from '@/ee/sim-search/live/gitlab-admin'
 import { createNativeClient, NativeSearchError, object, string } from '@/ee/sim-search/live/http'
 import { listManagedMcpSearchAccounts } from '@/ee/sim-search/live/mcp-accounts'
-import {
-  LIVE_SEARCH_PROVIDER_CATALOG,
-  liveSearchProviderForCredential,
-  SAVED_MEMBER_SEARCH_PROVIDER_IDS,
-  supportsLiveSearchMode,
-} from '@/ee/sim-search/live/provider-catalog'
 import { type LiveAccount, matchesAccountId } from '@/ee/sim-search/live/types'
 
 /**

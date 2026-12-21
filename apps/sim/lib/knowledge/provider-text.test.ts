@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { providerText } from '@/ee/sim-search/live/text'
+import { providerText } from '@/lib/knowledge/provider-text'
 
 describe('providerText', () => {
   it('removes invisible characters inside a word without splitting it', () => {

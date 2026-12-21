@@ -23,7 +23,7 @@ vi.mock('@/ee/sim-search/application/search-integrations', () => ({
 vi.mock('@/ee/sim-search/application/sim-search', () => ({
   prepareSearchSource: { authorize: hoisted.authorize, execute: hoisted.prepare },
 }))
-vi.mock('@/ee/sim-search/lib/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   SEARCH_SOURCE_TYPES: [
     ['google_drive', { name: 'Google Drive', mirrorsSourceAcls: true }],

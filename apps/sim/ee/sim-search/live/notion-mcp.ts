@@ -1,9 +1,5 @@
-import {
-  dateSortDirection,
-  hasDateBounds,
-  nativeDateBounds,
-  nativeText,
-} from '@/ee/sim-search/live/dates'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import { array, NativeSearchError, object, string } from '@/ee/sim-search/live/http'
 import type { ManagedSearchMcpClient } from '@/ee/sim-search/live/managed-mcp'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/ee/sim-search/live/types'

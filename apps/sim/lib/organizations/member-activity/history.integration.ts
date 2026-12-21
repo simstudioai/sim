@@ -22,6 +22,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import type { ResourceScope } from '@/lib/core/resource-scope'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import {
   flushMemberActivity,
   type MemberActivitySurface,
@@ -36,7 +37,6 @@ import {
 } from '@/lib/organizations/member-activity/retention'
 import { recordSearchOpen } from '@/ee/sim-search/application/search-activity'
 import { recordOrganizationSearchMcpActivity } from '@/ee/sim-search/lib/mcp/activity'
-import type { LiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
 
 vi.mock('@/lib/knowledge/access/availability', () => ({
   requireOrganizationSearchAvailable: vi.fn(),

@@ -42,6 +42,7 @@ import {
   instrumentReadUseCase,
   instrumentSearchUseCase,
 } from '@/lib/knowledge/application/search-diagnostics'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import {
   annotateSearchDiagnostics,
   describeSearchRequest,
@@ -51,15 +52,34 @@ import {
   withSearchProviderDiagnostics,
   withSearchQueryDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
+import {
+  FIRST_PARTY_SEARCH_SOURCES,
+  isFirstPartySearchSource,
+} from '@/lib/knowledge/search/first-party-catalog'
+import {
+  LIVE_SEARCH_PROVIDER_CATALOG,
+  LIVE_SEARCH_PROVIDER_IDS,
+} from '@/lib/knowledge/search/live-provider-catalog'
+import {
+  encodeFirstPartyReference,
+  encodeLiveReference,
+  includesLiveDocument,
+  isFirstPartyReference,
+  liveDocumentKey,
+  liveReferenceOwner,
+  readFirstPartyReference,
+  readLiveReference,
+} from '@/lib/knowledge/search/live-reference'
+import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/knowledge/search/read-window'
 import { RRF_K } from '@/lib/knowledge/search/recency'
 import { matchPassage } from '@/lib/knowledge/search/snippet'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
+import { queryRelevance } from '@/lib/knowledge/search/text-match'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   type MemberActivitySurface,
   recordSearchActivity,
 } from '@/lib/organizations/member-activity/record'
-import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
 import {
   type LiveAccountSession,
   openLiveAccountSession,
@@ -90,34 +110,14 @@ import {
   readFirstParty,
   searchFirstParty,
 } from '@/ee/sim-search/live/first-party'
-import {
-  FIRST_PARTY_SEARCH_SOURCES,
-  isFirstPartySearchSource,
-} from '@/ee/sim-search/live/first-party-catalog'
 import { NativeSearchError } from '@/ee/sim-search/live/http'
 import { integrationOutcomes } from '@/ee/sim-search/live/integration-outcomes'
 import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/ee/sim-search/live/links'
 import { isManagedSearchMcpProvider } from '@/ee/sim-search/live/managed-mcp-config'
 import { joinMessages } from '@/ee/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/ee/sim-search/live/policy-store'
-import {
-  LIVE_SEARCH_PROVIDER_CATALOG,
-  LIVE_SEARCH_PROVIDER_IDS,
-} from '@/ee/sim-search/live/provider-catalog'
 import { filtersByPerson, liveSearchGuidance } from '@/ee/sim-search/live/providers'
 import { LiveReadError } from '@/ee/sim-search/live/read-error'
-import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/ee/sim-search/live/read-window'
-import {
-  encodeFirstPartyReference,
-  encodeLiveReference,
-  includesLiveDocument,
-  isFirstPartyReference,
-  liveDocumentKey,
-  liveReferenceOwner,
-  readFirstPartyReference,
-  readLiveReference,
-} from '@/ee/sim-search/live/reference'
-import { queryRelevance } from '@/ee/sim-search/live/text-match'
 import {
   type LiveAccount,
   type LiveContributor,

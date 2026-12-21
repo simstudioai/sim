@@ -5,7 +5,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type FirstPartySearchSourceId,
   isFirstPartySearchSource,
-} from '@/ee/sim-search/live/first-party-catalog'
+} from '@/lib/knowledge/search/first-party-catalog'
 
 /**
  * Live document IDs name a provider document within one of the reader's connected accounts.

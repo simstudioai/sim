@@ -22,15 +22,15 @@ import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/au
 import { resolveKnowledgeOwnerContext } from '@/lib/knowledge/application/contexts'
 import { createKnowledgeBase } from '@/lib/knowledge/application/knowledge-bases'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
+import {
+  canConnectPersonally,
+  SIM_SEARCH_KNOWLEDGE_BASE_NAME,
+} from '@/lib/knowledge/connectors/search-connectors'
 import { DEFAULT_CHUNKING_CONFIG } from '@/lib/knowledge/constants'
 import { getConfiguredKbEmbedding } from '@/lib/knowledge/embeddings'
 import { findSearchIndex } from '@/lib/knowledge/search/search-index'
 import { createAuthorizedKnowledgeBase } from '@/lib/knowledge/service'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import {
-  canConnectPersonally,
-  SIM_SEARCH_KNOWLEDGE_BASE_NAME,
-} from '@/ee/sim-search/lib/connectors'
 
 const SIM_SEARCH_KNOWLEDGE_BASE_DESCRIPTION =
   'What each person can open in the sources they connected, searched as them.'

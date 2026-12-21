@@ -91,6 +91,7 @@ import {
   installationFilter,
   isSlackProvider,
 } from '@/lib/oauth/slack'
+import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { getRecentTerminalError, markCredentialDead } from '@/lib/oauth/terminal-errors'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -103,10 +104,7 @@ import {
   ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_PROVIDER_ID,
 } from '@/lib/oauth/types'
-import {
-  loadSlackAppConfiguration,
-  slackBotCredentialVersion,
-} from '@/ee/slack-search/lib/app-configuration'
+import { loadSlackAppConfiguration } from '@/ee/slack-search/lib/app-configuration'
 
 const logger = createLogger('OAuthCredentialService')
 const OAUTH_ACCESS_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { encodedWindowEnd } from '@/ee/sim-search/live/read-window'
+import { encodedWindowEnd } from '@/lib/knowledge/search/read-window'
 
 const encoded = (text: string) => JSON.stringify(text).length - 2
 

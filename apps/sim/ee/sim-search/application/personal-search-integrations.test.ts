@@ -28,7 +28,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   sources: vi.fn(),
-  configuredTypes: vi.fn(),
   accounts: vi.fn(),
   completion: vi.fn(),
   providerCatalog: vi.fn(),
@@ -49,13 +48,10 @@ vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/ee/sim-search/application/search-sources', () => ({
   listSearchSources: { execute: hoisted.sources },
 }))
-vi.mock('@/lib/knowledge/application/search-source-overview', () => ({
-  listConfiguredSearchProviderTypes: hoisted.configuredTypes,
-}))
 vi.mock('@/lib/knowledge/search/integration-policy', () => knowledgeSearchIntegrationPolicyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 vi.mock('@/lib/integrations/availability.server', () => integrationsAvailabilityMock)
-vi.mock('@/ee/sim-search/lib/connectors', () => ({
+vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   ...simSearchConnectorsMock,
   SEARCH_CONNECTORS: ['gmail', 'slack', 'notion'].map((type) => ({
     type,
@@ -117,7 +113,6 @@ beforeEach(() => {
   queueTableRows(user, [{ emailVerified: true }])
   organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation.mockResolvedValue(undefined)
   m.sources.mockResolvedValue({ sources: [source], nextCursor: null })
-  m.configuredTypes.mockResolvedValue(['gmail'])
   mockListOrganizationSearchApprovals.mockResolvedValue(
     new Map([
       ['gmail', true],

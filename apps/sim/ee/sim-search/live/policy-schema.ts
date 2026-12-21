@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { parseCodaResourceUri } from '@/ee/sim-search/live/coda-uri'
 import {
   LIVE_SEARCH_PROVIDER_IDS,
   supportsLiveSearchMode,
-} from '@/ee/sim-search/live/provider-catalog'
+} from '@/lib/knowledge/search/live-provider-catalog'
+import { parseCodaResourceUri } from '@/ee/sim-search/live/coda-uri'
 
 const resourceList = z.array(z.string().trim().min(1).max(500)).max(100)
 

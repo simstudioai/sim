@@ -63,6 +63,7 @@ import {
   resolveDetachedDocumentRetentionHours,
   restorableUntilFor,
 } from '@/lib/knowledge/connectors/restorable'
+import { searchSourceIdentity } from '@/lib/knowledge/connectors/source-identity'
 import { connectorIsLive } from '@/lib/knowledge/connectors/sync-lock'
 import { allocateTagSlots } from '@/lib/knowledge/constants'
 import { isImageExtractionEnabled } from '@/lib/knowledge/documents/image-extraction-policy'
@@ -84,7 +85,6 @@ import {
 import { getConnectorMeta } from '@/connectors/registry'
 import { findSourceSelectionError } from '@/connectors/selection'
 import { PER_MEMBER_LISTING_CONTEXT } from '@/connectors/utils'
-import { searchSourceIdentity } from '@/ee/sim-search/lib/source-identity'
 
 const logger = createLogger('KnowledgeConnectorOrchestration')
 

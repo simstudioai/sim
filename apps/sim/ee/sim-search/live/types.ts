@@ -5,9 +5,9 @@ import type {
   LiveSearchProvider,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
+import type { TextMatch } from '@/lib/knowledge/search/text-match'
 import type { NativeService } from '@/ee/sim-search/live/http'
 import type { LiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
-import type { TextMatch } from '@/ee/sim-search/live/text-match'
 
 export interface LiveAccount {
   id: string

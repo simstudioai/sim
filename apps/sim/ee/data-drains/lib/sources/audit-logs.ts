@@ -1,6 +1,6 @@
 import { auditLog } from '@sim/db/schema'
 import { and, inArray } from 'drizzle-orm'
-import { buildOrgScopeCondition } from '@/ee/audit-logs/lib/query'
+import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
   decodeTimeCursor,

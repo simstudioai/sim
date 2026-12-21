@@ -1,5 +1,6 @@
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 import { oldestInstant } from '@/ee/sim-search/live/activity-page'
-import { dateSortDirection, nativeDateBounds, nativeText } from '@/ee/sim-search/live/dates'
+import { dateSortDirection, nativeText } from '@/ee/sim-search/live/dates'
 import { readDiscussionSection } from '@/ee/sim-search/live/discussion'
 import { array, NativeSearchError, object, string } from '@/ee/sim-search/live/http'
 import {

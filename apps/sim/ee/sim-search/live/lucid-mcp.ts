@@ -1,12 +1,8 @@
 import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 import { readSearchCandidates } from '@/ee/sim-search/live/candidates'
-import {
-  dateSortDirection,
-  hasDateBounds,
-  nativeDateBounds,
-  nativeText,
-} from '@/ee/sim-search/live/dates'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import { NativeSearchError, object, string } from '@/ee/sim-search/live/http'
 import type { ManagedSearchMcpClient } from '@/ee/sim-search/live/managed-mcp'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/ee/sim-search/live/types'

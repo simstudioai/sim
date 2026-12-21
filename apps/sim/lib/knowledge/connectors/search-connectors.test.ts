@@ -112,13 +112,13 @@ vi.mock('@/lib/credential-groups/providers', () => ({
       : null,
 }))
 
-import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import type { ConnectorMeta } from '@/connectors/types'
 import {
   canConnectPersonally,
   getConnectorAccessAvailability,
   SEARCH_CONNECTORS,
-} from '@/ee/sim-search/lib/connectors'
+} from '@/lib/knowledge/connectors/search-connectors'
+import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import type { ConnectorMeta } from '@/connectors/types'
 
 describe('canConnectPersonally', () => {
   it('requires explicit Search opt-in independently of connector ACL capabilities', () => {

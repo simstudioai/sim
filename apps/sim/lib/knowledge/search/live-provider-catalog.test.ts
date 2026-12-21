@@ -3,7 +3,7 @@ import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   LIVE_SEARCH_PROVIDER_IDS,
   liveSearchProviderForCredential,
-} from '@/ee/sim-search/live/provider-catalog'
+} from '@/lib/knowledge/search/live-provider-catalog'
 
 describe('live Search registration', () => {
   it('binds each stored credential provider to at most one Search provider', () => {

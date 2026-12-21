@@ -1,10 +1,12 @@
 import { slackFileDownloadUrl } from '@/lib/internal/slack/file-download'
+import { providerText } from '@/lib/knowledge/provider-text'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
 import { formatFileSize, GENERIC_MIME_TYPES } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import { fileBrowserMimeType, fileBrowserTypeLabel } from '@/lib/workspace-files/browser'
 import { collaboratorNames, oldestInstant } from '@/ee/sim-search/live/activity-page'
-import { dateSortDirection, nativeDateBounds, nativeText } from '@/ee/sim-search/live/dates'
+import { dateSortDirection, nativeText } from '@/ee/sim-search/live/dates'
 import {
   documentExtension,
   extractDocumentText,
@@ -24,7 +26,6 @@ import {
   slackConversationUrl,
   slackPlainText,
 } from '@/ee/sim-search/live/slack-format'
-import { providerText } from '@/ee/sim-search/live/text'
 import {
   liveContributor,
   type NativeActivityEvent,

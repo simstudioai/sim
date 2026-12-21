@@ -57,7 +57,6 @@ import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
-import { personalSearchIntegrationKeys } from '@/ee/sim-search/hooks/personal-search-integrations'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
@@ -67,6 +66,7 @@ import {
   ORGANIZATION_ACCOUNTS_STALE_TIME,
   organizationAccountsKeys,
 } from '@/hooks/queries/utils/organization-accounts-keys'
+import { personalSearchIntegrationKeys } from '@/hooks/queries/utils/personal-search-integration-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'

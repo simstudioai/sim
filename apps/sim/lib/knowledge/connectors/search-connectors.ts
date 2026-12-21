@@ -3,16 +3,16 @@ import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common
 import { findCredentialGroupProviderFromProviderId } from '@/lib/credential-groups/providers'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import {
+  FIRST_PARTY_SEARCH_SOURCES,
+  isFirstPartySearchSource,
+} from '@/lib/knowledge/search/first-party-catalog'
+import {
   getCanonicalScopesForProvider,
   getServiceConfigByProviderId,
   getServiceConfigByServiceId,
 } from '@/lib/oauth'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import {
-  FIRST_PARTY_SEARCH_SOURCES,
-  isFirstPartySearchSource,
-} from '@/ee/sim-search/live/first-party-catalog'
 
 /** The knowledge-base shell that holds live Search source configuration. */
 export const SIM_SEARCH_KNOWLEDGE_BASE_NAME = 'Sim Search'

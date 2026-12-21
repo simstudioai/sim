@@ -117,12 +117,12 @@ Paths below are relative to `apps/sim`.
 | Concern | Canonical location | What to add |
 | --- | --- | --- |
 | Name, logo and member setup | `ee/sim-search/live/source-catalog.ts` | Reuse browser-safe connector or managed MCP branding. Live registration does not opt an unrelated KB connector into indexed Search. |
-| Supported provider ID, default origin, credential aliases, account modes | `ee/sim-search/live/provider-catalog.ts` | One `LIVE_SEARCH_PROVIDER_CATALOG` entry. The MCP/tool enum, credential matching, and mode availability derive from it. |
+| Supported provider ID, default origin, credential aliases, account modes | `lib/knowledge/search/live-provider-catalog.ts` | One `LIVE_SEARCH_PROVIDER_CATALOG` entry. The MCP/tool enum, credential matching, and mode availability derive from it. |
 | Search endpoint and response conversion | `ee/sim-search/live/<provider>.ts` | Implement the provider's documented query, bounded pagination, source dates, snippets, URLs, and status behavior through `NativeClient`. |
 | Document-read endpoint | The same provider module | Read the exact returned reference and return `NativeDocument`. Support every kind the search adapter can emit. |
 | Runtime registration | `ee/sim-search/live/providers.ts` | Register native `search` and `read`, or a managed MCP transport with a query guide. `account-session.ts` dispatches managed adapters for the member’s fixed server. |
 | OAuth or managed credentials | Existing `lib/oauth`, `lib/credential-groups`, and credential application operations | Register actual scopes and refresh behavior; resolve the acting user's grant server-side. A catalog alias does not configure OAuth itself. |
-| Service-mode resource fields | `ee/sim-search/live/source-settings.ts` | Expose only fields that live verification actually enforces. Branding and original field definitions stay in ConnectorMeta. |
+| Service-mode resource fields | `lib/knowledge/connectors/source-settings.ts` | Expose only fields that live verification actually enforces. Branding and original field definitions stay in ConnectorMeta. |
 | Service source loading and validation | `service-sources.ts`, `source-policy.ts`, `service-session.ts`, provider verifier | Bind current org/provider/source identity; independently verify member results against current source access and settings. Do not advertise service mode without this. |
 | Resource pickers | `lib/selectors/manifest.ts` and a shared server attachment | Use existing selectors and canonical manual-input pairs. Keep provider calls and credentials out of client code. |
 | Authorized orchestration | `ee/sim-search/live/application.ts` | Reuse `searchLiveKnowledge`/`readLiveDocument`; do not add provider-specific API routes or separate MCP authorization. |

@@ -1,5 +1,6 @@
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { truncate } from '@sim/utils/string'
+import { significantTerms } from '@/lib/knowledge/search/text-match'
 import { extractTitle, recordToPlainText } from '@/connectors/airtable/airtable'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/ee/sim-search/live/dates'
 import {
@@ -10,7 +11,6 @@ import {
   string,
 } from '@/ee/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/ee/sim-search/live/pages'
-import { significantTerms } from '@/ee/sim-search/live/text-match'
 import type {
   NativeClient,
   NativeDocument,
