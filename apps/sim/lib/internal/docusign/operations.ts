@@ -31,7 +31,6 @@ export interface DocuSignOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   workflowId?: string
   executionId?: string

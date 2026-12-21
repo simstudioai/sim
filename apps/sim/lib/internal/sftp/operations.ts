@@ -42,7 +42,6 @@ const MAX_SFTP_UPLOAD_BYTES = 100 * 1024 * 1024
 export interface SftpOperationContext {
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   requestId: string
   signal?: AbortSignal

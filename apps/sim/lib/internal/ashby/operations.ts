@@ -34,7 +34,6 @@ const MAX_ASHBY_DOWNLOAD_BYTES = Math.min(MAX_BUFFERED_TRANSFER_BYTES, 10 * 1024
 interface Context {
   userId: string
   workspaceId: string | undefined
-  /** Who a file this one embeds is read as. */
   fileReader: FileReader
   requestId: string
   signal?: AbortSignal
