@@ -69,7 +69,7 @@ beforeAll(async () => {
   const mapping = (workspaceId: string) => ({
     id: generateId(),
     groupId,
-    targetKind: 'workspace',
+    targetKind: 'workspace' as const,
     workspaceId,
     permissionType: 'write' as const,
   })

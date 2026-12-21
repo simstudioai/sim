@@ -41,25 +41,6 @@ export async function loadAccessRequestGroupImpact(
     .where(
       and(eq(permissions.entityType, 'workspace'), inArray(permissions.entityId, scopedWorkspaces))
     )
-  /** Another group listing the same workspaces can change which group governs them. */
-  const relevantGroups = executor
-    .select({ id: permissionGroup.id })
-    .from(permissionGroup)
-    .where(
-      and(
-        eq(permissionGroup.organizationId, organizationId),
-        or(
-          eq(permissionGroup.id, groupId),
-          inArray(
-            permissionGroup.id,
-            executor
-              .select({ groupId: permissionGroupWorkspace.permissionGroupId })
-              .from(permissionGroupWorkspace)
-              .where(inArray(permissionGroupWorkspace.workspaceId, scopedWorkspaces))
-          )
-        )
-      )
-    )
   const names = await executor
     .select({ name: workspace.name })
     .from(workspace)
@@ -136,14 +117,6 @@ export async function loadAccessRequestGroupImpact(
     )
     .as('affected_people')
   const [people] = await executor.select({ total: count() }).from(candidates)
-  const [groupVersions] = await executor
-    .select({
-      revision: membershipRevision(
-        sql`jsonb_build_array(${permissionGroup.id}, ${permissionGroup.createdAt}, ${permissionGroup.isDefault})::text`
-      ),
-    })
-    .from(permissionGroup)
-    .where(inArray(permissionGroup.id, relevantGroups))
   return {
     impact: {
       memberCount: Number(people?.total ?? 0),
@@ -156,7 +129,6 @@ export async function loadAccessRequestGroupImpact(
       workspaces?.revision,
       grants?.revision,
       orgMembers?.revision,
-      groupVersions?.revision,
       scopes?.revision,
     ]),
   }

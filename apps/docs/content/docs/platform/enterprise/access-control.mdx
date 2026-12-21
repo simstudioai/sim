@@ -206,14 +206,18 @@ In the API, the optional `deniedAccessRequests` list holds the target keys, such
 
 Earlier versions applied a group to the people named on it. Groups now govern workspaces only. On upgrade, people whose group let them create personal API keys or use Search API beyond the default group keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other exceptions a group gave the people it named, such as models or integrations, are not carried over: a group that named people and listed workspaces now governs everyone in those workspaces, or lets go of them, and the audit log records which under **Permission group migration**. Review those workspaces afterwards and add grants where someone needs more.
 
-Self-hosted: before upgrading to a release with workspace-only groups, run the migration from `apps/sim` in a checkout of that release, with `DATABASE_URL` set to your database, first as a dry run and then with `--apply`:
+<Callout type="warn">
+Self-hosted: if you are on a release earlier than v0.9.87, stop at v0.9.87 first. Later releases delete the old member lists for good and no longer include the migration.
+</Callout>
+
+From `apps/sim` in a checkout of v0.9.87, with `DATABASE_URL` set to your database, run the migration first as a dry run and then with `--apply`:
 
 ```bash
 bun run scripts/migrate-permission-group-members.ts
 bun run scripts/migrate-permission-group-members.ts --apply
 ```
 
-The dry run lists each organization, who moves where, and anything it needs you to decide; nothing is written until `--apply`. Run the dry run once more right before upgrading: it should report `0 organizations to migrate`.
+The dry run lists each organization, who moves where, and anything it needs you to decide; nothing is written until `--apply`. Upgrade past v0.9.87 only once a dry run reports `0 organizations to migrate`. If two groups still list the same workspace, the upgrade stops with an error on `permission_group_workspace_workspace_unique` before it deletes any member lists.
 
 ## Self-hosted setup
 

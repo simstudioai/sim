@@ -1,12 +1,10 @@
 import { scimGroupMapping, scimGroupMember, scimProjectionGrant } from '@sim/db/schema'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   type MappingRow,
-  PROJECTION_TARGET_KINDS,
   type ProjectionGrant,
   type ProjectionGrantOrigin,
-  type ProjectionTargetKind,
 } from '@/ee/scim/lib/projection/grants'
 
 /**
@@ -14,13 +12,6 @@ import {
  * mappings call for, and the grants it has already applied and still tracks.
  * Shared with the managed-membership guard so both agree on what the directory owns.
  */
-
-/**
- * `target_kind` typed as a projection target. The column is text, so this holds only for a
- * query that filters it to {@link PROJECTION_TARGET_KINDS}.
- */
-export const mappingTargetKind = sql<ProjectionTargetKind>`${scimGroupMapping.targetKind}`
-const grantTargetKind = sql<ProjectionTargetKind>`${scimProjectionGrant.targetKind}`
 
 /**
  * The mapping rows this user reaches through their groups.
@@ -34,38 +25,28 @@ const grantTargetKind = sql<ProjectionTargetKind>`${scimProjectionGrant.targetKi
 export async function loadMappingRows(tx: DbOrTx, scimUserId: string): Promise<MappingRow[]> {
   return tx
     .select({
-      targetKind: mappingTargetKind,
+      targetKind: scimGroupMapping.targetKind,
       workspaceId: scimGroupMapping.workspaceId,
       permissionType: scimGroupMapping.permissionType,
       role: scimGroupMapping.role,
     })
     .from(scimGroupMember)
     .innerJoin(scimGroupMapping, eq(scimGroupMapping.groupId, scimGroupMember.groupId))
-    .where(
-      and(
-        eq(scimGroupMember.scimUserId, scimUserId),
-        inArray(scimGroupMapping.targetKind, PROJECTION_TARGET_KINDS)
-      )
-    )
+    .where(eq(scimGroupMember.scimUserId, scimUserId))
 }
 
 /** The grants reconciliation applied for this user and has not yet withdrawn. */
 export async function currentGrants(tx: DbOrTx, scimUserId: string): Promise<ProjectionGrant[]> {
   const rows = await tx
     .select({
-      targetKind: grantTargetKind,
+      targetKind: scimProjectionGrant.targetKind,
       targetId: scimProjectionGrant.targetId,
       permissionType: scimProjectionGrant.permissionType,
       origin: scimProjectionGrant.origin,
       baselinePermission: scimProjectionGrant.baselinePermission,
     })
     .from(scimProjectionGrant)
-    .where(
-      and(
-        eq(scimProjectionGrant.scimUserId, scimUserId),
-        inArray(scimProjectionGrant.targetKind, PROJECTION_TARGET_KINDS)
-      )
-    )
+    .where(eq(scimProjectionGrant.scimUserId, scimUserId))
   return rows.map((row) => ({
     targetKind: row.targetKind,
     targetId: row.targetId,

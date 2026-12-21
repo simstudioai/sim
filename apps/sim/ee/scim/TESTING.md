@@ -73,8 +73,7 @@ timeout.
 - Group membership idempotency and membership-only replacement timestamps.
 - Workspace and organization-role mappings, reconciliation, drift repair,
   withdrawal, and preservation of pre-existing manual workspace access; a
-  permission-group target is refused, and a legacy permission-group mapping is
-  neither listed nor projected.
+  permission-group target is refused.
 - A concurrent membership-lock change while a group removal waits on the
   organization lock; withdrawal uses the committed setting.
 - Managed-membership enforcement through the actual batch invitation and

@@ -3767,6 +3767,13 @@
       "when": 1797832000000,
       "tag": "0538_usage_log_cost_week_buckets",
       "breakpoints": true
+    },
+    {
+      "idx": 539,
+      "version": "7",
+      "when": 1797872765603,
+      "tag": "0539_permission_group_contract",
+      "breakpoints": true
     }
   ]
 }

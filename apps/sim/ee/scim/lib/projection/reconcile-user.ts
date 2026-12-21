@@ -376,8 +376,7 @@ async function planUserProjection(
 }
 
 /**
- * Brings a user's workspace and role grants in line with their directory groups; permission
- * groups are left to the caller's set-based {@link projectPermissionGroupsTx} pass. The caller
+ * Brings a user's workspace and role grants in line with their directory groups. The caller
  * holds the organization lock.
  *
  * Idempotent by construction: it reads the desired set, reads what SCIM granted

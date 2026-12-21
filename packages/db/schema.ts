@@ -8695,6 +8695,7 @@ export const pendingCredentialDraft = pgTable(
  * at most one non-default group lists a workspace. Named people get more through
  * `access_grant`, never through a group.
  */
+// contract-pending(after the release that stops declaring it is deployed): drop permission_group.membership_mode — groups have no members and nothing reads it; v0.9.87 still names it when it inserts or returns a group, so dropping it now would break that release mid-rollout
 export const permissionGroup = pgTable(
   'permission_group',
   {
@@ -8711,8 +8712,6 @@ export const permissionGroup = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
     isDefault: boolean('is_default').notNull().default(false),
-    /** No longer read. Kept until the contract migration that drops it with `permission_group_member`. */
-    membershipMode: text('membership_mode').notNull().default('inherit'),
   },
   (table) => ({
     createdByIdx: index('permission_group_created_by_idx').on(table.createdBy),
@@ -8747,43 +8746,13 @@ export const permissionGroupWorkspace = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => ({
-    workspaceIdIdx: index('permission_group_workspace_workspace_id_idx').on(table.workspaceId),
+    /** At most one group lists a workspace, so two groups can never disagree about it. */
+    workspaceUnique: uniqueIndex('permission_group_workspace_workspace_unique').on(
+      table.workspaceId
+    ),
     groupWorkspaceUnique: uniqueIndex('permission_group_workspace_group_workspace_unique').on(
       table.permissionGroupId,
       table.workspaceId
-    ),
-  })
-)
-
-/**
- * Former named members of a `permission_group`. No longer read: groups govern
- * workspaces only, and `scripts/migrate-permission-group-members.ts` moved these
- * people onto access grants. Dropped by a later contract migration.
- */
-export const permissionGroupMember = pgTable(
-  'permission_group_member',
-  {
-    id: text('id').primaryKey(),
-    permissionGroupId: text('permission_group_id')
-      .notNull()
-      .references(() => permissionGroup.id, { onDelete: 'cascade' }),
-    organizationId: text('organization_id')
-      .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    assignedBy: text('assigned_by').references(() => user.id, { onDelete: 'set null' }),
-    assignedAt: timestamp('assigned_at').notNull().defaultNow(),
-  },
-  (table) => ({
-    groupUserUnique: uniqueIndex('permission_group_member_group_user_unique').on(
-      table.permissionGroupId,
-      table.userId
-    ),
-    organizationUserIdx: index('permission_group_member_organization_user_idx').on(
-      table.organizationId,
-      table.userId
     ),
   })
 )
@@ -10531,6 +10500,9 @@ export const SCIM_SCOPES: readonly ScimScope[] = [
   'groups:write',
 ]
 
+/** What a directory group can map to: access to a workspace, or an organization role. */
+export type ScimTargetKind = 'workspace' | 'org_role'
+
 /** Administrator-controlled behavior of one organization's SCIM connection. */
 export interface ScimConnectionSettings {
   /**
@@ -10545,8 +10517,6 @@ export interface ScimConnectionSettings {
    * the directory is the only way into the organization.
    */
   disableJit?: boolean
-  /** Map a pushed group to an existing permission group of the same name. Nothing is created. */
-  autoMapPermissionGroupsByName?: boolean
 }
 
 /** One email address as the identity provider supplied it. */
@@ -10789,9 +10759,10 @@ export const scimGroupMember = pgTable(
 /**
  * What a directory group means inside Sim, as an administrator configured it.
  *
- * A group may carry several mappings — a permission group, one or more
- * workspaces, and the organization admin role are independent targets.
+ * A group may carry several mappings: one or more workspaces and the
+ * organization admin role are independent targets.
  */
+// contract-pending(after the release that stops declaring them is deployed): drop scim_group_mapping.permission_group_id and scim_group_mapping.source — permission groups are no longer a mapping target and nothing reads either; v0.9.87 still names both when it inserts a mapping, so dropping them now would break that release mid-rollout
 export const scimGroupMapping = pgTable(
   'scim_group_mapping',
   {
@@ -10799,48 +10770,33 @@ export const scimGroupMapping = pgTable(
     groupId: text('group_id')
       .notNull()
       .references(() => scimGroup.id, { onDelete: 'cascade' }),
-    /** `permission_group`, `workspace`, or `org_role`. */
-    targetKind: text('target_kind').notNull(),
-    permissionGroupId: text('permission_group_id').references(() => permissionGroup.id, {
-      onDelete: 'cascade',
-    }),
+    targetKind: text('target_kind').$type<ScimTargetKind>().notNull(),
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'cascade' }),
     /** Permission granted on `workspaceId`, for workspace targets. */
     permissionType: permissionTypeEnum('permission_type'),
     /** Organization role granted, for `org_role` targets. Only `admin` is accepted. */
     role: text('role'),
-    /**
-     * `automatic` mappings were made by name matching and are replaced when the
-     * group is renamed; `manual` ones were made by an administrator and are
-     * never removed by a sync. Kept apart from `createdBy`, which goes null when
-     * its author's account is deleted.
-     */
-    source: text('source').notNull().default('manual'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => ({
-    permissionGroupIdx: index('scim_group_mapping_permission_group_idx').on(
-      table.permissionGroupId
-    ),
     workspaceIdx: index('scim_group_mapping_workspace_idx').on(table.workspaceId),
     /**
-     * One mapping per group and target. `coalesce` collapses the three mutually
+     * One mapping per group and target. `coalesce` collapses the two mutually
      * exclusive target columns into the single value that identifies the target,
      * so a group cannot carry the same workspace twice at two permissions.
      */
-    groupTargetUnique: uniqueIndex('scim_group_mapping_group_target_unique').on(
+    groupTargetUnique: uniqueIndex('scim_group_mapping_target_unique').on(
       table.groupId,
       table.targetKind,
-      sql`coalesce(${table.permissionGroupId}, ${table.workspaceId}, ${table.role})`
+      sql`coalesce(${table.workspaceId}, ${table.role})`
     ),
     /** Exactly the columns belonging to `target_kind` are populated. */
     targetShape: check(
-      'scim_group_mapping_target_shape',
+      'scim_group_mapping_target_check',
       sql`(
-        (${table.targetKind} = 'permission_group' AND ${table.permissionGroupId} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.permissionType} IS NULL AND ${table.role} IS NULL)
-        OR (${table.targetKind} = 'workspace' AND ${table.workspaceId} IS NOT NULL AND ${table.permissionType} IS NOT NULL AND ${table.permissionGroupId} IS NULL AND ${table.role} IS NULL)
-        OR (${table.targetKind} = 'org_role' AND ${table.role} IS NOT NULL AND ${table.permissionGroupId} IS NULL AND ${table.workspaceId} IS NULL AND ${table.permissionType} IS NULL)
+        (${table.targetKind} = 'workspace' AND ${table.workspaceId} IS NOT NULL AND ${table.permissionType} IS NOT NULL AND ${table.role} IS NULL)
+        OR (${table.targetKind} = 'org_role' AND ${table.role} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.permissionType} IS NULL)
       )`
     ),
   })
@@ -10863,8 +10819,8 @@ export const scimProjectionGrant = pgTable(
     scimUserId: text('scim_user_id')
       .notNull()
       .references(() => scimUser.id, { onDelete: 'cascade' }),
-    targetKind: text('target_kind').notNull(),
-    /** Permission group id, workspace id, or the granted organization role. */
+    targetKind: text('target_kind').$type<ScimTargetKind>().notNull(),
+    /** Workspace id, or the granted organization role. */
     targetId: text('target_id').notNull(),
     /** The permission SCIM set, so a later manual upgrade stays detectable. */
     permissionType: permissionTypeEnum('permission_type'),

@@ -92,8 +92,8 @@ async function demoteDefault(organizationId: string, now: Date, tx: DbOrTx) {
 }
 
 /**
- * Refuses listing a workspace another non-default group of the organization already lists: each
- * workspace is governed by at most one group, so two groups can never disagree about it.
+ * Names the group that already lists one of these workspaces. The unique index on
+ * `permission_group_workspace(workspace_id)` enforces the rule; this says which group to change.
  */
 async function assertWorkspacesUnclaimed(
   organizationId: string,
@@ -110,7 +110,6 @@ async function assertWorkspacesUnclaimed(
     .where(
       and(
         eq(permissionGroup.organizationId, organizationId),
-        eq(permissionGroup.isDefault, false),
         ne(permissionGroup.id, groupId),
         inArray(permissionGroupWorkspace.workspaceId, workspaceIds)
       )
@@ -130,6 +129,10 @@ function validateAgentDefault(config: PermissionGroupConfig) {
   }
 }
 
+/**
+ * Lists workspaces on a group. A workspace detached from another organization keeps its listing
+ * there, so that group governs it again if it returns; listing it here ends that.
+ */
 async function insertWorkspaceLinks(
   organizationId: string,
   groupId: string,
@@ -137,16 +140,24 @@ async function insertWorkspaceLinks(
   now: Date,
   tx: DbOrTx
 ) {
-  if (workspaceIds.length)
-    await tx.insert(permissionGroupWorkspace).values(
-      workspaceIds.map((workspaceId) => ({
-        id: generateId(),
-        permissionGroupId: groupId,
-        organizationId,
-        workspaceId,
-        createdAt: now,
-      }))
+  if (workspaceIds.length === 0) return
+  await tx
+    .delete(permissionGroupWorkspace)
+    .where(
+      and(
+        inArray(permissionGroupWorkspace.workspaceId, workspaceIds),
+        ne(permissionGroupWorkspace.organizationId, organizationId)
+      )
     )
+  await tx.insert(permissionGroupWorkspace).values(
+    workspaceIds.map((workspaceId) => ({
+      id: generateId(),
+      permissionGroupId: groupId,
+      organizationId,
+      workspaceId,
+      createdAt: now,
+    }))
+  )
 }
 
 /**
