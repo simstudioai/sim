@@ -1609,9 +1609,13 @@ describe('audio kept for Sim to transcribe again', () => {
     storageAnswers.set('https://storage.test/others', [503, 409])
     await recordWithAudio()
     await recorder.stop()
-    // Each try reads the sealed file on the thread pool, which the fake clock alone doesn't drive.
-    await vi.waitFor(() =>
-      expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['uploaded', 'uploaded'])
+    // Past the backoff, then each try still reads the sealed file on the thread pool, which the
+    // fake clock alone doesn't drive.
+    await advance(MINUTE)
+    await vi.waitFor(
+      () =>
+        expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['uploaded', 'uploaded']),
+      { timeout: 5_000 }
     )
     await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
