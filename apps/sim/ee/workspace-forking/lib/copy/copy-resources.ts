@@ -1347,6 +1347,7 @@ export async function copyForkResourceContent(params: {
             KB_DOCUMENT_COPY_CONCURRENCY,
             async ({ source, childDocumentId }): Promise<unknown> => {
               try {
+                await ensureKbDocumentPlaceholder(source, childDocumentId, kb.childId, userId)
                 await copyKbDocument({
                   source,
                   control,
@@ -1482,6 +1483,16 @@ export async function copyForkResourceContent(params: {
         .limit(1)
       if (!source) {
         throw new Error(`Source document ${docEntry.sourceDocId} is missing`)
+      }
+      // The sync planned this placeholder. If a failed copy of another sync has removed it since,
+      // with its mapping and references, filling it again would leave a document nothing points to.
+      const [placeholder] = await db
+        .select({ id: document.id })
+        .from(document)
+        .where(eq(document.id, docEntry.childDocId))
+        .limit(1)
+      if (!placeholder) {
+        throw new Error(`Copied document placeholder ${docEntry.childDocId} is missing`)
       }
       const resolvedBillingContext = await getBillingContext()
       await copyKbDocument({
@@ -1830,7 +1841,7 @@ async function finalizeKbDocument(params: {
 }
 
 /**
- * Copy one full-KB document without external I/O in a transaction. Embeddings and
+ * Fill the placeholder of one document without external I/O in a transaction. Embeddings and
  * the blob are replay-safe via deterministic identities; activation is the final
  * step, so a failed copy leaves only a non-billable archived placeholder.
  */
@@ -1896,8 +1907,6 @@ async function copyKbDocument(params: {
     childKnowledgeBaseId,
     sourceRevision
   )
-  await ensureKbDocumentPlaceholder(source, childDocumentId, childKnowledgeBaseId, userId)
-
   assertForkCopyActive(params.control)
   const blob = await copyKbDocumentBlob(
     source,
@@ -1974,10 +1983,11 @@ async function copyKbDocument(params: {
 }
 
 /**
- * Reverse any documents already activated for a KB when a later document fails,
- * preserving the existing all-or-nothing KB failure semantics without a long
- * parent transaction. Accounting reversal and archival are limited to reserved
- * deterministic fork identities rather than every document in the target KB.
+ * Turn every document copied into a KB back into an unfilled placeholder when a later one fails,
+ * preserving the existing all-or-nothing KB failure semantics without a long parent transaction.
+ * That includes copies archived since, by the unused document review or with the KB: archiving does
+ * not reverse their charge. A placeholder has no size, so no later delete or rollback reverses it
+ * again. Limited to reserved deterministic fork identities rather than every document in the KB.
  */
 async function rollbackCopiedKbDocuments(
   childKnowledgeBaseId: string,
@@ -1998,18 +2008,24 @@ async function rollbackCopiedKbDocuments(
       )
     }
 
+    const isCopy = and(
+      eq(document.knowledgeBaseId, childKnowledgeBaseId),
+      sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`,
+      isNull(document.deletedAt)
+    )
+    /** First, as a review locks its own row before the document it archives. */
+    await tx
+      .delete(documentReview)
+      .where(
+        and(
+          eq(documentReview.knowledgeBaseId, childKnowledgeBaseId),
+          sql`${documentReview.documentId} ~ ${FORK_DOCUMENT_ID_PATTERN}`
+        )
+      )
     const [usage] = await tx
       .select({ total: sql<string>`coalesce(sum(${document.fileSize}), 0)` })
       .from(document)
-      .where(
-        and(
-          eq(document.knowledgeBaseId, childKnowledgeBaseId),
-          sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`,
-          isNull(document.deletedAt),
-          isNull(document.archivedAt),
-          isNotNull(document.storageKey)
-        )
-      )
+      .where(and(isCopy, isNotNull(document.storageKey)))
     const bytes = Number(usage?.total ?? 0)
     assertForkCopyActive(control)
     await decrementStorageUsageForBillingContextInTx(tx, billingContext, bytes)
@@ -2027,10 +2043,7 @@ async function rollbackCopiedKbDocuments(
               .from(document)
               .where(
                 and(
-                  eq(document.knowledgeBaseId, childKnowledgeBaseId),
-                  sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`,
-                  isNull(document.deletedAt),
-                  isNull(document.archivedAt),
+                  isCopy,
                   eq(document.storageKey, workspaceFiles.key),
                   or(
                     eq(workspaceFiles.key, sql<string>`'kb/fork-' || ${document.id}`),
@@ -2043,15 +2056,8 @@ async function rollbackCopiedKbDocuments(
       )
     await tx
       .update(document)
-      .set({ archivedAt: new Date() })
-      .where(
-        and(
-          eq(document.knowledgeBaseId, childKnowledgeBaseId),
-          sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`,
-          isNull(document.deletedAt),
-          isNull(document.archivedAt)
-        )
-      )
+      .set({ archivedAt: new Date(), storageKey: null, fileUrl: '', fileSize: 0 })
+      .where(isCopy)
     assertForkCopyActive(control)
   })
 }

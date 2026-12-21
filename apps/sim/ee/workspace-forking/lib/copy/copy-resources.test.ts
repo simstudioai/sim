@@ -82,6 +82,7 @@ function queueMappedDocumentCopy(
   dbChainMockFns.limit
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([source])
+    .mockResolvedValueOnce([{ id: 'child-doc-1' }])
     .mockResolvedValueOnce([provenanceRow])
     .mockResolvedValueOnce([])
 }
@@ -676,6 +677,7 @@ describe('copyForkResourceContent', () => {
     dbChainMockFns.limit
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([source])
+      .mockResolvedValueOnce([{ id: 'child-doc-1' }])
       .mockResolvedValueOnce([source])
       .mockResolvedValueOnce([
         {

@@ -970,6 +970,12 @@ describe('authorized fork and sync against PostgreSQL', () => {
       sourceDocId: lost.id,
       childDocId: generateId(),
     }
+    await db.insert(document).values({
+      ...fixture.source,
+      id: lostEntry.childDocId,
+      knowledgeBaseId: fixture.childId,
+      archivedAt: new Date(),
+    })
     await loseSource()
     let finished: Awaited<ReturnType<typeof state>> | undefined
     /** Fails the shared document, then starts a lost one, before which the first copy catches up. */
@@ -1062,6 +1068,104 @@ describe('authorized fork and sync against PostgreSQL', () => {
       charged: { workspace: 0 },
     })
   })
+
+  it('leaves no document behind when a copy starts after a failed one removed its placeholder', async () => {
+    const { storeSource, loseSource, runSync, state } = await seedSyncedCopy()
+    await loseSource()
+    expect(await runSync()).toEqual({ copied: 0, failed: 1 })
+    await storeSource()
+    expect(await runSync()).toEqual({ copied: 0, failed: 1 })
+    expect(await state()).toMatchObject({
+      document: undefined,
+      mappings: [],
+      charged: { workspace: 0 },
+    })
+  })
+
+  it.each(['is deleted', 'has a finished copy archived by a review'] as const)(
+    'takes back the whole charge of a failed copy whose knowledge base %s meanwhile',
+    async (event) => {
+      const { fixture, bytes, contentPlan, charged } = await seedQueuedCopy()
+      const lostId = generateId()
+      const lostCopyId = `fork_document_${sha256Hex(`document:${fixture.childId}:${lostId}`).slice(0, 40)}`
+      await db.insert(document).values({
+        ...fixture.source,
+        id: lostId,
+        storageKey: `kb/${generateId()}-lost.txt`,
+      })
+      const copies = () =>
+        db
+          .select()
+          .from(document)
+          .where(
+            and(
+              eq(document.knowledgeBaseId, fixture.childId),
+              sql`${document.id} LIKE 'fork_document_%'`
+            )
+          )
+      let happened = false
+      /** One document finishes while the other, whose file is lost, waits here to start. */
+      const copy = () =>
+        copyForkResourceContent({
+          contentPlan: {
+            ...contentPlan,
+            documents: [],
+            knowledgeBases: [
+              { sourceId: fixture.sourceId, childId: fixture.childId, documentIdMap: {} },
+            ],
+          },
+          control: {
+            progress: { completed: [], tables: {}, embeddings: {} },
+            checkpoint: async ({ embeddings }) => {
+              if (!embeddings[lostCopyId] || happened) return
+              happened = true
+              const finished = await vi.waitFor(
+                async () => {
+                  const active = (await copies()).find((row) => !row.archivedAt)
+                  expect(active).toBeDefined()
+                  return active
+                },
+                { timeout: 5_000, interval: 25 }
+              )
+              expect((await charged()).workspace).toBe(bytes)
+              if (event === 'is deleted') {
+                await deleteKnowledgeBase(fixture.childId, generateId())
+                return
+              }
+              const archivedAt = new Date()
+              await db
+                .update(document)
+                .set({ archivedAt })
+                .where(eq(document.id, finished?.id ?? ''))
+              await db.insert(documentReview).values({
+                documentId: finished?.id ?? '',
+                knowledgeBaseId: fixture.childId,
+                archivedAt,
+              })
+            },
+          },
+        })
+      expect(await copy()).toMatchObject({ copied: 0, failed: 1 })
+      expect(happened).toBe(true)
+      expect((await charged()).workspace).toBe(0)
+      for (const row of await copies())
+        expect(row).toMatchObject({
+          archivedAt: expect.any(Date),
+          storageKey: null,
+          fileUrl: '',
+          fileSize: 0,
+        })
+      expect(
+        await db
+          .select()
+          .from(documentReview)
+          .where(eq(documentReview.knowledgeBaseId, fixture.childId))
+      ).toEqual([])
+      /** A second failure finds nothing left to take back. */
+      expect(await copy()).toMatchObject({ copied: 0, failed: 1 })
+      expect((await charged()).workspace).toBe(0)
+    }
+  )
 
   it.each(['knowledge base', 'storage'] as const)(
     'reports a failure and leaves the document alone when its ID is taken with another %s',
@@ -1176,6 +1280,12 @@ describe('authorized fork and sync against PostgreSQL', () => {
         childDocId: generateId(),
         childKnowledgeBaseId: otherBaseId,
       }
+      await db.insert(document).values({
+        ...fixture.source,
+        id: otherEntry.childDocId,
+        knowledgeBaseId: otherBaseId,
+        archivedAt: new Date(),
+      })
       await deleteKnowledgeBase(fixture.childId, generateId())
       let restored = false
       /** Fails the document in the deleted base, then restores the base before the cleanup. */
@@ -1189,9 +1299,12 @@ describe('authorized fork and sync against PostgreSQL', () => {
         },
       })
       expect(report).toEqual({ copied: 1, failed: 1 })
-      expect((await target())?.id).toBe(snapshots ? childDocId : undefined)
+      if (!snapshots) {
+        expect(await target()).toBeUndefined()
+        return
+      }
       expect(await run()).toEqual({ copied: 1, failed: 0, failures: [] })
-      expect(await target()).toMatchObject({ archivedAt: null, fileSize: bytes })
+      expect(await target()).toMatchObject({ id: childDocId, archivedAt: null, fileSize: bytes })
       expect((await charged()).workspace).toBe(bytes)
     }
   )
@@ -1202,7 +1315,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
     const [active, placeholder] = [generateId(), generateId()]
     await db.insert(document).values([
       { ...fileless, id: active },
-      { ...fileless, id: placeholder, archivedAt: new Date() },
+      { ...fileless, id: placeholder, archivedAt: new Date(Date.now() - 1000) },
     ])
     await deleteKnowledgeBase(childId, generateId())
     await restoreKnowledgeBase(childId, generateId())
