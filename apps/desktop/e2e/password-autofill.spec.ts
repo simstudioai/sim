@@ -790,6 +790,44 @@ test.describe('saved password autofill', () => {
     expect(read).not.toContain('second-try')
   })
 
+  test('a sign-in that puts what the user typed in its address still goes through', async () => {
+    const url = `${fixture.site}/login?get=1`
+    await navigate(url)
+    await userInput(app, url, '#pass', 'typed-secret-42')
+    await userInput(app, url, '#go')
+    const signedIn = `${fixture.site}/login?email=&password=typed-secret-42`
+    await expect
+      .poll(() => inPage<string>(app, signedIn, 'document.readyState').catch(() => null))
+      .toBe('complete')
+
+    const read = JSON.stringify([
+      await authorizer.execute(host, SCOPE, 'browser_list_tabs', {}),
+      await authorizer.execute(host, SCOPE, 'browser_snapshot', {}),
+    ])
+    expect(read).toContain('password=[redacted]')
+    expect(read).not.toContain('typed-secret')
+  })
+
+  for (const type of ['email', 'text']) {
+    test(`a password field the page reuses for a ${type} username is read as one`, async () => {
+      const url = `${fixture.site}/login?echo=1`
+      await navigate(url)
+      await userInput(app, url, '#pass', 'typed-secret-42')
+      await inPage(
+        app,
+        url,
+        `(() => { const field = document.getElementById("pass"); field.value = ""; field.type = "${type}"; field.autocomplete = "username" })()`
+      )
+      await userInput(app, url, '#pass', 'someone@example.test')
+      await expect
+        .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+        .toBe('Your password is someone@example.test')
+
+      const read = JSON.stringify(await authorizer.execute(host, SCOPE, 'browser_snapshot', {}))
+      expect(read).toContain('Your password is someone@example.test')
+    })
+  }
+
   test('the agent never fills a form that would put the password in the address', async () => {
     await navigate(`${fixture.site}/login?get=1`)
     await expect(agentSignIn()).resolves.toMatchObject({ status: 'not_allowed' })

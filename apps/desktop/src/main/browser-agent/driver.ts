@@ -847,7 +847,7 @@ export function initDriver(
     // Any tab of a chat whose agent has run a browser tool: it can switch to that tab, adopt it
     // when its own tab closes, or reach a popup it opened. A chat that never asked the agent for
     // the browser keeps a plain browser.
-    agentDrives: (contents) => {
+    agentReaches: (contents) => {
       const scopeId = session.browserScopeIdForContents(contents)
       if (!scopeId) return false
       return (driverScopeStates.get(resolveDriverScopeId(scopeId))?.toolInvocationEpoch ?? 0) > 0
@@ -5519,8 +5519,8 @@ export async function executeTool(
   }
   const state = driverScopeState(resolvedScopeId)
   /**
-   * The tab the agent drives, whose passwords the user entered are struck from the result too;
-   * none once the scope is disposed, which must not be touched again.
+   * The tab the agent drives: passwords the user entered there are struck from the result too.
+   * None once the scope is disposed, which must not be touched again.
    */
   const agentTab = () =>
     state.disposed

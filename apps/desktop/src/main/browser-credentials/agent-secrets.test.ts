@@ -249,13 +249,65 @@ describe('passwords the user entered', () => {
     }
   })
 
+  it('never refuse a request for what the user typed, even beside a filled password', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    const agentReaches = () => true
+    secrets.remember('2024', contents, 'https://example.com', { field: '1' })
+    expect(secrets.watches(contents)).toBe(false)
+
+    secrets.remember(SECRET, contents, 'https://example.com', { agentReaches })
+    expect(secrets.watches(contents)).toBe(true)
+    const report = { url: 'https://example.com/report?year=2024', preventDefault: vi.fn() }
+    fire('will-frame-navigate', report)
+    expect(report.preventDefault).not.toHaveBeenCalled()
+    expect(secrets.contains(report.url, contents)).toBe(false)
+    expect(secrets.redact(report.url, contents)).toBe('https://example.com/report?year=[redacted]')
+  })
+
+  it('stay struck in a tab whose address carried them, whatever site it goes to', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    secrets.remember(SECRET, contents, 'https://example.com', { field: '1' })
+    secrets.remember('never-in-address', contents, 'https://example.com', { field: '2' })
+    const url = `https://other.example/?p=${encodeURIComponent(SECRET)}`
+    fire('did-navigate', {}, url)
+    expect(secrets.redact(url, contents)).toBe('https://other.example/?p=[redacted]')
+    expect(secrets.redact('never-in-address', contents)).toBe('never-in-address')
+
+    // Going back can bring that address back.
+    fire('did-navigate', {}, 'https://third.example/')
+    expect(secrets.redact(url, contents)).toBe('https://other.example/?p=[redacted]')
+    fire('destroyed')
+    expect(secrets.redact(url, contents)).toBe(url)
+  })
+
+  it('stay struck when the address already carried them as they were typed', () => {
+    const secrets = new AgentSecrets()
+    const url = `https://example.com/login?p=${encodeURIComponent(SECRET)}`
+    const { contents, fire } = page(1, url)
+    secrets.remember(SECRET, contents, 'https://example.com', { field: '1' })
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact(url, contents)).toBe('https://example.com/login?p=[redacted]')
+  })
+
+  it('are forgotten with their site when filled, so they never refuse what another site sends', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    secrets.remember('admin1', contents, 'https://example.com', { agentReaches: () => true })
+    fire('did-navigate', {}, 'https://example.com/u/admin1')
+    expect(secrets.watches(contents)).toBe(true)
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.watches(contents)).toBe(false)
+  })
+
   it('strike a long pasted password as entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
     const long = Array.from({ length: 600 }, (_, index) =>
       String.fromCharCode(97 + (index % 26))
     ).join('')
-    secrets.remember(long, contents, 'https://example.com', { ...USER, key: 'field:1' })
+    secrets.remember(long, contents, 'https://example.com', { field: '1' })
     expect(secrets.redact(`value="${long}"`, contents)).toBe('value="[redacted]"')
   })
 
@@ -271,7 +323,7 @@ describe('passwords the user entered', () => {
   it('keep only the latest value typed into a field', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
-    const options = { ...USER, key: 'field:1' }
+    const options = { field: '1' }
     secrets.remember('typed-pass', contents, 'https://example.com', options)
     secrets.remember('typed-password', contents, 'https://example.com', options)
     expect(secrets.redact('typed-pass typed-password', contents)).toBe('typed-pass [redacted]')
@@ -282,8 +334,7 @@ describe('passwords the user entered', () => {
     const { contents } = page()
     for (let index = 0; index < 20; index++) {
       secrets.remember(`typed-password-${index}`, contents, 'https://example.com', {
-        ...USER,
-        key: `field:${index}`,
+        field: String(index),
       })
     }
     expect(secrets.redact('typed-password-3', contents)).toBe('typed-password-3')
