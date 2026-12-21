@@ -359,6 +359,16 @@ describe('renderer credential chooser', () => {
     expect(agentSecrets.redact('Your password: hunter2')).toBe('Your password: [redacted]')
   })
 
+  it('strikes what the user types into a password field until they clear it', () => {
+    const context = setup()
+    const contents = context.contents as unknown as WebContents
+    const typed = { origin: ORIGIN, fieldId: 'field-1' }
+    context.coordinator.notePasswordTyped(contents, { ...typed, password: 'hunter22' })
+    expect(agentSecrets.redact('Your password: hunter22')).toBe('Your password: [redacted]')
+    context.coordinator.notePasswordTyped(contents, { ...typed, password: '' })
+    expect(agentSecrets.redact('Your password: hunter22')).toBe('Your password: hunter22')
+  })
+
   it('refuses an id that was not in the matching option list', async () => {
     const context = setup()
     context.coordinator.noteFormState(context.contents as unknown as WebContents, loginFormState())

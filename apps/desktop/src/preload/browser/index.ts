@@ -48,7 +48,10 @@ interface AgentFill {
   secret: string
   type: string
 }
-/** Each typed-into field's id, under which main keeps only its latest value. */
+/**
+ * Each typed-into field's id, under which main keeps only its latest value. A submitted login's
+ * fields get new ids, so clearing one for another try never forgets the password already sent.
+ */
 const passwordFieldIds = new WeakMap<HTMLInputElement, string>()
 /** Passwords the agent filled on this page. */
 const agentFills: AgentFill[] = []
@@ -103,6 +106,7 @@ function scan(): void {
  * step can be saved under it.
  */
 function submitCapture(): void {
+  for (const field of capture?.passwords ?? []) passwordFieldIds.delete(field)
   const login = capture ? readLoginCapture(capture) : null
   const username = identifier?.value.trim() ?? ''
   capture = null
@@ -120,10 +124,11 @@ function submitCapture(): void {
 /**
  * Sends a password the user typed to main on each keystroke, read as the trusted keystroke
  * lands, so main strikes it from everything the agent reads with no window in between: the
- * agent may reach this tab only later, after the page has copied the password elsewhere.
+ * agent may reach this tab only later, after the page has copied the password elsewhere. An
+ * emptied field is sent too, so a half-typed value does not stay struck.
  */
 function sendTypedPassword(field: HTMLInputElement): void {
-  if (!field.value) return
+  if (!field.value && !passwordFieldIds.has(field)) return
   let fieldId = passwordFieldIds.get(field)
   if (!fieldId) {
     fieldId = generateId()

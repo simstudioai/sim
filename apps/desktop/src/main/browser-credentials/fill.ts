@@ -775,13 +775,16 @@ export class FillCoordinator {
 
   /**
    * A password the user typed into a page, struck from the agent's reads like a filled one, so
-   * the agent never learns it from that tab, however much later it arrives there.
+   * the agent never learns it from that tab, however much later it arrives there. An empty value
+   * means the user cleared the field, which forgets what they had typed there.
    */
   notePasswordTyped(contents: WebContents, typed: CredentialPasswordTyped): void {
     const origin = normalizeOrigin(typed.origin)
-    if (this.disposed || contents.isDestroyed() || origin === null || !typed.password) return
+    if (this.disposed || contents.isDestroyed() || origin === null) return
     if (origin !== normalizeOrigin(contents.getURL())) return
-    this.rememberUserSecret(contents, typed.password, origin, `field:${typed.fieldId}`)
+    const key = `field:${typed.fieldId}`
+    if (!typed.password) agentSecrets.forget(contents, key)
+    else this.rememberUserSecret(contents, typed.password, origin, key)
   }
 
   /** Requests from its page are checked only once the agent can reach that page. */

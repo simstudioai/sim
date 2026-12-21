@@ -206,6 +206,11 @@ export class AgentSecrets {
     })
   }
 
+  /** Forgets what the user entered under `key` on this page, such as a field they cleared. */
+  forget(contents: WebContents, key: string): void {
+    this.userEntries.delete(`${contents.id}:${key}`)
+  }
+
   clear(): void {
     this.entries.clear()
     this.userEntries.clear()
