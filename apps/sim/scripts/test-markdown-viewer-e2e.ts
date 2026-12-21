@@ -144,7 +144,10 @@ async function check(name: string, run: () => Promise<void>, page?: Page) {
     checks.push({ name, passed: true, durationMs: performance.now() - start })
     logger.info('Check passed', { name })
   } catch (error) {
-    if (page) await page.screenshot({ path: resolve(artifactDir, `failure-${checks.length}.png`) })
+    logger.error('Check failed', { name, error: getErrorMessage(error) })
+    await page
+      ?.screenshot({ path: resolve(artifactDir, `failure-${checks.length}.png`) })
+      .catch(() => undefined)
     const browserState = await page
       ?.evaluate(() => {
         const selection = getSelection()
@@ -183,7 +186,6 @@ async function check(name: string, run: () => Promise<void>, page?: Page) {
       durationMs: performance.now() - start,
       error: `${getErrorMessage(error)}${browserState ? `\nBrowser state: ${JSON.stringify(browserState)}` : ''}`,
     })
-    logger.error('Check failed', { name, error: getErrorMessage(error) })
   }
 }
 
