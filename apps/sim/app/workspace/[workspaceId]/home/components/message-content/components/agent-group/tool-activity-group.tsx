@@ -257,6 +257,7 @@ export function ToolActivityGroup({
                 : getCompletedActivityLabel(tools, groupedActivity),
             isActive: isLive,
             icon: status.icon,
+            tag: tools.length === 1 ? status.tag : undefined,
           }}
           activityKey={headerTool.id}
           placeholder={working && isAwaitingTitle(headerTool)}

@@ -42,7 +42,7 @@ export function ActivityDisclosure({
           collapsible && 'group/agent cursor-pointer'
         )}
       >
-        <span id={headerId} className='flex min-w-0'>
+        <span id={headerId} className={cn('flex min-w-0', !collapsible && 'flex-1')}>
           {header}
         </span>
         {collapsible && (

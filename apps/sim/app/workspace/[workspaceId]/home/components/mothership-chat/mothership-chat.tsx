@@ -192,11 +192,11 @@ const LAYOUT_STYLES = {
     scrollContainer:
       'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-2 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
     sizer: 'relative mx-auto w-full max-w-chat',
-    rowGap: 'pb-6',
-    userRow: 'flex flex-col items-end gap-[6px] pt-3',
+    rowGap: 'pb-4',
+    userRow: 'flex flex-col items-end gap-[6px] pt-4',
     attachmentWidth: 'max-w-[85%] md:max-w-[70%]',
     userBubble:
-      'max-w-[85%] md:max-w-[70%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3.5 py-2',
+      'max-w-[85%] md:max-w-[70%] overflow-hidden rounded-[6px] bg-[var(--surface-5)] px-2 py-[5px]',
     assistantRow: 'group/msg',
     footer: 'px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-[24px] md:pb-[16px]',
     footerInner: 'mx-auto max-w-chat',
@@ -208,7 +208,7 @@ const LAYOUT_STYLES = {
     rowGap: 'pb-4',
     userRow: 'flex flex-col items-end gap-[6px] pt-2',
     attachmentWidth: 'max-w-[85%]',
-    userBubble: 'max-w-[85%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3 py-2',
+    userBubble: 'max-w-[85%] overflow-hidden rounded-[6px] bg-[var(--surface-5)] px-2 py-[5px]',
     assistantRow: 'group/msg',
     footer: 'px-3 pb-3',
     footerInner: '',

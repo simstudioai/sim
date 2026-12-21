@@ -1,4 +1,4 @@
-import { ThinkingLoader } from '@/components/ui'
+import { ShimmerText } from '@/components/ui/shimmer-text'
 
 interface PendingTagIndicatorProps {
   /** Activity phrase next to the loader; crossfades on change. */
@@ -10,8 +10,10 @@ interface PendingTagIndicatorProps {
  */
 export function PendingTagIndicator({ label }: PendingTagIndicatorProps) {
   return (
-    <div className='animate-stream-fade-in py-2'>
-      <ThinkingLoader size={20} startVariant='corners' label={label} labelRatio={0.7} />
+    <div role='status' className='animate-stream-fade-in'>
+      <ShimmerText className='text-base leading-5 [--shimmer-rest:var(--text-tertiary)]'>
+        {label}
+      </ShimmerText>
     </div>
   )
 }

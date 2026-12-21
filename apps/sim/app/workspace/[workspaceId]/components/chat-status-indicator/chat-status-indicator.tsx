@@ -21,7 +21,7 @@ export function chatStatusIndicator({ isActive, isUnread, isPinned }: ChatStatus
     return (
       <span
         aria-hidden='true'
-        className='size-[6px] shrink-0 rounded-full bg-[var(--brand-accent)]'
+        className='size-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]'
       />
     )
   }

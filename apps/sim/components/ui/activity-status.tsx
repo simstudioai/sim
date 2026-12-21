@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn, OverflowText } from '@sim/emcn'
+import { Badge, cn, OverflowText } from '@sim/emcn'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 
 /** The icon column every activity row shares, sized for the default 14px icon. */
@@ -12,16 +12,23 @@ export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 export const ACTIVITY_LABEL_CLASS =
   'text-[var(--text-tertiary)] text-base leading-5 group-hover/agent:text-[var(--text-body)]'
 
+/** A state named at the row's end, such as "Running" or "Failed". */
+export interface ActivityStatusTag {
+  label: string
+  variant: 'blue' | 'red' | 'gray' | 'amber'
+}
+
 export interface ActivityStatusProps {
   label: string
   isActive: boolean
   icon?: ReactNode
+  tag?: ActivityStatusTag
 }
 
 /** Inline tool status with the shared shimmer while active. */
-export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
+export function ActivityStatus({ label, isActive, icon, tag }: ActivityStatusProps) {
   return (
-    <span role='status' className={ACTIVITY_ROW_CLASS}>
+    <span role='status' className={cn(ACTIVITY_ROW_CLASS, tag && 'w-full')}>
       {icon && (
         <span
           aria-hidden='true'
@@ -39,6 +46,11 @@ export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
           <ShimmerText className='[--shimmer-rest:var(--text-tertiary)]'>{label}</ShimmerText>
         ) : undefined}
       </OverflowText>
+      {tag && (
+        <Badge variant={tag.variant} size='sm' className='ml-auto shrink-0'>
+          {tag.label}
+        </Badge>
+      )}
     </span>
   )
 }
