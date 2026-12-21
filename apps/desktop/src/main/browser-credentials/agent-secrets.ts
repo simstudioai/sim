@@ -153,36 +153,39 @@ export class AgentSecrets {
    */
   rememberUserEntry(secret: string, contents: WebContents, origin: string, field?: string): void {
     const key = field === undefined ? `${contents.id}:${secret}` : fieldKey(contents, field)
+    const encoded = field === undefined || secret.length <= MAX_ENCODED_TYPED_LENGTH
+    const entry = this.entryFor(secret, contents, origin, encoded)
+    entry.inAddress = this.carries(contents.getURL(), entry)
+    this.addUserEntry(key, entry)
+  }
+
+  private addUserEntry(key: string, entry: Entry): void {
     if (!this.userEntries.has(key)) {
       const onPage = [...this.userEntries.rkeys()].filter(
-        (oldest) => this.userEntries.peek(oldest)?.contents === contents
+        (oldest) => this.userEntries.peek(oldest)?.contents === entry.contents
       )
       if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) this.userEntries.delete(onPage[0])
     }
-    const encoded = field === undefined || secret.length <= MAX_ENCODED_TYPED_LENGTH
-    this.userEntries.set(key, this.entryFor(secret, contents, origin, encoded))
-    this.entered(contents)
-    this.carryInAddress(contents, contents, contents.getURL())
+    this.userEntries.set(key, entry)
+    this.entered(entry.contents)
   }
 
   /**
-   * Keeps every password the user entered in `from` that `url`, or an earlier address of `from`,
-   * carried struck in `to` until that tab closes, whatever happens to the field it was entered in.
-   * `to` is the tab itself as it navigates, the view that replaces it, or a tab its page opens.
+   * Keeps every password the user entered in `from` that one of `urls` carries struck in `to`
+   * until that tab closes, whatever happens to the field it was entered in. `to` is the tab itself
+   * as it navigates, the view that takes over its history, or a tab its page opens.
    */
-  carryInAddress(from: WebContents, to: WebContents, url: string): void {
+  carryInAddress(from: WebContents, to: WebContents, urls: string[]): void {
     const entries = [...this.userEntries.values()].filter((entry) => entry.contents === from)
-    if (!entries.length) return
-    const addresses = [url, ...decodings(url)]
     for (const entry of entries) {
       const key = `${to.id}:address:${entry.secret}`
-      if (this.userEntries.has(key)) continue
-      if (!entry.inAddress && !addresses.some((address) => this.readMatches(address, entry))) {
-        continue
-      }
-      this.userEntries.set(key, { ...entry, contents: to, inAddress: true })
-      this.entered(to)
+      if (this.userEntries.has(key) || !urls.some((url) => this.carries(url, entry))) continue
+      this.addUserEntry(key, { ...entry, contents: to, inAddress: true })
     }
+  }
+
+  private carries(url: string, entry: Entry): boolean {
+    return [url, ...decodings(url)].some((address) => this.readMatches(address, entry))
   }
 
   private entered(contents: WebContents): void {
@@ -256,7 +259,7 @@ export class AgentSecrets {
     }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {
-      this.carryInAddress(contents, contents, url)
+      this.carryInAddress(contents, contents, [url])
       const origin = normalizeOrigin(url)
       forgetUnless((entry) => entry.inAddress || entry.origin === origin)
     })
@@ -273,7 +276,7 @@ export class AgentSecrets {
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return
-      this.carryInAddress(contents, contents, url)
+      this.carryInAddress(contents, contents, [url])
       if (!this.watches(contents) || !this.contains(url)) return
       const clean = new URL(url)
       clean.search = ''

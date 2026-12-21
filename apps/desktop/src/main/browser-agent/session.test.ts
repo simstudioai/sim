@@ -3082,6 +3082,21 @@ describe('first-party browser sessions', () => {
     expect(destination.setAudioMuted).toHaveBeenCalledWith(true)
   })
 
+  it('keeps a password the user entered struck in the tab a cross-session address opens', () => {
+    const session = initialize()
+    const original = session.addAutomationTab(`${origin}/home`).view.webContents
+    agentSecrets.rememberUserEntry('picked-secret', original, origin)
+    try {
+      const url = 'https://example.com/?p=picked-secret'
+      const destination = session.tabForNavigation(original, url)
+      expect(destination).not.toBe(original)
+      vi.mocked(destination.getURL).mockReturnValue(url)
+      expect(agentSecrets.redact(url, destination)).toBe('https://example.com/?p=[redacted]')
+    } finally {
+      agentSecrets.clear()
+    }
+  })
+
   it('does not replay cross-session form submissions as GET requests', () => {
     const session = initialize()
     const tab = session.addAutomationTab(`${origin}/home`)

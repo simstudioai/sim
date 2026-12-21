@@ -288,6 +288,29 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(url, contents)).toBe('https://example.com/login?p=[redacted]')
   })
 
+  it('leave nothing half-typed struck, though the address held that much of them', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page(1, 'https://github.example/login')
+    for (const typed of ['github', 'github-2024!']) {
+      secrets.rememberUserEntry(typed, contents, 'https://github.example', 'field-1')
+    }
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact('see github.example', contents)).toBe('see github.example')
+  })
+
+  it('stay within the page limit when a page writes each one into its address', () => {
+    const secrets = new AgentSecrets()
+    const quiet = page(1, 'https://quiet.example/')
+    const noisy = page(2, 'https://noisy.example/')
+    secrets.rememberUserEntry(SECRET, quiet.contents, 'https://quiet.example')
+    for (let index = 0; index < 120; index++) {
+      const typed = `typed-password-${index}`
+      secrets.rememberUserEntry(typed, noisy.contents, 'https://noisy.example', 'field-1')
+      noisy.fire('did-navigate-in-page', {}, `https://noisy.example/?p=${typed}`, true)
+    }
+    expect(secrets.redact(SECRET, quiet.contents)).toBe('[redacted]')
+  })
+
   it('follow an address that carried them into the tab that takes it over', () => {
     const secrets = new AgentSecrets()
     const { contents, fire } = page()
@@ -295,7 +318,7 @@ describe('passwords the user entered', () => {
     secrets.rememberUserEntry(SECRET, contents, 'https://example.com', '1')
     secrets.rememberUserEntry('never-in-address', contents, 'https://example.com', '2')
     const url = `https://other.example/?p=${encodeURIComponent(SECRET)}`
-    secrets.carryInAddress(contents, next.contents, url)
+    secrets.carryInAddress(contents, next.contents, [url])
     fire('destroyed')
     next.fire('did-navigate', {}, url)
     expect(secrets.redact(url, next.contents)).toBe('https://other.example/?p=[redacted]')

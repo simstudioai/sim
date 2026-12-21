@@ -2908,7 +2908,7 @@ function openLinkTab(
   popupOptions?: PopupWindowOptions
 ): AgentTab {
   const tab = addLinkTab(url, disposition, popupOptions && { opener, options: popupOptions })
-  agentSecrets.carryInAddress(opener, tab.view.webContents, url)
+  agentSecrets.carryInAddress(opener, tab.view.webContents, [url])
   return tab
 }
 
@@ -3998,7 +3998,11 @@ function replaceTabView(tab: AgentTab, url: string): WebContentsView {
   if (tab.muted) view.webContents.setAudioMuted(true)
   detachIfAttached(previous)
   tab.view = view
-  agentSecrets.carryInAddress(previous.webContents, view.webContents, url)
+  agentSecrets.carryInAddress(
+    previous.webContents,
+    view.webContents,
+    previous.webContents.navigationHistory.getAllEntries().map((entry) => entry.url)
+  )
   previous.webContents.close()
   return view
 }
@@ -4060,6 +4064,7 @@ export function tabForNavigation(
   const target =
     (options.agentOwned ?? agentOwnsPopupFrom(contents)) ? addAutomationTab(url) : addTab(url)
   routedNavigations.set(contents, target)
+  agentSecrets.carryInAddress(contents, target.view.webContents, [url])
   return target.view.webContents
 }
 
