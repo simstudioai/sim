@@ -717,7 +717,7 @@ const CONTACT_ENRICH_ATTRIBUTES = {
       },
       revenueNumeric: {
         type: 'number',
-        description: 'Company revenue expressed numerically (e.g',
+        description: 'Company revenue as a number, e.g. 400000000',
         optional: true,
       },
       ranking: {
@@ -771,7 +771,7 @@ const CONTACT_ENRICH_META = {
       hashedEmail: {
         type: 'string',
         description:
-          "A cryptographically hashed version of the contact's email address (supporting MD5, SHA1, SHA256, and SHA512) for secure matching without exposing",
+          'Hashed email address (MD5, SHA1, SHA256, or SHA512) used to match the contact without exposing the plain address',
         optional: true,
       },
       externalURL: {
