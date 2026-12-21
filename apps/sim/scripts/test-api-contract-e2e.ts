@@ -190,6 +190,7 @@ async function send(
 
 async function observe(response: Response): Promise<Observation> {
   const raw = await response.text()
+  assert.notEqual(response.status, 429, 'The suite was rate limited, so nothing it saw counts')
   let body: unknown = raw
   try {
     body = JSON.parse(raw)
