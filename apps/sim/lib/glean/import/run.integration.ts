@@ -854,6 +854,7 @@ describe('a meeting whose parts Glean lists apart', () => {
       const { run: started } = await startRun(person, 'manual')
       expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
       expect(await runRow(started.id)).toMatchObject({ status: 'running', error: null })
+      await abandon(started.id)
       expect(await finish(started.id)).toMatchObject({ status: 'completed', error: null })
       expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
     } finally {
