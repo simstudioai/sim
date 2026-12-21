@@ -545,6 +545,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
           createTrustedOrganizationCopilotPrincipal(
             {
               userId,
+              userIsActing: params.userIsActing,
               organizationId: params.organizationId,
               chatId,
               delegationId: `chat-organization:${userMessageId}`,

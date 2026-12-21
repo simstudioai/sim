@@ -30,6 +30,7 @@ describe('the workspace and organization a chat turn names', () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Where am I?',
       userId,
+      userIsActing: true,
       principal: createSessionPrincipal({ userId }),
       userMessageId: generateId(),
       workspaceId: target,
@@ -52,6 +53,7 @@ describe('the workspace and organization a chat turn names', () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Where am I?',
       userId: memberId,
+      userIsActing: true,
       userMessageId: generateId(),
       chatId: chat.id,
       organizationId,

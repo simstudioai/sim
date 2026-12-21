@@ -2,7 +2,9 @@ import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
+import { organizationSettingsOperations } from '@/lib/organizations/application/operations'
 import { readOrganizationSettings } from '@/lib/organizations/application/settings'
 
 const logger = createLogger('ChatOrganizationName')
@@ -20,6 +22,10 @@ export async function readOrganizationName(
   organizationId: string
 ): Promise<string | undefined> {
   try {
+    /** Asks first: the read below audits a refusal, and a guest's chat turn is not an attempt. */
+    await authorizeOrganizationOperation(principal, organizationSettingsOperations.read, {
+      organizationId,
+    })
     const { name } = await readOrganizationSettings.execute({
       principal,
       input: { organizationId },
