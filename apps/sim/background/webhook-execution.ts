@@ -71,6 +71,7 @@ import {
   createWebhookExecutionPrincipal,
 } from '@/lib/webhooks/execution-principal'
 import { getProviderHandler } from '@/lib/webhooks/providers'
+import { claimEvent } from '@/lib/webhooks/replaced-registration'
 import { readSlackAsk } from '@/lib/webhooks/slack-ask'
 import { SlackExecutionStreamController } from '@/lib/webhooks/slack-execution-stream'
 import { readSlackStreamResponseConfig } from '@/lib/webhooks/slack-stream-config'
@@ -310,6 +311,13 @@ export type WebhookExecutionPayload = {
   provider: string
   body: unknown
   headers: Record<string, string>
+  /**
+   * The registration a redeploy replaced, when it sent this delivery. Its deliveries are claimed
+   * under its own id, so one it already ran before the redeploy does not run again.
+   */
+  replacedWebhookId?: string
+  /** Set while the registration a redeploy replaced may send this event too; see `claimEvent`. */
+  eventClaimKey?: string
   /** Request URL query parameters; absent when the request had none or on legacy queued jobs. */
   query?: Record<string, string>
   /** HTTP method the delivery arrived with; absent on legacy queued jobs. */
@@ -581,8 +589,10 @@ export async function executeWebhookJob(
         executionId,
       })
 
+      const sendingWebhookId =
+        authenticatedPayload.replacedWebhookId ?? authenticatedPayload.webhookId
       const idempotencyKey = IdempotencyService.createWebhookIdempotencyKey(
-        authenticatedPayload.webhookId,
+        sendingWebhookId,
         authenticatedPayload.headers,
         authenticatedPayload.body,
         authenticatedPayload.provider
@@ -599,26 +609,31 @@ export async function executeWebhookJob(
         )
       }
 
-      const execution = await webhookIdempotency.executeOrSkipInProgress(
-        authenticatedPayload.provider,
-        idempotencyKey,
-        runOperation,
-        undefined,
-        {
-          inProgressExpiresAt:
-            executionDeadlineAt === undefined
-              ? Date.now() + WEBHOOK_IN_PROGRESS_LEASE_SECONDS * 1000
-              : executionDeadlineAt + RESERVATION_TTL_BUFFER_MS,
-        }
-      )
+      const { eventClaimKey } = authenticatedPayload
+      const ownsEvent = !eventClaimKey || (await claimEvent(eventClaimKey, sendingWebhookId))
+      const execution = ownsEvent
+        ? await webhookIdempotency.executeOrSkipInProgress(
+            authenticatedPayload.provider,
+            idempotencyKey,
+            runOperation,
+            undefined,
+            {
+              inProgressExpiresAt:
+                executionDeadlineAt === undefined
+                  ? Date.now() + WEBHOOK_IN_PROGRESS_LEASE_SECONDS * 1000
+                  : executionDeadlineAt + RESERVATION_TTL_BUFFER_MS,
+            }
+          )
+        : ({ outcome: 'claimed-by-other-registration' } as const)
       if (!operationStarted) {
         await releaseExecutionSlot(executionId)
       }
-      if (execution.outcome === 'in-progress') {
+      if (execution.outcome !== 'resolved') {
         // Ingress already acknowledged this delivery and nothing reads this job's result,
         // so waiting on the live holder would only pin the machine and queue slot.
-        logger.info('Skipping duplicate webhook delivery already in progress', {
+        logger.info('Skipping duplicate webhook delivery', {
           requestId,
+          reason: execution.outcome,
           webhookId: authenticatedPayload.webhookId,
           workflowId: authenticatedPayload.workflowId,
           provider: authenticatedPayload.provider,

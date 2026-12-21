@@ -112,6 +112,43 @@ const SUBSCRIPTION_ISSUED_FIELDS = new Set([
   'eventTypes',
 ])
 
+/** Whether deploying `providerConfig` registers a subscription, rather than leaving it to the user. */
+function registersSubscription(
+  provider: string,
+  providerConfig: Readonly<Record<string, unknown>>
+): boolean {
+  const handler = getProviderHandler(provider)
+  return (
+    Boolean(handler.createSubscription) && (handler.createsSubscription?.(providerConfig) ?? true)
+  )
+}
+
+/**
+ * The signing secrets of a subscription that `next` replaces, or null when its last events must not
+ * be accepted: the user typed the secret, the provider does not support a handover, or the new
+ * subscription watches something else, whose workflow must not run for the old one's events.
+ */
+export function getReplacedSubscriptionSecrets(
+  provider: string,
+  replaced: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>
+): Record<string, string> | null {
+  const handover = getProviderHandler(provider).subscriptionHandover
+  if (!handover) return null
+  if (handover.scopeFields.some((field) => (replaced[field] || '') !== (next[field] || ''))) {
+    return null
+  }
+  if (!registersSubscription(provider, replaced) || !registersSubscription(provider, next)) {
+    return null
+  }
+  const secrets: Record<string, string> = {}
+  for (const field of ['webhookSecret', 'signingSecret', 'secretToken']) {
+    const value = replaced[field]
+    if (typeof value === 'string' && value) secrets[field] = value
+  }
+  return Object.keys(secrets).length > 0 ? secrets : null
+}
+
 /**
  * Returns the user-controlled projection used for stable registration identity.
  *
@@ -123,9 +160,7 @@ export function projectDesiredWebhookProviderConfig(
   provider: string,
   providerConfig: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
-  const handler = getProviderHandler(provider)
-  const issuesSubscriptions =
-    Boolean(handler.createSubscription) && (handler.createsSubscription?.(providerConfig) ?? true)
+  const issuesSubscriptions = registersSubscription(provider, providerConfig)
   const omitted = [...SYSTEM_MANAGED_FIELDS].filter(
     (field) => issuesSubscriptions || !SUBSCRIPTION_ISSUED_FIELDS.has(field)
   )
