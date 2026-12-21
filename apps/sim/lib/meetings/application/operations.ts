@@ -27,6 +27,7 @@ export const meetingOperations = {
     capability: 'meetings.record',
     ...member,
   }),
+  // audit-exempt: stores a call's speech and speakers as they arrive; no access or setting changes.
   append: defineOrganizationOperation({
     id: 'organization.meetings.append',
     capability: 'meetings.record',
@@ -46,6 +47,7 @@ export const meetingOperations = {
    * Not organization-scoped, as the extension names no organization: it finds the caller's own
    * recording, and stores through {@link meetingOperations.append} in that recording's.
    */
+  // audit-exempt: stores a call's speech and speakers as they arrive; no access or setting changes.
   // permission-group-exempt: what it stores is authorized as append, which requires meetings.record.
   recordMeetSpeakers: defineOperation({
     id: 'meetings.meet_speakers.record',

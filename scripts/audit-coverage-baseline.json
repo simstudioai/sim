@@ -173,7 +173,6 @@
   "organization.glean_import.item.update updateGleanImportItem",
   "organization.glean_import.selection.update updateGleanImportSelection",
   "organization.logo.update authorizeOrganizationLogoControl",
-  "organization.meetings.append appendMeetingLines",
   "organization.meetings.audio.report reportMeetingAudio",
   "organization.meetings.chat.open openMeetingChat",
   "organization.meetings.documents.update persistMeetingDoc",
