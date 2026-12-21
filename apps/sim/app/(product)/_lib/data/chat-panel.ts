@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react'
 import { resolveFileCategory } from '@/components/file-viewer/file-category'
-import { MENTION_BROWSE_LIMIT } from '@/lib/api/contracts/organization-mentions'
+import {
+  MENTION_BROWSE_LIMIT,
+  MENTION_SUGGESTION_LIMIT,
+} from '@/lib/api/contracts/organization-mentions'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { requestTerminalFocus } from '@/lib/terminal/focus'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
-import { grouped, useMentionBrowse } from '@/app/(product)/_lib/data/chat-mentions'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { grouped } from '@/app/(product)/_lib/data/chat-mentions'
 import {
   isPanelFamily,
   livesInWorkspace,
@@ -21,6 +25,7 @@ import type {
   PlatformTurn,
 } from '@/app/(product)/_lib/data/models/chat'
 import type { PanelPicker, PanelResources } from '@/app/(product)/_lib/data/models/chat-panel'
+import type { ComposerReference } from '@/app/(product)/_lib/data/models/composer'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { hasRenderableFilePreviewContent } from '@/hooks/mothership-chat/preview/use-file-preview-sessions'
 import { useBrowserTabResources } from '@/hooks/mothership-chat/use-browser-tab-resources'
@@ -31,6 +36,7 @@ import type {
 } from '@/hooks/mothership-chat/use-resource-panel'
 import { useTerminalTabResources } from '@/hooks/mothership-chat/use-terminal-tab-resources'
 import { useOrganizationMentions } from '@/hooks/queries/organization-mentions'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 /** A Sources tab lists what its answer cited; the transcript already holds that evidence. */
 function citedBy(
@@ -205,39 +211,64 @@ export function usePanelResources({
 }
 
 /**
- * The panel's + picker over the organization's mention reads: each workspace with its most recently
- * updated tables, files, knowledge bases, workflows and logs, and the menu's search answered by the
- * server. A workspace is not itself a pick, so one with none
- * of those is not listed. Nothing is read until the picker first opens; a pick opens its tab and
- * shows it.
+ * A new tab's reads over the organization's mentions: each workspace, then the most recently updated
+ * tables, files, knowledge bases, workflows and logs across them, which name a workspace's pages.
+ * Nothing is read until a new tab first shows; a pick opens its tab and shows it.
  */
 function usePanelPicker(panel: ReturnType<typeof useChatResourcePanel>): PanelPicker {
   const { organization } = useOrganization()
   const [enabled, setEnabled] = useState(false)
-  const browse = useMentionBrowse(enabled, organization.id)
+  const workspaces = useOrganizationMentions(
+    organization.id,
+    { query: '', family: 'workspaces', limit: MENTION_BROWSE_LIMIT },
+    { enabled }
+  )
   const recent = useOrganizationMentions(
     organization.id,
     { query: '', limit: MENTION_BROWSE_LIMIT },
-    { enabled: enabled && !browse.searching }
+    { enabled }
   )
-  const rows = browse.searching
-    ? browse.rows.filter((row) => isPanelFamily(row.family))
-    : [
-        ...browse.rows.filter((row) => row.family === 'workspaces'),
-        ...(recent.data?.rows ?? []).filter((row) => isPanelFamily(row.family)),
-      ]
+  return {
+    items: grouped([
+      ...(workspaces.data?.rows ?? []),
+      ...(recent.data?.rows ?? []).filter((row) => isPanelFamily(row.family)),
+    ]),
+    settled: !workspaces.isPending,
+    onOpen: () => setEnabled(true),
+    onPick: panel.addResourceFromUser,
+  }
+}
+
+/**
+ * One new tab's search across the organization's tables, files, knowledge bases, workflows and
+ * logs, answered by the server. `matches` is absent while it is not yet for `query` (the search is
+ * still settling, or the read is), so a list of them paints nothing; `open` opens a match in its own
+ * tab through `onPick`.
+ */
+export function usePanelSearch(query: string, onPick: PanelPicker['onPick']) {
+  const { organization } = useOrganization()
+  const typed = query.trim()
+  const settled = useSearchFilterValue(typed, SEARCH_DEBOUNCE_MS).trim()
+  const search = useOrganizationMentions(
+    organization.id,
+    { query: settled, limit: MENTION_SUGGESTION_LIMIT },
+    { enabled: Boolean(settled) }
+  )
+  const rows = (search.data?.rows ?? []).filter((row) => isPanelFamily(row.family))
   const logIds = new Map(
     rows.flatMap((row) =>
       row.family === 'logs' ? [[row.executionId ?? row.id, row.id] as const] : []
     )
   )
+  const current =
+    Boolean(typed) && settled === typed && search.isSuccess && !search.isPlaceholderData
   return {
-    items: grouped(rows),
-    onOpen: () => setEnabled(true),
-    onSearchChange: browse.onBrowseSearch,
-    onSelect: (item) => {
+    matches: current ? grouped(rows) : undefined,
+    /** Opens a match, and says whether it could: a run whose log is gone opens nothing. */
+    open: (item: ComposerReference) => {
       const resource = item.context && pickedResource(item.context, logIds)
-      if (resource) panel.addResourceFromUser(resource)
+      if (resource) onPick(resource)
+      return Boolean(resource)
     },
   }
 }

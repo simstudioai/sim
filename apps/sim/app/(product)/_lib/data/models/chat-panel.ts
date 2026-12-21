@@ -1,10 +1,8 @@
 import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import type { PlatformResource } from '@/app/(product)/_lib/data/models/chat'
-import type {
-  ComposerController,
-  ComposerReference,
-} from '@/app/(product)/_lib/data/models/composer'
+import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'
 
 export type PanelRecent = {
   id: string
@@ -25,13 +23,18 @@ interface PanelResize {
   onFocus: (event: FocusEvent<HTMLDivElement>) => void
 }
 
-/** The panel's + picker: the workspaces and families it browses, and what a pick opens. */
+/**
+ * What a new tab reads: the organization's workspaces, then their most recently updated tables,
+ * files, knowledge bases, workflows and logs, and what opening one of them does.
+ */
 export interface PanelPicker {
   items: ComposerController['browse']
-  /** The picker opened, which is when its reads start. */
+  /** The workspaces' read has settled, before which a new tab paints none. */
+  settled: boolean
+  /** A new tab showed, which is when its reads start. */
   onOpen: () => void
-  onSearchChange: (query: string) => void
-  onSelect: (item: ComposerReference) => void
+  /** Opens a table, file, knowledge base, workflow or log in its own tab, and shows it. */
+  onPick: (resource: MothershipResource) => void
 }
 
 /** A chat's resources as a panel reads them, whichever session holds them. */

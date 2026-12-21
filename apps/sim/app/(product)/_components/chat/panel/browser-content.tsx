@@ -11,7 +11,8 @@ import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import type { PanelData } from '@/app/(product)/_lib/data/models/chat-panel'
 
 interface BrowserContentProps {
-  children: ReactNode
+  /** The new page, which opens what it is given as this browser's next page. */
+  children: (visit: (address: string) => void) => ReactNode
   website?: PanelData['website']
   initialAddress?: string
   /** The panel's recent website addresses, which the address bar suggests. */
@@ -52,7 +53,8 @@ export function BrowserContent({
   }
   return (
     <>
-      <div className={styles.browserTools} hidden={!showTools}>
+      {/* A new page's own search takes an address, as Codex's does, so the bar waits for a page. */}
+      <div className={styles.browserTools} hidden={!showTools || !address}>
         <Button
           label='Previous browser page'
           iconLeft='I093'
@@ -152,7 +154,7 @@ export function BrowserContent({
           )}
         </div>
       ) : (
-        children
+        children(visit)
       )}
     </>
   )

@@ -3,26 +3,30 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/icon'
-import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Section } from '@sim/emcn/section'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
-import { AddressBar } from '@/app/(product)/_components/chat/panel/address-bar'
 import { OpenPanel } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
-import { PanelLauncher } from '@/app/(product)/_components/chat/panel/panel-launcher'
+import {
+  type LauncherMatch,
+  type LauncherWorkspace,
+  PanelLauncher,
+} from '@/app/(product)/_components/chat/panel/panel-launcher'
 import { PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { ResourceContent } from '@/app/(product)/_components/chat/panel/resource-content'
 import {
   type ComposerOption,
+  referenceKey,
   referenceOptions,
 } from '@/app/(product)/_components/composer/reference-options'
 import { useDesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import { canOpenPanelBrowser, openPanelBrowser } from '@/app/(product)/_lib/data/browser-open'
+import { usePanelSearch } from '@/app/(product)/_lib/data/chat-panel'
 import { useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useHomeRecents } from '@/app/(product)/_lib/data/home'
-import type { PanelResources } from '@/app/(product)/_lib/data/models/chat-panel'
+import type { PanelPicker, PanelResources } from '@/app/(product)/_lib/data/models/chat-panel'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { canOpenPanelTerminal, openPanelTerminal } from '@/app/(product)/_lib/data/terminal-open'
 
@@ -59,42 +63,67 @@ interface ResourcePanelsProps {
   children: ReactNode
 }
 
-/**
- * A new tab over the picker's workspace reads, which start once a launcher shows. A chosen workspace
- * page stays mounted only while its tab is the current one, as a resource's view does; where it is
- * survives in the launcher.
- */
-/** The browser menu's page rows (as `BrowserSession` lists them), unavailable until a page opens. */
-const NEW_PAGE_MENU = [
-  { id: 'find', label: 'Find in page', disabled: true },
-  { id: 'zoom-in', label: 'Zoom in', separatorBefore: true, disabled: true },
-  { id: 'zoom-out', label: 'Zoom out', disabled: true },
-  { id: 'zoom-reset', label: 'Actual size', disabled: true },
-] as const satisfies readonly MenuAction[]
+/** The workspace page each picker group names with its latest item. */
+const LATEST_PAGES = {
+  Workflows: 'workflows',
+  Tables: 'tables',
+  Files: 'files',
+  Logs: 'logs',
+} as const satisfies Record<string, keyof NonNullable<LauncherWorkspace['latest']>>
 
+const isLatestGroup = (group: string): group is keyof typeof LATEST_PAGES => group in LATEST_PAGES
+
+/**
+ * Each workspace with the name of its latest item of each page the picker's reads hold, which list
+ * the most recently updated first.
+ */
+function launcherWorkspaces(options: readonly ComposerOption[]): LauncherWorkspace[] {
+  const latest = new Map<string, NonNullable<LauncherWorkspace['latest']>>()
+  for (const option of options) {
+    if (!option.workspaceId || !isLatestGroup(option.group)) continue
+    const names = latest.get(option.workspaceId) ?? {}
+    names[LATEST_PAGES[option.group]] ??= option.name
+    latest.set(option.workspaceId, names)
+  }
+  return options.flatMap((option) =>
+    option.group === 'Workspaces'
+      ? [{ id: option.id, name: option.name, latest: latest.get(option.id) }]
+      : []
+  )
+}
+
+/**
+ * A new tab over the picker's workspace reads, which start once a launcher shows, and its own search.
+ * A chosen workspace page stays mounted only while its tab is the current one, as a resource's view
+ * does; where it is survives in the launcher. On desktop the search also takes an address. What the
+ * search opens takes its own tab, and this one gives way to it, as a browser's new tab does.
+ */
 function LiveLauncher({
-  options,
+  picker,
   visible,
   selected,
   desktopScopeId,
-  onOpen,
   onPageOpen,
+  onReplaced,
 }: {
-  options: readonly ComposerOption[]
+  picker: PanelPicker
   visible: boolean
   selected: boolean
   desktopScopeId: string
-  onOpen: () => void
   onPageOpen: () => void
+  onReplaced: () => void
 }) {
   const desktop = useDesktopHost()
+  const { onOpen } = picker
   useEffect(() => {
     if (visible) onOpen()
   }, [visible, onOpen])
-  const workspaces = options.filter((option) => option.group === 'Workspaces')
+  const [query, setQuery] = useState('')
+  const search = usePanelSearch(query, picker.onPick)
+  const matches = search.matches && referenceOptions({ references: search.matches })
   const recents = useHomeRecents(useOrganization(), useViewerId())
   const recentItems = recents.state.status === 'ready' ? recents.state.items : []
-  const launcher = (
+  return (
     <PanelLauncher
       recents={
         // As on Home, the line holds its place blank until the read settles, so No recent links
@@ -105,7 +134,27 @@ function LiveLauncher({
           <RecentItems label='Recents' items={recentItems} onRemove={recents.remove} />
         )
       }
-      workspaces={workspaces.map((option) => ({ id: option.id, name: option.name }))}
+      workspaces={
+        picker.settled
+          ? launcherWorkspaces(referenceOptions({ references: picker.items }))
+          : undefined
+      }
+      search={{
+        query,
+        onQueryChange: setQuery,
+        matches: matches && groupedMatches(matches),
+        onSelect: (key) => {
+          const match = matches?.find((option) => referenceKey(option) === key)
+          if (match && search.open(match)) onReplaced()
+        },
+        onVisit:
+          desktop && canOpenPanelBrowser()
+            ? (input) => {
+                openPanelBrowser(desktopScopeId, input)
+                onReplaced()
+              }
+            : undefined,
+      }}
       page={(workspaceId, href, onNavigate) =>
         selected && (
           <WorkspacePageTab workspaceId={workspaceId} href={href} onNavigate={onNavigate} />
@@ -117,27 +166,23 @@ function LiveLauncher({
       }
     />
   )
-  if (!desktop || !canOpenPanelBrowser()) return launcher
-  // On desktop a new tab is the browser's new page (L533–545): its bar on top, with no page yet to
-  // step through, and what it opens becomes a browser tab beside it.
-  return (
-    <>
-      <div className={styles.browserTools}>
-        <Button label='Previous browser page' iconLeft='I093' disabled />
-        <div className={styles.forward}>
-          <Button label='Next browser page' iconLeft='I093' disabled />
-        </div>
-        <Button label='Reload page' iconLeft='I065' disabled />
-        <AddressBar
-          address=''
-          links={recentItems.flatMap((item) => (item.href ? [item.href] : []))}
-          onVisit={(address) => openPanelBrowser(desktopScopeId, address)}
-        />
-        <Menu label='Browser actions' icon='I108' align='end' actions={NEW_PAGE_MENU} />
-      </div>
-      {launcher}
-    </>
-  )
+}
+
+/** The search's matches under their kinds, in the order the picker lists kinds. */
+function groupedMatches(options: readonly ComposerOption[]) {
+  const groups = new Map<string, LauncherMatch[]>()
+  for (const option of options) {
+    const match = {
+      key: referenceKey(option),
+      name: option.name,
+      icon: option.icon,
+      detail: option.workspaceName,
+    }
+    const items = groups.get(option.group)
+    if (items) items.push(match)
+    else groups.set(option.group, [match])
+  }
+  return [...groups].map(([group, items]) => ({ group, items }))
 }
 
 /**
@@ -165,7 +210,6 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
     shownLauncher && openLaunchers.includes(shownLauncher)
       ? shownLauncher
       : (currentResource?.id ?? openLaunchers[0] ?? '')
-  const options = referenceOptions({ references: picker.items })
   function hide() {
     onCollapse()
     requestAnimationFrame(() => trigger.current?.focus())
@@ -212,12 +256,12 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
       label: 'New tab',
       content: (
         <LiveLauncher
-          options={options}
+          picker={picker}
           desktopScopeId={panel.desktopScopeId}
           visible={!collapsed && id === current}
           selected={id === current}
-          onOpen={picker.onOpen}
           onPageOpen={() => keepLauncher(id)}
+          onReplaced={() => dropLauncher(id)}
         />
       ),
     })),

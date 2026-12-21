@@ -145,7 +145,7 @@ export function grouped(rows: readonly MentionRow[] | undefined) {
  * The resource menu's reads: the organization's workspaces and the menu's own search, which the
  * server answers. Nothing is read while `enabled` is false.
  */
-export function useMentionBrowse(enabled: boolean, organizationId: string) {
+function useMentionBrowse(enabled: boolean, organizationId: string) {
   const [browseSearch, setBrowseSearch] = useState('')
   const browseQuery = useSearchFilterValue(browseSearch, SEARCH_DEBOUNCE_MS).trim()
   const workspaces = useOrganizationMentions(

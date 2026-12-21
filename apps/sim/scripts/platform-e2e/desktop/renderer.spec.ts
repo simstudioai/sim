@@ -178,14 +178,20 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
       'customer-operations'
     )
     await panel.getByRole('button', { name: 'New panel tab' }).click()
-    // A desktop tab opens on the browser's new page: its address bar suggests the links the panel
-    // knows as you type, and Escape closes them without leaving the page (L545).
+    // A desktop new tab's own search takes an address, as Codex's does, and the browser's bar comes
+    // with the page it opens: it suggests the links the panel knows as you type, and Escape closes
+    // them without leaving the page (L545).
+    await expect(panel.getByRole('textbox', { name: 'Browser address' })).toHaveCount(0)
+    const start = panel.getByRole('searchbox', { name: 'Search or enter a URL' })
+    await start.fill('linear.app/homepage')
+    await start.press('Enter')
+    await expect(panel.getByRole('img', { name: 'Linear homepage' })).toBeVisible()
     const address = panel.getByRole('textbox', { name: 'Browser address' })
     await address.fill('lin')
     await expect(page.getByRole('option', { name: 'linear.app/homepage' })).toBeVisible()
     await address.press('Escape')
     await expect(page.getByRole('option', { name: 'linear.app/homepage' })).toBeHidden()
-    await address.fill('')
+    await panel.getByRole('button', { name: 'New panel tab' }).click()
     await panel.getByRole('button', { name: 'Linear', exact: true }).click()
     await panel.getByRole('button', { name: 'Browser actions' }).click()
     await page.getByRole('menuitem', { name: 'Zoom in' }).click()

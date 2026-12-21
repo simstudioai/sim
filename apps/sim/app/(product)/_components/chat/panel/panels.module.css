@@ -77,11 +77,35 @@
   margin-inline: auto;
   padding-block: max(var(--padding-control), 20cqb) var(--gap-block);
 }
-/* Back sits a header's gap above the section it steps out of. */
-.level {
+/* A workspace's line sits a header's gap above its pages. */
+.workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-icon);
+}
+/* The workspace picked on the left, as a toolbar's value is, its settings on the right. */
+.scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+/* A workspace's pages two abreast, as a Section's columns are: rows `--gap-item` apart and the
+ * columns' hover surfaces `--gap-section` apart (L387). */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-item) var(--gap-section);
+  margin: 0;
+  padding: 0;
+}
+/* A tool the session opens, such as the terminal, spans the row under the workspace's pages. */
+.tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
 }
 .sections {
   display: grid;

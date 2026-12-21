@@ -57,12 +57,12 @@ test('a chat panel preserves its file, tabs and focus across resize, collapse an
   await page.keyboard.press('Enter')
   await expect(currentTab).toBeFocused()
   await expect(currentTab).toHaveAccessibleName('Renewal brief')
-  // On the web a new tab goes straight to the workspace list, and a workspace to its pages (L553–559).
+  // On the web a new tab offers a workspace's pages, the workspace picked on the left (L553–559):
+  // picking another scopes every page to it.
   await panel.getByRole('button', { name: 'New panel tab' }).click()
-  await panel
-    .getByRole('region', { name: 'Workspaces', exact: true })
-    .getByRole('button', { name: 'Workspace', exact: true })
-    .click()
-  await panel.getByRole('link', { name: 'Logs', exact: true }).click()
-  await expect(page).toHaveURL(/\/workspace\/operations\/logs\?.*state=full/)
+  const workspaces = panel.getByRole('region', { name: 'Workspaces', exact: true })
+  await workspaces.getByRole('button', { name: 'Workspace: Workspace', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Finance', exact: true }).click()
+  await workspaces.getByRole('link', { name: 'Logs', exact: true }).click()
+  await expect(page).toHaveURL(/\/workspace\/finance\/logs\?.*state=full/)
 })

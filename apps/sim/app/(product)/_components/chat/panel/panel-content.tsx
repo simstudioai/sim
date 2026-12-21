@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { BrowserContent } from '@/app/(product)/_components/chat/panel/browser-content'
@@ -32,6 +33,7 @@ export function PanelContent({
   onRecent,
   onRemove,
 }: PanelContentProps) {
+  const [query, setQuery] = useState('')
   if (view === 'terminal')
     return (
       <div className={styles.document}>
@@ -69,7 +71,14 @@ export function PanelContent({
         </ScrollArea>
       </div>
     )
-  const contents = (
+  const needle = query.trim().toLowerCase()
+  // The fixture has no server search, so a new tab searches the recents it lists.
+  const found = recents.flatMap((item) =>
+    item.destination !== 'workspace' && item.label.toLowerCase().includes(needle)
+      ? [{ key: item.id, name: item.label, icon: item.icon, detail: item.address }]
+      : []
+  )
+  const contents = (visit?: (address: string) => void) => (
     <PanelLauncher
       recents={
         recents.length > 0 && (
@@ -85,6 +94,16 @@ export function PanelContent({
         )
       }
       workspaces={workspaces}
+      search={{
+        query,
+        onQueryChange: setQuery,
+        matches: needle ? (found.length ? [{ group: 'Recents', items: found }] : []) : undefined,
+        onSelect: (key) => {
+          const item = recents.find((row) => row.id === key)
+          if (item) onRecent(item)
+        },
+        onVisit: visit,
+      }}
       onTerminal={desktop ? () => onVisit('terminal') : undefined}
     />
   )
@@ -99,8 +118,8 @@ export function PanelContent({
           item.destination === 'website' && item.address ? [item.address] : []
         )}
       >
-        {contents}
+        {(visit) => contents(desktop ? visit : undefined)}
       </BrowserContent>
     )
-  return contents
+  return contents()
 }
