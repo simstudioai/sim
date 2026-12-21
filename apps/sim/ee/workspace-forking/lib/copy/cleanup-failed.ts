@@ -106,12 +106,12 @@ function clearFailedSubBlockReferences(
  *
  * A failed document's placeholder is dropped FIRST, with its mapping, and its references cleared only
  * once it is gone: another sync may be copying the same document, and the drop decides between them.
- * A copy the other sync has finished stays, with its mapping and references, and is counted in
- * `finishedElsewhere`; an unfinished one loses all three. References a failed clear then leaves are
+ * A copy the other sync has finished stays, with its mapping and references; an unfinished one loses
+ * all three. References a failed clear then leaves are
  * no worse off: an archived placeholder already reads as missing, and the next sync copies the
  * document under the same id.
  *
- * Returns `{ cleared, clearingFailed, finishedElsewhere }` for the fork activity metadata. `cleared`
+ * Returns `{ cleared, clearingFailed }` for the fork activity metadata. `cleared`
  * is the count of failed resources whose references were cleared. `clearingFailed` is true when some
  * were not: a document drop threw, which leaves only that document as it was, or a reference-clear
  * phase threw - table and KB placeholders were then NOT dropped, and `cleared` is 0, so the report
@@ -129,9 +129,9 @@ export async function clearFailedForkResourceReferences(params: {
   deployedTargetWorkflowIds?: string[]
   documentMappingContext?: ForkContentPlan['documentMappingContext']
   requestId?: string
-}): Promise<{ cleared: number; clearingFailed: boolean; finishedElsewhere: number }> {
+}): Promise<{ cleared: number; clearingFailed: boolean }> {
   const { childWorkspaceId, failures, requestId = generateRequestId() } = params
-  if (failures.length === 0) return { cleared: 0, clearingFailed: false, finishedElsewhere: 0 }
+  if (failures.length === 0) return { cleared: 0, clearingFailed: false }
 
   const failedKnowledgeBaseIds = failures.flatMap((failure) =>
     failure.kind === 'knowledge-base' ? [failure.childId] : []
@@ -146,19 +146,21 @@ export async function clearFailedForkResourceReferences(params: {
     else failedByKind.set(kind, new Set([id]))
   }
   let documentDropFailed = false
-  /** Drops a document copied into a KB that stays, and marks it for clearing unless it is finished. */
+  /**
+   * Drops a document copied into a KB that stays, unless it is finished, and marks it for clearing.
+   * Returns whether it was dropped.
+   */
   const discardDocument = async (
     childDocumentId: string,
     childKnowledgeBaseId: string
-  ): Promise<'discarded' | 'kept' | 'error'> => {
+  ): Promise<boolean> => {
     try {
       const discarded = await discardUnfinishedDocumentCopy(
         { childDocumentId, childKnowledgeBaseId },
         params.documentMappingContext
       )
-      if (!discarded) return 'kept'
-      markFailed('knowledge-document', childDocumentId)
-      return 'discarded'
+      if (discarded) markFailed('knowledge-document', childDocumentId)
+      return discarded
     } catch (error) {
       documentDropFailed = true
       logger.error('Failed to drop the placeholder of a failed document copy', {
@@ -167,22 +169,19 @@ export async function clearFailedForkResourceReferences(params: {
         childDocumentId,
         error: getErrorMessage(error),
       })
-      return 'error'
+      return false
     }
   }
   const tableIds: string[] = []
   const kbIds: string[] = []
   let cleanupCount = 0
-  let finishedElsewhere = 0
   for (const failure of failures) {
     if (failure.kind === 'table') {
       markFailed('table', failure.childId)
       tableIds.push(failure.childId)
       cleanupCount += 1
     } else if (failure.kind === 'knowledge-document') {
-      const outcome = await discardDocument(failure.childId, failure.childKnowledgeBaseId)
-      if (outcome === 'discarded') cleanupCount += 1
-      if (outcome === 'kept') finishedElsewhere += 1
+      if (await discardDocument(failure.childId, failure.childKnowledgeBaseId)) cleanupCount += 1
     } else if (failure.kind === 'file') {
       // A failed file blob: clear `file-upload` references to its copied storage key. No row to
       // drop - the metadata row is left in place so the user can re-upload the missing blob.
@@ -192,7 +191,7 @@ export async function clearFailedForkResourceReferences(params: {
       if (retainedKnowledgeBaseIds.has(failure.childId)) {
         let discarded = false
         for (const docId of failure.documentChildIds) {
-          if ((await discardDocument(docId, failure.childId)) === 'discarded') discarded = true
+          if (await discardDocument(docId, failure.childId)) discarded = true
         }
         if (discarded) cleanupCount += 1
         logger.warn('Keeping a failed copied knowledge base that contains non-fork documents', {
@@ -210,7 +209,7 @@ export async function clearFailedForkResourceReferences(params: {
   }
 
   if (failedByKind.size === 0) {
-    return { cleared: 0, clearingFailed: documentDropFailed, finishedElsewhere }
+    return { cleared: 0, clearingFailed: documentDropFailed }
   }
 
   // Whether BOTH reference-clear phases completed without throwing. The table and KB placeholder
@@ -264,7 +263,7 @@ export async function clearFailedForkResourceReferences(params: {
       tables: tableIds.length,
       knowledgeBases: kbIds.length,
     })
-    return { cleared: 0, clearingFailed: true, finishedElsewhere }
+    return { cleared: 0, clearingFailed: true }
   }
   try {
     if (tableIds.length > 0) {
@@ -283,7 +282,7 @@ export async function clearFailedForkResourceReferences(params: {
     })
   }
 
-  return { cleared: cleanupCount, clearingFailed: documentDropFailed, finishedElsewhere }
+  return { cleared: cleanupCount, clearingFailed: documentDropFailed }
 }
 
 /**

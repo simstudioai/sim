@@ -289,30 +289,6 @@ describe('copyForkResourceContent', () => {
     ).toBe(true)
   })
 
-  it('keeps a copied KB alive when the stale-plan probe fails', async () => {
-    // The probe runs on every KB with referenced documents, but the state it repairs only exists
-    // inside a rollout window. Letting it reach the KB catch would delete a complete copy and
-    // clear every reference to it over a transient SELECT.
-    dbChainMockFns.where.mockImplementationOnce(() => ({
-      then: (resolve: (rows: unknown[]) => unknown) => resolve([{ total: 0 }]),
-    }))
-    dbChainMockFns.where.mockImplementationOnce(() => {
-      throw new Error('stale-plan probe failed')
-    })
-    dbChainMockFns.limit.mockResolvedValueOnce([])
-
-    const result = await copyForkResourceContent({
-      contentPlan: basePlan({
-        knowledgeBases: [
-          { sourceId: 'src-kb', childId: 'child-kb', documentIdMap: { 'doc-1': 'child-doc-1' } },
-        ],
-      }),
-      requestId: 'test',
-    })
-
-    expect(result).toEqual({ copied: 1, failed: 0, failures: [] })
-  })
-
   it('uses the blob content digest so a retry cannot adopt an older failed snapshot', async () => {
     dbChainMockFns.limit
       .mockResolvedValueOnce([sourceDoc])
@@ -487,8 +463,8 @@ describe('copyForkResourceContent', () => {
         id: 'child-doc-1',
         knowledgeBaseId: 'child-kb',
         storageKey: `kb/fork-child-doc-1-${'a'.repeat(64)}`,
-        archivedAt: null,
         deletedAt: null,
+        finished: true,
       },
     ])
 
@@ -516,8 +492,8 @@ describe('copyForkResourceContent', () => {
         id: 'child-doc-1',
         knowledgeBaseId: 'other-kb',
         storageKey: 'kb/fork-child-doc-1',
-        archivedAt: null,
         deletedAt: null,
+        finished: true,
       },
     ])
 
@@ -1269,8 +1245,8 @@ describe('planForkMappedKbDocumentCopies', () => {
           id: childDocId,
           knowledgeBaseId: 'target-kb',
           storageKey: null,
-          archivedAt: null,
           deletedAt: null,
+          finished: true,
         },
       ]
     )
@@ -1298,8 +1274,8 @@ describe('planForkMappedKbDocumentCopies', () => {
           id: childDocId,
           knowledgeBaseId: 'target-kb',
           storageKey: null,
-          archivedAt: new Date('2026-08-06T00:00:00.000Z'),
           deletedAt: null,
+          finished: false,
         },
       ]
     )
@@ -1329,8 +1305,8 @@ describe('planForkMappedKbDocumentCopies', () => {
           id: childDocId,
           knowledgeBaseId: 'other-kb',
           storageKey: `kb/fork-${childDocId}`,
-          archivedAt: null,
           deletedAt: null,
+          finished: true,
         },
       ]
     )

@@ -171,8 +171,8 @@ export async function runForkContentCopy(
       kind: 'file',
       childKey,
     }))
-    const { cleared, clearingFailed, finishedElsewhere } = options?.preserveSnapshots
-      ? { cleared: 0, clearingFailed: false, finishedElsewhere: 0 }
+    const { cleared, clearingFailed } = options?.preserveSnapshots
+      ? { cleared: 0, clearingFailed: false }
       : await clearFailedForkResourceReferences({
           childWorkspaceId: contentPlan.childWorkspaceId,
           failures: [...resourceCounts.failures, ...fileFailures],
@@ -180,8 +180,8 @@ export async function runForkContentCopy(
           documentMappingContext: contentPlan.documentMappingContext,
           requestId,
         })
-    const copied = resourceCounts.copied + fileCounts.copied + finishedElsewhere
-    const failed = resourceCounts.failed + fileCounts.failed - finishedElsewhere
+    const copied = resourceCounts.copied + fileCounts.copied
+    const failed = resourceCounts.failed + fileCounts.failed
     if (statusId) {
       await finishBackgroundWork(db, statusId, {
         status: failed > 0 ? 'completed_with_warnings' : (payload.completionStatus ?? 'completed'),

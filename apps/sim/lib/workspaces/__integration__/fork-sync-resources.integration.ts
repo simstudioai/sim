@@ -982,7 +982,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
         finished = await state()
       },
     })
-    expect(report).toEqual({ copied: 1, failed: 1 })
+    expect(report).toEqual({ copied: 0, failed: 2 })
     expect(finished).toMatchObject({ document: { archivedAt: null }, mappings: [childDocId] })
     expect(finished?.charged.workspace).toBe(bytes)
     expect(await state()).toEqual(finished)
@@ -1035,7 +1035,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
       await waiterOn(firstPid)
       release.resolve()
       expect(await first).toEqual({ copied: 1, failed: 0, failures: [] })
-      expect(await cleanup).toEqual({ cleared: 0, clearingFailed: false, finishedElsewhere: 1 })
+      expect(await cleanup).toEqual({ cleared: 0, clearingFailed: false })
     } finally {
       release.resolve()
       await holder

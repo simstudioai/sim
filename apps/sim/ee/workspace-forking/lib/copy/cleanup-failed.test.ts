@@ -259,7 +259,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 0, clearingFailed: false, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 0, clearingFailed: false })
       expect(dbChainMockFns.update).not.toHaveBeenCalled()
       expect(dbChainMockFns.delete).not.toHaveBeenCalled()
       expect(mockInvalidateDeployedStateCache).not.toHaveBeenCalled()
@@ -294,7 +294,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false })
       const cleared = updates()[0].values.subBlocks as Record<string, { value: unknown }>
       expect(cleared.knowledgeBaseId.value).toBe('failed-kb')
       expect(cleared.documentId.value).toBe('')
@@ -315,7 +315,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: true, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: true })
       expect(updates()).toEqual([])
       expect(deletes()).toEqual([{ table: userTableDefinitions }])
     })
@@ -354,7 +354,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false })
       expect(updates().map((u) => u.table)).toContain(workflowDeploymentVersion)
       expect(mockInvalidateDeployedStateCache).toHaveBeenCalledWith('dv-1')
       // Clearing succeeded, so the placeholder is dropped.
@@ -371,7 +371,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: false })
       expect(updates()).toHaveLength(1)
       expect(updates()[0].table).toBe(workflowBlocks)
       const cleared = updates()[0].values.subBlocks as Record<string, { value: unknown }>
@@ -394,7 +394,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
       // The count must NOT overstate: nothing was cleared and the flag marks cleanup incomplete.
-      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true })
       // The drop is skipped, so the placeholder row survives (no delete issued).
       expect(dbChainMockFns.delete).not.toHaveBeenCalled()
     })
@@ -416,7 +416,7 @@ describe('cleanup-failed', () => {
         requestId: 'test',
       })
 
-      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true, finishedElsewhere: 0 })
+      expect(cleaned).toEqual({ cleared: 0, clearingFailed: true })
       expect(dbChainMockFns.delete).not.toHaveBeenCalled()
     })
   })
