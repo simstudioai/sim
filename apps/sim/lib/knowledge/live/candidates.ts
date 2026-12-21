@@ -1,4 +1,5 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
 import type { LiveAccountSession } from '@/lib/knowledge/live/account-session'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
@@ -26,46 +27,63 @@ export function safeContent(content: string, registry?: ResolvedSecretTraceRegis
  * `undefined` to exclude a candidate, and `excludes` names the errors that exclude only their own
  * candidate; the first such error is returned as `excluded`. Any other {@link NativeSearchError} (rate limit, read budget, reconnect) is
  * rethrown, as is any other failure when nothing was read.
+ *
+ * With `resume`, for providers that cap requests per second, a rate limit instead pauses the reads
+ * once and continues the unfinished ones one at a time. If the provider still refuses, the reads it
+ * allowed are kept as interrupted, and the rate limit is rethrown only when there are none.
  */
 export async function readSearchCandidates<T, R>(
   candidates: readonly T[],
   concurrency: number,
   read: (candidate: T) => Promise<R | undefined>,
-  excludes: (error: unknown) => boolean = () => false
+  excludes: (error: unknown) => boolean = () => false,
+  resume?: { pauseMs: number; signal?: AbortSignal }
 ): Promise<{
   results: R[]
   dropped: boolean
   interrupted: boolean
   excluded?: unknown
 }> {
-  let failure: { error: unknown } | undefined
-  let providerError: NativeSearchError | undefined
   let excluded: { error: unknown } | undefined
   let dropped = false
-  const outcomes = await mapWithConcurrency(candidates, concurrency, async (candidate) => {
-    if (failure) return undefined
-    try {
-      const result = await read(candidate)
-      if (result === undefined) dropped = true
-      return result
-    } catch (error) {
-      if (excludes(error)) {
+  const outcomes = candidates.map((): R | undefined => undefined)
+  const unfinished = new Set(candidates.keys())
+  /** One pass over the unfinished candidates, which starts no new read after a failure. */
+  const readUnfinished = async (limit: number): Promise<unknown[]> => {
+    const failures: unknown[] = []
+    await mapWithConcurrency([...unfinished], limit, async (index) => {
+      if (failures.length) return
+      try {
+        const result = await read(candidates[index])
+        if (result === undefined) dropped = true
+        outcomes[index] = result
+      } catch (error) {
+        if (!excludes(error)) {
+          failures.push(error)
+          return
+        }
         excluded ??= { error }
         dropped = true
-      } else {
-        failure ??= { error }
-        if (error instanceof NativeSearchError) providerError ??= error
       }
-      return undefined
-    }
-  })
-  if (providerError) throw providerError
+      unfinished.delete(index)
+    })
+    return failures
+  }
+  const resumable = (error: unknown) =>
+    resume !== undefined && error instanceof NativeSearchError && error.status === 'rate_limited'
+  let failures = await readUnfinished(concurrency)
+  if (resume && failures.length && failures.every(resumable)) {
+    await interruptibleSleep(resume.pauseMs, resume.signal)
+    if (!resume.signal?.aborted) failures = await readUnfinished(1)
+  }
+  const refusal = failures.find((error) => error instanceof NativeSearchError && !resumable(error))
+  if (refusal) throw refusal
   const results = outcomes.filter((result) => result !== undefined)
-  if (failure && !results.length) throw failure.error
+  if (failures.length && !results.length) throw failures[0]
   return {
     results,
     dropped,
-    interrupted: Boolean(failure),
+    interrupted: failures.length > 0,
     ...(excluded ? { excluded: excluded.error } : {}),
   }
 }

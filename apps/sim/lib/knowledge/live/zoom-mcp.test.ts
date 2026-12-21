@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
@@ -46,6 +46,7 @@ const toolError = new NativeSearchError(
   undefined,
   'mcp_tool_error'
 )
+const limited = new NativeSearchError('rate_limited', 'Zoom MCP request limit reached.')
 const oversized = {
   meeting_summary: {
     has_permission: true,
@@ -55,6 +56,9 @@ const oversized = {
 }
 
 describe('searchZoomMcp', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
   it('excludes a meeting whose asset read the provider refused and keeps the rest', async () => {
     const page = await searchZoomMcp(
       zoomClient((id) => (id === IDS[1] ? toolError : undefined), 'page-2'),
@@ -86,14 +90,87 @@ describe('searchZoomMcp', () => {
     await expect(readZoomMcp(client, IDS[2])).rejects.toThrow(/512 KiB/)
   })
 
-  it('reports a provider rate limit instead of a partial page', async () => {
-    const limited = new NativeSearchError('rate_limited', 'Zoom MCP request limit reached.')
-    await expect(
-      searchZoomMcp(
-        zoomClient((id) => (id === IDS[1] ? limited : undefined)),
-        INPUT
-      )
-    ).rejects.toBe(limited)
+  /** Refuses each meeting's first `refusals` asset reads, as a per-second limit does to a burst. */
+  function limitedClient(refusals: Record<string, number>) {
+    const reads: string[] = []
+    const client = zoomClient((id) => {
+      reads.push(id)
+      const left = refusals[id] ?? 0
+      refusals[id] = left - 1
+      return left > 0 ? limited : undefined
+    })
+    return { client, reads }
+  }
+
+  it('waits out a per-second limit, then reads only the meetings it refused', async () => {
+    const { client, reads } = limitedClient({ [IDS[1]]: 1, [IDS[2]]: 1 })
+    const searching = searchZoomMcp(client, INPUT)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(reads).toEqual(IDS)
+    await vi.advanceTimersByTimeAsync(1)
+    const page = await searching
+    expect(page.documents.map((document) => document.id)).toEqual(IDS)
+    expect(page.partial).toBe(false)
+    expect(reads).toEqual([...IDS, IDS[1], IDS[2]])
+  })
+
+  it('lists the meetings read before a limit that persists, as an incomplete page', async () => {
+    const { client, reads } = limitedClient({ [IDS[1]]: 9, [IDS[2]]: 9 })
+    const searching = searchZoomMcp(client, INPUT)
+    await vi.advanceTimersByTimeAsync(1000)
+    const page = await searching
+    expect(page.documents.map((document) => document.id)).toEqual([IDS[0]])
+    expect(page).toMatchObject({ partial: true, hasMore: true })
+    // One more refusal ends the search; it doesn't keep asking.
+    expect(reads).toEqual([...IDS, IDS[1]])
+  })
+
+  it('reports the rate limit when Zoom allowed no asset read', async () => {
+    const { client } = limitedClient({ [IDS[0]]: 9, [IDS[1]]: 9, [IDS[2]]: 9 })
+    const searching = expect(searchZoomMcp(client, INPUT)).rejects.toBe(limited)
+    await vi.advanceTimersByTimeAsync(1000)
+    await searching
+  })
+
+  it('keeps what it read when the deadline passes during the pause', async () => {
+    const { client, reads } = limitedClient({ [IDS[1]]: 1 })
+    const deadline = new AbortController()
+    const searching = searchZoomMcp(client, { ...INPUT, signal: deadline.signal })
+    await vi.advanceTimersByTimeAsync(500)
+    deadline.abort(aborted)
+    const page = await searching
+    expect(page.documents.map((document) => document.id)).toEqual([IDS[0], IDS[2]])
+    expect(page.partial).toBe(true)
+    expect(reads).toEqual(IDS)
+  })
+
+  it('fails at once when the connection changed during a burst that also hit the limit', async () => {
+    const reconnect = new NativeSearchError('reconnect', 'Zoom connection changed.')
+    const failures = new Map<string, Error>([
+      [IDS[0], limited],
+      [IDS[1], reconnect],
+    ])
+    const settled = vi.fn()
+    searchZoomMcp(
+      zoomClient((id) => failures.get(id)),
+      INPUT
+    ).catch(settled)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settled).toHaveBeenCalledExactlyOnceWith(reconnect)
+  })
+
+  it('fails the search when the account must reconnect after the pause', async () => {
+    const reconnect = new NativeSearchError('reconnect', 'Zoom connection changed.')
+    let refused = false
+    const client = zoomClient((id) => {
+      if (id !== IDS[1]) return undefined
+      if (refused) return reconnect
+      refused = true
+      return limited
+    })
+    const searching = expect(searchZoomMcp(client, INPUT)).rejects.toBe(reconnect)
+    await vi.advanceTimersByTimeAsync(1000)
+    await searching
   })
 
   it('reports the provider error when it refused every asset read', async () => {
@@ -112,5 +189,17 @@ describe('searchZoomMcp', () => {
         INPUT
       )
     ).rejects.toBe(aborted)
+  })
+})
+
+describe('readZoomMcp', () => {
+  it('names the speaker of a transcript line when Zoom provides one', async () => {
+    const line = { text: 'I will send it.', start: '00:01', end: '00:03' }
+    const client = zoomClient(() => ({
+      meeting_transcript: { transcript_items: [{ ...line, speaker: 'Fixture Speaker' }, line] },
+    }))
+    const document = await readZoomMcp(client, IDS[0])
+    expect(document.content).toContain('[00:01 – 00:03] Fixture Speaker: I will send it.')
+    expect(document.content).toContain('[00:01 – 00:03] I will send it.')
   })
 })

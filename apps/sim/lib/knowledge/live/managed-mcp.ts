@@ -152,7 +152,13 @@ export async function createManagedSearchMcpClient(
           }
           const result = await sent
           await loadCurrent()
-          return managedMcpPayload(result, label)
+          try {
+            return managedMcpPayload(result, label)
+          } catch (error) {
+            // The provider did no work for a refused request, so its retry isn't charged twice.
+            if (error instanceof NativeSearchError && error.status === 'rate_limited') requests--
+            throw error
+          }
         }
       )
     },
