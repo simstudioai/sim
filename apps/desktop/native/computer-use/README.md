@@ -6,7 +6,7 @@ Compile each architecture with `swiftc -parse-as-library -O -target arm64-apple-
 
 ## Agent cursor
 
-`AgentCursor.swift` shows the user where an action lands, with the drawing and arc of the landing page's agent cursor. Each move is one Core Animation transaction that the window server plays, so no action waits for it: it leaves fast, settles without a bounce, dips on a press, floats while the agent thinks, and fades after 10 seconds without an action. Typing hides it. A move that starts mid-flight bends the path. Its window ignores the mouse, stays out of Accessibility and out of the app-only screenshots, and is ordered out once faded. It appears only where the target app's window is the front one at that point, and Reduce Motion replaces the travel, float and dip with a fade.
+`AgentCursor.swift` shows the user where an action lands. The window server plays its motion, so no action waits for it. Its window ignores the mouse and stays out of Accessibility and the app-only screenshots. It appears only while the target app's window is in front at that point, hides while the agent types and after a pause, and with Reduce Motion on moves without animation.
 
 ## Protocol
 

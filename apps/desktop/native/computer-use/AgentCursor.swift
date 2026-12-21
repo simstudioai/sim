@@ -2,9 +2,7 @@ import AppKit
 
 /// Shows the user where computer use is acting, with the agent cursor of Sim's landing page.
 ///
-/// Every move is handed to Core Animation in one transaction and played by the window server, so no action
-/// waits for it. The window takes no clicks, keyboard focus or Accessibility hits, and the app-only window
-/// captures never include it.
+/// The window server plays every move, so no action waits for it.
 @MainActor final class AgentCursor {
     /// The drawing's tip in its 22 × 24 view box, and its size on screen in points per unit.
     private static let tip = CGPoint(x: 1.7, y: 1.7), scale: CGFloat = 25 / 22
@@ -17,14 +15,15 @@ import AppKit
     private var fade: Task<Void, Never>?
     private var visible = false
 
-    /// Glides to a global screen point (origin at the top left, as Accessibility reports it), and dips there for a press.
-    func move(to point: CGPoint, press: Bool) {
-        guard let primary = NSScreen.screens.first else { return }
+    /// Glides to a global screen point (origin at the top left, as Accessibility reports it), and dips there for a
+    /// press. Hides instead where another app's window covers the point.
+    func show(at point: CGPoint, in pid: pid_t, press: Bool) {
+        guard showsApp(pid, at: point), let primary = NSScreen.screens.first else { return hide() }
         let target = CGPoint(x: point.x, y: primary.frame.maxY - point.y)
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(target, $0.frame, false) }) else { return }
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(target, $0.frame, false) }) else { return hide() }
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        // One window per display at most: a window spanning displays is drawn on only one of them.
+        // The one window moves to the target's display: a window spanning displays is drawn on only one of them.
         let sameScreen = panel.frame == screen.frame
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let start = travel.position
@@ -37,7 +36,7 @@ import AppKit
         travel.position = end
         let glides = visible && sameScreen && !still
         let arrival = glides ? glide(from: start, to: end) : 0
-        if !visible { travel.opacity = 1; travel.add(Self.basic("opacity", from: 0, to: 1, duration: 0.15), forKey: "opacity") }
+        if !visible { setOpacity(1, duration: 0.15) }
         settleHover(still: still, after: arrival)
         if press, !still { dip(after: arrival) }
         panel.orderFrontRegardless()
@@ -45,18 +44,17 @@ import AppKit
         // The next action may keep the main thread busy, so the move is sent to the window server now.
         CATransaction.flush()
         visible = true
-        scheduleHide()
+        watch(point, in: pid)
     }
 
     /// Fades out, as when typing starts, so the cursor never covers the text.
     func hide() {
-        fade?.cancel()
         guard visible else { return }
+        fade?.cancel()
         visible = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        travel.opacity = 0
-        travel.add(Self.basic("opacity", from: 1, to: 0, duration: 0.2), forKey: "opacity")
+        setOpacity(0, duration: 0.2)
         CATransaction.commit()
         CATransaction.flush()
         fade = Task { [weak self] in
@@ -67,13 +65,24 @@ import AppKit
         }
     }
 
-    private func scheduleHide() {
+    /// Hides once the agent has paused for `linger`, or as soon as another window or Space takes over the point.
+    private func watch(_ point: CGPoint, in pid: pid_t) {
         fade?.cancel()
         fade = Task { [weak self] in
-            try? await Task.sleep(for: Self.linger)
-            guard !Task.isCancelled else { return }
+            let end = ContinuousClock.now + Self.linger
+            repeat {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+            } while ContinuousClock.now < end && showsApp(pid, at: point)
             self?.hide()
         }
+    }
+
+    /// Fades from the opacity on screen, so showing during a fade-out does not flicker.
+    private func setOpacity(_ opacity: Float, duration: CFTimeInterval) {
+        let current = panel?.isVisible == true ? travel.presentation()?.opacity ?? 0 : 0
+        travel.opacity = opacity
+        travel.add(Self.basic("opacity", from: current, to: opacity, duration: duration), forKey: "opacity")
     }
 
     /// Adds a move that leaves quickly and settles without a bounce, along one shallow arc, and returns when it
@@ -191,19 +200,4 @@ import AppKit
         }
         return path
     }
-}
-
-/// Whether the frontmost ordinary window at a global point belongs to `pid`, so the cursor never appears over another
-/// app's window while the agent works behind it. The app's own menus and panels count; the system's do not.
-func showsApp(_ pid: pid_t, at point: CGPoint) -> Bool {
-    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    for window in windows {
-        guard let owner = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-              owner == pid || (window[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-              ((window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1) > 0,
-              let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-              let rect = CGRect(dictionaryRepresentation: bounds), rect.contains(point) else { continue }
-        return owner == pid
-    }
-    return false
 }
