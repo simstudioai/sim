@@ -81,10 +81,9 @@ describe('buildLines', () => {
 
 describe('countWords', () => {
   it('counts words however the language separates them', () => {
-    expect(countWords("Today, we're discussing the launch.")).toBe(5)
-    expect(countWords('今日の会議では、新しい製品の発売日について話し合います。')).toBeGreaterThan(
-      8
-    )
+    expect(countWords([{ text: "Today, we're" }, { text: 'discussing the launch.' }])).toBe(5)
+    const japanese = '今日の会議では、新しい製品の発売日について話し合います。'
+    expect(countWords([{ text: japanese }])).toBeGreaterThan(8)
   })
 })
 

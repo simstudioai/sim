@@ -13,7 +13,6 @@ import type { SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
 import { AudioUploader, type PutAudio } from '@/main/meetings/audio-uploader'
 import type { AudioVault } from '@/main/meetings/audio-vault'
 import {
@@ -24,6 +23,7 @@ import {
   type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
+import { cleanName } from '@/main/meetings/speaker-turns'
 import { MeetingUploader } from '@/main/meetings/uploader'
 import { type CaptureEvent, MEETING_TRACKS, type NoSpeechSession } from '@/shared/meeting-capture'
 import { MeetingClock } from '@/shared/meeting-clock'
@@ -50,8 +50,6 @@ const TICK_MS = 5_000
 const START_ATTEMPTS = 3
 const FLUSH_MS = 1_000
 const START_RETRY_MS = 1_000
-/** The longest name Sim keeps for a speaker. */
-const SPEAKER_NAME_MAX_LENGTH = 100
 
 const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
   unreachable: 'offline',
@@ -755,9 +753,8 @@ export class MeetingRecorder {
   }
 
   private nameNumber(meeting: Meeting, number: number, said: string): void {
-    // Sim drops NULs and refuses what is left empty, which would cost the labels sent alongside.
-    const trimmed = said.replaceAll('\u0000', '').trim()
-    const name = toWellFormed(truncateAtCodePoint(trimmed, SPEAKER_NAME_MAX_LENGTH, '')).trim()
+    // One Sim refuses would cost the labels sent alongside.
+    const name = cleanName(said)
     if (!name || meeting.nameByNumber.get(number) === name) return
     meeting.nameByNumber.set(number, name)
     this.deps.outbox.addSpeakerName(meeting.id, { label: `Speaker ${number}`, name })

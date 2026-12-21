@@ -185,7 +185,7 @@ export async function refineMeeting(
         buildLines(transcript.words, row.track, row.timeline ?? []),
         capture
       )
-      const heardWords = kept.reduce((total, line) => total + countWords(line.text), 0)
+      const heardWords = countWords(kept)
       if (outsideWords > MAX_OUTSIDE_SHARE * (heardWords + outsideWords)) {
         throw new Error('The audio does not line up with the meeting')
       }

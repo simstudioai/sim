@@ -14,8 +14,8 @@ const NAME_MAX_LENGTH = 100
 
 type Kind = SpeakerTurn['kind']
 
-/** A name as Sim takes it, or null for none. */
-function cleanName(name: string): string | null {
+/** A name as Sim takes it, or null for none: Sim drops NULs, and refuses an empty name. */
+export function cleanName(name: string): string | null {
   const trimmed = name.replaceAll('\u0000', '').trim()
   const clean = toWellFormed(truncateAtCodePoint(trimmed, NAME_MAX_LENGTH, '')).trim()
   return clean || null

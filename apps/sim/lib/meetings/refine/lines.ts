@@ -118,10 +118,12 @@ export function buildLines(
 
 const wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
 
-/** Words in any language, those written without spaces included. */
-export function countWords(text: string): number {
+/** The words of these lines, in any language, those written without spaces included. */
+export function countWords(lines: readonly { text: string }[]): number {
   let words = 0
-  for (const { isWordLike } of wordSegmenter.segment(text)) if (isWordLike) words += 1
+  for (const { text } of lines) {
+    for (const { isWordLike } of wordSegmenter.segment(text)) if (isWordLike) words += 1
+  }
   return words
 }
 
@@ -145,7 +147,7 @@ export function withinCapture(
   let outsideWords = 0
   for (const line of lines) {
     if (line.startMs >= startMs && line.endMs <= endMs) kept.push(line)
-    else outsideWords += countWords(line.text)
+    else outsideWords += countWords([line])
   }
   return { kept, outsideWords }
 }
