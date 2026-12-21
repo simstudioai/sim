@@ -78,8 +78,6 @@ interface ResourceTableProps {
   rows: readonly ResourceRow[]
   /** The tab's search, leading the table's toolbar. */
   search?: ReactNode
-  /** Where the reader is, such as the folder breadcrumbs, to the right of search. */
-  trail?: ReactNode
   /** Filters, sort and the page's main action, ending the toolbar in that order (L585). */
   controls?: ReactNode
   /** A row's commands, offered from its "…" and on right-click. */
@@ -119,7 +117,6 @@ export function ResourceTable({
   columns,
   rows,
   search,
-  trail,
   controls,
   rowActions,
   backgroundActions,
@@ -244,7 +241,6 @@ export function ResourceTable({
         titleHidden
         empty={pending ? '' : empty}
         search={search}
-        trail={trail}
         toolbarEnd={controls}
         rowActions={Boolean(rowActions)}
         columns={tableColumns}

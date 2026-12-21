@@ -2,7 +2,6 @@
 
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
@@ -22,7 +21,6 @@ import { ShareModal } from '@/app/(product)/_components/workspace/files/share-mo
 import {
   descendantIndex,
   folderLocation,
-  folderPath,
   folderRowId,
   moveDestinations,
   parseRowId,
@@ -32,7 +30,6 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
-  folderTrail,
   type ListPreference,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
@@ -50,6 +47,7 @@ import { useResourceSelection } from '@/app/(product)/_components/workspace/reso
 import {
   LiveWorkspacePage,
   useWorkspaceNavigation,
+  WorkspaceFolderPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -104,6 +102,7 @@ import {
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import { platformHref } from '@/app/(product)/_lib/navigation'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
@@ -303,9 +302,14 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       ? folders.filter((folder) => folder.name.toLowerCase().includes(needle))
       : folders.filter((folder) => (folder.parentId ?? null) === folderId)
   }, [folders, folderId, search])
+  /** An open folder's own count and size come from its parent's stats, read in the same request. */
+  const openParentId = folderId ? [folderById.get(folderId)?.parentId ?? null] : []
   const sizes = useWorkspaceFileFolderSizes(
     workspaceId,
-    searching ? visibleFolders.map((folder) => folder.parentId ?? null) : [folderId],
+    [
+      ...(searching ? visibleFolders.map((folder) => folder.parentId ?? null) : [folderId]),
+      ...openParentId,
+    ],
     { enabled: listOpen }
   )
 
@@ -821,6 +825,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   }
 
   const currentFolder = folderId ? folderById.get(folderId) : undefined
+  const folderStat = currentFolder && sizes.get(currentFolder.id)
   const crumbActions = (folder: WorkspaceFileFolderApi): MenuAction[] => {
     const pinned = pinnedFolders.has(folder.id)
     return [
@@ -903,7 +908,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     value: member.userId,
     label: member.name,
   }))
-  const chain = folderPath(folderById, folderId)
   const hrefFor = (id: string | null) =>
     folderHref(workspacePath(workspaceId, 'files'), searchParams, id)
   const chooseFiles = () => {
@@ -939,18 +943,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       placeholder='Search files…'
       value={filters.search}
       onValueChange={setSearch}
-    />
-  )
-  const trail = chain.length > 0 && (
-    <Breadcrumbs
-      label='Location'
-      items={folderTrail({
-        rootLabel: ROOT_LABEL,
-        chain,
-        hrefFor,
-        currentActions: currentFolder && crumbActions(currentFolder),
-        drop: drag.crumb,
-      })}
     />
   )
   const controls = (
@@ -1038,13 +1030,8 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   const empty =
     searching || filtered ? 'No matching files' : folderId ? 'This folder is empty' : 'No files yet'
 
-  return (
-    <LiveWorkspacePage
-      workspaceId={workspaceId}
-      current='files'
-      read={read.status === 'pending' ? undefined : read}
-      table={!access.hidden}
-    >
+  const listPage = (
+    <>
       {access.hidden ? (
         <AccessRequired
           workspaceId={workspaceId}
@@ -1084,7 +1071,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             rows={rows}
             pending={read.status === 'pending'}
             search={searchField}
-            trail={trail}
             controls={controls}
             rowActions={rowActions}
             backgroundActions={
@@ -1249,6 +1235,32 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
           updateFolder.mutateAsync({ workspaceId, folderId: id, updates: { name } })
         }
       />
+    </>
+  )
+  return currentFolder && !access.hidden ? (
+    <WorkspaceFolderPage
+      folder={{ name: currentFolder.name, actions: crumbActions(currentFolder) }}
+      detail={
+        folderStat
+          ? `${plural(folderStat.fileCount, 'file')} · ${formatFileSize(folderStat.sizeBytes, { includeBytes: true })}`
+          : 'Folder'
+      }
+      back={{
+        href: hrefFor(currentFolder.parentId ?? null),
+        drop: drag.crumb(currentFolder.parentId ?? null),
+      }}
+      read={read}
+    >
+      {listPage}
+    </WorkspaceFolderPage>
+  ) : (
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='files'
+      read={read.status === 'pending' ? undefined : read}
+      table={!access.hidden}
+    >
+      {listPage}
     </LiveWorkspacePage>
   )
 }

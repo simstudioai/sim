@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
@@ -20,8 +19,8 @@ import { AccessRequired } from '@/app/(product)/_components/workspace/access-req
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
 import {
   descendantIndex,
+  folderHoldings,
   folderLocation,
-  folderPath,
   folderRowId,
   moveDestinations,
   nextFolderName,
@@ -36,7 +35,6 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
-  folderTrail,
   type ListPreference,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
@@ -51,7 +49,10 @@ import {
   useResourceDrag,
 } from '@/app/(product)/_components/workspace/resource-table/use-resource-drag'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import {
+  LiveWorkspacePage,
+  WorkspaceFolderPage,
+} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -678,7 +679,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     label: member.name,
   }))
   const currentFolder = folderId ? folderById.get(folderId) : undefined
-  const chain = folderPath(folderById, folderId)
   const hrefFor = (id: string | null) => folderHref(pathname, searchParams, id)
 
   usePageCommands(
@@ -705,18 +705,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       placeholder='Search knowledge bases…'
       value={filters.search}
       onValueChange={setSearch}
-    />
-  )
-  const trail = chain.length > 0 && (
-    <Breadcrumbs
-      label='Location'
-      items={folderTrail({
-        rootLabel: ROOT_LABEL,
-        chain,
-        hrefFor,
-        currentActions: currentFolder && folderActions(currentFolder, false),
-        drop: drag.crumb,
-      })}
     />
   )
   const controls = (
@@ -799,13 +787,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
 
   const deletableSelection = selectionDeletable(selection.selected)
 
-  return (
-    <LiveWorkspacePage
-      workspaceId={workspaceId}
-      current='knowledge'
-      read={read.status === 'pending' ? undefined : read}
-      table={!access.hidden}
-    >
+  const listPage = (
+    <>
       {access.hidden ? (
         <AccessRequired
           workspaceId={workspaceId}
@@ -819,7 +802,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           rows={rows}
           pending={read.status === 'pending'}
           search={searchField}
-          trail={trail}
           controls={controls}
           rowActions={(row) => {
             const parsed = parseRowId(row.id)
@@ -953,6 +935,33 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           })
         }
       />
+    </>
+  )
+  return currentFolder && !access.hidden ? (
+    <WorkspaceFolderPage
+      folder={{ name: currentFolder.name, actions: folderActions(currentFolder, false) }}
+      detail={folderHoldings({
+        folderId: currentFolder.id,
+        folders,
+        items: bases,
+        noun: 'knowledge base',
+      })}
+      back={{
+        href: hrefFor(currentFolder.parentId ?? null),
+        drop: drag.crumb(currentFolder.parentId ?? null),
+      }}
+      read={read}
+    >
+      {listPage}
+    </WorkspaceFolderPage>
+  ) : (
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='knowledge'
+      read={read.status === 'pending' ? undefined : read}
+      table={!access.hidden}
+    >
+      {listPage}
     </LiveWorkspacePage>
   )
 }

@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -16,8 +15,8 @@ import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-d
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import {
   descendantIndex,
+  folderHoldings,
   folderLocation,
-  folderPath,
   folderRowId,
   moveDestinations,
   nextFolderName,
@@ -32,7 +31,6 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
-  folderTrail,
   type ListPreference,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
@@ -50,6 +48,7 @@ import { useResourceSelection } from '@/app/(product)/_components/workspace/reso
 import {
   LiveWorkspacePage,
   useWorkspaceNavigation,
+  WorkspaceFolderPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -629,7 +628,6 @@ export function TableList({ workspaceId }: TableListProps) {
     label: member.name,
   }))
   const currentFolder = folderId ? folderById.get(folderId) : undefined
-  const chain = folderPath(folderById, folderId)
   const hrefFor = (id: string | null) =>
     folderHref(workspacePath(workspaceId, 'tables'), searchParams, id)
 
@@ -688,18 +686,6 @@ export function TableList({ workspaceId }: TableListProps) {
       placeholder='Search tables…'
       value={filters.search}
       onValueChange={setSearch}
-    />
-  )
-  const trail = chain.length > 0 && (
-    <Breadcrumbs
-      label='Location'
-      items={folderTrail({
-        rootLabel: ROOT_LABEL,
-        chain,
-        hrefFor,
-        currentActions: currentFolder && folderActions(currentFolder, false),
-        drop: drag.crumb,
-      })}
     />
   )
   const controls = (
@@ -779,13 +765,8 @@ export function TableList({ workspaceId }: TableListProps) {
         ? 'This folder is empty'
         : 'No tables yet'
 
-  return (
-    <LiveWorkspacePage
-      workspaceId={workspaceId}
-      current='tables'
-      read={read.status === 'pending' ? undefined : read}
-      table={!access.hidden}
-    >
+  const listPage = (
+    <>
       {access.hidden ? (
         <AccessRequired
           workspaceId={workspaceId}
@@ -799,7 +780,6 @@ export function TableList({ workspaceId }: TableListProps) {
           rows={rows}
           pending={read.status === 'pending'}
           search={searchField}
-          trail={trail}
           controls={controls}
           rowActions={(row) => {
             const parsed = parseRowId(row.id)
@@ -900,6 +880,28 @@ export function TableList({ workspaceId }: TableListProps) {
           updateFolder.mutateAsync({ workspaceId, resourceType: 'table', id, updates: { name } })
         }
       />
+    </>
+  )
+  return currentFolder && !access.hidden ? (
+    <WorkspaceFolderPage
+      folder={{ name: currentFolder.name, actions: folderActions(currentFolder, false) }}
+      detail={folderHoldings({ folderId: currentFolder.id, folders, items: tables, noun: 'table' })}
+      back={{
+        href: hrefFor(currentFolder.parentId ?? null),
+        drop: drag.crumb(currentFolder.parentId ?? null),
+      }}
+      read={read}
+    >
+      {listPage}
+    </WorkspaceFolderPage>
+  ) : (
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='tables'
+      read={read.status === 'pending' ? undefined : read}
+      table={!access.hidden}
+    >
+      {listPage}
     </LiveWorkspacePage>
   )
 }

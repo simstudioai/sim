@@ -1,4 +1,3 @@
-import type { BreadcrumbItem } from '@sim/emcn/breadcrumbs'
 import type { MenuAction } from '@sim/emcn/menu'
 
 /** A list's remembered sort and filters, as the preferences store hands them back. */
@@ -22,36 +21,6 @@ export function folderHref(pathname: string, search: SearchValues, folderId: str
   else query.delete('folderId')
   const rest = query.toString()
   return rest ? `${pathname}?${rest}` : pathname
-}
-
-/**
- * The breadcrumb trail of a foldered list: the list's root, then the open folder's ancestors, each
- * a link that also accepts dragged rows, ending at the open folder with its commands.
- */
-export function folderTrail(options: {
-  rootLabel: string
-  chain: readonly { id: string; name: string }[]
-  hrefFor: (folderId: string | null) => string
-  /** Commands on the open folder: Rename, Delete, Copy ID, Pin. */
-  currentActions?: readonly MenuAction[]
-  drop?: (folderId: string | null) => BreadcrumbItem['drop']
-}): BreadcrumbItem[] {
-  const last = options.chain.at(-1)
-  return [
-    {
-      id: 'root',
-      label: options.rootLabel,
-      href: options.hrefFor(null),
-      drop: options.drop?.(null),
-    },
-    ...options.chain.map((folder) => ({
-      id: folder.id,
-      label: folder.name,
-      href: options.hrefFor(folder.id),
-      actions: folder === last ? options.currentActions : undefined,
-      drop: options.drop?.(folder.id),
-    })),
-  ]
 }
 
 /**

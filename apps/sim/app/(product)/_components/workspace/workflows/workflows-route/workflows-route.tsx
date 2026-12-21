@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -14,6 +13,7 @@ import { usePageCommands } from '@/app/(product)/_components/command-menu/page-c
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import {
   descendantIndex,
+  folderHoldings,
   folderLocation,
   folderPath,
   folderRowId,
@@ -27,7 +27,6 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
-  folderTrail,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -51,6 +50,7 @@ import {
 import {
   LiveWorkspacePage,
   useWorkspaceNavigation,
+  WorkspaceFolderPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -763,7 +763,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   })
   const columns = searching ? [...COLUMNS, LOCATION_COLUMN] : COLUMNS
 
-  const chain = folderPath(folderById, folderId)
   const hrefFor = (id: string | null) =>
     folderHref(workspacePath(workspaceId, 'workflows'), searchParams, id)
   const createBlocked = !canEdit || currentLocked
@@ -822,18 +821,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       placeholder='Search workflows…'
       value={filters.search}
       onValueChange={setSearch}
-    />
-  )
-  const trail = chain.length > 0 && (
-    <Breadcrumbs
-      label='Location'
-      items={folderTrail({
-        rootLabel: ROOT_LABEL,
-        chain,
-        hrefFor,
-        currentActions: currentFolder && folderActions(currentFolder, false),
-        drop: drag.crumb,
-      })}
     />
   )
   const controls = (
@@ -899,13 +886,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const nameMax = editingKind === 'folder' ? FOLDER_NAME_MAX : WORKFLOW_NAME_MAX
   const bulk = splitRowIds(selection.selected)
 
-  return (
-    <LiveWorkspacePage
-      workspaceId={workspaceId}
-      current='workflows'
-      read={read.status === 'pending' ? undefined : read}
-      table
-    >
+  const listPage = (
+    <>
       <GlobalCommandsProvider>
         <NewWorkflowShortcut
           onCreate={() => {
@@ -919,7 +901,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         rows={rows}
         pending={read.status === 'pending'}
         search={searchField}
-        trail={trail}
         controls={controls}
         rowActions={(row) => {
           const parsed = parseRowId(row.id)
@@ -1007,6 +988,33 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         onClose={() => setRenamingFolder(null)}
         onRename={(id, name) => updateFolder.mutateAsync({ workspaceId, id, updates: { name } })}
       />
+    </>
+  )
+  return currentFolder ? (
+    <WorkspaceFolderPage
+      folder={{ name: currentFolder.name, actions: folderActions(currentFolder, false) }}
+      detail={folderHoldings({
+        folderId: currentFolder.id,
+        folders,
+        items: workflows,
+        noun: 'workflow',
+      })}
+      back={{
+        href: hrefFor(currentFolder.parentId ?? null),
+        drop: drag.crumb(currentFolder.parentId ?? null),
+      }}
+      read={read}
+    >
+      {listPage}
+    </WorkspaceFolderPage>
+  ) : (
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='workflows'
+      read={read.status === 'pending' ? undefined : read}
+      table
+    >
+      {listPage}
     </LiveWorkspacePage>
   )
 }

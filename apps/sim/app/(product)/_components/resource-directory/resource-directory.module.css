@@ -53,6 +53,14 @@
 .back {
   display: flex;
 }
+/* Rows dragged onto Back paint its hover fill, as a breadcrumb's crumb does, before they move up. */
+.backDrop {
+  display: flex;
+  border-radius: var(--radius-control);
+}
+.backDrop[data-drop-target] {
+  background: var(--color-subtle);
+}
 .subject {
   margin: 0;
   padding: 0;
