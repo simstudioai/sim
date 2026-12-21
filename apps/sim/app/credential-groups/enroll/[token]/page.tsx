@@ -234,7 +234,7 @@ export default async function CredentialGroupEnrollmentPage({
       <VerifyEmail
         token={token}
         callbackUrl={callbackUrl}
-        verification={await resolveEmailVerificationRoute()}
+        verification={await resolveEmailVerificationRoute(session.user.email)}
         slackHref={slackHref}
       />
     )

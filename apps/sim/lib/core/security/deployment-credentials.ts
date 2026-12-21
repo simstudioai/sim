@@ -243,7 +243,7 @@ export async function validateDeploymentCredentials(
        * Where nothing can verify an address, requiring it would refuse every visitor, so the
        * allow-list alone decides. The visitor still carries no authenticated identity.
        */
-      const route = await resolveEmailVerificationRoute()
+      const route = await resolveEmailVerificationRoute(session.email)
       if (route.kind === 'none') {
         logger.warn('Admitted an unverified email by the allow-list: nothing here can verify it', {
           requestId,
