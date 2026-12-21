@@ -2,12 +2,13 @@ import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, watch } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
+import { Worker } from 'node:worker_threads'
 import { createLogger } from '@sim/logger'
 import { compareStrings, escapeRegExp } from '@sim/utils/string'
 import matter from 'gray-matter'
 import { z } from 'zod'
-import { compileDocument } from '@/lib/content/compile'
 import { buildNavigation } from '@/lib/content/navigation'
 import { buildOperationPages } from '@/lib/content/openapi'
 import type { ContentCatalog, DocsPage, NavigationMeta } from '@/lib/content/types'
@@ -16,6 +17,7 @@ import { writeFullMarkdown } from '@/lib/llms-build'
 import { OPENAPI_SPEC_FILES } from '@/lib/openapi-specs'
 import { DOCS_REDIRECTS } from '@/lib/redirects'
 import { buildSearchCatalog, buildSearchIndex } from '@/lib/search/build'
+import type { PageCompileRequest, PageCompileResponse } from '@/scripts/compile-content-worker'
 
 const logger = createLogger('DocsContent')
 const DOCS_ROOT = path.resolve(import.meta.dirname, '..')
@@ -29,13 +31,18 @@ const PAGE_COMPILER_ENTRIES = [
   path.join(DOCS_ROOT, 'lib/content/compile.ts'),
   path.join(DOCS_ROOT, 'lib/integrations/seo.ts'),
 ]
+/** Compiles pages on worker threads; `compileDocument` runs there, not in this script. */
+const COMPILE_WORKER = path.join(import.meta.dirname, 'compile-content-worker.ts')
+/** Each worker loads its own MDX and Shiki; past CI's 8 cores more only adds memory. */
+const MAX_COMPILE_WORKERS = 8
 /**
- * Inputs outside that graph: this script assembles each cached entry, and the manifests,
- * lockfile and patches pin every installed dependency it and the compiler run (MDX, Shiki,
- * gray-matter, zod).
+ * Inputs outside that graph: this script and its worker assemble each cached entry, and the
+ * manifests, lockfile and patches pin every installed dependency they and the compiler run (MDX,
+ * Shiki, gray-matter, zod).
  */
 const PIPELINE_FILES = [
   import.meta.filename,
+  COMPILE_WORKER,
   path.join(DOCS_ROOT, 'package.json'),
   path.join(REPOSITORY_ROOT, 'package.json'),
   path.join(REPOSITORY_ROOT, 'bun.lock'),
@@ -241,10 +248,13 @@ function lastModified(): Map<string, string> {
     if (git(['rev-parse', '--is-shallow-repository']) !== 'false') return dates
     const root = git(['rev-parse', '--show-toplevel'])
     let date: string | undefined
+    // Rename detection reads file contents, which a blob-less partial clone (CI, Vercel) fetches
+    // from the remote one batch per commit; a page's date only needs the paths each commit touched.
     for (const line of git([
       '-c',
       'core.quotepath=off',
       'log',
+      '--no-renames',
       '--format=%x00%aI',
       '--name-only',
       '--',
@@ -287,6 +297,54 @@ function validateMedia(relative: string, mediaPaths: string[]) {
       throw new Error(`${relative}: missing media ${media}`)
 }
 
+type CompiledDocument = Extract<PageCompileResponse, { result: unknown }>['result']
+
+/** Sends one page to a worker and settles with its compiled document. */
+function compileOn(worker: Worker, request: PageCompileRequest): Promise<CompiledDocument> {
+  return new Promise((resolve, reject) => {
+    const settle = (action: () => void) => {
+      worker.off('message', onMessage).off('error', onError).off('exit', onExit)
+      action()
+    }
+    const onMessage = (response: PageCompileResponse) =>
+      settle(() =>
+        'error' in response ? reject(new Error(response.error)) : resolve(response.result)
+      )
+    const onError = (error: Error) => settle(() => reject(error))
+    const onExit = (code: number) =>
+      settle(() => reject(new Error(`${request.source}: page compiler exited with ${code}`)))
+    worker.on('message', onMessage).on('error', onError).on('exit', onExit)
+    worker.postMessage(request)
+  })
+}
+
+/**
+ * Compiles pages on one worker thread per core, up to {@link MAX_COMPILE_WORKERS}. A full rebuild is about a thousand pages of
+ * CPU-bound MDX parsing, which one thread takes minutes over on a busy runner.
+ */
+async function compilePages(requests: PageCompileRequest[]): Promise<CompiledDocument[]> {
+  const results: CompiledDocument[] = []
+  const workers = Array.from(
+    { length: Math.min(availableParallelism(), MAX_COMPILE_WORKERS, requests.length) },
+    () => new Worker(COMPILE_WORKER)
+  )
+  let next = 0
+  let compiled = 0
+  try {
+    await Promise.all(
+      workers.map(async (worker) => {
+        for (let index = next++; index < requests.length; index = next++) {
+          results[index] = await compileOn(worker, requests[index])
+          if (++compiled % 50 === 0) logger.info(`Compiled ${compiled} authored pages`)
+        }
+      })
+    )
+  } finally {
+    await Promise.all(workers.map((worker) => worker.terminate()))
+  }
+  return results
+}
+
 async function generate() {
   await mkdir(path.join(OUTPUT_ROOT, 'pages'), { recursive: true })
   const pipelineHash = await pipelineFingerprint()
@@ -295,7 +353,18 @@ async function generate() {
   const metadata: Record<string, NavigationMeta> = {}
   const pages: DocsPage[] = []
   const dates = lastModified()
-  let compiled = 0
+  const pending: Array<{
+    file: string
+    relative: string
+    sourceHash: string
+    javascriptPath: string
+    declarationPath: string
+    url: string
+    frontmatter: z.infer<typeof frontmatterSchema>
+    request: PageCompileRequest
+  }> = []
+  /** Every authored page in source order: its reused cache entry, or its index in `pending`. */
+  const authored: Array<CompiledCache['files'][string] | number> = []
   for (const file of await filesIn(CONTENT_ROOT)) {
     // Navigation keys and page URLs below assume `/`; on Windows path.relative returns `\`.
     const relative = path.relative(CONTENT_ROOT, file).split(path.sep).join('/')
@@ -322,9 +391,7 @@ async function generate() {
       validateMedia(relative, prior.media)
       const { lastModified: _previousDate, ...content } = prior.page
       const date = dates.get(file)
-      const page = { ...content, ...(date ? { lastModified: date } : {}) }
-      cache.files[relative] = { ...prior, page }
-      pages.push(page)
+      authored.push({ ...prior, page: { ...content, ...(date ? { lastModified: date } : {}) } })
       continue
     }
     const parsed = matter(raw)
@@ -335,12 +402,30 @@ async function generate() {
       .replace(/(^|\/)index$/, '')
       .replace(/\/$/, '')}`
     const faqs = getIntegrationSeo({ url, integration: frontmatter.data.integration })?.faqs ?? []
-    const result = await compileDocument(
+    authored.push(pending.length)
+    pending.push({
+      file,
       relative,
-      parsed.content,
-      frontmatter.data.description,
-      faqs
-    )
+      sourceHash,
+      javascriptPath,
+      declarationPath,
+      url,
+      frontmatter: frontmatter.data,
+      request: {
+        source: relative,
+        body: parsed.content,
+        description: frontmatter.data.description,
+        faqs,
+      },
+    })
+  }
+  const compiledEntries: CompiledCache['files'][string][] = []
+  const results = await compilePages(pending.map((page) => page.request))
+  for (const [
+    index,
+    { file, relative, sourceHash, javascriptPath, declarationPath, url, frontmatter },
+  ] of pending.entries()) {
+    const result = results[index]
     const section = url.startsWith('/api-reference/')
       ? 'api'
       : url === '/cli' || url.startsWith('/cli/')
@@ -348,12 +433,12 @@ async function generate() {
         : url.startsWith('/mcp/')
           ? 'mcp'
           : 'docs'
-    const markdown = `# ${frontmatter.data.title} (${url})\n\n${result.markdown}`
+    const markdown = `# ${frontmatter.title} (${url})\n\n${result.markdown}`
     const page: DocsPage = {
       id: url,
       url,
       slugs: url.split('/').filter(Boolean),
-      ...frontmatter.data,
+      ...frontmatter,
       section,
       sourcePath: relative,
       headings: result.headings,
@@ -367,17 +452,19 @@ async function generate() {
       declarationPath,
       "import type { MDXContent } from 'mdx/types'\ndeclare const Content: MDXContent\nexport default Content\n"
     )
-    cache.files[relative] = {
+    compiledEntries.push({
       hash: sourceHash,
       page,
       links: result.links,
       media: result.media,
       ids: result.ids,
       codeFences: result.codeFences,
-    }
-    pages.push(page)
-    compiled++
-    if (compiled % 50 === 0) logger.info(`Compiled ${compiled} authored pages`)
+    })
+  }
+  for (const item of authored) {
+    const entry = typeof item === 'number' ? compiledEntries[item] : item
+    cache.files[entry.page.sourcePath] = entry
+    pages.push(entry.page)
   }
   for (const page of buildOperationPages()) {
     page.contentHash = hash(page.markdown)
@@ -488,7 +575,7 @@ async function generate() {
       if (!currentModules.has(file)) await rm(path.join(OUTPUT_ROOT, 'pages', file))
   }
   logger.info(
-    `Catalog ready: ${pages.length} pages (${compiled} recompiled), ${Buffer.byteLength(serialized)} bytes`
+    `Catalog ready: ${pages.length} pages (${pending.length} recompiled), ${Buffer.byteLength(serialized)} bytes`
   )
 }
 
