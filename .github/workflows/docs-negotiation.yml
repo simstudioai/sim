@@ -15,6 +15,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/docs-negotiation.yml'
+      - '.github/actions/apt-snapshot/**'
       - '.github/actions/docs-content-cache/**'
       - '.github/actions/cache/**'
       - '.github/actions/setup/**'
@@ -36,6 +37,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/docs-negotiation.yml'
+      - '.github/actions/apt-snapshot/**'
       - '.github/actions/docs-content-cache/**'
       - '.github/actions/cache/**'
       - '.github/actions/setup/**'
@@ -104,8 +106,16 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: .readiness-harness
-          sparse-checkout: apps/docs/scripts/benchmark-readiness.ts
+          sparse-checkout: |
+            /apps/docs/scripts/benchmark-readiness.ts
+            /.github/actions/apt-snapshot/
+            /.github/scripts/install-playwright.sh
           sparse-checkout-cone-mode: false
+      # From the harness checkout: the measured revision may predate the action.
+      - name: Install the browser's system packages
+        uses: ./.readiness-harness/.github/actions/apt-snapshot
+        with:
+          set: chromium
       - name: Prepare measurements
         env:
           GH_TOKEN: ${{ github.token }}
@@ -121,7 +131,7 @@ jobs:
             REVISION=$(git rev-parse HEAD)
           fi
           echo "DOCS_BENCHMARK_REVISION=$REVISION" >> "$GITHUB_ENV"
-          bunx --no-install playwright install --with-deps chromium
+          bash .readiness-harness/.github/scripts/install-playwright.sh chromium
       - name: Build measured production docs
         id: build
         if: matrix.target == 'build'
@@ -400,6 +410,11 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
+      - name: Install the browser's system packages
+        if: matrix.group == 'chromium' || (matrix.group == 'webkit' && vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
+        uses: ./.github/actions/apt-snapshot
+        with:
+          set: ${{ matrix.group }}
       - name: Install the selected navigation browser
         if: matrix.group == 'chromium' || (matrix.group == 'webkit' && vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
         env:

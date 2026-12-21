@@ -25,7 +25,8 @@ group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assist
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
-# install them while it waits for the production build rather than after it.
+# install them while it waits for the production build rather than after it. `--browser-engine` prints
+# the engine whose system packages the group needs, or nothing.
 case "$group" in
   scim) group_browsers=(chromium) ;;
   assistant-actions|organization-search|workflow-code-ui|sign-in-lockout) group_browsers=(--only-shell chromium) ;;
@@ -35,6 +36,10 @@ case "$group" in
   markdown-viewer-webkit) group_browsers=(--only-shell webkit) ;;
   *) group_browsers=() ;;
 esac
+if [ "${2:-}" = --browser-engine ]; then
+  if [ "${#group_browsers[@]}" -gt 0 ]; then echo "${group_browsers[-1]}"; fi
+  exit 0
+fi
 if [ "${2:-}" = --install-browsers ]; then
   if [ "${#group_browsers[@]}" -gt 0 ]; then
     exec bash "$GITHUB_WORKSPACE/.github/scripts/install-playwright.sh" "${group_browsers[@]}"
