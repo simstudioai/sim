@@ -124,9 +124,8 @@ networkPolicy.egress.
 
 6. Where to go next:
 
-   * Production checklist:  helm/sim/README.md (search "Production checklist")
-   * Troubleshooting:       helm/sim/README.md (search "Troubleshooting")
-   * Docs:                  https://docs.sim.ai
+   * Production checklist:  https://docs.sim.ai/platform/self-hosting/production
+   * Troubleshooting:       https://docs.sim.ai/platform/self-hosting/troubleshooting
    * Issues:                https://github.com/simstudioai/sim/issues
 {{- if .Values.sandbox.kubernetes.enabled }}
 {{- if not (and .Values.app.enabled .Values.cron.enabled) }}

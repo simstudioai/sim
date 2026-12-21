@@ -172328,112 +172328,91 @@
           "meta": null,
           "sha256": "341d45806fe1148043272665cf561585b5a3f452082214381a9894da046eca8c",
           "bytes": 81,
-          "line": 104
+          "line": 102
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "c9ec4341bddca160d4c16be81aa710e6e4265299d72b66529e53d280fef31416",
           "bytes": 23,
-          "line": 116
+          "line": 114
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "9da605beb512cdfd1f2ea43e1e1a3de1a25d6c5d3fdc1100ebaac40fd24e6e4a",
           "bytes": 16,
-          "line": 122
+          "line": 120
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "635b47a629b500b1ac5a4917b5f3c7155e18b141924e83680aff17238f2ddce4",
           "bytes": 43,
-          "line": 134
+          "line": 132
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "e8f8e23425ad3d86ffb30bc3d5add392bb14e73246dd253553720df924ad934f",
           "bytes": 71,
-          "line": 169
+          "line": 166
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "6a94320caff6a782f96a99459421c011a3e4870827788506f9c7c0f809d0d1c0",
           "bytes": 74,
-          "line": 179
+          "line": 176
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "b8edf66a842e00961a10824eb07b0b4736b9ee39c0c2c554c3508f4cb0dd876a",
           "bytes": 121,
-          "line": 195
+          "line": 192
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "b108da29a0dfa9a76c7c33f66c74c56a8150c675508b14242a92bb653af4a186",
           "bytes": 44,
-          "line": 209
+          "line": 206
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "eae936267ab4bcff891a99865b1e46228c14ed0b749ceacc6ac9ec2e23c23752",
           "bytes": 112,
-          "line": 219
+          "line": 216
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "2ecfec074eaeea5c9b6657d97f123a1537945824101ff05a09a88bb99058741f",
           "bytes": 141,
-          "line": 231
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7f6e250a844443fdf0932d6b77ef1ae40749b50db9ae3d53be580c895a864e34",
-          "bytes": 32,
-          "line": 250
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "5c1c2d0bc9b89855f90fd52999f40255f384957408f7f2fa9cc21a81d0cf6d65",
-          "bytes": 161,
-          "line": 267
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "edbbebfffda81230e2e02d4834c6800a28c205c924faedeb42c3e482834f8a86",
-          "bytes": 55,
-          "line": 279
+          "line": 228
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "a0cb5ad7e7da39a63ca53e03c623c6cc6cd0a107d64f1cfaf655f51bd1388f5e",
           "bytes": 86,
-          "line": 289
+          "line": 262
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "ecee104bb06da27ab5c3d4df3b6aecbe68e3336895b338a5cdeee9ef7eb9fbc7",
           "bytes": 223,
-          "line": 324
+          "line": 297
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "c43d59a719d84bf4958d3c1fbcf1a3709aa110eac45e7a01f55bc9dcba7c3c82",
           "bytes": 17,
-          "line": 346
+          "line": 317
         }
       ],
       "links": [
@@ -172503,19 +172482,9 @@
           "depth": 2
         },
         {
-          "title": "Deployment channel",
-          "url": "#which-channel-your-deployment-serves",
-          "depth": 3
-        },
-        {
           "title": "Unavailable update feed",
           "url": "#what-an-installed-app-does-when-the-feed-fails",
           "depth": 3
-        },
-        {
-          "title": "CLI discovery and probe failures",
-          "url": "#cli-discovery-and-probe-failures",
-          "depth": 2
         },
         {
           "title": "Build a custom shell",
@@ -172715,8 +172684,8 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "808b782b3c44c576b4b7025f6e2d1cfb84f83370a74086ff7f4440d0198cc9d6",
-          "bytes": 46,
+          "sha256": "115d390d2a2ce355d6ecfe6a662b9e2f6e73f285ec4186638f676cb9eb9007c6",
+          "bytes": 13,
           "line": 19
         },
         {
@@ -172724,49 +172693,49 @@
           "meta": null,
           "sha256": "377360e134dc5bd6a33825e33c29f03958f643b3d7772e57481c2e276fe75ea3",
           "bytes": 148,
-          "line": 29
+          "line": 45
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "710846c0b5829077b5641b680e45a1282b63bf0950b92968f213473964c7a220",
           "bytes": 404,
-          "line": 37
+          "line": 53
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "c61e4caa09e4de1b5282727da9cb7eeeadf7edcda41ae485caa1fe47075cf06b",
           "bytes": 84,
-          "line": 62
+          "line": 77
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "974a28519efe7c2798b3c29d961c7964e3b6a22b0afbcb2f406eebf275466dcb",
           "bytes": 66,
-          "line": 88
+          "line": 101
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "1e6a7bab26620dbb590a1d8866c8c30e6d3d54c27504f8b26fdcd4cd2c01776b",
           "bytes": 803,
-          "line": 99
+          "line": 112
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "d0270034d1a4030bd51ab97a898797a3ed4f74bf4b77ecc7f4dc28285d85df41",
           "bytes": 143,
-          "line": 131
+          "line": 144
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "03e6666d43c136c8043a4e94f78d3d96145d413bf1fea7fac361bbc8b45a58a1",
           "bytes": 133,
-          "line": 142
+          "line": 155
         }
       ],
       "links": [
@@ -173462,8 +173431,8 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "2b6415fa7efbc8b975a436aca07bccba951ff6829ac2972dca3bd792f25ab804",
-          "bytes": 381,
+          "sha256": "aafa7cb03d80eeb823096c389e83ad4396aff255c65c6bc47eb3f56f975b0b44",
+          "bytes": 423,
           "line": 218
         }
       ],
@@ -173938,11 +173907,6 @@
           "title": "Enable sandbox access and controls",
           "url": "#enable-sandbox-access-and-controls",
           "depth": 3
-        },
-        {
-          "title": "Promote or roll back a build",
-          "url": "#promote-or-roll-back-a-build",
-          "depth": 2
         },
         {
           "title": "Configure other code images",
@@ -174455,58 +174419,65 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "5f4477e95b72bcf7f920c4a9fbaaf4958142b6677e986a9654587503c7334574",
+          "bytes": 75,
+          "line": 49
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "d6c1bc7d7a1d0ac8476e5b0c0819755beb9d67564e8c0aae8ad0e49a88cc56b2",
           "bytes": 307,
-          "line": 67
+          "line": 61
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "d2548fced54a0f26df513f23562741d37cf411569e6070c0e5e83af42dea923f",
           "bytes": 30,
-          "line": 86
+          "line": 80
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "4b119b9923af4a285af84dfe3ff39b5a42278ddbda2d450a0b9da7afeb27fbfd",
           "bytes": 129,
-          "line": 94
+          "line": 88
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "c7eafa17557a907301c356e29825c7d8aec106fee20fc55d7346411eced8545d",
           "bytes": 297,
-          "line": 103
+          "line": 99
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "5380d663506380272ec502d0cceaef927d173f2836daec02c78c0fc892769919",
           "bytes": 79,
-          "line": 138
+          "line": 132
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "4fd1ce391cf85e5093c6348b4d57dac12c1302939037c308314bd8e12c260b38",
           "bytes": 117,
-          "line": 180
+          "line": 174
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "97a9e97bd237a84b46a8dd55ddde2685442b763d4b00279d9b4d6db05883cfae",
           "bytes": 110,
-          "line": 211
+          "line": 205
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "dd2274ef28334de3fd41b204f57e8af3c3fba12c3af4457c44234c72da35b56c",
           "bytes": 551,
-          "line": 222
+          "line": 216
         }
       ],
       "links": [

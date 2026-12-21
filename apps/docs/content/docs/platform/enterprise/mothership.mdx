@@ -35,12 +35,12 @@ The chart's `copilot` values deploy the Mothership, and its own PostgreSQL (bund
 | Value | Notes |
 | --- | --- |
 | `copilot.enabled` | `true` |
-| `copilot.server.image.tag` or `.digest` | Required. The image is versioned apart from the chart: pin the `main-<commit>` tag from the Mothership release notes |
+| `copilot.server.image.tag` or `.digest` | Required. The image is versioned apart from the chart: pin the release's `vX.Y.Z` tag, or its digest, from the Mothership release notes |
 | `copilot.server.imagePullSecrets` | A `docker.io` pull Secret with username `simstudioai` and the registry token from Sim. Applies to the Mothership pods only |
 | `copilot.server.env.LICENSE_KEY` | The runtime license, beginning `lic-` |
 | `copilot.server.env.COPILOT_INBOUND_API_KEY` | A random value, for example `openssl rand -hex 32` |
 | `copilot.postgresql.auth.password` | A password for the bundled database. Or create a Secret and set `copilot.postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`; letters, digits, and `- _ . ~` only), or use `copilot.database` |
-| Provider credentials | For the models you route, for example `OPENAI_API_KEY` and `ANTHROPIC_API_KEY_1`. Claude on Bedrock signs with the pod's AWS identity and needs no key |
+| Provider credentials | For the models you route, for example `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`. Claude on Bedrock signs with the pod's AWS identity and needs no key |
 
 Left empty, `INTERNAL_API_SECRET` is the app's (map it when you use External Secrets), `SIM_ENDPOINT` is the app's in-cluster Service, and `REDIS_URL` is the bundled Redis. Set `copilot.server.env.REDIS_URL` when you run Redis outside the chart.
 

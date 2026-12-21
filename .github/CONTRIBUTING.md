@@ -138,84 +138,11 @@ Using clear and consistent commit messages makes it easier for everyone to under
 
 ## Local Development Setup
 
-To set up your local development environment:
+To run a published build of Sim, follow [Self-hosting](https://docs.sim.ai/platform/self-hosting). To develop locally, run `bun run sim-setup --mode dev` from the repository root, or follow Manual Setup below.
 
-### Option 1: Using the Setup Wizard (Simplest)
+### Manual Setup
 
-The easiest way to run Sim locally is the interactive setup wizard:
-
-```bash
-npx sim-setup
-```
-
-When it finishes, open [http://localhost:3000/](http://localhost:3000/) in your browser. Inside a cloned Sim repository, run `bun run sim-setup --mode dev` for the local development mode.
-
-#### Requirements
-
-- Node.js 20+
-- Docker must be installed and running on your machine
-
-### Option 2: Using Docker Compose
-
-```bash
-# Clone the repository
-git clone https://github.com/<your-username>/sim.git
-cd sim
-
-# Generate the required secrets. The stack refuses to start without them
-# rather than booting with empty values.
-cat > .env << EOF
-BETTER_AUTH_SECRET=$(openssl rand -hex 32)
-ENCRYPTION_KEY=$(openssl rand -hex 32)
-INTERNAL_API_SECRET=$(openssl rand -hex 32)
-CRON_SECRET=$(openssl rand -hex 32)
-API_ENCRYPTION_KEY=$(openssl rand -hex 32)
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-COMPOSE_FILE=docker-compose.prod.yml
-EOF
-
-# Start Sim
-docker compose up -d
-```
-
-Access the application at [http://localhost:3000/](http://localhost:3000/)
-
-#### Using Local Models
-
-To use local models with Sim, either point it at an Ollama server you already run or start one alongside the stack.
-
-- **Ollama on your machine**: install it, pull a model, and point the app at the host:
-
-  ```bash
-  curl -fsSL https://ollama.ai/install.sh | sh
-  ollama pull gemma3:4b
-
-  echo 'OLLAMA_URL=http://host.docker.internal:11434' >> .env
-  docker compose up -d
-  ```
-
-  Ollama must listen on an interface the container can reach (`OLLAMA_HOST=0.0.0.0:11434`). For an Ollama server elsewhere, set `OLLAMA_URL` to its address instead.
-
-- **Bundled Ollama**: layer `docker-compose.ollama.yml` on the production file, with exactly one of the `gpu` or `cpu` profiles, then pull the starter model once:
-
-  ```bash
-  # In .env, change COMPOSE_FILE to docker-compose.prod.yml:docker-compose.ollama.yml
-  # (; instead of : on Windows) so every docker compose command layers both files, then:
-  echo 'OLLAMA_URL=http://ollama:11434' >> .env
-
-  # With NVIDIA GPU support
-  docker compose --profile gpu up -d
-
-  # Without GPU (CPU only)
-  docker compose --profile cpu up -d
-
-  # Pull gemma3:4b into the running server
-  docker compose --profile setup run --rm model-setup
-  ```
-
-### Option 3: Manual Setup
-
-If you prefer not to use Docker. **All commands run from the repository root unless explicitly noted.**
+To run the app from source against your own PostgreSQL and Redis: **all commands run from the repository root unless explicitly noted.**
 
 1. **Clone and Install:**
 

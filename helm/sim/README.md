@@ -49,12 +49,7 @@ Optional, off by default: `ingress` and `ingressInternal`, `networkPolicy`, `aut
 
 ## Upgrading
 
-```bash
-helm upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> --namespace simstudio --values my-values.yaml
-```
-
-Read the notes for every chart version you cross in [CHANGELOG.md](CHANGELOG.md), and the procedure in
-[Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades). Pass your full values each time.
+Follow [Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades) and read [CHANGELOG.md](CHANGELOG.md) for every chart version you cross.
 
 ## Uninstalling
 
@@ -62,15 +57,10 @@ Read the notes for every chart version you cross in [CHANGELOG.md](CHANGELOG.md)
 helm uninstall sim --namespace simstudio
 ```
 
-**The PostgreSQL PVCs are not deleted by `helm uninstall`** (they come from StatefulSet volume claim templates). The Ollama PVC is a chart-managed resource, so `helm uninstall` deletes it along with its downloaded models. To wipe the remaining data too:
+The PostgreSQL volumes (Sim's and the Mothership's) stay after uninstalling. To delete that data too, run this separately. **It permanently deletes it.** The second selector term spares shared-storage PVCs you kept with `helm.sh/resource-policy=keep`.
 
 ```bash
-# WARNING: this destroys all remaining PostgreSQL data. The second selector term
-# spares shared-storage PVCs kept with helm.sh/resource-policy=keep when
-# upgrading past chart 1.13; drop it to delete those too.
-kubectl delete pvc --namespace simstudio \
-  -l 'app.kubernetes.io/instance=sim,sim.ai/volume-type!=shared-storage'
-kubectl delete namespace simstudio
+kubectl delete pvc --namespace simstudio -l 'app.kubernetes.io/instance=sim,sim.ai/volume-type!=shared-storage'
 ```
 
 ---
@@ -86,22 +76,7 @@ helm show values oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
 
 ### Examples
 
-Values files for common setups live in [`helm/sim/examples/`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples); each header says when to use it. They are not in the packaged chart, so fetch the one you want at your chart's `helm-chart-<version>` tag. Secret stores and an external database are covered in the [Kubernetes guide](https://docs.sim.ai/platform/self-hosting/kubernetes); what each cloud example expects you to create is in [Reference architectures](https://docs.sim.ai/platform/self-hosting/reference-architectures).
-
-| File | When to use |
-|---|---|
-| `values-development.yaml` | Local dev / `kind` / `minikube`. Minimal resources, no TLS. |
-| `values-aws.yaml` | EKS — EBS GP3 storage, ALB ingress, IRSA. |
-| `values-gcp.yaml` | GKE — Persistent Disk storage, GCP managed certs, Workload Identity. |
-| `values-azure.yaml` | AKS — managed-csi storage, cert-manager TLS, GPU node pools. |
-| `values-aws-marketplace.yaml` | EKS from the AWS Marketplace listing — Sim's images only, RDS + ElastiCache, Enterprise from the Marketplace license. |
-
-The AWS Marketplace listing ships this chart with `values-aws-marketplace.yaml` as its defaults
-and every image pointed at the AWS Marketplace registry. It needs your own Amazon RDS for
-PostgreSQL 17 and Amazon ElastiCache: [`aws-marketplace-prerequisites.yaml`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples/aws-marketplace-prerequisites.yaml)
-is a CloudFormation template that creates both, plus the IAM role the chart's ServiceAccount
-uses to check your Marketplace license in AWS License Manager. While that license is active the
-Enterprise suite is on; without it Sim runs as the open-source core.
+[Cloud example values](https://docs.sim.ai/platform/self-hosting/kubernetes#cloud-example-values) covers the files in [`examples/`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples). `values-aws-marketplace.yaml` is the AWS Marketplace listing's defaults; [`aws-marketplace-prerequisites.yaml`](https://github.com/simstudioai/sim/tree/main/helm/sim/examples/aws-marketplace-prerequisites.yaml) creates the RDS, ElastiCache, and IAM role it needs.
 
 ### Persistence
 
@@ -121,38 +96,25 @@ For production, use a `StorageClass` with `reclaimPolicy: Retain` on database vo
 
 ### Security defaults
 
-Every workload except the NVIDIA device plugin (`ollama.gpu.enabled`) runs with [Pod Security Standards `restricted`](https://kubernetes.io/docs/concepts/security/pod-security-standards/) settings: `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, and `seccompProfile.type: RuntimeDefault`. Your `securityContext` values are merged with these. `automountServiceAccountToken` is `false` on the ServiceAccount and every pod, except the app pod when `sandbox.kubernetes.enabled=true`. See [Security and secrets](https://docs.sim.ai/platform/self-hosting/security), including how to [verify the chart's signature](https://docs.sim.ai/platform/self-hosting/security#verify-the-chart).
+See [Security and secrets](https://docs.sim.ai/platform/self-hosting/security#pod-security-standards).
 
 ---
 
 ## Removing an inherited env key
 
-To remove a key the chart (or an older values file) sets, override it with `null` — [Helm's documented way](https://helm.sh/docs/chart_template_guide/values_files/) to delete a default key:
+Override the key with `null`; an empty string does not remove it:
 
 ```yaml
 app:
   envDefaults:
-    FREE_TABLES_LIMIT: null
-    FREE_TABLE_ROWS_LIMIT: null
+    SOME_KEY: null
 ```
 
-Or on the CLI: `--set app.envDefaults.FREE_TABLES_LIMIT=null`.
+**Null the key in every layer that sets it**: `app.env`, `app.envDefaults` (or `realtime.env` / `realtime.envDefaults`), and, under External Secrets, its `externalSecrets.remoteRefs.app` mapping. Check with `helm template` that it is gone.
 
-**Null the key in every layer that sets it.** `null` deletes the key from the map you null, not from the pod — so if a key is set in both `app.env` and `app.envDefaults`, nulling only the `app.env` entry makes the inline `envDefaults` value apply again and the variable stays on the pod. The same holds for `realtime.env` / `realtime.envDefaults`. Under ESO there is a third source: a key mapped in `externalSecrets.remoteRefs.app` keeps being synced into the Secret regardless of `app.env`, so remove that mapping too. Rendering the manifest (below) is the reliable way to confirm the key is actually gone.
-
-**Setting the key to `""` instead does not remove it.** Every key under `app.env` in `values.yaml` ships as a `""` placeholder, so the templates have to treat an empty string as "the operator said nothing" — if they did not, the two placeholders that collide with a real `app.envDefaults` value (`NEXT_PUBLIC_APP_URL`, `EMAIL_VERIFICATION_ENABLED`) would blank themselves out on every default install. An empty entry is a silent no-op; `null` is the deletion.
-
-With the chart-managed Secret (the default), nulling a key the application cannot start without (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `API_ENCRYPTION_KEY`, or `CRON_SECRET` with `cron.enabled=true`) fails at template time with the existing required-secret error rather than at runtime. In `existingSecret` mode the chart skips that validation entirely — those values come from your pre-created Secret, which the chart cannot read — so a null there renders successfully and the key is simply absent from `app.env`. Under ESO the key must still be mapped in `externalSecrets.remoteRefs.app`, which is validated at template time.
-
-> **Caveats.** `null` deletion does not take effect under `helm upgrade --reuse-values` ([helm#30765](https://github.com/helm/helm/issues/30765)) — pass your full values with `-f`, or use `--reset-then-reuse-values` (Helm ≥ 3.14).
+> **Caveats.** `null` deletion does not take effect under `helm upgrade --reuse-values` ([helm#30765](https://github.com/helm/helm/issues/30765)): pass your full values with `-f`, or use `--reset-then-reuse-values` (Helm 3.14+).
 >
-> On **Argo CD**, put the `null` in `spec.source.helm.valueFiles` or the `values` string. Argo CD strips nulls from the structured `valuesObject` field ([argo-cd#16312](https://github.com/argoproj/argo-cd/issues/16312), [#19781](https://github.com/argoproj/argo-cd/issues/19781)), so a null written there silently does nothing.
-
-The common case is a free-tier cap inherited from a chart release older than the one that stopped presetting them, which shipped `FREE_TABLES_LIMIT: "3"` and `FREE_TABLE_ROWS_LIMIT: "1000"` under `app.envDefaults`. With billing disabled, Sim reads an unset limit as unlimited, so nulling these lifts the cap. Verify before rolling out:
-
-```bash
-helm template sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" -f values.yaml | grep -A1 FREE_TABLE   # expect no output
-```
+> On **Argo CD**, put the `null` in `spec.source.helm.valueFiles` or the `values` string. Argo CD strips nulls from the structured `valuesObject` field ([argo-cd#16312](https://github.com/argoproj/argo-cd/issues/16312), [#19781](https://github.com/argoproj/argo-cd/issues/19781)), so a null written there does nothing.
 
 ---
 

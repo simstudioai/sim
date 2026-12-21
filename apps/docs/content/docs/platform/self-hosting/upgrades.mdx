@@ -15,13 +15,11 @@ The app, realtime, and migrations images must run the same release; they share t
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`. `npx sim-setup` pins a new install to the newest release, and `npx sim-setup update` pins one that tracks `latest`.
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. It drives those three images and `cron`; without it they all track `latest`. `npx sim-setup` pins a new install to the newest release, and `npx sim-setup update` pins one that tracks `latest`.
 
 ```bash
 SIM_VERSION=<release-tag>
 ```
-
-The `cron` image shares no schema and follows `latest` unless `SIM_CRON_VERSION` is set. When you pin an older `SIM_VERSION`, pin `SIM_CRON_VERSION` to the same release so the scheduler calls only job endpoints that release has.
 
   </Tab>
   <Tab value="Kubernetes (Helm)">
@@ -43,13 +41,13 @@ Read every entry between your current release and the target. Chart-only value c
 | `ENCRYPT_ACCOUNT_TOKENS` and `ENCRYPT_WORKFLOW_SECRETS` are no longer read: sealing is always on with a 64-hex `ENCRYPTION_KEY`. If you set either to `false`, new writes are sealed after the upgrade, and `migrate` seals the account tokens, id tokens, inbox secrets, and webhook configs stored unsealed. Sealed and unsealed values both stay readable. The startup lines `Account token sealing` and `Workflow secret sealing` are replaced by one `Secret sealing` line. | Remove both variables. If you had set `ENCRYPT_WORKFLOW_SECRETS=false`, run `db:seal-workflow-secrets` for the workflow targets, since `migrate` does not seal those (see [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing)). Take the key id from the `Secret sealing: enabled` line. |
 | `db:seal-workflow-secrets` no longer has `--unseal` or needs `WORKFLOW_SECRET_SEALING_ACK`, and `db:seal-account-tokens` is gone: account tokens are its `account_tokens` target. | Run `bun run db:seal-workflow-secrets --target <target> --expect-key-id <key id>`. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
 | Kubernetes sandbox pods give the agent init container a 320Mi memory limit (was 128Mi), since copying the larger agent binary at 128Mi could be OOM-killed. | Set sandbox memory (`SANDBOX_K8S_MEMORY`, or the chart's `sandbox.kubernetes.resources.memory`) to at least 320Mi if a namespace LimitRange caps container memory, or it refuses every sandbox pod. Raise an explicit sandbox memory quota if it was sized for 128Mi pods. Chart 1.26.5 enforces this. |
+| Helm chart 1.26.5, the first chart since 1.25.29, runs background jobs as one cron Deployment instead of CronJobs, and requires `API_ENCRYPTION_KEY` (and `CRON_SECRET` while `cron.enabled`). A `cronjobs` value fails the render. | Read "Upgrading to 1.26.5" in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) before upgrading: move `cronjobs` settings to `cron`, and set `API_ENCRYPTION_KEY` to the output of `openssl rand -hex 32`. |
 
 ### v0.9.85
 
 | Change | What to do |
 | --- | --- |
 | The Compose file requires `CRON_SECRET` and `API_ENCRYPTION_KEY` and refuses to start without them. API keys stored before `API_ENCRYPTION_KEY` was set keep working. | `npx sim-setup update`, `start`, and `restart` generate whichever is missing. On a manual install, set each to the output of `openssl rand -hex 32` in `.env` before upgrading, and add `COMPOSE_FILE=docker-compose.prod.yml` so plain `docker compose` commands find the file. |
-| Helm chart 1.26.x runs background jobs as one cron Deployment instead of CronJobs, and requires `API_ENCRYPTION_KEY` (and `CRON_SECRET` while `cron.enabled`). A `cronjobs` value fails the render. | Read "Upgrading to 1.26.5" in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) before upgrading: move `cronjobs` settings to `cron`, and set `API_ENCRYPTION_KEY` to the output of `openssl rand -hex 32`. |
 | Self-hosted Sim shows Chat only when `COPILOT_API_KEY` is set, and talks to a Mothership you run (`SIM_AGENT_API_URL` outside Sim Cloud) with `direct` transport. | Nothing, unless `SIM_AGENT_API_URL` points at a proxy in front of Sim Cloud's Mothership: then set `MOTHERSHIP_SIM_TRANSPORT=checkpoint`. |
 
 ### v0.9.84
@@ -118,6 +116,15 @@ Use the old password if you set one; it defaulted to `postgres`. Ollama is no lo
 ### v0.9.33
 
 Connected-account tokens are sealed with `ENCRYPTION_KEY` once a release at or after v0.9.33 runs. Releases before it cannot read them, so never roll back below v0.9.33 afterwards. A rolling upgrade from an earlier release leaves old pods unable to read tokens the new ones seal; upgrade to v0.9.33 first, or stop old pods before starting new ones. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
+
+### Before `POSTGRES_PASSWORD` was required [#legacy-postgres-password]
+
+The Compose file now requires `POSTGRES_PASSWORD` and does not publish the database on a host port. Earlier files published it on every interface (`5432:5432`, which Docker's iptables rules open past a host firewall) with the password `postgres` when none was set. PostgreSQL applies the password only when it creates the volume, so:
+
+- **If you set `POSTGRES_PASSWORD` before the first start**, nothing else is needed.
+- **If you never set it**, set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `npx sim-setup restart` (or `docker compose up -d`). A new value in `.env` alone locks the app out.
+
+`npx sim-setup start`, `restart`, and `update` write `POSTGRES_PASSWORD=postgres` for such an install and print these steps.
 
 ## Back up [#back-up]
 
