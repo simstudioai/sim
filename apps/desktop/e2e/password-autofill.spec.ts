@@ -790,6 +790,24 @@ test.describe('saved password autofill', () => {
     expect(read).not.toContain('second-try')
   })
 
+  test('a sign-in that puts what the user typed in its address still goes through', async () => {
+    const url = `${fixture.site}/login?get=1`
+    await navigate(url)
+    await userInput(app, url, '#pass', 'typed-secret-42')
+    await userInput(app, url, '#go')
+    const signedIn = `${fixture.site}/login?email=&password=typed-secret-42`
+    await expect
+      .poll(() => inPage<string>(app, signedIn, 'document.readyState').catch(() => null))
+      .toBe('complete')
+
+    const read = JSON.stringify([
+      await authorizer.execute(host, SCOPE, 'browser_list_tabs', {}),
+      await authorizer.execute(host, SCOPE, 'browser_snapshot', {}),
+    ])
+    expect(read).toContain('password=[redacted]')
+    expect(read).not.toContain('typed-secret')
+  })
+
   test('the agent never fills a form that would put the password in the address', async () => {
     await navigate(`${fixture.site}/login?get=1`)
     await expect(agentSignIn()).resolves.toMatchObject({ status: 'not_allowed' })
