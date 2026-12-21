@@ -3795,6 +3795,13 @@
       "when": 1797911188333,
       "tag": "0542_drop_permission_group_legacy_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 543,
+      "version": "7",
+      "when": 1797922539144,
+      "tag": "0543_assistant_sources",
+      "breakpoints": true
     }
   ]
 }

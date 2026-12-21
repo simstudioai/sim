@@ -11863,3 +11863,167 @@ export const workspaceFileLastUsed = pgTable('workspace_file_last_used', {
     .references(() => workspaceFiles.id, { onDelete: 'cascade' }),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
 })
+
+/**
+ * A person's own connected account that the assistant's crawler is bound to, or that its owner
+ * opted out. Its credential and owner null out rather than cascade, so the sweep can still withdraw
+ * what the crawler found with it before it deletes the row, and an opt-out outlasts a reconnect
+ * (`lib/mothership/sources`).
+ */
+export const assistantSourceAccount = pgTable(
+  'assistant_source_account',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    credentialId: text('credential_id').references(() => credential.id, { onDelete: 'set null' }),
+    provider: text('provider').notNull(),
+    /** The account's access token (`s:<provider>:<tenant>:<subject>`), carried by what it sees. */
+    accountToken: text('account_token').notNull(),
+    /**
+     * Only an active account's observations count. A paused one is listed again from the start once
+     * its connection works, a withdrawn one goes as soon as its observations have, and an opted-out
+     * one stays, without observations, until its owner turns crawling back on.
+     */
+    status: text('status')
+      .$type<'active' | 'paused' | 'withdrawn' | 'opted_out'>()
+      .notNull()
+      .default('active'),
+    /** Renewed whenever its access is taken back, so access given before never passes for current. */
+    epoch: text('epoch').notNull(),
+    nextSyncAt: timestamp('next_sync_at').notNull().defaultNow(),
+    /** When the oldest evidence behind its observations was gathered; null while it holds none. */
+    confirmedAt: timestamp('confirmed_at'),
+    /** The listing in progress, resumed by the next worker. */
+    syncState: jsonb('sync_state').$type<AssistantSourceSyncState>(),
+    /** The last listing lost most of what the account had, and waits for the next to agree. */
+    removalsHeld: boolean('removals_held').notNull().default(false),
+    leaseToken: text('lease_token'),
+    leaseExpiresAt: timestamp('lease_expires_at'),
+    /** When the refresh last borrowed this account; the least recently used goes next. */
+    lastUsedAt: timestamp('last_used_at'),
+    failureCount: integer('failure_count').notNull().default(0),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('assistant_source_account_token_unique').on(
+      table.organizationId,
+      table.accountToken
+    ),
+    index('assistant_source_account_due_idx').on(table.nextSyncAt),
+    index('assistant_source_account_user_idx').on(table.userId),
+    index('assistant_source_account_credential_idx').on(table.credentialId),
+  ]
+)
+
+/** A resumable access listing: what is left to list, and whether any of it could not be read. */
+export interface AssistantSourceSyncState {
+  runId: string
+  startedAt: string
+  partial: boolean
+  tasks: Array<{ tenant?: string; parent?: string; cursor?: string }>
+}
+
+/**
+ * A place (channel, repository, project, team, space, folder) or a document (thread, issue, page,
+ * file) that a crawling-bound account has seen. `refreshAt` makes the table its own work queue. No
+ * document text is kept here, not even a title: only what identifies an item, its version, what was
+ * last delivered, and a place's name and description.
+ */
+export const assistantSourceItem = pgTable(
+  'assistant_source_item',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    tenant: text('tenant').notNull(),
+    type: text('type').notNull(),
+    externalId: text('external_id').notNull(),
+    parentType: text('parent_type'),
+    parentExternalId: text('parent_external_id'),
+    name: text('name').notNull(),
+    meta: jsonb('meta').$type<Record<string, string>>(),
+    version: text('version').notNull(),
+    isDocument: boolean('is_document').notNull(),
+    status: text('status').$type<'active' | 'gone'>().notNull().default('active'),
+    /** When the item is next due; null when nothing is pending. */
+    refreshAt: timestamp('refresh_at'),
+    progress: jsonb('progress').$type<AssistantSourceProgress>(),
+    /**
+     * What the assistant's memory last took: the version, a hash of the access, and its parts. For a
+     * place, the access that every document in it has been given.
+     */
+    deliveredVersion: text('delivered_version'),
+    deliveredAccess: text('delivered_access'),
+    deliveredParts: integer('delivered_parts').notNull().default(0),
+    leaseToken: text('lease_token'),
+    leaseExpiresAt: timestamp('lease_expires_at'),
+    /** Something asked for the item again while a worker held it, so finishing keeps it due. */
+    requestedWhileHeld: boolean('requested_while_held').notNull().default(false),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('assistant_source_item_identity_unique').on(
+      table.organizationId,
+      table.provider,
+      table.externalId,
+      table.type,
+      table.tenant
+    ),
+    index('assistant_source_item_parent_idx').on(
+      table.organizationId,
+      table.provider,
+      table.tenant,
+      table.parentExternalId,
+      table.id
+    ),
+    /** Workers take what is due one source at a time, so a long queue at one holds up no other. */
+    index('assistant_source_item_due_idx')
+      .on(table.organizationId, table.provider, table.tenant, table.refreshAt)
+      .where(sql`${table.refreshAt} IS NOT NULL`),
+    index('assistant_source_item_place_idx')
+      .on(table.organizationId, table.provider, table.tenant)
+      .where(sql`NOT ${table.isDocument}`),
+  ]
+)
+
+/** Where an item's refreshing stands, one record for everyone who can see it. */
+export interface AssistantSourceProgress {
+  /** A place: documents changed after this are still to be listed. Absent before the first listing. */
+  since?: string
+  /** A place: when a listing last found something changed, and when the next one starts. */
+  changedAt?: string
+  nextAt?: string
+  /** A place: the listing in progress, with when it began and its next page. */
+  run?: { startedAt: string; cursor?: string }
+  /** A document: when it is read again though nothing says it changed. */
+  rereadAt?: string
+}
+
+/**
+ * That one crawling-bound account can see one item, from its latest listing or read. Its migration sets
+ * `fillfactor = 70`, which drizzle cannot express: every listing stamps the rows it saw again, and
+ * the room left on each page keeps those updates on the page. Keep it when regenerating.
+ */
+export const assistantSourceObservation = pgTable(
+  'assistant_source_observation',
+  {
+    itemId: text('item_id')
+      .notNull()
+      .references(() => assistantSourceItem.id, { onDelete: 'cascade' }),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => assistantSourceAccount.id, { onDelete: 'cascade' }),
+    /** The run that last saw it; a complete listing removes what it did not see. */
+    runId: text('run_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.itemId, table.accountId] }),
+    index('assistant_source_observation_account_idx').on(table.accountId),
+  ]
+)
