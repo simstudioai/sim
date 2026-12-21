@@ -18,7 +18,7 @@ import {
  * given its input and the arguments a secret could fill, and described for the MCP server and the
  * block; the Assistant's descriptions stay in its contract, which the Mothership copies. It is
  * client-safe, so the block reads it too. Each tool's execution lives beside it in `ORGANIZATION_TOOLS`
- * (`lib/knowledge/application/organization-tool-registry.ts`). Adding a tool:
+ * (`ee/sim-search/application/organization-tool-registry.ts`). Adding a tool:
  *
  * 1. Add its name to `ORGANIZATION_TOOL_NAMES`, its entry here, and its execution to
  *    `ORGANIZATION_TOOLS`, calling one use case; the MCP server and the block pick both up.

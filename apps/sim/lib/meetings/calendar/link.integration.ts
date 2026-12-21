@@ -63,7 +63,7 @@ import {
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { searchMeetings } from '@/lib/meetings/search'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
+import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 
 const { accounts, linking } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')

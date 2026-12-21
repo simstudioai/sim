@@ -8,7 +8,7 @@ import { copilotChats, member, memberProfile, organization, user } from '@sim/db
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import type { LiveContributionItem } from '@/lib/sim-search/live/application'
+import type { LiveContributionItem } from '@/ee/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
@@ -17,8 +17,8 @@ const { sentQueries, liveItems } = vi.hoisted(() => ({
   sentQueries: [] as string[],
   liveItems: { value: [] as unknown[] },
 }))
-vi.mock('@/lib/sim-search/live/application', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/sim-search/live/application')>()
+vi.mock('@/ee/sim-search/live/application', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/ee/sim-search/live/application')>()
   return {
     ...actual,
     searchLiveKnowledge: {

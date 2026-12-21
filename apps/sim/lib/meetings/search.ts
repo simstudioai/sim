@@ -21,7 +21,7 @@ import {
 import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 import { formatMeetingLine, type MeetingLine } from '@/lib/meetings/content'
 import { speakerNameColumn } from '@/lib/meetings/lines'
-import { significantTerms } from '@/lib/sim-search/live/text-match'
+import { significantTerms } from '@/ee/sim-search/live/text-match'
 
 /** A meeting has at most this many passages of its transcript in one search. */
 const PASSAGES_PER_MEETING = 2

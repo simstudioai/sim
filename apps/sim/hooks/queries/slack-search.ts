@@ -18,7 +18,7 @@ import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import {
   SLACK_SEARCH_DEFAULT_DESCRIPTION,
   SLACK_SEARCH_DEFAULT_NAME,
-} from '@/lib/slack-search/manifest'
+} from '@/ee/slack-search/lib/manifest'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { slackSearchKeys } from '@/hooks/queries/utils/slack-search-keys'
 

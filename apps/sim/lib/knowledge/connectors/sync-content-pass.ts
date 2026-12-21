@@ -66,9 +66,9 @@ import {
 import { hasVisibleUserDocuments } from '@/lib/knowledge/connectors/user-document-visibility'
 import { SEMANTIC_IMAGE_MIME_TYPES } from '@/lib/knowledge/documents/image-extraction-policy'
 import { hardDeleteDocuments } from '@/lib/knowledge/documents/service'
-import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/sim-search/constants'
 import { googleCompanyUserContextSchema } from '@/connectors/google-workspace/company-work'
 import type { ConnectorConfig, ExternalDocument, SyncResult } from '@/connectors/types'
+import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/ee/sim-search/lib/constants'
 
 interface ContentPassInput {
   connectorId: string

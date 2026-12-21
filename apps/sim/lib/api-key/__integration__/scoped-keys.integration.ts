@@ -53,9 +53,9 @@ vi.mock('@/lib/core/utils/after-response', () => ({
   afterResponse: (task: () => Promise<void>) => void afterResponses.push(task()),
 }))
 /** The real search, which a test can make return more than a surface may hand on. */
-vi.mock('@/lib/knowledge/application/organization-tools', async (importOriginal) => {
+vi.mock('@/ee/sim-search/application/organization-tools', async (importOriginal) => {
   const original =
-    await importOriginal<typeof import('@/lib/knowledge/application/organization-tools')>()
+    await importOriginal<typeof import('@/ee/sim-search/application/organization-tools')>()
   return { ...original, searchOrganizationSources: vi.fn(original.searchOrganizationSources) }
 })
 /** The model worker is the one part of an answer no test can run. */
@@ -76,9 +76,7 @@ import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { readKnowledgeDocument } from '@/lib/knowledge/application/documents'
-import { searchOrganizationSources } from '@/lib/knowledge/application/organization-tools'
 import { searchKnowledge } from '@/lib/knowledge/application/search'
-import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
 import { mintDelegationToken } from '@/lib/mothership/chat/delegation'
 import { flushMemberActivity } from '@/lib/organizations/member-activity/record'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
@@ -121,6 +119,8 @@ import { GET as pausedRun } from '@/app/api/workflows/[id]/paused/[executionId]/
 import { GET as pausedRuns } from '@/app/api/workflows/[id]/paused/route'
 import { GET as readWorkflow } from '@/app/api/workflows/[id]/route'
 import { GET as workflowStatus } from '@/app/api/workflows/[id]/status/route'
+import { searchOrganizationSources } from '@/ee/sim-search/application/organization-tools'
+import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'
 
 const userId = generateId()
 const colleagueId = generateId()

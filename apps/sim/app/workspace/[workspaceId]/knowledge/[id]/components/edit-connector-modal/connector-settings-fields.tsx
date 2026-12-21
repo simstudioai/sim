@@ -19,8 +19,6 @@ import {
   type OAuthProvider,
 } from '@/lib/oauth'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
-import type { SourceSelectionLabel, SourceSelectionLabels } from '@/lib/sim-search/source-identity'
 import {
   ConnectServiceAccountModal,
   useServiceAccountConnectTarget,
@@ -52,6 +50,11 @@ import {
 } from '@/connectors/gitlab/permission-config/fields'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+import type {
+  SourceSelectionLabel,
+  SourceSelectionLabels,
+} from '@/ee/sim-search/lib/source-identity'
+import { liveSearchSourceMeta } from '@/ee/sim-search/live/source-settings'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'

@@ -51,16 +51,16 @@ import {
 } from '@/lib/credentials/managed-oauth'
 import { acquireAdvisoryXactLock, tryAcquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import { deleteKnowledgeConnector } from '@/lib/knowledge/application/connectors'
-import {
-  approveSearchIntegration,
-  listSearchIntegrations,
-} from '@/lib/knowledge/application/search-integrations'
 import { deleteKnowledgeBase, restoreKnowledgeBase } from '@/lib/knowledge/service'
 import {
   GITHUB_INSTALLATION_PROVIDER_ID,
   type GitHubInstallationBinding,
 } from '@/lib/oauth/github-installation-types'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
+import {
+  approveSearchIntegration,
+  listSearchIntegrations,
+} from '@/ee/sim-search/application/search-integrations'
+import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 
 /**
  * Real authorization, PostgreSQL, Redis and token resolution; DNS and Slack HTTP use fixtures.

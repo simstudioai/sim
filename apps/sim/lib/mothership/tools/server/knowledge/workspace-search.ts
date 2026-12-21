@@ -17,10 +17,10 @@ import {
   requireCopilotKnowledgeScope,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { connectorDisplayName } from '@/lib/sim-search/connectors'
-import { readLiveDocument, searchLiveKnowledge } from '@/lib/sim-search/live/application'
-import { parseDocumentLinks } from '@/lib/sim-search/live/links'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
+import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
+import { readLiveDocument, searchLiveKnowledge } from '@/ee/sim-search/live/application'
+import { parseDocumentLinks } from '@/ee/sim-search/live/links'
+import { LiveReadError } from '@/ee/sim-search/live/read-error'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('WorkspaceSearchTool')

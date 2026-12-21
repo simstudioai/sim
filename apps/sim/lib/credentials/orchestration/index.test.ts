@@ -45,7 +45,7 @@ vi.mock('@/lib/credential-groups/slack-managed-users', () => ({
   verifySlackCustomBotAppIdentity: vi.fn(),
   SlackManagedUsersError: class extends Error {},
 }))
-vi.mock('@/lib/knowledge/application/slack-search/repository', () => ({
+vi.mock('@/ee/slack-search/application/repository', () => ({
   findSlackSearchInstallation: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)

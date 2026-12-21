@@ -34,8 +34,8 @@ import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scope
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
 
 const MANAGED_MCP_TOKEN_SET_TYPE = 'managed-mcp-oauth-token-set' as const
 const MANAGED_MCP_TOKEN_SET_VERSION = 1 as const

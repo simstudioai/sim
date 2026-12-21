@@ -28,7 +28,7 @@ const OrganizationIntegrationsSettings = dynamic(() =>
   )
 )
 const OrganizationSearchMcp = dynamic(() =>
-  import('@/app/o/[organizationId]/settings/components/organization-search-mcp').then(
+  import('@/ee/sim-search/components/settings/organization-search-mcp').then(
     (m) => m.OrganizationSearchMcp
   )
 )
@@ -38,7 +38,7 @@ const OrganizationConnectedAccounts = dynamic(() =>
   )
 )
 const OrganizationSearchSlack = dynamic(() =>
-  import('@/app/o/[organizationId]/settings/components/organization-search-slack').then(
+  import('@/ee/slack-search/components/organization-search-slack').then(
     (m) => m.OrganizationSearchSlack
   )
 )

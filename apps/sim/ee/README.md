@@ -12,6 +12,8 @@ for production use.
 - **Audit logs**: Server code behind organization audit log listing and export, including the v1/v2 audit log APIs
 - **Data drains**: Scheduled export of audit, workflow, job, and Chat logs to storage, warehouse, and SIEM destinations
 - **Usage monitoring**: Organization usage, activity, and adoption reporting and export
+- **Sim Search** (`sim-search/`): organization-wide search and Assistant answers across connected sources, live provider search, Search MCP, and expert finding; enabled with Credential Groups
+- **Slack search** (`slack-search/`): the Sim Search Slack app, its onboarding, and answers in Slack; enabled with Sim Search
 
 ## Licensing
 

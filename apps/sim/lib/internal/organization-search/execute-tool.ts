@@ -17,9 +17,9 @@ import {
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
-import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
 import { withSearchDiagnosticScope } from '@/lib/knowledge/search/diagnostics'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
+import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
+import { LiveReadError } from '@/ee/sim-search/live/read-error'
 
 const logger = createLogger('OrganizationSearchToolExecution')
 const FAILURE_MESSAGE = 'Unable to complete this Organization Search operation'

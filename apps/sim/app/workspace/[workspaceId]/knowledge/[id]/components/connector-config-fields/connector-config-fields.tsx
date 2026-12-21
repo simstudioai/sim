@@ -6,7 +6,6 @@ import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connecto
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import type { Credential } from '@/lib/oauth/types'
 import type { SelectorKey } from '@/lib/selectors/manifest'
-import type { SourceSelectionLabel, SourceSelectionLabels } from '@/lib/sim-search/source-identity'
 import { isConnectorFieldRequired } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import { ConnectorSelectorField } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-selector-field'
 import type {
@@ -14,6 +13,10 @@ import type {
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+import type {
+  SourceSelectionLabel,
+  SourceSelectionLabels,
+} from '@/ee/sim-search/lib/source-identity'
 
 export interface ConnectorConfigFieldsProps {
   scope?: ResourceScope

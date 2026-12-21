@@ -6,11 +6,11 @@ import type { ResourceScope } from '@/lib/core/resource-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { matchSnippet } from '@/lib/knowledge/search/snippet'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
-import { connectorDisplayName } from '@/lib/sim-search/connectors'
 import {
   isHttpUrl,
   type SourceTagData,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
+import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
 
 /**
  * One card per document, keeping the best-ranked chunk of each: the list is

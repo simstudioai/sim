@@ -30,7 +30,6 @@ import {
 } from '@/lib/knowledge/application/chat-citations'
 import { API_CHAT_SURFACE, SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
-import { projectOrganizationToolResult } from '@/lib/knowledge/application/organization-tool-result'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { parseCitationRecord } from '@/lib/mothership/chat/citation-evidence'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
@@ -56,6 +55,7 @@ import {
 } from '@/lib/mothership/request/session/abort'
 import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/explicit-abort'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { projectOrganizationToolResult } from '@/ee/sim-search/application/organization-tool-result'
 import {
   isResolvedSecretModelContentUnchanged,
   projectResolvedSecretModelJsonContent,

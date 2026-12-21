@@ -60,7 +60,7 @@ import { readMeetingReference } from '@/lib/meetings/live-reference'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { endAbandonedRecordings } from '@/lib/meetings/recording'
 import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
-import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
+import { searchLiveKnowledge } from '@/ee/sim-search/live/application'
 
 vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')

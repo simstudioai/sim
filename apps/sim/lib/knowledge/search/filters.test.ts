@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { liveCitationId } from '@/lib/knowledge/search/citation'
 import { intersectWorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
-import { encodeLiveReference, liveReferenceOwner } from '@/lib/sim-search/live/reference'
+import { encodeLiveReference, liveReferenceOwner } from '@/ee/sim-search/live/reference'
 
 const owner = liveReferenceOwner('reader', 'workspace:w')
 const fields = {

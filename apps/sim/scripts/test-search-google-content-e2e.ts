@@ -13,10 +13,10 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { DocxParser } from '@/lib/file-parsers/docx-parser'
 import { PdfParser } from '@/lib/file-parsers/pdf-parser'
-import { readDrive, readGmail } from '@/lib/sim-search/live/google'
-import { createNativeClient, NativeSearchError } from '@/lib/sim-search/live/http'
-import { createPolicyVerifier } from '@/lib/sim-search/live/policy'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
+import { readDrive, readGmail } from '@/ee/sim-search/live/google'
+import { createNativeClient, NativeSearchError } from '@/ee/sim-search/live/http'
+import { createPolicyVerifier } from '@/ee/sim-search/live/policy'
+import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 
 /**
  * Exercises Drive content reads over a real loopback HTTP server with real document parsers.

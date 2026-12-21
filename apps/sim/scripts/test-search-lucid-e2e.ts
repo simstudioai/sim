@@ -11,10 +11,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { McpClient } from '@/lib/mcp/client'
-import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
-import type { ManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
-import { managedMcpPayload } from '@/lib/sim-search/live/managed-mcp-payload'
+import { NativeSearchError } from '@/ee/sim-search/live/http'
+import { readLucidMcp, searchLucidMcp } from '@/ee/sim-search/live/lucid-mcp'
+import type { ManagedSearchMcpClient } from '@/ee/sim-search/live/managed-mcp'
+import { managedMcpPayload } from '@/ee/sim-search/live/managed-mcp-payload'
 
 /** Real MCP transport with synthetic provider fixtures; not a live Lucid-account run. */
 const logger = createLogger('SearchLucidE2E')

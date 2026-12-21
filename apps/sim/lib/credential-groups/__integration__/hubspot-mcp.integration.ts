@@ -43,7 +43,7 @@ import {
 } from '@/lib/mcp/oauth/provider'
 import { getOrCreateOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 import { mcpService } from '@/lib/mcp/service'
-import { listManagedMcpSearchAccounts } from '@/lib/sim-search/live/mcp-accounts'
+import { listManagedMcpSearchAccounts } from '@/ee/sim-search/live/mcp-accounts'
 
 const SECRET = 'isolated-shared-client-secret'
 const SHARED_CLIENTS = [

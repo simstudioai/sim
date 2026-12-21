@@ -7,11 +7,11 @@ import { HomeSection } from '@/components/home/home-section'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   liveSearchProviderForCredential,
   supportsLiveSearchMode,
-} from '@/lib/sim-search/live/provider-catalog'
-import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+} from '@/ee/sim-search/live/provider-catalog'
 import { useAuthorizedApps } from '@/hooks/queries/oauth-provider'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'

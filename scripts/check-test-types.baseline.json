@@ -396,10 +396,6 @@
   "apps/sim/app/desktop/connect/page.test.tsx": {
     "TS2345": 1
   },
-  "apps/sim/app/o/[organizationId]/settings/components/integrations/search-source-setup.test.tsx": {
-    "TS2339": 26,
-    "TS2345": 2
-  },
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown.test.ts": {
     "TS2353": 2
   },
@@ -666,6 +662,54 @@
   },
   "apps/sim/ee/scim/lib/projection/reconcile-user.test.ts": {
     "TS2345": 15
+  },
+  "apps/sim/ee/sim-search/application/search-integrations.test.ts": {
+    "TS2353": 1
+  },
+  "apps/sim/ee/sim-search/application/search-sources.test.ts": {
+    "TS2322": 1,
+    "TS2345": 2
+  },
+  "apps/sim/ee/sim-search/application/sim-search.test.ts": {
+    "TS2345": 1
+  },
+  "apps/sim/ee/sim-search/components/integrations/search-source-setup.test.tsx": {
+    "TS2339": 26,
+    "TS2345": 2
+  },
+  "apps/sim/ee/sim-search/lib/mcp/route-handler.test.ts": {
+    "TS2345": 1
+  },
+  "apps/sim/ee/sim-search/live/application.test.ts": {
+    "TS2345": 1,
+    "TS2353": 1
+  },
+  "apps/sim/ee/sim-search/live/discussion-reads.test.ts": {
+    "TS2741": 1
+  },
+  "apps/sim/ee/sim-search/live/scoped-search.test.ts": {
+    "TS2741": 1
+  },
+  "apps/sim/ee/slack-search/application/identity.test.ts": {
+    "TS2352": 1
+  },
+  "apps/sim/ee/slack-search/application/ingress.test.ts": {
+    "TS2352": 1
+  },
+  "apps/sim/ee/slack-search/application/installations.test.ts": {
+    "TS2352": 2
+  },
+  "apps/sim/ee/slack-search/application/onboarding.test.ts": {
+    "TS2352": 1
+  },
+  "apps/sim/ee/slack-search/application/setup.test.ts": {
+    "TS2352": 2
+  },
+  "apps/sim/ee/slack-search/application/stop.test.ts": {
+    "TS2352": 2
+  },
+  "apps/sim/ee/slack-search/lib/shared-app.test.ts": {
+    "TS2339": 1
   },
   "apps/sim/ee/sso/components/sso-settings.test.tsx": {
     "TS2339": 2
@@ -1426,37 +1470,9 @@
   "apps/sim/lib/knowledge/application/read-original-document.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/lib/knowledge/application/search-integrations.test.ts": {
-    "TS2353": 1
-  },
-  "apps/sim/lib/knowledge/application/search-sources.test.ts": {
-    "TS2322": 1,
-    "TS2345": 2
-  },
   "apps/sim/lib/knowledge/application/search.test.ts": {
     "TS2345": 1,
     "TS2769": 1
-  },
-  "apps/sim/lib/knowledge/application/sim-search.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/lib/knowledge/application/slack-search/identity.test.ts": {
-    "TS2352": 1
-  },
-  "apps/sim/lib/knowledge/application/slack-search/ingress.test.ts": {
-    "TS2352": 1
-  },
-  "apps/sim/lib/knowledge/application/slack-search/installations.test.ts": {
-    "TS2352": 2
-  },
-  "apps/sim/lib/knowledge/application/slack-search/onboarding.test.ts": {
-    "TS2352": 1
-  },
-  "apps/sim/lib/knowledge/application/slack-search/setup.test.ts": {
-    "TS2352": 2
-  },
-  "apps/sim/lib/knowledge/application/slack-search/stop.test.ts": {
-    "TS2352": 2
   },
   "apps/sim/lib/knowledge/chunks/keyset-sql.test.ts": {
     "TS2345": 2
@@ -1528,9 +1544,6 @@
   "apps/sim/lib/knowledge/documents/workspace-source-provenance.test.ts": {
     "TS2339": 1,
     "TS2345": 4
-  },
-  "apps/sim/lib/knowledge/mcp/route-handler.test.ts": {
-    "TS2345": 1
   },
   "apps/sim/lib/knowledge/orchestration/connector-access.test.ts": {
     "TS2345": 1,
@@ -1841,21 +1854,8 @@
     "TS2345": 1,
     "TS2739": 3
   },
-  "apps/sim/lib/sim-search/live/application.test.ts": {
-    "TS2345": 1,
-    "TS2353": 1
-  },
-  "apps/sim/lib/sim-search/live/discussion-reads.test.ts": {
-    "TS2741": 1
-  },
-  "apps/sim/lib/sim-search/live/scoped-search.test.ts": {
-    "TS2741": 1
-  },
   "apps/sim/lib/skills/access.test.ts": {
     "TS2367": 1
-  },
-  "apps/sim/lib/slack-search/shared-app.test.ts": {
-    "TS2339": 1
   },
   "apps/sim/lib/table/api/route-policies.test.ts": {
     "TS18047": 2

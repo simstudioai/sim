@@ -3,10 +3,10 @@
 import { Chip } from '@sim/emcn'
 import { format } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
-import { describeSearchSource } from '@/lib/sim-search/source-identity'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { describeSearchSource } from '@/ee/sim-search/lib/source-identity'
 import { useRestoreConnector } from '@/hooks/queries/kb/connectors'
 
 interface RestorableConnectorsProps {

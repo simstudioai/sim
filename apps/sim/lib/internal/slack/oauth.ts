@@ -4,7 +4,7 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { requestSlackApi } from '@/lib/internal/slack/client'
-import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
+import { SLACK_SEARCH_SCOPES } from '@/ee/slack-search/lib/constants'
 
 const botGrantSchema = z.object({
   ok: z.literal(true),

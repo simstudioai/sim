@@ -12,7 +12,7 @@ const { mockHandleChallenge, mockVerifySignature, mockDispatchSearch } = vi.hois
   mockDispatchSearch: vi.fn(),
 }))
 
-vi.mock('@/lib/slack-search/dispatcher', () => ({ dispatchSlackSearch: mockDispatchSearch }))
+vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockDispatchSearch }))
 
 vi.mock('@/lib/core/admission/gate', () => admissionGateMock)
 

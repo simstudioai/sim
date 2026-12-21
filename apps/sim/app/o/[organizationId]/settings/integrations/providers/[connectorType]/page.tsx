@@ -4,13 +4,13 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
-import { SEARCH_SOURCE_TYPES } from '@/lib/sim-search/connectors'
-import { LIVE_SEARCH_SERVICE_PROVIDERS } from '@/lib/sim-search/live/policy-schema'
-import { searchSetupParam } from '@/lib/sim-search/params'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { serializeOrganizationPeople } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationProviderDetail } from '@/app/o/[organizationId]/settings/integrations/providers/[connectorType]/provider-detail'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SEARCH_SOURCE_TYPES } from '@/ee/sim-search/lib/connectors'
+import { searchSetupParam } from '@/ee/sim-search/lib/params'
+import { LIVE_SEARCH_SERVICE_PROVIDERS } from '@/ee/sim-search/live/policy-schema'
 
 interface OrganizationProviderPageProps {
   params: Promise<{ organizationId: string; connectorType: string }>

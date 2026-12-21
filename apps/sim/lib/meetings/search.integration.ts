@@ -21,7 +21,7 @@ import {
   type LiveSearchInput,
   readLiveDocument,
   searchLiveKnowledge,
-} from '@/lib/sim-search/live/application'
+} from '@/ee/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))

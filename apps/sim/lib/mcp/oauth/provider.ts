@@ -35,7 +35,7 @@ import {
   saveState,
   saveTokens as saveTokensDb,
 } from '@/lib/mcp/oauth/storage'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
+import { isSearchProviderEnabled } from '@/ee/sim-search/live/provider-rollout'
 
 const logger = createLogger('SimMcpOauthProvider')
 

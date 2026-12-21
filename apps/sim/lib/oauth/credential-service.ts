@@ -106,7 +106,7 @@ import {
 import {
   loadSlackAppConfiguration,
   slackBotCredentialVersion,
-} from '@/lib/slack-search/app-configuration'
+} from '@/ee/slack-search/lib/app-configuration'
 
 const logger = createLogger('OAuthCredentialService')
 const OAUTH_ACCESS_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000

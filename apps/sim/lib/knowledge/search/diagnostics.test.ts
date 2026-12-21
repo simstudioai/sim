@@ -18,8 +18,8 @@ import {
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
-import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
+import { NativeSearchError } from '@/ee/sim-search/live/http'
+import { LiveReadError } from '@/ee/sim-search/live/read-error'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 
