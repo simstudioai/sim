@@ -314,6 +314,7 @@ function ConnectionRequestPolicyModal({
         <ChipModalField
           type='input'
           title='Daily limit'
+          placeholder='Enter a number'
           required
           value={dailyLimit}
           onChange={setDailyLimit}

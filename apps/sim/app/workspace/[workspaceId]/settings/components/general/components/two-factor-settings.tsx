@@ -187,6 +187,7 @@ function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
               type='input'
               inputType='password'
               title='Password'
+              placeholder='Enter password'
               value={password}
               onChange={(value) => {
                 setPassword(value)
@@ -275,6 +276,7 @@ function ConfirmNewSecret({
           <ChipModalField
             type='input'
             title='Authentication code'
+            placeholder='Enter 6-digit code'
             value={code}
             onChange={(value) => {
               setCode(normalizeTotpCode(value))
@@ -469,6 +471,7 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
                 type='input'
                 inputType='password'
                 title='Password'
+                placeholder='Enter password'
                 value={password}
                 onChange={(value) => {
                   setPassword(value)
@@ -481,6 +484,7 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
             <ChipModalField
               type='input'
               title='Authentication or backup code'
+              placeholder='Enter code'
               value={code}
               onChange={(value) => {
                 setCode(value)
