@@ -632,7 +632,8 @@ describe('GitLab group Search permission boundary', () => {
     expect(refused.results.map((row) => decodeLiveReference(row.documentId).kind)).toContain(
       'issues'
     )
-    for (const backend of ['advanced', 'exact'] as const) {
+    // A refused fork option is left out for a minute, so the backend that accepts it goes first.
+    for (const backend of ['exact', 'advanced'] as const) {
       groupCode = backend
       try {
         const code = await search(ids.aliceId, undefined, undefined, 20, connector.id, 'all')
