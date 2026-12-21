@@ -107,6 +107,7 @@ describe('organization chat search', () => {
       .delete(organization)
       .where(inArray(organization.id, [organizationId, otherOrganizationId]))
     await db.delete(user).where(inArray(user.id, users))
+    await db.$client.end()
   })
 
   it("finds only the caller's own chats in this organization", async () => {
@@ -193,6 +194,26 @@ describe('organization chat search', () => {
     ])
   })
 
+  it('keeps literal tags in user questions while hiding the same assistant markup', async () => {
+    const id = await chat()
+    const question = 'How does <thinking>budget</thinking> work?'
+    await say(id, question, { role: 'user', createdAt: new Date(0) })
+    await say(id, '<thinking>budget</thinking>Here is how.')
+    expect((await search('budget')).chats[0]?.snippet?.text).toBe(question)
+  })
+
+  it('keeps prose after a card with a closing tag inside a quoted value', async () => {
+    const id = await chat()
+    await say(id, 'Done. <options>[{"title":"</options> inside"}]</options> After.')
+    expect((await search('after')).chats[0]?.snippet?.text).toBe('Done. After.')
+  })
+
+  it('keeps the answer after bracketed thinking and source text', async () => {
+    const id = await chat()
+    await say(id, '<thinking>[Plan] notes</thinking><source>[private]</source>Published.')
+    expect((await search('published')).chats[0]?.snippet?.text).toBe('Published.')
+  })
+
   it('excludes citation payloads even when truncated or beside a visible hit', async () => {
     const hidden = await chat()
     await say(hidden, '<source>{"id":"classified"}</source>')
@@ -212,19 +233,19 @@ describe('organization chat search', () => {
   })
 
   it('pages through chats that share a timestamp without repeating or skipping one', async () => {
-    const at = new Date('2026-11-20T10:00:00.123456Z')
+    const at = new Date('2026-11-20T10:00:00.123Z')
     const created: string[] = []
     for (let index = 0; index < 45; index++) {
       const id = await chat({ updatedAt: at })
       await say(id, `incident postmortem ${index}`)
       created.push(id)
     }
-    /** A microsecond apart from the rest: a millisecond cursor would skip or repeat it. */
-    const later = await chat()
-    await db.execute(
-      sql`UPDATE copilot_chats SET updated_at = '2026-11-20 10:00:00.123457' WHERE id = ${later}`
-    )
-    await say(later, 'incident postmortem late')
+    created.sort()
+    // The last row of page one is one microsecond newer than every row of page two.
+    await db
+      .update(copilotChats)
+      .set({ updatedAt: sql`'2026-11-20 10:00:00.123001'::timestamp` })
+      .where(inArray(copilotChats.id, created.slice(0, 20)))
 
     const seen: string[] = []
     let cursor: string | undefined
@@ -237,9 +258,9 @@ describe('organization chat search', () => {
     } while (cursor)
 
     expect(pages).toBe(3)
-    expect(seen[0]).toBe(later)
+    expect(seen.slice(0, 20).sort()).toEqual(created.slice(0, 20).sort())
     expect(new Set(seen).size).toBe(seen.length)
-    expect([...seen].sort()).toEqual([...created, later].sort())
+    expect([...seen].sort()).toEqual([...created].sort())
   })
 
   it('saves a message longer than a tsvector can hold, and still finds its start', async () => {

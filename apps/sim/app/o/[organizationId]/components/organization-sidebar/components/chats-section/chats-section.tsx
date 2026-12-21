@@ -115,6 +115,7 @@ export function ChatsSection({
   isCollapsed,
   pathname,
 }: ChatsSectionProps) {
+  const searchToggleRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const actions = useOrganizationChatActions({ organizationId, chats })
@@ -134,6 +135,10 @@ export function ChatsSection({
     setIsSearchOpen(false)
     setSearchQuery('')
   }
+  const dismissSearch = () => {
+    closeSearch()
+    searchToggleRef.current?.focus()
+  }
   const focusFirstResult = () => {
     resultsRef.current?.querySelector<HTMLElement>(CHAT_SEARCH_RESULT_SELECTOR)?.focus()
   }
@@ -151,6 +156,7 @@ export function ChatsSection({
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
                     <Button
+                      ref={searchToggleRef}
                       aria-label='Search chats'
                       aria-pressed={isSearchOpen}
                       variant='quiet'
@@ -221,7 +227,11 @@ export function ChatsSection({
                 aria-label='Search chats'
                 leadingAdornment={<Search className={chipContentIconClass} />}
                 trailingAdornment={
-                  <SidebarRowAction aria-label='Close search' onClick={closeSearch}>
+                  <SidebarRowAction
+                    aria-label='Close search'
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={dismissSearch}
+                  >
                     <X className='size-[14px] text-[var(--text-icon)]' />
                   </SidebarRowAction>
                 }
@@ -234,7 +244,7 @@ export function ChatsSection({
                   if (event.nativeEvent.isComposing) return
                   if (event.key === 'Escape') {
                     event.preventDefault()
-                    closeSearch()
+                    dismissSearch()
                   } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
                     event.preventDefault()
                     focusFirstResult()

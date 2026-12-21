@@ -86,12 +86,14 @@ function decodeCursor(value: string): Cursor {
   }
 }
 
-/** Message text as the person saw it: no hidden thinking, cards, citation tags or runs of space. */
-function visibleText(content: string): string {
-  return stripInteractiveCards(settledAnswerPrefix(content))
-    .replace(/<source>[\s\S]*?<\/source>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+/** Only assistant answers contain generated markup. A user can ask about the literal tags. */
+function visibleText({ text, role }: MessageRow): string {
+  // Remove complete cards before checking for tags cut off by the indexed prefix.
+  const prose =
+    role === 'user'
+      ? text
+      : settledAnswerPrefix(stripInteractiveCards(text).replace(/<source>[\s\S]*?<\/source>/g, ' '))
+  return prose.replace(/\s+/g, ' ').trim()
 }
 
 /** A snippet is valid only if all terms survive removal of hidden markup. */
@@ -136,6 +138,7 @@ interface CandidateRow extends Record<string, unknown> {
 
 interface MessageRow extends Record<string, unknown> {
   chat_id: string
+  role: string
   text: string
   id: string
   cursor_at: string
@@ -209,7 +212,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
           if (Date.now() >= deadline)
             throw new OrchestrationError('internal', 'Chat search timed out')
           const messages = await tx.execute<MessageRow>(sql`
-            SELECT c.chat_id, hit.id, hit.text, ${preciseTimestampText(sql`hit.created_at`)} AS cursor_at
+            SELECT c.chat_id, hit.id, hit.role, hit.text, ${preciseTimestampText(sql`hit.created_at`)} AS cursor_at
             FROM (VALUES ${sql.join(
               pending.map(
                 ({ chatId, before, messageId }) =>
@@ -219,7 +222,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
             )})
               AS c(chat_id, before_at, before_id)
             CROSS JOIN LATERAL (
-              SELECT m.id, ${messageText} AS text, m.created_at
+              SELECT m.id, m.role, ${messageText} AS text, m.created_at
               FROM ${copilotMessages} m
               WHERE m.chat_id = c.chat_id AND m.deleted_at IS NULL AND ${messageVector} @@ ${q}
                 AND (c.before_at IS NULL OR (m.created_at, m.id) < (c.before_at, c.before_id))
@@ -235,7 +238,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
             if (snippets.has(id)) continue
             count = previous === id ? count + 1 : 1
             previous = id
-            const snippet = snippetOf(visibleText(message.text), terms)
+            const snippet = snippetOf(visibleText(message), terms)
             if (snippet) snippets.set(id, snippet)
             else if (count === MESSAGES_READ_PER_CHAT)
               pending.push({ chatId: id, before: message.cursor_at, messageId: message.id })
