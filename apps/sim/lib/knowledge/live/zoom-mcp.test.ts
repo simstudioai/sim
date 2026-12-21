@@ -144,6 +144,21 @@ describe('searchZoomMcp', () => {
     expect(reads).toEqual(IDS)
   })
 
+  it('fails at once when the connection changed during a burst that also hit the limit', async () => {
+    const reconnect = new NativeSearchError('reconnect', 'Zoom connection changed.')
+    const failures = new Map<string, Error>([
+      [IDS[0], limited],
+      [IDS[1], reconnect],
+    ])
+    const settled = vi.fn()
+    searchZoomMcp(
+      zoomClient((id) => failures.get(id)),
+      INPUT
+    ).catch(settled)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settled).toHaveBeenCalledExactlyOnceWith(reconnect)
+  })
+
   it('fails the search when the account must reconnect after the pause', async () => {
     const reconnect = new NativeSearchError('reconnect', 'Zoom connection changed.')
     let refused = false

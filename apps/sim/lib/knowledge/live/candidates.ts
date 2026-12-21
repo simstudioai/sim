@@ -21,12 +21,6 @@ export function safeContent(content: string, registry?: ResolvedSecretTraceRegis
   return projected.value
 }
 
-interface ReadPass {
-  /** What stopped the pass before every candidate was read. */
-  failure?: { error: unknown }
-  providerError?: NativeSearchError
-}
-
 /**
  * Reads a search page's candidates, keeping the reads finished before the search deadline or a
  * transport failure cut the rest short; no new read starts after such a failure. `read` returns
@@ -55,19 +49,17 @@ export async function readSearchCandidates<T, R>(
   const outcomes = candidates.map((): R | undefined => undefined)
   const unfinished = new Set(candidates.keys())
   /** One pass over the unfinished candidates, which starts no new read after a failure. */
-  const readUnfinished = async (limit: number): Promise<ReadPass> => {
-    let failure: { error: unknown } | undefined
-    let providerError: NativeSearchError | undefined
+  const readUnfinished = async (limit: number): Promise<unknown[]> => {
+    const failures: unknown[] = []
     await mapWithConcurrency([...unfinished], limit, async (index) => {
-      if (failure) return
+      if (failures.length) return
       try {
         const result = await read(candidates[index])
         if (result === undefined) dropped = true
         outcomes[index] = result
       } catch (error) {
         if (!excludes(error)) {
-          failure ??= { error }
-          if (error instanceof NativeSearchError) providerError ??= error
+          failures.push(error)
           return
         }
         excluded ??= { error }
@@ -75,22 +67,23 @@ export async function readSearchCandidates<T, R>(
       }
       unfinished.delete(index)
     })
-    return { failure, providerError }
+    return failures
   }
-  let pass = await readUnfinished(concurrency)
-  const limited = pass.providerError
-  if (resume && limited?.status === 'rate_limited' && pass.failure?.error === limited) {
+  const resumable = (error: unknown) =>
+    resume !== undefined && error instanceof NativeSearchError && error.status === 'rate_limited'
+  let failures = await readUnfinished(concurrency)
+  if (resume && failures.length && failures.every(resumable)) {
     await interruptibleSleep(resume.pauseMs, resume.signal)
-    if (!resume.signal?.aborted) pass = await readUnfinished(1)
+    if (!resume.signal?.aborted) failures = await readUnfinished(1)
   }
-  const { failure, providerError } = pass
-  if (providerError && !(resume && providerError.status === 'rate_limited')) throw providerError
+  const refusal = failures.find((error) => error instanceof NativeSearchError && !resumable(error))
+  if (refusal) throw refusal
   const results = outcomes.filter((result) => result !== undefined)
-  if (failure && !results.length) throw failure.error
+  if (failures.length && !results.length) throw failures[0]
   return {
     results,
     dropped,
-    interrupted: Boolean(failure),
+    interrupted: failures.length > 0,
     ...(excluded ? { excluded: excluded.error } : {}),
   }
 }
