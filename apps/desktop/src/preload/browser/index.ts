@@ -533,9 +533,11 @@ window.addEventListener(
     if (!event.isTrusted || filling) return
     const field = event.composedPath().find((node) => node instanceof HTMLInputElement)
     if (!(field instanceof HTMLInputElement)) return
-    // A password field the page's reveal toggle turned into a text field is still one.
+    // A password field the page's reveal toggle turned into a text field is still one; one the page
+    // reuses for something else, such as the email step of the same sign-in, is not.
+    const revealed = field.type === 'text' && passwordFields.has(field)
     const captured = capture?.passwords.includes(field) === true
-    if (captured || passwordFields.has(field) || isPasswordInput(field)) {
+    if (captured || revealed || isPasswordInput(field)) {
       passwordFields.add(field)
       if (!captured) capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
       sendTypedPassword(field)

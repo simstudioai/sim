@@ -38,14 +38,14 @@ const SUBRESOURCE_PROTOCOLS: ReadonlySet<string> = new Set([
 
 /** The same network guard applies to isolated and authenticated browser views. */
 export async function allowBrowserRequest(details: BrowserRequest): Promise<boolean> {
-  // A form, redirect, beacon or script on the page the agent filled that would send the password
+  // A form, redirect, beacon or script on a page holding a filled password that would send it
   // in an address never makes the request, so it reaches no server log. A popup carrying it is
   // denied where it opens.
   if (
     agentSecrets.watches(details.webContents) &&
     agentSecrets.contains(details.url, details.webContents ?? undefined)
   ) {
-    logger.warn('Refused a request that carried a password the agent filled', {
+    logger.warn('Refused a request that carried a password filled into its page', {
       resourceType: details.resourceType,
     })
     return false

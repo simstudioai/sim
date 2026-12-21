@@ -147,7 +147,7 @@ function setup(
     pickerHost,
     promptHost,
     agentActing: () => agent.acting,
-    agentDrives: () => agent.drives,
+    agentReaches: () => agent.drives,
   })
   return {
     agent,

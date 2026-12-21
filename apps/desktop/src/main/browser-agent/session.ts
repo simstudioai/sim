@@ -2708,7 +2708,7 @@ function chatTargetFor(
   const tab = tabs.find((entry) => entry.view.webContents === contents)
   const win = panelWindow()
   if (!tab || !win || win.isDestroyed()) return null
-  // What goes to the chat reaches the model, so it carries no password the agent filled.
+  // What goes to the chat reaches the model, so it carries no password entered there.
   const url = agentSecrets.redact(contents.getURL(), contents)
   const title = truncateAtCodePoint(
     agentSecrets.redact(contents.getTitle().trim(), contents),

@@ -249,13 +249,29 @@ describe('passwords the user entered', () => {
     }
   })
 
+  it('never refuse a request for what the user typed, even beside a filled password', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    const agentReaches = () => true
+    secrets.remember('2024', contents, 'https://example.com', { field: '1' })
+    expect(secrets.watches(contents)).toBe(false)
+
+    secrets.remember(SECRET, contents, 'https://example.com', { agentReaches })
+    expect(secrets.watches(contents)).toBe(true)
+    const report = { url: 'https://example.com/report?year=2024', preventDefault: vi.fn() }
+    fire('will-frame-navigate', report)
+    expect(report.preventDefault).not.toHaveBeenCalled()
+    expect(secrets.contains(report.url, contents)).toBe(false)
+    expect(secrets.redact(report.url, contents)).toBe('https://example.com/report?year=[redacted]')
+  })
+
   it('strike a long pasted password as entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
     const long = Array.from({ length: 600 }, (_, index) =>
       String.fromCharCode(97 + (index % 26))
     ).join('')
-    secrets.remember(long, contents, 'https://example.com', { ...USER, key: 'field:1' })
+    secrets.remember(long, contents, 'https://example.com', { field: '1' })
     expect(secrets.redact(`value="${long}"`, contents)).toBe('value="[redacted]"')
   })
 
@@ -271,7 +287,7 @@ describe('passwords the user entered', () => {
   it('keep only the latest value typed into a field', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
-    const options = { ...USER, key: 'field:1' }
+    const options = { field: '1' }
     secrets.remember('typed-pass', contents, 'https://example.com', options)
     secrets.remember('typed-password', contents, 'https://example.com', options)
     expect(secrets.redact('typed-pass typed-password', contents)).toBe('typed-pass [redacted]')
@@ -282,8 +298,7 @@ describe('passwords the user entered', () => {
     const { contents } = page()
     for (let index = 0; index < 20; index++) {
       secrets.remember(`typed-password-${index}`, contents, 'https://example.com', {
-        ...USER,
-        key: `field:${index}`,
+        field: String(index),
       })
     }
     expect(secrets.redact('typed-password-3', contents)).toBe('typed-password-3')
