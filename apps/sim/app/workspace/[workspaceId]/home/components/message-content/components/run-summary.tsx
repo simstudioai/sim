@@ -93,7 +93,7 @@ export function RunSummary({ isLast, expanded, onToggle, children, ...timing }: 
       ) : (
         header
       )}
-      <hr className='border-t border-[var(--border)]' />
+      <hr className='border-t border-[var(--border)]/50' />
     </div>
   )
 }

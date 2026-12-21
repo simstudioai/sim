@@ -655,6 +655,15 @@ export function MothershipChat({
     }
     cancelAnimationFrame(floorDrainRafRef.current)
     floorDrainRafRef.current = 0
+    /**
+     * Rows not measured yet count at their estimated height, and a floor taken from that holds
+     * space no content fills until the turn ends, with the messages pushed out above it. A chat
+     * opened mid-turn starts this way.
+     */
+    const renderedRows = virtualizer.getVirtualItems()
+    const isMeasured =
+      renderedRows.length > 0 && renderedRows.every((row) => virtualizer.itemSizeCache.has(row.key))
+    if (!isMeasured) return
     if (!scrollerPaddingRef.current) {
       const style = getComputedStyle(el)
       scrollerPaddingRef.current = {
