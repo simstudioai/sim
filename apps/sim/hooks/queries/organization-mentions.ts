@@ -44,7 +44,6 @@ function mentionQueryOptions(organizationId: string, request: MentionRequest, en
         signal,
       }),
     enabled: enabled && Boolean(organizationId),
-    staleTime: ORGANIZATION_MENTIONS_STALE_TIME,
   }
 }
 
@@ -56,6 +55,7 @@ export function useOrganizationMentions(
 ) {
   return useQuery({
     ...mentionQueryOptions(organizationId, request, options.enabled),
+    staleTime: ORGANIZATION_MENTIONS_STALE_TIME,
     placeholderData: keepPreviousDataWithin(
       organizationMentionKeys.organizationSearches(organizationId)
     ),
@@ -69,13 +69,14 @@ export function useWorkspaceMentions(
   options: { enabled: boolean }
 ) {
   return useQueries({
-    queries: workspaceIds.map((workspaceId) =>
-      mentionQueryOptions(
+    queries: workspaceIds.map((workspaceId) => ({
+      ...mentionQueryOptions(
         organizationId,
         { query: '', workspaceId, limit: MENTION_SUGGESTION_LIMIT },
         options.enabled
-      )
-    ),
+      ),
+      staleTime: ORGANIZATION_MENTIONS_STALE_TIME,
+    })),
   })
 }
 
