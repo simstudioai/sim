@@ -14,11 +14,13 @@ import { AuditAction, AuditResourceType, recordAccessDenied } from './index'
 const WINDOW_MS = 5 * 60_000
 
 function denial(
-  overrides: Partial<AccessDeniedEntry['params']> & { key?: string; ip?: string } = {}
+  overrides: Partial<AccessDeniedEntry['params']> &
+    Pick<Partial<AccessDeniedEntry>, 'key' | 'occurrenceMetadata'> & { ip?: string } = {}
 ): AccessDeniedEntry {
-  const { key = 'files.delete', ip = '203.0.113.1', ...params } = overrides
+  const { key = 'files.delete', ip = '203.0.113.1', occurrenceMetadata, ...params } = overrides
   return {
     key,
+    occurrenceMetadata,
     params: {
       workspaceId: 'ws-1',
       actorId: null,
@@ -70,6 +72,19 @@ describe('recordAccessDenied', () => {
     })
   })
 
+  it('names the run of the first refusal only on its own row', async () => {
+    for (const executionId of ['run-1', 'run-2', 'run-3']) {
+      recordAccessDenied(
+        denial({ metadata: { toolId: 'gmail_send' }, occurrenceMetadata: { executionId } })
+      )
+    }
+    await vi.advanceTimersByTimeAsync(WINDOW_MS)
+
+    expect(rows()[0].metadata).toMatchObject({ toolId: 'gmail_send', executionId: 'run-1' })
+    expect(rows()[1].metadata).toMatchObject({ toolId: 'gmail_send', rollup: { entries: 2 } })
+    expect(rows()[1].metadata).not.toHaveProperty('executionId')
+  })
+
   it('writes nothing more for a refusal that did not repeat, then reports a later one at once', async () => {
     recordAccessDenied(denial())
     await vi.advanceTimersByTimeAsync(WINDOW_MS)
@@ -105,6 +120,23 @@ describe('recordAccessDenied', () => {
       ipAddress: undefined,
       metadata: { rollup: { entries: 4_979 } },
     })
+  })
+
+  it('keeps refusals of different resource types apart once a caller has too many to list', async () => {
+    for (let index = 0; index < 100; index += 1) {
+      recordAccessDenied(denial({ key: `workspace-${index}` }))
+      recordAccessDenied(
+        denial({
+          key: `tool-${index}`,
+          resourceType: AuditResourceType.TOOL,
+          resourceId: `tool-${index}`,
+        })
+      )
+    }
+    await vi.advanceTimersByTimeAsync(WINDOW_MS)
+
+    const merged = rows().filter(({ metadata }) => (metadata as { rollup?: object }).rollup)
+    expect(merged.map(({ resourceType }) => resourceType).sort()).toEqual(['tool', 'workspace'])
   })
 
   it('still lists a member by name while anonymous callers exhaust their share', async () => {

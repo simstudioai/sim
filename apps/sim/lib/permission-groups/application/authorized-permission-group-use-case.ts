@@ -5,7 +5,7 @@ import {
 } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { type OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {

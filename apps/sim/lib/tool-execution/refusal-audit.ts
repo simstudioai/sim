@@ -37,16 +37,19 @@ interface ToolRefusal {
 export function recordToolRefusal({ toolId, reason, context }: ToolRefusal): void {
   try {
     const { inRun, metadata, ...call } = describeToolCall(context)
+    const { workflowId, chatId, organizationId } = metadata
+    const source = inRun ? { workflowId } : { chatId }
     recordAccessDenied({
-      key: JSON.stringify([toolId, reason, inRun ? context.workflowId : context.chatId]),
+      key: JSON.stringify([toolId, reason, source]),
       params: {
         ...call,
         action: AuditAction.ACCESS_DENIED,
         resourceType: AuditResourceType.TOOL,
         resourceId: toolId,
         description: `Refused to run the tool ${toolId}`,
-        metadata: { toolId, reason, ...metadata },
+        metadata: { toolId, reason, organizationId, ...source },
       },
+      occurrenceMetadata: metadata,
     })
   } catch (error) {
     logger.error('Failed to record a refused tool call', { error, toolId })

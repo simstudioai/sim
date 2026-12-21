@@ -14,7 +14,7 @@ const clientIpResolver = createClientIpResolver(process.env.AUTH_TRUSTED_PROXIES
 /** How long repeats of a refusal are counted before they are written as one row. */
 const REPEAT_WINDOW_MS = 5 * 60_000
 
-/** Distinct refusals tracked for one tenant, action, and actor; the rest share one row. */
+/** Distinct refusals tracked for one tenant, action, resource type, and actor; the rest share one row. */
 const MAX_TRACKED_PER_ACTOR = 20
 
 /** Distinct refusals tracked by the process, and so the most rows it starts in one window. */
@@ -41,6 +41,8 @@ export interface AccessDeniedEntry {
    * `request` is needed only where the caller never authenticated.
    */
   params: AuditLogParams
+  /** Metadata true of this occurrence alone (its run), so left off the row that counts repeats. */
+  occurrenceMetadata?: Record<string, unknown>
 }
 
 interface TrackedRefusal {
@@ -68,7 +70,7 @@ const trackedPerScope = new Map<string, number>()
  * Counting is per process, and repeats still being counted when it exits are lost; the row of the
  * first occurrence is not.
  */
-export function recordAccessDenied({ key, params }: AccessDeniedEntry): void {
+export function recordAccessDenied({ key, params, occurrenceMetadata }: AccessDeniedEntry): void {
   try {
     const ambient = auditContextFor(params)
     const request = params.request ?? ambient.request
@@ -78,6 +80,7 @@ export function recordAccessDenied({ key, params }: AccessDeniedEntry): void {
       params.metadata?.organizationId ?? null,
       params.actorId,
       params.action,
+      params.resourceType,
     ])
     const id = JSON.stringify([
       scope,
@@ -94,7 +97,7 @@ export function recordAccessDenied({ key, params }: AccessDeniedEntry): void {
       return
     }
     if ((trackedPerScope.get(scope) ?? 0) < MAX_TRACKED_PER_ACTOR) {
-      track(id, scope, params, ambient, ip)
+      track(id, scope, params, ambient, ip, occurrenceMetadata)
       return
     }
 
@@ -107,7 +110,7 @@ export function recordAccessDenied({ key, params }: AccessDeniedEntry): void {
   }
 }
 
-/** The row for refusals too varied to list, which keeps only what all of them have in common. */
+/** The row for refusals too varied to list: what all of them share, and the resource of the first. */
 function sharedParams(params: AuditLogParams): AuditLogParams {
   const organizationId = params.metadata?.organizationId
   return {
@@ -127,7 +130,8 @@ function track(
   scope: string,
   params: AuditLogParams,
   ambient: AuditRequestContext,
-  ip: string | null
+  ip: string | null,
+  occurrenceMetadata?: Record<string, unknown>
 ): void {
   if (tracked.size >= MAX_TRACKED) {
     logger.warn('Too many distinct refusals to record', { action: params.action })
@@ -154,7 +158,7 @@ function track(
   })
   trackedPerScope.set(scope, (trackedPerScope.get(scope) ?? 0) + 1)
   closeWindowLater(id)
-  write(params, ambient)
+  write({ ...params, metadata: { ...params.metadata, ...occurrenceMetadata } }, ambient)
 }
 
 function countRepeat(refusal: TrackedRefusal, { resourceId }: AuditLogParams): void {

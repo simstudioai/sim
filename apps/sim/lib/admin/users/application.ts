@@ -195,7 +195,18 @@ export const updateAdminUserBilling = defineAdminUseCase(
     await ensureUserStatsExists(userId)
     await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
 
-    if (orgMembership) {
+    const changes = auditChanges(
+      {
+        currentUsageLimit:
+          existingStats?.currentUsageLimit && Number(existingStats.currentUsageLimit),
+        billingBlocked: existingStats?.billingBlocked ?? false,
+      },
+      {
+        currentUsageLimit: updateData.currentUsageLimit && Number(updateData.currentUsageLimit),
+        billingBlocked,
+      }
+    )
+    if (orgMembership && changes.length > 0) {
       audit({
         action: AuditAction.ORG_MEMBER_USAGE_LIMIT_CHANGED,
         resourceType: AuditResourceType.USER,
@@ -205,18 +216,7 @@ export const updateAdminUserBilling = defineAdminUseCase(
           organizationId: orgMembership.organizationId,
           targetUserId: userId,
           reason: input.reason ?? null,
-          changes: auditChanges(
-            {
-              currentUsageLimit:
-                existingStats?.currentUsageLimit && Number(existingStats.currentUsageLimit),
-              billingBlocked: existingStats?.billingBlocked ?? false,
-            },
-            {
-              currentUsageLimit:
-                updateData.currentUsageLimit && Number(updateData.currentUsageLimit),
-              billingBlocked,
-            }
-          ),
+          changes,
         },
       })
     }

@@ -27,8 +27,12 @@ interface DataDrainsSettingsProps {
   organizationId: string
 }
 
+interface DrainBadgeProps {
+  drain: ListedDataDrain
+}
+
 /** Marks a drain that is off or keeps failing. */
-function DrainBadge({ drain }: { drain: ListedDataDrain }) {
+function DrainBadge({ drain }: DrainBadgeProps) {
   if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
   return drain.failing ? (
     <Badge variant='red' size='sm' dot>

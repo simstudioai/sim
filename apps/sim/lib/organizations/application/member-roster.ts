@@ -29,7 +29,7 @@ import {
 import { type CursorKey, searchFilter } from '@/lib/api/list-query'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { type OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import {
   defineOrganizationOperation,
   type OrganizationOperation,

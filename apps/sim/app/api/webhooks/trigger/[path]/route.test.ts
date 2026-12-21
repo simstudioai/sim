@@ -127,6 +127,7 @@ const {
   getLegacySlackCustomBotCredentialIdMock,
   verifySlackCustomBotCredentialRequestMock,
   dispatchSlackCustomBotCredentialMock,
+  recordRejectedWebhookRequestMock,
 } = vi.hoisted(() => ({
   handleWhatsAppVerificationMock: vi.fn().mockResolvedValue(null),
   handleSlackChallengeMock: vi.fn().mockReturnValue(null),
@@ -180,6 +181,7 @@ const {
   getLegacySlackCustomBotCredentialIdMock: vi.fn(),
   verifySlackCustomBotCredentialRequestMock: vi.fn(),
   dispatchSlackCustomBotCredentialMock: vi.fn(),
+  recordRejectedWebhookRequestMock: vi.fn(),
 }))
 
 vi.mock('@/lib/core/admission/gate', () => admissionGateMock)
@@ -261,6 +263,7 @@ vi.mock('@/lib/webhooks/processor', () => ({
   handleProviderChallenges: vi.fn().mockResolvedValue(null),
   handlePreLookupWebhookVerification: vi.fn().mockResolvedValue(null),
   handleProviderReachabilityTest: vi.fn().mockReturnValue(null),
+  recordRejectedWebhookRequest: recordRejectedWebhookRequestMock,
   handleWebhookEventFilter: handleWebhookEventFilterMock,
   dispatchResolvedWebhookTarget: dispatchResolvedWebhookTargetMock.mockImplementation(
     async (
@@ -408,6 +411,7 @@ process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test'
 import {
   handlePreLookupWebhookVerification,
   handleProviderChallenges,
+  verifyProviderAuth,
 } from '@/lib/webhooks/processor'
 import { DELETE, GET, POST } from '@/app/api/webhooks/trigger/[path]/route'
 
@@ -1102,6 +1106,81 @@ describe('Webhook Trigger API Route', () => {
         'Unauthorized - Authentication required but not configured'
       )
       expect(processWebhookMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Refused delivery recording', () => {
+    const deliverTo = (targets: Array<Partial<TestWebhook> & { id: string }>) => {
+      recordRejectedWebhookRequestMock.mockClear()
+      for (const target of targets) {
+        testData.webhooks.push({
+          provider: 'generic',
+          path: 'shared-path',
+          isActive: true,
+          providerConfig: { requireAuth: true, token: `${target.id}-token` },
+          workflowId: 'test-workflow-id',
+          ...target,
+        })
+      }
+      return POST(
+        createMockRequest(
+          'POST',
+          { event: 'x' },
+          { 'Content-Type': 'application/json', Authorization: 'Bearer second-token' }
+        ),
+        createRouteContext({ path: 'shared-path' })
+      )
+    }
+    const recordedWebhooks = () =>
+      recordRejectedWebhookRequestMock.mock.calls.map(([webhook]) => webhook.id)
+
+    it('records a delivery its only webhook refuses', async () => {
+      expect((await deliverTo([{ id: 'first' }])).status).toBe(401)
+      expect(recordedWebhooks()).toEqual(['first'])
+    })
+
+    it('records one entry when every webhook on the path refuses the delivery', async () => {
+      await deliverTo([{ id: 'first' }, { id: 'third' }])
+      expect(recordedWebhooks()).toEqual(['first'])
+    })
+
+    it('records nothing when another webhook on the path accepts the delivery', async () => {
+      expect((await deliverTo([{ id: 'first' }, { id: 'second' }])).status).toBe(200)
+      expect(recordedWebhooks()).toEqual([])
+    })
+
+    it('records nothing when another webhook on the path could not check the delivery', async () => {
+      vi.mocked(verifyProviderAuth).mockResolvedValueOnce(new NextResponse(null, { status: 500 }))
+      await deliverTo([{ id: 'unchecked' }, { id: 'first' }])
+      expect(recordedWebhooks()).toEqual([])
+    })
+
+    it('records a refusal when a legacy Slack alias on the path also failed its signature', async () => {
+      verifySlackCustomBotCredentialRequestMock.mockResolvedValue(
+        new NextResponse(null, { status: 401 })
+      )
+      const response = await deliverTo([
+        {
+          id: 'alias',
+          provider: 'slack',
+          providerConfig: { ingressMode: 'legacy_custom_bot', credentialId: 'credential-1' },
+        },
+        { id: 'first' },
+      ])
+      expect(response.status).toBe(401)
+      expect(recordedWebhooks()).toEqual(['first'])
+    })
+
+    it('records nothing when a legacy Slack alias on the path accepted the delivery', async () => {
+      await deliverTo([
+        {
+          id: 'alias',
+          provider: 'slack',
+          providerConfig: { ingressMode: 'legacy_custom_bot', credentialId: 'credential-1' },
+        },
+        { id: 'first' },
+      ])
+      expect(recordedWebhooks()).toEqual([])
     })
   })
 })

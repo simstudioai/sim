@@ -20,6 +20,7 @@ import {
   handleProviderChallenges,
   handleProviderReachabilityTest,
   parseWebhookBody,
+  recordRejectedWebhookRequest,
   verifyProviderAuth,
   type WebhookDispatchResult,
 } from '@/lib/webhooks/processor'
@@ -297,13 +298,20 @@ async function handleWebhookDelivery(
   }
   const dispatchTargetCount = directWebhooksForPath.length + legacySlackDispatchResults.length
 
-  for (const {
-    webhook: foundWebhook,
-    workflow: foundWorkflow,
-    triggerBlockDeployed,
-  } of directWebhooksForPath) {
+  /** One target refusing a delivery meant for another is ordinary; all of them refusing it is not. */
+  let isRefusedByAll = !authenticatedLegacySlackAlias
+  let refusedBy: (typeof directWebhooksForPath)[number] | undefined
+  const recordRefusedByAll = () => {
+    if (isRefusedByAll && refusedBy) {
+      recordRejectedWebhookRequest(refusedBy.webhook, refusedBy.workflow, request)
+    }
+  }
+
+  for (const target of directWebhooksForPath) {
+    const { webhook: foundWebhook, workflow: foundWorkflow, triggerBlockDeployed } = target
     const provider = foundWebhook.provider
     if (!provider) {
+      isRefusedByAll = false
       const missingProviderResponse = NextResponse.json(
         { error: 'Webhook provider is missing' },
         { status: 500 }
@@ -322,16 +330,19 @@ async function handleWebhookDelivery(
       foundWorkflow,
       request,
       rawBody,
-      requestId,
-      webhooksForPath.length > 1
+      requestId
     )
     if (authError) {
+      if (authError.status === 401 || authError.status === 403) refusedBy ??= target
+      else isRefusedByAll = false
       if (dispatchTargetCount > 1) {
         logger.warn(`Auth failed for webhook ${foundWebhook.id}, continuing to next`, { requestId })
         continue
       }
+      recordRefusedByAll()
       return authError
     }
+    isRefusedByAll = false
 
     const reachabilityResponse = handleProviderReachabilityTest({ provider }, body, requestId)
     if (reachabilityResponse) {
@@ -380,6 +391,8 @@ async function handleWebhookDelivery(
 
     responses.push(dispatchResult.response)
   }
+
+  recordRefusedByAll()
 
   if (responses.length === 0) {
     if (failures.length > 0) {
