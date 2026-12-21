@@ -180,7 +180,7 @@
     },
     "ci:e2e-sign-in-lockout": {
       "dependsOn": ["ci:server", "ci:ui"],
-      "inputs": ["scripts/test-sign-in-lockout-e2e.ts"],
+      "inputs": ["scripts/early-form-input.ts", "scripts/test-sign-in-lockout-e2e.ts"],
       "cache": false
     },
     "ci:e2e-sso-oidc": {
