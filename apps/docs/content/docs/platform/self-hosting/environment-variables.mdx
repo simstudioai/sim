@@ -146,7 +146,7 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 
 Voice input and meeting notes transcribe speech live. The browser or the desktop app streams audio straight to the provider, with a short-lived credential Sim issues for each session.
 
-With ElevenLabs and S3, Azure Blob or Google Cloud storage, the desktop app also uploads each meeting's audio when it ends, so ElevenLabs can transcribe it again for a more accurate transcript before the notes are written. The audio is deleted once that is done, and in any case within six hours. Organization admins can turn this off in meeting settings.
+With ElevenLabs and S3, Azure Blob or Google Cloud storage, the desktop app also uploads each meeting's audio when it ends, so ElevenLabs can transcribe it again for a more accurate transcript before the notes are written. Sim deletes its copy of the audio once that second transcription is done, and within six hours at most. ElevenLabs processes it through its batch API under its standard data handling; live transcription uses ElevenLabs' zero-retention mode. Organization admins can turn this off in meeting settings.
 
 | Variable | Description |
 |----------|-------------|

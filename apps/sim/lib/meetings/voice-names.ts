@@ -21,8 +21,19 @@ export interface SpeakerTurn extends Span {
 
 /** A voice speaks this long before it is named at all. */
 const MIN_SPEECH_MS = 3_000
-/** The name it takes was shown over this much of its speech. */
-const MIN_AGREEMENT_MS = 2_000
+/**
+ * A name shown speaking was shown over this much of a single line: someone who only interjects
+ * while another person's indicator stays lit never takes that person's name.
+ */
+const MIN_AGREEMENT_IN_LINE_MS = 2_000
+/**
+ * An indicator can stay lit a few seconds after its speaker stops, over whoever speaks next. So the
+ * name must have been shown over this share of the voice's speech, though never more than
+ * {@link MAX_REQUIRED_AGREEMENT_MS} is asked for.
+ */
+const MIN_SHARE_OF_SPEECH = 0.8
+/** Longer than one lingering indicator is likely to last. */
+const MAX_REQUIRED_AGREEMENT_MS = 5_000
 /** Of the speech the app showed someone for, this much went to the one name. */
 const MIN_MAJORITY = 0.6
 /** Of all its speech, the app showed someone over this much. */
@@ -40,6 +51,20 @@ const DEFAULT_LAG_MS = -300
 /** Someone shown speaking over this much of the owner's own speech, and more than others', is them. */
 const MIN_OWNER_MS = 2_000
 
+/**
+ * Display names that name a device, a room or nobody in particular, not a person: what Zoom, Meet
+ * and Teams show for someone who joined from a phone or a meeting room, by dialling in, or as a
+ * guest. Matched against a name as {@link comparable} spells it.
+ */
+const NOT_A_PERSON = [
+  /(?<!\p{L})(iphone|ipad|android)(?!\p{L})/u,
+  /(?<!\p{L})(galaxy|pixel)\s+\S*\d|['’]s (galaxy|pixel)(?!\p{L})/u,
+  /(?<!\p{L})((conference|conf|meeting|board|huddle) room|boardroom)(?!\p{L})|^room\s+\S*\d/u,
+  /^guest(\s*\d*|\s*\(.*\))$/,
+  /^(zoom|call-in) user[\s_]*\d*$/,
+  /^\+?[\d\s().*-]{6,}$/,
+]
+
 /** What each voice is called, where the app gave evidence either way: null leaves it unnamed. */
 type VoiceNames = Map<string, string | null>
 
@@ -49,8 +74,9 @@ type VoiceNames = Map<string, string | null>
  * there is none, so a name it already has stands. Several voices may take one name, since
  * speech-to-text splits a person sometimes; a voice never takes two. While more than one person is
  * shown speaking, nobody is credited. Whoever the app showed speaking while the owner spoke, more
- * than while the others did, is the owner, and names no voice. When the app showed too little of
- * anyone speaking during a voice, the only person in the call besides the owner names it instead.
+ * than while the others did, is the owner, and names no voice. When that is too little to name a
+ * voice by, and does not point at anyone else, the only person in the call besides the owner names
+ * it instead. A device, a room or a placeholder shown in place of a person leaves it unnamed.
  */
 export function nameVoices(input: {
   others: readonly VoiceSpeech[]
@@ -83,14 +109,19 @@ export function nameVoices(input: {
   const names: VoiceNames = new Map()
   for (const [label, lines] of byLabel) {
     const speechMs = lines.reduce((total, line) => total + length(line), 0)
-    // Too little shown speaking to go on leaves it to the roster, where there is one.
     const shownCredit = credit(lines, shown)
     const rosterCredit = credit(lines, alone)
-    const evidence =
-      shownCredit.coveredMs >= speechMs * MIN_COVERAGE || rosterCredit.coveredMs === 0
-        ? shownCredit
-        : rosterCredit
-    if (evidence.coveredMs > 0) names.set(label, choose(evidence, speechMs))
+    if (shownCredit.coveredMs === 0 && rosterCredit.coveredMs === 0) continue
+    const shownName = choose(shownCredit, speechMs)
+    if (shownName !== null && isShownThroughALine(shownName, lines, shown)) {
+      names.set(label, shownName)
+      continue
+    }
+    // Too little to go on leaves it to the roster, unless it was enough to point at someone else.
+    const pointsElsewhere =
+      shownCredit.coveredMs >= speechMs * MIN_COVERAGE &&
+      [...shownCredit.byName.keys()].some((name) => !rosterCredit.byName.has(name))
+    names.set(label, pointsElsewhere ? null : choose(rosterCredit, speechMs))
   }
   return names
 }
@@ -105,9 +136,21 @@ function choose({ byName, coveredMs }: Credit, speechMs: number): string | null 
   const [first, second] = [...byName].sort(([, a], [, b]) => b - a)
   if (!first) return null
   const [name, ms] = first
-  if (ms < MIN_AGREEMENT_MS || ms < coveredMs * MIN_MAJORITY) return null
+  const requiredMs = Math.min(speechMs * MIN_SHARE_OF_SPEECH, MAX_REQUIRED_AGREEMENT_MS)
+  if (ms < requiredMs || ms < coveredMs * MIN_MAJORITY) return null
   if (second && ms < second[1] * MIN_LEAD) return null
-  return name
+  const spelled = comparable(name)
+  return NOT_A_PERSON.some((pattern) => pattern.test(spelled)) ? null : name
+}
+
+function isShownThroughALine(
+  name: string,
+  lines: readonly Span[],
+  solos: readonly SpeakerTurn[]
+): boolean {
+  return lines.some(
+    (line) => (credit([line], solos).byName.get(name) ?? 0) >= MIN_AGREEMENT_IN_LINE_MS
+  )
 }
 
 /** How long each name was shown alone over these lines. */

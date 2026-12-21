@@ -89,6 +89,9 @@ async function start(elapsedMs: number, chosen: string | null, keepAudio: boolea
 async function release(pausing: boolean): Promise<void> {
   const released = [...tracks]
   tracks = new Map()
+  // Taken at once: a start that comes before this is over keeps its audio with keepers of its own.
+  const finishing = pausing ? [] : [...keepers.values()]
+  if (!pausing) keepers.clear()
   const earlier = releasing
   const speeches = Promise.all(
     released.map(async ([name, track]) => ({ name, speech: await track.release() }))
@@ -114,8 +117,6 @@ async function release(pausing: boolean): Promise<void> {
   }
   await earlier
   await Promise.all(MEETING_TRACKS.map((name) => takePaused(name)?.finish()))
-  const finishing = [...keepers.values()]
-  keepers.clear()
   await Promise.all(finishing.map((keeper) => keeper.finish()))
 }
 

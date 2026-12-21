@@ -455,11 +455,11 @@ export function createMeetings(deps: MeetingsDeps) {
   }
 
   /**
-   * Names meeting voices after who the meeting app shows speaking, or stops, as set in settings.
+   * Names meeting voices after who the meeting app shows speaking, or stops, as settings just saved.
    * Turned on, it has macOS ask for access, unless Sim has it already.
    */
   function setSpeakerNames(enabled: boolean): void {
-    chooseSpeakerNames(enabled)
+    speakerWatch.update()
     if (enabled && speakerReader) systemPreferences.isTrustedAccessibilityClient(true)
   }
 

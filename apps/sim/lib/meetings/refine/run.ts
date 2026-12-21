@@ -18,7 +18,7 @@ import {
 } from '@/lib/meetings/refine/constants'
 import type { RefineRequest } from '@/lib/meetings/refine/event'
 import { buildLines, countWords, withinCapture } from '@/lib/meetings/refine/lines'
-import { audioReadUrl, deleteStoredAudio } from '@/lib/meetings/refine/storage'
+import { audioReadUrl, deleteAudio } from '@/lib/meetings/refine/storage'
 import { batchSpeechModel } from '@/lib/speech/batch/catalog'
 import { BatchSpeechError, transcribeBatch } from '@/lib/speech/batch/elevenlabs'
 
@@ -51,12 +51,13 @@ export async function awaitsRefinement(request: RefineRequest): Promise<boolean>
 
 /**
  * Deletes the audio of tracks that were uploaded. Audio that never arrived is left to the sweep,
- * since an upload under way may yet finish.
+ * since an upload under way may yet finish. The sweep deletes these again too, once no upload URL
+ * can still write.
  */
 async function deleteUploaded(rows: AudioRow[]): Promise<void> {
   for (const row of rows) {
     try {
-      await deleteStoredAudio(row)
+      await deleteAudio(row.storageKey)
     } catch (error) {
       logger.warn('Could not delete meeting audio; the sweep will', {
         meetingId: row.meetingId,
@@ -263,4 +264,22 @@ export async function refineMeeting(
     )
   }
   await deleteUploaded(uploaded)
+}
+
+/**
+ * One attempt at a capture's second transcription. A failure is thrown for another attempt, and on
+ * the last one gives up on it, which asks for the summary from the live lines.
+ */
+export async function refineOrAbandon(request: RefineRequest, lastAttempt: boolean): Promise<void> {
+  try {
+    await refineMeeting(request, { lastAttempt })
+  } catch (error) {
+    if (!lastAttempt) throw error
+    logger.error('Gave up on transcribing a meeting again', {
+      meetingId: request.meetingId,
+      capture: request.capture,
+      error: getErrorMessage(error),
+    })
+    await abandonRefinement(request, 'never_finished')
+  }
 }
