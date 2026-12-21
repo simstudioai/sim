@@ -9,6 +9,7 @@
  *   membership or a session, or takes over the Sim links they still use;
  * - the retired workspace expires while its member is still in the organization, before a queued
  *   restore runs, as they rejoin, or the day they leave, or does not come back with Platform access;
+ * - workspace access granted at the moment of a switch survives it;
  * - a deleted workspace's report loses the date it was due once its member rejoins;
  * - leaving restarts the records of an earlier retirement along with the current one's;
  * - a switch that fails partway leaves some of their access gone;
@@ -83,6 +84,7 @@ import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import {
   acceptInvitation,
@@ -103,6 +105,7 @@ import {
   updateOrganizationMember,
 } from '@/lib/organizations/application/members'
 import { organizationOperations } from '@/lib/organizations/application/operations'
+import { assertCanHoldWorkspaceAccess } from '@/lib/organizations/members/seat-class'
 import { ensureMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import { archiveExpiredRetiredWorkspaces } from '@/lib/workspaces/member-workspaces/retired'
 import { attachOwnedWorkspacesToOrganization } from '@/lib/workspaces/organization-workspaces'
@@ -117,6 +120,23 @@ import { reconcileUsersProjection } from '@/ee/scim/lib/projection/reconcile-use
 import { buildOrderKey } from '@/ee/scim/lib/repository/users'
 
 const DAY_MS = 86_400_000
+
+/** Resolves, once called, when another connection is waiting on a lock `tx` holds. */
+async function waitsOn(tx: DbTransaction): Promise<() => Promise<void>> {
+  const [holder] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+  return () =>
+    vi.waitFor(
+      async () => {
+        const [state] = await runOutsideTransactionContext(() =>
+          db.execute<{ waiting: boolean }>(
+            sql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${holder.pid}::int = ANY(pg_blocking_pids(pid))) AS waiting`
+          )
+        )
+        expect(state.waiting).toBe(true)
+      },
+      { timeout: 4_000, interval: 25 }
+    )
+}
 
 describe('Search-only members in PostgreSQL', () => {
   let organizationId: string
@@ -372,6 +392,31 @@ describe('Search-only members in PostgreSQL', () => {
     expect(await countMemberSeats(db, organizationId)).toBe(2)
   })
 
+  it('takes back workspace access granted as the switch started', async () => {
+    await db
+      .delete(permissions)
+      .where(and(eq(permissions.userId, memberId), eq(permissions.entityId, teamWorkspaceId)))
+    let switched: ReturnType<typeof change> | undefined
+    await db.transaction(async (tx) => {
+      await assertCanHoldWorkspaceAccess(tx, teamWorkspaceId, memberId)
+      await tx.insert(permissions).values({
+        id: generateId(),
+        userId: memberId,
+        entityType: 'workspace',
+        entityId: teamWorkspaceId,
+        permissionType: 'read',
+      })
+      const waiting = await waitsOn(tx)
+      switched = runOutsideTransactionContext(() => change({ seatClass: 'search' }))
+      await waiting()
+    })
+    await switched
+    expect(await grantsOf(memberId)).toEqual([])
+    await expect(
+      db.transaction((tx) => assertCanHoldWorkspaceAccess(tx, teamWorkspaceId, memberId))
+    ).rejects.toMatchObject({ code: 'conflict' })
+  })
+
   it('ends workspace access on a switch without deleting work or ending the membership', async () => {
     expect(await ensureMemberWorkspace({ organizationId, userId: memberId })).toBe('created')
     const before = await memberWorkspace()
@@ -492,20 +537,10 @@ describe('Search-only members in PostgreSQL', () => {
         role: 'member',
         seatClass: 'search',
       })
-      const [holder] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      const waiting = await waitsOn(tx)
       /** It picks the workspace before the join is visible, then waits for the person's lock. */
       sweep = runOutsideTransactionContext(() => archiveExpiredRetiredWorkspaces())
-      await vi.waitFor(
-        async () => {
-          const [state] = await runOutsideTransactionContext(() =>
-            db.execute<{ waiting: boolean }>(
-              sql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${holder.pid}::int = ANY(pg_blocking_pids(pid))) AS waiting`
-            )
-          )
-          expect(state.waiting).toBe(true)
-        },
-        { timeout: 4_000, interval: 25 }
-      )
+      await waiting()
     })
     expect(await sweep).toMatchObject({ failed: 0 })
     expect((await memberWorkspace()).archivedAt).toBeNull()

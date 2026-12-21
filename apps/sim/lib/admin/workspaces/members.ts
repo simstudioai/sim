@@ -162,7 +162,6 @@ export const addAdminWorkspaceMember = defineAdminUseCase(
       email: user.email,
       image: user.image,
     })
-    await assertCanHoldWorkspaceAccess(db, workspaceId, userId)
     const toMember = (row: {
       id: string
       permissionType: PermissionLevel
@@ -235,22 +234,25 @@ export const addAdminWorkspaceMember = defineAdminUseCase(
      * here. Conflicting on the uniqueness constraint settles it as the requested role instead of
      * failing the loser with a 500 for a request that did what it asked.
      */
-    const [written] = await db
-      .insert(permissions)
-      .values({
-        id: permissionId,
-        userId,
-        entityType: 'workspace',
-        entityId: workspaceId,
-        permissionType: permissionLevel,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [permissions.userId, permissions.entityType, permissions.entityId],
-        set: { permissionType: permissionLevel, updatedAt: now },
-      })
-      .returning({ id: permissions.id, createdAt: permissions.createdAt })
+    const [written] = await db.transaction(async (tx) => {
+      await assertCanHoldWorkspaceAccess(tx, workspaceId, userId)
+      return tx
+        .insert(permissions)
+        .values({
+          id: permissionId,
+          userId,
+          entityType: 'workspace',
+          entityId: workspaceId,
+          permissionType: permissionLevel,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [permissions.userId, permissions.entityType, permissions.entityId],
+          set: { permissionType: permissionLevel, updatedAt: now },
+        })
+        .returning({ id: permissions.id, createdAt: permissions.createdAt })
+    })
 
     /** A returned id we did not mint means the conflict branch amended an existing membership. */
     const wasCreated = written?.id === permissionId

@@ -2,7 +2,7 @@ import { member, type MemberSeatClass, workspace } from '@sim/db/schema'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
 /** Refuses a Search-only owner or admin, whichever of the two is being changed. */
 export function assertRoleFitsSeatClass(
@@ -27,17 +27,21 @@ export function assertSeatClassAllowsWorkspaces(seatClass: MemberSeatClass | und
   }
 }
 
-/** {@link assertSeatClassAllowsWorkspaces} for a writer that has only the workspace. */
+/**
+ * {@link assertSeatClassAllowsWorkspaces} for a writer that has only the workspace. Holds the member
+ * row until commit, so a switch to Search-only waits and then takes back what this one grants.
+ */
 export async function assertCanHoldWorkspaceAccess(
-  executor: DbOrTx,
+  tx: DbTransaction,
   workspaceId: string,
   userId: string
 ): Promise<void> {
-  const [row] = await executor
+  const [row] = await tx
     .select({ seatClass: member.seatClass })
     .from(member)
     .innerJoin(workspace, eq(workspace.organizationId, member.organizationId))
     .where(and(eq(workspace.id, workspaceId), eq(member.userId, userId)))
+    .for('share', { of: member })
     .limit(1)
   assertSeatClassAllowsWorkspaces(row?.seatClass)
 }
