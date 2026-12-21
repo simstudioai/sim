@@ -1,13 +1,13 @@
 ---
 title: Sim Desktop
-description: Install Sim Desktop on macOS or Windows and choose how Sim can use your browser, terminal, local files, and Mac apps in Chat.
+description: Install the macOS app and configure browser, terminal, local file, and available Mac app controls.
 ---
 
 import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 import { Image } from '@/components/ui/image'
 
-Sim Desktop opens your Sim workspace in a desktop app for macOS and Windows. It adds a built-in browser, terminal sessions, local file tools, and native notifications. Available builds and deployments can also provide native Mac app control. Your account, workspaces, and workflows are shared with the web app.
+Sim Desktop opens your Sim workspace in a macOS app. It adds a built-in browser, terminal sessions, local file tools, and native notifications. Available builds and deployments can also provide native Mac app control. Your account, workspaces, and workflows are shared with the web app.
 
 <Image
   variant="overview"
@@ -18,27 +18,22 @@ Sim Desktop opens your Sim workspace in a desktop app for macOS and Windows. It 
   height={1200}
 />
 
-## What can Sim do in the desktop app?
+## What can Sim do on my Mac?
 
-In Chat, ask Sim to use a site you signed into in the built-in browser, search an approved folder, or run a local command. For example, ask “Find the latest invoice in my Downloads folder and summarize it.” If Sim asks for access, select the folder containing the invoice. Content Sim reads can be sent to your deployment and model.
+In the Sim Desktop app, use Chat to work with local files, websites, and terminal sessions. For example, ask “Find the most recent invoice in my Downloads folder and summarize it.” If Sim requests access, choose the folder that contains the invoice. File contents Sim reads can be sent to your Sim deployment and model.
 
-If Sim can’t use a tool, check its [access settings](#browser-terminal-and-local-files) on this computer. Browser, Terminal, and local file tools have separate permissions. Controlling another desktop app requires [Computer Use](#native-mac-app-control), available on supported Macs only.
+If Sim can’t complete a task, check the permission for that task on this Mac.
+
+- **Read a local file.** Review approved folders under **File → Folder Access…**. You can grant access to one folder without enabling **Full file access**.
+- **Use a website.** Turn on **Let Chat browse the web** in **Settings → Browser** and sign in to the site in Sim’s built-in browser.
+- **Run a command.** Check **Let Chat run commands** in **Settings → Terminal**. Commands run with your Mac account’s permissions and can modify files outside approved folders.
+- **Control a Mac app.** Look for **Computer Use** in **Settings → Desktop**. It requires macOS 14 or later and a supported build and deployment. See [Native Mac-app control](#native-mac-app-control) for the required permissions and excluded apps.
 
 ## Download and requirements
 
-### Windows
-
-**[Download Sim Desktop for Windows](https://www.sim.ai/api/desktop/update/download?platform=windows)**
-
-The x64 installer supports Windows 10 version 1809 or later and Windows 11. Run `Sim-<version>-x64.exe` to install for your Windows account without administrator privileges.
-
-On a self-hosted deployment, use `https://sim.example.com/api/desktop/update/download?platform=windows` with your own hostname. If you get a `.dmg` file, your server may predate Windows support. Ask your operator for the Windows installer.
-
-### macOS
-
 **[Download Sim Desktop for macOS](https://www.sim.ai/api/desktop/update/download)**
 
-The official build is signed and notarized. One universal installer supports Apple Silicon and Intel Macs running **macOS 12 Monterey or later**.
+The official build is signed and notarized. One universal installer supports Apple Silicon and Intel Macs running **macOS 12 Monterey or later**. Use the web app on other platforms.
 
 The download link redirects to the latest available desktop installer for that deployment. To install a specific version, download `Sim-<version>-universal.dmg` from [GitHub releases](https://github.com/simstudioai/sim/releases).
 
@@ -51,8 +46,6 @@ You need outbound access to your Sim deployment and GitHub's release downloads. 
 See [Desktop app on your deployment](/platform/self-hosting/desktop) for server URLs, update channels, and network troubleshooting.
 
 ## Deploy with MDM
-
-These instructions apply to macOS.
 
 Each release also includes an installer package, `Sim-<version>-universal.pkg`, for Jamf Pro, Microsoft Intune, Kandji, or another MDM that installs packages. **[Download the latest package](https://www.sim.ai/api/desktop/update/download?format=pkg)**, or pick a version from [GitHub releases](https://github.com/simstudioai/sim/releases). On a self-hosted deployment, use your own endpoint, such as `https://sim.example.com/api/desktop/update/download?format=pkg`.
 
@@ -85,12 +78,12 @@ Sim reads the setting at launch, from an installed configuration profile or, fai
 <Steps>
 <Step>
 
-### Install Sim
+### Install in Applications
 
-On Windows, run the downloaded installer and open Sim. On macOS, open the disk image and drag Sim to **Applications**. Launch it from there.
+Open the disk image and drag Sim to **Applications**. Launch it from there.
 
 <Callout type="warn">
-  On macOS, automatic self-update requires a Developer ID build installed in Applications. Builds elsewhere use the manual installer update path.
+  Automatic self-update requires a Developer ID build installed in Applications. Builds elsewhere use the manual installer update path.
 </Callout>
 
 </Step>
@@ -98,7 +91,7 @@ On Windows, run the downloaded installer and open Sim. On macOS, open the disk i
 
 ### Choose your server
 
-A fresh official install opens Sim Cloud. If you self-host, choose **Sim → Server…** on macOS or **File → Server…** on Windows and enter your deployment's origin before signing in.
+A fresh official install opens Sim Cloud. If you self-host, choose **Sim → Server…** in the menu bar and enter your deployment's origin before signing in.
 
 </Step>
 <Step>
@@ -117,7 +110,7 @@ The app has its own session. Signing out of the app does not sign you out of Sim
 | Capability | Behavior |
 | --- | --- |
 | **Browser** | Open websites in tabs with their own sessions and saved passwords. Chat can use the sites you sign into here. |
-| **Terminal** | Open local shell sessions beside Chat. Chat can run commands in those sessions; tmux is available on macOS. |
+| **Terminal** | Open local shell sessions beside Chat. Chat can run commands in those sessions; tmux and shell integration are supported. |
 | **Local file tools** | Read and search folders you approve, import files, and use authorized files in browser uploads. |
 | **Notifications** | Receive a notification when Chat finishes responding. Clicking it opens that chat. Errors and turns with queued follow-up messages do not produce completion notifications. |
 | **Control Center** | Open recent chats from Sim's menu-bar icon. |
@@ -154,17 +147,13 @@ With **Ask before using a new app** on, use **Revoke** under **Approved apps** t
 
 ### Terminal access
 
-Terminal commands run with your operating system account's permissions. They can modify files outside selected-folder grants; those grants do not confine the shell. Turn off **Let Chat run commands** in **Settings → Terminal** to remove this capability.
+Terminal commands run with your macOS account's permissions. They can modify files outside selected-folder grants; those grants do not confine the shell. Turn off **Let Chat run commands** in **Settings → Terminal** to remove this capability.
 
 Command confirmation depends on Chat's tool-permission settings and whether the run is interactive. With approvals enabled, command runs can wait for approval unless the tool is auto-allowed. Noninteractive runs do not wait for a per-command decision.
 
-### Windows terminal
-
-Sim Desktop uses PowerShell 7 when available, then Windows PowerShell 5.1. If Terminal falls back to Command Prompt (`cmd.exe`), you can type commands yourself, but Sim cannot run them for you. Check that PowerShell is available on your `Path` and that PSReadLine loads for shell integration.
-
 ## Settings
 
-**Desktop**, **Browser**, and **Terminal** appear in **Settings** when the app provides the corresponding capability. They apply to this computer. The tables below show macOS settings.
+**Desktop**, **Browser**, and **Terminal** appear in **Settings** when the app provides the corresponding capability. They apply to this Mac.
 
 ### Desktop
 
@@ -203,13 +192,13 @@ This section also shows the installed version and a downloaded version waiting f
 
 ### Terminal
 
-Use **Let Chat run commands** to enable or disable Terminal. **Default zoom** controls text size. **Theme** is available on macOS.
+Use **Let Chat run commands** to enable or disable Terminal. **Theme** and **Default zoom** control its appearance.
 
-On Windows, find **Settings…**, **Server…**, and **Sign Out** under **File**, and **Check for Updates…** under **Help**. On macOS, the **Sim** menu contains **Settings…**, **Server…**, **Check for Updates…**, and **Sign Out**.
+The **Sim** menu also contains **Settings…**, **Server…**, **Check for Updates…**, and **Sign Out**.
 
 ## Keyboard shortcuts
 
-The [workflow and table shortcuts](/keyboard-shortcuts) also work in Desktop. The shortcuts below are for macOS. On Windows, use **Alt + Left** and **Alt + Right** for navigation and **F5** to reload. Focus determines whether a shortcut acts on Sim, the browser, or Terminal.
+The [workflow and table shortcuts](/keyboard-shortcuts) also work in Desktop. Focus determines whether a shortcut acts on Sim, the browser, or Terminal.
 
 | Shortcut | Action |
 | --- | --- |
@@ -239,9 +228,7 @@ The last two shortcuts apply to Browser. With Sim focused, `Cmd` + `L` opens Log
 
 ## Updates
 
-The app checks the deployment it is connected to for updates. On Windows, choose **Help → Check for Updates…**. Restarting to apply a downloaded update runs the installer and reopens Sim. Save your work first, especially if a terminal command is running.
-
-On macOS, choose **Sim → Check for Updates…**. Update behavior depends on how you installed Sim.
+The app checks the deployment it is connected to for updates. It does not force a restart during your session.
 
 | Installation | Update behavior |
 | --- | --- |
