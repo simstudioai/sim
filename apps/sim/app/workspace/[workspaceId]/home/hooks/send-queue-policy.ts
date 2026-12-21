@@ -12,7 +12,7 @@ import type { QueuedMothershipMessage, SendRetry } from '@/stores/mothership-que
  * - `busy`: the server refused it because another turn held the chat;
  * - `stop-failed`: the Stop it waited on did not settle, so it was not sent.
  */
-export type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
+type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
 
 /** A withdrawal, or `failed`: the send failed outright and the user decides what next. */
 export type RequeueReason = WithdrawalReason | 'failed'

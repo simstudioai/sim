@@ -3525,7 +3525,7 @@ export function useChat(
   const notifyTurnEnded = useCallback(
     (options: { error: boolean; skipQueueDispatch?: boolean }) => {
       const queue = useMothershipQueueStore.getState().queues[chatKeyRef.current]
-      const hasQueuedFollowUp = !options.error && (queue?.length ?? 0) > 0
+      const hasQueuedFollowUp = !options.error && (queue?.some(holdsPlace) ?? false)
       if (!options.error) {
         const cid = chatIdRef.current
         if (cid && onStreamEndRef.current) {
@@ -3541,17 +3541,26 @@ export function useChat(
   )
 
   const createQueuedMessage = useCallback(
-    (payload: SendPayload, resumeUserMessageId?: string): QueuedMothershipMessage => {
+    (
+      payload: SendPayload,
+      resumeUserMessageId?: string,
+      /** The chat the message belongs to, when it is not the one on screen. */
+      ownChatId?: string
+    ): QueuedMothershipMessage => {
       const id = generateId()
-      const handoffChatId = selectedChatIdRef.current ?? chatIdRef.current
+      const shownChatId = selectedChatIdRef.current ?? chatIdRef.current
+      const elsewhere = ownChatId !== undefined && ownChatId !== shownChatId
+      const handoffChatId = elsewhere ? ownChatId : shownChatId
       const cachedActiveStreamId = handoffChatId
         ? queryClient.getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(handoffChatId))
             ?.activeStreamId
         : undefined
       const supersededStreamId =
-        streamIdRef.current ||
-        activeTurnRef.current?.userMessageId ||
-        locallyTerminalStreamIdRef.current ||
+        (elsewhere
+          ? null
+          : streamIdRef.current ||
+            activeTurnRef.current?.userMessageId ||
+            locallyTerminalStreamIdRef.current) ||
         cachedActiveStreamId ||
         null
 
@@ -3607,7 +3616,7 @@ export function useChat(
         }
       }
       const queue = useMothershipQueueStore.getState().queues[chatKeyRef.current]
-      const hasQueuedFollowUp = !isError && (queue?.length ?? 0) > 0
+      const hasQueuedFollowUp = !isError && (queue?.some(holdsPlace) ?? false)
       const completedChatId = options?.targetChatId ?? chatIdRef.current
       if (!isError && !hasQueuedFollowUp && completedChatId) {
         void getDesktopBridge()?.settings?.notify({
@@ -4569,7 +4578,7 @@ export function useChat(
          exception is a held send adopted from a dead mount of this surface in that
          window, which can be older; it lands behind this one. */
       useMothershipQueueStore.getState().insertAt(requeueKey, requeueIndex, {
-        ...createQueuedMessage(payload, result.userMessageId),
+        ...createQueuedMessage(payload, result.userMessageId, chatless ? undefined : requeueKey),
         ...requeuedFields(result.reason, 0, chatless ? heldSendSurface : undefined),
         admissionUnknown: result.admissionUnknown,
       })

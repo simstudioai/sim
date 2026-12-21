@@ -5398,6 +5398,17 @@ describe('useChat remount send recovery', () => {
       ).toEqual(['Compare the tables'])
       expect(getResult().messages).toEqual([])
       expect(getResult().error).toBeNull()
+
+      navigate('chat-left', history)
+      const [refused] = getResult().messageQueue
+      await act(async () => {
+        void getResult().sendNow(refused.id)
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      expect(state.postBodies.at(-1)).toMatchObject({
+        message: 'Compare the tables',
+        chatId: 'chat-left',
+      })
     })
 
     it('attaches to a turn that started although its send came back as a server error', async () => {
