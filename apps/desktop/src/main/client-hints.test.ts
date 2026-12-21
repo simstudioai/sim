@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 // client-hints reads @/main/navigation, which imports electron.
 vi.mock('electron', () => import('@/test/electron-mock'))
 
-import { lowEntropyClientHints } from '@/main/client-hints'
+import { lowEntropyClientHints, withClientHints } from '@/main/client-hints'
 
 describe('lowEntropyClientHints', () => {
   // GREASE brands Chrome itself sent at these versions; an odd major puts Chromium first.
@@ -17,5 +17,38 @@ describe('lowEntropyClientHints', () => {
       'sec-ch-ua-mobile': '?0',
       'sec-ch-ua-platform': platformHint,
     })
+  })
+})
+
+describe('withClientHints', () => {
+  const headers = { 'User-Agent': 'ua' }
+
+  it('adds the missing hints to a request to a potentially trustworthy URL', () => {
+    const sent = withClientHints({
+      url: 'https://example.com/',
+      resourceType: 'mainFrame',
+      requestHeaders: headers,
+    })
+    expect(Object.keys(sent)).toEqual(
+      expect.arrayContaining(['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'])
+    )
+  })
+
+  it.each([
+    ['plain HTTP', 'http://example.com/', 'mainFrame'],
+    ['a WebSocket handshake', 'wss://example.com/socket', 'webSocket'],
+    ['an unparseable URL', 'not a url', 'xhr'],
+  ] as const)('leaves %s untouched', (_name, url, resourceType) => {
+    expect(withClientHints({ url, resourceType, requestHeaders: headers })).toBe(headers)
+  })
+
+  it('keeps a hint Chromium already sent', () => {
+    const sent = withClientHints({
+      url: 'https://example.com/',
+      resourceType: 'xhr',
+      requestHeaders: { 'Sec-CH-UA': '"Chromium";v="1"' },
+    })
+    expect(sent['Sec-CH-UA']).toBe('"Chromium";v="1"')
+    expect(sent).not.toHaveProperty('sec-ch-ua')
   })
 })
