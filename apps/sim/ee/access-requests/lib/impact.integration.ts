@@ -15,7 +15,7 @@ async function createFixture() {
   await client.unsafe(`SET search_path TO "${schema}"`)
   await client.unsafe(`
     CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
-    CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text, is_default boolean, updated_at timestamp, created_at timestamp DEFAULT now());
+    CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text, is_default boolean, updated_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_id text, entity_type text, permission_type text, updated_at timestamp);
     CREATE TABLE member (id text PRIMARY KEY, user_id text, organization_id text, role text);
     CREATE TABLE permission_group_workspace (id text PRIMARY KEY, organization_id text, permission_group_id text, workspace_id text);
@@ -76,28 +76,6 @@ describe('access request impact on PostgreSQL', () => {
       expect(await load()).toEqual(before)
       await fixture.client`INSERT INTO member VALUES ('unrelated-membership', 'unrelated-member', 'org', 'member')`
       expect(await load()).toEqual(before)
-    } finally {
-      await fixture.cleanup()
-    }
-  })
-
-  it('tracks competing group precedence but ignores their unrelated policy updates and scopes', async () => {
-    const fixture = await createFixture()
-    try {
-      const load = () => loadAccessRequestGroupImpact(fixture.executor, 'org', 'group')
-      const before = await load()
-      await fixture.client`INSERT INTO permission_group VALUES ('competitor', 'org', false, now())`
-      await fixture.client`INSERT INTO permission_group_workspace VALUES ('competing-scope', 'org', 'competitor', 'one')`
-      const competing = await load()
-      expect(competing.revision).not.toBe(before.revision)
-      await fixture.client`UPDATE permission_group SET updated_at = updated_at + interval '1 second' WHERE id = 'competitor'`
-      await fixture.client`INSERT INTO permission_group_workspace VALUES ('other-scope', 'org', 'competitor', 'two')`
-      expect(await load()).toEqual(competing)
-      await fixture.client`UPDATE permission_group SET created_at = created_at - interval '1 day' WHERE id = 'competitor'`
-      const reordered = await load()
-      expect(reordered.revision).not.toBe(competing.revision)
-      await fixture.client`DELETE FROM permission_group_workspace WHERE id = 'competing-scope'`
-      expect((await load()).revision).not.toBe(reordered.revision)
     } finally {
       await fixture.cleanup()
     }

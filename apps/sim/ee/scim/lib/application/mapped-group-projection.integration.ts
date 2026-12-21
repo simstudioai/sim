@@ -67,14 +67,11 @@ import {
   member,
   organization,
   outboxEvent,
-  permissionGroup,
-  permissionGroupMember,
   permissions,
   project,
   scimConnection,
   scimGroupMapping,
   scimGroupMember,
-  scimProjectionGrant,
   scimUser,
   ssoDomain,
   ssoProvider,
@@ -1056,59 +1053,6 @@ describe('the scheduled reconcile of a settled directory', () => {
     expect(repair.lockingTransactions).toBe(1)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
   }, 600_000)
-
-  it('projects nothing from a legacy permission-group mapping or its recorded grant', async () => {
-    const directory = await seedDirectory()
-    const [mapped, recorded] = [generateId(), generateId()]
-    await db.insert(permissionGroup).values(
-      [mapped, recorded].map((id) => ({
-        id,
-        organizationId: directory.organizationId,
-        name: `Legacy ${id}`,
-        createdBy: directory.ownerId,
-        membershipMode: 'explicit',
-      }))
-    )
-    await db.insert(scimGroupMapping).values({
-      id: generateId(),
-      groupId: directory.groupId,
-      targetKind: 'permission_group',
-      permissionGroupId: mapped,
-    })
-    const people = await seedProjectedGroup(directory, 2)
-    const legacyGrant = generateId()
-    await db.insert(scimProjectionGrant).values({
-      id: legacyGrant,
-      connectionId: directory.connectionId,
-      scimUserId: people[0].scimUserId,
-      targetKind: 'permission_group',
-      targetId: recorded,
-    })
-    await db
-      .update(scimConnection)
-      .set({ reconciledAt: null })
-      .where(eq(scimConnection.id, directory.connectionId))
-    lockingTransactions.clear()
-
-    const report = await reconcileConnection({
-      id: directory.connectionId,
-      organizationId: directory.organizationId,
-    })
-
-    expect(report).toMatchObject({ grantsAdded: 0, grantsRemoved: 0 })
-    expect(lockingTransactions.size).toBe(0)
-    const governed = await db
-      .select({ userId: permissionGroupMember.userId })
-      .from(permissionGroupMember)
-      .where(inArray(permissionGroupMember.permissionGroupId, [mapped, recorded]))
-    expect(governed).toEqual([])
-    const kept = await db
-      .select({ id: scimProjectionGrant.id })
-      .from(scimProjectionGrant)
-      .where(eq(scimProjectionGrant.id, legacyGrant))
-    expect(kept).toEqual([{ id: legacyGrant }])
-    expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
-  }, 120_000)
 })
 
 describe('the backstops', () => {

@@ -4,7 +4,6 @@ import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, asc, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
-import { PROJECTION_TARGET_KINDS } from '@/ee/scim/lib/projection/grants'
 import type { ScimFilterTerm, ScimGroupFilterField } from '@/ee/scim/lib/protocol/filter'
 import { buildOrderKey } from '@/ee/scim/lib/repository/users'
 
@@ -273,12 +272,7 @@ export async function groupHasMappings(tx: DbOrTx, groupId: string): Promise<boo
   const [row] = await tx
     .select({ id: scimGroupMapping.id })
     .from(scimGroupMapping)
-    .where(
-      and(
-        eq(scimGroupMapping.groupId, groupId),
-        inArray(scimGroupMapping.targetKind, PROJECTION_TARGET_KINDS)
-      )
-    )
+    .where(eq(scimGroupMapping.groupId, groupId))
     .limit(1)
   return Boolean(row)
 }

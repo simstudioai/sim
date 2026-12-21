@@ -8,7 +8,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, eq, sql } from 'drizzle-orm'
 import type { ScimGroupMappingView } from '@/lib/api/contracts/organization-scim'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -21,8 +21,7 @@ import {
   type ScimAdminUseCaseArgs,
 } from '@/ee/scim/lib/application/authorized-scim-admin-use-case'
 import { scimAdminOperations } from '@/ee/scim/lib/application/operations'
-import { mappingTargetKind } from '@/ee/scim/lib/projection/directory-grants'
-import { type MappingRow, PROJECTION_TARGET_KINDS } from '@/ee/scim/lib/projection/grants'
+import type { MappingRow } from '@/ee/scim/lib/projection/grants'
 import { reconcileUsersProjectionInBatches } from '@/ee/scim/lib/projection/reconcile-user'
 
 /**
@@ -32,15 +31,12 @@ import { reconcileUsersProjectionInBatches } from '@/ee/scim/lib/projection/reco
  * a workspace at a level, or the organization admin role. Changing a mapping
  * re-projects every member of the group at once, so the change takes effect
  * without waiting for the directory's next cycle.
- *
- * Legacy `permission_group` rows, kept until a data cleanup deletes them, are
- * left out of every listing and are never projected.
  */
 
 const MAPPING_COLUMNS = {
   id: scimGroupMapping.id,
   groupId: scimGroupMapping.groupId,
-  targetKind: mappingTargetKind,
+  targetKind: scimGroupMapping.targetKind,
   workspaceId: scimGroupMapping.workspaceId,
   permissionType: scimGroupMapping.permissionType,
   role: scimGroupMapping.role,
@@ -91,12 +87,7 @@ export const listScimGroupMappings = defineAuthorizedScimAdminUseCase({
             eq(workspace.organizationId, input.organizationId)
           )
         )
-        .where(
-          and(
-            eq(scimGroup.connectionId, connection.id),
-            inArray(scimGroupMapping.targetKind, PROJECTION_TARGET_KINDS)
-          )
-        ),
+        .where(eq(scimGroup.connectionId, connection.id)),
       db
         .select({ groupId: scimGroupMember.groupId, value: count() })
         .from(scimGroupMember)
