@@ -89,6 +89,15 @@ export const meetingRecorderRoutePolicy = {
   }),
 }
 
+/** The browser extension sends who Meet showed speaking every few seconds, apart from the recorder. */
+export const meetSpeakersRoutePolicy = {
+  ...meetingRecorderRoutePolicy,
+  rateLimit: internalRateLimits.user({
+    bucketName: 'meetings-meet-speakers',
+    config: BUSY_BUCKET,
+  }),
+}
+
 export function presentRecording(row: Recording & { keyterms?: string[] }) {
   return {
     meeting: {

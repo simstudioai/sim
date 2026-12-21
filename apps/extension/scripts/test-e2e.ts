@@ -17,6 +17,7 @@ import {
 import {
   type AppToExtensionMessage,
   extensionToAppMessageSchema,
+  MEET_SPEAKERS_PATH,
   pageSnapshotSchema,
   SIM_LINK_HOSTS,
   SIM_LINK_SUGGESTIONS_PATH,
@@ -40,11 +41,29 @@ const secretReveal = renderToStaticMarkup(
 )
 let linksChecks = 0
 let shortHostVisits = 0
+/** What the extension sent Sim about Meet speakers, and how; and whether Sim says it records. */
+const meetRequests: { body: unknown; session: boolean; origin: string | null }[] = []
+let meetRecording = true
+let meetGarbled = false
+/** How far the fixture's clock runs ahead of the browser's. */
+const SIM_AHEAD_MS = 90_000
 const fixture = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
-  fetch(request) {
+  async fetch(request) {
     const url = new URL(request.url)
+    if (url.pathname === MEET_SPEAKERS_PATH) {
+      meetRequests.push({
+        body: await request.json(),
+        session: request.headers.get('cookie')?.includes('fixture-session=present') === true,
+        origin: request.headers.get('origin'),
+      })
+      // Such as a proxy's own page, which says nothing of whether Sim kept the turns.
+      if (meetGarbled) return new Response('<p>Please wait</p>')
+      // Each answer takes a little longer or shorter than the last, as over a real network.
+      const now = Date.now() + SIM_AHEAD_MS + (meetRequests.length % 3) * 40
+      return Response.json({ recording: meetRecording, now })
+    }
     if (url.pathname === '/sign-in')
       return new Response('Fixture session created', {
         headers: { 'set-cookie': 'fixture-session=present; Path=/; HttpOnly; SameSite=Lax' },
@@ -157,8 +176,24 @@ try {
   assert(built.status === 0, `Extension build failed: ${built.stderr}`)
   const manifest = JSON.parse(await readFile(resolve(extensionPath, 'manifest.json'), 'utf8'))
   // Pregrants isolate routing from consent.
-  manifest.host_permissions.push(`${pageOrigin}/*`)
+  manifest.host_permissions.push(`${pageOrigin}/*`, 'https://meet.google.com/*')
   await writeFile(resolve(extensionPath, 'manifest.json'), JSON.stringify(manifest))
+  // Chrome's permission prompt cannot be answered here, so its event is raised by hand.
+  const keepPermissionListeners = () => {
+    const listeners: ((permissions: chrome.permissions.Permissions) => void)[] = []
+    Object.assign(globalThis, { permissionListeners: listeners })
+    const { onAdded } = chrome.permissions
+    const add = onAdded.addListener.bind(onAdded)
+    onAdded.addListener = (listener) => {
+      listeners.push(listener)
+      add(listener)
+    }
+  }
+  const workerBundle = resolve(extensionPath, 'background.js')
+  await writeFile(
+    workerBundle,
+    `(${keepPermissionListeners.toString()})();\n${await readFile(workerBundle, 'utf8')}`
+  )
   context = await chromium.launchPersistentContext(resolve(temporary, 'profile'), {
     channel: 'chromium',
     headless: true,
@@ -1419,6 +1454,242 @@ try {
       )
       assert((await snapshots()).length === before, 'Managing site access attached a page')
       await expect(app.locator('body')).toHaveAttribute('data-reference-request', denied.requestId)
+    }
+  )
+  await check(
+    'Meet speakers are named only once turned on, one lit participant at a time, while Sim records',
+    async () => {
+      const registered = () =>
+        worker.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length)
+      const meetSwitch = async (on: boolean) => {
+        await panel.bringToFront()
+        await app.evaluate(
+          ({ targetOrigin, sessionId }) => {
+            parent.postMessage(
+              {
+                channel: 'sim-extension',
+                version: 1,
+                type: 'action',
+                sessionId,
+                action: 'site-access',
+              },
+              targetOrigin
+            )
+          },
+          { targetOrigin: `chrome-extension://${extensionId}`, sessionId: receiverSessionId }
+        )
+        const dialog = panel.getByRole('dialog', { name: 'Page access' })
+        const toggle = dialog.getByRole('switch', {
+          name: 'Name Meet speakers in Sim meeting notes',
+        })
+        await expect(toggle).toBeEnabled()
+        await expect(toggle).toHaveAttribute('aria-checked', String(!on))
+        await panel.evaluate(() => {
+          document.body.dataset.meetAccess = 'not asked for'
+        })
+        await pointAt(toggle)
+        await toggle.click()
+        await expect(toggle)
+          .toHaveAttribute('aria-checked', String(on))
+          .catch(async (error: unknown) => {
+            const access = await panel.locator('body').getAttribute('data-meet-access')
+            throw new Error(
+              `The switch did not turn ${on ? 'on' : 'off'}; Meet access was ${access}. ${getErrorMessage(error)}`
+            )
+          })
+        const close = dialog.getByRole('button', { name: 'Close' })
+        await pointAt(close)
+        await close.click()
+        await expect.poll(registered).toBe(on ? 1 : 0)
+      }
+      assert((await registered()) === 0, 'Meet speakers were read before being turned on')
+      await panel.evaluate(() => {
+        const request = chrome.permissions.request.bind(chrome.permissions)
+        chrome.permissions.request = (async (permissions: chrome.permissions.Permissions) => {
+          document.body.dataset.meetAccess = 'asked for and never answered'
+          try {
+            const granted = await request(permissions)
+            document.body.dataset.meetAccess = granted ? 'granted' : 'denied'
+            return granted
+          } catch (error) {
+            document.body.dataset.meetAccess = `refused with ${error}`
+            throw error
+          }
+        }) as typeof chrome.permissions.request
+      })
+
+      // Synthesized from the Meet page structure anarlog's reader expects (fastrepl/anarlog,
+      // meeting-speakers.js), not recorded from a live call.
+      const tile = (id: string, participant: string, name: string) =>
+        `<div class="tile" id="${id}" data-participant-id="${participant}"><div class="frame"><div class="inner"><span data-participant-name>${name}</span></div></div></div>`
+      const meetPage = `<!doctype html><html><head><title>Meet</title><style>
+        .tile { display: inline-block; width: 160px; height: 90px; margin: 8px }
+        .outline { outline: 3px solid rgb(26, 115, 232) }
+        .border { border: 2px solid rgb(26, 115, 232) }
+        .shadow { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 0 0 3px rgb(26, 115, 232) }
+        .thin { outline: 1px solid rgb(26, 115, 232) }
+      </style></head><body><main>
+        <div class="tile" id="owner" data-participant-id="spaces/a/devices/1"><div data-self-name="Owner Person"></div><span data-participant-name>Owner Person</span></div>
+        ${tile('ana', 'spaces/a/devices/2', 'Ana Lima')}
+        ${tile('ben', 'spaces/a/devices/3', 'Ben Ode')}
+        ${tile('cy', 'spaces/a/devices/4', 'Cy Park')}
+        ${tile('dee', 'spaces/a/devices/5', 'Dee Roy')}
+        ${tile('other-dee', 'spaces/a/devices/6', 'Dee Roy')}
+        ${tile('namesake', 'spaces/a/devices/7', 'Owner Person')}
+        ${tile('ana-presenting', 'spaces/a/devices/2', 'Ana Lima (presenting)')}
+        <p>MEET_CHAT_SENTINEL</p>
+      </main></body></html>`
+      await page
+        .context()
+        .route('https://meet.google.com/**', (route) =>
+          route.fulfill({ contentType: 'text/html', body: meetPage })
+        )
+      const meet = await page.context().newPage()
+      /** Rings these elements, and no others, for `holdMs`, then rings nothing for a while. */
+      const show = async (selectors: string[], ring: string, holdMs = 1_200) => {
+        await meet.evaluate(
+          ({ selectors, ring }) => {
+            for (const element of document.querySelectorAll('.outline, .border, .shadow, .thin'))
+              element.classList.remove('outline', 'border', 'shadow', 'thin')
+            for (const selector of selectors) document.querySelector(selector)?.classList.add(ring)
+          },
+          { selectors, ring }
+        )
+        await sleep(holdMs)
+        await meet.evaluate(() => {
+          for (const element of document.querySelectorAll('.outline, .border, .shadow, .thin'))
+            element.classList.remove('outline', 'border', 'shadow', 'thin')
+        })
+        await sleep(700)
+      }
+      const sentTurns = () =>
+        meetRequests.flatMap(
+          ({ body }) =>
+            (body as { turns: { name: string; startAt: number; endAt: number }[] }).turns
+        )
+
+      await meet.goto('https://meet.google.com/abc-defg-hij')
+      await meet.bringToFront()
+      await show(['#ana .inner'], 'outline')
+      await sleep(6_000)
+      assert(meetRequests.length === 0, 'Meet speakers were sent before being turned on')
+
+      // Turning it on reads the call already open, without reloading it.
+      const onAt = Date.now()
+      await meetSwitch(true)
+      await meet.bringToFront()
+      await show(['#ana .inner'], 'outline')
+      await show(['#owner'], 'outline')
+      await show(['#namesake', '#ben'], 'outline')
+      await show(['#ben', '#cy .frame'], 'outline')
+      await show(['#dee .inner'], 'outline')
+      await show(['#ben'], 'border')
+      await show(['#cy .frame'], 'shadow')
+      await show(['#ana .inner'], 'outline', 100)
+      await show(['#ben'], 'thin')
+      await show(['#ana-presenting'], 'outline')
+      await expect
+        .poll(() => sentTurns().map(({ name }) => name), { timeout: 15_000 })
+        .toEqual(['Ana Lima', 'Ben Ode', 'Cy Park', 'Ana Lima'])
+      for (const { body, session, origin } of meetRequests) {
+        assert(session, 'Meet speakers were sent without the session')
+        assert(origin === `chrome-extension://${extensionId}`, 'Meet speakers came from elsewhere')
+        const sent = body as { turns: Record<string, unknown>[] }
+        expect(Object.keys(sent)).toEqual(['turns'])
+        for (const turn of sent.turns) {
+          expect(Object.keys(turn).sort()).toEqual(['endAt', 'name', 'startAt'])
+          const ms = Number(turn.endAt) - Number(turn.startAt)
+          assert(ms >= 400 && ms <= 2_000, `A turn of ${ms}ms does not match what Meet showed`)
+          const shownAt = Number(turn.startAt) - SIM_AHEAD_MS
+          assert(shownAt > onAt && shownAt < Date.now(), "A turn was not put on Sim's clock")
+        }
+        assert(!JSON.stringify(body).includes('SENTINEL'), 'Page content left the Meet page')
+      }
+
+      // Turns that keep coming, each under a batch's wait after the last, do not put it off.
+      const steady = sentTurns().length
+      for (const speaker of ['#ben', '#cy', '#ben', '#cy', '#ben', '#cy'])
+        await show([speaker], 'outline')
+      assert(sentTurns().length > steady, 'Turns that keep coming were never sent')
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 6)
+
+      // Access to other sites has nothing to do with Meet, so what waits to be sent still goes.
+      await show(['#ben'], 'outline')
+      assert(sentTurns().length === steady + 6, 'The turn did not wait for its batch')
+      await worker.evaluate(() => {
+        const listeners = Reflect.get(globalThis, 'permissionListeners')
+        if (listeners.length === 0) throw new Error('Nothing listens for permissions')
+        for (const listener of listeners) listener({ origins: ['https://example.com/*'] })
+      })
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 7)
+
+      // Not recording: the turns in hand are answered no, and nothing more goes until Sim is asked again.
+      meetRecording = false
+      await show(['#ben'], 'outline')
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(steady + 8)
+      const asked = meetRequests.length
+      await show(['#cy .frame'], 'outline')
+      await sleep(7_000)
+      assert(meetRequests.length === asked, 'Meet speakers were sent while Sim records nothing')
+
+      // Ben speaks across turning it off and on again. The copy reading when it was turned off
+      // stops, and the one started again asks Sim before sending a name: one turn arrives, begun
+      // after it was turned off.
+      meetRecording = true
+      const before = sentTurns().length
+      await meet.evaluate(() => document.getElementById('ben')?.classList.add('outline'))
+      await sleep(1_000)
+      const offAt = Date.now()
+      await meetSwitch(false)
+      await meetSwitch(true)
+      await meet.bringToFront()
+      await sleep(1_200)
+      await meet.evaluate(() => document.getElementById('ben')?.classList.remove('outline'))
+      await expect
+        .poll(
+          () =>
+            sentTurns()
+              .slice(before)
+              .map(({ name }) => name),
+          { timeout: 15_000 }
+        )
+        .toEqual(['Ben Ode'])
+      await sleep(6_000)
+      const again = sentTurns().slice(before)
+      assert(again.length === 1, 'Two copies read the call after turning it on again')
+      assert(
+        again[0].startAt > offAt + SIM_AHEAD_MS,
+        'The copy reading before it was turned off kept reading'
+      )
+
+      // A batch whose answer cannot be read goes again with the very same times, so Sim knows it,
+      // and no sooner for a turn that comes meanwhile.
+      const lost = sentTurns().length
+      meetGarbled = true
+      await show(['#ben'], 'outline')
+      await expect.poll(() => sentTurns().length, { timeout: 15_000 }).toBe(lost + 1)
+      meetGarbled = false
+      const failed = meetRequests.length
+      await show(['#cy'], 'outline')
+      await sleep(7_000)
+      assert(meetRequests.length === failed, 'A new turn cut short the wait after a failure')
+      await expect.poll(() => sentTurns().length, { timeout: 75_000 }).toBe(lost + 3)
+      const [first, resent, newer] = sentTurns().slice(lost)
+      expect(resent).toEqual(first)
+      expect(newer.name).toBe('Cy Park')
+
+      // A call of two is left to the desktop app.
+      const three = sentTurns().length
+      await meet.evaluate(() => {
+        for (const id of ['ben', 'cy', 'dee', 'other-dee', 'namesake', 'ana-presenting'])
+          document.getElementById(id)?.remove()
+      })
+      await show(['#ana .inner'], 'outline')
+      await sleep(6_000)
+      assert(sentTurns().length === three, 'A call of two was named from Meet')
+
+      await meetSwitch(false)
+      await meet.close()
     }
   )
   await mkdir(dirname(output), { recursive: true })

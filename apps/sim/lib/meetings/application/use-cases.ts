@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
@@ -7,8 +8,12 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  OrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
+import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import { linkStartingEvent } from '@/lib/meetings/application/calendar'
 import {
@@ -79,6 +84,55 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
     }
   >) {
     return recording.appendLines(await loadMeetingReader(context), input)
+  },
+})
+
+/** Authorizes keeping who Meet showed speaking as an upload to the recording it found. */
+const appendMeetSpeakers = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.append,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { turns: recording.ShownSpeaker[] }>) {
+    return recording.appendShownSpeakers(context, input)
+  },
+})
+
+/**
+ * Who Google Meet showed speaking, as the browser extension saw it, for the call its owner is
+ * recording now, and whether they still are. With no recording, or only a paused or abandoned one,
+ * nothing is kept and the extension stops sending. The browser's clock may be off, so each answer
+ * tells Sim's, which the extension puts its turns on.
+ *
+ * A Meet call left open beside the recorded one can show someone speaking too. Those turns only
+ * make the evidence less clear, as naming needs one name shown over most of a voice's speech, so
+ * they leave voices unnamed rather than misnamed.
+ */
+export const recordMeetSpeakers = defineAuthorizedCredentialUserUseCase({
+  operation: meetingOperations.recordMeetSpeakers,
+  async execute({
+    principal,
+    input,
+    request,
+  }: {
+    principal: SessionPrincipal
+    input: { turns: recording.ShownSpeaker[] }
+    request?: OrchestrationRequestContext
+  }) {
+    const now = Date.now()
+    const live = await recording.findLiveRecording(principal.userId)
+    if (!live) return { recording: false, now }
+    const recorded = await appendMeetSpeakers.execute({
+      principal,
+      request,
+      input: {
+        organizationId: live.organizationId,
+        meetingId: live.id,
+        turns: input.turns,
+      },
+    })
+    return { recording: recorded, now }
   },
 })
 

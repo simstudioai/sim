@@ -1,3 +1,8 @@
+import {
+  MEET_SPEAKERS_PATH,
+  meetSpeakersAnswerSchema,
+  meetSpeakersSchema,
+} from '@sim/browser-extension-protocol'
 import { IMPORT_SOURCES } from '@sim/db/constants'
 import { toWellFormed } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
@@ -193,6 +198,14 @@ export const appendMeetingLinesContract = defineRouteContract({
     }),
   },
   error: recorderError,
+})
+
+/** The browser extension's account of who Google Meet showed speaking, for the call being recorded. */
+export const recordMeetSpeakersContract = defineRouteContract({
+  method: 'POST',
+  path: MEET_SPEAKERS_PATH,
+  body: meetSpeakersSchema,
+  response: { mode: 'json', schema: meetSpeakersAnswerSchema },
 })
 
 export const meetingHeartbeatContract = defineRouteContract({
