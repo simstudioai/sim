@@ -129,7 +129,7 @@ A code goes to the address on the Sim account, so that address must receive mail
 
 `MICROSOFT_TENANT_ID` counts as your tenant only when it names one of your own. Microsoft's consumer domains, such as `outlook.com`, do not, whatever their country ending. If your organization owns a domain that looks like one, such as `live.io`, set the tenant ID (a GUID) instead.
 
-With `INSTANCE_ORG_NAME` set, an account that has to verify its email joins the organization once it has, not when it is created. If that organization requires SSO, the account joins when the code is accepted, and the person then signs in with SSO.
+With `INSTANCE_ORG_NAME` set, an account that has to verify its email joins the organization once it has, not when it is created. An account that an administrator or a directory creates joins right away. If that organization requires SSO, the account joins when the code is accepted, and the person then signs in with SSO.
 
 Sessions that are already open keep working; the check applies at the next sign-in.
 

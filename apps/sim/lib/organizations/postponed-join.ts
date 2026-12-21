@@ -6,10 +6,10 @@
 
 import { verification } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { and, eq, gt } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
-/** How long the record waits for the account's first sign-in. */
+/** How long the record waits for the account's first sign-in. An older one no longer counts. */
 const POSTPONED_JOIN_TTL_MS = 365 * 24 * 60 * 60 * 1000
 
 function postponedJoinIdentifier(userId: string): string {
@@ -32,7 +32,12 @@ export async function hasPostponedJoin(executor: DbOrTx, userId: string): Promis
   const [postponed] = await executor
     .select({ id: verification.id })
     .from(verification)
-    .where(eq(verification.identifier, postponedJoinIdentifier(userId)))
+    .where(
+      and(
+        eq(verification.identifier, postponedJoinIdentifier(userId)),
+        gt(verification.expiresAt, new Date())
+      )
+    )
     .limit(1)
   return postponed !== undefined
 }

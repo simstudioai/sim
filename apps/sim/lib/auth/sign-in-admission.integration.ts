@@ -5,11 +5,19 @@
  */
 
 import { db } from '@sim/db'
-import { account, member, organization, session, ssoProvider, user } from '@sim/db/schema'
+import {
+  account,
+  member,
+  organization,
+  session,
+  ssoProvider,
+  user,
+  verification,
+} from '@sim/db/schema'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { isAccessRestrictedRedirect, isEmailUnconfirmedRedirect } from '@/lib/auth/constants'
 
@@ -502,6 +510,27 @@ describe('an allowlisted deployment whose accounts all join one organization', (
     expect(await membershipOf(removed)).toBeUndefined()
   })
 
+  it('does not bring back a member removed after another of their sign-ins saw the join pending', async () => {
+    const { organizationId } = await provision()
+    const removed = person()
+    await signUp(removed)
+    const userId = await idOf(removed)
+    const { finishPostponedInstanceOrganizationJoin } =
+      await import('@/lib/organizations/instance-org')
+
+    await db.transaction(
+      async (tx) => {
+        /** Fixes what this sign-in reads to the time before the other one. */
+        await tx.select().from(user).where(eq(user.id, userId))
+        expect(hasSession(await verify(removed))).toBe(true)
+        await remove(removed, organizationId)
+        await finishPostponedInstanceOrganizationJoin(userId, tx)
+      },
+      { isolationLevel: 'repeatable read' }
+    )
+    expect(await membershipOf(removed)).toBeUndefined()
+  })
+
   it('does not bring back an owner who handed the organization over and was removed', async () => {
     const successor = person()
     const removed = person()
@@ -542,6 +571,41 @@ describe('an allowlisted deployment whose accounts all join one organization', (
     const credentials = { email: newcomer.email, password: PASSWORD }
     expect(hasSession(await post('/sign-in/email', credentials))).toBe(true)
     expect(await membershipOf(newcomer)).toBe('member')
+  })
+
+  it('does not add an account whose first sign-in comes after the record expired', async () => {
+    await provision()
+    const latecomer = person()
+    await signUp(latecomer)
+    const userId = await idOf(latecomer)
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId))
+    await db
+      .update(verification)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(verification.value, userId))
+
+    const credentials = { email: latecomer.email, password: PASSWORD }
+    expect(hasSession(await post('/sign-in/email', credentials))).toBe(true)
+    expect(await membershipOf(latecomer)).toBeUndefined()
+  })
+
+  it('leaves the transaction of a sign-in usable when the record cannot be read', async () => {
+    const { finishPostponedInstanceOrganizationJoin } =
+      await import('@/lib/organizations/instance-org')
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local search_path to pg_catalog`)
+      await finishPostponedInstanceOrganizationJoin(generateId(), tx)
+      await expect(tx.execute(sql`select 1 as alive`)).resolves.toMatchObject([{ alive: 1 }])
+    })
+  })
+
+  it('adds an account an administrator creates at once, though it is not verified', async () => {
+    await provision()
+    const provisioned = person()
+    await auth.api.createUser({ body: { email: provisioned.email, name: 'Provisioned' } })
+    expect(await accountOf(provisioned)).toMatchObject({ emailVerified: false })
+    expect(await membershipOf(provisioned)).toBe('member')
   })
 
   it('opens every one of several first sign-ins in the organization', async () => {

@@ -12,7 +12,11 @@ import {
   extractSessionDataFromAuthClientResult,
 } from '@/lib/auth/session-response'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
-import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
+import {
+  buildAuthCrossLink,
+  DEFAULT_POST_AUTH_ROUTE,
+  POST_AUTH_REDIRECT_STORAGE_KEY,
+} from '@/app/(auth)/auth-redirect'
 
 const logger = createLogger('useVerification')
 
@@ -92,6 +96,8 @@ interface UseVerificationReturn {
   email: string
   /** A provider sign-in is waiting for this email to be verified, and there is no session yet. */
   isSignInWaiting: boolean
+  /** Starts the sign-in over, still headed for the same destination. */
+  signInHref: string
   status: VerificationStatus
   isResending: boolean
   /** Seconds until another code may be requested; 0 when it may be now. */
@@ -132,6 +138,11 @@ export function useVerification({
   const emailParam = searchParams.get('email')
   const signInEmail = emailParam && isValidEmailSyntax(emailParam) ? emailParam : null
   const email = signInEmail || sessionEmail || storedEmail
+  const redirectAfter = searchParams.get('redirectAfter')
+  const signInHref = buildAuthCrossLink('/login', {
+    callbackUrl: redirectAfter && validateCallbackUrl(redirectAfter) ? redirectAfter : null,
+    isInviteFlow: redirectAfter?.startsWith('/invite/') ?? false,
+  })
   const isOtpComplete = otp.length === 6
 
   const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
@@ -155,9 +166,7 @@ export function useVerification({
    */
   function takeDestination(verifiedEmail: string): string {
     const destination =
-      verifiedEmail === addressBeingVerified()
-        ? resolveRedirectUrl(searchParams.get('redirectAfter'))
-        : null
+      verifiedEmail === addressBeingVerified() ? resolveRedirectUrl(redirectAfter) : null
     sessionStorage.removeItem('verificationEmail')
     sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
     return destination ?? DEFAULT_POST_AUTH_ROUTE
@@ -361,6 +370,7 @@ export function useVerification({
     otp,
     email,
     isSignInWaiting: Boolean(signInEmail),
+    signInHref,
     status,
     isResending,
     resendCountdown,

@@ -486,7 +486,8 @@ export const auth = betterAuth({
            * org-scoped enterprise settings apply to it from the start. No-ops
            * unless `INSTANCE_ORG_NAME` is set, and swallows its own failures so
            * organization setup can never block a signup. An account that still has to
-           * verify its email joins only once it has.
+           * verify its email joins only once it has. One an administrator or a directory
+           * creates joins at once, verified or not, because they put it there.
            */
           if (awaitsVerification(user, context, await getAccessControlConfig())) {
             await postponeInstanceOrganizationJoin(user.id)

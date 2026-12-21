@@ -20,6 +20,7 @@ export function VerifyContent({
     otp,
     email,
     isSignInWaiting,
+    signInHref,
     status,
     isResending,
     resendCountdown,
@@ -77,7 +78,7 @@ export function VerifyContent({
 
           {!hasAccount && (
             <AuthNavPrompt
-              href={isSignInWaiting ? '/login' : '/signup'}
+              href={isSignInWaiting ? signInHref : '/signup'}
               linkLabel={isSignInWaiting ? 'Back to sign in' : 'Back to sign up'}
               onNavigate={() => {
                 if (typeof window !== 'undefined') {

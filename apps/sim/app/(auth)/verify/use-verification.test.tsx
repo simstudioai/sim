@@ -306,6 +306,17 @@ describe('a provider sign-in waiting for its email to be verified', () => {
     expect(location.href).toBe(destination)
   })
 
+  it.each([
+    [destination, `/login?${new URLSearchParams({ callbackUrl: destination })}`],
+    ['/invite/i1', '/login?invite_flow=true&callbackUrl=%2Finvite%2Fi1'],
+    ['https://elsewhere.test/', '/login'],
+  ])('starts over at sign-in still headed for %s when that is safe', (redirectAfter, href) => {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ sendCode: 'true', redirectAfter, email: 'member@example.com' })
+    )
+    expect(renderVerification().current.signInHref).toBe(href)
+  })
+
   it('says the address may not sign in instead of blaming a right code', async () => {
     const message = 'Access restricted. Please contact your administrator.'
     mocks.verify.mockResolvedValue({ error: { code: 'ACCESS_RESTRICTED', message } })
