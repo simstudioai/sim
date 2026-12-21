@@ -1,6 +1,7 @@
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { sleep } from '@sim/utils/helpers'
-import { sql } from 'drizzle-orm'
+import { randomInt } from '@sim/utils/random'
+import { type SQL, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres, { type Sql } from 'postgres'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -13,26 +14,25 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
  */
 describe('unprepared queries sent in one round trip', () => {
   let client: Sql
+  let gate: Sql
   let db: ReturnType<typeof drizzle>
+  let lockKey: number
 
-  beforeEach(() => {
-    client = postgres(readTestDatabaseUrl(), {
-      max: 1,
-      prepare: false,
-      describe_unsafe: false,
-      onnotice: () => undefined,
-    })
+  beforeEach(async () => {
+    const options = { max: 1, prepare: false, onnotice: () => undefined }
+    client = postgres(readTestDatabaseUrl(), { ...options, describe_unsafe: false })
+    gate = postgres(readTestDatabaseUrl(), options)
     db = drizzle(client)
+    lockKey = randomInt(1, 2 ** 31)
+    await gate`SELECT pg_advisory_lock(${lockKey}::bigint)`
   })
 
   afterEach(async () => {
-    await client.end({ timeout: 1 })
+    await Promise.all([client.end({ timeout: 1 }), gate.end({ timeout: 1 })])
   })
 
-  const read = async (value: string, seconds = 0) => {
-    const [row] = await db.execute<{ value: string }>(
-      sql`SELECT ${value}::text AS value, pg_sleep(${seconds}::float8)`
-    )
+  const read = async (value: string) => {
+    const [row] = await db.execute<{ value: string }>(sql`SELECT ${value}::text AS value`)
     return row.value
   }
 
@@ -42,34 +42,43 @@ describe('unprepared queries sent in one round trip', () => {
 
   const startUnencodable = () => start(db.execute(sql`SELECT ${sql.param(undefined)}::text`))
 
-  it('gives every query its own rows after one fails to encode beside a slow one', async () => {
-    await read('warm')
-    const slow = read('slow', 0.3)
-    await sleep(100)
-    const unencodable = startUnencodable()
-    const queued = read('queued')
+  /** Starts a query that runs until {@link release}, and returns once the server is running it. */
+  const startHeld = async (value: SQL) => {
+    const held = start(
+      db.execute<{ value: string }>(
+        sql`SELECT ${value} AS value FROM pg_advisory_xact_lock(${sql.raw(String(lockKey))})`
+      )
+    )
+    for (;;) {
+      const [{ waiting }] = await gate<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_locks
+        WHERE locktype = 'advisory' AND NOT granted AND objid = ${lockKey}::bigint::oid`
+      if (waiting > 0) return { held }
+      await sleep(10)
+    }
+  }
 
-    await expect(unencodable).rejects.toThrow()
-    await expect(slow).resolves.toBe('slow')
+  const release = () => gate`SELECT pg_advisory_unlock(${lockKey}::bigint)`
+
+  it('gives every query its own rows after one fails to encode beside a running one', async () => {
+    const { held } = await startHeld(sql`${'held'}::text`)
+    const unencodable = expect(startUnencodable()).rejects.toThrow()
+    const queued = read('queued')
+    await release()
+
+    await unencodable
+    await expect(held).resolves.toMatchObject([{ value: 'held' }])
     await expect(queued).resolves.toBe('queued')
     await expect(read('later')).resolves.toBe('later')
   })
 
   it('does the same beside a query that has no parameters', async () => {
-    await read('warm')
-    let slowSettled = false
-    const slow = start(
-      db.execute<{ value: string }>(sql`SELECT 'slow' AS value, pg_sleep(0.3)`)
-    ).finally(() => {
-      slowSettled = true
-    })
-    await sleep(100)
-
+    const { held } = await startHeld(sql`'held'`)
     // The driver sends more queries behind one without parameters, so this fails while it runs.
     await expect(startUnencodable()).rejects.toThrow()
-    expect(slowSettled).toBe(false)
-    const [row] = await slow
-    expect(row.value).toBe('slow')
+    await release()
+
+    await expect(held).resolves.toMatchObject([{ value: 'held' }])
     await expect(read('later')).resolves.toBe('later')
   })
 
