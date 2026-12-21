@@ -6,8 +6,13 @@ import { hmacSha256Hex } from '@sim/security/hmac'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, gte } from 'drizzle-orm'
 import { appSearchSurface, trackSearchRequest } from '@/lib/billing/search-requests/track'
+import type { OperationUseCase } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
-import { type LiveSearchInput, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import {
+  type LiveKnowledgeSearchData,
+  type LiveSearchInput,
+  searchLiveKnowledge,
+} from '@/lib/knowledge/live/application'
 
 const logger = createLogger('SearchPage')
 
@@ -77,7 +82,11 @@ async function searchRecord(principal: Principal, input: LiveSearchInput) {
 }
 
 /** A search from the Search page: a live search, recorded as one of its organization's requests. */
-export const searchFromSearchPage: typeof searchLiveKnowledge = {
+export const searchFromSearchPage: OperationUseCase<
+  typeof searchLiveKnowledge.operation,
+  LiveSearchInput,
+  LiveKnowledgeSearchData
+> = {
   operation: searchLiveKnowledge.operation,
   async execute(call) {
     const record = await searchRecord(call.principal, call.input)
