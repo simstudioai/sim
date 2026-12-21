@@ -9,9 +9,11 @@ import type {
   ExecutorGovernedSubject,
   ExecutorOrganizationDelegatedPrincipal,
   SessionPrincipal,
+  SubjectDelegatedPrincipal,
   WorkflowExecutionDelegatedPrincipal,
   WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
+import { serializePrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
@@ -33,6 +35,7 @@ import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/featur
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
@@ -46,6 +49,10 @@ import type { InternalToolOperationContext } from '@/lib/internal/tool-operation
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { executeManagedMcpToolUseCase } from '@/lib/mcp/application/execute-managed-tool'
 import { executeMcpToolUseCase } from '@/lib/mcp/application/execute-tool'
+import {
+  INTEGRATION_CATALOG_AUDIENCE,
+  readIntegrationCatalog,
+} from '@/lib/mothership/integrations/application/catalog'
 import { countPeople } from '@/lib/people/application/use-cases'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
 import {
@@ -238,7 +245,12 @@ describe('a run gate subject', () => {
       name: 'Basic',
       createdBy: billedId,
       isDefault: true,
-      config: { disableMcpTools: true, hideIntegrationsTab: true, hideOrgMemberDirectory: true },
+      config: {
+        disableMcpTools: true,
+        hideIntegrationsTab: true,
+        hideOrgMemberDirectory: true,
+        deniedTools: ['exa_search'],
+      },
     })
     await db.insert(mcpServers).values([
       {
@@ -424,5 +436,41 @@ describe('a run gate subject', () => {
     expect(await readDirectory({ userId: granteeId, holdsGrants: false })).toBeInstanceOf(
       PermissionGroupCapabilityError
     )
+  })
+
+  it("lists a tool a person's grant allows to a Sim Chat block in a run their Chat turn started", async () => {
+    const chatTurn: SubjectDelegatedPrincipal = {
+      kind: 'delegated',
+      serviceId: 'copilot',
+      userIsActing: true,
+      subjectUserId: granteeId,
+      workspaceId,
+      delegationId: generateId(),
+      audience: INTEGRATION_CATALOG_AUDIENCE,
+      issuedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+    }
+    const listExaSearch = async () => {
+      const catalog = await readIntegrationCatalog.execute({
+        principal: chatTurn,
+        input: {
+          mode: 'agent',
+          toolId: 'exa_search',
+          mcpServerIds: [],
+          limit: 20,
+          mcpExecution: {
+            workflowId,
+            mcpBlockId: 'block-1',
+            subjectUserId: granteeId,
+            principal: z.json().parse(serializePrincipal(chatTurn)),
+          },
+        },
+      })
+      return catalog.operations.map((operation) => operation.toolId)
+    }
+
+    expect(await listExaSearch()).toEqual([])
+    await grant('tool:exa_search', granteeId)
+    expect(await listExaSearch()).toEqual(['exa_search'])
   })
 })
