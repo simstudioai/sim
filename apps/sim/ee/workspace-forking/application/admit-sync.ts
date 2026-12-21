@@ -2,6 +2,7 @@ import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
+import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import {
   WORKSPACE_MCP_CHANGED_EVENT,
   WORKSPACE_OPERATION_OBSERVE_EVENT,
@@ -32,6 +33,7 @@ export async function admitForkSync(
     direction: 'push' | 'pull'
     userId: string
     userHoldsGrants: boolean
+    auditActor: DeploymentAuditActor
     result: Omit<PromoteForkResult, 'operation' | 'replayed'>
     targetIds: string[]
     undeployEventIds: string[]
@@ -91,6 +93,7 @@ export async function admitForkSync(
     needsConfigurationIds: params.needsConfigurationIds,
     userId: params.userId,
     userHoldsGrants: params.userHoldsGrants,
+    auditActor: params.auditActor,
     requestId: admission.requestId,
     workspaceOperationId: report.operationId,
   })

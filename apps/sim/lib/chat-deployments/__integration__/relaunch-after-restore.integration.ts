@@ -98,6 +98,7 @@ async function workflowWithLiveChat() {
   const deployed = await performChatDeploy({
     admitDraft: admitAnyGraph,
     workflowId,
+    auditActor: { actorId: userId },
     userId,
     workspaceId,
     identifier,
@@ -192,6 +193,7 @@ describe('relaunching the chat of a restored workflow', () => {
     const redeployed = await performChatDeploy({
       admitDraft: admitAnyGraph,
       workflowId,
+      auditActor: { actorId: userId },
       userId,
       workspaceId,
       identifier,

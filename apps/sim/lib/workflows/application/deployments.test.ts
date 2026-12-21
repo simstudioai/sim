@@ -242,13 +242,16 @@ describe('workflow deployment application use cases', () => {
         workflowId: 'workflow-1',
         userId: 'user-1',
         actorId: 'user-1',
-        actor: {
-          kind: 'delegated',
-          serviceId: 'executor',
-          subjectUserId: 'user-1',
-          delegationId: 'executor-1',
-          workflowId: 'origin-workflow',
-          executionId: 'execution-1',
+        auditActor: {
+          actorId: 'user-1',
+          actor: {
+            kind: 'delegated',
+            serviceId: 'executor',
+            subjectUserId: 'user-1',
+            delegationId: 'executor-1',
+            workflowId: 'origin-workflow',
+            executionId: 'execution-1',
+          },
         },
         captureAnalytics: false,
         requestId: 'request-1',

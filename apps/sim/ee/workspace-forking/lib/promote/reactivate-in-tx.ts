@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   DEPLOYMENT_READINESS_COMPONENTS,
+  type DeploymentAuditActor,
   enqueueWorkflowDeploymentPreparation,
 } from '@/lib/workflows/deployment-outbox'
 import { prepareWorkflowVersionActivation } from '@/lib/workflows/persistence/deployment-operations'
@@ -16,6 +17,7 @@ interface ReactivateDeployedVersionParams {
   workflowId: string
   version: number
   userId: string
+  auditActor: DeploymentAuditActor
   requestId: string
   promoteRunId: string
 }
@@ -151,6 +153,7 @@ export async function reactivateDeployedVersionInTx(
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId,
+        auditActor: params.auditActor,
         requestId,
         checkpoints: {},
       })

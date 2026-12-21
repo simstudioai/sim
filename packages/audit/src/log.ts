@@ -37,6 +37,9 @@ export interface AuditLogParams {
   detached?: true
 }
 
+/** Who an entry names, for code that records on behalf of a caller whose principal it does not see. */
+export type AuditActor = Pick<AuditLogParams, 'actorId' | 'actorName'>
+
 const correlation = new AsyncLocalStorage<string>()
 
 /**

@@ -625,6 +625,7 @@ export const processAdminMemberOperation: OutboxHandler<unknown> = async (rawPay
   const progress = await applyMembership(payload, context)
   await ensureMembershipAudits(context.eventId, payload, progress)
 
+  const { id: actorId } = payload.request.actor
   for (const organizationId of [requestSource(payload), payload.request.organizationId]) {
     if (!organizationId) continue
     try {
@@ -634,7 +635,7 @@ export const processAdminMemberOperation: OutboxHandler<unknown> = async (rawPay
           organizationId === payload.request.organizationId
             ? 'admin-member-added'
             : 'admin-member-transferred-out',
-        actorId: payload.request.actor.id ?? undefined,
+        ...(actorId ? { actor: { userId: actorId, audit: { actorId } } } : {}),
       })
     } catch (error) {
       logger.warn('Member operation seat reconciliation will self-heal', {

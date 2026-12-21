@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import { AuditAction, type AuditActor, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -36,12 +36,12 @@ interface ReconcileOrganizationSeatsParams {
   /** Restrict reconciliation to an already-resolved entitled organization subscription. */
   subscriptionId?: string
   /**
-   * Real `user.id` of the actor whose action triggered this reconcile, used to
-   * attribute the seat-change audit log and analytics event. Omit for system
-   * reconciles (e.g. the seat-drift sweep) that have no acting user; the audit
+   * The user whose action triggered this reconcile, whom the analytics event names, and who the
+   * seat-change audit entry names for it, which differs when that user only stands in for someone.
+   * Omit for system reconciles (e.g. the seat-drift sweep) that have no acting user; the audit
    * is then skipped and analytics fall back to the organization id.
    */
-  actorId?: string
+  actor?: { userId: string; audit: AuditActor }
 }
 
 /**
@@ -63,7 +63,7 @@ export async function reconcileOrganizationSeats({
   organizationId,
   reason,
   subscriptionId,
-  actorId,
+  actor,
 }: ReconcileOrganizationSeatsParams): Promise<ReconcileOrganizationSeatsResult> {
   if (!isBillingEnabled) {
     return { changed: false, reason: 'Billing is not enabled' }
@@ -233,10 +233,11 @@ export async function reconcileOrganizationSeats({
   }
 
   const increased = outcome.seats > outcome.previousSeats
-  if (actorId) {
+  if (actor) {
     recordAudit({
       workspaceId: null,
-      actorId,
+      actorId: actor.audit.actorId,
+      actorName: actor.audit.actorName,
       action: increased ? AuditAction.ORG_SEAT_PROVISIONED : AuditAction.ORG_SEAT_DEPROVISIONED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
@@ -245,7 +246,7 @@ export async function reconcileOrganizationSeats({
     })
   }
   captureServerEvent(
-    actorId ?? organizationId,
+    actor?.userId ?? organizationId,
     increased ? 'seats_provisioned' : 'seats_deprovisioned',
     {
       organization_id: organizationId,

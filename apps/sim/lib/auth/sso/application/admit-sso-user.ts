@@ -374,7 +374,7 @@ async function runProvisioningPostCommitEffects(
     await reconcileOrganizationSeats({
       organizationId,
       reason: 'sso-jit-member-added',
-      actorId: userId,
+      actor: { userId, audit: { actorId: userId } },
       ...(admission.organizationSubscriptionId
         ? { subscriptionId: admission.organizationSubscriptionId }
         : {}),

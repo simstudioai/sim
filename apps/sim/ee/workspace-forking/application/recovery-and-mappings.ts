@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { user, workflow, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -184,11 +185,12 @@ export const rollbackWorkspaceFork = defineForkUseCase<
   Awaited<ReturnType<typeof rollbackFork>>
 >({
   operation: forkOperations.rollback,
-  execute: ({ context, input }) =>
+  execute: ({ principal, context, input }) =>
     rollbackFork({
       targetWorkspaceId: input.workspaceId,
       otherWorkspaceId: input.otherWorkspaceId,
       userId: context.userId,
+      auditActor: resolvePrincipalAuditAttribution(principal),
       requestId: generateShortId(),
     }),
   projectAudit: ({ input, context, result }) => ({
@@ -199,8 +201,9 @@ export const rollbackWorkspaceFork = defineForkUseCase<
     description: `Rolled back the last promote into "${context.workspace.name}"`,
     metadata: { otherWorkspaceId: input.otherWorkspaceId, ...result },
   }),
-  async afterSuccess({ context, input, result }) {
+  async afterSuccess({ principal, context, input, result }) {
     try {
+      const attribution = resolvePrincipalAuditAttribution(principal)
       const [other] = await db
         .select({ name: workspace.name, actorName: user.name })
         .from(workspace)
@@ -219,7 +222,7 @@ export const rollbackWorkspaceFork = defineForkUseCase<
             ? `Undid the last sync from "${otherName}" — ${pendingActivations} deployment(s) still activating`
             : `Undid the last sync from "${otherName}"`,
         metadata: {
-          actorName: other?.actorName ?? undefined,
+          actorName: attribution.actorId ? (other?.actorName ?? undefined) : attribution.actorName,
           otherWorkspaceId: input.otherWorkspaceId,
           otherWorkspaceName: otherName,
           restored: result.restored,

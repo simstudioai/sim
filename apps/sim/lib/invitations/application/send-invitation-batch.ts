@@ -2,7 +2,7 @@ import {
   isUserCredentialPrincipal,
   type Principal,
   requirePrincipalSubjectUserId,
-  toPrincipalActor,
+  resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { type MemberSeatClass, user } from '@sim/db/schema'
@@ -250,19 +250,21 @@ async function executeInvitationBatch(
     .limit(1)
   if (!inviter)
     throw new WorkspaceInvitationError({ message: 'Authenticated user not found.', status: 401 })
+  const inviterName = inviter.name || inviter.email || 'A user'
+  const attribution = resolvePrincipalAuditAttribution(principal)
   const identity = {
     inviterId: actorId,
     inviterHoldsGrants: actorHoldsGrants,
-    inviterName: inviter.name || inviter.email || 'A user',
+    inviterName,
     inviterEmail: inviter.email,
     ...(principal.kind !== 'session'
       ? {
           auditActor: {
-            id: actorId,
-            name: inviter.name || inviter.email || 'A user',
-            email: inviter.email,
+            id: attribution.actorId,
+            name: attribution.actorName ?? inviterName,
+            email: attribution.actorId ? inviter.email : null,
             metadata: {
-              actor: toPrincipalActor(principal),
+              actor: attribution.actor,
               operation: operation.id,
             },
           },
