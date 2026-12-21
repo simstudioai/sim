@@ -9,6 +9,7 @@ import {
   dataDrains,
   member,
   organization,
+  outboxEvent,
   user,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -410,11 +411,69 @@ describe('data drain durable delivery', () => {
     expect(new Set(deliveredIds).size).toBe(10001)
   }, 30_000)
 
-  it('rejects an oversized record before destination delivery', async () => {
-    await seedRows(1, 'x'.repeat(1024 * 1024 + 1))
-    await expect(runDrain(drainId, 'cron')).rejects.toThrow(/record.*bytes|row.*bytes/i)
-    expect(received).toHaveLength(0)
-    expect((await drainRow()).cursor).toBeNull()
+  it('delivers an oversized record reduced and carries on with the rows after it', async () => {
+    await seedRows(3)
+    const oversizedId = `${drainId}-000001`
+    await db
+      .update(auditLog)
+      .set({ description: 'x'.repeat(1024 * 1024 + 1) })
+      .where(eq(auditLog.id, oversizedId))
+    await runDrain(drainId, 'cron')
+    const rows = received.flat()
+    expect(rows.map((row) => row.id)).toEqual([
+      `${drainId}-000000`,
+      oversizedId,
+      `${drainId}-000002`,
+    ])
+    expect(rows[1]).toMatchObject({
+      action: 'fixture.updated',
+      organizationId: ids.organization,
+      truncatedFields: ['description'],
+    })
+    expect(rows[1]).not.toHaveProperty('description')
+    expect(rows[0]).not.toHaveProperty('truncatedFields')
+  })
+
+  it('announces a failing drain once per streak and records its recovery', async () => {
+    const announced = async () => {
+      const entries = await db
+        .select({ action: auditLog.action })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.resourceId, drainId),
+            inArray(auditLog.action, ['data_drain.failed', 'data_drain.recovered'])
+          )
+        )
+        .orderBy(auditLog.createdAt)
+      const notices = await db
+        .select({ id: outboxEvent.id })
+        .from(outboxEvent)
+        .where(sql`${outboxEvent.payload}->>'drainId' = ${drainId}`)
+      return { actions: entries.map((entry) => entry.action), notices: notices.length }
+    }
+    const runs = async (count: number, fails: boolean) => {
+      mockGetDestination.mockReturnValue(
+        destination(async () => {
+          if (fails) throw new Error('destination unavailable')
+        })
+      )
+      for (let run = 0; run < count; run++) await runDrain(drainId, 'cron').catch(() => undefined)
+    }
+    try {
+      await seedRows(1)
+      await runs(2, true)
+      expect(await announced()).toEqual({ actions: [], notices: 0 })
+      await runs(3, true)
+      expect(await announced()).toEqual({ actions: ['data_drain.failed'], notices: 1 })
+      await runs(2, false)
+      expect(await announced()).toEqual({
+        actions: ['data_drain.failed', 'data_drain.recovered'],
+        notices: 1,
+      })
+    } finally {
+      await db.delete(outboxEvent).where(sql`${outboxEvent.payload}->>'drainId' = ${drainId}`)
+    }
   })
 
   it('executes a dispatched drain through the database queue fallback', async () => {

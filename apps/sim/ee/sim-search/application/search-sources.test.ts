@@ -17,6 +17,7 @@ import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-group
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)

@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
@@ -87,6 +87,19 @@ function actorOf(principal: Principal): AccessGrantActor {
   return userId ? { kind: 'user', id: userId } : null
 }
 
+/** What a grant gives, where and until when, as its audit entries compare it. */
+function auditedGrant(grant: AccessGrantDetail): Record<string, unknown> {
+  return {
+    name: grant.name,
+    reason: grant.reason,
+    endsAt: grant.endsAt?.toISOString() ?? null,
+    items: grant.items.map((item) => item.key).sort(),
+    appliesEverywhere: grant.appliesEverywhere,
+    workspaceIds: grant.workspaceIds,
+    directoryGroupId: grant.directoryGroup?.scimGroupId ?? null,
+  }
+}
+
 /** Permission groups must govern the organization, as for the groups grants add to. */
 async function requireAccessControl<I extends OrganizationInput>({
   input,
@@ -126,8 +139,12 @@ async function loadCatalog(organizationId: string, actor: AccessGrantActor) {
   })
 }
 
-async function readGrant(organizationId: string, grantId: string): Promise<AccessGrantDetail> {
-  const grant = await readAccessGrantRecord(organizationId, grantId)
+async function readGrant(
+  organizationId: string,
+  grantId: string,
+  executor: DbOrTx = db
+): Promise<AccessGrantDetail> {
+  const grant = await readAccessGrantRecord(organizationId, grantId, executor)
   if (!grant) throw new OrchestrationError('not_found', 'Grant not found')
   return grant
 }
@@ -248,18 +265,17 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
     /** Items are re-expanded whenever they or the places change, so both are checked together. */
     const reexpand = Boolean(changes.items || changes.workspaceIds)
     const catalog = reexpand ? await loadCatalog(input.organizationId, actor) : null
-    await writeGrant(input.organizationId, async (tx) => {
-      const current = await readAccessGrantRecord(input.organizationId, input.grantId, tx)
-      if (!current) throw new OrchestrationError('not_found', 'Grant not found')
+    return writeGrant(input.organizationId, async (tx) => {
+      const previous = await readGrant(input.organizationId, input.grantId, tx)
       const items = catalog
         ? expandAccessGrantItems(
             changes.items ??
-              current.items.filter((item) => item.includedForKey === null).map((item) => item.key),
+              previous.items.filter((item) => item.includedForKey === null).map((item) => item.key),
             catalog,
             {
               limitedToWorkspaces: changes.workspaceIds
                 ? changes.workspaceIds.length > 0
-                : !current.appliesEverywhere,
+                : !previous.appliesEverywhere,
             }
           )
         : undefined
@@ -270,23 +286,16 @@ export const updateAccessGrant = defineAuthorizedOrganizationUseCase({
         actor,
         filterUndefined({ ...changes, items })
       )
+      return { grant: await readGrant(input.organizationId, input.grantId, tx), previous }
     })
-    return readGrant(input.organizationId, input.grantId)
   },
-  projectAudit: ({ input, result }) => ({
+  projectAudit: ({ result: { grant, previous } }) => ({
     action: AuditAction.ACCESS_GRANT_UPDATED,
     resourceType: AuditResourceType.ACCESS_GRANT,
-    resourceId: result.id,
-    resourceName: result.name,
-    description: `Updated access grant "${result.name}"`,
-    metadata: {
-      updatedFields: Object.keys(input.changes).filter(
-        (key) => input.changes[key as keyof AccessGrantChanges] !== undefined
-      ),
-      items: result.items.map((item) => item.key),
-      workspaceIds: result.workspaceIds,
-      endsAt: result.endsAt?.toISOString() ?? null,
-    },
+    resourceId: grant.id,
+    resourceName: grant.name,
+    description: `Updated access grant "${grant.name}"`,
+    metadata: { changes: auditChanges(auditedGrant(previous), auditedGrant(grant)) },
   }),
 })
 
@@ -295,12 +304,11 @@ export const deleteAccessGrant = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireAccessControl,
   async execute({ input, principal }: OrganizationUseCaseContext<GrantInput>) {
     const actor = actorOf(principal)
-    const current = await readAccessGrantRecord(input.organizationId, input.grantId)
-    if (!current) throw new OrchestrationError('not_found', 'Grant not found')
-    await writeGrant(input.organizationId, (tx) =>
-      deleteAccessGrantRecord(tx, input.organizationId, input.grantId, actor)
-    )
-    return { id: current.id, name: current.name }
+    return writeGrant(input.organizationId, async (tx) => {
+      const deleted = await readGrant(input.organizationId, input.grantId, tx)
+      await deleteAccessGrantRecord(tx, input.organizationId, input.grantId, actor)
+      return deleted
+    })
   },
   projectAudit: ({ result }) => ({
     action: AuditAction.ACCESS_GRANT_DELETED,
@@ -308,6 +316,7 @@ export const deleteAccessGrant = defineAuthorizedOrganizationUseCase({
     resourceId: result.id,
     resourceName: result.name,
     description: `Deleted access grant "${result.name}"`,
+    metadata: auditedGrant(result),
   }),
 })
 

@@ -632,12 +632,7 @@
     "TS2352": 1
   },
   "apps/sim/ee/data-drains/lib/destinations/bigquery.test.ts": {
-    "TS2345": 1,
-    "TS2352": 2
-  },
-  "apps/sim/ee/data-drains/lib/destinations/datadog.test.ts": {
-    "TS2352": 3,
-    "TS2493": 2
+    "TS2345": 1
   },
   "apps/sim/ee/data-drains/lib/destinations/gcs.test.ts": {
     "TS2345": 1,
@@ -1833,9 +1828,6 @@
   },
   "apps/sim/lib/pinned-items/resources.test.ts": {
     "TS2352": 1
-  },
-  "apps/sim/lib/posthog/server.test.ts": {
-    "TS2769": 1
   },
   "apps/sim/lib/pptx-renderer/renderer/echarts-runtime-render.test.ts": {
     "TS2341": 1

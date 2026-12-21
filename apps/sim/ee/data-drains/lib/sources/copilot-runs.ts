@@ -13,9 +13,9 @@ import {
   readBoundedSourcePage,
   workspaceInOrganization,
 } from '@/ee/data-drains/lib/sources/helpers'
-import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
+import type { Cursor, DrainRow, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
 
-type CopilotRunRow = typeof copilotRuns.$inferSelect
+type CopilotRunRow = typeof copilotRuns.$inferSelect & DrainRow
 
 /**
  * Cursors on terminal `completedAt` so in-flight runs (mutable `status`,

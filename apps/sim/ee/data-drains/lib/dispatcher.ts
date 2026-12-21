@@ -2,10 +2,11 @@ import { db } from '@sim/db'
 import { dataDrainRuns, dataDrains } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { and, asc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull, lt, or } from 'drizzle-orm'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { enqueueDrain } from '@/ee/data-drains/lib/enqueue'
+import { recordDrainFailure } from '@/ee/data-drains/lib/failure-state'
 import { CADENCE_TYPES, type CadenceType } from '@/ee/data-drains/lib/types'
 
 const logger = createLogger('DataDrainsDispatcher')
@@ -44,22 +45,20 @@ const ORPHAN_THRESHOLD_MS = 60 * 60 * 1000
  */
 async function reapOrphanedRuns(now: Date = new Date()): Promise<{ reaped: number }> {
   const cutoff = new Date(now.getTime() - ORPHAN_THRESHOLD_MS)
-  const result = await db.execute<{ count: number }>(sql`
-    WITH reaped AS (
-      UPDATE ${dataDrainRuns}
-      SET status = 'failed',
-          finished_at = ${sql.param(now, dataDrainRuns.finishedAt)},
-          error = ${`Orphaned run reaped after exceeding ${ORPHAN_THRESHOLD_MS / 60_000}m without completion`}
-      WHERE ${dataDrainRuns.status} = 'running'
-        AND ${dataDrainRuns.startedAt} < ${sql.param(cutoff, dataDrainRuns.startedAt)}
-      RETURNING 1
-    )
-    SELECT count(*)::integer AS count FROM reaped
-  `)
-  const reaped = result[0]?.count ?? 0
+  const orphans = await db
+    .update(dataDrainRuns)
+    .set({
+      status: 'failed',
+      finishedAt: now,
+      error: `Orphaned run reaped after exceeding ${ORPHAN_THRESHOLD_MS / 60_000}m without completion`,
+    })
+    .where(and(eq(dataDrainRuns.status, 'running'), lt(dataDrainRuns.startedAt, cutoff)))
+    .returning({ drainId: dataDrainRuns.drainId })
+  const reaped = orphans.length
   if (reaped > 0) {
     logger.warn('Reaped orphaned data drain runs', { count: reaped })
   }
+  for (const { drainId } of orphans) await recordDrainFailure(drainId)
   return { reaped }
 }
 

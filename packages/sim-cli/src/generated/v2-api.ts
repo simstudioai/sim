@@ -7969,14 +7969,19 @@ export type GetAuditLogQuery = {
 type GetAuditLogResponseRef0 = {
   id: string
   workspaceId: string | null
+  actorId: string | null
   actorName: string | null
   actorEmail: string | null
   action: string
+  outcome: 'success' | 'failure' | 'denied'
   resourceType: string
   resourceId: string | null
   resourceName: string | null
   description: string | null
   metadata: unknown
+  ipAddress: string | null
+  userAgent: string | null
+  surface: string | null
   createdAt: string
 }
 
@@ -12570,14 +12575,19 @@ export type ListAuditLogsQuery = {
 type ListAuditLogsResponseRef0 = {
   id: string
   workspaceId: string | null
+  actorId: string | null
   actorName: string | null
   actorEmail: string | null
   action: string
+  outcome: 'success' | 'failure' | 'denied'
   resourceType: string
   resourceId: string | null
   resourceName: string | null
   description: string | null
   metadata: unknown
+  ipAddress: string | null
+  userAgent: string | null
+  surface: string | null
   createdAt: string
 }
 
@@ -27866,7 +27876,8 @@ export const V2_OPERATIONS = {
       },
       includeDeparted: {
         kind: 'boolean',
-        describe: 'Include actions by users who have left the organization.',
+        describe:
+          'Include actions by people who are not current members of the organization, such as former members, external workspace members, and Sim staff.',
       },
       limit: {
         kind: 'integer',

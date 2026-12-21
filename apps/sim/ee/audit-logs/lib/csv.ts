@@ -1,5 +1,6 @@
 import type { queryAuditLogs } from '@/lib/audit-logs/query'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
+import { auditOutcome } from '@/ee/audit-logs/lib/outcome'
 
 export const AUDIT_LOG_CSV_HEADER = toCsvRow([
   'Date',
@@ -16,6 +17,7 @@ export const AUDIT_LOG_CSV_HEADER = toCsvRow([
   'User Agent',
   'Surface',
   'Metadata',
+  'Outcome',
 ])
 
 /** Counts CSV escaping before allocating the encoded row, whose database input is already bounded. */
@@ -38,6 +40,7 @@ export function toAuditLogCsvRow(
     row.userAgent,
     row.surface,
     row.metadata,
+    auditOutcome(row),
   ].map((value) => formatCsvValue(value))
   let bytes = values.length - 1
   for (const value of values) {

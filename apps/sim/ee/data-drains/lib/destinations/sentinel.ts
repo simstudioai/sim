@@ -11,7 +11,8 @@ import {
   sentinelConfigSchema,
   sentinelCredentialsSchema,
 } from '@/ee/data-drains/lib/destinations/sentinel-config'
-import { parseNdjsonObjects } from '@/ee/data-drains/lib/destinations/utils'
+import { parseNdjsonObjects, rowEventTime } from '@/ee/data-drains/lib/destinations/utils'
+import { serializeWithin } from '@/ee/data-drains/lib/reduced-record'
 import type { DrainDestination } from '@/ee/data-drains/lib/types'
 
 const MAX_REQUEST_BYTES = 1_000_000
@@ -35,7 +36,10 @@ const tokenResponseSchema = z.object({
 })
 
 interface SentinelEvent {
+  /** The run start, so a backfill is ingested as new data whatever its age. */
   TimeGenerated: string
+  /** When the event happened. Azure ignores it unless the rule's stream declares the column. */
+  EventTime?: string
   Source: string
   RecordId: string
   DrainId: string
@@ -195,18 +199,15 @@ export const sentinelDestination: DrainDestination<SentinelConfig, SentinelCrede
           if (!isRecordLike(row) || typeof row.id !== 'string' || !row.id) {
             throw new Error(`Sentinel row at index ${index} must have a source record id`)
           }
-          if (Buffer.byteLength(JSON.stringify(row), 'utf8') > MAX_DATA_BYTES) {
-            throw new Error(
-              `Sentinel row at index ${index} exceeds the ${MAX_DATA_BYTES}-byte Data field limit; use an object-storage drain for larger records`
-            )
-          }
+          const eventTime = rowEventTime(row, metadata.source)
           const event: SentinelEvent = {
             TimeGenerated: metadata.runStartedAt.toISOString(),
+            ...(eventTime ? { EventTime: eventTime.toISOString() } : {}),
             Source: metadata.source,
             RecordId: row.id,
             DrainId: metadata.drainId,
             RunId: metadata.runId,
-            Data: row,
+            Data: serializeWithin(row, MAX_DATA_BYTES).record,
           }
           const json = JSON.stringify(event)
           const bytes = Buffer.byteLength(json, 'utf8')

@@ -113,14 +113,19 @@ const SHARE_EXAMPLE = {
 const AUDIT_LOG_EXAMPLE = {
   id: 'audit_2c3d4e5f6g',
   workspaceId: 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64',
+  actorId: 'user-123',
   actorName: 'Jane Smith',
   actorEmail: 'jane@example.com',
   action: 'file.uploaded',
+  outcome: 'success',
   resourceType: 'file',
   resourceId: FILE_EXAMPLE.id,
   resourceName: FILE_EXAMPLE.name,
   description: 'Uploaded file "data.csv" via API',
   metadata: { fileSize: 1024, fileType: 'text/csv' },
+  ipAddress: '203.0.113.10',
+  userAgent: 'Mozilla/5.0',
+  surface: 'web',
   createdAt: '2026-01-15T10:30:00Z',
 } as const
 

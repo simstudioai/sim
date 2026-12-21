@@ -27,11 +27,9 @@ import {
   sql,
 } from 'drizzle-orm'
 import { type CursorKey, searchFilter } from '@/lib/api/list-query'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import {
-  authorizeOrganizationOperation,
-  type OrganizationMembershipContext,
-} from '@/lib/core/application/organization-authorization'
+import { type OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import {
   defineOrganizationOperation,
   type OrganizationOperation,
@@ -452,7 +450,7 @@ async function authorizeRosterRead(
   operation: OrganizationOperation,
   input: { organizationId: string }
 ): Promise<OrganizationMembershipContext> {
-  const callerMembership = await authorizeOrganizationOperation(principal, operation, input)
+  const callerMembership = await authorizeOrganizationAttempt(principal, operation, input)
   if (
     !isOrgAdminRole(callerMembership.role) &&
     (await isOrganizationCapabilityWithheld(

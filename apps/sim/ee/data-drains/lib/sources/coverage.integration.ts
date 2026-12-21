@@ -216,7 +216,7 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
     expect(JSON.stringify(exported)).not.toContain('private-billing-receipt')
   })
 
-  it('refuses an oversized transcript before loading its messages', async () => {
+  it('exports a chat with an oversized transcript without its messages', async () => {
     const messageId = generateId()
     await runtime.db.insert(runtime.schema.copilotMessages).values({
       id: messageId,
@@ -227,10 +227,11 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
       createdAt: old,
     })
     try {
-      await expect(async () => {
-        for await (const _rows of runtime.copilotChatsSource.pages(input())) {
-        }
-      }).rejects.toThrow(/record.*(bytes|size|limit)/i)
+      const chats = []
+      for await (const rows of runtime.copilotChatsSource.pages(input())) chats.push(...rows)
+      expect(chats).toEqual([
+        expect.objectContaining({ id: chatId, messages: [], truncatedFields: ['messages'] }),
+      ])
     } finally {
       await runtime.db
         .delete(runtime.schema.copilotMessages)
@@ -238,7 +239,7 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
     }
   })
 
-  it('refuses metadata and transcript that together exceed the record budget', async () => {
+  it('leaves out a transcript that exceeds the record budget together with the metadata', async () => {
     const { db, schema, eq } = runtime
     const [original] = await db
       .select()
@@ -258,10 +259,11 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
       createdAt: old,
     })
     try {
-      await expect(async () => {
-        for await (const _rows of runtime.copilotChatsSource.pages(input())) {
-        }
-      }).rejects.toThrow(/record.*(bytes|size|limit)/i)
+      const chats = []
+      for await (const rows of runtime.copilotChatsSource.pages(input())) chats.push(...rows)
+      expect(chats).toEqual([
+        expect.objectContaining({ id: chatId, messages: [], truncatedFields: ['messages'] }),
+      ])
     } finally {
       await db.delete(schema.copilotMessages).where(eq(schema.copilotMessages.id, messageId))
       await db
@@ -303,7 +305,7 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
     }
   })
 
-  it('refuses an oversized database record at the source boundary', async () => {
+  it('reads an oversized database record without its largest column', async () => {
     await runtime.db.insert(runtime.schema.auditLog).values({
       id: oversizedEventId,
       actorId: null,
@@ -313,9 +315,17 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
       createdAt: old,
       metadata: { organizationId, value: 'x'.repeat(1024 * 1024 + 1) },
     })
-    await expect(async () => {
-      for await (const _rows of runtime.auditLogsSource.pages(input())) {
-      }
-    }).rejects.toThrow(/record.*(bytes|size|limit)/i)
+    const entries = []
+    for await (const rows of runtime.auditLogsSource.pages(input())) entries.push(...rows)
+    expect(entries).toEqual([
+      expect.objectContaining({
+        id: oversizedEventId,
+        action: 'organization.updated',
+        resourceId: organizationId,
+        createdAt: old,
+        metadata: null,
+        truncatedFields: ['metadata'],
+      }),
+    ])
   })
 })

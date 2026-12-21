@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
 import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
@@ -605,7 +606,9 @@ export async function verifyProviderAuth(
   foundWorkflow: WorkflowRecord,
   request: NextRequest,
   rawBody: string,
-  requestId: string
+  requestId: string,
+  /** Whether other webhooks are offered this request too, so refusing it may only mean it is theirs. */
+  sharesPath = false
 ): Promise<NextResponse | null> {
   if (!foundWebhook.provider) {
     return NextResponse.json({ error: 'Webhook provider is missing' }, { status: 500 })
@@ -654,7 +657,12 @@ export async function verifyProviderAuth(
     requestId,
     providerConfig,
   })
-  if (authResult) return authResult
+  if (authResult) {
+    if (authResult.status === 401 || authResult.status === 403) {
+      if (!sharesPath) recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request)
+    }
+    return authResult
+  }
 
   if (unresolvedReads.size > 0) {
     logger.warn('Webhook auth rejected: it read config fields with unresolved env vars', {
@@ -662,10 +670,34 @@ export async function verifyProviderAuth(
       webhookId: foundWebhook.id,
       fields: [...unresolvedReads],
     })
+    if (!sharesPath) recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   return null
+}
+
+/** Records a request whose signature, token, or address the webhook's provider check refused. */
+function recordRejectedWebhookRequest(
+  { id, provider }: WebhookRecord,
+  { id: workflowId, workspaceId }: WorkflowRecord,
+  request: NextRequest
+): void {
+  if (!workspaceId) return
+  recordAccessDenied({
+    key: id,
+    params: {
+      workspaceId,
+      actorId: null,
+      action: AuditAction.WEBHOOK_REQUEST_REJECTED,
+      resourceType: AuditResourceType.WEBHOOK,
+      resourceId: id,
+      resourceName: provider ?? undefined,
+      description: `Rejected a request to the ${provider} webhook that failed its authentication`,
+      metadata: { provider, workflowId },
+      request,
+    },
+  })
 }
 
 /**

@@ -11,8 +11,8 @@ import {
 } from '@/lib/billing/core/attribution'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { requireAllowedWorkspacePrincipal } from '@/lib/core/application/workspace-authorization'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
@@ -144,7 +144,7 @@ export const createSpeechToken = {
         input: { ...scope, protocols: input.protocols },
       })
     }
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationSpeechTokenOperation,
       scope

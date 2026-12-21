@@ -1,7 +1,9 @@
 import { gunzipSync } from 'node:zlib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const fetchMock = vi.fn(async () => new Response(null, { status: 202 }))
+const fetchMock = vi.fn(
+  async (_url: string, _init?: RequestInit) => new Response(null, { status: 202 })
+)
 
 import { datadogDestination } from '@/ee/data-drains/lib/destinations/datadog'
 
@@ -98,22 +100,48 @@ describe('datadogDestination', () => {
     await session.close()
   })
 
-  it('throws with the entry index when a single entry exceeds 1 MB', async () => {
+  it('delivers an entry over 1 MB without its largest field, naming it', async () => {
     const session = datadogDestination.openSession({ config, credentials })
     const huge = 'x'.repeat(500_000)
     const body = Buffer.from(
-      `${JSON.stringify({ id: 'small' })}\n${JSON.stringify({ blob: huge })}\n`,
+      `${JSON.stringify({ id: 'small' })}\n${JSON.stringify({ id: 'large', action: 'kept', blob: huge })}\n`,
       'utf8'
     )
-    await expect(
-      session.deliver({
-        body,
-        contentType: 'application/x-ndjson',
-        metadata: meta(0),
-        signal: new AbortController().signal,
-      })
-    ).rejects.toThrow(/entry at index 1 is .* exceeds the 1000000-byte per-entry limit/)
-    expect(fetchMock).not.toHaveBeenCalled()
+    await session.deliver({
+      body,
+      contentType: 'application/x-ndjson',
+      metadata: meta(0),
+      signal: new AbortController().signal,
+    })
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    const [small, large] = JSON.parse(init.body as string)
+    expect(small).not.toHaveProperty('truncatedFields')
+    expect(large).toMatchObject({ id: 'large', action: 'kept', truncatedFields: ['blob'] })
+    expect(large).not.toHaveProperty('blob')
+    expect(JSON.parse(large.message)).toEqual({
+      id: 'large',
+      action: 'kept',
+      truncatedFields: ['blob'],
+    })
+    await session.close()
+  })
+
+  it('dates a recent event and leaves one Datadog would reject as too old undated', async () => {
+    const recent = new Date(Date.now() - 60 * 60_000).toISOString()
+    const old = new Date(Date.now() - 18 * 60 * 60_000).toISOString()
+    const session = datadogDestination.openSession({ config, credentials })
+    await session.deliver({
+      body: Buffer.from(
+        `${JSON.stringify({ id: 'recent', startedAt: recent })}\n${JSON.stringify({ id: 'old', startedAt: old })}\n`
+      ),
+      contentType: 'application/x-ndjson',
+      metadata: meta(0),
+      signal: new AbortController().signal,
+    })
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    const [first, second] = JSON.parse(init.body as string)
+    expect(first.timestamp).toBe(recent)
+    expect(second).not.toHaveProperty('timestamp')
     await session.close()
   })
 

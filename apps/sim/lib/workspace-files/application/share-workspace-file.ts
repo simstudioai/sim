@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalExecutionActorUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import {
@@ -70,6 +70,8 @@ export interface UpdateWorkspaceFileShareInput {
 
 export interface UpdateWorkspaceFileShareResult {
   share: ShareRecord
+  /** The share as it stood before the update; null when the file had never been shared. */
+  previousShare: ShareRecord | null
 }
 
 class WorkspaceFileShareNoopError extends Error {
@@ -190,6 +192,13 @@ async function resolveSharePassword(
   return validated.data
 }
 
+/** Who a share lets in, as its audit entry compares it. The password itself is never included. */
+function shareAccess(share: ShareRecord | null) {
+  return share
+    ? { isActive: share.isActive, authType: share.authType, allowedEmails: share.allowedEmails }
+    : {}
+}
+
 export const updateWorkspaceFileShare = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.updateShare,
   async resolveContext({ input }: { input: UpdateWorkspaceFileShareInput }) {
@@ -258,13 +267,17 @@ export const updateWorkspaceFileShare = defineAuthorizedWorkspaceFileUseCase({
       fileId: context.fileId,
       principalKind: principal.kind,
     })
-    return { share }
+    return { share, previousShare: existingShare }
   },
-  projectAudit: ({ input, context }) => ({
+  projectAudit: ({ input, context, result }) => ({
     action: input.isActive ? AuditAction.FILE_SHARED : AuditAction.FILE_SHARE_DISABLED,
     resourceType: AuditResourceType.FILE,
     resourceId: context.fileId,
     resourceName: context.file.name,
     description: `${input.isActive ? 'Enabled' : 'Disabled'} public share for "${context.file.name}"`,
+    metadata: {
+      authType: result.share.authType,
+      changes: auditChanges(shareAccess(result.previousShare), shareAccess(result.share)),
+    },
   }),
 })

@@ -276,7 +276,7 @@ describe('settings tool dispatch', () => {
   })
 
   it('never exposes drain destinations, cursors or provider errors through management results', async () => {
-    vi.spyOn(listDataDrains, 'execute').mockResolvedValue([drain])
+    vi.spyOn(listDataDrains, 'execute').mockResolvedValue([{ ...drain, failing: false }])
     vi.spyOn(getDataDrain, 'execute').mockResolvedValue(drain)
     vi.spyOn(testDataDrain, 'execute').mockResolvedValue({
       drain,

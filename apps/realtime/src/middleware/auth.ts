@@ -16,6 +16,8 @@ export interface AuthenticatedSocket extends Socket {
   userId?: string
   /** Better Auth session the handshake token was minted from; the access sweep disconnects the socket once it ends. */
   sessionId?: string
+  /** The platform admin acting as the user, when the session is impersonated. */
+  impersonatedBy?: string
   userName?: string
   userEmail?: string
   activeOrganizationId?: string
@@ -74,6 +76,7 @@ export async function authenticateSocket(socket: AuthenticatedSocket, next: (err
       // Store user info in socket for later use
       socket.userId = session.user.id
       socket.sessionId = session.session.id
+      socket.impersonatedBy = session.session.impersonatedBy ?? undefined
       socket.userName = session.user.name || session.user.email || 'Unknown User'
       socket.userEmail = session.user.email ?? undefined
       socket.userImage = session.user.image || null

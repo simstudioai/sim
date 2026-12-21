@@ -65,7 +65,10 @@ function approvedExpiresAt(grant: ApprovalGrant): string | null {
  * with second precision it means something genuinely unexpected, and silently
  * accumulating near-identical rows would hide it.
  */
-async function mintForGrant(grant: ApprovalGrant): Promise<
+async function mintForGrant(
+  grant: ApprovalGrant,
+  request: NextRequest
+): Promise<
   | {
       ok: true
       key: { id: string; apiKey: string; name: string }
@@ -77,7 +80,7 @@ async function mintForGrant(grant: ApprovalGrant): Promise<
 
   if (grant.scope === 'copilot') {
     try {
-      const key = await generateCopilotApiKey(grant.userId, name)
+      const key = await generateCopilotApiKey(grant.userId, name, { source: 'cli', request })
       return { ok: true, key: { id: key.id, apiKey: key.apiKey, name } }
     } catch (error) {
       const status = error instanceof CopilotApiKeyError ? error.upstreamStatus : undefined
@@ -97,12 +100,14 @@ async function mintForGrant(grant: ApprovalGrant): Promise<
           userId: grant.userId,
           name,
           source: 'cli',
+          request,
           ...settings,
         })
       : await performCreatePersonalApiKey({
           userId: grant.userId,
           name,
           source: 'cli',
+          request,
           ...settings,
         })
 
@@ -173,7 +178,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     return NextResponse.json({ error: refusal.error }, { status: refusal.status })
   }
 
-  const minted = await mintForGrant(result)
+  const minted = await mintForGrant(result, request)
   if (!minted.ok) {
     // Mint failed — release the reservation so a later poll can retry.
     await releaseMint(requestId)

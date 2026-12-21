@@ -2,11 +2,13 @@ import { gzipSync } from 'node:zlib'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
+import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { redactExactSensitiveValues } from '@/lib/core/security/redaction'
-import { parseNdjsonObjects } from '@/ee/data-drains/lib/destinations/utils'
+import { parseNdjsonObjects, rowEventTime } from '@/ee/data-drains/lib/destinations/utils'
+import { serializeWithin } from '@/ee/data-drains/lib/reduced-record'
 import type { DeliveryMetadata, DrainDestination } from '@/ee/data-drains/lib/types'
 
 const logger = createLogger('DataDrainDatadogDestination')
@@ -32,6 +34,11 @@ const MAX_WIRE_BYTES = 6 * 1024 * 1024
 const MAX_ENTRY_BYTES = 1_000_000
 const MAX_ENTRIES_PER_REQUEST = 1000
 const GZIP_THRESHOLD_BYTES = 1024
+/**
+ * Datadog rejects a log dated more than 18 hours ago, so an older event, as in a backfill, is sent
+ * without a date and gets its intake time. The hour of margin covers a chunk's retries.
+ */
+const MAX_EVENT_AGE_MS = 17 * 60 * 60_000
 
 /**
  * Datadog tag format: comma-separated `key:value` pairs. Each key must start
@@ -78,11 +85,8 @@ function buildEndpoint(site: DatadogSite): string {
   return `https://http-intake.logs.${SITE_HOSTS[site]}/api/v2/logs`
 }
 
-function buildEntries(
-  rows: unknown[],
-  config: DatadogDestinationConfig,
-  metadata: DeliveryMetadata
-): DatadogLogEntry[] {
+/** Builds the log entry for one row, with everything but the row fixed for the chunk. */
+function entryBuilder(config: DatadogDestinationConfig, metadata: DeliveryMetadata) {
   const ddtags = [
     `sim_drain_id:${metadata.drainId}`,
     `sim_run_id:${metadata.runId}`,
@@ -90,8 +94,10 @@ function buildEntries(
     ...(config.tags ? [config.tags] : []),
   ].join(',')
   const service = config.service ?? 'sim'
-  return rows.map((row) => {
-    const attrs = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+  const oldestEventTime = Date.now() - MAX_EVENT_AGE_MS
+  return (row: unknown): DatadogLogEntry => {
+    const attrs = toRecord(row)
+    const eventTime = rowEventTime(attrs, metadata.source)
     let message: string
     if (typeof row === 'string') {
       message = row
@@ -101,20 +107,23 @@ function buildEntries(
       message = JSON.stringify(row)
     }
     /**
-     * Spread user attributes first, then force all four reserved fields the
-     * drain owns: `ddsource`, `service`, `ddtags`, and `message`. Per
+     * Spread user attributes first, then force the reserved fields the drain
+     * owns: `ddsource`, `service`, `ddtags`, and `message`. Per
      * https://docs.datadoghq.com/logs/log_configuration/pipelines/#service-and-source,
      * Datadog uses `service` + `ddsource` to pick the processing pipeline, so
      * letting a row field clobber them would silently re-route a drain.
      */
     return {
       ...attrs,
+      ...(eventTime && eventTime.getTime() >= oldestEventTime
+        ? { timestamp: eventTime.toISOString() }
+        : {}),
       ddsource: 'sim',
       service,
       ddtags,
       message,
     }
-  })
+  }
 }
 
 function isRetryableStatus(status: number): boolean {
@@ -227,16 +236,17 @@ export const datadogDestination: DrainDestination<
     return {
       async deliver({ body, metadata, signal, acknowledge }) {
         const rows = parseNdjsonObjects(body)
-        const entries = buildEntries(rows, config, metadata)
-        const serializedEntries = entries.map((entry, index) => {
-          const json = JSON.stringify(entry)
-          const entryBytes = Buffer.byteLength(json, 'utf8')
-          if (entryBytes > MAX_ENTRY_BYTES) {
+        const buildEntry = entryBuilder(config, metadata)
+        const serializedEntries = rows.map((row, index) => {
+          const entry = serializeWithin(row, MAX_ENTRY_BYTES, (candidate) =>
+            JSON.stringify(buildEntry(candidate))
+          )
+          if (entry.bytes > MAX_ENTRY_BYTES) {
             throw new Error(
-              `Datadog entry at index ${index} is ${entryBytes} bytes, exceeds the ${MAX_ENTRY_BYTES}-byte per-entry limit`
+              `Datadog entry at index ${index} is ${entry.bytes} bytes, exceeds the ${MAX_ENTRY_BYTES}-byte per-entry limit`
             )
           }
-          return { json, bytes: entryBytes }
+          return entry
         })
         let batch: string[] = []
         let batchBytes = 2
@@ -279,7 +289,7 @@ export const datadogDestination: DrainDestination<
         if (batch.length > 0 || serializedEntries.length === 0) await sendBatch()
         logger.debug('Datadog chunk delivered', {
           site: config.site,
-          rows: entries.length,
+          rows: rows.length,
           requests,
           rawBytes,
           wireBytes,

@@ -136,13 +136,13 @@ describe('Splunk HEC delivery', () => {
     }
   })
 
-  it('rejects an event larger than one request before sending anything', async () => {
-    await expect(
-      splunkDestination
-        .openSession({ config, credentials })
-        .deliver(delivery([{ ...row, text: 'x'.repeat(1_000_001) }]))
-    ).rejects.toThrow(/exceeding the 1000000-byte HEC request limit/)
-    expect(network).not.toHaveBeenCalled()
+  it('delivers an event larger than one request without its largest field, naming it', async () => {
+    await splunkDestination
+      .openSession({ config, credentials })
+      .deliver(delivery([{ ...row, text: 'x'.repeat(1_000_001) }]))
+    expect(sentEvents(0)).toEqual([
+      expect.objectContaining({ event: { ...row, truncatedFields: ['text'] } }),
+    ])
   })
 
   it('fails fast on an invalid token with the HEC reason and the token redacted', async () => {

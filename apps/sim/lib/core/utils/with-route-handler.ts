@@ -230,6 +230,7 @@ export function withRouteHandler<T>(
       traceId,
       client: clientInfoFor(request),
       callChain: callChainFor(request),
+      headers: request?.headers,
     }
 
     const settleInFlight = trackInFlightRequest(requestId, method, path)

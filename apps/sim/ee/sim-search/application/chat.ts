@@ -11,8 +11,8 @@ import {
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/knowledge/search'
 import { resolveOrganizationBillingAttribution } from '@/lib/billing/core/attribution'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
@@ -104,7 +104,7 @@ function projectMessage(message: PersistedMessage, registry: ResolvedSecretTrace
 }
 
 async function authorize(principal: Principal, organizationId: string) {
-  const context = await authorizeOrganizationOperation(principal, organizationSearchChatOperation, {
+  const context = await authorizeOrganizationAttempt(principal, organizationSearchChatOperation, {
     organizationId,
   })
   await requireOrganizationSearchAvailable(context.organizationId)

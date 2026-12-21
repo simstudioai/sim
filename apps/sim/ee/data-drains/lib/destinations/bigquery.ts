@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createLogger } from '@sim/logger'
 import { interruptibleSleep } from '@sim/utils/helpers'
+import { omit } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import type { JWT } from 'google-auth-library'
 import { z } from 'zod'
@@ -140,6 +141,55 @@ function buildInsertId(metadata: DeliveryMetadata, index: number): string {
     .update(`${metadata.drainId}-${metadata.runId}-${metadata.sequence}`)
     .digest('hex')
   return `${prefixHash}-${index}`
+}
+
+/**
+ * Row fields a table may not have a column for. BigQuery rejects a row holding a field its table
+ * lacks, so these are sent only to a table that defines them and never stop an existing drain.
+ */
+const OPTIONAL_COLUMNS = [
+  'organizationId',
+  'outcome',
+  'impersonatedBy',
+  'requestId',
+  'truncatedFields',
+]
+
+const tableSchema = z.object({
+  schema: z.object({ fields: z.array(z.object({ name: z.string() })).default([]) }).optional(),
+})
+
+/** Reads the parts of the destination table's definition that `fields` selects. */
+async function getTable(
+  config: BigQueryDestinationConfig,
+  jwt: JWT,
+  fields: string,
+  signal: AbortSignal
+): Promise<Response> {
+  const token = await getAccessToken(jwt)
+  const url = `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(config.projectId)}/datasets/${encodeURIComponent(config.datasetId)}/tables/${encodeURIComponent(config.tableId)}?fields=${encodeURIComponent(fields)}`
+  return outboundFetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(PER_ATTEMPT_TIMEOUT_MS)]),
+  })
+}
+
+/** The {@link OPTIONAL_COLUMNS} the table lacks; all of them when the account may not read its schema. */
+async function loadMissingColumns(
+  config: BigQueryDestinationConfig,
+  jwt: JWT,
+  signal: AbortSignal
+): Promise<string[]> {
+  const response = await getTable(config, jwt, 'schema/fields/name', signal)
+  if (!response.ok) {
+    const text = await response.text().catch(() => '')
+    /** BigQuery also answers 403 over a rate limit, which must not drop the columns from the rows. */
+    if (response.status === 403 && text.includes('accessDenied')) return OPTIONAL_COLUMNS
+    throw new Error(`BigQuery table schema read failed (HTTP ${response.status}): ${text}`)
+  }
+  const { schema } = tableSchema.parse(await response.json())
+  const defined = new Set(schema?.fields.map((field) => field.name.toLowerCase()))
+  return OPTIONAL_COLUMNS.filter((name) => !defined.has(name.toLowerCase()))
 }
 
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504])
@@ -286,13 +336,7 @@ export const bigqueryDestination: DrainDestination<
   async test({ config, credentials, signal }) {
     const account = parseServiceAccount(credentials.serviceAccountJson)
     const jwt = createServiceAccountJwt(account, SCOPES)
-    const token = await getAccessToken(jwt)
-    const url = `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(config.projectId)}/datasets/${encodeURIComponent(config.datasetId)}/tables/${encodeURIComponent(config.tableId)}?fields=id`
-    const perAttempt = AbortSignal.any([signal, AbortSignal.timeout(PER_ATTEMPT_TIMEOUT_MS)])
-    const response = await outboundFetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: perAttempt,
-    })
+    const response = await getTable(config, jwt, 'id', signal)
     if (!response.ok) {
       const text = await response.text().catch(() => '')
       throw new Error(`BigQuery probe failed (HTTP ${response.status}): ${text}`)
@@ -304,6 +348,7 @@ export const bigqueryDestination: DrainDestination<
   openSession({ config, credentials }) {
     const account = parseServiceAccount(credentials.serviceAccountJson)
     const jwt = createServiceAccountJwt(account, SCOPES)
+    let missingColumns: string[] | undefined
     return {
       async deliver({ body, metadata, signal }) {
         const rows = parseNdjsonObjects(body, { requireObject: true }) as Record<string, unknown>[]
@@ -312,7 +357,17 @@ export const bigqueryDestination: DrainDestination<
             locator: `bigquery://${config.projectId}/${config.datasetId}/${config.tableId}#${metadata.runId}-${metadata.sequence}`,
           }
         }
-        await insertAll({ config, rows, metadata, jwt, signal })
+        if (rows.some((row) => OPTIONAL_COLUMNS.some((name) => Object.hasOwn(row, name)))) {
+          missingColumns ??= await loadMissingColumns(config, jwt, signal)
+        }
+        const absent = missingColumns ?? []
+        await insertAll({
+          config,
+          rows: rows.map((row) => omit(row, absent)),
+          metadata,
+          jwt,
+          signal,
+        })
         logger.debug('BigQuery chunk delivered', {
           table: `${config.projectId}.${config.datasetId}.${config.tableId}`,
           rows: rows.length,

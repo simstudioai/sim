@@ -1,6 +1,9 @@
 import { auditLog } from '@sim/db/schema'
+import { toStringOrNull } from '@sim/utils/coerce'
+import { toRecord } from '@sim/utils/object'
 import { and, inArray } from 'drizzle-orm'
 import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
+import { auditOutcome } from '@/ee/audit-logs/lib/outcome'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
   decodeTimeCursor,
@@ -10,9 +13,10 @@ import {
   timeCursorStabilityBound,
 } from '@/ee/data-drains/lib/sources/cursor'
 import { readBoundedSourcePage } from '@/ee/data-drains/lib/sources/helpers'
-import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
+import type { Cursor, DrainRow, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
 
-type AuditLogRow = typeof auditLog.$inferSelect
+/** An entry, with the organization whose drain exports it. */
+type AuditLogRow = typeof auditLog.$inferSelect & DrainRow & { organizationId: string }
 
 /**
  * Drains audit events scoped to the organization: rows from any of the org's
@@ -46,7 +50,7 @@ async function* pages(input: SourcePageInput): AsyncIterable<AuditLogRow[]> {
     })
 
     if (rows.length === 0) return
-    yield rows
+    yield rows.map((row) => ({ ...row, organizationId: input.organizationId }))
     const last = rows[rows.length - 1]
     cursor = { ts: last.createdAt.toISOString(), id: last.id }
     if (rows.length < Math.min(input.chunkSize, DATA_DRAIN_LIMITS.pageRows)) return
@@ -58,13 +62,16 @@ export const auditLogsSource: DrainSource<AuditLogRow> = {
   displayName: 'Audit logs',
   pages,
   serialize(row) {
+    const context = toRecord(toRecord(row.metadata).context)
     return {
       id: row.id,
+      organizationId: row.organizationId,
       workspaceId: row.workspaceId,
       actorId: row.actorId,
       actorName: row.actorName,
       actorEmail: row.actorEmail,
       action: row.action,
+      outcome: auditOutcome(row),
       resourceType: row.resourceType,
       resourceId: row.resourceId,
       resourceName: row.resourceName,
@@ -73,6 +80,8 @@ export const auditLogsSource: DrainSource<AuditLogRow> = {
       ipAddress: row.ipAddress,
       userAgent: row.userAgent,
       surface: row.surface,
+      impersonatedBy: toStringOrNull(context.impersonatedBy),
+      requestId: toStringOrNull(context.requestId),
       createdAt: row.createdAt.toISOString(),
     }
   },

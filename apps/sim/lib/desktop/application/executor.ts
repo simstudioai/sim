@@ -1,4 +1,4 @@
-import { AuditAction, type AuditActionType, AuditResourceType } from '@sim/audit'
+import { AuditAction } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -6,11 +6,9 @@ import { isPlainRecord, omit } from '@sim/utils/object'
 import { defineOperation } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createDetachedTouch } from '@/lib/core/utils/background'
-import {
-  type CredentialUserAuditEntry,
-  defineAuthorizedCredentialUserUseCase,
-} from '@/lib/credentials/application/authorized-user-use-case'
+import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import { isSavedLoginSignInAllowedForChat } from '@/lib/desktop/application/availability'
+import { desktopCallAudit } from '@/lib/desktop/application/call-audit'
 import {
   DESKTOP_EXECUTOR_PROTOCOL_VERSION,
   DESKTOP_INBOX_CONNECTED_RECONCILE_MS,
@@ -217,29 +215,6 @@ export const openDesktopInboxStream = defineAuthorizedCredentialUserUseCase({
     }
   },
 })
-
-interface AuditedDesktopCall {
-  chatId: string
-  workspaceId: string | null
-  toolName: string
-}
-
-/** One audit entry per action the device takes on a chat's behalf; never its arguments or output. */
-function desktopCallAudit(
-  action: AuditActionType,
-  input: { deviceId: string; toolCallId: string },
-  call: AuditedDesktopCall,
-  description: string
-): CredentialUserAuditEntry {
-  return {
-    workspaceId: call.workspaceId,
-    action,
-    resourceType: AuditResourceType.DESKTOP_DEVICE,
-    resourceId: input.deviceId,
-    description,
-    metadata: { toolCallId: input.toolCallId, toolName: call.toolName, chatId: call.chatId },
-  }
-}
 
 /** Why the device may not take a call, as the error its claim answers with. */
 function refusedClaim(

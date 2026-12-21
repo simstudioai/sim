@@ -1,3 +1,4 @@
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db, dbReplica } from '@sim/db'
 import { member, organization } from '@sim/db/schema'
 import { count, eq } from 'drizzle-orm'
@@ -86,24 +87,44 @@ export const getAdminOrganizationBilling = defineAdminUseCase(
 
 export const updateAdminOrganizationBilling = defineAdminUseCase(
   adminOrganizationOperations.updateBilling,
-  async ({ input }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
+  async ({
+    input,
+    audit,
+  }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
     const { organizationId, orgUsageLimit } = input
-    await requireAdminOrganization(organizationId)
+    const existing = await requireAdminOrganization(organizationId, {
+      name: organization.name,
+    })
 
     if (orgUsageLimit === undefined) {
       throw new OrchestrationError('validation', 'No valid fields to update')
     }
 
     const newLimit = orgUsageLimit === null ? null : orgUsageLimit.toFixed(2)
-    const outcome = await setOrganizationUsageLimitAsAdmin({
+    const update = await setOrganizationUsageLimitAsAdmin({
       organizationId,
       orgUsageLimit: newLimit,
     })
-    if (outcome !== 'updated') {
+    if (update.outcome !== 'updated') {
       throw new OrchestrationError(
         'validation',
         `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
       )
+    }
+
+    const changes = auditChanges(
+      { orgUsageLimit: update.previousLimit && Number(update.previousLimit) },
+      { orgUsageLimit: newLimit && Number(newLimit) }
+    )
+    if (changes.length > 0) {
+      audit({
+        action: AuditAction.ORGANIZATION_UPDATED,
+        resourceType: AuditResourceType.ORGANIZATION,
+        resourceId: organizationId,
+        resourceName: existing.name,
+        description: `Admin API changed the usage limit of "${existing.name}"`,
+        metadata: { changes },
+      })
     }
 
     return { data: { success: true as const, orgUsageLimit: newLimit } }

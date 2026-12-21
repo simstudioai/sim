@@ -131,7 +131,7 @@ describe('settings management adapter boundaries', () => {
       target('organization')
       const update = vi
         .spyOn(updateOrganizationMemberUsageLimit, 'execute')
-        .mockResolvedValue({ creditLimit })
+        .mockResolvedValue({ creditLimit, previousCreditLimit: null })
       await execute('organization', 'billing', 'set_member_limit', {
         userId: 'external-member',
         creditLimit,

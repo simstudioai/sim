@@ -18,7 +18,7 @@ vi.mock('google-auth-library', () => ({ JWT: JWTCtor }))
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 
 const fetchMock = vi.fn(
-  async () =>
+  async (_url: string, _init?: RequestInit) =>
     new Response(JSON.stringify({}), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -80,6 +80,50 @@ describe('bigqueryDestination', () => {
     expect(payload.rows[0].json).toEqual({ id: 'a' })
     expect(payload.rows[1].insertId).toBe('d-r-0-1')
     expect(result.locator).toBe('bigquery://my-proj/logs/workflow#r-0')
+    await session.close()
+  })
+
+  it('sends a newer row field only when the table has a column for it', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ schema: { fields: [{ name: 'id' }, { name: 'Outcome' }] } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const session = bigqueryDestination.openSession({ config, credentials })
+    await session.deliver({
+      body: Buffer.from(
+        `${JSON.stringify({ id: 'a', outcome: 'success', organizationId: 'org-1', unknown: 1 })}\n`
+      ),
+      contentType: 'application/x-ndjson',
+      metadata: { ...meta, source: 'audit_logs' },
+      signal: new AbortController().signal,
+    })
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).rows[0].json).toEqual({
+      id: 'a',
+      outcome: 'success',
+      unknown: 1,
+    })
+    await session.close()
+  })
+
+  it('fails the run on a rate-limited schema read instead of dropping the newer fields', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { errors: [{ reason: 'rateLimitExceeded' }] } }), {
+        status: 403,
+      })
+    )
+    const session = bigqueryDestination.openSession({ config, credentials })
+    await expect(
+      session.deliver({
+        body: Buffer.from(`${JSON.stringify({ id: 'a', outcome: 'success' })}\n`),
+        contentType: 'application/x-ndjson',
+        metadata: { ...meta, source: 'audit_logs' },
+        signal: new AbortController().signal,
+      })
+    ).rejects.toThrow('BigQuery table schema read failed')
+    expect(fetchMock).toHaveBeenCalledOnce()
     await session.close()
   })
 

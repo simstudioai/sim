@@ -1,7 +1,6 @@
 import { jobExecutionLogs } from '@sim/db/schema'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { and, inArray, isNotNull } from 'drizzle-orm'
-import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
   decodeTimeCursor,
@@ -12,11 +11,12 @@ import {
 } from '@/ee/data-drains/lib/sources/cursor'
 import {
   readBoundedSourcePage,
+  withExecutionData,
   workspaceInOrganization,
 } from '@/ee/data-drains/lib/sources/helpers'
-import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
+import type { Cursor, DrainRow, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
 
-type JobLogRow = typeof jobExecutionLogs.$inferSelect
+type JobLogRow = typeof jobExecutionLogs.$inferSelect & DrainRow
 
 /**
  * Cursors on terminal `endedAt` so in-flight rows (mutable `status`, `endedAt`,
@@ -48,18 +48,7 @@ async function* pages(input: SourcePageInput): AsyncIterable<JobLogRow[]> {
     })
 
     if (rows.length === 0) return
-    const displayExecutionData = await mapWithConcurrency(rows, 2, (row) =>
-      materializeExecutionDataForDisplay(row.executionData as Record<string, unknown> | null, {
-        workspaceId: row.workspaceId,
-        workflowId: null,
-        executionId: row.executionId,
-        maxBytes: DATA_DRAIN_LIMITS.maxRowBytes,
-      })
-    )
-    for (let index = 0; index < rows.length; index += 1) {
-      rows[index].executionData = displayExecutionData[index] as JobLogRow['executionData']
-    }
-    yield rows
+    yield await mapWithConcurrency(rows, 2, (row) => withExecutionData(row, null))
     const last = rows[rows.length - 1]
     cursor = { ts: last.endedAt!.toISOString(), id: last.id }
     if (rows.length < Math.min(input.chunkSize, DATA_DRAIN_LIMITS.pageRows)) return

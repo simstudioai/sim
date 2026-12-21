@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import type {
   AdoptionBreakdownDimension,
   AdoptionMemberSort,
@@ -76,4 +77,16 @@ export const exportOrganizationAdoption = defineAuthorizedOrganizationUsageUseCa
       truncated: rows.length > ADOPTION_EXPORT_MAX_ROWS,
     }
   },
+  projectAudit: ({ input, result }) => ({
+    action: AuditAction.ORGANIZATION_USAGE_EXPORTED,
+    resourceType: AuditResourceType.ORGANIZATION,
+    resourceId: input.organizationId,
+    description: 'Exported member activity',
+    metadata: {
+      format: 'csv',
+      dataset: 'member_adoption',
+      rowCount: result.rows.length,
+      truncated: result.truncated,
+    },
+  }),
 })

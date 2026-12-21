@@ -33,6 +33,7 @@ import {
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
 } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 
 const logger = createLogger('OutboxRetention')
@@ -78,6 +79,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
   ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  DATA_DRAIN_FAILING_NOTICE_EVENT,
   INACTIVE_WORKSPACE_REPORT_EVENT,
   UNUSED_DOCUMENT_DIGEST_EVENT,
   RETIRED_WORKSPACE_NOTICE_EVENT,

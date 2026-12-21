@@ -1,6 +1,11 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { authorizeWorkspaceOperation, workspaceCapabilitySubject } from '@/lib/core/application'
+import {
+  authorizeWorkspaceOperation,
+  workspaceCapabilitySubject,
+  type WorkspaceUseCaseAuditEntry,
+} from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { withFolderTreeLock } from '@/lib/folders/locks'
@@ -164,6 +169,44 @@ async function loadAuthorizedTableImportWorkspaceFile(
   return file
 }
 
+/**
+ * The one entry an import records, when its job starts: the job runs apart from the request, and a
+ * replace deletes rows even when it later fails. Completing an upload again reports the same
+ * import, so the entry is keyed to it.
+ */
+function tableImportAudit(started: TableImportResource): WorkspaceUseCaseAuditEntry[] {
+  if (!started.tableId) return []
+  const { target } = started
+  const shared = {
+    resourceType: AuditResourceType.TABLE,
+    resourceId: started.tableId,
+    idempotencyKey: `table-import:${started.id}`,
+  }
+  const metadata = { importId: started.id, sourceType: started.source.type }
+  if (target.type === 'new') {
+    return [
+      {
+        ...shared,
+        action: AuditAction.TABLE_CREATED,
+        resourceName: target.name,
+        description: `Created table "${target.name}" from a CSV`,
+        metadata: { op: 'csv_create', ...metadata },
+      },
+    ]
+  }
+  return [
+    {
+      ...shared,
+      action: AuditAction.TABLE_UPDATED,
+      description:
+        target.mode === 'replace'
+          ? 'Started replacing the rows of a table from a CSV'
+          : 'Started importing rows from a CSV into a table',
+      metadata: { op: `csv_${target.mode}`, ...metadata },
+    },
+  ]
+}
+
 export const createTableImportUseCase = defineAuthorizedTableUseCase({
   operation: tableOperations.createImport,
   resolveContext: ({ input }: { input: CreateTableImportInput }) =>
@@ -216,6 +259,9 @@ export const createTableImportUseCase = defineAuthorizedTableUseCase({
     })
     return { import: created }
   },
+  /** An upload has not started its job yet; completing it records the import. */
+  projectAudit: ({ result }) =>
+    result.import.upload ? [] : tableImportAudit(result.import.record),
 })
 
 /**
@@ -318,6 +364,7 @@ export const completeTableImportUseCase = defineAuthorizedTableUseCase({
     })
     return { import: started }
   },
+  projectAudit: ({ result }) => tableImportAudit(result.import),
 })
 
 export const cancelTableImportUseCase = defineAuthorizedTableUseCase({

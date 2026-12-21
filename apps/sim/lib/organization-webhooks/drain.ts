@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   organizationWebhookDelivery,
@@ -355,6 +356,19 @@ async function disableFailingEndpointTx(
     ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
     { endpointId: endpoint.id, disabledAt: disabledAt.toISOString() },
     { id: `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${endpoint.id}:${disabledAt.getTime()}` }
+  )
+  await recordAuditOnce(
+    `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${endpoint.id}:${disabledAt.getTime()}:audit`,
+    {
+      actorId: null,
+      actorName: 'System',
+      action: AuditAction.ORGANIZATION_WEBHOOK_DISABLED,
+      resourceType: AuditResourceType.ORGANIZATION_WEBHOOK,
+      resourceId: endpoint.id,
+      description: 'Sim turned off an organization webhook that kept failing',
+      metadata: { organizationId: endpoint.organizationId, reason: 'failing' },
+    },
+    tx
   )
   logger.warn('Disabled a failing organization webhook endpoint', {
     endpointId: endpoint.id,

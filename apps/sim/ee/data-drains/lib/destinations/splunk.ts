@@ -15,8 +15,9 @@ import {
   splunkCredentialsSchema,
   splunkEventEndpoint,
 } from '@/ee/data-drains/lib/destinations/splunk-config'
-import { parseNdjsonObjects } from '@/ee/data-drains/lib/destinations/utils'
-import type { DrainDestination, SourceType } from '@/ee/data-drains/lib/types'
+import { parseNdjsonObjects, rowEventTime } from '@/ee/data-drains/lib/destinations/utils'
+import { serializeWithin } from '@/ee/data-drains/lib/reduced-record'
+import type { DrainDestination } from '@/ee/data-drains/lib/types'
 
 const logger = createLogger('DataDrainSplunkDestination')
 
@@ -32,15 +33,6 @@ const MAX_RETRY_DELAY_MS = 60_000
 const ACK_TIMEOUT_MS = 120_000
 const ACK_POLL_MAX_MS = 10_000
 
-/** The serialized row field each source records its event time in. */
-const EVENT_TIME_FIELD: Record<SourceType, string> = {
-  workflow_logs: 'startedAt',
-  job_logs: 'startedAt',
-  audit_logs: 'createdAt',
-  copilot_chats: 'createdAt',
-  copilot_runs: 'startedAt',
-}
-
 type SplunkConfig = z.infer<typeof splunkConfigSchema>
 type SplunkCredentials = z.infer<typeof splunkCredentialsSchema>
 
@@ -51,13 +43,6 @@ interface HecEvent {
   index?: string
   event: Record<string, unknown>
   fields: Record<string, string>
-}
-
-/** HEC `time` is epoch seconds; falls back to the run start when a row lacks a parseable timestamp. */
-function eventTime(row: Record<string, unknown>, source: SourceType, fallback: Date): number {
-  const value = row[EVENT_TIME_FIELD[source]]
-  const ms = typeof value === 'string' ? Date.parse(value) : Number.NaN
-  return (Number.isNaN(ms) ? fallback.getTime() : ms) / 1000
 }
 
 function isRetryableStatus(status: number): boolean {
@@ -232,24 +217,27 @@ export const splunkDestination: DrainDestination<SplunkConfig, SplunkCredentials
           sim_source: metadata.source,
         }
         const sourcetype = config.sourcetype ?? `sim:${metadata.source}`
+        /** HEC `time` is epoch seconds. */
+        const toHecEvent = (event: Record<string, unknown>): HecEvent => ({
+          time: (rowEventTime(event, metadata.source) ?? metadata.runStartedAt).getTime() / 1000,
+          source: 'sim',
+          sourcetype,
+          ...(config.index ? { index: config.index } : {}),
+          event,
+          fields,
+        })
         const events = parseNdjsonObjects(body, { requireObject: true }).map((row, index) => {
-          const event = row as Record<string, unknown>
-          const hecEvent: HecEvent = {
-            time: eventTime(event, metadata.source, metadata.runStartedAt),
-            source: 'sim',
-            sourcetype,
-            ...(config.index ? { index: config.index } : {}),
-            event,
-            fields,
-          }
-          const json = JSON.stringify(hecEvent)
-          const bytes = Buffer.byteLength(json, 'utf8')
-          if (bytes > MAX_REQUEST_BYTES) {
+          const event = serializeWithin(
+            row as Record<string, unknown>,
+            MAX_REQUEST_BYTES,
+            (candidate) => JSON.stringify(toHecEvent(candidate))
+          )
+          if (event.bytes > MAX_REQUEST_BYTES) {
             throw new Error(
-              `Splunk event at index ${index} is ${bytes} bytes, exceeding the ${MAX_REQUEST_BYTES}-byte HEC request limit; use an object-storage drain for larger records`
+              `Splunk event at index ${index} is ${event.bytes} bytes, exceeding the ${MAX_REQUEST_BYTES}-byte HEC request limit`
             )
           }
-          return { json, bytes }
+          return event
         })
 
         let batch: string[] = []

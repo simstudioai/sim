@@ -3,6 +3,7 @@ import { resolvePrincipalSubject } from '@sim/auth/principal'
 import {
   capabilityGovernedPrincipalSubject,
   defineAuthorizedWorkspaceUseCase,
+  recordProjectedUseCaseAuditEntries,
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireCredentialGroupCredentialAccess } from '@/lib/credential-groups/application/authorization'
@@ -18,6 +19,7 @@ import {
   checkedMcpToolCall,
   coerceToolArguments,
   type ExecuteMcpToolResult,
+  mcpToolAudit,
   transformToolResult,
   validateToolArguments,
 } from '@/lib/mcp/application/execute-tool'
@@ -28,7 +30,7 @@ import {
 } from '@/lib/mcp/application/operation-access'
 import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
-import type { McpTool, McpToolCall, McpToolSchema } from '@/lib/mcp/types'
+import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 
 export interface ExecuteManagedMcpToolInput {
@@ -104,7 +106,13 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       },
       'execute'
     )
-    requireMcpOperationAccess(allowed, input.toolName)
+    const call = {
+      principal,
+      workspaceId: context.workspaceId,
+      targetId: runtime.credentialId,
+      name: input.toolName,
+    }
+    requireMcpOperationAccess(allowed, call)
     const tools = await mcpService.discoverManagedMcpTools(
       runtime.mcpServerId,
       runtime.scope,
@@ -163,23 +171,44 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       },
       'execute'
     )
-    requireMcpOperationAccess(currentAccess, input.toolName)
+    requireMcpOperationAccess(currentAccess, call)
     await requireCredentialGroupCredentialAccess(
       principal,
       context,
       credentialOperations.useManagedMcp.resourcePolicy
     )
     if (input.checkOnly) return checkedMcpToolCall(tool)
-    const providerResult = await mcpService.executeManagedMcpTool({
-      connectionId: runtime.credentialId,
-      serverId: runtime.mcpServerId,
-      scope: runtime.scope,
-      toolCall,
-      extraHeaders,
-      signal: input.signal,
-      timeoutMs: input.timeoutMs,
-      loadAuthProvider: () => loadManagedMcpAuthProvider(context.credentialId, context.workspaceId),
-    })
+    let status: 'succeeded' | 'failed' = 'failed'
+    let providerResult: McpToolResult
+    try {
+      providerResult = await mcpService.executeManagedMcpTool({
+        connectionId: runtime.credentialId,
+        serverId: runtime.mcpServerId,
+        scope: runtime.scope,
+        toolCall,
+        extraHeaders,
+        signal: input.signal,
+        timeoutMs: input.timeoutMs,
+        loadAuthProvider: () =>
+          loadManagedMcpAuthProvider(context.credentialId, context.workspaceId),
+      })
+      if (!providerResult.isError) status = 'succeeded'
+    } finally {
+      recordProjectedUseCaseAuditEntries(
+        credentialOperations.useManagedMcp,
+        context.workspaceId,
+        principal,
+        undefined,
+        [
+          mcpToolAudit({
+            targetId: runtime.credentialId,
+            serverId: runtime.mcpServerId,
+            toolName: input.toolName,
+            status,
+          }),
+        ]
+      )
+    }
     input.signal?.throwIfAborted()
     return transformToolResult(providerResult)
   },

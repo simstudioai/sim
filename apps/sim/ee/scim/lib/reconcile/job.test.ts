@@ -1,5 +1,6 @@
 import { scimConnection } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,11 +13,13 @@ const hoistedMocks = vi.hoisted(() => ({
   prune: vi.fn(),
 }))
 
+vi.mock('@sim/audit', () => auditMock)
 vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@/ee/scim/lib/projection/deferred', () => ({
   recoverDeadLetteredProjections: hoistedMocks.recoverDeadLetters,
 }))
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
+  PROJECTION_BATCH_SIZE: 2,
   projectionModeFor: hoistedMocks.mode,
   findUsersNeedingProjection: hoistedMocks.findDrifted,
   reconcileUsersProjectionInBatches: hoistedMocks.reconcileBatch,
@@ -41,7 +44,8 @@ const connection = { id: 'conn-1', organizationId: 'org-1' }
 
 const page = (ids: string[]) => ids.map((id) => ({ id, orderKey: `k-${id}` }))
 
-const delta = (added = 0, raised = 0, removed = 0) => ({
+const delta = (added = 0, raised = 0, removed = 0, changedUserIds: string[] = []) => ({
+  changedUserIds,
   added: Array.from({ length: added }, (_, i) => ({ id: `a-${i}` })),
   raised: Array.from({ length: raised }, (_, i) => ({ id: `r-${i}` })),
   removed: Array.from({ length: removed }, (_, i) => ({ id: `x-${i}` })),
@@ -181,6 +185,34 @@ describe('reconcileConnection', () => {
     const release = setCalls()[1]
     expect(release).toEqual({ reconcileLockToken: null, reconcileLeaseAt: null })
     expect(release).not.toHaveProperty('reconciledAt')
+  })
+})
+
+describe('reconciliation audit', () => {
+  it('names only the users whose access changed when a later batch fails', async () => {
+    resetDbChainMock()
+    auditMockFns.mockRecordAudit.mockClear()
+    mocks.mode.mockResolvedValue('full')
+    mocks.prune.mockResolvedValue(undefined)
+    grantLease()
+    mocks.listScimUserIds.mockResolvedValueOnce(page(['su-1', 'su-2', 'su-3']))
+    mocks.findDrifted.mockResolvedValueOnce(['su-1', 'su-2', 'su-3'])
+    stageBatch('run-1')
+    mocks.reconcileBatch
+      .mockResolvedValueOnce(delta(1, 0, 0, ['su-2']))
+      .mockRejectedValueOnce(new Error('projection failed'))
+
+    await expect(reconcileConnection(connection)).rejects.toThrow('projection failed')
+
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          scimUserIds: ['su-2'],
+          grantsAdded: 1,
+          completed: false,
+        }),
+      })
+    )
   })
 })
 

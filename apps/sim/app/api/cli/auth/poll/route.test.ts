@@ -117,7 +117,10 @@ describe('POST /api/cli/auth/poll', () => {
     })
     // Second precision, not day: a date-only name made the second login of the
     // day fail after the user had already approved in the browser.
-    expect(mockGenerateCopilotApiKey).toHaveBeenCalledWith('user-1', CLI_KEY_NAME)
+    expect(mockGenerateCopilotApiKey).toHaveBeenCalledWith('user-1', CLI_KEY_NAME, {
+      source: 'cli',
+      request: expect.any(Request),
+    })
     expect(mockCompleteApproval).toHaveBeenCalledWith(REQUEST)
     expect(mockReleaseMint).not.toHaveBeenCalled()
   })

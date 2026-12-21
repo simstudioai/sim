@@ -89,7 +89,6 @@ describe('authenticateApiKeyFromHeader', () => {
     })
 
     expect(result).toEqual({ success: false, error: 'Invalid API key' })
-    expect(dbChainMockFns.where).toHaveBeenCalledTimes(1)
   })
 
   it('queries by the sha256 hash of the incoming header', async () => {

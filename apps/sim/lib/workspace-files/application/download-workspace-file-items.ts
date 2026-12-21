@@ -304,6 +304,8 @@ export const downloadWorkspaceFileItems = defineAuthorizedWorkspaceFileUseCase({
       metadata: {
         fileCount: result.filesToZip.length,
         totalBytes: result.declaredBytes,
+        fileIds: result.filesToZip.map((file) => file.id),
+        fileNames: result.filesToZip.map((file) => file.name),
       },
     }
   },

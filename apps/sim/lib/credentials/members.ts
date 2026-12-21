@@ -429,10 +429,17 @@ export async function listCredentialMembershipsForUser(userId: string) {
 export async function leaveCredentialMembership(params: {
   userId: string
   credentialId: string
-}): Promise<void> {
+}): Promise<{ workspaceId: string | null; organizationId: string | null } | null> {
   const [membership] = await db
-    .select()
+    .select({
+      id: credentialMember.id,
+      role: credentialMember.role,
+      status: credentialMember.status,
+      workspaceId: credential.workspaceId,
+      organizationId: credential.organizationId,
+    })
     .from(credentialMember)
+    .innerJoin(credential, eq(credential.id, credentialMember.credentialId))
     .where(
       and(
         eq(credentialMember.credentialId, params.credentialId),
@@ -441,9 +448,9 @@ export async function leaveCredentialMembership(params: {
     )
     .limit(1)
   if (!membership) throw new OrchestrationError('not_found', 'Membership not found')
-  if (membership.status !== 'active') return
+  if (membership.status !== 'active') return null
 
-  const revoked = await db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     if (membership.role === 'admin') {
       const activeAdmins = await tx
         .select({ id: credentialMember.id })
@@ -456,15 +463,18 @@ export async function leaveCredentialMembership(params: {
           )
         )
         .for('update')
-      if (activeAdmins.length <= 1) return false
+      if (activeAdmins.length <= 1) return 'last-admin'
     }
-    await tx
+    const [revoked] = await tx
       .update(credentialMember)
       .set({ status: 'revoked', updatedAt: new Date() })
-      .where(eq(credentialMember.id, membership.id))
-    return true
+      .where(and(eq(credentialMember.id, membership.id), eq(credentialMember.status, 'active')))
+      .returning({ id: credentialMember.id })
+    return revoked ? 'left' : 'already-gone'
   })
-  if (!revoked) {
+  if (outcome === 'last-admin') {
     throw new OrchestrationError('validation', 'Cannot leave credential as the last active admin')
   }
+  if (outcome === 'already-gone') return null
+  return { workspaceId: membership.workspaceId, organizationId: membership.organizationId }
 }

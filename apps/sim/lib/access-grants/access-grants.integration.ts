@@ -1024,7 +1024,7 @@ describe('access grants', () => {
 
   it('updates and deletes a grant, which then stops applying', async () => {
     const created = await grant({ items: ['feature:hideTablesTab'] })
-    const updated = await updateAccessGrant.execute({
+    const { grant: updated } = await updateAccessGrant.execute({
       principal: admin,
       input: {
         organizationId,

@@ -573,12 +573,15 @@ describe('principal actors', () => {
         audience: 'sim:workspace-files',
         issuedAt: new Date('2026-01-01T00:00:00Z'),
         expiresAt: new Date('2026-01-01T00:05:00Z'),
+        resourceScope: { chatId: 'chat-1', executionId: 'turn-1', fileId: 'file-1' },
       })
     ).toEqual({
       kind: 'delegated',
       serviceId: 'copilot',
       subjectUserId: 'user-1',
       delegationId: 'delegation-1',
+      chatId: 'chat-1',
+      chatExecutionId: 'turn-1',
     })
   })
 

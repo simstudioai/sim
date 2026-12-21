@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import {
   defineAuthorizedPermissionGroupUseCase,
   type PermissionGroupInput,
@@ -6,7 +6,10 @@ import {
 } from '@/lib/permission-groups/application/authorized-permission-group-use-case'
 import { permissionGroupOperations } from '@/lib/permission-groups/application/operations'
 import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
-import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
+import {
+  DEFAULT_PERMISSION_GROUP_CONFIG,
+  parsePermissionGroupConfig,
+} from '@/lib/permission-groups/fields'
 import {
   createPermissionGroupRecord,
   deletePermissionGroupRecord,
@@ -68,7 +71,11 @@ export const createPermissionGroup = defineAuthorizedPermissionGroupUseCase({
     resourceId: result.id,
     resourceName: result.name,
     description: `Created permission group "${result.name}"`,
-    metadata: { isDefault: result.isDefault, workspaceCount: result.workspaceIds.length },
+    metadata: {
+      isDefault: result.isDefault,
+      workspaceIds: result.workspaceIds,
+      changes: auditChanges({ ...DEFAULT_PERMISSION_GROUP_CONFIG }, { ...result.config }),
+    },
   }),
 })
 
@@ -76,16 +83,23 @@ export const updatePermissionGroup = defineAuthorizedPermissionGroupUseCase({
   operation: permissionGroupOperations.update,
   execute: ({ input }: { input: PermissionGroupInput & { changes: PermissionGroupChanges } }) =>
     updatePermissionGroupRecord(input.organizationId, input.groupId, input.changes),
-  projectAudit: ({ input, result }) => ({
+  projectAudit: ({ result: { group, previous } }) => ({
     action: AuditAction.PERMISSION_GROUP_UPDATED,
     resourceType: AuditResourceType.PERMISSION_GROUP,
-    resourceId: result.id,
-    resourceName: result.name,
-    description: `Updated permission group "${result.name}"`,
+    resourceId: group.id,
+    resourceName: group.name,
+    description: `Updated permission group "${group.name}"`,
     metadata: {
-      updatedFields: Object.keys(input.changes).filter(
-        (key) => input.changes[key as keyof PermissionGroupChanges] !== undefined
-      ),
+      changes: [
+        ...auditChanges(previous, {
+          name: group.name,
+          description: group.description,
+          isDefault: group.isDefault,
+        }),
+        ...auditChanges({ ...previous.config }, { ...group.config }),
+      ],
+      workspaceIdsAdded: group.workspaceIds.filter((id) => !previous.workspaceIds.includes(id)),
+      workspaceIdsRemoved: previous.workspaceIds.filter((id) => !group.workspaceIds.includes(id)),
     },
   }),
 })
@@ -100,6 +114,14 @@ export const deletePermissionGroup = defineAuthorizedPermissionGroupUseCase({
     resourceId: result.id,
     resourceName: result.name,
     description: `Deleted permission group "${result.name}"`,
+    metadata: {
+      isDefault: result.isDefault,
+      workspaceIds: result.workspaceIds,
+      changes: auditChanges(
+        { ...parsePermissionGroupConfig(result.config) },
+        { ...DEFAULT_PERMISSION_GROUP_CONFIG }
+      ),
+    },
   }),
 })
 

@@ -831,6 +831,8 @@ export type PrincipalActor =
       serviceId: ResourceDelegatedPrincipal['serviceId']
       subjectUserId: string
       delegationId: string
+      /** The chat a Copilot delegation acted in. */
+      chatId?: string
     }
   | {
       kind: 'organization_delegated'
@@ -838,6 +840,8 @@ export type PrincipalActor =
       subjectUserId: string
       organizationId: string
       delegationId: string
+      /** The chat a Copilot delegation acted in. */
+      chatId?: string
     }
   | { kind: 'session'; userId: string }
   | Omit<SlackInstallationPrincipal, 'receivedAt' | 'credentialVersion'>
@@ -861,6 +865,9 @@ export type PrincipalActor =
       /** The workflow, and the run of it, an executor delegation acted for. */
       workflowId?: string
       executionId?: string
+      /** The chat, and the execution of its turn, a Copilot delegation acted for. */
+      chatId?: string
+      chatExecutionId?: string
     }
   | {
       kind: 'credential_group_enrollment'
@@ -991,6 +998,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
       }
     case 'delegated': {
       const execution = principal.serviceId === 'executor' ? principal.delegationContext : undefined
+      const chat = principal.serviceId === 'copilot' ? principal.resourceScope : undefined
       return {
         kind: principal.kind,
         serviceId: principal.serviceId,
@@ -998,6 +1006,8 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         delegationId: principal.delegationId,
         ...(execution ? { workflowId: execution.workflowId } : {}),
         ...(execution?.executionId ? { executionId: execution.executionId } : {}),
+        ...(chat?.chatId ? { chatId: chat.chatId } : {}),
+        ...(chat?.executionId ? { chatExecutionId: chat.executionId } : {}),
       }
     }
     case 'resource_delegated':
@@ -1006,6 +1016,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         serviceId: principal.serviceId,
         subjectUserId: principal.subjectUserId,
         delegationId: principal.delegationId,
+        ...(principal.invocation.kind === 'chat' ? { chatId: principal.invocation.chatId } : {}),
       }
     case 'organization_delegated':
       return {
@@ -1014,6 +1025,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         subjectUserId: principal.subjectUserId,
         organizationId: principal.organizationId,
         delegationId: principal.delegationId,
+        ...(principal.serviceId === 'copilot' ? { chatId: principal.resourceScope.chatId } : {}),
       }
     case 'credential_group_enrollment':
       return {

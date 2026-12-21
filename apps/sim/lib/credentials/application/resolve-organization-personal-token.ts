@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -54,7 +54,7 @@ export const resolveOrganizationPersonalToken = {
     principal: Principal
     input: ResolveOrganizationPersonalTokenInput
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationPersonalCredentialOperation,
       input
@@ -137,7 +137,7 @@ export const prepareOrganizationPersonalConnection = {
     principal: Principal
     input: { organizationId: string; providerName: string; credentialId?: string }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationPersonalConnectionOperation,
       input

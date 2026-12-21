@@ -6,6 +6,7 @@ import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import type { SaveSearchPersonalCredentialBody } from '@/lib/api/contracts/search-personal-credentials'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
@@ -67,7 +68,7 @@ export const saveSearchPersonalCredential: OperationUseCase<
 > = {
   operation: searchPersonalCredentialOperations.save,
   async execute({ principal, input, request }) {
-    const context = await authorizeOrganizationOperation(principal, this.operation, input)
+    const context = await authorizeOrganizationAttempt(principal, this.operation, input)
     if (
       !(await isScopedCredentialGroupsAvailable({
         kind: 'organization',
@@ -273,7 +274,7 @@ export const removeSearchPersonalCredential: OperationUseCase<
 > = {
   operation: searchPersonalCredentialOperations.remove,
   async execute({ principal, input, request }) {
-    const context = await authorizeOrganizationOperation(principal, this.operation, input)
+    const context = await authorizeOrganizationAttempt(principal, this.operation, input)
     await db.transaction(async (tx) => {
       await acquireOrganizationUserMutationLocks(tx, {
         userId: context.userId,

@@ -205,7 +205,25 @@ export const leaveCredentialMembershipUseCase = defineAuthorizedCredentialUserUs
     principal: SessionPrincipal
     input: LeaveCredentialMembershipInput
   }) {
-    await leaveCredentialMembership({ userId: principal.userId, credentialId: input.credentialId })
-    return { success: true as const }
+    const left = await leaveCredentialMembership({
+      userId: principal.userId,
+      credentialId: input.credentialId,
+    })
+    return { success: true as const, left }
   },
+  projectAudit: ({ principal, input, result: { left } }) =>
+    left
+      ? {
+          workspaceId: left.workspaceId,
+          action: AuditAction.CREDENTIAL_MEMBER_REMOVED,
+          resourceType: AuditResourceType.CREDENTIAL,
+          resourceId: input.credentialId,
+          description: 'Left a shared credential',
+          metadata: {
+            targetUserId: principal.userId,
+            wasSelfRemoval: true,
+            ...(left.workspaceId ? {} : { organizationId: left.organizationId }),
+          },
+        }
+      : [],
 })

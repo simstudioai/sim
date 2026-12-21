@@ -1,8 +1,10 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { credential, slackSearchInstallation, slackSearchTurn } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
@@ -27,6 +29,9 @@ export const slackSearchLifecycleSchema = z.object({
     }),
   ]),
 })
+/** Revoked credentials an audit entry names; its count covers the rest. */
+const MAX_AUDITED_CREDENTIALS = 100
+
 const operation = Object.freeze({
   id: 'knowledge.slack.revoke',
   capability: 'none',
@@ -40,7 +45,7 @@ export const revokeSlackSearchAccess: OperationUseCase<
   void
 > = {
   operation,
-  async execute({ principal, input }) {
+  async execute({ principal, input, request }) {
     if (
       principal.kind !== 'slack_app' ||
       principal.appId !== input.api_app_id ||
@@ -67,6 +72,46 @@ export const revokeSlackSearchAccess: OperationUseCase<
         or(isNull(credential.grantedAt), lte(credential.grantedAt, occurredAt)),
         ...(uninstall ? [] : [inArray(credential.providerSubjectId, revokedUsers)])
       )
+    /** Keyed by the event, so Slack delivering it again records nothing new. */
+    const recordRevocation = (
+      tx: DbTransaction,
+      kind: 'member_connections' | 'search_bot',
+      owner: { workspaceId: string | null; organizationId: string | null },
+      credentialIds: string[]
+    ) =>
+      recordUseCaseAuditTx(
+        tx,
+        {
+          operation,
+          workspaceId: owner.workspaceId,
+          ...(owner.organizationId ? { organizationId: owner.organizationId } : {}),
+          principal,
+          request,
+        },
+        {
+          idempotencyKey: [
+            'slack-revocation',
+            principal.appId,
+            input.event_id,
+            kind,
+            owner.workspaceId ?? owner.organizationId,
+          ].join(':'),
+          action: AuditAction.CREDENTIAL_UPDATED,
+          resourceType: AuditResourceType.CREDENTIAL,
+          ...(credentialIds.length === 1 ? { resourceId: credentialIds[0] } : {}),
+          description:
+            kind === 'search_bot'
+              ? 'Slack revoked the Search bot'
+              : 'Slack revoked connected member accounts',
+          metadata: {
+            reason: uninstall ? 'app_uninstalled' : 'tokens_revoked',
+            kind,
+            teamId: input.team_id,
+            credentialCount: credentialIds.length,
+            credentialIds: credentialIds.slice(0, MAX_AUDITED_CREDENTIALS),
+          },
+        }
+      )
     const revokeMemberGrants = async (tx: DbTransaction, organizationId?: string) => {
       const revoked = await tx
         .update(credential)
@@ -74,6 +119,7 @@ export const revokeSlackSearchAccess: OperationUseCase<
         .where(memberGrants(organizationId))
         .returning({
           id: credential.id,
+          workspaceId: credential.workspaceId,
           organizationId: credential.organizationId,
           providerSubjectId: credential.providerSubjectId,
         })
@@ -83,6 +129,19 @@ export const revokeSlackSearchAccess: OperationUseCase<
           kind: 'managed',
           ids: revoked.map((row) => row.id),
         })
+      }
+      const byOwner = new Map<string | null, typeof revoked>()
+      for (const row of revoked) {
+        const owner = row.workspaceId ?? row.organizationId
+        byOwner.set(owner, [...(byOwner.get(owner) ?? []), row])
+      }
+      for (const rows of byOwner.values()) {
+        await recordRevocation(
+          tx,
+          'member_connections',
+          rows[0],
+          rows.map((row) => row.id)
+        )
       }
       return revoked
     }
@@ -138,6 +197,12 @@ export const revokeSlackSearchAccess: OperationUseCase<
             updatedAt: new Date(),
           })
           .where(eq(slackSearchInstallation.id, installation.id))
+        await recordRevocation(
+          tx,
+          'search_bot',
+          { workspaceId: null, organizationId: installation.organizationId },
+          [installation.credentialId]
+        )
       } else if (!revokedMemberIds.length) return
       await tx
         .update(slackSearchTurn)

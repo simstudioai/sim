@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm'
 import { hashApiKey, isOrganizationApiKeyFormat } from '@/lib/api-key/crypto'
 import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
 import { AUTH_DISABLED_PRINCIPAL, personalApiKeyPrincipal } from '@/lib/api-key/principal'
+import { type ApiKeyRejectionReason, recordApiKeyRejection } from '@/lib/api-key/rejection-audit'
 import { updateApiKeyLastUsed, updateOrganizationApiKeyLastUsed } from '@/lib/api-key/service'
 import { parseOrganizationApiKeyScopes } from '@/lib/api/contracts/api-keys'
 import type { V2CredentialHeaders } from '@/lib/api/server/routes/v2-credential-headers'
@@ -95,22 +96,39 @@ interface ApiKeyRow {
 
 function requireValidRow(row: ApiKeyRow | undefined): ApiKeyRow {
   if (!row) throw new V2ApiKeyUnauthenticatedError()
+  const recordRejection = (reason: ApiKeyRejectionReason) =>
+    recordApiKeyRejection(
+      {
+        id: row.id,
+        name: row.name,
+        workspaceId: row.workspaceId,
+        ...(row.type === 'personal' ? { ownerId: row.userId } : {}),
+      },
+      reason
+    )
   if (row.type === 'personal' && row.workspaceId === null) {
     if (row.ownerUserId === null) {
       logger.error('Personal API key is missing its credential owner', { keyId: row.id })
       throw new V2ApiKeyUnauthenticatedError()
     }
-    if (row.userBanned) throw new V2ApiKeyUnauthenticatedError()
+    if (row.userBanned) {
+      recordRejection('owner_banned')
+      throw new V2ApiKeyUnauthenticatedError()
+    }
     /**
      * A suspension keeps the account's resources — and therefore its keys —
      * intact, so refusing the key here is what ends its machine access.
      */
-    if (row.userSuspendedAt) throw new V2ApiKeyUnauthenticatedError()
+    if (row.userSuspendedAt) {
+      recordRejection('owner_suspended')
+      throw new V2ApiKeyUnauthenticatedError()
+    }
   } else if (row.type !== 'workspace' || !row.workspaceId) {
     throw new Error(`API key ${row.id} has an invalid persisted type/workspace combination`)
   }
   /** Last, so a key that fails any other gate reports invalid rather than expired. */
   if (row.expiresAt && row.expiresAt < new Date()) {
+    recordRejection('expired')
     throw new V2ApiKeyUnauthenticatedError(API_KEY_EXPIRED)
   }
   return row
@@ -142,6 +160,10 @@ async function authenticateOrganizationApiKey(
     .limit(1)
   if (!row) return null
   if (row.expiresAt && row.expiresAt < new Date()) {
+    recordApiKeyRejection(
+      { id: row.id, name: row.name, organizationId: row.organizationId },
+      'expired'
+    )
     throw new V2ApiKeyUnauthenticatedError(API_KEY_EXPIRED)
   }
   if (!(await isOrganizationFeatureEntitled(row.organizationId, true, db, { onError: 'throw' }))) {

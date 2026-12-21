@@ -1609,7 +1609,7 @@ export async function grantDashboardOrganizationBalance(
       resourceType: AuditResourceType.BILLING,
       resourceId: organizationId,
       description: `Admin granted $${amountDollars} in prepaid balance to organization`,
-      metadata: { amountDollars, reason: normalizedReason, operationId },
+      metadata: { organizationId, amountDollars, reason: normalizedReason, operationId },
     })
   }
   return granted

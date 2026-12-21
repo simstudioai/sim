@@ -4,8 +4,12 @@ import { Button } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
+import { contractUrl } from '@/lib/api/client/request'
+import { downloadWorkflowRunFileContract } from '@/lib/api/contracts/workflows'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
+import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import { extractWorkspaceIdFromExecutionKey, getViewerUrl } from '@/lib/uploads/utils/file'
+import { isRunOutputFileKey } from '@/lib/workflows/executor/run-file-scope'
 
 const logger = createLogger('FileCards')
 
@@ -22,15 +26,23 @@ interface FileData {
   version?: number
 }
 
+/** The finished run whose files these are. */
+interface FileRun {
+  workflowId: string
+  executionId: string
+}
+
 interface FileCardsProps {
   files: FileData[]
   isExecutionFile?: boolean
+  run?: FileRun
   workspaceId?: string
 }
 
 interface FileCardProps {
   file: FileData
   isExecutionFile?: boolean
+  run?: FileRun
   workspaceId?: string
 }
 
@@ -42,7 +54,7 @@ function formatFileSize(bytes: number): string {
   return `${Number.parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`
 }
 
-function FileCard({ file, isExecutionFile = false, workspaceId }: FileCardProps) {
+function FileCard({ file, isExecutionFile = false, run, workspaceId }: FileCardProps) {
   const router = useRouter()
 
   const handleDownload = () => {
@@ -55,6 +67,19 @@ function FileCard({ file, isExecutionFile = false, workspaceId }: FileCardProps)
           throw new Error('URL-type files need an http(s) URL')
         }
         window.open(file.url, '_blank', 'noopener,noreferrer')
+        return
+      }
+
+      if (
+        run &&
+        file.id &&
+        isUserFileWithMetadata(file) &&
+        isRunOutputFileKey(file.key, { workspaceId: null, ...run })
+      ) {
+        const downloadUrl = contractUrl(downloadWorkflowRunFileContract, {
+          params: { id: run.workflowId, executionId: run.executionId, fileId: file.id },
+        })
+        window.open(downloadUrl, '_blank')
         return
       }
 
@@ -120,7 +145,7 @@ function FileCard({ file, isExecutionFile = false, workspaceId }: FileCardProps)
   )
 }
 
-export function FileCards({ files, isExecutionFile = false, workspaceId }: FileCardsProps) {
+export function FileCards({ files, isExecutionFile = false, run, workspaceId }: FileCardsProps) {
   if (!files || files.length === 0) {
     return null
   }
@@ -133,6 +158,7 @@ export function FileCards({ files, isExecutionFile = false, workspaceId }: FileC
           key={file.id || `file-${index}`}
           file={file}
           isExecutionFile={isExecutionFile}
+          run={run}
           workspaceId={workspaceId}
         />
       ))}

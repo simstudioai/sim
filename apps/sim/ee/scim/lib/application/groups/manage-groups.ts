@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, type AuditChange, auditChanges, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { scimConnection, scimGroup } from '@sim/db/schema'
 import { and, eq, ne } from 'drizzle-orm'
@@ -244,9 +244,19 @@ export interface ScimGroupWriteResult {
   groupId: string
   displayName: string
   resource: ScimGroupResource
-  touchedUserIds: string[]
-  /** Whether the name or external id changed; always true for a create. */
-  renamed: boolean
+  addedUserIds: string[]
+  removedUserIds: string[]
+  /** What changed of the group's name and external id. */
+  changes: AuditChange[]
+}
+
+/** The people a group write moved, as its audit entry names them. */
+function auditedMembers(result: { addedUserIds: string[]; removedUserIds: string[] }) {
+  return {
+    membersChanged: new Set([...result.addedUserIds, ...result.removedUserIds]).size,
+    scimUserIdsAdded: result.addedUserIds,
+    scimUserIdsRemoved: result.removedUserIds,
+  }
 }
 
 export const createScimGroup = defineAuthorizedScimUseCase({
@@ -276,8 +286,9 @@ export const createScimGroup = defineAuthorizedScimUseCase({
         groupId: created.id,
         displayName: created.displayName,
         resource: toGroupResource({ ...created, members }, context.baseUrl),
-        touchedUserIds: memberIds,
-        renamed: true,
+        addedUserIds: memberIds,
+        removedUserIds: [],
+        changes: [],
         // A new group has no mappings yet, so its members gain nothing from it.
         ...NO_PROJECTION,
       }
@@ -288,7 +299,7 @@ export const createScimGroup = defineAuthorizedScimUseCase({
     resourceType: AuditResourceType.SCIM_GROUP,
     resourceId: result.groupId,
     resourceName: result.displayName,
-    metadata: { memberCount: result.touchedUserIds.length },
+    metadata: { memberCount: result.addedUserIds.length, scimUserIdsAdded: result.addedUserIds },
   }),
 })
 
@@ -316,7 +327,6 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
 
       const before = await loadGroupMemberIds(tx, current.id)
       const desired = new Set(memberIds)
-      const touched = new Set<string>()
 
       const renamed = input.group.displayName !== current.displayName
       if (renamed || (input.group.externalId ?? null) !== current.externalId) {
@@ -335,9 +345,8 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
         groupId: current.id,
         scimUserIds: memberIds.filter((scimUserId) => !present.has(scimUserId)),
       })
-      for (const scimUserId of [...removed, ...added]) touched.add(scimUserId)
       await assertMemberCount(tx, current.id)
-      if (touched.size > 0) await touchScimGroup(tx, current.id)
+      if (removed.length > 0 || added.length > 0) await touchScimGroup(tx, current.id)
 
       const projection = (await groupHasMappings(tx, current.id))
         ? await projectGroupWrite(tx, context, { mayLose: removed, mayGain: added })
@@ -350,22 +359,28 @@ export const replaceScimGroup = defineAuthorizedScimUseCase({
         groupId: current.id,
         displayName: refreshed.displayName,
         resource: toGroupResource({ ...refreshed, members }, context.baseUrl),
-        touchedUserIds: [...touched],
-        renamed: renamed || (current.externalId ?? null) !== (refreshed.externalId ?? null),
+        addedUserIds: added,
+        removedUserIds: removed,
+        changes: auditChanges(
+          { displayName: current.displayName, externalId: current.externalId },
+          { displayName: refreshed.displayName, externalId: refreshed.externalId }
+        ),
         ...projection,
       }
     })
   },
   /** Okta re-sends the whole group each cycle; an unchanged one records nothing. */
   projectAudit: ({ result }) =>
-    result.touchedUserIds.length === 0 && !result.renamed
+    result.addedUserIds.length === 0 &&
+    result.removedUserIds.length === 0 &&
+    result.changes.length === 0
       ? undefined
       : {
           action: AuditAction.SCIM_GROUP_UPDATED,
           resourceType: AuditResourceType.SCIM_GROUP,
           resourceId: result.groupId,
           resourceName: result.displayName,
-          metadata: { membersChanged: result.touchedUserIds.length, renamed: result.renamed },
+          metadata: { ...auditedMembers(result), changes: result.changes },
         },
 })
 
@@ -377,8 +392,10 @@ export interface PatchScimGroupInput {
 export interface PatchScimGroupResult {
   groupId: string
   displayName: string
-  touchedUserIds: string[]
-  renamed: boolean
+  addedUserIds: string[]
+  removedUserIds: string[]
+  /** What changed of the group's name and external id. */
+  changes: AuditChange[]
 }
 
 export const patchScimGroup = defineAuthorizedScimUseCase({
@@ -394,13 +411,17 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
       if (!current) throw notFound('SCIM Group not found')
 
       const touched = new Set<string>()
+      const addedIds = new Set<string>()
       const mayLose = new Set<string>()
-      let renamed = false
+      let changes: AuditChange[] = []
 
       const applyAdds = async (ids: string[]) => {
         const owned = await filterOwnedUsers(tx, context.connection.id, ids)
         const added = await addGroupMembers(tx, { groupId: current.id, scimUserIds: owned })
-        for (const scimUserId of added) touched.add(scimUserId)
+        for (const scimUserId of added) {
+          touched.add(scimUserId)
+          addedIds.add(scimUserId)
+        }
       }
       const applyRemoves = async (ids: string[]) => {
         const removed = await removeGroupMembers(tx, { groupId: current.id, scimUserIds: ids })
@@ -414,13 +435,13 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
         await applyAdds(patch.add)
         await applyRemoves(patch.remove)
       } else {
-        if (patch.displayName !== undefined && patch.displayName !== current.displayName) {
+        const renamed = patch.displayName !== undefined && patch.displayName !== current.displayName
+        if (renamed && patch.displayName !== undefined) {
           await assertDisplayNameAvailable(tx, {
             connectionId: context.connection.id,
             displayName: patch.displayName,
             exceptGroupId: current.id,
           })
-          renamed = true
         }
         const externalIdChanged =
           patch.externalId !== undefined && patch.externalId !== current.externalId
@@ -433,7 +454,10 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
             ...(externalIdChanged ? { externalId: patch.externalId } : {}),
           })
         }
-        renamed = renamed || externalIdChanged
+        changes = auditChanges(
+          { displayName: current.displayName, externalId: current.externalId },
+          { displayName: patch.displayName, externalId: patch.externalId }
+        )
         if (patch.members !== undefined) {
           const before = new Set(await loadGroupMemberIds(tx, current.id))
           const desired = new Set(patch.members)
@@ -455,22 +479,25 @@ export const patchScimGroup = defineAuthorizedScimUseCase({
         groupId: current.id,
         displayName:
           patch.kind === 'full' ? (patch.displayName ?? current.displayName) : current.displayName,
-        touchedUserIds: [...touched],
-        renamed,
+        addedUserIds: [...addedIds],
+        removedUserIds: [...mayLose],
+        changes,
         ...projection,
       }
     })
   },
   /** A patch that moved nobody and renamed nothing records nothing. */
   projectAudit: ({ result }) =>
-    result.touchedUserIds.length === 0 && !result.renamed
+    result.addedUserIds.length === 0 &&
+    result.removedUserIds.length === 0 &&
+    result.changes.length === 0
       ? undefined
       : {
           action: AuditAction.SCIM_GROUP_MEMBERSHIP_CHANGED,
           resourceType: AuditResourceType.SCIM_GROUP,
           resourceId: result.groupId,
           resourceName: result.displayName,
-          metadata: { membersChanged: result.touchedUserIds.length, renamed: result.renamed },
+          metadata: { ...auditedMembers(result), changes: result.changes },
         },
 })
 
@@ -495,7 +522,7 @@ export const deleteScimGroup = defineAuthorizedScimUseCase({
       return {
         groupId: current.id,
         displayName: current.displayName,
-        memberCount: memberIds.length,
+        memberIds,
         ...projection,
       }
     })
@@ -505,6 +532,6 @@ export const deleteScimGroup = defineAuthorizedScimUseCase({
     resourceType: AuditResourceType.SCIM_GROUP,
     resourceId: result.groupId,
     resourceName: result.displayName,
-    metadata: { memberCount: result.memberCount },
+    metadata: { memberCount: result.memberIds.length, scimUserIdsRemoved: result.memberIds },
   }),
 })

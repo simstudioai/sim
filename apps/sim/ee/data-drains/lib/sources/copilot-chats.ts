@@ -2,10 +2,10 @@ import { copilotChats, copilotMessages } from '@sim/db/schema'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { persistedContentBlockSchema } from '@/lib/api/contracts/copilot-messages'
-import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { stripToolResultOutput } from '@/lib/mothership/chat/persisted-message'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
+import { jsonBytes } from '@/ee/data-drains/lib/reduced-record'
 import {
   decodeTimeCursor,
   encodeTimeCursor,
@@ -14,10 +14,12 @@ import {
   timeCursorStabilityBound,
 } from '@/ee/data-drains/lib/sources/cursor'
 import {
-  readBoundedSourcePage,
+  inSourceSnapshot,
+  readBoundedRows,
+  type SourceTransaction,
   workspaceInOrganization,
 } from '@/ee/data-drains/lib/sources/helpers'
-import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
+import type { Cursor, DrainRow, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
 
 /**
  * The transcript no longer lives on `copilot_chats.messages` — it is assembled
@@ -32,9 +34,10 @@ import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/
 type CopilotChatRow = Omit<
   typeof copilotChats.$inferSelect,
   'memorySpaceId' | 'messages' | 'externalConversationKey' | 'externalConversationMetadata'
-> & {
-  messages: unknown[]
-}
+> &
+  DrainRow & {
+    messages: unknown[]
+  }
 
 /** Chat metadata columns, excluding the legacy `messages` JSONB. */
 const chatColumns = {
@@ -58,6 +61,64 @@ const chatColumns = {
   updatedAt: copilotChats.updatedAt,
 } as const
 
+type CopilotChatMetadata = Omit<CopilotChatRow, 'messages'>
+
+/** Adds each chat's transcript, or names `messages` in `truncatedFields` when it does not fit. */
+async function withTranscripts(
+  tx: SourceTransaction,
+  chats: CopilotChatMetadata[]
+): Promise<CopilotChatRow[]> {
+  if (chats.length === 0) return []
+  const transcriptSizes = await tx
+    .select({
+      chatId: copilotMessages.chatId,
+      bytes: sql<number>`sum(octet_length(${copilotMessages.content}::text))`.mapWith(Number),
+    })
+    .from(copilotMessages)
+    .where(
+      and(
+        inArray(
+          copilotMessages.chatId,
+          chats.map((chat) => chat.id)
+        ),
+        isNull(copilotMessages.deletedAt)
+      )
+    )
+    .groupBy(copilotMessages.chatId)
+  const oversized = new Set<string>()
+  const transcriptBytes = new Map(transcriptSizes.map(({ chatId, bytes }) => [chatId, bytes]))
+  for (const chat of chats) {
+    const bytes = jsonBytes({ ...chat, messages: [] }) + (transcriptBytes.get(chat.id) ?? 0)
+    if (bytes > DATA_DRAIN_LIMITS.maxRowBytes) oversized.add(chat.id)
+  }
+  const messagesByChat = new Map<string, unknown[]>()
+  const readableIds = chats.map((chat) => chat.id).filter((id) => !oversized.has(id))
+  if (readableIds.length > 0) {
+    const messageRows = await tx
+      .select({ chatId: copilotMessages.chatId, content: copilotMessages.content })
+      .from(copilotMessages)
+      .where(and(inArray(copilotMessages.chatId, readableIds), isNull(copilotMessages.deletedAt)))
+      .orderBy(
+        asc(copilotMessages.chatId),
+        sql`${copilotMessages.seq} asc nulls last`,
+        asc(copilotMessages.createdAt),
+        asc(copilotMessages.id)
+      )
+    for (const message of messageRows) {
+      const existing = messagesByChat.get(message.chatId)
+      if (existing) existing.push(message.content)
+      else messagesByChat.set(message.chatId, [message.content])
+    }
+  }
+  return chats.map((chat) => ({
+    ...chat,
+    messages: messagesByChat.get(chat.id) ?? [],
+    ...(oversized.has(chat.id)
+      ? { truncatedFields: [...(chat.truncatedFields ?? []), 'messages'] }
+      : {}),
+  }))
+}
+
 /**
  * Cursor is `createdAt` (immutable) but rows themselves are mutable —
  * `messages`, `title`, `lastSeenAt`, etc. are updated in-place over the chat's
@@ -71,77 +132,29 @@ async function* pages(input: SourcePageInput): AsyncIterable<CopilotChatRow[]> {
   while (!input.signal.aborted) {
     const cursorClause = timeCursorPredicate(copilotChats.createdAt, copilotChats.id, cursor)
     const orderBy = timeCursorOrderBy(copilotChats.createdAt, copilotChats.id)
-    const rows = await readBoundedSourcePage({
-      table: copilotChats,
-      idColumn: copilotChats.id,
-      condition: and(
-        or(
-          workspaceInOrganization(copilotChats.workspaceId, input.organizationId),
-          and(
-            isNull(copilotChats.workspaceId),
-            eq(copilotChats.organizationId, input.organizationId)
-          )
+    const rows = await inSourceSnapshot(async (tx) => {
+      const chats = await readBoundedRows(tx, {
+        table: copilotChats,
+        idColumn: copilotChats.id,
+        columns: chatColumns,
+        condition: and(
+          or(
+            workspaceInOrganization(copilotChats.workspaceId, input.organizationId),
+            and(
+              isNull(copilotChats.workspaceId),
+              eq(copilotChats.organizationId, input.organizationId)
+            )
+          ),
+          notAboutMeeting(),
+          timeCursorStabilityBound(copilotChats.createdAt),
+          cursorClause
         ),
-        notAboutMeeting(),
-        timeCursorStabilityBound(copilotChats.createdAt),
-        cursorClause
-      ),
-      orderBy,
-      chunkSize: input.chunkSize,
-      measuredValue: sql`json_build_object(${sql.join(
-        Object.entries(chatColumns).flatMap(([name, column]) => [
-          sql`${name}::text`,
-          sql`${column}`,
-        ]),
-        sql`, `
-      )})`,
-      read: async (tx, ids) => {
-        const metaRows = await tx
-          .select(chatColumns)
-          .from(copilotChats)
-          .where(inArray(copilotChats.id, ids))
-          .orderBy(...orderBy)
-        const messageCondition = and(
-          inArray(copilotMessages.chatId, ids),
-          isNull(copilotMessages.deletedAt)
-        )
-        const transcriptSizes = await tx
-          .select({
-            chatId: copilotMessages.chatId,
-            bytes: sql<number>`sum(octet_length(${copilotMessages.content}::text))`.mapWith(Number),
-          })
-          .from(copilotMessages)
-          .where(messageCondition)
-          .groupBy(copilotMessages.chatId)
-        const transcriptBytes = new Map(
-          transcriptSizes.map((transcript) => [transcript.chatId, transcript.bytes])
-        )
-        for (const row of metaRows) {
-          assertKnownSizeWithinLimit(
-            Buffer.byteLength(JSON.stringify({ ...row, messages: [] }), 'utf8') +
-              (transcriptBytes.get(row.id) ?? 0),
-            DATA_DRAIN_LIMITS.maxRowBytes,
-            'Drain chat record'
-          )
-        }
-        const messageRows = await tx
-          .select({ chatId: copilotMessages.chatId, content: copilotMessages.content })
-          .from(copilotMessages)
-          .where(messageCondition)
-          .orderBy(
-            asc(copilotMessages.chatId),
-            sql`${copilotMessages.seq} asc nulls last`,
-            asc(copilotMessages.createdAt),
-            asc(copilotMessages.id)
-          )
-        const messagesByChat = new Map<string, unknown[]>()
-        for (const message of messageRows) {
-          const existing = messagesByChat.get(message.chatId)
-          if (existing) existing.push(message.content)
-          else messagesByChat.set(message.chatId, [message.content])
-        }
-        return metaRows.map((row) => ({ ...row, messages: messagesByChat.get(row.id) ?? [] }))
-      },
+        orderBy,
+        chunkSize: input.chunkSize,
+        read: (tx, ids) =>
+          tx.select(chatColumns).from(copilotChats).where(inArray(copilotChats.id, ids)),
+      })
+      return withTranscripts(tx, chats)
     })
     if (rows.length === 0) return
     yield rows

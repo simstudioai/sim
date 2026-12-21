@@ -31,6 +31,7 @@ const hoisted = vi.hoisted(() => ({
   getCredential: vi.fn(),
   ownedManaged: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
 vi.mock('@/lib/credentials/application/provider-catalog', () => ({

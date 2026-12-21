@@ -879,6 +879,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'platform/credentials.mdx',
   'platform/enterprise.mdx',
   'platform/enterprise/access-control.mdx',
+  'platform/enterprise/audit-events.mdx',
   'platform/enterprise/audit-logs.mdx',
   'platform/enterprise/custom-blocks.mdx',
   'platform/enterprise/data-drains.mdx',

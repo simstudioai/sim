@@ -35,6 +35,7 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
 import { RESOURCE_TYPE_OPTIONS } from '@/ee/audit-logs/constants'
 import {
+  AUDIT_LOG_INCLUDE_DEPARTED,
   type AuditLogFilters,
   resolveAuditLogWindow,
   useAuditLogs,
@@ -439,6 +440,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     try {
       const params = new URLSearchParams()
       params.set('organizationId', organizationId)
+      params.set('includeDeparted', AUDIT_LOG_INCLUDE_DEPARTED)
       if (filters.search) params.set('search', filters.search)
       if (filters.resourceType) params.set('resourceType', filters.resourceType)
       if (filters.workspaceId) params.set('workspaceId', filters.workspaceId)

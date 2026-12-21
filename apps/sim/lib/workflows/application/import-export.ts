@@ -9,6 +9,7 @@ import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkspaceWorkflowsChanged } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
+import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import {
   resolveWorkflowFolderPath,
@@ -146,10 +147,13 @@ export const exportWorkflow = defineAuthorizedWorkflowUseCase({
   resolveContext: ({ input }: { input: ExportWorkflowInput }) =>
     resolveActiveWorkflowApplicationContext({ workflowId: input.workflowId }),
   async execute({ context, input }): Promise<ExportWorkflowResult> {
-    const payload = await buildWorkflowExportPayload(context.workflow, {
-      includeReferences: input.includeReferences,
-      includeWorkspaceBindings: input.includeWorkspaceBindings === true,
-    })
+    /** Without the custom blocks in scope, the inputs of one used as an agent tool read as unknown and are cleared. */
+    const payload = await withWorkflowBlockScope(context, () =>
+      buildWorkflowExportPayload(context.workflow, {
+        includeReferences: input.includeReferences,
+        includeWorkspaceBindings: input.includeWorkspaceBindings === true,
+      })
+    )
     if (!payload) throw new OrchestrationError('not_found', 'Workflow state not found')
     const folderIndex = await loadActiveFolderPathIndex(
       context.workspaceId,
@@ -168,7 +172,7 @@ export const exportWorkflow = defineAuthorizedWorkflowUseCase({
       resourceType: AuditResourceType.WORKFLOW,
       resourceId: context.workflow.id,
       resourceName: context.workflow.name,
-      description: `Exported workflow "${context.workflow.name}" via the API`,
+      description: `Exported workflow "${context.workflow.name}"`,
       metadata: {
         workspaceId: context.workspaceId,
         folderPath: result.folderPath,

@@ -22,6 +22,7 @@ const hoisted = vi.hoisted(() => ({
   workspaces: vi.fn(),
   invalidWorkspaces: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
@@ -176,7 +177,7 @@ describe('permission group locked scope changes', () => {
     })
     expect(mocks.lock).toHaveBeenCalledBefore(mocks.load)
     expect(mocks.load).toHaveBeenLastCalledWith('group', 'org', db)
-    expect(result.name).toBe('Authoritative name')
+    expect(result.group.name).toBe('Authoritative name')
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'actor', resourceName: 'Authoritative name' })
     )

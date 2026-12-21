@@ -534,6 +534,9 @@ describe('two-factor authentication in PostgreSQL', () => {
     await db.delete(auditLog).where(eq(auditLog.resourceId, fixture.id))
 
     const { cookie } = await signInWithPassword(fixture.email)
+    await expect
+      .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
+      .toContain('auth.second_factor_required')
     await auth.handler(request('/two-factor/verify-totp', { code: '000000' }, cookie))
     await expect
       .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
@@ -674,6 +677,14 @@ describe('two-factor authentication in PostgreSQL', () => {
     })
     const redeemed = await auth.handler(request('/one-time-token/verify', { token }))
     expect(redeemed.status).toBe(200)
+    await expect
+      .poll(async () => await auditActions(fixture.id))
+      .toMatchObject([
+        {
+          action: 'auth.login_succeeded',
+          metadata: { authenticationMethod: 'desktop_handoff' },
+        },
+      ])
     const desktopCookie = cookieHeader(redeemed)
       .split('; ')
       .filter((entry) => !entry.includes('session_data'))

@@ -1,6 +1,8 @@
 import { createServer } from 'http'
+import { flushAuditRollups } from '@sim/audit'
 import { reportSecretSealing } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
+import { sleep } from '@sim/utils/helpers'
 import type { Server as SocketIOServer } from 'socket.io'
 import { startAccessRevalidationSweep } from '@/access-revalidation'
 import { createSocketIOServer, shutdownSocketIOAdapter } from '@/config/socket'
@@ -18,6 +20,12 @@ const logger = createLogger('CollaborativeSocketServer')
 
 /** Maximum time to wait for graceful shutdown before forcing exit */
 const SHUTDOWN_TIMEOUT_MS = 10000
+/** How long shutdown waits for audit entries, so a stalled database leaves time for the rest of it. */
+const AUDIT_FLUSH_TIMEOUT_MS = 2_000
+
+function flushAuditEntries(): Promise<void> {
+  return Promise.race([flushAuditRollups(), sleep(AUDIT_FLUSH_TIMEOUT_MS)])
+}
 
 async function createRoomManager(io: SocketIOServer): Promise<IRoomManager> {
   logger.info('Initializing Redis-backed RoomManager')
@@ -138,6 +146,9 @@ async function main() {
       logger.error('Error draining socket connections on shutdown:', error)
     }
 
+    /** After the drain, so the edits it lets finish are in the entries written here. */
+    await flushAuditEntries()
+
     try {
       await roomManager.shutdown()
       logger.info('RoomManager shutdown complete')
@@ -156,6 +167,9 @@ async function main() {
     } catch (error) {
       logger.error('Error during FileDocStore shutdown:', error)
     }
+
+    /** Again, for an edit that was still being saved when the drain ended. */
+    await flushAuditEntries()
 
     clearTimeout(shutdownTimer)
     logger.info('Socket.IO server closed')
