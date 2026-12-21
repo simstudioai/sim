@@ -14,6 +14,10 @@ import type { GleanChatCitation, GleanChatItem, GleanChatMessage } from '@/lib/g
 
 const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
+const START_MISSING =
+  "This chat starts with an answer. If you asked something first, Glean didn't give it to Sim."
+const UNFINISHED =
+  "Glean doesn't show this chat as finished. An answer may be missing or cut off in this file."
 const LEFT_OUT = "Something here, such as a visual, didn't come over. It's in Glean."
 const NO_TEXT = "(No text. Files added to a chat don't come over.)"
 
@@ -76,11 +80,13 @@ export function renderChat(item: GleanChatItem): { file: RenderedFile; notes: Gl
   const text = blocks(
     `# ${plain(item.title)}`,
     daysOf(item),
+    item.startMissing && `_${START_MISSING}_`,
+    item.unfinished && `_${UNFINISHED}_`,
     item.endUnsure && `_${END_UNSURE}_`,
     ...runsOf(item.messages, ({ role }) => role).map(turn)
   )
   const notes: GleanImportNote[] = []
-  if (item.endUnsure) notes.push('end_unsure')
+  if (item.startMissing || item.unfinished || item.endUnsure) notes.push('end_unsure')
   if (linksToGlean(text)) notes.push('glean_links')
   return {
     file: renderedPage(item.title, text),

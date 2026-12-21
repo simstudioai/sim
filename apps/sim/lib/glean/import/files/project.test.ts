@@ -79,7 +79,9 @@ describe('a link in an imported file, opened in Sim', () => {
       ...item,
       kind: 'chat',
       title: 'Boats',
+      startMissing: false,
       endUnsure: false,
+      unfinished: false,
       messages: [
         { role: 'user', text: 'Which?' },
         { role: 'assistant', text: 'Blue.', citations: [{ title: 'Plan', url }] },

@@ -43,12 +43,12 @@ const KEPT = {
   heading: 'Your version was kept',
 } as const
 
-/** It came over, and Glean shows a later change than what it gave. */
+/** It came over, and may have more messages in Glean than what it gave. */
 const UNSURE = {
   filter: 'end_unsure',
   label: 'Check',
   variant: 'amber',
-  heading: 'May be missing the end',
+  heading: 'May be missing messages',
   reason: END_UNSURE,
 } as const
 

@@ -175,7 +175,7 @@ export const GLEAN_IMPORT_NOTES = [
   'description_cut',
   /** Glean did not give the agent's instructions, neither as published nor as a draft. */
   'instructions_missing',
-  /** Glean lists a change to the chat well after the last message it gave. */
+  /** The chat may be missing messages: its last ones most often, or the question it began with. */
   'end_unsure',
   /** Glean counts more in the project than it gave. */
   'items_missing',
