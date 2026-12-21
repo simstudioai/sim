@@ -443,11 +443,16 @@ export function ignorePageClosed(error: unknown): void {
   if (!/closed/i.test(getErrorMessage(error))) throw error
 }
 
-/** Brings the app's first window to the front and waits until the OS reports it focused. */
+/**
+ * Brings the app's first window to the front and waits until the OS reports it focused. The app
+ * shows the window only once its page first paints, and Electron ignores `focus()` on a hidden
+ * window, so this focuses it once it is shown.
+ */
 export async function focusFirstWindow(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ app, BrowserWindow }) => {
+  await app.evaluate(async ({ app, BrowserWindow }) => {
     const host = BrowserWindow.getAllWindows()[0]
     host.webContents.setBackgroundThrottling(false)
+    if (!host.isVisible()) await new Promise<void>((resolve) => host.once('show', () => resolve()))
     app.focus({ steal: true })
     host.focus()
   })
