@@ -425,8 +425,12 @@ export async function setLiveTriggersEnabled(input: {
       }
 
       if (input.webhookIds.length > 0) {
-        /** Only a poller records backoff, and only an object config can hold it. */
-        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN (${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text)::json ELSE ${webhook.providerConfig} END`
+        /**
+         * Only a poller records backoff, and only an object config can hold it. An Outlook trigger
+         * also forgets where it read to, so it starts from now instead of running the mail that
+         * arrived while it was off.
+         */
+        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN (${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text - (CASE WHEN ${webhook.provider} = 'outlook' THEN ARRAY['lastCheckedTimestamp', 'handledEmails'] ELSE ARRAY[]::text[] END))::json ELSE ${webhook.providerConfig} END`
         const rows = await tx
           .update(webhook)
           .set(

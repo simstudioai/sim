@@ -70,6 +70,7 @@ const candidateWebhookId = generateId()
 const retiredWebhookId = generateId()
 const oldWebhookId = generateId()
 const pollingWebhookId = generateId()
+const outlookWebhookId = generateId()
 const eventWebhookId = generateId()
 const twinWebhookIds = [generateId(), generateId()]
 const versionlessWebhookId = generateId()
@@ -382,6 +383,19 @@ beforeAll(async () => {
     },
     {
       ...dormantWebhook,
+      id: outlookWebhookId,
+      blockId: 'outlook',
+      provider: 'outlook',
+      path: `${hookPath}-outlook`,
+      providerConfig: {
+        folderIds: ['inbox'],
+        lastCheckedTimestamp: new Date(now.getTime() - 7 * 86_400_000).toISOString(),
+        handledEmails: { 'message-1': now.getTime() - 7 * 86_400_000 },
+        pollSourceFailures: 2,
+      },
+    },
+    {
+      ...dormantWebhook,
       id: eventWebhookId,
       blockId: 'evt',
       provider: 'table',
@@ -461,6 +475,7 @@ check('lists only the live deployment’s rows, disabled ones included', async (
     ['exec', 'webhook', 'disabled'],
     ['flaky', 'polling', 'active'],
     ['hook', 'webhook', 'disabled'],
+    ['outlook', 'polling', 'disabled'],
     ['poll', 'polling', 'disabled'],
     ['scalar', 'polling', 'disabled'],
     ['sched', 'schedule', 'disabled'],
@@ -760,6 +775,10 @@ check('enabling a poller clears its failures and backoff but keeps its config', 
   const row = await webhookRow(pollingWebhookId)
   expect(row).toMatchObject({ isActive: true, failedCount: 0 })
   expect(row.providerConfig).toEqual({ labelIds: ['INBOX'] })
+
+  /** Mail that arrived while an Outlook trigger was off is not run when it is turned back on. */
+  await setBlock('outlook', true)
+  expect((await webhookRow(outlookWebhookId)).providerConfig).toEqual({ folderIds: ['inbox'] })
 
   const scalar = await setBlock('scalar', true)
   expect(scalar.changes).toHaveLength(1)
