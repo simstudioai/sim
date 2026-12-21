@@ -125,7 +125,7 @@ beforeAll(async () => {
   for (const [parentExecutionId, newExecutionId, workflowId, status] of [
     [activeRunId, resumedRunId, activeWorkflowId, 'claimed'],
     [archivedWorkflowRunId, conflictingRunId, archivedWorkflowId, 'claimed'],
-    [activeRunId, unclaimedResumeRunId, activeWorkflowId, 'pending'],
+    [conflictingRunId, unclaimedResumeRunId, activeWorkflowId, 'pending'],
   ]) {
     const pausedExecutionId = generateId()
     await db.insert(pausedExecutions).values({
