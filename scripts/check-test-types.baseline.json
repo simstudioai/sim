@@ -12,8 +12,6 @@
     "TS2554": 8
   },
   "apps/sim/app/api/auth/oauth/credentials/route.test.ts": {
-    "TS2322": 1,
-    "TS2345": 2,
     "TS2554": 5
   },
   "apps/sim/app/api/auth/oauth2/authorize/route.test.ts": {
@@ -107,7 +105,7 @@
     "TS2554": 1
   },
   "apps/sim/app/api/files/serve/[...path]/route.test.ts": {
-    "TS2345": 2
+    "TS2345": 1
   },
   "apps/sim/app/api/files/uploads/finalizers.test.ts": {
     "TS2741": 1
@@ -153,7 +151,6 @@
     "TS2554": 8
   },
   "apps/sim/app/api/mcp/discover/route.test.ts": {
-    "TS2345": 1,
     "TS2554": 2
   },
   "apps/sim/app/api/mcp/events/route.test.ts": {
@@ -161,9 +158,6 @@
   },
   "apps/sim/app/api/mcp/oauth/callback/route.test.ts": {
     "TS2554": 7
-  },
-  "apps/sim/app/api/mcp/serve/[serverId]/route.test.ts": {
-    "TS2322": 2
   },
   "apps/sim/app/api/mcp/servers/route.test.ts": {
     "TS2554": 2
@@ -220,32 +214,12 @@
     "TS2554": 6
   },
   "apps/sim/app/api/table/[tableId]/delete-async/route.test.ts": {
-    "TS2345": 2
-  },
-  "apps/sim/app/api/table/[tableId]/export/route.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/app/api/table/[tableId]/import/route.test.ts": {
-    "TS2322": 1,
-    "TS2345": 1
-  },
-  "apps/sim/app/api/table/[tableId]/restore/route.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/app/api/table/[tableId]/rows/find/route.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/app/api/table/capability-gate.test.ts": {
     "TS2345": 1
   },
   "apps/sim/app/api/table/executor-capability-exemption.test.ts": {
-    "TS2322": 1,
-    "TS2345": 1,
     "TS2554": 2
   },
   "apps/sim/app/api/table/import-csv/route.test.ts": {
-    "TS2322": 1,
-    "TS2345": 1,
     "TS2554": 6
   },
   "apps/sim/app/api/table/utils.test.ts": {
@@ -255,7 +229,6 @@
     "TS2554": 1
   },
   "apps/sim/app/api/users/me/usage-limits/route.test.ts": {
-    "TS2345": 1,
     "TS2554": 1
   },
   "apps/sim/app/api/users/me/usage-logs/cursor-route.test.ts": {
@@ -367,14 +340,7 @@
   "apps/sim/app/api/workflows/[id]/execute/route.test.ts": {
     "TS2339": 1
   },
-  "apps/sim/app/api/workflows/[id]/variables/route.test.ts": {
-    "TS2345": 2
-  },
-  "apps/sim/app/api/workflows/middleware.test.ts": {
-    "TS2322": 2
-  },
   "apps/sim/app/api/workflows/route.test.ts": {
-    "TS2345": 1,
     "TS2554": 2
   },
   "apps/sim/app/api/workspace-events/poll/route.test.ts": {
@@ -909,9 +875,6 @@
   "apps/sim/lib/auth/constants.test.ts": {
     "TS2339": 4
   },
-  "apps/sim/lib/auth/credential-access.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/lib/auth/oauth-provider-adapter-guard.test.ts": {
     "TS2352": 1
   },
@@ -1277,9 +1240,6 @@
   "apps/sim/lib/internal/file/operations.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/lib/internal/file/parser.test.ts": {
-    "TS2345": 2
-  },
   "apps/sim/lib/internal/function/execute.test.ts": {
     "TS2322": 1,
     "TS2741": 1
@@ -1620,10 +1580,6 @@
   },
   "apps/sim/lib/mcp/connection-manager.test.ts": {
     "TS2345": 9
-  },
-  "apps/sim/lib/mcp/middleware.test.ts": {
-    "TS2322": 1,
-    "TS2345": 1
   },
   "apps/sim/lib/mcp/oauth/coordinated-fetch.test.ts": {
     "TS2322": 1
