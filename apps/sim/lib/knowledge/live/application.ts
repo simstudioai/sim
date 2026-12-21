@@ -574,7 +574,7 @@ function unreachedQueryStatus(
   if (!supportsLiveSearchMode(provider, 'member'))
     return {
       status: 'unavailable',
-      message: `Organization admins manage the ${provider} connection, and no ${provider} source is open to you. Ask an organization admin for access.`,
+      message: `Admins manage the ${provider} connection, and no ${provider} source is open to you. Ask an admin for access.`,
     }
   return {
     status: 'reconnect',

@@ -1042,7 +1042,7 @@ describe('authorized live retrieval', () => {
         accounts: [slackAccount],
         approvals: new Map([['gitlab', true]]),
         status: 'unavailable',
-        message: 'admins manage the gitlab connection',
+        message: 'Admins manage the gitlab connection',
       },
       {
         name: 'an account ID the caller no longer has',
