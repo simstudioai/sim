@@ -96,7 +96,6 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
     })
   const header = (actions?: ReactNode) => (
     <DetailHeader
-      backLabel='Sources'
       onBack={() => router.push(sourcesHref)}
       title={meta.name}
       description={description}
@@ -121,7 +120,6 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
   return (
     <SourceSetup
       scope={scope}
-      backLabel={meta.name}
       canAdmin={viewer.isAdmin}
       allowedConnectors={viewer.allowedKnowledgeConnectors}
       canConnectAccount={viewer.canConnectPersonalCredentials}

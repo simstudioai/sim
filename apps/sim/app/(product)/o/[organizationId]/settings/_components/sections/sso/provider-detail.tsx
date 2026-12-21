@@ -61,7 +61,6 @@ export function ProviderDetail({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Identity providers'
         onBack={() => requestSettingsLeave(onBack)}
         title={provider.providerId}
         description={providerSummary(provider)}

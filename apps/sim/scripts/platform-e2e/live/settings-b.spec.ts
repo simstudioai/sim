@@ -173,7 +173,7 @@ test.describe('governance settings', () => {
     await page.getByRole('button', { name: 'Add pattern' }).click()
     await page.getByRole('textbox', { name: 'Pattern (regex)' }).fill('(')
     await expect(page.getByText(/Invalid regex/)).toBeVisible()
-    await page.getByRole('button', { name: 'Data retention' }).click()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible()
   })
 

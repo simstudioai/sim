@@ -22,7 +22,6 @@ interface SourceSetupProps {
   /** The page under setup, kept mounted behind everything but the connection form. */
   children: ReactNode
   scope: Extract<ResourceScope, { kind: 'organization' }>
-  backLabel: string
   canAdmin: boolean
   allowedConnectors: readonly string[] | null
   canConnectAccount: boolean
@@ -31,7 +30,7 @@ interface SourceSetupProps {
 }
 
 /** The URL's setup state: the connection form once its index exists, otherwise why it cannot be. */
-export function SourceSetup({ backLabel, children, ...options }: SourceSetupProps) {
+export function SourceSetup({ children, ...options }: SourceSetupProps) {
   const { scope } = options
   const setup = useSearchSourceSetup(options)
   const connectorScope = useOrganizationConnectorSetupScope(scope, {
@@ -54,7 +53,6 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
           scope.organizationId,
           `${knowledgeBaseId}:${selectedType}:${accessMode}`
         )}
-        backLabel={backLabel}
         onClose={() => void setup.setSelectedType(null)}
         onCreated={(type, connector) => void setup.handleCreated(type, connector, accessMode)}
       />

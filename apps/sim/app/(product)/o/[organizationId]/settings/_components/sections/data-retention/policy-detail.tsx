@@ -281,7 +281,6 @@ export function PolicyDetail({
   return (
     <>
       <DetailHeader
-        backLabel='Data retention'
         onBack={onBack}
         title={isOrg ? 'Organization defaults' : isNew ? 'Add workspace override' : name}
         description={

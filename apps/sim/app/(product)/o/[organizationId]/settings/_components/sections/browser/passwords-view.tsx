@@ -57,7 +57,7 @@ export function PasswordsView({ initialImportOpen, onBack }: PasswordsViewProps)
 
   return (
     <>
-      <DetailHeader backLabel='Browser' onBack={onBack} title='Passwords' description={DESCRIPTION}>
+      <DetailHeader onBack={onBack} title='Passwords' description={DESCRIPTION}>
         {canImport && <Button onClick={() => setImportOpen(true)}>Import</Button>}
       </DetailHeader>
       <SettingsRead query={query} failureMessage='Failed to load saved passwords'>

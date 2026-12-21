@@ -211,7 +211,6 @@ export function LiveSources() {
   return (
     <SourceSetup
       scope={{ kind: 'organization', organizationId: organization.id }}
-      backLabel='Sources'
       canAdmin={viewer.isAdmin}
       allowedConnectors={viewer.allowedKnowledgeConnectors}
       canConnectAccount={viewer.canConnectPersonalCredentials}

@@ -310,7 +310,6 @@ export function ForkActivity({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Workspace forks'
         onBack={onBack}
         title='Activity'
         description={

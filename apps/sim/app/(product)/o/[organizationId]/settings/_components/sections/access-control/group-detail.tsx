@@ -410,7 +410,6 @@ export function GroupDetail({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Permission groups'
         onBack={() => requestSettingsLeave(onBack)}
         title={group.name}
         description={groupSummary(group)}

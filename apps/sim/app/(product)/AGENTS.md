@@ -69,7 +69,7 @@ One pattern per job:
 | An empty list | The list's own one-line `empty`, `Section`'s or `DataTable`'s: No {noun} yet, or No matching {noun} (decision of 2026-12-18). `EmptyState` only for a page or panel with nothing else in it, with no create button when the page already has one; it has no inset of its own, so its text sits on the text edge of what holds it (decision of 2026-12-17) | A raw `<p>`, or text floating inside padding |
 | A failed read or action | `FailureNotice`, with Retry where there is one: under the product shell it raises a notification, one per failure, and paints nothing, so the page keeps its chrome. A fire-and-forget action may raise a toast instead. Inside a dialog, which makes the rest of the window inert, a failure stays in the dialog, and a field's message stays on its field (`failure-owner`, `alert-owner`: no hand-written `role='alert'`) | An error banner in a page, a hand-built retry button |
 | A full value on hover | `Tooltip` or `OverflowText`, three lines at most (`native-title`: no `title=` on a DOM element) | A native tooltip |
-| A way back | `DirectoryBack`, which always reads Back, or `DetailHeader` in a Settings sub-view (`back-owner`) | A text button led by a back glyph |
+| A way back | `DirectoryBack`, which always reads Back, also inside a Settings sub-view's `DetailHeader` (`back-owner`, decision of 2026-12-21) | A text button led by a back glyph, or a back named after its parent |
 | A state among a row's values | `StatusText` in its semantic ink; `StatusTag` for a row's trailing read-only state | A badge inside a table cell |
 
 ## Layout

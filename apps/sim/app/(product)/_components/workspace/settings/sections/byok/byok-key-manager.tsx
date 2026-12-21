@@ -321,7 +321,6 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='BYOK'
         onBack={onBack}
         title={provider.name}
         description={

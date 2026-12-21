@@ -1,8 +1,8 @@
 'use client'
 
 import { type ReactNode, useContext } from 'react'
-import { Button } from '@sim/emcn/button'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
   SettingsHeaderSlotContext,
   useSettingsHeading,
@@ -96,7 +96,6 @@ export function ResourceList({ label, children }: ResourceListProps) {
 }
 
 interface DetailHeaderContent {
-  backLabel: string
   title: string
   description?: string
   children?: ReactNode
@@ -107,11 +106,10 @@ type DetailHeaderProps = DetailHeaderContent &
 
 /**
  * A sub-view's way back, title and actions. It takes the place of the page's `SettingsPageHeader`,
- * so it renders the page's heading. Its actions, the sub-view's `SettingsSaveBar` among them, sit
- * top right beside the title.
+ * so it renders the page's heading, and its Back is the page frame's, so every view reads Back. Its
+ * actions, the sub-view's `SettingsSaveBar` among them, sit top right beside the title.
  */
 export function DetailHeader({
-  backLabel,
   backHref,
   onBack,
   title,
@@ -122,11 +120,7 @@ export function DetailHeader({
   const slot = useContext(SettingsHeaderSlotContext)
   return (
     <header ref={slot?.attachSubview} className={styles.detailHeader}>
-      <div className={styles.back}>
-        <Button size='sm' href={backHref ? backHref : undefined} onClick={onBack}>
-          {backLabel}
-        </Button>
-      </div>
+      {backHref ? <DirectoryBack href={backHref} /> : onBack && <DirectoryBack onBack={onBack} />}
       <div className={styles.detailTitleRow}>
         <div className={styles.detailTitle}>
           {heading.level === 'h1' ? (

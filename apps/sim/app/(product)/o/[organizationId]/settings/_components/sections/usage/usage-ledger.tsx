@@ -14,7 +14,6 @@ import styles from '@/app/(product)/o/[organizationId]/settings/_components/sect
 type TableProps = ComponentProps<typeof DataTable>
 
 interface UsageLedgerProps {
-  backLabel: string
   backHref: string
   title: string
   description: string
@@ -42,7 +41,6 @@ interface UsageLedgerProps {
  * and the viewer's own under Subscription. Export sits in the header, beside the title it exports.
  */
 export function UsageLedger({
-  backLabel,
   backHref,
   title,
   description,
@@ -62,12 +60,7 @@ export function UsageLedger({
   const [exporting, setExporting] = useState(false)
   return (
     <>
-      <DetailHeader
-        backLabel={backLabel}
-        backHref={backHref}
-        title={title}
-        description={description}
-      >
+      <DetailHeader backHref={backHref} title={title} description={description}>
         <Button
           iconLeft='I049'
           disabled={rows.length === 0 || dimmed || exporting}

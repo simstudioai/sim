@@ -21,7 +21,6 @@ export function UsageEvents({ organizationId }: { organizationId: string }) {
   return (
     <>
       <DetailHeader
-        backLabel='Insights'
         backHref={backHref}
         title='Usage events'
         description='Every credit-consuming event across your organization’s workspaces'

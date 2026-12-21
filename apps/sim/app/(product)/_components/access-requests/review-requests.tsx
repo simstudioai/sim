@@ -29,6 +29,10 @@ function emptyTitle(query: string, status: RequestStatusFilter, statusLabel: str
   return `No ${statusLabel?.toLowerCase()} requests`
 }
 
+/**
+ * The organization's request policy, then the requests it governs. The list waits for the policy's
+ * read, so the policy never lands above a list already on screen.
+ */
 export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
   const list = useReviewList(organizationId)
   const { params, setParams } = useRequestsUrl(true)
@@ -36,84 +40,88 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
   const reviewId = params['request-id']
   return (
     <>
-      <ControlBar
-        search={
-          <SearchField
-            variant='quiet'
-            label='Search requests'
-            placeholder='Search requests…'
-            value={list.search}
-            onValueChange={list.setSearch}
-          />
-        }
-      >
-        <Menu
-          label='Filter request status'
-          options={REQUEST_STATUS_OPTIONS}
-          value={list.status}
-          onValueChange={(next) =>
-            list.setStatus(
-              REQUEST_STATUS_OPTIONS.find((option) => option.value === next)?.value ?? 'pending'
-            )
-          }
-        />
-      </ControlBar>
-      {list.searching || list.loading ? null : list.error ? (
-        <FailureNotice
-          title='Unable to load requests'
-          message={list.error.message}
-          retrying={list.fetching}
-          onRetry={list.retry}
-        />
-      ) : (
-        <SettingsList
-          title={list.statusLabel ?? 'All requests'}
-          empty={emptyTitle(list.query, list.status, list.statusLabel)}
-        >
-          {list.rows.map((row) => (
-            <ActivityRow
-              key={row.id}
-              density='comfortable'
-              title={row.title}
-              detail={row.detail}
-              textMetadata={row.status.label}
-              onOpen={() => void setParams({ 'request-id': row.id }, { history: 'push' })}
+      {settings.loading ? null : (
+        <>
+          {settings.error ? (
+            <FailureNotice
+              title='Unable to load request settings'
+              message={settings.error.message}
+              retrying={settings.fetching}
+              onRetry={settings.retry}
             />
-          ))}
-        </SettingsList>
-      )}
-      {!list.searching && (list.page > 0 || list.hasMore) && (
-        <Pagination
-          label='Request pages'
-          page={list.page + 1}
-          hasNext={list.hasMore}
-          disabled={list.fetching}
-          onPageChange={(next) => list.setPage(next - 1)}
-        />
-      )}
-      {settings.loading ? null : settings.error ? (
-        <FailureNotice
-          title='Unable to load request settings'
-          message={settings.error.message}
-          retrying={settings.fetching}
-          onRetry={settings.retry}
-        />
-      ) : (
-        <SettingsSection title='Policy'>
-          <SwitchRow
-            label='Allow requests'
-            description={
-              settings.allowed
-                ? 'Members can ask for access to workspaces and integrations'
-                : 'New requests and approvals are paused; you can still view history and decline pending requests'
+          ) : (
+            <SettingsSection title='Policy'>
+              <SwitchRow
+                label='Allow requests'
+                description={
+                  settings.allowed
+                    ? 'Members can ask for access to workspaces and integrations'
+                    : 'New requests and approvals are paused; you can still view history and decline pending requests'
+                }
+                checked={settings.allowed}
+                disabled={settings.updating}
+                onCheckedChange={(next) =>
+                  settings.update(next).catch((error: Error) => toast.error(error.message))
+                }
+              />
+            </SettingsSection>
+          )}
+          <ControlBar
+            search={
+              <SearchField
+                variant='quiet'
+                label='Search requests'
+                placeholder='Search requests…'
+                value={list.search}
+                onValueChange={list.setSearch}
+              />
             }
-            checked={settings.allowed}
-            disabled={settings.updating}
-            onCheckedChange={(next) =>
-              settings.update(next).catch((error: Error) => toast.error(error.message))
-            }
-          />
-        </SettingsSection>
+          >
+            <Menu
+              label='Filter request status'
+              options={REQUEST_STATUS_OPTIONS}
+              value={list.status}
+              onValueChange={(next) =>
+                list.setStatus(
+                  REQUEST_STATUS_OPTIONS.find((option) => option.value === next)?.value ?? 'pending'
+                )
+              }
+            />
+          </ControlBar>
+          {list.searching || list.loading ? null : list.error ? (
+            <FailureNotice
+              title='Unable to load requests'
+              message={list.error.message}
+              retrying={list.fetching}
+              onRetry={list.retry}
+            />
+          ) : (
+            <SettingsList
+              title={list.statusLabel ?? 'All requests'}
+              empty={emptyTitle(list.query, list.status, list.statusLabel)}
+            >
+              {list.rows.map((row) => (
+                <ActivityRow
+                  key={row.id}
+                  density='comfortable'
+                  title={row.title}
+                  detail={row.detail}
+                  textMetadata={row.status.label}
+                  onOpen={() => void setParams({ 'request-id': row.id }, { history: 'push' })}
+                />
+              ))}
+            </SettingsList>
+          )}
+          {!list.searching && (list.page > 0 || list.hasMore) && (
+            <Pagination
+              label='Request pages'
+              page={list.page + 1}
+              hasNext={list.hasMore}
+              disabled={list.fetching}
+              onPageChange={(next) => list.setPage(next - 1)}
+            />
+          )}
+        </>
       )}
       {reviewId && (
         <ReviewModal

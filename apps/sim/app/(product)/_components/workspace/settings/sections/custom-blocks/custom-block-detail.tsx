@@ -405,7 +405,6 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Custom blocks'
         onBack={() => requestSettingsLeave(onBack)}
         title={existing?.name || 'New block'}
         description='Publish a deployed workflow as a reusable, organization-wide block'

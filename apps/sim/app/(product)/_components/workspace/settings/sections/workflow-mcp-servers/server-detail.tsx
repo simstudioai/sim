@@ -95,11 +95,7 @@ export function ServerDetail({
   const closeDialog = () => setDialog(null)
 
   const header = (
-    <DetailHeader
-      backLabel='MCP servers'
-      onBack={onBack}
-      title={detail.data?.server.name ?? listed.name}
-    >
+    <DetailHeader onBack={onBack} title={detail.data?.server.name ?? listed.name}>
       {canManage && detail.data && (
         <>
           <Button variant='destructive' disabled={deleting} onClick={onDelete}>

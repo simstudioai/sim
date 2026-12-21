@@ -109,7 +109,6 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
   return (
     <>
       <DetailHeader
-        backLabel='Passwords'
         onBack={onBack}
         title={site}
         description='Encrypted on this device; Chat can never read, choose or type it'

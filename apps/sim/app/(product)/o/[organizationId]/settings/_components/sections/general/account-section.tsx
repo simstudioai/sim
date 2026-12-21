@@ -47,7 +47,6 @@ export function AccountSettingsSubview({ view, backHref }: AccountSettingsSubvie
   return (
     <>
       <DetailHeader
-        backLabel='Preferences'
         backHref={backHref}
         title={VIEWS[view].title}
         description={VIEWS[view].description}

@@ -92,7 +92,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
   if (error && !(isApiClientError(error) && error.status === 404))
     return (
       <SectionStack>
-        <DetailHeader backLabel='Secrets' onBack={back} title='Secret' />
+        <DetailHeader onBack={back} title='Secret' />
         <FailureNotice
           message={
             isApiClientError(error) && error.status === 403
@@ -105,8 +105,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
       </SectionStack>
     )
 
-  if (!credential)
-    return <DetailHeader backLabel='Secrets' onBack={back} title='Secret not found' />
+  if (!credential) return <DetailHeader onBack={back} title='Secret not found' />
 
   const title = credential.envKey || credential.displayName
   const canEditValue = valueField.canEdit && !valueField.isConflicted
@@ -122,7 +121,6 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
     return (
       <SectionStack>
         <DetailHeader
-          backLabel={title}
           onBack={() => {
             void setUsageTab(null, { history: 'replace' })
             view.close()
@@ -168,7 +166,6 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Secrets'
         onBack={back}
         title={title}
         description={

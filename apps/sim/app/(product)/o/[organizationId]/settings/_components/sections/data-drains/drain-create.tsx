@@ -146,7 +146,6 @@ export function DrainCreate({ organizationId, onBack, onCreated }: DrainCreatePr
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Data drains'
         onBack={() => guard.guardBack(onBack)}
         title='New drain'
         description='Export logs, chats and runs to your own storage or observability stack on a schedule'

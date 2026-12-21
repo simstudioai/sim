@@ -39,7 +39,6 @@ export function CreditUsage() {
   const log = useCreditUsageLog()
   return (
     <UsageLedger
-      backLabel='Subscription'
       backHref={log.backHref}
       title={TITLE}
       description={DESCRIPTION}

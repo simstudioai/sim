@@ -87,7 +87,6 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
     return (
       <>
         <DetailHeader
-          backLabel='Workspaces'
           title={workspaceName ?? 'Workspace usage'}
           onBack={() => void setState({ workspace: null, expanded: null })}
         >

@@ -65,7 +65,7 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
   )
   const shell = (title: string, children: ReactNode) => (
     <SectionStack>
-      <DetailHeader backLabel='Sources' onBack={() => router.push(backHref)} title={title} />
+      <DetailHeader onBack={() => router.push(backHref)} title={title} />
       {children}
     </SectionStack>
   )
@@ -119,7 +119,6 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
         surface,
         `/settings/integrations/providers/${encodeURIComponent(connector.connectorType)}`
       )}
-      backText={CONNECTOR_META_REGISTRY[connector.connectorType]?.name ?? 'Integration'}
       queryError={
         failure ? (
           <FailureNotice
@@ -138,7 +137,6 @@ interface SourceDetailContentProps {
   syncing: boolean
   scope: OrganizationScope
   backHref: string
-  backText: string
   queryError?: ReactNode
 }
 
@@ -147,7 +145,6 @@ function SourceDetailContent({
   syncing,
   scope,
   backHref,
-  backText,
   queryError,
 }: SourceDetailContentProps) {
   useOAuthReturnForKBConnectors(
@@ -186,7 +183,7 @@ function SourceDetailContent({
   if (integration.accessDenied)
     return (
       <SectionStack>
-        <DetailHeader backLabel={backText} onBack={onBack} title='Connection' />
+        <DetailHeader onBack={onBack} title='Connection' />
         {integrationFailure}
       </SectionStack>
     )
@@ -211,7 +208,6 @@ function SourceDetailContent({
           )}
         </>
       }
-      backText={backText}
       onBack={onBack}
       onRemoved={onRemoved}
     />
@@ -225,7 +221,6 @@ interface SourceSettingsEditorProps {
   title: string
   description?: string
   queryError?: ReactNode
-  backText: string
   onBack: () => void
   onRemoved: () => void
 }
@@ -243,7 +238,6 @@ function SourceSettingsEditor(props: SourceSettingsEditorProps) {
       title={props.title}
       description={props.description}
       queryError={props.queryError}
-      backText={props.backText}
       onBack={props.onBack}
       onRemoved={props.onRemoved}
       baseline={draft.connector}
@@ -267,7 +261,6 @@ function SourceSettingsForm({
   title,
   description,
   queryError,
-  backText,
   onBack,
   onRemoved,
   onSaved,
@@ -318,7 +311,6 @@ function SourceSettingsForm({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel={backText}
         onBack={() => requestSettingsLeave(onBack)}
         title={title}
         description={description}

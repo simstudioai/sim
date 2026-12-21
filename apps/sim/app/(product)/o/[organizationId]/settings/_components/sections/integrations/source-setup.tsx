@@ -29,7 +29,6 @@ interface SourceSetupFormProps {
   connectorType: string
   accessMode: 'members' | 'admin'
   draftKey: string
-  backLabel: string
   onClose: () => void
   onCreated: (connectorType: string, connector: ConnectorData) => void
 }
@@ -41,7 +40,6 @@ export function SourceSetupForm({
   connectorType,
   accessMode,
   draftKey,
-  backLabel,
   onClose,
   onCreated,
 }: SourceSetupFormProps) {
@@ -71,7 +69,6 @@ export function SourceSetupForm({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel={backLabel}
         onBack={() => {
           if (!creating) form.close()
         }}

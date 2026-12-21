@@ -130,7 +130,6 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Data drains'
         onBack={onBack}
         title={drain.name}
         description={`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]}`}

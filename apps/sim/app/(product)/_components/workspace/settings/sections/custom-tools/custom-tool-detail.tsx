@@ -211,7 +211,6 @@ export function CustomToolDetail({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Custom tools'
         onBack={() => requestSettingsLeave(onBack)}
         title={identity.name || tool?.title || 'New tool'}
         description={

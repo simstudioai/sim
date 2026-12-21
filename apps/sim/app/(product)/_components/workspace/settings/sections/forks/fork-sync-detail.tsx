@@ -78,7 +78,6 @@ export function ForkSyncDetail({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Workspace forks'
         onBack={() =>
           requestSettingsLeave(() => {
             void setDirection(null)

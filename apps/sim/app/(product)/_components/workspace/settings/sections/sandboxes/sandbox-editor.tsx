@@ -231,7 +231,6 @@ export function SandboxEditor({
   return (
     <SectionStack>
       <DetailHeader
-        backLabel='Sandboxes'
         onBack={() => requestSettingsLeave(onClose)}
         title={sandbox ? sandbox.name : 'New sandbox'}
         description='Dependencies, system packages and managed CLI tools your Function blocks can use'

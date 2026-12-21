@@ -111,7 +111,7 @@ it.each(['dirty', 'busy'])('holds Back while another editor is %s', async (condi
       navigationBlocked: condition === 'busy',
     })
   )
-  click('Workspace forks')
+  click('Back')
   expect(backs).toBe(0)
   act(() => useSettingsDirtyStore.getState().confirmLeave())
   expect(backs).toBe(condition === 'dirty' ? 1 : 0)

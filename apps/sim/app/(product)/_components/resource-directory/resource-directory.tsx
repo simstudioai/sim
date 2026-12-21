@@ -55,21 +55,24 @@ export function DirectoryHeading({
   )
 }
 
-interface DirectoryBackProps {
-  href: string
-  /** Runs before the link navigates; `event.preventDefault()` keeps the page in place. */
-  onNavigate?: MouseEventHandler<HTMLButtonElement>
-}
+type DirectoryBackProps =
+  | {
+      href: string
+      /** Runs before the link navigates; `event.preventDefault()` keeps the page in place. */
+      onNavigate?: MouseEventHandler<HTMLButtonElement>
+      onBack?: never
+    }
+  | { onBack: () => void; href?: never; onNavigate?: never }
 
 /**
  * A details page's way back (L405): a button reading "Back" at the page's top left, its icon on the
  * text edge as a button beside text is (L161).
  */
-export function DirectoryBack({ href, onNavigate }: DirectoryBackProps) {
+export function DirectoryBack({ href, onNavigate, onBack }: DirectoryBackProps) {
   return (
     <PageOverflow>
       <nav aria-label='Back' className={styles.back}>
-        <Button href={href} iconLeft='I093' onClick={onNavigate}>
+        <Button href={href} iconLeft='I093' onClick={onNavigate ?? onBack}>
           Back
         </Button>
       </nav>

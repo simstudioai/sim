@@ -68,11 +68,6 @@
   overflow-wrap: anywhere;
 }
 
-.back {
-  display: flex;
-  margin-inline-start: calc(-1 * var(--padding-control));
-}
-
 .muted {
   color: var(--color-text-muted);
   overflow-wrap: anywhere;

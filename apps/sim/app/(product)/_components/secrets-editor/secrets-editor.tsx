@@ -61,7 +61,6 @@ function SourcesHeader({ guardBack, actions }: { guardBack: GuardBack; actions: 
   const sources = surfaceHref(useSurfaceScope(), '/settings/integrations')
   return (
     <DetailHeader
-      backLabel='Sources'
       onBack={() => guardBack(() => router.push(sources))}
       title={memberSecretMetadata.name}
     >

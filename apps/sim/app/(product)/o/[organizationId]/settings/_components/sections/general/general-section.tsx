@@ -45,7 +45,6 @@ export default function GeneralSection({ organization, query, fixture }: Setting
     return (
       <>
         <DetailHeader
-          backLabel='Preferences'
           backHref={generalHref(organization, query)}
           title='Privacy'
           description='Control what Sim collects about how you use it'

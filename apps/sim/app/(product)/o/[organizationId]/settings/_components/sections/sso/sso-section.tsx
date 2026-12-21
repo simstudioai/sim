@@ -164,7 +164,6 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
     return (
       <SectionStack>
         <DetailHeader
-          backLabel='Identity providers'
           onBack={() => requestSettingsLeave(subview.close)}
           title='New identity provider'
           description='Use a verified email domain for this connection'

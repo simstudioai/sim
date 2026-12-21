@@ -7,7 +7,7 @@ import {
 
 interface ConnectPageProps {
   /** A detail page's way back. The index has none. */
-  back?: ComponentProps<typeof DirectoryBack>
+  back?: Extract<ComponentProps<typeof DirectoryBack>, { href: string }>
   children: ReactNode
 }
 
