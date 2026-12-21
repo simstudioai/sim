@@ -262,6 +262,20 @@ describe('PiBlockHandler', () => {
     expect(output.model).toBe(successor)
   })
 
+  it("runs a retired model on its successor's Pi stand-in when Pi does not list the successor", async () => {
+    mockResolvePiModelId.mockImplementation((_providerId: string, modelId: string) =>
+      modelId === 'claude-opus-5-6' ? undefined : modelId
+    )
+
+    const output = (await handler.execute(
+      ctx(),
+      block,
+      localInputs({ model: 'claude-opus-4-1' })
+    )) as { model: string }
+
+    expect(output.model).toBe('claude-opus-5-5')
+  })
+
   it('keeps a retired model whose successor Pi does not list, instead of failing the catalog check', async () => {
     mockResolvePiModelId.mockImplementation((_providerId: string, modelId: string) =>
       modelId === 'claude-opus-4-1' ? modelId : undefined

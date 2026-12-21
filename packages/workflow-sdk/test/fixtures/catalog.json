@@ -35,7 +35,7 @@
           "storage": "native",
           "title": "Model",
           "required": true,
-          "defaultValue": "claude-sonnet-5-5",
+          "defaultValue": "claude-sonnet-5-6",
           "options": [
             {
               "id": "nebius/deepseek-ai/DeepSeek-V4-Pro-0813",
@@ -13644,7 +13644,7 @@
           "storage": "native",
           "title": "Model",
           "required": true,
-          "defaultValue": "claude-sonnet-5-5",
+          "defaultValue": "claude-sonnet-5-6",
           "options": [
             {
               "id": "nebius/deepseek-ai/DeepSeek-V4-Pro-0813",

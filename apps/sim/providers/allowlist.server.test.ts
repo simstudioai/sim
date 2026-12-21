@@ -35,7 +35,7 @@ describe('reportAllowedModelProviders', () => {
     reportAllowedModelProviders()
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('DEFAULT_MODEL'),
-      expect.objectContaining({ defaultModel: 'claude-sonnet-5-5' })
+      expect.objectContaining({ defaultModel: 'claude-sonnet-5-6' })
     )
     expect(logger.error).not.toHaveBeenCalled()
   })
