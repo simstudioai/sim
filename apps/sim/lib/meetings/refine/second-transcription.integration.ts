@@ -471,7 +471,7 @@ describe('replacing a capture’s lines', () => {
     expect(await summaryDueInMs(id)).toBeLessThanOrEqual(NOTES_WINDOW_MS)
     expect(await pendingSummaries(id)).toHaveLength(1)
     for (const key of keys) expect(await stored(key)).toBe(false)
-    // Deleted while their upload URLs could still write, so left for the sweep to delete again.
+    // Their upload URLs can still write, so the sweep deletes them again.
     expect(
       (await audioRows(id)).map(({ status, objectDeletedAt }) => [status, !!objectDeletedAt])
     ).toEqual([

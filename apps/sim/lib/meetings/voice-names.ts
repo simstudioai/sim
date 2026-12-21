@@ -59,7 +59,7 @@ const MIN_OWNER_MS = 2_000
 const NOT_A_PERSON = [
   /(?<!\p{L})(iphone|ipad|android)(?!\p{L})/u,
   /(?<!\p{L})(galaxy|pixel)\s+\S*\d|['’]s (galaxy|pixel)(?!\p{L})/u,
-  /(?<!\p{L})(conference room|meeting room|boardroom)(?!\p{L})|^room\s+\S*\d/u,
+  /(?<!\p{L})((conference|conf|meeting|board|huddle) room|boardroom)(?!\p{L})|^room\s+\S*\d/u,
   /^guest(\s*\d*|\s*\(.*\))$/,
   /^(zoom|call-in) user[\s_]*\d*$/,
   /^\+?[\d\s().*-]{6,}$/,
