@@ -51,6 +51,16 @@ async function writeUsage(
   })
 }
 
+async function setRollupReads(readsEnabled: boolean) {
+  for (const id of USAGE_ROLLUP_STATE_IDS) {
+    const values = { backfillCompletedAt: new Date(), readsEnabled }
+    await db
+      .insert(usageLogCostRollupState)
+      .values({ id, ...values })
+      .onConflictDoUpdate({ target: usageLogCostRollupState.id, set: values })
+  }
+}
+
 beforeAll(async () => {
   const now = new Date()
   await db.insert(user).values({
@@ -76,19 +86,11 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  // Rollup reads are on in a new database, which is what later files in this worker expect.
+  await setRollupReads(true)
   await db.delete(usageLog).where(inArray(usageLog.billingEntityId, [payer.id, otherPayer.id]))
   await db.delete(user).where(eq(user.id, userId))
 })
-
-async function setRollupReads(readsEnabled: boolean) {
-  for (const id of USAGE_ROLLUP_STATE_IDS) {
-    const values = { backfillCompletedAt: new Date(), readsEnabled }
-    await db
-      .insert(usageLogCostRollupState)
-      .values({ id, ...values })
-      .onConflictDoUpdate({ target: usageLogCostRollupState.id, set: values })
-  }
-}
 
 describe.each([
   { source: 'the ledger', readsEnabled: false },

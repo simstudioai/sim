@@ -237,7 +237,7 @@ export async function checkUsageRollupDrift(count: number): Promise<number> {
       return tx.execute<{ entityType: BillingEntityType; entityId: string }>(sql`
         SELECT billing_entity_type AS "entityType", billing_entity_id AS "entityId"
         FROM usage_log_daily_cost
-        WHERE day >= ${today.toISOString()}::timestamp
+        WHERE day >= ${today.toISOString()}::timestamp AND day < ${tomorrow.toISOString()}::timestamp
         GROUP BY 1, 2
         ORDER BY random()
         LIMIT ${count}`)
