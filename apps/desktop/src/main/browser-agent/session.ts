@@ -2886,7 +2886,7 @@ function adoptPopupTab(
   }: { agentOwned: boolean; background: boolean; referrer?: Referrer }
 ): WebContents {
   const openerTabId = tabForContents(opener)?.id
-  const tab = openLinkTab(url, { agentOwned, background }, { opener, options: popup })
+  const tab = openLinkTab(opener, url, { agentOwned, background }, popup)
   tab.openerTabId = openerTabId
   tab.returnToOpenerOnClose = true
   const contents = tab.view.webContents
@@ -2898,10 +2898,21 @@ function adoptPopupTab(
 }
 
 /**
- * Creates the tab a link opens. The user's Cmd/middle-click keeps their page
- * in front, as in Chrome; a foreground tab the user opened takes focus.
+ * Creates the tab a link in `opener` opens. The user's Cmd/middle-click keeps
+ * their page in front, as in Chrome; a foreground tab the user opened takes focus.
  */
 function openLinkTab(
+  opener: WebContents,
+  url: string,
+  disposition: { agentOwned: boolean; background: boolean },
+  popupOptions?: PopupWindowOptions
+): AgentTab {
+  const tab = addLinkTab(url, disposition, popupOptions && { opener, options: popupOptions })
+  agentSecrets.carryInAddress(opener, tab.view.webContents, url)
+  return tab
+}
+
+function addLinkTab(
   url: string,
   { agentOwned, background }: { agentOwned: boolean; background: boolean },
   popup?: AdoptedPopup
@@ -2917,12 +2928,13 @@ function openLinkTab(
 }
 
 /**
- * Opens a link from a page in another tab of this browser. Shared by the
+ * Opens a link from `opener`'s page in another tab of this browser. Shared by the
  * window.open interception and the page's right-click menu — both have to stay
  * inside the browser resource rather than spawn a native window, and both are
  * reached from an untrusted page, so the scheme is checked here once.
  */
 function openTabWithUrl(
+  opener: WebContents,
   url: string,
   {
     agentOwned,
@@ -2932,7 +2944,7 @@ function openTabWithUrl(
 ): void {
   if (!parseHttpUrl(url)) return
   try {
-    const tab = openLinkTab(url, { agentOwned, background })
+    const tab = openLinkTab(opener, url, { agentOwned, background })
     void tab.view.webContents.loadURL(url, { httpReferrer: referrer }).catch(() => {})
   } catch (error) {
     logger.warn('Could not open a link in a new browser tab', {
@@ -3071,11 +3083,11 @@ function initializeTabView(
       }),
     openTab: (url, referrer) =>
       withBrowserScope(scopeId, () =>
-        openTabWithUrl(url, { agentOwned: false, background: true, referrer })
+        openTabWithUrl(contents, url, { agentOwned: false, background: true, referrer })
       ),
     searchWeb: (query) =>
       withBrowserScope(scopeId, () =>
-        openTabWithUrl(googleSearchUrl(query), { agentOwned: false })
+        openTabWithUrl(contents, googleSearchUrl(query), { agentOwned: false })
       ),
     defaultZoomFactor: getBrowserDefaultZoomFactor,
     history: () =>
@@ -3203,7 +3215,11 @@ function initializeTabView(
         return { action: 'deny' }
       }
       if (!adopt) {
-        openTabWithUrl(details.url, { agentOwned, background, referrer: details.referrer })
+        openTabWithUrl(contents, details.url, {
+          agentOwned,
+          background,
+          referrer: details.referrer,
+        })
         return { action: 'deny' }
       }
       return {
@@ -3982,6 +3998,7 @@ function replaceTabView(tab: AgentTab, url: string): WebContentsView {
   if (tab.muted) view.webContents.setAudioMuted(true)
   detachIfAttached(previous)
   tab.view = view
+  agentSecrets.carryInAddress(previous.webContents, view.webContents, url)
   previous.webContents.close()
   return view
 }

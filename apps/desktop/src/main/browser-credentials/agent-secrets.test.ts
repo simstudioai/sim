@@ -272,6 +272,38 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(url, contents)).toBe('https://example.com/login?p=[redacted]')
   })
 
+  it.each([
+    ['picked again', undefined, SECRET],
+    ['retyped', 'field-1', 'another-try'],
+    ['cleared', 'field-1', ''],
+  ])('stay struck once an address carried them, even when %s', (_how, field, next) => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    const url = `https://example.com/login?p=${encodeURIComponent(SECRET)}`
+    secrets.rememberUserEntry(SECRET, contents, 'https://example.com', field)
+    fire('did-navigate', {}, url)
+    if (next) secrets.rememberUserEntry(next, contents, 'https://example.com', field)
+    else secrets.forget(contents, 'field-1')
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact(url, contents)).toBe('https://example.com/login?p=[redacted]')
+  })
+
+  it('follow an address that carried them into the tab that takes it over', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    const next = page(2, 'https://other.example/')
+    secrets.rememberUserEntry(SECRET, contents, 'https://example.com', '1')
+    secrets.rememberUserEntry('never-in-address', contents, 'https://example.com', '2')
+    const url = `https://other.example/?p=${encodeURIComponent(SECRET)}`
+    secrets.carryInAddress(contents, next.contents, url)
+    fire('destroyed')
+    next.fire('did-navigate', {}, url)
+    expect(secrets.redact(url, next.contents)).toBe('https://other.example/?p=[redacted]')
+    expect(secrets.redact('never-in-address', next.contents)).toBe('never-in-address')
+    next.fire('destroyed')
+    expect(secrets.redact(url, next.contents)).toBe(url)
+  })
+
   it('strike a long pasted password as entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()

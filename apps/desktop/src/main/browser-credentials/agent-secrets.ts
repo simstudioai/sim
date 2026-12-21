@@ -43,6 +43,7 @@ interface Matcher {
 }
 
 interface Entry {
+  secret: string
   /**
    * The forms the password takes as entered, collapsed, escaped and encoded, longest first; a long
    * typed one only as entered and collapsed.
@@ -52,7 +53,7 @@ interface Entry {
   cuts: string[]
   origin: string
   contents: WebContents
-  /** Whether the user entered it and its tab's address has carried it, which going back can bring back. */
+  /** Whether its tab's address has carried it, so it outlives the page: going back can bring it back. */
   inAddress: boolean
 }
 
@@ -111,9 +112,9 @@ function decodings(text: string): string[] {
  * words from every other site.
  *
  * Each one lives as long as the page it was entered in stays on that origin,
- * which is as long as the field can hold it; one the user entered that its
- * tab's address has carried lives as long as the tab. Clearing the field, or
- * newer passwords taking its place, ends it sooner.
+ * which is as long as the field can hold it. Clearing the field, or newer
+ * passwords taking its place, ends it sooner. One the user entered that its
+ * tab's address has carried is kept a second time for as long as the tab.
  */
 export class AgentSecrets {
   /** What every check reads, rebuilt only when either list changes. */
@@ -160,8 +161,28 @@ export class AgentSecrets {
     }
     const encoded = field === undefined || secret.length <= MAX_ENCODED_TYPED_LENGTH
     this.userEntries.set(key, this.entryFor(secret, contents, origin, encoded))
-    this.noteAddress(contents, contents.getURL())
     this.entered(contents)
+    this.carryInAddress(contents, contents, contents.getURL())
+  }
+
+  /**
+   * Keeps every password the user entered in `from` that `url`, or an earlier address of `from`,
+   * carried struck in `to` until that tab closes, whatever happens to the field it was entered in.
+   * `to` is the tab itself as it navigates, the view that replaces it, or a tab its page opens.
+   */
+  carryInAddress(from: WebContents, to: WebContents, url: string): void {
+    const entries = [...this.userEntries.values()].filter((entry) => entry.contents === from)
+    if (!entries.length) return
+    const addresses = [url, ...decodings(url)]
+    for (const entry of entries) {
+      const key = `${to.id}:address:${entry.secret}`
+      if (this.userEntries.has(key)) continue
+      if (!entry.inAddress && !addresses.some((address) => this.readMatches(address, entry))) {
+        continue
+      }
+      this.userEntries.set(key, { ...entry, contents: to, inAddress: true })
+      this.entered(to)
+    }
   }
 
   private entered(contents: WebContents): void {
@@ -196,6 +217,7 @@ export class AgentSecrets {
       }
     }
     return {
+      secret,
       // The password itself is always matched; derived forms only when long enough to be its own.
       matchers: [...forms]
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
@@ -219,8 +241,8 @@ export class AgentSecrets {
   }
 
   /**
-   * A page that leaves for another origin takes its passwords out of the list, except the user's
-   * its address has carried; one that closes takes them all.
+   * A page that leaves for another origin takes its passwords out of the list, except those kept
+   * for its address; one that closes takes them all.
    */
   private watch(contents: WebContents): void {
     if (this.watched.has(contents)) return
@@ -234,23 +256,24 @@ export class AgentSecrets {
     }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {
-      this.noteAddress(contents, url)
+      this.carryInAddress(contents, contents, url)
       const origin = normalizeOrigin(url)
       forgetUnless((entry) => entry.inAddress || entry.origin === origin)
     })
-    // A navigation carrying a password is stopped before it commits, so not even an error page
-    // holds its address; every other request carrying one is refused where all requests are.
+    // A navigation carrying a password the agent filled is stopped before it commits, so not even
+    // an error page holds its address; every other request carrying one is refused where all
+    // requests are.
     const refuse = (event: { url: string; preventDefault(): void }) => {
       if (this.watches(contents) && this.contains(event.url)) event.preventDefault()
     }
     contents.on('will-frame-navigate', refuse)
     contents.on('will-redirect', refuse)
-    // A script that puts a password in the address without loading a page
+    // A script that puts one in the address without loading a page
     // (`history.pushState`, a hash) has it taken back out before the address
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return
-      this.noteAddress(contents, url)
+      this.carryInAddress(contents, contents, url)
       if (!this.watches(contents) || !this.contains(url)) return
       const clean = new URL(url)
       clean.search = ''
@@ -262,15 +285,6 @@ export class AgentSecrets {
         .executeJavaScriptInIsolatedWorld(ADDRESS_CLEANUP_WORLD_ID, [{ code }])
         .catch(() => {})
     })
-  }
-
-  /** Marks the passwords the user entered in `contents` that its address `url` carries. */
-  private noteAddress(contents: WebContents, url: string): void {
-    const entries = [...this.userEntries.values()].filter((entry) => entry.contents === contents)
-    if (!entries.length) return
-    const addresses = [url, ...decodings(url)]
-    for (const entry of entries)
-      entry.inAddress ||= addresses.some((address) => this.readMatches(address, entry))
   }
 
   /** Forgets what the user typed into a field they cleared. */
@@ -349,7 +363,7 @@ export class AgentSecrets {
    * Whether a request from `contents` is checked at all: only while a password
    * the agent filled is live, and only from the page it was filled into (its
    * frames and workers included), a popup that page opened, or a service
-   * worker, which has no page. Every other request costs one size check.
+   * worker, which has no page. While none is live, a request costs one size check.
    */
   watches(contents: WebContents | null | undefined): boolean {
     if (!this.agentEntries.size) return false
