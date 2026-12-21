@@ -7,6 +7,7 @@ import {
   embedding,
   folder,
   knowledgeBase,
+  knowledgeConnector,
   userStats,
   userTableDefinitions,
   workflow,
@@ -24,6 +25,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
+import type { DbTransaction } from '@/lib/db/types'
 import { deleteKnowledgeBase, restoreKnowledgeBase } from '@/lib/knowledge/service'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import { deleteFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
@@ -55,7 +57,10 @@ import {
   planForkMappedKbDocumentCopies,
 } from '@/ee/workspace-forking/lib/copy/copy-resources'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
-import type { ForkCopyProgress } from '@/ee/workspace-forking/lib/copy/progress'
+import {
+  ForkCopyContinuation,
+  type ForkCopyProgress,
+} from '@/ee/workspace-forking/lib/copy/progress'
 import { persistCopiedResourceMappings } from '@/ee/workspace-forking/lib/mapping/mapping-store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -779,6 +784,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
       fixture,
       childDocId,
       contentPlan,
+      content,
       bytes: content.length,
       storeSource,
       loseSource,
@@ -994,38 +1000,55 @@ describe('authorized fork and sync against PostgreSQL', () => {
     expect(await state()).toEqual(finished)
   })
 
+  /** Runs `work` in a transaction that stays open, with its locks, until `release`. */
+  function holdTransaction(work: (tx: DbTransaction) => Promise<unknown>) {
+    const pid = createDeferred<number>()
+    const released = createDeferred<void>()
+    const done = db.transaction(async (tx) => {
+      const [backend] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      await work(tx)
+      pid.resolve(backend.pid)
+      await released.promise
+    })
+    return {
+      pid: pid.promise,
+      release: () => {
+        released.resolve()
+        return done
+      },
+    }
+  }
+
+  /** The backend waiting for a lock `blockerPid` holds, once there is one. */
+  function waiterOn(blockerPid: number) {
+    return vi.waitFor(
+      async () => {
+        const [waiting] = await db.execute<{ pid: number }>(sql`
+          SELECT pid FROM pg_stat_activity
+          WHERE datname = current_database()
+            AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))
+        `)
+        expect(waiting).toBeDefined()
+        return waiting.pid
+      },
+      { timeout: 5_000, interval: 25 }
+    )
+  }
+
   it('waits for a copy in its final step before deciding whether a failed one is removed', async () => {
     const { fixture, childDocId, bytes, contentPlan, workflowId, run, state } =
       await seedSyncedCopy()
-    const held = createDeferred<number>()
-    const release = createDeferred<void>()
     /** A copy charges the workspace last, so this holds its final step open just before commit. */
-    const holder = db.transaction(async (tx) => {
-      const [backend] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
-      await tx
+    const holder = holdTransaction((tx) =>
+      tx
         .select({ id: workspace.id })
         .from(workspace)
         .where(eq(workspace.id, fixture.childWorkspaceId))
         .for('no key update')
-      held.resolve(backend.pid)
-      await release.promise
-    })
-    const waiterOn = (blockerPid: number) =>
-      vi.waitFor(
-        async () => {
-          const [waiting] = await db.execute<{ pid: number }>(sql`
-            SELECT pid FROM pg_stat_activity
-            WHERE datname = current_database()
-              AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))
-          `)
-          expect(waiting).toBeDefined()
-          return waiting.pid
-        },
-        { timeout: 5_000, interval: 25 }
-      )
+    )
     try {
       const first = run()
-      const firstPid = await waiterOn(await held.promise)
+      const firstPid = await waiterOn(await holder.pid)
       const cleanup = clearFailedForkResourceReferences({
         childWorkspaceId: fixture.childWorkspaceId,
         failures: [
@@ -1039,12 +1062,11 @@ describe('authorized fork and sync against PostgreSQL', () => {
         documentMappingContext: contentPlan.documentMappingContext,
       })
       await waiterOn(firstPid)
-      release.resolve()
+      await holder.release()
       expect(await first).toEqual({ copied: 1, failed: 0, failures: [] })
       expect(await cleanup).toEqual({ cleared: 0, clearingFailed: false })
     } finally {
-      release.resolve()
-      await holder
+      await holder.release()
     }
     const kept = await state()
     expect(kept).toMatchObject({
@@ -1166,6 +1188,350 @@ describe('authorized fork and sync against PostgreSQL', () => {
       expect((await charged()).workspace).toBe(0)
     }
   )
+
+  /** A whole knowledge base to copy: one document that copies, and one whose file is lost. */
+  async function seedFailingBaseCopy() {
+    const copy = await seedQueuedCopy()
+    const { fixture } = copy
+    /** The base is a fresh copy, so it starts without the document other tests queue into it. */
+    await db.delete(document).where(eq(document.id, copy.childDocId))
+    const copyIdOf = (sourceDocumentId: string) =>
+      `fork_document_${sha256Hex(`document:${fixture.childId}:${sourceDocumentId}`).slice(0, 40)}`
+    const lostId = generateId()
+    const lostKey = `kb/${generateId()}-lost.txt`
+    await db
+      .insert(document)
+      .values({ ...fixture.source, id: lostId, storageKey: lostKey, fileSize: copy.bytes })
+    const contentPlan: ForkContentPlan = {
+      ...copy.contentPlan,
+      documents: [],
+      knowledgeBases: [{ sourceId: fixture.sourceId, childId: fixture.childId, documentIdMap: {} }],
+    }
+    const documents = () =>
+      db.select().from(document).where(eq(document.knowledgeBaseId, fixture.childId))
+    const base = async () =>
+      (await db.select().from(knowledgeBase).where(eq(knowledgeBase.id, fixture.childId)))[0]
+    /** The placeholder and mapping a sync writes for a document its workflows reference. */
+    const planCopy = async (sourceDocumentId: string) => {
+      const id = copyIdOf(sourceDocumentId)
+      await db.insert(document).values({
+        ...fixture.source,
+        id,
+        knowledgeBaseId: fixture.childId,
+        archivedAt: new Date(),
+      })
+      await persistCopiedResourceMappings({
+        executor: db,
+        edgeChildWorkspaceId: fixture.childWorkspaceId,
+        userId,
+        sourceIsParent: true,
+        entries: [
+          {
+            resourceType: 'knowledge_document',
+            parentResourceId: sourceDocumentId,
+            childResourceId: id,
+          },
+        ],
+      })
+      return id
+    }
+    const mappings = async () =>
+      (
+        await db
+          .select({ target: workspaceForkResourceMap.childResourceId })
+          .from(workspaceForkResourceMap)
+          .where(eq(workspaceForkResourceMap.childWorkspaceId, fixture.childWorkspaceId))
+      ).map(({ target }) => target)
+    /** What a resumed run starts from: the last progress a run saved. */
+    let saved: ForkCopyProgress = { completed: [], tables: {}, embeddings: {} }
+    /** Runs `meanwhile` once the first document has finished and before the lost one fails. */
+    const runBase = async (options: {
+      snapshots: boolean
+      resumed?: boolean
+      meanwhile?: () => Promise<void>
+    }) => {
+      let ran = false
+      let report: { copied: number; failed: number } | undefined
+      await runForkContentCopy(
+        { contentPlan, blobTasks: [] },
+        {
+          preserveSnapshots: options.snapshots,
+          control: {
+            progress: options.resumed
+              ? structuredClone(saved)
+              : { completed: [], tables: {}, embeddings: {} },
+            checkpoint: async (progress) => {
+              if (!progress.embeddings[copyIdOf(lostId)] || ran) {
+                saved = structuredClone(progress)
+                return
+              }
+              ran = true
+              await vi.waitFor(
+                async () =>
+                  expect((await documents()).some((row) => row.storageKey && !row.archivedAt)).toBe(
+                    true
+                  ),
+                { timeout: 5_000, interval: 25 }
+              )
+              await options.meanwhile?.()
+              saved = structuredClone(progress)
+            },
+          },
+          onComplete: async (result) => {
+            report = result
+          },
+        }
+      )
+      if (options.meanwhile) expect(ran).toBe(true)
+      return report
+    }
+    onTestFinished(async () => {
+      for (const sourceDocumentId of [fixture.source.id, lostId]) {
+        const key = `kb/fork-${copyIdOf(sourceDocumentId)}-${sha256Hex(copy.content)}`
+        if (await headObject(key, 'knowledge-base'))
+          await deleteFile({ key, context: 'knowledge-base' })
+      }
+    })
+    return { ...copy, contentPlan, planCopy, mappings, lostKey, documents, base, runBase }
+  }
+
+  it.each(['document', 'connector'] as const)(
+    'keeps a failed copy of a knowledge base restorable when a person added a %s and deleted it',
+    async (added) => {
+      const { fixture, runBase, documents, base, charged } = await seedFailingBaseCopy()
+      const addedId = generateId()
+      const report = await runBase({
+        snapshots: false,
+        meanwhile: async () => {
+          if (added === 'document') {
+            await db
+              .insert(document)
+              .values({ ...fixture.source, id: addedId, knowledgeBaseId: fixture.childId })
+          } else {
+            await db.insert(knowledgeConnector).values({
+              id: addedId,
+              knowledgeBaseId: fixture.childId,
+              connectorType: 'github',
+              sourceConfig: {},
+            })
+          }
+          await deleteKnowledgeBase(fixture.childId, generateId())
+        },
+      })
+      expect(report).toEqual({ copied: 0, failed: 1 })
+      expect((await base())?.deletedAt).toEqual(expect.any(Date))
+      await restoreKnowledgeBase(fixture.childId, generateId())
+      const left = await documents()
+      expect(left.map(({ id, archivedAt }) => ({ id, archivedAt }))).toEqual(
+        added === 'document' ? [{ id: addedId, archivedAt: null }] : []
+      )
+      expect((await charged()).workspace).toBe(0)
+    }
+  )
+
+  it.each(['the same document', 'another document'] as const)(
+    'keeps %s another sync finished in a knowledge base whose whole copy fails',
+    async (shared) => {
+      const { fixture, bytes, contentPlan, planCopy, mappings, runBase, documents, base, charged } =
+        await seedFailingBaseCopy()
+      let sharedSource = fixture.source
+      if (shared === 'another document') {
+        const [stored] = await db.select().from(document).where(eq(document.id, fixture.source.id))
+        const otherBaseId = generateId()
+        await db.insert(knowledgeBase).values({
+          id: otherBaseId,
+          workspaceId: fixture.sourceWorkspaceId,
+          userId,
+          name: 'Other source',
+        })
+        ;[sharedSource] = await db
+          .insert(document)
+          .values({ ...stored, id: generateId(), knowledgeBaseId: otherBaseId })
+          .returning()
+      }
+      const sharedCopyId = await planCopy(sharedSource.id)
+      expect(
+        await copyForkResourceContent({
+          contentPlan: {
+            ...contentPlan,
+            knowledgeBases: [],
+            documents: [
+              {
+                sourceDocId: sharedSource.id,
+                childDocId: sharedCopyId,
+                childKnowledgeBaseId: fixture.childId,
+                storageKey: null,
+                fileUrl: '',
+                fileSize: bytes,
+                filename: sharedSource.filename,
+                mimeType: sharedSource.mimeType,
+              },
+            ],
+          },
+        })
+      ).toEqual({ copied: 1, failed: 0, failures: [] })
+      const finished = await documents()
+      expect(finished).toMatchObject([{ id: sharedCopyId, archivedAt: null, fileSize: bytes }])
+
+      expect(await runBase({ snapshots: false })).toEqual({ copied: 0, failed: 1 })
+      expect((await base())?.deletedAt).toBeNull()
+      expect(await documents()).toEqual(finished)
+      expect((await charged()).workspace).toBe(bytes)
+      expect(await mappings()).toEqual([sharedCopyId])
+    }
+  )
+
+  it('charges a rolled back document again only when a later copy of its knowledge base brings it back', async () => {
+    const { fixture, bytes, content, lostKey, runBase, documents, charged } =
+      await seedFailingBaseCopy()
+    expect(await runBase({ snapshots: true })).toEqual({ copied: 0, failed: 1 })
+    await deleteKnowledgeBase(fixture.childId, generateId())
+    await restoreKnowledgeBase(fixture.childId, generateId())
+    expect((await documents()).filter((row) => !row.archivedAt)).toEqual([])
+    expect((await charged()).workspace).toBe(0)
+
+    await uploadFile({
+      file: content,
+      fileName: 'lost.txt',
+      contentType: 'text/plain',
+      context: 'knowledge-base',
+      customKey: lostKey,
+      preserveKey: true,
+      persistMetadata: false,
+    })
+    onTestFinished(() => deleteFile({ key: lostKey, context: 'knowledge-base' }))
+    expect(await runBase({ snapshots: true })).toEqual({ copied: 1, failed: 0 })
+    expect((await documents()).filter((row) => !row.archivedAt)).toHaveLength(2)
+    expect((await charged()).workspace).toBe(2 * bytes)
+  })
+
+  it('keeps what an earlier run finished when a resumed copy of a knowledge base fails', async () => {
+    const { fixture, bytes, planCopy, mappings, runBase, documents, charged } =
+      await seedFailingBaseCopy()
+    const finishedId = await planCopy(fixture.source.id)
+    await expect(
+      runBase({
+        snapshots: true,
+        meanwhile: async () => {
+          throw new ForkCopyContinuation('Out of time')
+        },
+      })
+    ).rejects.toThrow('Out of time')
+    expect(await runBase({ snapshots: true, resumed: true })).toEqual({ copied: 0, failed: 1 })
+    const active = (await documents()).filter((row) => !row.archivedAt)
+    expect(active).toMatchObject([
+      { id: finishedId, fileSize: bytes, storageKey: expect.any(String) },
+    ])
+    expect((await charged()).workspace).toBe(bytes)
+    expect(await mappings()).toEqual([finishedId])
+  })
+
+  it.each([
+    { fails: 'once', failures: 1, keepsMapping: false },
+    { fails: 'every time', failures: 1000, keepsMapping: true },
+  ])(
+    'still takes back the charge of a failed copy when removing its mappings fails $fails',
+    async ({ failures, keepsMapping }) => {
+      const { fixture, planCopy, mappings, runBase, documents, charged } =
+        await seedFailingBaseCopy()
+      const plannedId = await planCopy(fixture.source.id)
+      /** A sequence keeps counting across the transactions the error rolls back. */
+      const name = `fail_mapping_${generateId().replaceAll('-', '')}`
+      await db.execute(sql.raw(`CREATE SEQUENCE ${name}`))
+      await db.execute(
+        sql.raw(`
+          CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN
+            IF OLD.child_workspace_id = '${fixture.childWorkspaceId}'
+              AND nextval('${name}') <= ${failures} THEN
+              RAISE EXCEPTION 'deadlock detected' USING ERRCODE = '40P01';
+            END IF;
+            RETURN OLD;
+          END $$`)
+      )
+      await db.execute(
+        sql.raw(`
+          CREATE TRIGGER ${name} BEFORE DELETE ON workspace_fork_resource_map
+          FOR EACH ROW EXECUTE FUNCTION ${name}()`)
+      )
+      try {
+        expect(await runBase({ snapshots: true })).toEqual({ copied: 0, failed: 1 })
+      } finally {
+        await db.execute(sql.raw(`DROP FUNCTION ${name}() CASCADE`))
+        await db.execute(sql.raw(`DROP SEQUENCE ${name}`))
+      }
+      expect((await documents()).filter((row) => !row.archivedAt || row.storageKey)).toEqual([])
+      expect((await charged()).workspace).toBe(0)
+      expect(await mappings()).toEqual(keepsMapping ? [plannedId] : [])
+    }
+  )
+
+  it('keeps a failed copy of a knowledge base when an upload to it commits while it is dropped', async () => {
+    const fixture = await seedKnowledgeCopy()
+    const [workflowId, blockId, uploadedId] = [generateId(), generateId(), generateId()]
+    const now = new Date()
+    await db.insert(workflow).values({
+      id: workflowId,
+      userId,
+      workspaceId: fixture.childWorkspaceId,
+      name: 'Knowledge reader',
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.insert(workflowBlocks).values({
+      id: blockId,
+      workflowId,
+      type: 'knowledge',
+      name: 'Read',
+      subBlocks: {
+        knowledgeBaseSelector: {
+          id: 'knowledgeBaseSelector',
+          type: 'knowledge-base-selector',
+          value: fixture.childId,
+        },
+      },
+      positionX: '0',
+      positionY: '0',
+    })
+    const editing = holdTransaction((tx) =>
+      tx
+        .select({ id: workflowBlocks.id })
+        .from(workflowBlocks)
+        .where(eq(workflowBlocks.id, blockId))
+        .for('update')
+    )
+    let uploading: ReturnType<typeof holdTransaction> | undefined
+    try {
+      const cleanup = clearFailedForkResourceReferences({
+        childWorkspaceId: fixture.childWorkspaceId,
+        failures: [{ kind: 'knowledge-base', childId: fixture.childId, documentChildIds: [] }],
+      })
+      /** The cleanup found the base empty and is clearing references when the upload starts. */
+      await waiterOn(await editing.pid)
+      uploading = holdTransaction(async (tx) => {
+        await tx
+          .select({ id: knowledgeBase.id })
+          .from(knowledgeBase)
+          .where(eq(knowledgeBase.id, fixture.childId))
+          .for('no key update')
+        await tx
+          .insert(document)
+          .values({ ...fixture.source, id: uploadedId, knowledgeBaseId: fixture.childId })
+      })
+      const uploadPid = await uploading.pid
+      await editing.release()
+      await waiterOn(uploadPid)
+      await uploading.release()
+      await cleanup
+    } finally {
+      await editing.release()
+      await uploading?.release()
+    }
+    expect(
+      await db.select().from(document).where(eq(document.knowledgeBaseId, fixture.childId))
+    ).toMatchObject([{ id: uploadedId }])
+  })
 
   it.each(['knowledge base', 'storage'] as const)(
     'reports a failure and leaves the document alone when its ID is taken with another %s',
