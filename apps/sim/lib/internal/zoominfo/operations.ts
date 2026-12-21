@@ -1,22 +1,19 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isPlainRecord } from '@sim/utils/object'
 import { requestZoomInfo } from '@/lib/internal/zoominfo/client'
-import {
-  type ZoomInfoAuth,
-  type ZoomInfoEnrichCompaniesInput,
-  zoomInfoEnrichCompaniesInputSchema,
-  type ZoomInfoEnrichContactsInput,
-  zoomInfoEnrichContactsInputSchema,
-  type ZoomInfoProviderRequest,
-  type ZoomInfoSearchCompaniesInput,
-  zoomInfoSearchCompaniesInputSchema,
-  type ZoomInfoSearchContactsInput,
-  zoomInfoSearchContactsInputSchema,
-  type ZoomInfoSearchIntentInput,
-  zoomInfoSearchIntentInputSchema,
-  type ZoomInfoSearchNewsInput,
-  zoomInfoSearchNewsInputSchema,
-  type ZoomInfoToolInput,
+import type {
+  ZoomInfoAuth,
+  ZoomInfoProviderRequest,
+  ZoomInfoToolInput,
 } from '@/lib/internal/zoominfo/schema'
+
+type ZoomInfoCall = Omit<ZoomInfoProviderRequest, keyof ZoomInfoAuth>
+type Query = NonNullable<ZoomInfoProviderRequest['query']>
+
+/** How a tool param is written into the request, following the type ZoomInfo documents for it. */
+type FieldKind = 'text' | 'csv' | 'list' | 'number' | 'numericText' | 'boolean' | 'id'
+type FieldKinds = Readonly<Record<string, FieldKind>>
 
 const DEFAULT_CONTACT_OUTPUT_FIELDS = [
   'id',
@@ -65,12 +62,125 @@ const DEFAULT_COMPANY_OUTPUT_FIELDS = [
   'description',
 ]
 
-function parseJsonField<T>(value: unknown, fieldName: string): T {
-  if (typeof value !== 'string') return value as T
-  const trimmed = value.trim()
-  if (!trimmed) throw new Error(`${fieldName} is required`)
+const DEFAULT_HIERARCHY_OUTPUT_FIELDS = ['companyId', 'familyTree', 'parentage']
+
+const COMPANY_MATCH = { companyId: 'id', companyName: 'text', companyWebsite: 'text' } as const
+
+const FIRMOGRAPHICS = {
+  companyType: 'csv',
+  industryCodes: 'csv',
+  industryKeywords: 'text',
+  techAttributeTagList: 'csv',
+  country: 'text',
+  state: 'text',
+  metroRegion: 'text',
+  zipCode: 'text',
+  zipCodeRadiusMiles: 'number',
+  revenueMin: 'number',
+  revenueMax: 'number',
+  employeeRangeMin: 'numericText',
+  employeeRangeMax: 'numericText',
+} as const
+
+const COMPANY_SEARCH = {
+  ...FIRMOGRAPHICS,
+  companyName: 'text',
+  companyId: 'text',
+  companyWebsite: 'text',
+  companyTicker: 'list',
+  excludeDefunctCompanies: 'boolean',
+} as const
+
+const CONTACT_SEARCH = {
+  ...FIRMOGRAPHICS,
+  firstName: 'text',
+  lastName: 'text',
+  fullName: 'text',
+  personId: 'text',
+  emailAddress: 'text',
+  jobTitle: 'text',
+  managementLevel: 'csv',
+  department: 'csv',
+  jobFunction: 'text',
+  companyId: 'text',
+  companyName: 'text',
+  companyWebsite: 'text',
+  contactAccuracyScoreMin: 'numericText',
+  contactAccuracyScoreMax: 'numericText',
+  lastUpdatedDateAfter: 'text',
+  requiredFields: 'csv',
+  excludePartialProfiles: 'boolean',
+} as const
+
+const INTENT_SIGNALS = {
+  signalStartDate: 'text',
+  signalEndDate: 'text',
+  signalScoreMin: 'number',
+  signalScoreMax: 'number',
+  audienceStrengthMin: 'text',
+  audienceStrengthMax: 'text',
+  findRecommendedContacts: 'boolean',
+} as const
+
+const NEWS = { categories: 'list', url: 'list', pageDateMin: 'text', pageDateMax: 'text' } as const
+
+const SCOOPS = {
+  scoopType: 'csv',
+  scoopTopic: 'csv',
+  department: 'csv',
+  publishedStartDate: 'text',
+  publishedEndDate: 'text',
+} as const
+
+const ORG_CHART = {
+  companyId: 'text',
+  department: 'csv',
+  contactAccuracyScoreMin: 'numericText',
+  contactAccuracyScoreMax: 'numericText',
+} as const
+
+const LOOKUP_FIELDS = [
+  'board-members',
+  'buying-groups',
+  'company-rankings',
+  'company-types',
+  'continents',
+  'countries',
+  'departments',
+  'employee-count',
+  'funding-round-types',
+  'hashtags',
+  'industries',
+  'intent-topics',
+  'job-functions',
+  'job-titles',
+  'management-levels',
+  'metro-regions',
+  'naics-codes',
+  'news-categories',
+  'revenue-ranges',
+  'scoop-departments',
+  'scoop-topics',
+  'scoop-types',
+  'sic-codes',
+  'states',
+  'sub-unit-types',
+  'tech-categories',
+  'tech-products',
+  'tech-skills',
+  'tech-vendors',
+  'years-of-experience',
+]
+
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+}
+
+function parseJsonField(value: unknown, fieldName: string): unknown {
+  if (typeof value !== 'string') return value
+  if (!value.trim()) throw new Error(`${fieldName} is required`)
   try {
-    return JSON.parse(trimmed) as T
+    return JSON.parse(value)
   } catch (error) {
     throw new Error(`${fieldName} must be valid JSON: ${getErrorMessage(error)}`)
   }
@@ -97,217 +207,376 @@ function parseCsvOrJson(value: unknown, fieldName: string): string[] | undefined
     .filter(Boolean)
 }
 
-function toCsvStringOrUndefined(value: unknown, fieldName: string): string | undefined {
+function toNumber(value: unknown, fieldName: string): number {
+  const number = typeof value === 'boolean' ? Number.NaN : Number(value)
+  if (!Number.isFinite(number)) throw new Error(`${fieldName} must be a number`)
+  return number
+}
+
+/** Reads a ZoomInfo record ID, which is a positive integer and is safe to place in a path. */
+function toRecordId(value: unknown, fieldName: string): number {
+  const id = /^\d+$/.test(String(value ?? '').trim()) ? Number(value) : Number.NaN
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error(`${fieldName} must be a numeric ZoomInfo ID`)
+  }
+  return id
+}
+
+function toText(value: unknown, fieldName: string): string {
+  if (isPlainRecord(value)) throw new Error(`${fieldName} must be text`)
+  return String(value).trim()
+}
+
+function toBoolean(value: unknown, fieldName: string): boolean {
+  const parsed = toBooleanFromInput(value)
+  if (parsed === undefined) throw new Error(`${fieldName} must be true or false`)
+  return parsed
+}
+
+function toList(value: unknown, fieldName: string): string[] | undefined {
   const values = parseCsvOrJson(value, fieldName)
-  return values && values.length > 0 ? values.join(',') : undefined
+  return values && values.length > 0 ? values : undefined
 }
 
-function toNumberOrUndefined(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const number = Number(value)
-  return Number.isFinite(number) ? number : undefined
-}
-
-function authInput(input: ZoomInfoAuth) {
-  return {
-    clientId: input.clientId,
-    clientSecret: input.clientSecret,
-    accessToken: input.accessToken,
-  }
-}
-
-function paginationQuery(page: unknown, rpp: unknown): Record<string, number> | undefined {
-  const query: Record<string, number> = {}
-  const pageNumber = toNumberOrUndefined(page)
-  const pageSize = toNumberOrUndefined(rpp)
-  if (pageNumber !== undefined) query['page[number]'] = pageNumber
-  if (pageSize !== undefined) {
-    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
-      throw new Error('rpp must be an integer between 1 and 100')
-    }
-    query['page[size]'] = pageSize
-  }
-  return Object.keys(query).length > 0 ? query : undefined
-}
-
-function buildSearchCompanies(input: ZoomInfoSearchCompaniesInput): ZoomInfoProviderRequest {
-  const attributes: Record<string, unknown> = {}
-  if (input.companyName) attributes.companyName = input.companyName
-  if (input.companyWebsite) attributes.companyWebsite = input.companyWebsite
-  const companyTicker = parseCsvOrJson(input.companyTicker, 'companyTicker')
-  if (companyTicker) attributes.companyTicker = companyTicker
-  const industryCodes = toCsvStringOrUndefined(input.industryCodes, 'industryCodes')
-  if (industryCodes) attributes.industryCodes = industryCodes
-  if (input.country) attributes.country = input.country
-  if (input.state) attributes.state = input.state
-  if (input.metroRegion) attributes.metroRegion = input.metroRegion
-  const revenueMin = toNumberOrUndefined(input.revenueMin)
-  if (revenueMin !== undefined) attributes.revenueMin = revenueMin
-  const revenueMax = toNumberOrUndefined(input.revenueMax)
-  if (revenueMax !== undefined) attributes.revenueMax = revenueMax
-  const employeeRangeMin = toNumberOrUndefined(input.employeeRangeMin)
-  if (employeeRangeMin !== undefined) attributes.employeeRangeMin = String(employeeRangeMin)
-  const employeeRangeMax = toNumberOrUndefined(input.employeeRangeMax)
-  if (employeeRangeMax !== undefined) attributes.employeeRangeMax = String(employeeRangeMax)
-  if (input.excludeDefunctCompanies !== undefined) {
-    attributes.excludeDefunctCompanies = input.excludeDefunctCompanies
-  }
-  const query: Record<string, string | number> = paginationQuery(input.page, input.rpp) ?? {}
-  if (input.sortBy) query.sort = `${input.sortOrder === 'desc' ? '-' : ''}${input.sortBy}`
-  return {
-    ...authInput(input),
-    path: '/data/v1/companies/search',
-    method: 'POST',
-    query: Object.keys(query).length > 0 ? query : undefined,
-    body: { data: { type: 'CompanySearch', attributes } },
+function toFieldValue(value: unknown, kind: FieldKind, fieldName: string): unknown {
+  switch (kind) {
+    case 'text':
+      return toText(value, fieldName)
+    case 'csv':
+      return toList(value, fieldName)?.join(',')
+    case 'list':
+      return toList(value, fieldName)
+    case 'number':
+      return toNumber(value, fieldName)
+    case 'numericText':
+      return String(toNumber(value, fieldName))
+    case 'boolean':
+      return toBoolean(value, fieldName)
+    case 'id':
+      return toRecordId(value, fieldName)
   }
 }
 
-function buildSearchContacts(input: ZoomInfoSearchContactsInput): ZoomInfoProviderRequest {
-  const attributes: Record<string, unknown> = {}
-  if (input.firstName) attributes.firstName = input.firstName
-  if (input.lastName) attributes.lastName = input.lastName
-  if (input.fullName) attributes.fullName = input.fullName
-  if (input.emailAddress) attributes.emailAddress = input.emailAddress
-  if (input.jobTitle) attributes.jobTitle = input.jobTitle
-  const managementLevel = toCsvStringOrUndefined(input.managementLevel, 'managementLevel')
-  if (managementLevel) attributes.managementLevel = managementLevel
-  const department = toCsvStringOrUndefined(input.department, 'department')
-  if (department) attributes.department = department
-  if (input.companyId) attributes.companyId = input.companyId
-  if (input.companyName) attributes.companyName = input.companyName
-  const minimumScore = toNumberOrUndefined(input.contactAccuracyScoreMin)
-  if (minimumScore !== undefined) attributes.contactAccuracyScoreMin = String(minimumScore)
-  const requiredFields = toCsvStringOrUndefined(input.requiredFields, 'requiredFields')
-  if (requiredFields) attributes.requiredFields = requiredFields
-  if (input.excludePartialProfiles !== undefined) {
-    attributes.excludePartialProfiles = input.excludePartialProfiles
+/** Copies the params the user set, each in the form ZoomInfo documents. */
+function readFields(input: ZoomInfoToolInput, kinds: FieldKinds): Record<string, unknown> {
+  const fields: Record<string, unknown> = {}
+  for (const [name, kind] of Object.entries(kinds)) {
+    if (isBlank(input[name])) continue
+    const value = toFieldValue(input[name], kind, name)
+    if (value !== undefined) fields[name] = value
   }
-  const query: Record<string, string | number> = paginationQuery(input.page, input.rpp) ?? {}
-  if (input.sortBy) query.sort = `${input.sortOrder === 'desc' ? '-' : ''}${input.sortBy}`
-  return {
-    ...authInput(input),
-    path: '/data/v1/contacts/search',
-    method: 'POST',
-    query: Object.keys(query).length > 0 ? query : undefined,
-    body: { data: { type: 'ContactSearch', attributes } },
-  }
+  return fields
 }
 
-function buildEnrichCompanies(input: ZoomInfoEnrichCompaniesInput): ZoomInfoProviderRequest {
-  const matchCompanyInput = parseJsonField<unknown>(input.matchCompanyInput, 'matchCompanyInput')
-  if (!Array.isArray(matchCompanyInput) || matchCompanyInput.length === 0) {
-    throw new Error('matchCompanyInput must be a non-empty JSON array')
-  }
-  if (matchCompanyInput.length > 25) {
-    throw new Error('matchCompanyInput supports a maximum of 25 entries per request')
-  }
-  return {
-    ...authInput(input),
-    path: '/data/v1/companies/enrich',
-    method: 'POST',
-    body: {
-      data: {
-        type: 'CompanyEnrich',
-        attributes: {
-          matchCompanyInput,
-          outputFields:
-            parseCsvOrJson(input.outputFields, 'outputFields') ?? DEFAULT_COMPANY_OUTPUT_FIELDS,
-        },
-      },
-    },
-  }
+function readAdditionalFilters(input: ZoomInfoToolInput): Record<string, unknown> {
+  if (isBlank(input.additionalFilters)) return {}
+  const filters = parseJsonField(input.additionalFilters, 'additionalFilters')
+  if (!isPlainRecord(filters)) throw new Error('additionalFilters must be a JSON object')
+  return filters
 }
 
-function buildEnrichContacts(input: ZoomInfoEnrichContactsInput): ZoomInfoProviderRequest {
-  const matchPersonInput = parseJsonField<unknown>(input.matchPersonInput, 'matchPersonInput')
-  if (!Array.isArray(matchPersonInput) || matchPersonInput.length === 0) {
-    throw new Error('matchPersonInput must be a non-empty JSON array')
-  }
-  if (matchPersonInput.length > 25) {
-    throw new Error('matchPersonInput supports a maximum of 25 entries per request')
-  }
-  const attributes: Record<string, unknown> = {
-    matchPersonInput,
-    outputFields:
-      parseCsvOrJson(input.outputFields, 'outputFields') ?? DEFAULT_CONTACT_OUTPUT_FIELDS,
-  }
-  const requiredFields = parseCsvOrJson(input.requiredFields, 'requiredFields')
-  if (requiredFields) attributes.requiredFields = requiredFields
-  return {
-    ...authInput(input),
-    path: '/data/v1/contacts/enrich',
-    method: 'POST',
-    body: { data: { type: 'ContactEnrich', attributes } },
-  }
+function readScoopFilters(input: ZoomInfoToolInput): Record<string, unknown> {
+  const filters = readFields(input, SCOOPS)
+  if (!isBlank(input.scoopDescription))
+    filters.description = toText(input.scoopDescription, 'scoopDescription')
+  return filters
 }
 
-function buildSearchIntent(input: ZoomInfoSearchIntentInput): ZoomInfoProviderRequest {
-  const topics = parseCsvOrJson(input.topics, 'topics')
-  if (!topics || topics.length === 0) throw new Error('topics is required')
+function readCompanyMatch(input: ZoomInfoToolInput): Record<string, unknown> {
+  const match = readFields(input, COMPANY_MATCH)
+  if (Object.keys(match).length === 0) {
+    throw new Error('Provide companyId, companyName, or companyWebsite')
+  }
+  return match
+}
+
+function readTopics(input: ZoomInfoToolInput): string[] {
+  const topics = toList(input.topics, 'topics')
+  if (!topics) throw new Error('topics is required')
   if (topics.length > 50) throw new Error('topics supports a maximum of 50 entries per request')
-  const attributes: Record<string, unknown> = { topics }
-  if (input.signalStartDate) attributes.signalStartDate = input.signalStartDate
-  if (input.signalEndDate) attributes.signalEndDate = input.signalEndDate
-  const scoreMin = toNumberOrUndefined(input.signalScoreMin)
-  if (scoreMin !== undefined) attributes.signalScoreMin = scoreMin
-  const scoreMax = toNumberOrUndefined(input.signalScoreMax)
-  if (scoreMax !== undefined) attributes.signalScoreMax = scoreMax
-  if (input.audienceStrengthMin) attributes.audienceStrengthMin = input.audienceStrengthMin
-  if (input.audienceStrengthMax) attributes.audienceStrengthMax = input.audienceStrengthMax
-  if (input.findRecommendedContacts !== undefined) {
-    attributes.findRecommendedContacts = input.findRecommendedContacts
-  }
-  if (input.country) attributes.country = input.country
-  if (input.state) attributes.state = input.state
-  const industryCodes = toCsvStringOrUndefined(input.industryCodes, 'industryCodes')
-  if (industryCodes) attributes.industryCodes = industryCodes
-  return {
-    ...authInput(input),
-    path: '/data/v1/intent/search',
-    method: 'POST',
-    query: paginationQuery(input.page, input.rpp),
-    body: { data: { type: 'IntentSearch', attributes } },
-  }
+  return topics
 }
 
-function buildSearchNews(input: ZoomInfoSearchNewsInput): ZoomInfoProviderRequest {
-  const attributes: Record<string, unknown> = {}
-  const categories = parseCsvOrJson(input.categories, 'categories')
-  if (categories) attributes.categories = categories
-  const urls = parseCsvOrJson(input.url, 'url')
-  if (urls) attributes.url = urls
-  if (input.pageDateMin) attributes.pageDateMin = input.pageDateMin
-  if (input.pageDateMax) attributes.pageDateMax = input.pageDateMax
-  if (Object.keys(attributes).length === 0) {
-    throw new Error('Provide at least one of: categories, url, pageDateMin, pageDateMax')
-  }
-  return {
-    ...authInput(input),
-    path: '/data/v1/news/search',
-    method: 'POST',
-    query: paginationQuery(input.page, input.rpp),
-    body: { data: { type: 'NewsSearch', attributes } },
-  }
+function readChoice(input: ZoomInfoToolInput, name: string, choices: readonly string[]): string {
+  const value = String(input[name] ?? '').trim()
+  if (!choices.includes(value)) throw new Error(`${name} must be one of: ${choices.join(', ')}`)
+  return value
 }
 
-function buildProviderRequest(toolId: string, input: ZoomInfoToolInput): ZoomInfoProviderRequest {
-  switch (toolId) {
-    case 'zoominfo_search_companies':
-      return buildSearchCompanies(zoomInfoSearchCompaniesInputSchema.parse(input))
-    case 'zoominfo_search_contacts':
-      return buildSearchContacts(zoomInfoSearchContactsInputSchema.parse(input))
-    case 'zoominfo_enrich_companies':
-      return buildEnrichCompanies(zoomInfoEnrichCompaniesInputSchema.parse(input))
-    case 'zoominfo_enrich_contacts':
-      return buildEnrichContacts(zoomInfoEnrichContactsInputSchema.parse(input))
-    case 'zoominfo_search_intent':
-      return buildSearchIntent(zoomInfoSearchIntentInputSchema.parse(input))
-    case 'zoominfo_search_news':
-      return buildSearchNews(zoomInfoSearchNewsInputSchema.parse(input))
-    default:
-      throw new Error(`Unsupported ZoomInfo tool: ${toolId}`)
+function readMatchInput(input: ZoomInfoToolInput, name: string): unknown[] {
+  const entries = parseJsonField(input[name], name)
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new Error(`${name} must be a non-empty JSON array`)
   }
+  if (entries.length > 25) {
+    throw new Error(`${name} supports a maximum of 25 entries per request`)
+  }
+  return entries
+}
+
+function pageSizeQuery(input: ZoomInfoToolInput): Query {
+  if (isBlank(input.rpp)) return {}
+  const pageSize = toNumber(input.rpp, 'rpp')
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    throw new Error('rpp must be an integer between 1 and 100')
+  }
+  return { 'page[size]': pageSize }
+}
+
+function pageQuery(input: ZoomInfoToolInput): Query {
+  const query = pageSizeQuery(input)
+  if (!isBlank(input.page)) query['page[number]'] = toNumber(input.page, 'page')
+  return query
+}
+
+function sortedPageQuery(input: ZoomInfoToolInput): Query {
+  const query = pageQuery(input)
+  if (!isBlank(input.sortBy)) {
+    const descending =
+      String(input.sortOrder ?? '')
+        .trim()
+        .toLowerCase() === 'desc'
+    query.sort = `${descending ? '-' : ''}${toText(input.sortBy, 'sortBy')}`
+  }
+  return query
+}
+
+function filterQuery(
+  input: ZoomInfoToolInput,
+  filters: Readonly<Record<string, { filter: string; kind: 'text' | 'boolean' | 'id' }>>
+): Query {
+  const query: Query = {}
+  for (const [name, { filter, kind }] of Object.entries(filters)) {
+    if (isBlank(input[name])) continue
+    query[`filter[${filter}]`] =
+      kind === 'id'
+        ? toRecordId(input[name], name)
+        : kind === 'boolean'
+          ? toBoolean(input[name], name)
+          : toText(input[name], name)
+  }
+  return query
+}
+
+function post(
+  path: string,
+  type: string,
+  attributes: Record<string, unknown>,
+  query?: Query
+): ZoomInfoCall {
+  return { path, method: 'POST', query, body: { data: { type, attributes } } }
+}
+
+function get(path: string, query?: Query): ZoomInfoCall {
+  return { path, method: 'GET', query }
+}
+
+const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => ZoomInfoCall>> = {
+  zoominfo_search_companies: (input) =>
+    post(
+      '/data/v1/companies/search',
+      'CompanySearch',
+      { ...readAdditionalFilters(input), ...readFields(input, COMPANY_SEARCH) },
+      sortedPageQuery(input)
+    ),
+  zoominfo_search_contacts: (input) =>
+    post(
+      '/data/v1/contacts/search',
+      'ContactSearch',
+      { ...readAdditionalFilters(input), ...readFields(input, CONTACT_SEARCH) },
+      sortedPageQuery(input)
+    ),
+  zoominfo_search_intent: (input) =>
+    post(
+      '/data/v1/intent/search',
+      'IntentSearch',
+      {
+        ...readAdditionalFilters(input),
+        ...readFields(input, { ...FIRMOGRAPHICS, ...INTENT_SIGNALS }),
+        topics: readTopics(input),
+      },
+      sortedPageQuery(input)
+    ),
+  zoominfo_search_news: (input) => {
+    const attributes = readFields(input, NEWS)
+    if (Object.keys(attributes).length === 0) {
+      throw new Error('Provide at least one of: categories, url, pageDateMin, pageDateMax')
+    }
+    return post('/data/v1/news/search', 'NewsSearch', attributes, pageQuery(input))
+  },
+  zoominfo_search_scoops: (input) =>
+    post(
+      '/data/v1/scoops/search',
+      'ScoopSearch',
+      {
+        ...readAdditionalFilters(input),
+        ...readFields(input, {
+          ...FIRMOGRAPHICS,
+          companyId: 'text',
+          companyName: 'text',
+          companyWebsite: 'text',
+        }),
+        ...readScoopFilters(input),
+      },
+      sortedPageQuery(input)
+    ),
+  zoominfo_enrich_companies: (input) =>
+    post('/data/v1/companies/enrich', 'CompanyEnrich', {
+      matchCompanyInput: readMatchInput(input, 'matchCompanyInput'),
+      outputFields: toList(input.outputFields, 'outputFields') ?? DEFAULT_COMPANY_OUTPUT_FIELDS,
+    }),
+  zoominfo_enrich_contacts: (input) =>
+    post('/data/v1/contacts/enrich', 'ContactEnrich', {
+      ...readFields(input, { requiredFields: 'list' }),
+      matchPersonInput: readMatchInput(input, 'matchPersonInput'),
+      outputFields: toList(input.outputFields, 'outputFields') ?? DEFAULT_CONTACT_OUTPUT_FIELDS,
+    }),
+  zoominfo_enrich_corporate_hierarchy: (input) =>
+    post('/data/v1/companies/corporate-hierarchy/enrich', 'CorporateHierarchyEnrich', {
+      matchCompanyInput: readMatchInput(input, 'matchCompanyInput'),
+      outputFields: toList(input.outputFields, 'outputFields') ?? DEFAULT_HIERARCHY_OUTPUT_FIELDS,
+    }),
+  zoominfo_enrich_intent: (input) =>
+    post(
+      '/data/v1/intent/enrich',
+      'IntentEnrich',
+      {
+        ...readCompanyMatch(input),
+        ...readFields(input, INTENT_SIGNALS),
+        topics: readTopics(input),
+      },
+      sortedPageQuery(input)
+    ),
+  zoominfo_enrich_news: (input) =>
+    post(
+      '/data/v1/news/enrich',
+      'NewsEnrich',
+      { companyId: toRecordId(input.companyId, 'companyId'), ...readFields(input, NEWS) },
+      pageQuery(input)
+    ),
+  zoominfo_enrich_org_chart: (input) => {
+    const attributes = readFields(input, ORG_CHART)
+    if (!attributes.companyId) throw new Error('companyId is required')
+    if (!attributes.department) throw new Error('department is required')
+    return post(
+      '/data/v1/companies/org-chart/enrich',
+      'OrgChartEnrich',
+      attributes,
+      sortedPageQuery(input)
+    )
+  },
+  zoominfo_enrich_scoops: (input) => {
+    const match = readCompanyMatch(input)
+    if (match.companyId !== undefined) match.companyId = String(match.companyId)
+    return post(
+      '/data/v1/scoops/enrich',
+      'ScoopEnrich',
+      { ...match, ...readScoopFilters(input) },
+      sortedPageQuery(input)
+    )
+  },
+  zoominfo_enrich_technologies: (input) =>
+    post('/data/v1/companies/technologies/enrich', 'TechnologyEnrich', {
+      companyId: toRecordId(input.companyId, 'companyId'),
+    }),
+  zoominfo_enrich_hashtags: (input) =>
+    post('/data/v1/companies/hashtags/enrich', 'HashtagEnrich', {
+      companyId: toRecordId(input.companyId, 'companyId'),
+    }),
+  zoominfo_lookup_data: (input) =>
+    get(
+      `/data/v1/lookup/${readChoice(input, 'lookupField', LOOKUP_FIELDS)}`,
+      filterQuery(input, {
+        lookupCategory: { filter: 'category', kind: 'text' },
+        lookupParentCategory: { filter: 'parentCategory', kind: 'text' },
+        lookupSubCategory: { filter: 'subCategory', kind: 'text' },
+        lookupVendor: { filter: 'vendor', kind: 'text' },
+      })
+    ),
+  zoominfo_lookup_search_fields: (input) =>
+    get('/data/v1/lookup/search', {
+      'filter[entity]': readChoice(input, 'searchEntity', [
+        'company',
+        'contact',
+        'scoop',
+        'news',
+        'intent',
+      ]),
+      'filter[fieldType]': readChoice(input, 'fieldType', ['input', 'output']),
+    }),
+  zoominfo_lookup_enrich_fields: (input) =>
+    get('/data/v1/lookup/enrich', {
+      'filter[entity]': readChoice(input, 'enrichEntity', [
+        'company',
+        'contact',
+        'scoop',
+        'news',
+        'intent',
+        'technology',
+        'hashtag',
+        'orgChart',
+        'corporate-hierarchy',
+      ]),
+      'filter[fieldType]': readChoice(input, 'fieldType', ['input', 'output']),
+    }),
+  zoominfo_get_usage: () => get('/data/v1/users/usage'),
+  zoominfo_get_account_summary: (input) =>
+    get(`/copilot/v1/companies/${toRecordId(input.companyId, 'companyId')}/account-summary`),
+  zoominfo_ask_account_question: (input) => {
+    if (isBlank(input.question)) throw new Error('question is required')
+    return post(
+      `/copilot/v1/companies/${toRecordId(input.companyId, 'companyId')}/account-summary/actions/ask`,
+      'AccountSummaryQuestionRequest',
+      { question: input.question }
+    )
+  },
+  zoominfo_get_company_insights: (input) => {
+    const companyIds = toList(input.companyIds, 'companyIds')
+    if (!companyIds) throw new Error('companyIds is required')
+    if (companyIds.length > 50) {
+      throw new Error('companyIds supports a maximum of 50 entries per request')
+    }
+    return post('/copilot/v1/companies/insights', 'CompanyInsightsSearch', {
+      ...readFields(input, { signalTypes: 'list' }),
+      ziCompanyIds: companyIds.map((id) => toRecordId(id, 'companyIds')),
+    })
+  },
+  zoominfo_find_similar_companies: (input) => {
+    if (isBlank(input.companyId) && isBlank(input.companyName)) {
+      throw new Error('Provide companyId or companyName')
+    }
+    return get('/copilot/v1/companies/lookalikes', {
+      ...filterQuery(input, {
+        companyId: { filter: 'companyId', kind: 'id' },
+        companyName: { filter: 'companyName', kind: 'text' },
+        sameIndustry: { filter: 'sameIndustry', kind: 'boolean' },
+        sameCountry: { filter: 'sameCountry', kind: 'boolean' },
+        sameRevenueRange: { filter: 'sameRevenueRange', kind: 'boolean' },
+        sameEmployeeRange: { filter: 'sameEmployeeRange', kind: 'boolean' },
+      }),
+      ...pageSizeQuery(input),
+    })
+  },
+  zoominfo_find_similar_contacts: (input) =>
+    get('/copilot/v1/contacts/lookalikes', {
+      'filter[referencePersonId]': toRecordId(input.referencePersonId, 'referencePersonId'),
+      ...filterQuery(input, { targetCompanyId: { filter: 'targetCompanyId', kind: 'id' } }),
+      ...pageSizeQuery(input),
+    }),
+  zoominfo_recommend_contacts: (input) =>
+    get('/copilot/v1/contacts/recommendations', {
+      'filter[ziCompanyId]': toRecordId(input.companyId, 'companyId'),
+      'filter[useCaseType]': readChoice(input, 'useCaseType', [
+        'PROSPECTING',
+        'DEAL_ACCELERATION',
+        'RENEWAL_AND_GROWTH',
+      ]),
+      ...pageSizeQuery(input),
+    }),
+}
+
+export function isZoomInfoToolId(toolId: string): boolean {
+  return Object.hasOwn(REQUEST_BUILDERS, toolId)
 }
 
 export async function executeZoomInfoOperation(
@@ -316,5 +585,15 @@ export async function executeZoomInfoOperation(
   requestId: string,
   signal?: AbortSignal
 ) {
-  return requestZoomInfo(buildProviderRequest(toolId, input), requestId, signal)
+  if (!isZoomInfoToolId(toolId)) throw new Error(`Unsupported ZoomInfo tool: ${toolId}`)
+  return requestZoomInfo(
+    {
+      ...REQUEST_BUILDERS[toolId](input),
+      clientId: input.clientId,
+      clientSecret: input.clientSecret,
+      accessToken: input.accessToken,
+    },
+    requestId,
+    signal
+  )
 }
