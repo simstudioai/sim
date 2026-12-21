@@ -58,6 +58,8 @@ export class AgentCursor {
         if (generation !== this.generation || overlay.window.isDestroyed() || parent.isDestroyed())
           return
         if (!this.shown) {
+          // The user may have switched apps while the page loaded.
+          if (!BaseWindow.getFocusedWindow()) return
           const content = parent.getContentBounds()
           const bounds = view.getBounds()
           overlay.window.setBounds({ ...bounds, x: content.x + bounds.x, y: content.y + bounds.y })

@@ -11,6 +11,9 @@ import {
  */
 
 const SAMPLES = 30
+/** Marks the animations that move the cursor to a target, as opposed to its fades. */
+const GLIDE = 'glide'
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 let position: { x: number; y: number } | null = null
 let arrivesAt = 0
@@ -48,8 +51,17 @@ function glide(dx: number, dy: number): number {
       translate: `${-dx * left + (dy / distance) * arc}px ${-dy * left - (dx / distance) * arc}px`,
     }
   })
-  element('travel').animate(keyframes, { duration: duration * 1000, composite: 'add' })
+  element('travel').animate(keyframes, {
+    id: GLIDE,
+    duration: duration * 1000,
+    composite: 'add',
+  })
   return 3900 / rate
+}
+
+function stopGliding(): void {
+  for (const animation of element('travel').getAnimations())
+    if (animation.id === GLIDE) animation.cancel()
 }
 
 /** Floats gently until the next move, so a thinking agent never looks stuck. */
@@ -78,15 +90,16 @@ function dip(delay: number): void {
 function show({ x, y, press }: NonNullable<AgentCursorTarget>): void {
   const travel = element('travel')
   if (!(travel instanceof HTMLElement)) return
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const from = position
   position = { x, y }
   travel.style.translate = `${x}px ${y}px`
   if (!from) {
     arrivesAt = 0
+    // One still running would offset the place the cursor appears.
+    stopGliding()
     fade(1)
   }
-  if (still) return
+  if (reducedMotion.matches) return
   const now = performance.now()
   if (from) {
     const travelTime = glide(x - from.x, y - from.y)
@@ -104,4 +117,11 @@ ipcRenderer.on(AGENT_CURSOR_CHANNEL, (_event, target: AgentCursorTarget) => {
     position = null
     fade(0)
   }
+})
+
+reducedMotion.addEventListener('change', () => {
+  if (!reducedMotion.matches) return
+  stopGliding()
+  for (const id of ['hover', 'mark', 'edge'])
+    for (const animation of element(id).getAnimations()) animation.cancel()
 })
