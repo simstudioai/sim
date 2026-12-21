@@ -1,12 +1,16 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import type { PausePointAutomaticResume } from '@/lib/api/contracts/workflows'
 import {
   assertBillingAttributionSnapshot,
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import {
+  AUTOMATIC_RESUME_INTERVENTION_PREFIX,
   type AutomaticResumeWaitingMetadata,
+  isAutomaticResumeFailureKind,
   readableResumeReason,
 } from '@/lib/workflows/executor/resume-policy'
+import type { PausePoint } from '@/executor/types'
 
 export interface PausedExecutionResumeMetadata {
   executorUserId: string
@@ -104,6 +108,33 @@ export function getAutomaticResumeWaitingMetadata(
       waiting.retryCount >= 0
         ? waiting.retryCount
         : 0,
+  }
+}
+
+/**
+ * Where a pause point's automatic resume stands, from its reason as {@link readableResumeReason}
+ * returns it: a reason Sim gave up on starts with {@link AUTOMATIC_RESUME_INTERVENTION_PREFIX},
+ * which is dropped here. The refusal's kind is recorded once per run, so it is known only for the
+ * pause the run's waiting state names, and only for a timed wait: a human pause records how its
+ * resume is retried, which can differ from why it was refused.
+ */
+export function getPausePointAutomaticResume(
+  point: Pick<PausePoint, 'contextId' | 'pauseKind' | 'automaticResumeWaitingReason'>,
+  metadata: unknown
+): PausePointAutomaticResume | null {
+  const reason = point.automaticResumeWaitingReason
+  if (!reason) return null
+  const stopped = reason.startsWith(AUTOMATIC_RESUME_INTERVENTION_PREFIX)
+  const failure = toRecord(metadata).automaticResumeFailure
+  return {
+    state: stopped ? 'intervention_required' : 'waiting',
+    reason: stopped ? reason.slice(AUTOMATIC_RESUME_INTERVENTION_PREFIX.length) : reason,
+    failure:
+      point.pauseKind === 'time' &&
+      getAutomaticResumeWaitingMetadata(metadata)?.contextId === point.contextId &&
+      isAutomaticResumeFailureKind(failure)
+        ? failure
+        : null,
   }
 }
 

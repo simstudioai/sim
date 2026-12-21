@@ -86,6 +86,11 @@ const MAX_RETRIES_BY_KIND: Record<AutomaticResumeFailureKind, number> = {
   permanent: 0,
 }
 
+/** Whether a stored value names a refusal kind, as `metadata.automaticResumeFailure` does. */
+export function isAutomaticResumeFailureKind(value: unknown): value is AutomaticResumeFailureKind {
+  return typeof value === 'string' && Object.hasOwn(MAX_RETRIES_BY_KIND, value)
+}
+
 /**
  * Decides what a refused automatic resume does next. The retry count belongs to one kind of
  * refusal: when the kind changes (a usage-limited wait hits an outage, or the reverse), the new

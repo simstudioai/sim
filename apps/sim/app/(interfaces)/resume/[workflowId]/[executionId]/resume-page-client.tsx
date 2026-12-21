@@ -24,6 +24,10 @@ import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { isApiClientError } from '@/lib/api/client/errors'
+import type {
+  AutomaticResumeFailure,
+  PausePointAutomaticResume,
+} from '@/lib/api/contracts/workflows'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
 import {
   type PauseContextDetail,
@@ -58,6 +62,15 @@ interface ResponseStructureRow {
 interface ResumeExecutionPageProps {
   params: { workflowId: string; executionId: string }
   initialContextId?: string | null
+  /** Why the viewer can't resume the run, or null when they can; reading it needs less access. */
+  resumeRefusal: string | null
+}
+
+const AUTOMATIC_RESUME_FAILURE_LABELS: Record<AutomaticResumeFailure, string> = {
+  usage_limited: 'Usage limit reached',
+  workspace_retired: 'Workspace retired',
+  transient: 'Sim was unavailable',
+  permanent: 'Run refused',
 }
 
 const STATUS_BADGE_VARIANT: Record<string, 'orange' | 'blue' | 'green' | 'red' | 'gray'> = {
@@ -66,6 +79,16 @@ const STATUS_BADGE_VARIANT: Record<string, 'orange' | 'blue' | 'green' | 'red' |
   resuming: 'blue',
   resumed: 'green',
   failed: 'red',
+}
+
+function isWaitNotDue(pausePoint: PausePointWithQueue): boolean {
+  return pausePoint.pauseKind === 'time' && pausePoint.isDue !== true
+}
+
+/** The paused point to open: one a person can resume now before a wait that is not due yet. */
+function firstPausedContextId(pausePoints: PausePointWithQueue[]): string | undefined {
+  const paused = pausePoints.filter((pausePoint) => pausePoint.resumeStatus === 'paused')
+  return (paused.find((pausePoint) => !isWaitNotDue(pausePoint)) ?? paused[0])?.contextId
 }
 
 export function selectInitialResumeContextId(
@@ -78,10 +101,7 @@ export function selectInitialResumeContextId(
   ) {
     return requestedContextId
   }
-  return (
-    pausePoints.find((pausePoint) => pausePoint.resumeStatus === 'paused')?.contextId ??
-    pausePoints[0]?.contextId
-  )
+  return firstPausedContextId(pausePoints) ?? pausePoints[0]?.contextId
 }
 
 function formatDate(value: string | null): string {
@@ -103,6 +123,57 @@ function StatusBadge({ status }: { status: string }) {
     <Badge variant={STATUS_BADGE_VARIANT[status] ?? 'gray'} size='sm'>
       {getStatusLabel(status)}
     </Badge>
+  )
+}
+
+function getBlockName(pause: PausePointWithQueue): string {
+  return pause.blockName || (pause.pauseKind === 'time' ? 'Wait' : 'Human in the Loop')
+}
+
+interface PauseStatusHeaderProps {
+  pausePoint: PausePointWithQueue
+}
+
+function PauseStatusHeader({ pausePoint }: PauseStatusHeaderProps) {
+  const { queuePosition } = pausePoint
+  return (
+    <div className='flex items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
+      <div>
+        <Label>{getBlockName(pausePoint)}</Label>
+        <p className='mt-[2px] text-caption text-[var(--text-muted)]'>
+          Paused at {formatDate(pausePoint.registeredAt)}
+        </p>
+      </div>
+      <div className='flex items-center gap-2'>
+        <StatusBadge status={pausePoint.resumeStatus} />
+        {queuePosition && queuePosition > 0 && (
+          <Badge variant='gray' size='sm'>
+            Queue #{queuePosition}
+          </Badge>
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface AutomaticResumeDetailsProps {
+  automaticResume: PausePointAutomaticResume
+}
+
+function AutomaticResumeDetails({ automaticResume }: AutomaticResumeDetailsProps) {
+  const stopped = automaticResume.state === 'intervention_required'
+  return (
+    <div className='rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
+      <div className='flex items-center justify-between gap-2'>
+        <Label>{stopped ? 'Stopped resuming automatically' : 'Retrying automatically'}</Label>
+        {automaticResume.failure && (
+          <Badge variant={stopped ? 'red' : 'amber'} size='sm'>
+            {AUTOMATIC_RESUME_FAILURE_LABELS[automaticResume.failure]}
+          </Badge>
+        )}
+      </div>
+      <p className='mt-1 text-small text-[var(--text-secondary)]'>{automaticResume.reason}</p>
+    </div>
   )
 }
 
@@ -158,6 +229,7 @@ function renderStructuredValuePreview(value: unknown) {
 export default function ResumeExecutionPage({
   params,
   initialContextId,
+  resumeRefusal,
 }: ResumeExecutionPageProps) {
   const { workflowId, executionId } = params
   const router = useRouter()
@@ -189,7 +261,6 @@ export default function ResumeExecutionPage({
   )
   const selectedStatus: PausePointWithQueue['resumeStatus'] =
     selectedDetail?.pausePoint.resumeStatus ?? 'paused'
-  const queuePosition = selectedDetail?.pausePoint.queuePosition
   const resumeInputsRef = useRef<Record<string, string>>({})
   const [resumeInput, setResumeInput] = useState('')
   const formValuesByContextRef = useRef<Record<string, Record<string, string>>>({})
@@ -443,7 +514,9 @@ export default function ResumeExecutionPage({
   )
 
   const selectedOperation = selectedDetail?.pausePoint.response?.data?.operation || 'human'
-  const isHumanMode = selectedOperation === 'human'
+  const isTimedWait = selectedDetail?.pausePoint.pauseKind === 'time'
+  const isHumanMode = !isTimedWait && selectedOperation === 'human'
+  const selectedWaitNotDue = selectedDetail ? isWaitNotDue(selectedDetail.pausePoint) : false
 
   const inputFormatFields = useMemo(
     () => normalizeInputFormatFields(selectedDetail?.pausePoint.response?.data?.inputFormat),
@@ -524,13 +597,16 @@ export default function ResumeExecutionPage({
   }, [selectedDetail, seedFormFromDetail])
 
   const handleRefreshExecution = useCallback(async () => {
+    if (selectedContextId) {
+      void queryClient.invalidateQueries({
+        queryKey: resumeKeys.context(workflowId, executionId, selectedContextId),
+      })
+    }
     const { data } = await refetchExecutionDetail()
     if (!selectedContextId) {
-      const firstPaused =
-        data?.pausePoints.find((point) => point.resumeStatus === 'paused')?.contextId ?? null
-      setSelectedContextIdOverride(firstPaused)
+      setSelectedContextIdOverride(firstPausedContextId(data?.pausePoints ?? []) ?? null)
     }
-  }, [refetchExecutionDetail, selectedContextId])
+  }, [queryClient, refetchExecutionDetail, selectedContextId, workflowId, executionId])
 
   const handleResume = useCallback(async () => {
     if (!selectedContextId || !selectedDetail) {
@@ -542,7 +618,9 @@ export default function ResumeExecutionPage({
     setMessage(null)
     let resumePayload: any
     try {
-      if (isHumanMode && hasInputFormat) {
+      if (isTimedWait) {
+        resumePayload = undefined
+      } else if (isHumanMode && hasInputFormat) {
         const errors: Record<string, string> = {}
         const submission: Record<string, any> = {}
         for (const field of inputFormatFields) {
@@ -602,9 +680,10 @@ export default function ResumeExecutionPage({
       const nextStatus = payload.status === 'queued' ? 'queued' : 'resuming'
       const nextQueuePosition = payload.queuePosition ?? null
       const fallbackContextId =
-        executionDetail?.pausePoints.find(
-          (point) => point.contextId !== selectedContextId && point.resumeStatus === 'paused'
-        )?.contextId ?? null
+        firstPausedContextId(
+          executionDetail?.pausePoints.filter((point) => point.contextId !== selectedContextId) ??
+            []
+        ) ?? null
       queryClient.setQueryData<PausedExecutionDetail>(
         resumeKeys.execution(workflowId, executionId),
         (prev) => {
@@ -647,6 +726,7 @@ export default function ResumeExecutionPage({
     workflowId,
     executionId,
     selectedContextId,
+    isTimedWait,
     isHumanMode,
     hasInputFormat,
     inputFormatFields,
@@ -671,15 +751,28 @@ export default function ResumeExecutionPage({
     })
   }, [isHumanMode, hasInputFormat, inputFormatFields, formValues])
 
+  const selectedResolved = selectedStatus === 'resumed' || selectedStatus === 'failed'
   const resumeDisabled =
+    resumeRefusal !== null ||
+    selectedWaitNotDue ||
     loadingAction ||
-    selectedStatus === 'resumed' ||
-    selectedStatus === 'failed' ||
+    selectedResolved ||
     selectedStatus === 'resuming' ||
     selectedStatus === 'queued' ||
     (isHumanMode && hasInputFormat && (!isFormComplete || Object.keys(formErrors).length > 0))
 
-  const getBlockName = (pause: PausePointWithQueue) => pause.blockName || 'Human in the Loop'
+  const resumeAction = (
+    <>
+      {error && <Badge variant='red'>{error}</Badge>}
+      {message && <Badge variant='green'>{message}</Badge>}
+      <div className='flex flex-col gap-[9px]'>
+        <Button variant='primary' onClick={handleResume} disabled={resumeDisabled}>
+          {loadingAction ? 'Resuming...' : 'Resume execution'}
+        </Button>
+        {resumeRefusal && <p className='text-caption text-[var(--text-muted)]'>{resumeRefusal}</p>}
+      </div>
+    </>
+  )
 
   if (loadingExecution) {
     return (
@@ -797,37 +890,40 @@ export default function ResumeExecutionPage({
                   Failed to load details
                 </span>
               </div>
+            ) : isTimedWait ? (
+              <div className='flex flex-col gap-4'>
+                <PauseStatusHeader pausePoint={selectedDetail.pausePoint} />
+                <div className='rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
+                  <Label>{selectedWaitNotDue ? 'Resumes at' : 'Due at'}</Label>
+                  <p className='mt-1 text-small text-[var(--text-secondary)]'>
+                    {formatDate(selectedDetail.pausePoint.resumeAt ?? null)}
+                  </p>
+                </div>
+                {selectedDetail.pausePoint.automaticResume && (
+                  <AutomaticResumeDetails
+                    automaticResume={selectedDetail.pausePoint.automaticResume}
+                  />
+                )}
+                {selectedStatus === 'failed' &&
+                  selectedDetail.pausePoint.latestResumeEntry?.failureReason && (
+                    <Badge variant='red' size='sm'>
+                      {selectedDetail.pausePoint.latestResumeEntry.failureReason}
+                    </Badge>
+                  )}
+                {!selectedResolved && resumeAction}
+              </div>
             ) : (
               <div className='flex flex-col gap-4'>
-                {/* Status Header */}
-                <div className='flex items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
-                  <div>
-                    <Label>{getBlockName(selectedDetail.pausePoint)}</Label>
-                    <p className='mt-[2px] text-caption text-[var(--text-muted)]'>
-                      Paused at {formatDate(selectedDetail.pausePoint.registeredAt)}
-                    </p>
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <StatusBadge status={selectedStatus} />
-                    {queuePosition && queuePosition > 0 && (
-                      <Badge variant='gray' size='sm'>
-                        Queue #{queuePosition}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
+                <PauseStatusHeader pausePoint={selectedDetail.pausePoint} />
 
-                {selectedDetail.pausePoint.automaticResumeWaitingReason && (
-                  <div className='rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
-                    <Label>Waiting to resume automatically</Label>
-                    <p className='mt-1 text-small text-[var(--text-secondary)]'>
-                      {selectedDetail.pausePoint.automaticResumeWaitingReason}
-                    </p>
-                  </div>
+                {selectedDetail.pausePoint.automaticResume && (
+                  <AutomaticResumeDetails
+                    automaticResume={selectedDetail.pausePoint.automaticResume}
+                  />
                 )}
 
                 {/* Already resolved - show form fields with submitted values */}
-                {selectedStatus === 'resumed' || selectedStatus === 'failed' ? (
+                {selectedResolved ? (
                   <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
                     <div className='border-b border-[var(--border)] px-4 py-3'>
                       <Label>Resume form</Label>
@@ -969,14 +1065,7 @@ export default function ResumeExecutionPage({
                       </div>
                     )}
 
-                    {/* Messages */}
-                    {error && <Badge variant='red'>{error}</Badge>}
-                    {message && <Badge variant='green'>{message}</Badge>}
-
-                    {/* Action */}
-                    <Button variant='primary' onClick={handleResume} disabled={resumeDisabled}>
-                      {loadingAction ? 'Resuming...' : 'Resume execution'}
-                    </Button>
+                    {resumeAction}
                   </>
                 )}
               </div>

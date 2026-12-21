@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getActiveWorkflowContext } from '@sim/platform-authz/workflow'
 import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
+import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
@@ -30,6 +31,7 @@ import type {
   SimSubscription,
   SimSubscriptionConfig,
 } from '@/lib/workspace-events/types'
+import { buildResumeUiUrl } from '@/executor/constants'
 
 const logger = createLogger('WorkspaceEventEmitter')
 
@@ -267,10 +269,32 @@ export async function emitScheduleDisabledEvent(params: {
 }
 
 /**
+ * The resume page opened on a stranded pause, or null when the deployment has no public base URL:
+ * the event still tells the workspace, as the pause's own resume links fall back rather than fail.
+ */
+function strandedRunResumeUrl(params: {
+  workflowId: string
+  executionId: string
+  contextId: string
+}): string | null {
+  try {
+    return buildResumeUiUrl(getBaseUrl(), params.workflowId, params.executionId, params.contextId)
+  } catch (error) {
+    logger.warn('Sending a stranded run event without a resume link', {
+      error,
+      workflowId: params.workflowId,
+      executionId: params.executionId,
+    })
+    return null
+  }
+}
+
+/**
  * Emits an execution_error event for a paused run that Sim stopped resuming on
  * its own, so the workspace's run-error subscribers learn it needs a person: an
- * editor can resume it by hand. The run has no result yet, so `finalOutput`
- * carries why it stopped. Runs the Sim trigger started, and test runs, never emit.
+ * editor can resume it by hand from `resumeUrl`, which opens the stopped pause. The
+ * run has no result yet, so `finalOutput` carries why it stopped. Runs the Sim
+ * trigger started, and test runs, never emit.
  *
  * Fired once per stranding. Fire-and-forget: failures never affect the resume
  * bookkeeping that raised it.
@@ -278,6 +302,8 @@ export async function emitScheduleDisabledEvent(params: {
 export async function emitRunStrandedEvent(params: {
   workflowId: string
   executionId: string
+  /** The pause Sim stopped resuming. */
+  contextId: string
   reason: string
 }): Promise<void> {
   try {
@@ -295,18 +321,21 @@ export async function emitRunStrandedEvent(params: {
       eventType: 'execution_error',
       workflowId: params.workflowId,
       workspaceId: workflowContext.workspaceId,
-      payload: buildExecutionEventPayload({
-        event: 'execution_error',
-        workflowName: workflowContext.workflow.name,
-        context: {
-          workflowId: params.workflowId,
-          executionId: params.executionId,
-          status: 'error',
-          durationMs: 0,
-          cost: 0,
-          finalOutput: { error: params.reason },
-        },
-      }),
+      payload: {
+        ...buildExecutionEventPayload({
+          event: 'execution_error',
+          workflowName: workflowContext.workflow.name,
+          context: {
+            workflowId: params.workflowId,
+            executionId: params.executionId,
+            status: 'error',
+            durationMs: 0,
+            cost: 0,
+            finalOutput: { error: params.reason },
+          },
+        }),
+        resumeUrl: strandedRunResumeUrl(params),
+      },
     })
   } catch (error) {
     logger.error('Failed to emit stranded run event', {

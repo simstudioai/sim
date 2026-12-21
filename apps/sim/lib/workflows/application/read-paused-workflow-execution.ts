@@ -7,6 +7,7 @@ import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-m
 export interface ReadPausedWorkflowExecutionInput {
   workflowId: string
   executionId: string
+  includeTimePauses?: boolean
 }
 
 /**
@@ -23,6 +24,7 @@ export const readPausedWorkflowExecution = defineAuthorizedWorkflowUseCase({
     const view = await PauseResumeManager.getPausedExecutionView({
       workflowId: context.workflowId,
       executionId: input.executionId,
+      includeTimePauses: input.includeTimePauses,
     })
     if (!view) throw new OrchestrationError('not_found', 'Paused execution not found')
     return view

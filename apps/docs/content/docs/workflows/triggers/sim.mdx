@@ -21,7 +21,7 @@ Plain events fire for each matching occurrence:
 
 | Event | Trigger |
 | --- | --- |
-| **Run Error** | A watched workflow's run fails |
+| **Run Error** | A watched workflow's run fails, or Sim stops resuming a paused run on its own |
 | **Run Success** | A watched workflow's run succeeds |
 | **Workflow Deployed** | Deployment, update, or activation of another version |
 | **Workflow Undeployed** | The watched workflow is undeployed |
@@ -52,7 +52,7 @@ All payloads identify the source workflow with `event`, `timestamp`, `workflowId
 
 | Event class | Additional values |
 | --- | --- |
-| Run Error / Run Success | `runId`, `durationMs`, `cost` in credits, bounded `finalOutput` |
+| Run Error / Run Success | `runId`, `durationMs`, `cost` in credits, bounded `finalOutput`; `resumeUrl` when Sim stopped resuming a paused run |
 | Run-backed alert | Run summary nested under `triggeringRun` |
 | Workflow Deployed | Activated deployment `version` |
 | Schedule Disabled | `schedule` with `id`, `disabledReason`, `failedCount`, `disabledAt` |
@@ -72,6 +72,7 @@ For a trigger named Sim Events, read `<simevents.event>` or `<simevents.triggeri
   "durationMs": null,
   "cost": null,
   "finalOutput": null,
+  "resumeUrl": null,
   "triggeringRun": {
     "runId": "c7a92e15-3f4b-4d8c-a1e6-9b0d5f2c8e74",
     "durationMs": 35000,
@@ -84,6 +85,8 @@ For a trigger named Sim Events, read `<simevents.event>` or `<simevents.triggeri
 ```
 
 For plain run events, those summary values are top-level and `triggeringRun` is null. Workflow Undeployed and No Activity leave all run/version fields null.
+
+A paused run raises Run Error when Sim stops resuming it on its own, for example a timed wait that comes due while the workspace stays over its usage limit. Its `finalOutput.error` says why, and `resumeUrl` opens the page where someone with edit access can resume it. Every other event has a null `resumeUrl`.
 
 `schedule.disabledReason` is one of `consecutive_failures`, `authentication_error`, `authorization_error`, `workflow_not_found`, `invalid_schedule`, or `paid_plan_required`. Schedule Disabled fires once each time Sim turns a schedule off.
 

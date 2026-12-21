@@ -264,13 +264,16 @@ export function buildResumeApiUrl(
   return `${prefix}${PAUSE_RESUME.PATH.API_RESUME}/${workflowId}/${executionId}/${contextId}`
 }
 
+/** The resume page for a run; with `contextId`, the page opens that pause. */
 export function buildResumeUiUrl(
   baseUrl: string | undefined,
   workflowId: string,
-  executionId: string
+  executionId: string,
+  contextId?: string
 ): string {
   const prefix = baseUrl ?? ''
-  return `${prefix}${PAUSE_RESUME.PATH.UI_RESUME}/${workflowId}/${executionId}`
+  const url = `${prefix}${PAUSE_RESUME.PATH.UI_RESUME}/${workflowId}/${executionId}`
+  return contextId ? `${url}?${new URLSearchParams({ contextId })}` : url
 }
 
 export type FieldType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'files' | 'plain'
