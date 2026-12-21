@@ -736,11 +736,15 @@ describe('writing a chat while its owner is deleted or changed', () => {
       workspaceIds: [workspaceId],
     })
     purging.catch(() => undefined)
-    /** The purge waits for the chat the turn holds. */
-    await lockWaiterBehind(turner)
-    turn.resume()
-    const [admitted, purged] = await Promise.allSettled([turn.admitted, purging])
+    /** The purge waits for the chat the turn holds; the turn resumes even if that wait fails. */
+    const waited = lockWaiterBehind(turner).finally(() => turn.resume())
+    const [purgeWaited, admitted, purged] = await Promise.allSettled([
+      waited,
+      turn.admitted,
+      purging,
+    ])
 
+    expect(purgeWaited.status).toBe('fulfilled')
     expect(outcomeOf(admitted)).toMatchObject({ chatId: run.chatId, workflowId })
     expect(purged.status).toBe('fulfilled')
     /** A purge that lost a deadlock logs it and leaves the workflow. */
