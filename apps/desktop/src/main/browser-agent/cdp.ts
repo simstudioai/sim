@@ -1289,6 +1289,7 @@ export async function clickAt(
       } catch (error) {
         if (finalReleaseToLiveTab && (await isTabClosing(contents, signal)))
           throw new TabClosedOnReleaseError()
+        signal?.throwIfAborted()
         throw error
       }
     }
