@@ -25,6 +25,7 @@ export function VerifyContent({
     errorMessage,
     hasAccount,
     continueTo,
+    onContinue,
     verifyCode,
     resendCode,
     handleOtpChange,
@@ -52,7 +53,7 @@ export function VerifyContent({
       />
 
       {continueTo && (
-        <AuthLinkButton href={continueTo} variant='primary' fullWidth>
+        <AuthLinkButton href={continueTo} onClick={onContinue} variant='primary' fullWidth>
           Continue
         </AuthLinkButton>
       )}

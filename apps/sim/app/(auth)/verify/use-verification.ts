@@ -17,6 +17,24 @@ import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(
 
 const logger = createLogger('useVerification')
 
+/** Holds a {@link PendingContinue} until the person continues, so reloading the page keeps it. */
+const PENDING_CONTINUE_STORAGE_KEY = 'verificationPendingContinue'
+
+/** A verified person who still has to read that they need a new password, and where they go next. */
+interface PendingContinue {
+  email: string
+  destination: string
+}
+
+/** Where this account's person goes once they continue, or `null` when nothing is pending for it. */
+function readPendingDestination(email: string): string | null {
+  const stored = sessionStorage.getItem(PENDING_CONTINUE_STORAGE_KEY)
+  if (!stored) return null
+  const pending: PendingContinue = JSON.parse(stored)
+  if (pending.email !== email) return null
+  return validateCallbackUrl(pending.destination) ? pending.destination : DEFAULT_POST_AUTH_ROUTE
+}
+
 /** How long after a code is sent before another may be requested. */
 const RESEND_COOLDOWN_SECONDS = 30
 
@@ -95,6 +113,8 @@ interface UseVerificationReturn {
    * `null` when they do not need one.
    */
   continueTo: string | null
+  /** Call it as they go on to `continueTo`: the page no longer brings them back to that message. */
+  onContinue: () => void
   isOtpComplete: boolean
   hasEmailService: boolean
   isProduction: boolean
@@ -198,6 +218,8 @@ export function useVerification({
         const destination = takeDestination(normalizedEmail)
 
         if (toRecord(response.data)[NEW_PASSWORD_NEEDED_FIELD] === true) {
+          const pending: PendingContinue = { email: normalizedEmail, destination }
+          sessionStorage.setItem(PENDING_CONTINUE_STORAGE_KEY, JSON.stringify(pending))
           setContinueTo(destination)
           return
         }
@@ -320,6 +342,11 @@ export function useVerification({
     const verifiedEmail = normalizeEmail(sessionEmail)
     if (verifiedEmail !== addressBeingVerified()) return
     setStatus('verified')
+    const pendingDestination = readPendingDestination(verifiedEmail)
+    if (pendingDestination) {
+      setContinueTo(pendingDestination)
+      return
+    }
     window.location.href = takeDestination(verifiedEmail)
   }, [isEmailVerificationEnabled, sessionEmail, sessionVerified, status, searchParams])
 
@@ -361,6 +388,7 @@ export function useVerification({
     resendCountdown,
     errorMessage,
     continueTo,
+    onContinue: () => sessionStorage.removeItem(PENDING_CONTINUE_STORAGE_KEY),
     isOtpComplete,
     hasEmailService,
     isProduction,

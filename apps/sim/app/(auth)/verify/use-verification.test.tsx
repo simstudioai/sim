@@ -276,6 +276,37 @@ describe('a code that leaves the account with no way to sign in again', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('comes back to the message and the destination after a reload, until they continue', async () => {
+    sessionStorage.setItem('verificationEmail', 'member@example.com')
+    sessionStorage.setItem(POST_AUTH_REDIRECT_STORAGE_KEY, '/chat/support')
+    mocks.verify.mockResolvedValue({ data: { status: true, newPasswordNeeded: true } })
+    const location = stubLocation()
+    const openedAt = location.href
+    const entered = renderVerification()
+    act(() => entered.current.handleOtpChange('123456'))
+    await act(async () => entered.current.verifyCode())
+
+    authClientMockFns.mockUseSession.mockReturnValue({
+      data: { user: { email: 'member@example.com', emailVerified: true } },
+      refetch: vi.fn(),
+    })
+    const reload = async () => {
+      act(() => root.unmount())
+      root = createRoot(document.body.appendChild(document.createElement('div')))
+      const reloaded = renderVerification()
+      await act(async () => {})
+      return reloaded
+    }
+    const reloaded = await reload()
+    expect(reloaded.current.status).toBe('verified')
+    expect(reloaded.current.continueTo).toBe('/chat/support')
+    expect(location.href).toBe(openedAt)
+
+    act(() => reloaded.current.onContinue())
+    await reload()
+    expect(location.href).toBe(DEFAULT_POST_AUTH_ROUTE)
+  })
+
   it('goes on by itself when the account can still be signed in to', async () => {
     mocks.verify.mockResolvedValue({ data: { status: true } })
     const result = renderVerification()
