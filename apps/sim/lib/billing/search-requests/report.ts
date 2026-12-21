@@ -1,4 +1,4 @@
-import { db } from '@sim/db'
+import { dbReplica } from '@sim/db'
 import { organizationSearchRequest } from '@sim/db/schema'
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
@@ -42,7 +42,7 @@ export async function readSearchRequestGroups({
 }): Promise<SearchRequestGroup[]> {
   const key = GROUP_COLUMNS[groupBy]
   const requests = sql<number>`count(*)::int`
-  return db
+  return dbReplica
     .select({
       key: sql<string | null>`${key}`,
       requests,

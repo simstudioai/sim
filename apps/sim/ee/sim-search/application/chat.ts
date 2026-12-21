@@ -380,7 +380,7 @@ async function answerSearchChat(
     stream?.finish(value.content)
     return value
   } catch (error) {
-    if (isApi && timedOut) {
+    if (timedOut) {
       throw new OrchestrationError(
         'unavailable',
         `The Assistant did not finish within ${SEARCH_CHAT_TIMEOUT_MS / 60_000} minutes. Try again, or ask a narrower question.`,
