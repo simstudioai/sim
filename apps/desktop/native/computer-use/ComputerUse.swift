@@ -1285,26 +1285,28 @@ func appleMenuBarItem(pid: pid_t) -> AXUIElement? {
     return (attribute(bar, kAXChildrenAttribute) as? [AXUIElement])?.first
 }
 /// Whether a menu or menu-bar item belongs to the Apple menu (Lock Screen, Log Out and Restart run without asking).
-/// An item whose ancestry cannot be read counts as in it; one in a context menu (under a window, the app, or no parent) does not.
+/// Only menus and menu items stand between a menu-bar command and its bar item, so an item under anything else,
+/// such as a pop-up button or a web page's group, is not in it. One whose ancestry cannot be read counts as in it.
 func inAppleMenu(_ item: AXUIElement, pid: pid_t) -> Bool {
-    var current = item, found: AXUIElement?
-    if attribute(item, kAXRoleAttribute) as? String == kAXMenuBarItemRole { found = item } else {
-        for _ in 0..<16 {
-            guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
-                // A context menu can have no parent at all; a menu-bar menu always has its bar item.
-                return attribute(current, kAXRoleAttribute) as? String != kAXMenuRole
-            }
-            current = unsafeBitCast(raw, to: AXUIElement.self)
-            let role = attribute(current, kAXRoleAttribute) as? String
-            if role == kAXMenuBarItemRole { found = current; break }
-            if role == kAXWindowRole || role == kAXApplicationRole { return false }
+    var current = item
+    for _ in 0..<16 {
+        let values = attributes(current, [kAXRoleAttribute, kAXParentAttribute])
+        guard let role = values[kAXRoleAttribute] as? String else { return true }
+        guard [kAXMenuBarItemRole, kAXMenuRole, kAXMenuItemRole].contains(role) else { return false }
+        if role != kAXMenuBarItemRole, let parent = values[kAXParentAttribute], CFGetTypeID(parent) == AXUIElementGetTypeID() {
+            current = unsafeBitCast(parent, to: AXUIElement.self)
+            continue
         }
+        if role == kAXMenuItemRole { return true }
+        // An app without a menu bar of its own, which lives in the menu-bar extras, has no Apple menu; a regular
+        // app whose menu bar cannot be read is treated as if the item were in it.
+        guard let apple = appleMenuBarItem(pid: pid) else { return NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular }
+        if role == kAXMenuBarItemRole { return CFEqual(apple, current) }
+        // A context menu can report no parent, which looks the same as a failed read, so compare the menu itself.
+        guard let menus = attribute(apple, kAXChildrenAttribute) as? [AXUIElement] else { return true }
+        return menus.contains { CFEqual($0, current) }
     }
-    guard let bar = found else { return true }
-    // An app without a menu bar of its own, which lives in the menu-bar extras, has no Apple menu; a regular
-    // app whose menu bar cannot be read is treated as if the item were in it.
-    guard let apple = appleMenuBarItem(pid: pid) else { return NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular }
-    return CFEqual(apple, bar)
+    return true
 }
 /// Whether the app is Finder or the Dock, whose commands empty the Trash or delete without it, which nothing undoes.
 func ownsTrash(_ pid: pid_t) -> Bool {
