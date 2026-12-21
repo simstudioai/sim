@@ -10,6 +10,8 @@ import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowle
 const MAX_CANDIDATES = 10
 const MAX_CONTENT_BYTES = 512 * 1024
 const MAX_TRANSCRIPT_ITEMS = 10_000
+/** Zoom caps requests per second for the whole Zoom account, as low as four on smaller plans. */
+const RATE_LIMIT_PAUSE_MS = 1000
 
 function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
@@ -138,7 +140,8 @@ export async function searchZoomMcp(
       const document = metadata(row, id)
       return document && { ...document, ...assetRevision(row) }
     },
-    isMcpToolError
+    isMcpToolError,
+    { pauseMs: RATE_LIMIT_PAUSE_MS, signal: input.signal }
   )
   // With no meeting to list, a refused read is the answer, not an empty page.
   if (!read.results.length && read.excluded !== undefined) throw read.excluded
@@ -227,7 +230,8 @@ function assetContent(row: Record<string, unknown>): string {
       const end = recording ? item.end_ts : item.end
       if (typeof item.text !== 'string' || typeof start !== 'string' || typeof end !== 'string')
         invalid('Zoom returned an incomplete transcript item.')
-      append(`[${start} – ${end}] ${item.text}`)
+      const speaker = typeof item.speaker === 'string' ? item.speaker.trim() : ''
+      append(`[${start} – ${end}] ${speaker ? `${speaker}: ` : ''}${item.text}`)
     }
   }
   append(

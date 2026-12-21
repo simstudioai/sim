@@ -166,6 +166,20 @@ describe('managed search MCP tool list', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
+  it('does not charge the request budget for a call the provider refused as rate limited', async () => {
+    const { listing, callTool, client } = open(false)
+    listing.resolve([searchTool('string')])
+    const opened = await client
+    callTool.mockResolvedValueOnce({
+      isError: true,
+      content: [{ type: 'text', text: 'Rate limit reached' }],
+    } as never)
+    const search = () => opened.call('search', { query: 'topology' })
+    await expect(search()).rejects.toMatchObject({ status: 'rate_limited' })
+    for (let sent = 0; sent < 12; sent++) await search()
+    await expect(search()).rejects.toMatchObject({ diagnosticCode: 'request_budget_exceeded' })
+  })
+
   it('opens only after the list for every other provider, and disconnects when it fails', async () => {
     const { listing, disconnect, client } = open(false)
     let opened = false
