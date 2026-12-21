@@ -5337,7 +5337,7 @@ describe('useChat remount send recovery', () => {
         expect(getResult().messageQueue).toEqual([
           expect.objectContaining({
             content: 'Compare the tables',
-            hold: 'user',
+            hold: 'refused',
             /** Only a server error leaves it open whether the message got in. */
             admissionUnknown: status >= 500,
           }),

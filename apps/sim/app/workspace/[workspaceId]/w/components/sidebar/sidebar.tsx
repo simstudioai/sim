@@ -57,6 +57,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
 import { CONNECT_MODE } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
@@ -79,7 +80,6 @@ import {
   isNavItemActive,
   NavItemContextMenu,
   SearchModal,
-  SectionPlaceholder,
   SettingsSidebar,
   SidebarFooter,
   SidebarNavChip,

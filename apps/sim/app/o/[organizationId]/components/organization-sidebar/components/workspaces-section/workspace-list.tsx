@@ -18,7 +18,7 @@ import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link
 import { WorkspaceContextMenu } from '@/components/workspaces/workspace-context-menu'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
-import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/section-placeholder'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-flyout-inline-rename'

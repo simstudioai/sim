@@ -79,7 +79,7 @@ export function RunSummary({ isLast, expanded, onToggle, children, ...timing }: 
   )
 
   return (
-    <div ref={ref} data-chat-activity data-run-summary className='flex min-w-0 flex-col gap-2'>
+    <div ref={ref} data-chat-activity className='flex min-w-0 flex-col gap-2'>
       {children ? (
         <ActivityDisclosure
           header={header}

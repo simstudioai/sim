@@ -60,7 +60,6 @@ import {
   parseLastQuestionTag,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
-import { TRANSCRIPT_SCROLLER_ATTRIBUTES } from '@/app/workspace/[workspaceId]/home/components/message-content/components/use-hold-reading-position'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
 import {
   JumpToLatest,
@@ -164,7 +163,7 @@ interface MothershipChatProps {
  */
 const ROW_HEIGHT_ESTIMATE = {
   'mothership-view': { user: 78, assistant: 280 },
-  'copilot-view': { user: 74, assistant: 180 },
+  'copilot-view': { user: 64, assistant: 180 },
 } as const
 
 /**
@@ -658,6 +657,7 @@ export function MothershipChat({
      * opened mid-turn starts this way.
      */
     const renderedRows = virtualizer.getVirtualItems()
+    /** `itemSizeCache` holds only sizes measured from the DOM, never estimates. */
     const isMeasured =
       renderedRows.length > 0 && renderedRows.every((row) => virtualizer.itemSizeCache.has(row.key))
     if (!isMeasured) return
@@ -1123,7 +1123,7 @@ export function MothershipChat({
         )}
         <div
           ref={setScrollElement}
-          {...TRANSCRIPT_SCROLLER_ATTRIBUTES}
+          data-transcript-scroller=''
           className={cn(styles.scrollContainer, scrollFadeClass, overflowFadeSizeClass)}
           {...scrollFadeAttributes(scrollEdges)}
           onCopy={handleCopy}

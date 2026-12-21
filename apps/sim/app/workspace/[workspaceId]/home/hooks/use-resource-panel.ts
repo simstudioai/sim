@@ -340,16 +340,23 @@ export function useChatResourcePanel(
     if (
       isCompactLayout ||
       isMobileViewport() ||
-      !panelFits ||
       !(resources.length > 0 && isResourceCollapsedRef.current) ||
       resourceCollapseOwnedByUser
     ) {
       return
     }
-    setResourceCollapsed(false)
-    if (effectiveActiveResourceIdRef.current) {
-      clearResourceActivity(effectiveActiveResourceIdRef.current)
+    const shownResourceId = effectiveActiveResourceIdRef.current
+    if (!panelFits) {
+      /** A link or reload that names a resource marks the toggle where the panel does not fit. */
+      if (shownResourceId) {
+        setResourceActivityIds((current) =>
+          current.has(shownResourceId) ? current : new Set(current).add(shownResourceId)
+        )
+      }
+      return
     }
+    setResourceCollapsed(false)
+    if (shownResourceId) clearResourceActivity(shownResourceId)
     setSkipResourceTransition(true)
     const id = requestAnimationFrame(() => setSkipResourceTransition(false))
     return () => cancelAnimationFrame(id)

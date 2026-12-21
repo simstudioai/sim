@@ -1240,7 +1240,10 @@ export function useChat(
       if (!streamingContentRef.current && streamingBlocksRef.current.length === 0) {
         /** Nothing has streamed since the turn was re-attached, so the reply on screen is the read one. */
         const shown = cached?.find(
-          (message) => message.role === 'assistant' && message.streamId === streamId
+          (message) =>
+            message.role === 'assistant' &&
+            message.streamId === streamId &&
+            Boolean(message.content || message.contentBlocks?.length)
         )
         return shown ? { chatId, userMessage, assistantMessage: shown } : null
       }
