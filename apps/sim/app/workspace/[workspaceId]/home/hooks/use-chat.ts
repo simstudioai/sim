@@ -1229,14 +1229,21 @@ export function useChat(
   /** The live turn as it stands, kept on screen until the server's transcript holds it. */
   const snapshotLiveTurn = useCallback(
     (chatId: string, streamId: string): CompletedTurn | null => {
-      if (!streamingContentRef.current && streamingBlocksRef.current.length === 0) return null
+      const cached = queryClient.getQueryData<MothershipChatHistory>(
+        mothershipChatKeys.detail(chatId)
+      )?.messages
       const userMessage =
         pendingUserMsgRef.current?.id === streamId
           ? pendingUserMsgRef.current
-          : queryClient
-              .getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId))
-              ?.messages.find((message) => message.role === 'user' && message.id === streamId)
+          : cached?.find((message) => message.role === 'user' && message.id === streamId)
       if (!userMessage) return null
+      if (!streamingContentRef.current && streamingBlocksRef.current.length === 0) {
+        /** Nothing has streamed since the turn was re-attached, so the reply on screen is the read one. */
+        const shown = cached?.find(
+          (message) => message.role === 'assistant' && message.streamId === streamId
+        )
+        return shown ? { chatId, userMessage, assistantMessage: shown } : null
+      }
       return {
         chatId,
         userMessage,

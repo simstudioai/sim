@@ -5522,6 +5522,46 @@ describe('useChat remount send recovery', () => {
       ])
     })
 
+    it('keeps the reply of a chat it returned to when it is stopped before anything new streams', async () => {
+      const chatId = 'chat-returned-and-stopped'
+      const streamId = 'returned-turn'
+      const question = userRow(streamId, 'Summarize the tables')
+      const partial = {
+        id: 'returned-reply',
+        role: 'assistant' as const,
+        content: 'Reading them now.',
+        streamId,
+        timestamp: '2026-01-01T00:00:01.000Z',
+      }
+      let served = chatHistory(chatId, [question, partial], streamId)
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: served } : { chats: [] })
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).includes('/api/mothership/chat/stream')
+          ? new Promise<Response>(() => {})
+          : fetchStub(input, init)
+      )
+      const { getResult } = renderUseChatInChat(chatId, served)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50)
+      })
+      expect(transcript(getResult)).toContain('assistant: Reading them now.')
+
+      served = chatHistory(chatId, [question], null)
+      await act(async () => {
+        void getResult()
+          .stopGeneration()
+          .catch(() => {})
+        await vi.advanceTimersByTimeAsync(50)
+      })
+
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+
     it('keeps the live reply of a chat it returned to when a refresh leaves it out', async () => {
       const chatId = 'chat-returned-to'
       const streamId = 'running-turn'
