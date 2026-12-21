@@ -42,7 +42,6 @@ interface AudioSpan {
 
 /** A track's audio, ready to be sent. */
 interface SealedAudio {
-  track: DesktopMeetingTrack
   /** The Ogg file's size, which is exactly what is sent. */
   bytes: number
   durationMs: number
@@ -219,7 +218,7 @@ export class AudioVault {
       (Number(entry.stream.samples) - entry.headPreSkip) / (OPUS_GRANULE_RATE / 1_000)
     const durationMs = Math.max(0, Math.round(granuleMs))
     if (durationMs === 0) return null
-    return { track, bytes: entry.bytes, durationMs, timeline: [...entry.timeline] }
+    return { bytes: entry.bytes, durationMs, timeline: [...entry.timeline] }
   }
 
   /** The file's Ogg bytes, a page at a time; fails on any page that is not as it was written. */

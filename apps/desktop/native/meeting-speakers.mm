@@ -126,7 +126,6 @@ NSDictionary* Snapshot(AXUIElementRef element, int depth, Budget& budget) {
   BOOL staticText = [role isEqualToString:(NSString*)kAXStaticTextRole];
   NSMutableDictionary* node = [NSMutableDictionary dictionary];
   node[@"role"] = role ?: @"";
-  if (subrole) node[@"subrole"] = subrole;
   NSString* roleDescription = Text(values[2]);
   if (roleDescription) node[@"roleDescription"] = roleDescription;
   NSString* title = Text(values[3]);
@@ -143,7 +142,6 @@ NSDictionary* Snapshot(AXUIElementRef element, int depth, Budget& budget) {
   }
   if (value) node[@"value"] = value;
   NSString* identifier = Text(values[5]);
-  if (identifier) node[@"identifier"] = identifier;
   BOOL hasText = title || description || value || identifier;
 
   if (secure) return hasText ? node : nil;

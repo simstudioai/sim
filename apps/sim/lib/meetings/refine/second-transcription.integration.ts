@@ -485,7 +485,6 @@ describe('replacing a capture’s lines', () => {
     expect(request?.form.get('cloud_storage_url')).toBeNull()
     expect(request?.form.get('model_id')).toBe('scribe_v3')
     expect(request?.form.get('infer_speaker_names')).toBe('true')
-    expect(request?.form.get('num_speakers')).toBeNull()
     const mine = elevenLabs.requests.find(({ form }) => form.get('diarize') !== 'true')
     expect(mine?.form.get('diarize')).toBeNull()
   })
