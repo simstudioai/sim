@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readGitLab, resolveGitLabPerson, searchGitLab } from '@/lib/knowledge/live/gitlab'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { NativeClient, NativeSearchInput } from '@/lib/knowledge/live/types'
@@ -683,15 +683,20 @@ describe('GitLab group code search', () => {
     }
   }
   /** Moves past the time a refused fork option is left out for. */
-  const waitOutRefusal = () => vi.setSystemTime(Date.now() + 60_000)
+  const waitOutRefusal = () => vi.advanceTimersByTimeAsync(60_001)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
+  })
   afterEach(() => {
+    // The cache keeps its clock reading until its own timer fires.
+    vi.runOnlyPendingTimers()
     vi.useRealTimers()
   })
   const paths = (page: { documents: Array<{ title?: string }> }) =>
     page.documents.map((document) => document.title)
 
   it('leaves out a fork option the backend just refused, then sends both searches at once', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
     const gitlabGroup = backend(7, { accepts: () => false })
     const first = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
       groupId: 7,
@@ -707,7 +712,7 @@ describe('GitLab group code search', () => {
     expect(paths(recent)).toEqual(paths(first))
     expect(gitlabGroup.takeMostInFlight()).toBe(1)
 
-    waitOutRefusal()
+    await waitOutRefusal()
     gitlabGroup.sent.length = 0
     const second = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
       groupId: 7,
@@ -719,7 +724,6 @@ describe('GitLab group code search', () => {
   })
 
   it('keeps the answer with forks once the backend accepts the option, and forgets the refusal', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
     let accepts = false
     const gitlabGroup = backend(8, { accepts: () => accepts })
     await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
@@ -727,7 +731,7 @@ describe('GitLab group code search', () => {
       backend: 'source-a/8',
     })
     accepts = true
-    waitOutRefusal()
+    await waitOutRefusal()
     const page = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
       groupId: 8,
       backend: 'source-a/8',

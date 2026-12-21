@@ -548,15 +548,15 @@ async function commitListingProject(
   )
 }
 
-/** When each backend last refused `exclude_forks`, a hint that lets its next code search send both at once. */
-const REFUSED_FORK_OPTION = new LRUCache<string, number>({ max: 1000, ttl: 60 * 60 * 1000 })
+/** Backends that last refused `exclude_forks`, a hint that lets their next code search send both at once. */
+const REFUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
 
 /**
- * How long after a refusal code searches leave the option out. GitLab counts a refused search
- * against the account's searches per minute, so asking every time would waste half of them; forks
- * can be missing for this long once an instance turns on exact code search.
+ * Backends that refused `exclude_forks` in the last minute, whose code searches leave it out. GitLab
+ * counts a refused search against the account's searches per minute, so asking every time would
+ * waste half of them; forks can be missing for this long once an instance turns on exact code search.
  */
-const FORK_OPTION_PAUSE_MS = 60 * 1000
+const PAUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 1000 })
 
 /**
  * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other
@@ -571,11 +571,10 @@ async function searchGroupCode(
   request: (options?: Record<string, string>) => Promise<unknown>,
   backend: string | undefined
 ): Promise<unknown> {
-  const refusedAt = backend ? REFUSED_FORK_OPTION.get(backend) : undefined
-  if (refusedAt !== undefined && Date.now() - refusedAt < FORK_OPTION_PAUSE_MS) return request()
+  if (backend && PAUSED_FORK_OPTION.has(backend)) return request()
   // The request whose answer is used starts first, so it takes the search's request budget first.
   const withForkOption = request({ exclude_forks: 'false' })
-  const withoutForkOption = refusedAt === undefined ? undefined : request()
+  const withoutForkOption = backend && REFUSED_FORK_OPTION.has(backend) ? request() : undefined
   withoutForkOption?.catch(() => {})
   try {
     const response = await withForkOption
@@ -584,7 +583,10 @@ async function searchGroupCode(
   } catch (error) {
     if (!(error instanceof NativeSearchError && error.httpStatus === 400)) throw error
     const response = await (withoutForkOption ?? request())
-    if (backend) REFUSED_FORK_OPTION.set(backend, Date.now())
+    if (backend) {
+      REFUSED_FORK_OPTION.set(backend, true)
+      PAUSED_FORK_OPTION.set(backend, true)
+    }
     return response
   }
 }
