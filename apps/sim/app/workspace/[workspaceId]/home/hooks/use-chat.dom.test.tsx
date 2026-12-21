@@ -5246,6 +5246,219 @@ describe('useChat remount send recovery', () => {
     }
   )
 
+  describe('keeps what was sent or shown on screen', () => {
+    const DETAIL_PATH = '/api/mothership/chats/[chatId]'
+
+    function chatHistory(
+      id: string,
+      messages: MothershipChatHistory['messages'] = [],
+      activeStreamId: string | null = null
+    ): MothershipChatHistory {
+      return { id, mode: 'agent', title: 'Tables', messages, activeStreamId, resources: [] }
+    }
+
+    function userRow(id: string, content: string) {
+      return { id, role: 'user' as const, content, timestamp: '2026-01-01T00:00:00.000Z' }
+    }
+
+    /** Answers the chat POST with a stream the test writes text to. */
+    function openStream(chatId: string) {
+      const encoder = new TextEncoder()
+      let stream: ReadableStreamDefaultController<Uint8Array> | undefined
+      let streamId = ''
+      let seq = 0
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+          return fetchStub(input, init)
+        }
+        streamId = JSON.parse(String(init.body)).userMessageId
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream', 'x-mothership-chat-id': chatId } }
+        )
+      })
+      return {
+        streamId: () => streamId,
+        write: (text: string) =>
+          stream?.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                v: 1,
+                seq: ++seq,
+                ts: '',
+                type: 'text',
+                stream: { streamId },
+                payload: { channel: 'assistant', text },
+              })}\n\n`
+            )
+          ),
+      }
+    }
+
+    function transcript(getResult: () => ReturnType<typeof useChat>) {
+      return getResult().messages.map(({ role, content }) => `${role}: ${content}`)
+    }
+
+    it.each([429, 500])(
+      'returns a message the server refused with %s to the queue of its chat',
+      async (status) => {
+        const chatId = `chat-refused-${status}`
+        const history = chatHistory(chatId, [userRow('earlier', 'Earlier question')])
+        mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+          Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+        )
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+          String(input) === '/api/mothership/chat' && init?.method === 'POST'
+            ? Response.json({ error: 'Try again shortly.' }, { status })
+            : fetchStub(input, init)
+        )
+        const { getResult } = renderUseChatInChat(chatId, history)
+
+        await act(async () => {
+          await getResult().sendMessage('Compare the tables')
+        })
+        await act(async () => {
+          await sleep(20)
+        })
+
+        expect(getResult().error).toBe('Try again shortly.')
+        expect(getResult().isSending).toBe(false)
+        expect(transcript(getResult)).toEqual(['user: Earlier question'])
+        expect(getResult().messageQueue).toEqual([
+          expect.objectContaining({
+            content: 'Compare the tables',
+            hold: 'user',
+            /** Only a server error leaves it open whether the message got in. */
+            admissionUnknown: status >= 500,
+          }),
+        ])
+      }
+    )
+
+    it('keeps the first message of a new chat when it is stopped before the chat is read', async () => {
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        contract.path === DETAIL_PATH ? new Promise(() => {}) : Promise.resolve({ chats: [] })
+      )
+      const stream = openStream('chat-stopped-early')
+      const { getResult } = renderUseChat()
+      await act(async () => {
+        void getResult().sendMessage('Summarize the tables')
+        await sleep(20)
+      })
+      await act(async () => {
+        stream.write('Reading them now.')
+        await sleep(80)
+      })
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+
+      await act(async () => {
+        void getResult()
+          .stopGeneration()
+          .catch(() => {})
+        await sleep(20)
+      })
+
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+
+    it('keeps the partial reply when a stop lands on a transcript read before it', async () => {
+      const chatId = 'chat-stopped-after-read'
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        contract.path === DETAIL_PATH ? new Promise(() => {}) : Promise.resolve({ chats: [] })
+      )
+      const stream = openStream(chatId)
+      const { getResult } = renderUseChatInChat(chatId, chatHistory(chatId))
+      await act(async () => {
+        void getResult().sendMessage('Summarize the tables')
+        await sleep(20)
+      })
+      await act(async () => {
+        stream.write('Reading them now.')
+        await sleep(80)
+      })
+      await act(async () => {
+        queryClient.setQueryData(
+          mothershipChatKeys.detail(chatId),
+          chatHistory(
+            chatId,
+            [userRow(stream.streamId(), 'Summarize the tables')],
+            stream.streamId()
+          )
+        )
+      })
+
+      await act(async () => {
+        void getResult()
+          .stopGeneration()
+          .catch(() => {})
+        await sleep(20)
+      })
+
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+
+    it('keeps the live reply of a chat it returned to when a refresh leaves it out', async () => {
+      const chatId = 'chat-returned-to'
+      const streamId = 'running-turn'
+      const running = chatHistory(chatId, [userRow(streamId, 'Summarize the tables')], streamId)
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: running } : { chats: [] })
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        if (url.includes('batch=true')) {
+          return Response.json({ success: true, events: [], status: 'streaming' })
+        }
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  `data: ${JSON.stringify({
+                    v: 1,
+                    seq: 1,
+                    ts: '',
+                    type: 'text',
+                    stream: { streamId, cursor: '1' },
+                    payload: { channel: 'assistant', text: 'Reading them now.' },
+                  })}\n\n`
+                )
+              )
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } }
+        )
+      })
+      const { getResult } = renderUseChatInChat(chatId, running)
+      await waitFor(() => transcript(getResult).includes('assistant: Reading them now.'))
+
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: mothershipChatKeys.detail(chatId) })
+        await sleep(20)
+      })
+
+      expect(getResult().isSending).toBe(true)
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+  })
+
   it('loads the saved transcript once when its own stream completes', async () => {
     const chatId = 'chat-own-completion'
     const history: MothershipChatHistory = {

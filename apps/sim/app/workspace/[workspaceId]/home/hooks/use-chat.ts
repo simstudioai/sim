@@ -200,11 +200,11 @@ import {
   acceptedMessageIds,
   needsResendCheck,
   requeuedFields,
+  type RequeueReason,
   type ResendVerdict,
   resendVerdict,
   sendPayload,
   sendRetry,
-  type WithdrawalReason,
   withoutRequeueFields,
 } from './send-queue-policy'
 import {
@@ -254,7 +254,7 @@ type ActiveStreamRecoveryReason =
  */
 interface WithdrawnSendResult {
   userMessageId: string
-  reason: WithdrawalReason
+  reason: RequeueReason
   /** Whether the server may hold `userMessageId`; see `admissionUnknown` in `startSendMessage`. */
   admissionUnknown: boolean
 }
@@ -1206,6 +1206,61 @@ export function useChat(
     []
   )
 
+  /**
+   * Records the turn this view attached to, so a refresh of the transcript cannot drop its live
+   * reply, as a turn sent from here is recorded when it is sent.
+   */
+  const attachActiveTurn = useCallback(
+    (history: MothershipChatHistory | undefined, streamId: string) => {
+      const owner = history?.messages.find(
+        (message) => message.role === 'user' && message.id === streamId
+      )
+      activeTurnRef.current = owner
+        ? {
+            userMessageId: streamId,
+            assistantMessageId: getLiveAssistantMessageId(streamId),
+            optimisticUserMessage: toDisplayMessage(owner),
+            optimisticAssistantMessage: {
+              id: getLiveAssistantMessageId(streamId),
+              streamId,
+              role: 'assistant',
+              content: '',
+              contentBlocks: [],
+            },
+            pendingChatKey: pendingChatKeyRef.current,
+            desktopScopeId: desktopScopeIdRef.current,
+          }
+        : null
+    },
+    []
+  )
+
+  /** The live turn as it stands, kept on screen until the server's transcript holds it. */
+  const snapshotLiveTurn = useCallback(
+    (chatId: string, streamId: string): CompletedTurn | null => {
+      if (!streamingContentRef.current && streamingBlocksRef.current.length === 0) return null
+      const userMessage =
+        pendingUserMsgRef.current?.id === streamId
+          ? pendingUserMsgRef.current
+          : queryClient
+              .getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId))
+              ?.messages.find((message) => message.role === 'user' && message.id === streamId)
+      if (!userMessage) return null
+      return {
+        chatId,
+        userMessage,
+        assistantMessage: buildAssistantSnapshotMessage({
+          id: getLiveAssistantMessageId(streamId),
+          streamId,
+          content: streamingContentRef.current,
+          contentBlocks: streamingBlocksRef.current,
+          ...(streamRequestIdRef.current ? { requestId: streamRequestIdRef.current } : {}),
+        }),
+      }
+    },
+    [queryClient]
+  )
+
   const clearActiveTurn = useCallback(() => {
     activeTurnRef.current = null
     pendingUserMsgRef.current = null
@@ -1472,8 +1527,10 @@ export function useChat(
         content: liveContent,
         contentBlocks: liveBlocks,
       }
+      const hasLiveOutput = Boolean(liveContent) || liveBlocks.length > 0
       if (assistant?.id === pendingTurn.assistantMessageId) {
-        source[ownerIndex + 1] = { ...assistant, ...liveAssistant }
+        /** A turn just attached to has replayed nothing yet; the reply already read stands in. */
+        if (hasLiveOutput) source[ownerIndex + 1] = { ...assistant, ...liveAssistant }
       } else if (assistant?.role !== 'assistant') {
         source.splice(ownerIndex + 1, 0, liveAssistant)
       }
@@ -2330,6 +2387,7 @@ export function useChat(
       cancelActiveStreamReader()
       abortControllerRef.current = abortController
       streamIdRef.current = activeStreamId
+      attachActiveTurn(chatHistory, activeStreamId)
       setTransportReconnecting()
 
       // Load-time reconnects always rebuild the live turn from the Redis
@@ -3297,6 +3355,12 @@ export function useChat(
         streamGenRef.current = recoveryGen
         setTransportReconnecting()
         streamIdRef.current = streamId
+        if (previousStreamId !== streamId) {
+          attachActiveTurn(
+            queryClient.getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId)),
+            streamId
+          )
+        }
 
         const replacedController = abortControllerRef.current
         if (replacedController && !replacedController.signal.aborted) {
@@ -3607,34 +3671,10 @@ export function useChat(
       if (options?.streamTerminal !== false) {
         locallyTerminalStreamIdRef.current = terminalStreamId
       }
-      let completed: CompletedTurn | null = null
-      if (
-        terminalStreamId &&
-        completedChatId &&
-        (streamingContentRef.current || streamingBlocksRef.current.length > 0)
-      ) {
-        const userMessage =
-          pendingUserMsgRef.current?.id === terminalStreamId
-            ? pendingUserMsgRef.current
-            : queryClient
-                .getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(completedChatId))
-                ?.messages.find(
-                  (message) => message.role === 'user' && message.id === terminalStreamId
-                )
-        if (userMessage) {
-          completed = {
-            chatId: completedChatId,
-            userMessage,
-            assistantMessage: buildAssistantSnapshotMessage({
-              id: getLiveAssistantMessageId(terminalStreamId),
-              streamId: terminalStreamId,
-              content: streamingContentRef.current,
-              contentBlocks: streamingBlocksRef.current,
-              ...(streamRequestIdRef.current ? { requestId: streamRequestIdRef.current } : {}),
-            }),
-          }
-        }
-      }
+      const completed =
+        terminalStreamId && completedChatId
+          ? snapshotLiveTurn(completedChatId, terminalStreamId)
+          : null
       updateCompletedTurn(completed)
       clearActiveTurn()
       setTransportIdle()
@@ -4092,6 +4132,8 @@ export function useChat(
           requestChatId = admittedChatId
           streamTargetChatId = admittedChatId
           adoptResolvedChatId(admittedChatId, { replaceHomeHistory: true, invalidateList: true })
+          /** The chat's own transcript takes the message over before anything streams into it. */
+          applyOptimisticSend()
         }
 
         // Capture for propagation on side-channel calls + non-React
@@ -4230,6 +4272,7 @@ export function useChat(
             }
             return consumedByTranscript
           }
+          if (requestChatId) rollbackOptimisticSend()
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
           setError(
             typeof errorData.error === 'string'
@@ -4240,7 +4283,15 @@ export function useChat(
             error: true,
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
-          return consumedByTranscript
+          /**
+           * The refusal is not in the chat's transcript, so its message goes back to the queue for
+           * the user to send again. A server error can come after the message got in, so its
+           * resend is checked against the transcript. A new chat has no queue to return to and
+           * keeps showing the message.
+           */
+          return requestChatId
+            ? { userMessageId, reason: 'failed', admissionUnknown: response.status >= 500 }
+            : consumedByTranscript
         }
 
         if (queuedSendHandoff) {
@@ -4850,6 +4901,19 @@ export function useChat(
       // settlement. Native cancellation above is deliberately fire-and-forget,
       // so a slow shell cannot delay the server-side abort below.
       const stoppedGeneration = ++streamGenRef.current
+      const stoppedTurn = activeChatId && sid ? snapshotLiveTurn(activeChatId, sid) : null
+      if (stoppedTurn) {
+        updateCompletedTurn({
+          ...stoppedTurn,
+          assistantMessage: markMessageStopped(stoppedTurn.assistantMessage),
+        })
+      }
+      /** The turn is still running after all, so its live reply takes over from the stopped copy. */
+      const releaseStoppedTurn = () => {
+        if (stoppedTurn && completedTurnRef.current?.userMessage.id === sid) {
+          updateCompletedTurn(null)
+        }
+      }
       clearActiveTurn()
       streamReaderRef.current?.cancel().catch(() => {})
       streamReaderRef.current = null
@@ -4899,6 +4963,7 @@ export function useChat(
         if (sid && locallyTerminalStreamIdRef.current === sid) {
           locallyTerminalStreamIdRef.current = undefined
         }
+        releaseStoppedTurn()
         if (pendingStopPromiseRef.current === stopOperation) {
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
@@ -5019,6 +5084,7 @@ export function useChat(
       } catch (err) {
         if (sid && !abortSucceeded && locallyTerminalStreamIdRef.current === sid) {
           locallyTerminalStreamIdRef.current = undefined
+          releaseStoppedTurn()
         }
         if (activeChatId) {
           invalidateChatQueries()
