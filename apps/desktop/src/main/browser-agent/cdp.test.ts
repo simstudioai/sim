@@ -304,15 +304,25 @@ describe('browser-agent CDP instrumentation', () => {
     })
 
     it('waits for a tab whose debugger detached during the final release to finish closing', async () => {
-      const contents = new WebContentsView().webContents
-      failMouseEvent(
-        contents,
-        { type: 'mouseReleased', clickCount: 1 },
-        new Error('target closed while handling command'),
-        'after-detach'
-      )
+      vi.useFakeTimers()
+      try {
+        const contents = new WebContentsView().webContents
+        failMouseEvent(
+          contents,
+          { type: 'mouseReleased', clickCount: 1 },
+          new Error('target closed while handling command'),
+          'after-detach'
+        )
 
-      await expect(clickAt(contents, 12, 24)).rejects.toBeInstanceOf(TabClosedOnReleaseError)
+        const rejection = expect(clickAt(contents, 12, 24)).rejects.toBeInstanceOf(
+          TabClosedOnReleaseError
+        )
+        // Far short of the input deadline: the tab's destroyed event, not the timeout, settles it.
+        await vi.advanceTimersByTimeAsync(10)
+        await rejection
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('keeps the original error when the debugger detaches but the tab stays open', async () => {
