@@ -284,6 +284,50 @@ describe('the first verification of an account email', () => {
     expect(await passwordWorks(email, PASSWORD)).toBe(false)
   })
 
+  it('does not hold a password the browser last used over a day ago, whatever it signed in to since', async () => {
+    const hour = 60 * 60 * 1000
+    const now = Date.now()
+    vi.useFakeTimers({ toFake: ['Date'], now: now - 26 * hour })
+    try {
+      const email = newEmail()
+      const owner = browser()
+      await owner.signUp(email, PASSWORD)
+      vi.setSystemTime(now - 13 * hour)
+      const recentEmail = newEmail()
+      await owner.signUp(recentEmail, PASSWORD)
+      vi.setSystemTime(now)
+
+      expect(await (await owner.enterCode(email)).json()).toMatchObject({ newPasswordNeeded: true })
+      await owner.send('/sign-out', {})
+      expect(await (await owner.enterCode(recentEmail)).json()).not.toHaveProperty(
+        'newPasswordNeeded'
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['is open', false],
+    ['was just signed out of', true],
+  ])('does not count an impersonation that %s as holding the account', async (_, signedOut) => {
+    const email = newEmail()
+    const administrator = browser()
+    await administrator.signInWith('microsoft', { sub: generateId(), email })
+    const { id } = await administrator.session()
+    const [impersonation] = await db
+      .update(session)
+      .set({ impersonatedBy: generateId() })
+      .where(eq(session.userId, id))
+      .returning({ id: session.id })
+    if (signedOut) await administrator.send('/sign-out', {})
+
+    expect((await administrator.enterCode(email)).status).toBe(200)
+
+    expect(await db.$count(session, eq(session.id, impersonation.id))).toBe(0)
+    expect((await accessOf(id)).methods).toEqual([])
+  })
+
   it.each([
     ['is signed in to another account', 'other'],
     ['has a session on the account that has expired', 'expired'],
@@ -439,7 +483,7 @@ describe('the first verification of an account email', () => {
       await vi.waitFor(async () => {
         const removals = await db.$count(
           auditLog,
-          and(eq(auditLog.resourceId, id), eq(auditLog.action, 'auth.two_factor_reset'))
+          and(eq(auditLog.resourceId, id), eq(auditLog.action, 'auth.two_factor_removed'))
         )
         expect(removals).toBe(1)
       })

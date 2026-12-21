@@ -144,6 +144,22 @@ describe('a sign-in under way when the email is first verified', () => {
     expect(await db.$count(session, eq(session.userId, id))).toBe(1)
   })
 
+  it('lets a desktop sign-in handed over just before the verification open nothing', async () => {
+    const { email, id } = await passwordAccount()
+    const [open] = await db.select().from(session).where(eq(session.userId, id))
+    const token = await createDesktopHandoffToken({
+      userId: id,
+      sessionId: open.id,
+      createdAt: open.createdAt,
+    })
+
+    await browser().signInWith('google', { sub: generateId(), email, ...vouched.google })
+
+    const desktop = browser()
+    expect((await desktop.send('/one-time-token/verify', { token })).status).toBe(400)
+    expect(await desktop.session()).toBeNull()
+  })
+
   it('opens no session for a sign-in that reaches it while the verification commits', async () => {
     const { email, id } = await passwordAccount()
     const signingIn = browser()

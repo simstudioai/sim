@@ -9,7 +9,7 @@ import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
-import { and, eq, gt, inArray, like, lt, ne, notInArray } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, like, lt, ne, notInArray } from 'drizzle-orm'
 import { NEW_PASSWORD_NEEDED_FIELD, SIGN_IN_PROVIDER_IDS } from '@/lib/auth/constants'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { recordTwoFactorAudit } from '@/lib/auth/two-factor/audit'
@@ -38,7 +38,11 @@ import {
 
 const logger = createLogger('FirstVerification')
 
-/** The ways to sign in that can exist before an address is verified. Connected apps are not among them. */
+/**
+ * The ways to sign in that can exist before an address is verified. Connected apps are not among
+ * them, and neither is single sign-on: each such sign-in is admitted only when the provider's
+ * verified domain matches the address, so a link left on the account opens nothing by itself.
+ */
 const SIGN_IN_METHODS = ['credential', ...SIGN_IN_PROVIDER_IDS]
 
 /** A sign-in identity: the provider and its id for the person, which for a password is the user. */
@@ -55,7 +59,8 @@ interface SignInIdentity {
 const ESTABLISHED_LINK_AGE_MS = 60 * 60 * 1000
 
 const HELD_METHODS_COOKIE = 'held_sign_in_methods'
-const HELD_METHODS_COOKIE_MAX_AGE_SECONDS = 24 * 60 * 60
+/** Of each entry, from when the browser last used that identity. */
+const HELD_METHODS_MAX_AGE_SECONDS = 24 * 60 * 60
 /** Per kind, so provider sign-ins can never push out the password a browser signed up with. */
 const HELD_METHODS_COOKIE_MAX_ENTRIES = 10
 const PASSWORD_PROVIDER_ID = 'credential'
@@ -161,7 +166,7 @@ export async function lockUnverifiedEmail(tx: DbOrTx, userId: string): Promise<s
   return row?.email ?? null
 }
 
-/** What the browser behind a request is known to hold of this account. */
+/** What the browser behind a request is known to hold of this account. An impersonation holds nothing. */
 export async function readBrowserProof(
   ctx: AuthContext,
   userId: string,
@@ -176,14 +181,19 @@ export async function readBrowserProof(
       .select({ id: session.id })
       .from(session)
       .where(
-        and(eq(session.token, token), eq(session.userId, userId), gt(session.expiresAt, new Date()))
+        and(
+          eq(session.token, token),
+          eq(session.userId, userId),
+          isNull(session.impersonatedBy),
+          gt(session.expiresAt, new Date())
+        )
       )
       .limit(1)
     if (open) return { methods: 'all', sessionId: open.id }
   }
 
   const cookie = await ctx.getSignedCookie(createAuthCookie(HELD_METHODS_COOKIE).name, secret)
-  const held = new Set(readHeldDigests(cookie).flat())
+  const held = new Set(readHeldEntries(cookie).flatMap((entries) => [...entries.keys()]))
   if (held.size === 0) return { methods: [] }
   const methods = await database
     .select({ id: account.id, providerId: account.providerId, accountId: account.accountId })
@@ -355,17 +365,30 @@ function digestOf(secret: string, { providerId, accountId }: SignInIdentity): Pr
   return createHMAC('SHA-256', 'base64urlnopad').sign(secret, `${providerId}:${accountId}`)
 }
 
-/** The cookie's two lists of digests: passwords, then provider identities. */
-function readHeldDigests(cookie: string | null | false): [string[], string[]] {
+/** Digests of identities, each with the time it stops counting, in seconds. */
+type HeldEntries = Map<string, number>
+
+/** The cookie's two lists, passwords and then provider identities, without the expired entries. */
+function readHeldEntries(cookie: string | null | false): [HeldEntries, HeldEntries] {
   const [passwords = '', providers = ''] = cookie ? cookie.split('|') : []
-  return [passwords.split(',').filter(Boolean), providers.split(',').filter(Boolean)]
+  const read = (list: string): HeldEntries =>
+    new Map(
+      list
+        .split(',')
+        .map((entry): [string, number] => {
+          const [digest, expiresAt] = entry.split(':')
+          return [digest, Number(expiresAt)]
+        })
+        .filter(([, expiresAt]) => expiresAt * 1000 > Date.now())
+    )
+  return [read(passwords), read(providers)]
 }
 
 /** Every method of the account a browser just signed out of, while its email is unverified. */
 async function signedOutIdentities(ctx: AuthMiddlewareContext): Promise<SignInIdentity[]> {
-  const signedOut = ctx.context.session?.user
-  if (!signedOut || signedOut.emailVerified) return []
-  const accounts = await ctx.context.internalAdapter.findAccounts(signedOut.id)
+  const signedOut = ctx.context.session
+  if (!signedOut || signedOut.user.emailVerified || signedOut.session.impersonatedBy) return []
+  const accounts = await ctx.context.internalAdapter.findAccounts(signedOut.user.id)
   return accounts.filter(({ providerId }) => SIGN_IN_METHODS.includes(providerId))
 }
 
@@ -394,17 +417,22 @@ async function identitiesWithoutSession(ctx: AuthMiddlewareContext): Promise<Sig
   return userId ? [{ providerId: PASSWORD_PROVIDER_ID, accountId: userId }] : []
 }
 
-/** Puts the identities in the cookie beside the ones already there, newest first. */
+/** Puts the identities in the cookie ahead of the ones already there, which keep their own expiry. */
 async function holdIdentities(ctx: AuthMiddlewareContext, identities: SignInIdentity[]) {
   const { secret } = ctx.context
   const cookie = ctx.context.createAuthCookie(HELD_METHODS_COOKIE, {
-    maxAge: HELD_METHODS_COOKIE_MAX_AGE_SECONDS,
+    maxAge: HELD_METHODS_MAX_AGE_SECONDS,
   })
-  const [passwords, providers] = readHeldDigests(await ctx.getSignedCookie(cookie.name, secret))
-  const add = async (kept: string[], kind: SignInIdentity[]) =>
-    [...new Set([...(await Promise.all(kind.map((each) => digestOf(secret, each)))), ...kept])]
+  const [passwords, providers] = readHeldEntries(await ctx.getSignedCookie(cookie.name, secret))
+  const expiresAt = Math.floor(Date.now() / 1000) + HELD_METHODS_MAX_AGE_SECONDS
+  const add = async (kept: HeldEntries, kind: SignInIdentity[]) => {
+    const used = await Promise.all(kind.map((each) => digestOf(secret, each)))
+    for (const digest of used) kept.delete(digest)
+    return [...used.map((digest): [string, number] => [digest, expiresAt]), ...kept]
       .slice(0, HELD_METHODS_COOKIE_MAX_ENTRIES)
+      .map((entry) => entry.join(':'))
       .join(',')
+  }
   const isPassword = ({ providerId }: SignInIdentity) => providerId === PASSWORD_PROVIDER_ID
   const value = [
     await add(passwords, identities.filter(isPassword)),
