@@ -169,6 +169,7 @@ function compileComputerUse(): void {
         '-Xlinker',
         'ScreenCaptureKit',
         'native/computer-use/ComputerUse.swift',
+        'native/computer-use/AgentCursor.swift',
         '-o',
         output,
       ],

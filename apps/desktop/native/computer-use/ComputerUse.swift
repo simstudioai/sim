@@ -1741,6 +1741,7 @@ func discoverApps() throws -> [[String: Any]] {
 }
 @MainActor
 final class Driver {
+    let cursor = AgentCursor()
     var snapshots: [String: Snapshot] = [:]
     /// Each app's latest observation, kept after actions consume `snapshots` so the next read reuses its element ids.
     var lastObserved: [String: Snapshot] = [:]
@@ -1889,6 +1890,22 @@ final class Driver {
             snapshots.removeValue(forKey: bundle); throw error
         }
     }
+    /// Shows where an action is about to land. Anything unclear shows nothing: the action's own checks decide its outcome.
+    func showCursor(for method: String, _ p: Parameters, pid: pid_t, snapshot: Snapshot) {
+        switch method {
+        case "type_text", "input_sequence": cursor.hide()
+        case "click", "set_value", "perform_action", "scroll", "drag":
+            var target: CGPoint?
+            if let elementId = p.elementId {
+                // An element with no size on screen, such as an item of a closed menu, has nowhere to point at.
+                target = (try? snapshot.element(elementId)).flatMap(elementRect).flatMap { $0.width > 0 && $0.height > 0 ? CGPoint(x: $0.midX, y: $0.midY) : nil }
+            } else if let x = p.x, let y = p.y, let frame = (p.windowId ?? snapshot.selectedWindowId).flatMap({ snapshot.windowFrames[$0] }) {
+                target = try? mapPoint(frame: frame, x: x, y: y)
+            }
+            if let target, showsApp(pid, at: target) { cursor.move(to: target, press: method != "scroll") } else { cursor.hide() }
+        default: break
+        }
+    }
     func act(_ request: Request, app: NSRunningApplication, bundle: String, snapshot: Snapshot) async throws -> [String: Any] {
         let p = request.params
         let pid = app.processIdentifier
@@ -1898,6 +1915,7 @@ final class Driver {
         // A malformed batch is refused before step 1 runs or the app is brought forward.
         if request.method == "batch" { try validateBatchSteps(try required(p.steps, "steps")) }
         if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) { try await activate(app) }
+        showCursor(for: request.method, p, pid: pid, snapshot: snapshot)
         switch request.method {
         case "batch":
             let steps = try required(p.steps, "steps")
@@ -2190,6 +2208,7 @@ final class Driver {
                 try postMouse(pid: pid, type: .leftMouseDown, point: start, button: .left, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, dispatch: dispatch)
                 var lastPoint = start
                 defer { try? postMouse(pid: pid, type: .leftMouseUp, point: lastPoint, button: .left, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, release: true, dispatch: dispatch) }
+                if showsApp(pid, at: end) { cursor.move(to: end, press: false) }
                 try await Task.sleep(for: .milliseconds(10))
                 for step in 1...10 {
                     try checkCancellation()
@@ -2318,7 +2337,8 @@ struct Main {
             var id = "invalid-request"
             var response: [String: Any]
             do {
-                guard let line = try nextLine() else { break }
+                // Read off the main thread, whose run loop then keeps the agent cursor's window up to date.
+                guard let line = try await Task.detached(operation: { try nextLine() }).value else { break }
                 let request = try JSONDecoder().decode(Request.self, from: Data(line.utf8)); id = request.id
                 guard !id.isEmpty, id.utf8.count <= 128 else { throw ComputerError("invalid_request", "Request ID must contain 1 to 128 bytes.") }
                 response = ["id": id, "result": try await driver.execute(request)]
