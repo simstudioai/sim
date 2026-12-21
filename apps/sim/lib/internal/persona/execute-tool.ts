@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { PersonaOperationError } from '@/lib/internal/persona/errors'
 import { importPersonaAccounts } from '@/lib/internal/persona/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { RawFileInputSchema } from '@/lib/uploads/utils/file-schemas'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
@@ -33,6 +34,7 @@ export const executePersonaTool: InternalToolOperationHandler = async (request) 
       await importPersonaAccounts(parsed.data, {
         userId,
         workspaceId: request.context.workspaceId,
+        fileReader: createToolFileReader(request.context),
         requestId: request.requestId,
         signal: request.signal,
       })

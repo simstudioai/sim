@@ -32,11 +32,15 @@ import {
   downloadServableFileFromStorage,
   recordServableFileUse,
 } from '@/lib/uploads/utils/file.server'
-import { rebindWorkspaceFileDelegatedPrincipal } from '@/lib/workspace-files/application/delegated-principal'
+import {
+  bindWorkspaceFilePrincipal,
+  rebindWorkspaceFileDelegatedPrincipal,
+} from '@/lib/workspace-files/application/delegated-principal'
 import {
   readStoredWorkspaceFileRecordByKey,
   StoredWorkspaceFileUnavailableError,
 } from '@/lib/workspace-files/application/read-stored-workspace-file-record-by-key'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { UserFile } from '@/executor/types'
 
 const logger = createLogger('ExecutionPayloadMaterialization')
@@ -66,6 +70,8 @@ export interface ReadUserFileContentOptions extends ExecutionMaterializationCont
   length?: number
   chunked?: boolean
   encoding: 'base64' | 'text'
+  /** Who files embedded in this one are read as; the `principal` behind the read by default. */
+  reader?: FileReader
 }
 
 export interface ReadUserFileContentResult {
@@ -427,9 +433,16 @@ export async function readUserFileContentWithContributors(
   const log = getLogger(options)
   const requestId = options.requestId ?? generateRequestId()
 
+  const { principal, workspaceId } = options
   try {
     const servable = await downloadServableFileFromStorage(file, requestId, log, {
       maxBytes: maxSourceBytes,
+      reader:
+        options.reader ??
+        (() =>
+          principal && workspaceId
+            ? bindWorkspaceFilePrincipal(principal, workspaceId, requestId)
+            : null),
       // Recorded once the bytes pass every check below and are returned.
       recordUse: false,
     })

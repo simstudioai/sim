@@ -7,6 +7,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('BoxOperations')
@@ -14,6 +15,8 @@ const logger = createLogger('BoxOperations')
 export interface BoxOperationContext {
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -39,6 +42,7 @@ export async function executeBoxUploadFile(
     if (denied) return denied
     try {
       const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
         signal: context.signal,
       })

@@ -1,4 +1,5 @@
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { SmtpOperationError } from '@/lib/internal/smtp/errors'
 import { executeSmtpSend } from '@/lib/internal/smtp/operations'
 import { smtpSendInputSchema } from '@/lib/internal/smtp/schema'
@@ -42,6 +43,7 @@ export const executeSmtpTool: InternalToolOperationHandler = async (request) => 
       signal: request.signal,
       userId: request.context.userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

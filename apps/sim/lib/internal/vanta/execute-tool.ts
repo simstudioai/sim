@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationHandler,
@@ -56,6 +57,7 @@ export const executeVantaTool: InternalToolOperationHandler<InternalToolOperatio
         signal: request.signal,
         userId,
         workspaceId: request.context.workspaceId,
+        fileReader: createToolFileReader(request.context),
       }
       const result =
         request.toolId === 'vanta_upload_document_file'

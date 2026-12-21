@@ -426,7 +426,7 @@ const extractUserFileTextContent = async (
     logger,
     {
       maxBytes: MAX_GET_CONTENT_FILE_BYTES,
-      filePrincipal: context.principal,
+      reader: () => context.principal,
       signal: context.signal,
       // Recorded by the content operation once it returns the text.
       recordUse: false,
@@ -1372,10 +1372,7 @@ export async function executeFileManageOperation(
           const downloaded = await downloadServableFileFromStorage(sourceFile, requestId, logger, {
             maxBytes: MAX_WRITE_FILE_INPUT_BYTES,
             signal,
-            // A generated document that references other files needs a principal
-            // to resolve them; without one the resolver can only serve an
-            // already-published artifact and throws when there is none.
-            filePrincipal: principal,
+            reader: () => principal,
             // Writing a file from another copies it; the copy is not a use of the source.
             recordUse: false,
           })
@@ -1952,7 +1949,7 @@ export async function executeFileManageOperation(
             logger,
             {
               maxBytes: MAX_COMPRESS_FILE_BYTES,
-              filePrincipal: principal,
+              reader: () => principal,
               signal,
               // Zipping copies the files; the archive is not a use of them.
               recordUse: false,

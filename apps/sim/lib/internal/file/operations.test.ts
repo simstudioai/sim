@@ -1070,9 +1070,12 @@ describe('file manage operations', () => {
           'request-1',
           expect.anything(),
           expect.objectContaining({
-            filePrincipal: expect.objectContaining({ subjectUserId: 'user-1' }),
+            reader: expect.any(Function),
             signal: expect.any(AbortSignal),
           })
+        )
+        expect(await mockDownloadServableFileFromStorage.mock.calls[0]?.[3].reader()).toMatchObject(
+          { subjectUserId: 'user-1' }
         )
         expect(mockGetBoundWorkspaceFileSecretProvenance).toHaveBeenCalledWith(
           'workspace-1',

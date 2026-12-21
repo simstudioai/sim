@@ -7,6 +7,7 @@ import { isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { DaytonaUploadFileParams, DaytonaUploadFileResponse } from '@/tools/daytona/types'
 import { daytonaToolboxUrl } from '@/tools/daytona/utils'
@@ -18,6 +19,8 @@ const MAX_DAYTONA_ERROR_BYTES = 256 * 1024
 export interface DaytonaOperationContext {
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -57,6 +60,7 @@ export async function uploadDaytonaFile(
     }
     try {
       const servable = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MAX_UPLOAD_SIZE_BYTES,
         signal: context.signal,
       })

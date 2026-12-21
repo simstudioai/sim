@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import type { z } from 'zod'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { describeSapConcurFetchError } from '@/lib/internal/sap-concur/client'
 import {
   executeSapConcurApiOperation,
@@ -168,6 +169,7 @@ export const executeSapConcurTool: InternalToolOperationHandler = async (request
       signal: request.signal,
       userId: request.context.userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return result instanceof Response

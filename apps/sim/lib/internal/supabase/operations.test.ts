@@ -52,7 +52,12 @@ describe('executeSupabaseStorageUpload', () => {
           url: '/api/files/serve?key=workspace%2Fworkspace-1%2Fhello.txt',
         },
       },
-      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
+      {
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
 
     expect(response.status).toBe(200)

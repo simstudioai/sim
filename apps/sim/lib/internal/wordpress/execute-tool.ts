@@ -1,6 +1,7 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { WordPressOperationError } from '@/lib/internal/wordpress/errors'
 import { uploadWordPressMedia } from '@/lib/internal/wordpress/operations'
@@ -40,6 +41,7 @@ export const executeWordPressTool: InternalToolOperationHandler = async (request
       await uploadWordPressMedia(parsed.data, {
         userId,
         workspaceId: request.context.workspaceId,
+        fileReader: createToolFileReader(request.context),
         requestId: request.requestId,
         signal: request.signal,
       })

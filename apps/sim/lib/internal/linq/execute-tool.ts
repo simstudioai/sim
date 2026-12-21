@@ -5,6 +5,7 @@ import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { LinqOperationError } from '@/lib/internal/linq/errors'
 import { executeLinqCreateAttachment } from '@/lib/internal/linq/operations'
 import { linqCreateAttachmentInputSchema } from '@/lib/internal/linq/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('LinqToolExecution')
@@ -54,6 +55,7 @@ export const executeLinqTool: InternalToolOperationHandler = async (request) => 
       signal: request.signal,
       userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

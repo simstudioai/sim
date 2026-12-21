@@ -962,6 +962,7 @@ async function executeMistralOCRRequest(
             trustedCaller: 'knowledge-ingestion',
             userId: access.userId,
             workspaceId: undefined,
+            fileReader: () => null,
           })
           return Response.json(result)
         } catch (error) {

@@ -86,6 +86,52 @@ describe('hydrateUserFilesWithBase64', () => {
     expect(hydrated.file).not.toHaveProperty('base64')
   })
 
+  it('keeps inline bytes unchanged', async () => {
+    mockRedis.get.mockResolvedValue(Buffer.from('stored').toString('base64'))
+    const file: UserFile = {
+      id: 'file-1',
+      name: 'notes.txt',
+      key: 'workspace/workspace-1/notes.txt',
+      url: '',
+      size: 1,
+      type: 'text/plain',
+      base64: Buffer.from('x').toString('base64'),
+    }
+
+    const hydrated = await hydrateUserFilesWithBase64({ file }, { executionId: 'execution-1' })
+
+    expect(hydrated.file.base64).toBe(file.base64)
+    expect(mockRedis.eval).not.toHaveBeenCalled()
+  })
+
+  it('does not cache a render that embeds other files', async () => {
+    mockDownloadServableFileFromStorage.mockResolvedValueOnce({
+      buffer: Buffer.from('<html>chart</html>'),
+      contentType: 'text/html',
+      contributingFiles: [
+        {
+          fileId: 'chart-1',
+          key: 'workspace/workspace-1/chart.png',
+          context: 'workspace',
+          contentUpdatedAt: new Date('2026-08-06T00:00:00.000Z'),
+        },
+      ],
+    })
+    const file: UserFile = {
+      id: 'file-1',
+      name: 'report.html',
+      key: 'workspace/workspace-1/report.html',
+      url: '',
+      size: 1,
+      type: 'text/html',
+    }
+
+    const hydrated = await hydrateUserFilesWithBase64({ file }, { maxBytes: 100, userId: 'user-1' })
+
+    expect(hydrated.file.base64).toBe(Buffer.from('<html>chart</html>').toString('base64'))
+    expect(mockRedis.set).not.toHaveBeenCalled()
+  })
+
   it('uses rendered size when generated source metadata exceeds the inline limit', async () => {
     const rendered = Buffer.from('%PDF')
     mockDownloadServableFileFromStorage.mockResolvedValueOnce({

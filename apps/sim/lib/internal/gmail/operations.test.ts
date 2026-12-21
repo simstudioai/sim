@@ -55,7 +55,12 @@ describe('Gmail operations', () => {
     await expect(
       executeGmailSend(
         { ...MAIL, attachments: [STORED_FILE] },
-        { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
       )
     ).rejects.toEqual(
       new GmailOperationError('File not found', 404, {

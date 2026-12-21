@@ -35,6 +35,7 @@ describe('executeDiscordSendMessage', () => {
           signal: controller.signal,
           userId: 'user-1',
           workspaceId: 'workspace-1',
+          fileReader: () => null,
         }
       )
     ).resolves.toEqual({

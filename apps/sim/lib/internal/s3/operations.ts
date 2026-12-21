@@ -37,6 +37,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('S3Operations')
@@ -47,6 +48,8 @@ export interface S3OperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 async function withS3Client<T>(
@@ -361,6 +364,7 @@ export async function executeS3PutObject(input: AwsS3PutObjectBody, context: S3O
 
     try {
       const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       })
       signal?.throwIfAborted()

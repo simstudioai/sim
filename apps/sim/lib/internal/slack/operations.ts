@@ -33,6 +33,7 @@ import {
   type InternalToolFile,
 } from '@/lib/internal/tool-operations/file-result'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 const logger = createLogger('SlackOperations')
 
@@ -41,6 +42,8 @@ export interface SlackOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 function failure(status: number, error: string): never {
@@ -311,6 +314,7 @@ async function uploadSlackFiles(
       signal: context.signal,
       userId: context.userId,
       workspaceId: context.workspaceId,
+      fileReader: context.fileReader,
     },
     async (file) => {
       context.signal?.throwIfAborted()

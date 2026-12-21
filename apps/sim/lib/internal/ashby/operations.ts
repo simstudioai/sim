@@ -22,6 +22,7 @@ import { fetchExternalUrl } from '@/lib/uploads/utils/fetch-external-url.server'
 import { ensureFileNameExtension, processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { ashbyAuthHeaders, ashbyErrorMessage, mapCandidate } from '@/tools/ashby/utils'
 
@@ -33,6 +34,8 @@ const MAX_ASHBY_DOWNLOAD_BYTES = Math.min(MAX_BUFFERED_TRANSFER_BYTES, 10 * 1024
 interface Context {
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -159,6 +162,7 @@ export async function executeAshbyUpload(
       context.requestId,
       logger,
       {
+        reader: context.fileReader,
         maxBytes: MAX_ASHBY_UPLOAD_BYTES,
         signal: context.signal,
       }

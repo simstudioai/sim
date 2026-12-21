@@ -12,6 +12,7 @@ import { GmailOperationError } from '@/lib/internal/gmail/errors'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFilesWithinBudget } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { base64UrlEncode, buildMimeMessage, buildSimpleEmailMessage } from '@/tools/gmail/utils'
 
@@ -23,6 +24,8 @@ export interface GmailMailOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 type MailInput = GmailDraftBody | GmailEditDraftBody | GmailSendBody
@@ -81,6 +84,7 @@ async function buildRawMessage(
       let resolved: Awaited<ReturnType<typeof downloadServableFilesWithinBudget>>
       try {
         resolved = await downloadServableFilesWithinBudget(attachments, requestId, logger, {
+          reader: context.fileReader,
           totalMaxBytes: GMAIL_ATTACHMENT_MAX_BYTES,
           label: 'Total attachment size',
           signal,

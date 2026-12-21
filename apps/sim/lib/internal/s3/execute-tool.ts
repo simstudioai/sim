@@ -10,6 +10,7 @@ import { awsS3ListBucketsContract } from '@/lib/api/contracts/tools/aws/s3-list-
 import { awsS3ListObjectsContract } from '@/lib/api/contracts/tools/aws/s3-list-objects'
 import { awsS3PresignedUrlContract } from '@/lib/api/contracts/tools/aws/s3-presigned-url'
 import { awsS3PutObjectContract } from '@/lib/api/contracts/tools/aws/s3-put-object'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { S3OperationError } from '@/lib/internal/s3/errors'
 import {
   executeS3CopyObject,
@@ -59,6 +60,7 @@ export const executeS3Tool: InternalToolOperationHandler = async (request) => {
     signal,
     userId: context.userId,
     workspaceId: context.workspaceId,
+    fileReader: createToolFileReader(context),
   }
   switch (toolId) {
     case 's3_copy_object':

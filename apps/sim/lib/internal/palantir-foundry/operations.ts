@@ -11,6 +11,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { extractErrorMessage } from '@/tools/error-extractors'
 import { FOUNDRY_ERROR_EXTRACTOR } from '@/tools/palantir_foundry/utils'
@@ -21,6 +22,8 @@ const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000
 interface FoundryUploadContext {
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -42,7 +45,7 @@ export async function uploadToFoundry(
   input: FoundryUploadInput,
   buildUrl: (storedName: string) => string,
   mapOutput: (row: Record<string, unknown>) => Record<string, unknown>,
-  { userId, workspaceId, requestId, signal }: FoundryUploadContext
+  { userId, workspaceId, fileReader, requestId, signal }: FoundryUploadContext
 ): Promise<Response> {
   const userFile = processFilesToUserFiles([input.file], requestId, logger)[0]
   if (!userFile) return failure('Invalid file input', 400)
@@ -58,6 +61,7 @@ export async function uploadToFoundry(
   let buffer: Buffer
   try {
     const stored = await downloadServableFileFromStorage(userFile, requestId, logger, {
+      reader: fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal,
     })
