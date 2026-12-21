@@ -1,9 +1,15 @@
+import { getCurrentAuthContext } from '@better-auth/core/context'
 import * as schema from '@sim/db/schema'
+import { normalizeEmail } from '@sim/utils/string'
 import type { BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, setShouldSkipSessionRefresh } from 'better-auth/api'
 import { and, eq } from 'drizzle-orm'
 import { getAuthPool, runWithAuthDatabase } from '@/lib/auth/database-context'
+import {
+  type FirstVerificationProof,
+  revokeAccessBeforeFirstVerification,
+} from '@/lib/auth/first-verification'
 import {
   type AuthDatabase,
   guardOAuthProviderWrites,
@@ -51,6 +57,84 @@ function throttleSessionSlides(adapter: BetterAuthAdapter): BetterAuthAdapter {
   }
 }
 
+/**
+ * How the request marking `userId` verified proved the address. An emailed sign-in code and a
+ * provider's callback are new sign-ins; anything else was done from the session its cookie names,
+ * when that session is the account's own.
+ */
+async function readFirstVerificationProof(
+  database: AuthDatabase,
+  userId: string
+): Promise<FirstVerificationProof> {
+  const context = await getCurrentAuthContext().catch(() => null)
+  const path = context?.path ?? ''
+  if (path === '/sign-in/email-otp') return { kind: 'sign-in', providerId: null }
+  const providerId = context?.params?.id ?? context?.params?.providerId
+  if (path.includes('/callback/') && typeof providerId === 'string') {
+    return { kind: 'sign-in', providerId }
+  }
+  const token = context
+    ? await context
+        .getSignedCookie?.(context.context.authCookies.sessionToken.name, context.context.secret)
+        .catch(() => null)
+    : null
+  if (!token) return { kind: 'session', sessionId: null }
+  const [current] = await database
+    .select({ id: schema.session.id })
+    .from(schema.session)
+    .where(and(eq(schema.session.token, token), eq(schema.session.userId, userId)))
+    .limit(1)
+  return { kind: 'session', sessionId: current?.id ?? null }
+}
+
+/**
+ * Every Better Auth write that marks an account verified passes here, with the account it
+ * targets. The first such write for an account first takes back the access it gathered while
+ * unverified (see {@link revokeAccessBeforeFirstVerification}). A write that also changes the
+ * email proves a different address, and is left alone.
+ */
+function revokeAccessOnFirstVerification(
+  adapter: BetterAuthAdapter,
+  database: AuthDatabase
+): BetterAuthAdapter {
+  return {
+    ...adapter,
+    update: async (input) => {
+      const changes = input.update as { emailVerified?: unknown; email?: unknown }
+      const [target] = input.where
+      if (
+        input.model !== 'user' ||
+        changes.emailVerified !== true ||
+        input.where.length !== 1 ||
+        (target.operator ?? 'eq') !== 'eq' ||
+        typeof target.value !== 'string' ||
+        (target.field !== 'id' && target.field !== 'email')
+      ) {
+        return adapter.update(input)
+      }
+      const [account] = await database
+        .select({ id: schema.user.id, email: schema.user.email })
+        .from(schema.user)
+        .where(
+          target.field === 'id'
+            ? eq(schema.user.id, target.value)
+            : eq(schema.user.email, normalizeEmail(target.value))
+        )
+        .limit(1)
+      const keepsEmail =
+        typeof changes.email !== 'string' ||
+        normalizeEmail(changes.email) === normalizeEmail(account?.email ?? '')
+      if (account && keepsEmail) {
+        const proof = await readFirstVerificationProof(database, account.id)
+        await database.transaction((tx) =>
+          revokeAccessBeforeFirstVerification(tx, account.id, proof)
+        )
+      }
+      return adapter.update(input)
+    },
+  }
+}
+
 function createGuardedAdapter(options: BetterAuthOptions, database: AuthDatabase) {
   const base = drizzleAdapter(database, {
     provider: 'pg',
@@ -58,7 +142,10 @@ function createGuardedAdapter(options: BetterAuthOptions, database: AuthDatabase
     transaction: false,
   })(options)
   return throttleSessionSlides(
-    guardSubscriptionPlanWrites(guardOAuthProviderWrites(base, database))
+    revokeAccessOnFirstVerification(
+      guardSubscriptionPlanWrites(guardOAuthProviderWrites(base, database)),
+      database
+    )
   )
 }
 

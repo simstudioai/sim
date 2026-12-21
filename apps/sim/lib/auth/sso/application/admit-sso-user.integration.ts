@@ -17,6 +17,9 @@ vi.mock('@/lib/auth/session-policy', () => ({ applySessionPolicyToNewMember: vi.
 vi.mock('@/lib/billing/core/usage', () => ({ syncUsageLimitsFromSubscription: vi.fn() }))
 vi.mock('@/lib/billing/organizations/seats', () => ({ reconcileOrganizationSeats: vi.fn() }))
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
 
 async function loadRuntime() {
   const [
@@ -126,9 +129,9 @@ describe('SSO admission with a hosted SCIM directory in PostgreSQL', () => {
     await db.delete(schema.user).where(inArray(schema.user.id, [ownerId, userId]))
   })
 
-  async function admit() {
+  async function admit(sessionId = generateId()) {
     return runtime.admitSsoUser.execute({
-      principal: { kind: 'session', userId, sessionId: generateId() },
+      principal: { kind: 'session', userId, sessionId },
       input: { providerId },
     })
   }
@@ -223,6 +226,48 @@ describe('SSO admission with a hosted SCIM directory in PostgreSQL', () => {
     await db.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, userId))
 
     await expect(admit()).resolves.toEqual({ kind: 'already-member', organizationId, memberId })
+    expect(await emailVerified()).toBe(true)
+  })
+
+  it('keeps only the SSO sign-in and its session when it first verifies the address', async () => {
+    const { db, schema, eq } = runtime
+    await db
+      .insert(schema.member)
+      .values({ id: generateId(), userId, organizationId, role: 'member' })
+    await db.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, userId))
+    const now = new Date()
+    await db.insert(schema.account).values({
+      id: generateId(),
+      accountId: userId,
+      providerId: 'credential',
+      userId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    const [signedIn, earlier] = [generateId(), generateId()]
+    await db.insert(schema.session).values(
+      [signedIn, earlier].map((id) => ({
+        id,
+        token: generateId(),
+        userId,
+        expiresAt: new Date(now.getTime() + 3_600_000),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+
+    await admit(signedIn)
+
+    const sessions = await db
+      .select({ id: schema.session.id })
+      .from(schema.session)
+      .where(eq(schema.session.userId, userId))
+    const accounts = await db
+      .select({ providerId: schema.account.providerId })
+      .from(schema.account)
+      .where(eq(schema.account.userId, userId))
+    expect(sessions).toEqual([{ id: signedIn }])
+    expect(accounts).toEqual([{ providerId }])
     expect(await emailVerified()).toBe(true)
   })
 
