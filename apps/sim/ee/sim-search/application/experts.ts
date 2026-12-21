@@ -138,6 +138,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: SearchExpertsInput }) =>
     resolveKnowledgeOrganizationContext(input),
   async execute({ principal, input, request }) {
+    // actorless-unsupported: experts come from the person's own connected sources; a workflow run without a person is refused before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     /**
      * Accounted up front, as live search is: the evidence carries no stored provenance and is
