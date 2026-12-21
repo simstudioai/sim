@@ -1171,6 +1171,21 @@ describe('Webhook Trigger API Route', () => {
       expect(recordedWebhooks()).toEqual(['first'])
     })
 
+    it('records nothing when a legacy Slack alias on the path could not check the delivery', async () => {
+      verifySlackCustomBotCredentialRequestMock.mockResolvedValue(
+        new NextResponse(null, { status: 404 })
+      )
+      await deliverTo([
+        {
+          id: 'alias',
+          provider: 'slack',
+          providerConfig: { ingressMode: 'legacy_custom_bot', credentialId: 'credential-1' },
+        },
+        { id: 'first' },
+      ])
+      expect(recordedWebhooks()).toEqual([])
+    })
+
     it('records nothing when a legacy Slack alias on the path accepted the delivery', async () => {
       await deliverTo([
         {

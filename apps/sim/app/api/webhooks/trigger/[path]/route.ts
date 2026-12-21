@@ -153,6 +153,11 @@ function notDeliverableResponse(method: string): NextResponse {
     : methodNotAllowedResponse()
 }
 
+/** Whether a webhook turned the delivery away, rather than being unable to check it. */
+function isRefusal({ status }: NextResponse): boolean {
+  return status === 401 || status === 403
+}
+
 async function handleWebhookDelivery(
   request: NextRequest,
   requestId: string,
@@ -239,6 +244,8 @@ async function handleWebhookDelivery(
     )
   }
 
+  /** One target refusing a delivery meant for another is ordinary; all of them refusing it is not. */
+  let isRefusedByAll = true
   let authenticatedLegacySlackAlias = false
   let firstLegacySlackAuthError: NextResponse | null = null
   const legacySlackDispatchResults: WebhookDispatchResult[] = []
@@ -251,6 +258,7 @@ async function handleWebhookDelivery(
     })
     if (authError) {
       firstLegacySlackAuthError ??= authError
+      if (!isRefusal(authError)) isRefusedByAll = false
       continue
     }
 
@@ -262,6 +270,7 @@ async function handleWebhookDelivery(
       receivedAt,
     })
     authenticatedLegacySlackAlias = true
+    isRefusedByAll = false
     legacySlackDispatchResults.push(...dispatchResults)
   }
 
@@ -298,8 +307,6 @@ async function handleWebhookDelivery(
   }
   const dispatchTargetCount = directWebhooksForPath.length + legacySlackDispatchResults.length
 
-  /** One target refusing a delivery meant for another is ordinary; all of them refusing it is not. */
-  let isRefusedByAll = !authenticatedLegacySlackAlias
   let refusedBy: (typeof directWebhooksForPath)[number] | undefined
   const recordRefusedByAll = () => {
     if (isRefusedByAll && refusedBy) {
@@ -333,7 +340,7 @@ async function handleWebhookDelivery(
       requestId
     )
     if (authError) {
-      if (authError.status === 401 || authError.status === 403) refusedBy ??= target
+      if (isRefusal(authError)) refusedBy ??= target
       else isRefusedByAll = false
       if (dispatchTargetCount > 1) {
         logger.warn(`Auth failed for webhook ${foundWebhook.id}, continuing to next`, { requestId })
