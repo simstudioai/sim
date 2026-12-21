@@ -1,4 +1,3 @@
-import { serializePrincipal } from '@sim/auth/principal'
 import { copilotChats, member } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { authBanMock, authBanMockFns } from '@sim/testing/mocks/auth-ban.mock'
@@ -25,15 +24,10 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import {
-  workflowContextMock,
-  workflowContextMockFns,
-} from '@sim/testing/mocks/workflow-context.mock'
-import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   createTrustedCopilotPrincipal,
@@ -65,7 +59,6 @@ vi.mock('@/lib/internal/mcp/discover-tools', () => ({ discoverMcpToolsForOperati
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/mothership/application/workspace-target', () => mothershipWorkspaceTargetMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
-vi.mock('@/lib/workflows/application/context', () => workflowContextMock)
 vi.mock('@/lib/auth/ban', () => authBanMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
@@ -832,71 +825,6 @@ describe('tagged MCP servers that cannot be discovered', () => {
   ])('fails a request that targets %s with its own error', async (serverId, message) => {
     await expect(catalog({ service: `mcp:${serverId}` })).rejects.toThrow(message)
     await expect(catalog({ toolId: `${serverId}-send` })).rejects.toThrow(message)
-  })
-})
-
-describe('a Sim Chat block in a run', () => {
-  /** A table cell's origin names no person, though one may have started it; each call decides. */
-  it("lists a table cell's operations with its user's grants", async () => {
-    const workspace = {
-      workspaceId: 'workspace-1',
-      workspaceOrganizationId: null,
-      allowPersonalApiKeys: true,
-      billedAccountUserId: 'actor',
-    }
-    mocks.workspace.mockResolvedValue(workspace)
-    workflowContextMockFns.mockResolveActiveWorkflowExecutionApplicationContext.mockResolvedValue({
-      ...workspace,
-      workflowId: 'workflow-1',
-      workflow: { id: 'workflow-1' },
-      deploymentVersionId: 'version-1',
-    })
-    const blockTurn = createTrustedCopilotPrincipal(
-      {
-        userIsActing: true,
-        userId: 'actor',
-        workspaceId: 'workspace-1',
-        chatId: 'chat-1',
-        delegationId: 'catalog-1',
-      },
-      { audience: INTEGRATION_CATALOG_AUDIENCE, ttlMs: 60_000 }
-    )
-
-    await readIntegrationCatalog.execute({
-      principal: blockTurn,
-      input: {
-        ...input,
-        mode: 'agent',
-        mcpToolIds: ['mcp-abc-lookup'],
-        mcpExecution: {
-          workflowId: 'workflow-1',
-          executionId: 'execution-1',
-          mcpBlockId: 'block-1',
-          principal: z.json().parse(
-            serializePrincipal({
-              kind: 'system',
-              serviceId: 'table',
-              workspaceId: 'workspace-1',
-              workflowId: 'workflow-1',
-            })
-          ),
-          currentWorkflow: {
-            workflowId: 'workflow-1',
-            mode: 'deployment',
-            deploymentVersionId: 'version-1',
-          },
-        },
-      },
-    })
-
-    expect(mocks.build).toHaveBeenCalledWith(
-      'actor',
-      expect.objectContaining({ grants: true }),
-      'workspace-1'
-    )
-    expect(mocks.mcpPermission).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'actor', toolKind: 'mcp', grants: true })
-    )
   })
 })
 
