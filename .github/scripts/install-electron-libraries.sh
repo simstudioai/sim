@@ -4,8 +4,8 @@
 set -euo pipefail
 
 install_libraries() {
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 \
-    libgbm1 libxss1 libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-upgrade xvfb libgtk-3-0t64 libnss3 \
+    libasound2t64 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
 }
 
 if ! install_libraries; then
