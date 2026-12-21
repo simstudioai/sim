@@ -224,12 +224,14 @@ function SidePanel({ origin }: SidePanelProps) {
       )
     }
     const consumeIntent = async () => {
-      if (disposed || reference.busy() || busyRef.current || pendingRef.current) return
-      // A storage change during a pass gets a pass of its own instead of waiting for the sweep.
+      if (disposed) return
+      // A trigger during a pass, capture included, gets a pass of its own instead of waiting for
+      // the sweep: that pass returns at the guard below if the capture left a pending snapshot.
       if (consumingIntent) {
         consumeAgain = true
         return
       }
+      if (reference.busy() || busyRef.current || pendingRef.current) return
       consumingIntent = true
       try {
         const window = await currentWindow

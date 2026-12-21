@@ -1210,19 +1210,21 @@ export class TabClosedOnReleaseError extends Error {
  * milliseconds before Electron destroys the WebContents, so a detached debugger on a live tab
  * waits for that destruction rather than reading the tab as open.
  */
-async function isTabClosing(contents: WebContents): Promise<boolean> {
+async function isTabClosing(contents: WebContents, signal?: AbortSignal): Promise<boolean> {
   if (contents.isDestroyed()) return true
-  if (contents.debugger.isAttached()) return false
+  if (contents.debugger.isAttached() || signal?.aborted) return false
   return new Promise<boolean>((resolve) => {
-    const destroyed = () => {
+    const settle = (closing: boolean) => {
       clearTimeout(timer)
-      resolve(true)
-    }
-    const timer = setTimeout(() => {
       contents.removeListener('destroyed', destroyed)
-      resolve(contents.isDestroyed())
-    }, INPUT_COMMAND_TIMEOUT_MS)
+      signal?.removeEventListener('abort', aborted)
+      resolve(closing)
+    }
+    const destroyed = () => settle(true)
+    const aborted = () => settle(contents.isDestroyed())
+    const timer = setTimeout(() => settle(contents.isDestroyed()), INPUT_COMMAND_TIMEOUT_MS)
     contents.once('destroyed', destroyed)
+    signal?.addEventListener('abort', aborted, { once: true })
   })
 }
 
@@ -1285,7 +1287,7 @@ export async function clickAt(
           clickCount: count,
         })
       } catch (error) {
-        if (finalReleaseToLiveTab && (await isTabClosing(contents)))
+        if (finalReleaseToLiveTab && (await isTabClosing(contents, signal)))
           throw new TabClosedOnReleaseError()
         throw error
       }
