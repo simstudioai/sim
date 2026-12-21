@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /**
  * Keeps personal API keys and OAuth access tokens admitted together in semantic
- * operation policies. Resolves local named arrays and spreads; an unreadable
- * value policy fails the audit instead of disappearing from its coverage.
+ * operation policies. Resolves spreads, conditionals (each branch is checked as
+ * its own policy), and names bound exactly once in the file, by a `const`; an
+ * unreadable value policy fails the audit instead of disappearing from its coverage.
  * Principal branching and declarations outside application/operations.ts still
  * require application authorization tests.
  */
@@ -12,13 +13,10 @@ import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SCAN_ROOTS = [
-  'apps/sim/lib',
-  'apps/sim/ee/audit-logs',
-  'apps/sim/ee/data-drains',
-  'apps/sim/ee/organization-usage',
-]
+const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/ee']
 const OPERATIONS_FILE = 'operations.ts'
+/** Bounds the policies one declaration's conditionals can expand into. */
+const MAX_ALTERNATIVES = 64
 
 /** The pair that must travel together. */
 export const USER_CREDENTIAL_PRINCIPAL_KINDS = ['personal_api_key', 'oauth_access_token'] as const
@@ -41,26 +39,65 @@ function walk(directory: string, into: string[]): string[] {
 
 interface PrincipalKindDeclaration {
   line: number
-  kinds: string[]
-  unresolved?: boolean
+  /** Every kind list the policy can produce: one per combination of conditional branches. */
+  alternatives: string[][]
+  unresolved?: 'unreadable' | 'too-many-branches'
+}
+
+/** Raised when a policy's conditionals expand past {@link MAX_ALTERNATIVES}. */
+class TooManyBranches extends Error {}
+
+/** Names a binding can be declared under, so a constant is trusted only when nothing shadows it. */
+function bindingName(node: ts.Node): string | undefined {
+  if (
+    (ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isImportClause(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isNamespaceImport(node) ||
+      ts.isImportEqualsDeclaration(node)) &&
+    node.name &&
+    ts.isIdentifier(node.name)
+  ) {
+    return node.name.text
+  }
+  return undefined
 }
 
 /** Reads value policies and literal tuple declarations, without matching comments or strings. */
 export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclaration[] {
   const file = ts.createSourceFile(OPERATIONS_FILE, source, ts.ScriptTarget.Latest, true)
-  const constants = new Map<string, ts.Expression>()
+  const bindingCounts = new Map<string, number>()
+  const constInitializers = new Map<string, ts.Expression>()
   const declarations: PrincipalKindDeclaration[] = []
 
   function collect(node: ts.Node): void {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      constants.set(node.name.text, node.initializer)
+    const name = bindingName(node)
+    if (name) bindingCounts.set(name, (bindingCounts.get(name) ?? 0) + 1)
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer &&
+      ts.isVariableDeclarationList(node.parent) &&
+      node.parent.flags & ts.NodeFlags.Const
+    ) {
+      constInitializers.set(node.name.text, node.initializer)
     }
     ts.forEachChild(node, collect)
   }
   collect(file)
 
-  function readKinds(node: ts.Node, seen = new Set<string>()): string[] | undefined {
-    if (ts.isStringLiteral(node)) return [node.text]
+  /** A name resolves only when it is bound once in the file, by a `const`, so scope cannot matter. */
+  function constantValue(name: string): ts.Expression | undefined {
+    return bindingCounts.get(name) === 1 ? constInitializers.get(name) : undefined
+  }
+
+  function readKinds(node: ts.Node, seen = new Set<string>()): string[][] | undefined {
+    if (ts.isStringLiteral(node)) return [[node.text]]
     if (ts.isLiteralTypeNode(node)) return readKinds(node.literal, seen)
     if (ts.isTypeOperatorNode(node)) return readKinds(node.type, seen)
     if (
@@ -81,38 +118,75 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
       return readKinds(node.arguments[0], seen)
     }
     if (ts.isIdentifier(node)) {
-      const initializer = constants.get(node.text)
+      const initializer = constantValue(node.text)
       if (!initializer || seen.has(node.text)) return undefined
       return readKinds(initializer, new Set([...seen, node.text]))
     }
     if (ts.isSpreadElement(node)) return readKinds(node.expression, seen)
+    if (ts.isConditionalExpression(node)) {
+      const whenTrue = readKinds(node.whenTrue, seen)
+      const whenFalse = readKinds(node.whenFalse, seen)
+      if (!whenTrue || !whenFalse) return undefined
+      const alternatives = [...whenTrue, ...whenFalse]
+      if (alternatives.length > MAX_ALTERNATIVES) throw new TooManyBranches()
+      return alternatives
+    }
     if (ts.isArrayLiteralExpression(node) || ts.isTupleTypeNode(node)) {
-      const kinds: string[] = []
+      let alternatives: string[][] = [[]]
       for (const element of node.elements) {
         const resolved = readKinds(element, seen)
         if (!resolved) return undefined
-        kinds.push(...resolved)
+        alternatives = alternatives.flatMap((prefix) =>
+          resolved.map((kinds) => [...prefix, ...kinds])
+        )
+        if (alternatives.length > MAX_ALTERNATIVES) throw new TooManyBranches()
       }
-      return kinds
+      return alternatives
     }
     return undefined
   }
 
-  function visit(node: ts.Node): void {
+  /**
+   * The expression a `principalKinds` member declares, `undefined` when it declares none, or
+   * `null` for any other node.
+   */
+  function policyValue(node: ts.Node): ts.Node | undefined | null {
     if (
-      (ts.isPropertyAssignment(node) || ts.isPropertySignature(node)) &&
-      node.name.getText(file).replace(/['"]/g, '') === 'principalKinds'
+      !(
+        ts.isPropertyAssignment(node) ||
+        ts.isPropertySignature(node) ||
+        ts.isPropertyDeclaration(node) ||
+        ts.isShorthandPropertyAssignment(node)
+      ) ||
+      node.name.getText(file).replace(/['"]/g, '') !== 'principalKinds'
     ) {
-      const value = ts.isPropertyAssignment(node) ? node.initializer : node.type
-      const kinds = value && readKinds(value)
-      /** Generic interfaces are checked at their concrete value definitions. */
-      if (kinds || ts.isPropertyAssignment(node)) {
-        declarations.push({
-          line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
-          kinds: kinds ?? [],
-          ...(kinds ? {} : { unresolved: true }),
-        })
+      return null
+    }
+    if (ts.isPropertyAssignment(node)) return node.initializer
+    if (ts.isShorthandPropertyAssignment(node)) return node.name
+    if (ts.isPropertyDeclaration(node)) return node.initializer ?? node.type
+    return node.type
+  }
+
+  /** A type-only member is checked at its concrete value definitions, so it may stay unread. */
+  function isTypeOnly(node: ts.Node): boolean {
+    return ts.isPropertySignature(node) || (ts.isPropertyDeclaration(node) && !node.initializer)
+  }
+
+  function visit(node: ts.Node): void {
+    const value = policyValue(node)
+    if (value !== null) {
+      const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1
+      let alternatives: string[][] | undefined
+      let unresolved: PrincipalKindDeclaration['unresolved'] = 'unreadable'
+      try {
+        alternatives = value && readKinds(value)
+      } catch (error) {
+        if (!(error instanceof TooManyBranches)) throw error
+        unresolved = 'too-many-branches'
       }
+      if (alternatives) declarations.push({ line, alternatives })
+      else if (!isTypeOnly(node)) declarations.push({ line, alternatives: [], unresolved })
     }
     ts.forEachChild(node, visit)
   }
@@ -122,40 +196,49 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
 
 /** One operations file's findings, so the assertion is testable without a tree on disk. */
 export function auditSource(file: string, source: string): { findings: Finding[]; pairs: number } {
-  const findings: Finding[] = []
+  const findings = new Map<string, Finding>()
   let pairs = 0
   const [personal, oauth] = USER_CREDENTIAL_PRINCIPAL_KINDS
+  const report = (line: number, message: string) =>
+    findings.set(`${line}:${message}`, { file, line, message })
 
-  for (const literal of parsePrincipalKindLiterals(source)) {
-    if (literal.unresolved) {
-      findings.push({
-        file,
-        line: literal.line,
-        message:
-          'Cannot resolve principalKinds; use a literal or a local constant so credential parity is audited.',
-      })
+  for (const declaration of parsePrincipalKindLiterals(source)) {
+    if (declaration.unresolved === 'too-many-branches') {
+      report(
+        declaration.line,
+        `principalKinds has more than ${MAX_ALTERNATIVES} branch combinations; split the policy so credential parity is audited.`
+      )
       continue
     }
-    const hasPersonal = literal.kinds.includes(personal)
-    const hasOauth = literal.kinds.includes(oauth)
-    if (hasPersonal && hasOauth) {
-      pairs++
+    if (declaration.unresolved) {
+      report(
+        declaration.line,
+        'Cannot resolve principalKinds; use a literal or a local constant so credential parity is audited.'
+      )
       continue
     }
-    if (!hasPersonal && !hasOauth) continue
-    const named = hasPersonal ? personal : oauth
-    const missing = hasPersonal ? oauth : personal
-    findings.push({
-      file,
-      line: literal.line,
-      message:
+    let admitsPair = false
+    for (const kinds of declaration.alternatives) {
+      const hasPersonal = kinds.includes(personal)
+      const hasOauth = kinds.includes(oauth)
+      if (hasPersonal && hasOauth) {
+        admitsPair = true
+        continue
+      }
+      if (!hasPersonal && !hasOauth) continue
+      const named = hasPersonal ? personal : oauth
+      const missing = hasPersonal ? oauth : personal
+      report(
+        declaration.line,
         `principalKinds names '${named}' without '${missing}'. A personal API key and an OAuth ` +
-        'access token are the same authorization class — a person acting through their own ' +
-        'bearer credential — so an operation admits both or neither. Add the missing kind.',
-    })
+          'access token are the same authorization class — a person acting through their own ' +
+          'bearer credential — so an operation admits both or neither. Add the missing kind.'
+      )
+    }
+    if (admitsPair) pairs++
   }
 
-  return { findings, pairs }
+  return { findings: [...findings.values()], pairs }
 }
 
 function main(): void {
