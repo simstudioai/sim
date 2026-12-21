@@ -24,11 +24,16 @@ export interface EmailVerificationStep {
 const providerList = new Intl.ListFormat('en', { type: 'disjunction' })
 
 /**
- * Resolves on the server which {@link EmailVerificationRoute} this deployment offers. Codes go
- * through the email sign-in endpoints, so turning email sign-in off turns them off too.
+ * Whether this deployment can email someone a code to verify their address with. Codes go through
+ * the email sign-in endpoints, so turning email sign-in off turns them off too.
  */
+export function canSendVerificationCodes(): boolean {
+  return isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()
+}
+
+/** Resolves on the server which {@link EmailVerificationRoute} this deployment offers. */
 export async function resolveEmailVerificationRoute(): Promise<EmailVerificationRoute> {
-  if (isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()) return { kind: 'code' }
+  if (canSendVerificationCodes()) return { kind: 'code' }
   const [{ googleAvailable, githubAvailable }, ssoAvailable] = await Promise.all([
     getOAuthProviderStatus(),
     isSsoEnabled && hasAnySignInCapableSsoProvider(),

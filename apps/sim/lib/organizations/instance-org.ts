@@ -29,6 +29,7 @@ import { env } from '@/lib/core/config/env'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx } from '@/lib/db/types'
+import { hasPostponedJoin, recordPostponedJoin } from '@/lib/organizations/postponed-join'
 
 const logger = createLogger('InstanceOrganization')
 
@@ -297,6 +298,9 @@ export async function joinInstanceOrganization(userId: string): Promise<void> {
       skipSeatValidation: true,
     })
 
+    /** Another sign-in of the same account joined it first. */
+    if (result.failureCode === 'already-member') return
+
     if (!result.success) {
       logger.error('Failed to add user to the instance organization', {
         userId,
@@ -315,4 +319,35 @@ export async function joinInstanceOrganization(userId: string): Promise<void> {
       error: getErrorMessage(error),
     })
   }
+}
+
+/**
+ * Remembers that a new account joins the instance organization once it signs in, for an account
+ * that has not verified its email yet. Kept as a record rather than worked out at sign-in, where a
+ * member who was removed looks the same as one who never joined. Like
+ * {@link joinInstanceOrganization}, it never throws.
+ */
+export async function postponeInstanceOrganizationJoin(userId: string): Promise<void> {
+  if (!isInstanceOrganizationMode()) return
+
+  try {
+    await recordPostponedJoin(db, userId)
+  } catch (error) {
+    logger.error('Failed to postpone joining the instance organization', {
+      userId,
+      error: getErrorMessage(error),
+    })
+  }
+}
+
+/**
+ * Joins an account whose join was postponed, as it signs in. Writing the membership clears the
+ * record, so a join that fails is tried again at the next sign-in.
+ */
+export async function finishPostponedInstanceOrganizationJoin(
+  userId: string,
+  executor: DbOrTx
+): Promise<void> {
+  if (!isInstanceOrganizationMode()) return
+  if (await hasPostponedJoin(executor, userId)) await joinInstanceOrganization(userId)
 }

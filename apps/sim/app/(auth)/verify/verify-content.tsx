@@ -19,6 +19,7 @@ export function VerifyContent({
   const {
     otp,
     email,
+    isSignInWaiting,
     status,
     isResending,
     resendCountdown,
@@ -41,7 +42,9 @@ export function VerifyContent({
             : !isEmailVerificationEnabled
               ? 'Email verification is disabled. Redirecting...'
               : hasEmailService
-                ? `We sent a verification code to ${email || 'your email'}`
+                ? isSignInWaiting
+                  ? `If ${email} can sign in here, we sent it a verification code.`
+                  : `We sent a verification code to ${email || 'your email'}`
                 : !isProduction
                   ? 'Email delivery is not configured on this development deployment.'
                   : 'Email verification is enabled, but no email service is configured.'
@@ -64,16 +67,18 @@ export function VerifyContent({
             help={
               !hasEmailService
                 ? undefined
-                : hasAccount
-                  ? 'Check your spam folder.'
-                  : 'Check your spam folder, or sign up with a different email address.'
+                : isSignInWaiting
+                  ? 'Check your spam folder, or ask your administrator whether this address can sign in.'
+                  : hasAccount
+                    ? 'Check your spam folder.'
+                    : 'Check your spam folder, or sign up with a different email address.'
             }
           />
 
           {!hasAccount && (
             <AuthNavPrompt
-              href='/signup'
-              linkLabel='Back to sign up'
+              href={isSignInWaiting ? '/login' : '/signup'}
+              linkLabel={isSignInWaiting ? 'Back to sign in' : 'Back to sign up'}
               onNavigate={() => {
                 if (typeof window !== 'undefined') {
                   sessionStorage.removeItem('verificationEmail')

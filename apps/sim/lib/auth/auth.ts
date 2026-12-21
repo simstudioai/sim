@@ -83,6 +83,11 @@ import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { getSessionSubject, prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import {
+  assertAccountCreationAdmitted,
+  awaitsVerification,
+  signInAdmissionPlugin,
+} from '@/lib/auth/sign-in-admission'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
@@ -203,7 +208,10 @@ import {
 import { fetchSalesforceInstanceUrl } from '@/lib/oauth/salesforce-instance.server'
 import { extractSlackTeamId, fanOutSlackTokenChain } from '@/lib/oauth/slack'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
-import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
+import {
+  joinInstanceOrganization,
+  postponeInstanceOrganizationJoin,
+} from '@/lib/organizations/instance-org'
 import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
 import {
@@ -417,13 +425,11 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user, context) => {
-          const accessControl = await getAccessControlConfig()
-          if (!isEmailAdmittedByAccessControl(user.email, accessControl)) {
-            throw new APIError('FORBIDDEN', {
-              code: ACCESS_RESTRICTED_ERROR_CODE,
-              message: ACCESS_RESTRICTED_MESSAGE,
-            })
-          }
+          assertAccountCreationAdmitted(
+            { email: user.email, emailVerified: user.emailVerified },
+            context,
+            await getAccessControlConfig()
+          )
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
           await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
           if (context) registeringContexts.add(context.context)
@@ -479,9 +485,14 @@ export const auth = betterAuth({
            * workspace list, so their first workspace is created org-owned and
            * org-scoped enterprise settings apply to it from the start. No-ops
            * unless `INSTANCE_ORG_NAME` is set, and swallows its own failures so
-           * organization setup can never block a signup.
+           * organization setup can never block a signup. An account that still has to
+           * verify its email joins only once it has.
            */
-          await joinInstanceOrganization(user.id)
+          if (awaitsVerification(user, context, await getAccessControlConfig())) {
+            await postponeInstanceOrganizationJoin(user.id)
+          } else {
+            await joinInstanceOrganization(user.id)
+          }
 
           if (isHosted && user.email && user.emailVerified) {
             try {
@@ -1531,6 +1542,7 @@ export const auth = betterAuth({
       allowPasswordless: true,
     }),
     twoFactorGuardPlugin(),
+    signInAdmissionPlugin(),
     oneTimeToken({
       /**
        * Minutes, and deliberately close to zero. A one-time token redeems through

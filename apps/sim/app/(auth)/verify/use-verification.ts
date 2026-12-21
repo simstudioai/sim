@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { normalizeEmail } from '@sim/utils/string'
+import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { useSearchParams } from 'next/navigation'
 import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { client, useSession } from '@/lib/auth/client'
-import { SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
+import { ACCESS_RESTRICTED_ERROR_CODE, SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
 import {
   type AppSession,
   extractSessionDataFromAuthClientResult,
@@ -15,6 +15,12 @@ import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 
 const logger = createLogger('useVerification')
+
+/** Refusals that a right code can still meet, and that explain themselves. */
+const POLICY_REFUSAL_CODES = new Set<string | undefined>([
+  SSO_REQUIRED_ERROR_CODE,
+  ACCESS_RESTRICTED_ERROR_CODE,
+])
 
 /** How long after a code is sent before another may be requested. */
 const RESEND_COOLDOWN_SECONDS = 30
@@ -84,6 +90,8 @@ interface UseVerificationParams {
 interface UseVerificationReturn {
   otp: string
   email: string
+  /** A provider sign-in is waiting for this email to be verified, and there is no session yet. */
+  isSignInWaiting: boolean
   status: VerificationStatus
   isResending: boolean
   /** Seconds until another code may be requested; 0 when it may be now. */
@@ -106,7 +114,7 @@ export function useVerification({
   isEmailVerificationEnabled,
 }: UseVerificationParams): UseVerificationReturn {
   const searchParams = useSearchParams()
-  const { data: session, refetch: refetchSession } = useSession()
+  const { data: session, isPending: isSessionPending, refetch: refetchSession } = useSession()
   const [otp, setOtp] = useState('')
   const [storedEmail, setStoredEmail] = useState('')
   const [status, setStatus] = useState<VerificationStatus>('idle')
@@ -121,7 +129,9 @@ export function useVerification({
 
   const sessionEmail = session?.user?.email
   const sessionVerified = session?.user?.emailVerified === true
-  const email = sessionEmail || storedEmail
+  const emailParam = searchParams.get('email')
+  const signInEmail = emailParam && isValidEmailSyntax(emailParam) ? emailParam : null
+  const email = signInEmail || sessionEmail || storedEmail
   const isOtpComplete = otp.length === 6
 
   const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
@@ -196,11 +206,12 @@ export function useVerification({
       } else {
         logger.info('Setting invalid OTP state - API error response')
         /**
-         * A refusal by policy — an organization requiring single sign-on — is not a bad code, and
-         * telling the person to re-check their code sends them round a loop they cannot exit.
+         * A refusal by policy — an organization requiring single sign-on, or an address the
+         * deployment does not let in — is not a bad code, and telling the person to re-check their
+         * code sends them round a loop they cannot exit.
          */
         const message =
-          response?.error?.code === SSO_REQUIRED_ERROR_CODE && response.error.message
+          POLICY_REFUSAL_CODES.has(response?.error?.code) && response?.error?.message
             ? response.error.message
             : 'Invalid verification code. Please check and try again.'
         setStatus('error')
@@ -293,13 +304,18 @@ export function useVerification({
   /**
    * Signup and sign-in arrive with a code already on its way. A page that sends a signed-in,
    * unverified person here asks for one with `sendCode`, sent once per visit to the session's
-   * own address: a signup address left in this tab's storage may belong to someone else.
+   * own address: a signup address left in this tab's storage may belong to someone else. A sign-in
+   * that is waiting names its address, which needs no code if this browser's session has since
+   * verified it.
    */
   useEffect(() => {
-    if (!sendCodeOnOpen || !sessionEmail || sessionVerified || codeSentOnOpenTo.current) return
-    codeSentOnOpenTo.current = sessionEmail
+    const codeEmail = signInEmail || sessionEmail
+    if (!sendCodeOnOpen || isSessionPending || !codeEmail || codeSentOnOpenTo.current) return
+    const isOwnEmail = normalizeEmail(codeEmail) === normalizeEmail(sessionEmail ?? '')
+    if (isOwnEmail && sessionVerified) return
+    codeSentOnOpenTo.current = codeEmail
     resendCode()
-  }, [sendCodeOnOpen, sessionEmail, sessionVerified])
+  }, [sendCodeOnOpen, isSessionPending, signInEmail, sessionEmail, sessionVerified])
 
   /** Nothing is left to verify, as when another tab finished first, so go on to the destination. */
   useEffect(() => {
@@ -344,6 +360,7 @@ export function useVerification({
   return {
     otp,
     email,
+    isSignInWaiting: Boolean(signInEmail),
     status,
     isResending,
     resendCountdown,
@@ -352,7 +369,7 @@ export function useVerification({
     hasEmailService,
     isProduction,
     isEmailVerificationEnabled,
-    hasAccount: sendCodeOnOpen && Boolean(sessionEmail),
+    hasAccount: sendCodeOnOpen && !signInEmail && Boolean(sessionEmail),
     verifyCode,
     resendCode,
     handleOtpChange,

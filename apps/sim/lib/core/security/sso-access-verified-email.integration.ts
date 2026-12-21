@@ -24,7 +24,7 @@ import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-ma
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { generateId } from '@sim/utils/id'
 import { hashPassword } from 'better-auth/crypto'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -63,12 +63,18 @@ const chatId = generateId()
 const identifier = `sso-${chatId}`
 const fileId = generateId()
 const token = generateId()
+let visitorSessionId: string
 
+/** Sends the visitor's cookies, as their browser does on the verify page. */
 function authRequest(path: string, body: object) {
   return auth.handler(
     new Request(`http://localhost:3000/api/auth${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        cookie: requestHeaders.current.get('cookie') ?? '',
+      },
       body: JSON.stringify(body),
     })
   )
@@ -229,11 +235,17 @@ beforeAll(async () => {
       .map((value) => value.split(';')[0])
       .join('; '),
   })
+  const [opened] = await db.select().from(session).where(eq(session.userId, visitorId))
+  visitorSessionId = opened.id
 }, 90_000)
 
 beforeEach(async () => {
   emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
   await setVisitorVerified(false)
+  /** Each test starts with only the visitor's own browser signed in. */
+  await db
+    .delete(session)
+    .where(and(eq(session.userId, visitorId), ne(session.id, visitorSessionId)))
 })
 
 afterAll(async () => {

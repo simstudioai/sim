@@ -4,6 +4,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, ne } from 'drizzle-orm'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import type { DbTransaction } from '@/lib/db/types'
+import { clearPostponedJoinTx } from '@/lib/organizations/postponed-join'
 
 const ORGANIZATION_SLUG_REGEX = /^[a-z0-9-_]+$/
 
@@ -116,6 +117,7 @@ export async function createOrganizationWithOwnerTx(
     role: 'owner',
     createdAt: now,
   })
+  await clearPostponedJoinTx(tx, ownerUserId)
 
   return { organizationId, memberId }
 }

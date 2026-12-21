@@ -53,19 +53,24 @@ export function isEmailBlockedByAccessControl(
   return isEmailInDenylist(normalized, config.blockedSignupDomains)
 }
 
+/** Whether only the addresses on a list may sign in. */
+export function hasLoginAllowlist(config: AccessControlConfig): boolean {
+  return config.allowedLoginEmails.length > 0 || config.allowedLoginDomains.length > 0
+}
+
 /**
  * True when the email may hold an account and sign in: not blocked, and on the login allowlist
- * when one is configured. Call it wherever the address becomes known, because a social or SSO
- * sign-in request carries none.
+ * when one is configured. It says nothing about whether the email is verified; the checks that
+ * create accounts and sessions are in `sign-in-admission.ts`.
  */
 export function isEmailAdmittedByAccessControl(
   email: string | undefined | null,
   config: AccessControlConfig
 ): boolean {
   if (isEmailBlockedByAccessControl(email, config)) return false
-  const { allowedLoginEmails, allowedLoginDomains } = config
-  if (allowedLoginEmails.length === 0 && allowedLoginDomains.length === 0) return true
+  if (!hasLoginAllowlist(config)) return true
   if (!email) return false
+  const { allowedLoginEmails, allowedLoginDomains } = config
   const normalized = normalizeEmail(email)
   return (
     allowedLoginEmails.includes(normalized) || allowedLoginDomains.includes(emailDomain(normalized))

@@ -101,6 +101,14 @@ const DERIVED_SESSION_PATHS = new Set([
 ])
 
 /**
+ * Whether the endpoint creating a session continues a sign-in that already passed its checks: a
+ * second factor, or a session someone holds that is re-issued or handed over.
+ */
+export function continuesEarlierSignIn(path: string): boolean {
+  return SECOND_FACTOR_PATHS.has(path) || DERIVED_SESSION_PATHS.has(path)
+}
+
+/**
  * Refuses a session that would let a two-factor user, or a member who still has to enroll, skip
  * the second factor. Every endpoint that creates sessions is either challenged after it runs,
  * proves the second factor itself, or re-issues a session that already passed; an endpoint that
@@ -116,8 +124,7 @@ export async function assertTwoFactorAllowsSession(
   executor: DbOrTx
 ): Promise<void> {
   if (!path) return
-  if (isFirstFactorPath(path) || SECOND_FACTOR_PATHS.has(path) || DERIVED_SESSION_PATHS.has(path))
-    return
+  if (isFirstFactorPath(path) || continuesEarlierSignIn(path)) return
 
   const state = await getTwoFactorState(userId, executor)
   if (!state.enabled && !needsTwoFactorSetup(state)) return

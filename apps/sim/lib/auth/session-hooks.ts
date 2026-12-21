@@ -3,14 +3,18 @@ import { createLogger } from '@sim/logger'
 import type { Session } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { eq } from 'drizzle-orm'
-import { getAccessControlConfig, isEmailAdmittedByAccessControl } from '@/lib/auth/access-control'
-import { ACCESS_RESTRICTED_ERROR_CODE, ACCESS_RESTRICTED_MESSAGE } from '@/lib/auth/constants'
+import { getAccessControlConfig } from '@/lib/auth/access-control'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
+import { assertSessionAdmitted, type SignInContext } from '@/lib/auth/sign-in-admission'
 import { assertSsoRequirementSatisfied, satisfiesSsoRequirement } from '@/lib/auth/sso-policy'
 import { assertTwoFactorAllowsSession } from '@/lib/auth/two-factor/guard'
+import { finishPostponedInstanceOrganizationJoin } from '@/lib/organizations/instance-org'
 
 const logger = createLogger('SessionHooks')
+
+/** An administrator looking into an account, not its owner signing in. */
+const IMPERSONATION_PATH = '/admin/impersonate-user'
 
 /** Whose session each Better Auth request tried to create, keyed by the request's auth context. */
 const sessionSubjects = new WeakMap<object, string>()
@@ -28,17 +32,23 @@ export function getSessionSubject(authContext: object): string | undefined {
  * Rejects accounts access control does not admit and applies membership policy using the adapter's
  * current transaction.
  * `context` is the endpoint creating the session; its path is what tells an organization's sign-in
- * requirement whether this session came from the identity provider.
+ * requirement whether this session came from the identity provider, and the login allowlist whether
+ * the email still has to be verified.
  */
 export async function prepareSessionForCreation<T extends Session>(
   session: T,
-  context?: { path?: string; context?: object } | null
+  context?: SignInContext | null
 ) {
   if (context?.context) sessionSubjects.set(context.context, session.userId)
   const executor = getAuthDatabase()
   const accessControl = await getAccessControlConfig()
   const [sessionUser] = await executor
-    .select({ email: user.email, suspendedAt: user.suspendedAt })
+    .select({
+      id: user.id,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      suspendedAt: user.suspendedAt,
+    })
     .from(user)
     .where(eq(user.id, session.userId))
     .limit(1)
@@ -50,21 +60,22 @@ export async function prepareSessionForCreation<T extends Session>(
     })
   }
 
-  if (!isEmailAdmittedByAccessControl(sessionUser?.email, accessControl)) {
-    logger.warn('Blocking session creation for an account access control does not admit', {
-      userId: session.userId,
-    })
-    throw new APIError('FORBIDDEN', {
-      code: ACCESS_RESTRICTED_ERROR_CODE,
-      message: ACCESS_RESTRICTED_MESSAGE,
-    })
-  }
+  assertSessionAdmitted(
+    sessionUser ?? { email: '', emailVerified: false },
+    context ?? null,
+    accessControl
+  )
 
   /**
    * Before the membership fallback below, which admits a sign-in when its read fails: a two-factor
    * state that cannot be read must refuse, never admit.
    */
   await assertTwoFactorAllowsSession(session.userId, context?.path, executor)
+
+  /** Before the membership is read, so the first session already opens in the organization. */
+  if (context?.path !== IMPERSONATION_PATH) {
+    await finishPostponedInstanceOrganizationJoin(session.userId, executor)
+  }
 
   /**
    * A membership that cannot be read is not a membership that does not exist, so a failed lookup

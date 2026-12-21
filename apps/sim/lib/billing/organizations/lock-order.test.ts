@@ -241,6 +241,7 @@ describe('workspace payer-change transaction lock ordering', () => {
       execute: async () => [{ acquired: true }],
       select,
       selectDistinct: select,
+      delete: () => ({ where: async () => undefined }),
       insert: () => ({
         values: () => ({
           onConflictDoUpdate: async () => undefined,

@@ -152,15 +152,30 @@ export const ACCESS_RESTRICTED_ERROR_CODE = 'ACCESS_RESTRICTED'
 export const ACCESS_RESTRICTED_MESSAGE = 'Access restricted. Please contact your administrator.'
 
 /**
- * Whether a provider callback's `error` param is this refusal. Better Auth 1.6 redirects a refused
- * session with the code and a refused account creation with the message, whose spaces the social
- * and SAML callbacks turn into underscores and the OIDC callback keeps.
+ * How a sign-in refused because its provider did not confirm the email identifies itself. The same
+ * whether or not the address is on the allowlist, since the person has not shown it is theirs.
  */
+export const EMAIL_UNCONFIRMED_ERROR_CODE = 'EMAIL_UNCONFIRMED'
+
+export const EMAIL_UNCONFIRMED_MESSAGE =
+  'Your sign-in provider didn’t confirm that this email address is yours. Sign in another way, or contact your administrator.'
+
+/**
+ * Whether a provider callback's `error` param is the refusal with this code and message. Better
+ * Auth 1.6 redirects a refused session with the code and a refused account creation with the
+ * message, whose spaces the social and SAML callbacks turn into underscores and the OIDC callback
+ * keeps.
+ */
+function isRefusalRedirect(error: string, code: string, message: string): boolean {
+  return error === code || error.replaceAll('_', ' ') === message
+}
+
 export function isAccessRestrictedRedirect(error: string): boolean {
-  return (
-    error === ACCESS_RESTRICTED_ERROR_CODE ||
-    error.replaceAll('_', ' ') === ACCESS_RESTRICTED_MESSAGE
-  )
+  return isRefusalRedirect(error, ACCESS_RESTRICTED_ERROR_CODE, ACCESS_RESTRICTED_MESSAGE)
+}
+
+export function isEmailUnconfirmedRedirect(error: string): boolean {
+  return isRefusalRedirect(error, EMAIL_UNCONFIRMED_ERROR_CODE, EMAIL_UNCONFIRMED_MESSAGE)
 }
 
 /**

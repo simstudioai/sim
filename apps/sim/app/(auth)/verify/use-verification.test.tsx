@@ -263,3 +263,67 @@ describe('a right code whose new session is refused', () => {
     expect(result.current.errorMessage).toBe(refusal.message)
   })
 })
+
+describe('a provider sign-in waiting for its email to be verified', () => {
+  const destination = '/desktop/auth?state=s&port=1'
+  const waiting = { email: 'member@example.com', type: 'email-verification' }
+
+  beforeEach(() => {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({
+        sendCode: 'true',
+        redirectAfter: destination,
+        email: 'member@example.com',
+      })
+    )
+    authClientMockFns.mockUseSession.mockReturnValue({ data: null, refetch: vi.fn() })
+  })
+
+  it('sends one code to its address once the session is known, whoever is signed in here', async () => {
+    authClientMockFns.mockUseSession.mockReturnValue({
+      data: null,
+      isPending: true,
+      refetch: vi.fn(),
+    })
+    const result = renderVerification()
+    await act(async () => {})
+    expect(mocks.resend).not.toHaveBeenCalled()
+
+    authClientMockFns.mockUseSession.mockReturnValue(otherAccount)
+    result.rerender()
+    await act(async () => {})
+    expect(mocks.resend.mock.calls).toEqual([[waiting]])
+    expect(result.current).toMatchObject({ isSignInWaiting: true, hasAccount: false })
+  })
+
+  it('takes the account to the destination of the sign-in after the right code', async () => {
+    const location = stubLocation()
+    const result = renderVerification()
+    await act(async () => {})
+    act(() => result.current.handleOtpChange('123456'))
+    await act(() => vi.advanceTimersByTimeAsync(1_300))
+    expect(mocks.verify).toHaveBeenCalledWith({ email: 'member@example.com', otp: '123456' })
+    expect(location.href).toBe(destination)
+  })
+
+  it('says the address may not sign in instead of blaming a right code', async () => {
+    const message = 'Access restricted. Please contact your administrator.'
+    mocks.verify.mockResolvedValue({ error: { code: 'ACCESS_RESTRICTED', message } })
+    const result = renderVerification()
+    await act(async () => {})
+    act(() => result.current.handleOtpChange('123456'))
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(result.current.errorMessage).toBe(message)
+  })
+})
+
+it('ignores an email in the link that is not an address', async () => {
+  authClientMockFns.mockUseSession.mockReturnValue({ data: null, refetch: vi.fn() })
+  nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+    new URLSearchParams({ sendCode: 'true', email: 'Call this number to unlock your account' })
+  )
+  const result = renderVerification()
+  await act(async () => {})
+  expect(result.current).toMatchObject({ email: '', isSignInWaiting: false })
+  expect(mocks.resend).not.toHaveBeenCalled()
+})
