@@ -20,6 +20,7 @@ import {
   cleanupExecutionBase64Cache,
   hydrateUserFilesWithBase64,
 } from '@/lib/uploads/utils/user-file-base64.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { UserFile } from '@/executor/types'
 
 const mockCreateKnowledgeAccessProvider =
@@ -104,19 +105,27 @@ describe('hydrateUserFilesWithBase64', () => {
     expect(mockRedis.eval).not.toHaveBeenCalled()
   })
 
-  it('does not cache a render that embeds other files', async () => {
-    mockDownloadServableFileFromStorage.mockResolvedValueOnce({
-      buffer: Buffer.from('<html>chart</html>'),
-      contentType: 'text/html',
-      contributingFiles: [
-        {
-          fileId: 'chart-1',
-          key: 'workspace/workspace-1/chart.png',
-          context: 'workspace',
-          contentUpdatedAt: new Date('2026-08-06T00:00:00.000Z'),
-        },
-      ],
+  it('renders a page again for a reader who may open an image the last one could not', async () => {
+    const entitled = createSessionPrincipal({ userId: 'user-2' })
+    const cache = new Map<string, string>()
+    mockRedis.get.mockImplementation(async (key: string) => cache.get(key) ?? null)
+    mockRedis.set.mockImplementation(async (key: string, value: string) => {
+      cache.set(key, value)
+      return 'OK'
     })
+    mockDownloadServableFileFromStorage.mockImplementation(
+      async (
+        _file: unknown,
+        _requestId: string,
+        _logger: unknown,
+        options: { reader: FileReader }
+      ) => ({
+        buffer: Buffer.from((await options.reader()) === entitled ? 'with image' : 'URL only'),
+        contentType: 'text/html',
+        contributingFiles: [],
+        dependsOnReferencedFiles: true,
+      })
+    )
     const file: UserFile = {
       id: 'file-1',
       name: 'report.html',
@@ -125,11 +134,16 @@ describe('hydrateUserFilesWithBase64', () => {
       size: 1,
       type: 'text/html',
     }
+    const hydrateFor = async (reader: FileReader) => {
+      const hydrated = await hydrateUserFilesWithBase64(
+        { file },
+        { maxBytes: 100, userId: 'user-1', reader }
+      )
+      return Buffer.from(hydrated.file.base64 ?? '', 'base64').toString()
+    }
 
-    const hydrated = await hydrateUserFilesWithBase64({ file }, { maxBytes: 100, userId: 'user-1' })
-
-    expect(hydrated.file.base64).toBe(Buffer.from('<html>chart</html>').toString('base64'))
-    expect(mockRedis.set).not.toHaveBeenCalled()
+    expect(await hydrateFor(() => null)).toBe('URL only')
+    expect(await hydrateFor(() => entitled)).toBe('with image')
   })
 
   it('uses rendered size when generated source metadata exceeds the inline limit', async () => {

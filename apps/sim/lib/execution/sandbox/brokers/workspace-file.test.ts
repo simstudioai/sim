@@ -1,14 +1,18 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockReadContent } = vi.hoisted(() => ({ mockReadContent: vi.fn() }))
-
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: mockReadContent },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 
 import { workspaceFileBroker } from '@/lib/execution/sandbox/brokers/workspace-file'
 
+const mockReadContent = readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent
 const CONTEXT = {
   workspaceId: 'workspace-1',
   requestId: 'request-1',

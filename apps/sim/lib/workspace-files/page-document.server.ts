@@ -53,7 +53,8 @@ export async function renderSimPageDocumentWithContributors(
       principal,
       input: { fileId, assertedWorkspaceId: workspaceId, maxBytes },
     })
-    if ((file.storageContext ?? 'workspace') !== 'workspace') return null
+    /** Chat uploads and files another resource owns are not the workspace's own Files. */
+    if (file.vfsNamespace) return null
     return {
       bytes: content,
       contentType: file.type,

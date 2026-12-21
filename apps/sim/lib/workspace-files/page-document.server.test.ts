@@ -1,14 +1,18 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockReadContent, mockRenderSimPageDocument } = vi.hoisted(() => ({
-  mockReadContent: vi.fn(),
+const { mockRenderSimPageDocument } = vi.hoisted(() => ({
   mockRenderSimPageDocument: vi.fn(),
 }))
 
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: mockReadContent },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 
 vi.mock('@/lib/workspace-files/page-document', () => ({
   renderSimPageDocument: mockRenderSimPageDocument,
@@ -19,6 +23,7 @@ import {
   renderSimPageDocumentWithContributors,
 } from '@/lib/workspace-files/page-document.server'
 
+const mockReadContent = readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent
 const WORKSPACE_ID = 'ws-1'
 const PRINCIPAL = createSessionPrincipal()
 const OPTIONS = { workspaceId: WORKSPACE_ID, reader: () => PRINCIPAL }
@@ -111,14 +116,18 @@ describe('renderSimPageDocumentWithAssets memory bounds', () => {
 describe('rendered page contributors', () => {
   it('reports only the canonical revisions whose bytes were embedded', async () => {
     mockRenderSimPageDocument.mockReturnValue(
-      documentReferencing(['mine', 'failed', 'chat-upload', 'mine'])
+      documentReferencing(['mine', 'failed', 'chat-upload', 'test-file', 'mine'])
     )
     const record = imageRecord('mine', 5)
+    /** How the authorized read marks a file outside the workspace's own Files. */
+    const markers: Record<string, object> = {
+      'chat-upload': { storageContext: 'mothership', vfsNamespace: 'uploads' },
+      'test-file': { storageContext: undefined, vfsNamespace: 'tests' },
+    }
     mockReadContent.mockImplementation(async ({ input }: { input: { fileId: string } }) => {
       if (input.fileId === 'failed') throw new Error('unavailable')
-      const file = imageRecord(input.fileId, 5)
       return {
-        file: input.fileId === 'mine' ? file : { ...file, storageContext: 'mothership' },
+        file: { ...imageRecord(input.fileId, 5), ...markers[input.fileId] },
         content: Buffer.from('image'),
       }
     })
@@ -136,7 +145,8 @@ describe('rendered page contributors', () => {
     expect(rendered.html).toContain('data:image/png;base64,aW1hZ2U=')
     expect(rendered.html).toContain('/api/files/view/failed')
     expect(rendered.html).toContain('/api/files/view/chat-upload')
-    expect(mockReadContent).toHaveBeenCalledTimes(3)
+    expect(rendered.html).toContain('/api/files/view/test-file')
+    expect(mockReadContent).toHaveBeenCalledTimes(4)
   })
 
   it('charges repeated image occurrences against the rendered byte budget', async () => {

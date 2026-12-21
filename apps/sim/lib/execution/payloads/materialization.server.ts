@@ -79,6 +79,8 @@ export interface ReadUserFileContentResult {
   contributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
   /** Subset transformed by the renderer; consumers apply their own admission policy. */
   renderedContributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
+  /** The bytes were rendered against other files, so another reader or a later read may get others. */
+  dependsOnReferencedFiles?: boolean
 }
 
 function getLogger(options: ExecutionMaterializationContext): Logger {
@@ -430,6 +432,7 @@ export async function readUserFileContentWithContributors(
   let buffer: Buffer | null = null
   let contributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] | undefined
   let renderedContributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] | undefined
+  let dependsOnReferencedFiles = false
   const log = getLogger(options)
   const requestId = options.requestId ?? generateRequestId()
 
@@ -448,6 +451,7 @@ export async function readUserFileContentWithContributors(
     })
     buffer = servable.buffer
     renderedContributingFiles = servable.contributingFiles
+    dependsOnReferencedFiles = servable.dependsOnReferencedFiles === true
     contributingFiles = sourceIdentity
       ? [sourceIdentity, ...(servable.contributingFiles ?? [])]
       : servable.contributingFiles
@@ -489,6 +493,7 @@ export async function readUserFileContentWithContributors(
     content: options.encoding === 'base64' ? bufferToBase64(selected) : selected.toString('utf8'),
     ...(contributingFiles && contributingFiles.length > 0 ? { contributingFiles } : {}),
     ...(renderedContributingFiles?.length ? { renderedContributingFiles } : {}),
+    ...(dependsOnReferencedFiles ? { dependsOnReferencedFiles } : {}),
   }
 }
 

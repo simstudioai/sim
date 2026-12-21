@@ -6,6 +6,10 @@ import {
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import {
   uploadsMetadataMock,
@@ -13,20 +17,20 @@ import {
 } from '@sim/testing/mocks/uploads-metadata.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockReadContent } = vi.hoisted(() => ({ mockReadContent: vi.fn() }))
-
 vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 vi.mock('@/lib/uploads/server/metadata', () => uploadsMetadataMock)
 vi.mock('@/lib/uploads/contexts/execution/file-manager', () => ({
   downloadExecutionFile: storageServiceMockFns.mockDownloadFile,
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: mockReadContent },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
 
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 
+const mockReadContent = readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent
 const WORKSPACE_ID = '2f1d8c3e-5b6a-4c7d-8e9f-0a1b2c3d4e5f'
 const PAGE = '---\ntitle: Report\n---\n\n![Chart](/api/files/view/chart-1)\n'
 const INLINED = `src="data:image/png;base64,${Buffer.from('chart').toString('base64')}"`

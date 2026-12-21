@@ -2,6 +2,10 @@ import type { Principal } from '@sim/auth/principal'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
+import {
   readWorkspaceFileMetadataMock,
   readWorkspaceFileMetadataMockFns,
 } from '@sim/testing/mocks/read-workspace-file-metadata.mock'
@@ -12,14 +16,12 @@ const {
   mockLoadCompiledDoc,
   mockLoadPublishedCompiledDoc,
   mockPublishCompiledDocArtifact,
-  mockReadWorkspaceFileContent,
   mockRunSandboxTask,
   mockStoreCompiledDoc,
 } = vi.hoisted(() => ({
   mockLoadCompiledDoc: vi.fn(),
   mockLoadPublishedCompiledDoc: vi.fn(),
   mockPublishCompiledDocArtifact: vi.fn(),
-  mockReadWorkspaceFileContent: vi.fn(),
   mockRunSandboxTask: vi.fn(),
   mockStoreCompiledDoc: vi.fn(),
 }))
@@ -31,9 +33,10 @@ vi.mock('@/lib/execution/languages', () => ({
 vi.mock('@/lib/execution/sandbox/run-task', () => ({
   runSandboxTask: mockRunSandboxTask,
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: mockReadWorkspaceFileContent },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 vi.mock(
   '@/lib/workspace-files/application/read-workspace-file-metadata',
   () => readWorkspaceFileMetadataMock
@@ -55,6 +58,7 @@ import {
 import { DocCompileUserError } from '@/lib/uploads/documents/compile-error'
 
 const { mockExecuteInSandbox } = remoteSandboxMockFns
+const { mockReadWorkspaceFileContent } = readWorkspaceFileContentMockFns
 const { mockReadWorkspaceFileMetadata } = readWorkspaceFileMetadataMockFns
 
 const WORKSPACE_ID = '550e8400-e29b-41d4-a716-446655440000'

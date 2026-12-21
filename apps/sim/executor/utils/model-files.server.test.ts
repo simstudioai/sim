@@ -8,6 +8,10 @@ import {
   executorPrincipalMock,
   executorPrincipalMockFns,
 } from '@sim/testing/mocks/executor-principal.mock'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMetadataMock } from '@sim/testing/mocks/uploads-metadata.mock'
 import {
@@ -15,8 +19,6 @@ import {
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { describe, expect, it, vi } from 'vitest'
-
-const { mockReadContent } = vi.hoisted(() => ({ mockReadContent: vi.fn() }))
 
 vi.mock('@/lib/internal/principals/executor', () => executorPrincipalMock)
 vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
@@ -28,13 +30,15 @@ vi.mock(
 vi.mock('@/lib/uploads/contexts/execution/file-manager', () => ({
   downloadExecutionFile: storageServiceMockFns.mockDownloadFile,
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: mockReadContent },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 
 import type { ExecutionContext } from '@/executor/types'
 import { hydrateFilesForModel } from '@/executor/utils/model-files.server'
 
+const mockReadContent = readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent
 const WORKSPACE_ID = '2f1d8c3e-5b6a-4c7d-8e9f-0a1b2c3d4e5f'
 const WORKFLOW_ID = '3f2e9d4c-6a7b-4d8e-9f0a-1b2c3d4e5f6a'
 const EXECUTION_ID = '4a3b2c1d-7e8f-4a9b-8c0d-1e2f3a4b5c6d'

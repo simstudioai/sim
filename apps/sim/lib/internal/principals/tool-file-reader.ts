@@ -1,8 +1,5 @@
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
-import {
-  internalToolHoldsGrants,
-  type InternalToolOperationContext,
-} from '@/lib/internal/tool-operations/types'
+import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { createCopilotChatFilePrincipal } from '@/lib/mothership/auth/file-delegation'
 import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'
 import { bindWorkspaceFilePrincipal } from '@/lib/workspace-files/application/delegated-principal'
@@ -19,7 +16,7 @@ async function resolveToolFilePrincipal(context: InternalToolOperationContext) {
     if (!userId) return null
     return createCopilotChatFilePrincipal({
       userId,
-      userIsActing: internalToolHoldsGrants(context, userId),
+      userIsActing: context.userIsActing === true,
       workspaceId,
       chatId: context.chatId,
     })

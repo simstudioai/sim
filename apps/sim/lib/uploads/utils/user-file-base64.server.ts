@@ -384,8 +384,8 @@ async function resolveBase64(
 ): Promise<{
   base64: string | null
   contributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
-  /** Whether the bytes embed other files, read as this reader. */
-  embedsOtherFiles?: boolean
+  /** Whether the bytes were rendered against other files, read as this reader. */
+  dependsOnReferencedFiles?: boolean
 }> {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BASE64_BYTES
 
@@ -434,7 +434,7 @@ async function resolveBase64(
     return {
       base64: result.content,
       ...(result.contributingFiles ? { contributingFiles: result.contributingFiles } : {}),
-      embedsOtherFiles: Boolean(result.renderedContributingFiles?.length),
+      dependsOnReferencedFiles: result.dependsOnReferencedFiles,
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'DocCompileUserError') {
@@ -496,7 +496,11 @@ async function hydrateUserFile(
     return { ...file, base64: cached }
   }
 
-  const { base64, contributingFiles, embedsOtherFiles } = await resolveBase64(file, options, logger)
+  const { base64, contributingFiles, dependsOnReferencedFiles } = await resolveBase64(
+    file,
+    options,
+    logger
+  )
   if (!base64) {
     return stripBase64(file)
   }
@@ -505,8 +509,8 @@ async function hydrateUserFile(
     await options.onServableFileContributors?.(file, contributingFiles)
   }
 
-  /** A render that embeds other files depends on its reader, so it is not cached by key. */
-  if (!embedsOtherFiles) await state.cache.set(file, base64, state.cacheTtlSeconds)
+  /** A render against other files varies by reader, even if it embedded none: not cached by key. */
+  if (!dependsOnReferencedFiles) await state.cache.set(file, base64, state.cacheTtlSeconds)
   return { ...file, base64 }
 }
 
