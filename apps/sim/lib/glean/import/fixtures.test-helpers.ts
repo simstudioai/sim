@@ -21,6 +21,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import type { FakeGlean as FakeGleanServer } from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import { type GleanImportActor, IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
+import { readProgress } from '@/lib/glean/import/progress'
 import type { GleanConnection, GleanImportSource } from '@/lib/glean/import/source'
 import { GleanSignInError } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -295,3 +296,13 @@ export const sourceOn = (
     return { host: new URL(server.origin).host, close, session }
   },
 })
+
+/** Advance simulated worker time without changing any cursor or retry count. */
+export async function expireWaits(runId: string) {
+  const progress = readProgress((await runRow(runId)).progress)
+  progress.resumeAt = undefined
+  for (const job of Object.values(progress.jobs)) {
+    if (job) job.resumeAt = undefined
+  }
+  await db.update(sourceImportRun).set({ progress }).where(eq(sourceImportRun.id, runId))
+}

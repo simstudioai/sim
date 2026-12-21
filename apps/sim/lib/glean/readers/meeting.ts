@@ -16,6 +16,7 @@ import {
 } from '@/lib/glean/artifacts'
 import {
   createGleanTransientError,
+  gleanFailureFields,
   GleanGoneError,
   GleanToolError,
   GleanUnreadableError,
@@ -322,19 +323,6 @@ function partsOf<T>(summary: T | undefined, notes: T | undefined): GleanMeetingP
   if (summary !== undefined) return { summary, notes }
   if (notes !== undefined) return { notes }
   throw new GleanGoneError()
-}
-
-/** Connector status can be synthesized by the MCP client. Never log provider messages or arguments. */
-function discoveryFailure(error: unknown) {
-  if (error instanceof GleanUnreadableError)
-    return { errorType: 'unreadable', reason: error.reason }
-  if (!(error instanceof ConnectorSourceError)) return { errorType: 'unexpected' }
-  return {
-    errorType: error instanceof GleanToolError ? 'tool' : 'source',
-    tool: error instanceof GleanToolError ? error.tool : undefined,
-    category: error.category,
-    connectorStatus: error.status,
-  }
 }
 
 export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
@@ -714,7 +702,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           logger.warn('Glean meeting discovery failed', {
             operation,
             recordingsRead: at?.read ?? 0,
-            ...discoveryFailure(error),
+            ...gleanFailureFields(error),
           })
           throw error
         }

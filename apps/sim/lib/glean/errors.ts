@@ -42,6 +42,19 @@ export class GleanToolError extends ConnectorSourceError {
   }
 }
 
+/** Connector status can be synthesized by the MCP client. Never log provider messages or arguments. */
+export function gleanFailureFields(error: unknown) {
+  if (error instanceof GleanUnreadableError)
+    return { errorType: 'unreadable', unreadableReason: error.reason }
+  if (!(error instanceof ConnectorSourceError)) return { errorType: 'unexpected' }
+  return {
+    errorType: error instanceof GleanToolError ? 'tool' : 'source',
+    tool: error instanceof GleanToolError ? error.tool : undefined,
+    category: error.category,
+    connectorStatus: error.status,
+  }
+}
+
 /**
  * Glean is throttling or not answering, after the retries are spent. `getRetryAfterMs` reads the
  * wait Glean stated, when it stated one.
