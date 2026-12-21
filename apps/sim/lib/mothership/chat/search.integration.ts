@@ -194,6 +194,15 @@ describe('organization chat search', () => {
     ])
   })
 
+  it('hides reasoning after a nested closing tag, even when the outer block is truncated', async () => {
+    const id = await chat()
+    const reasoning = '<thinking>outer <thinking>inner</thinking> confidential'
+    await say(id, reasoning)
+    await say(id, `${reasoning}</thinking>Published result.`)
+    expect(ids(await search('confidential'))).toEqual([])
+    expect((await search('published')).chats[0]?.snippet?.text).toBe('Published result.')
+  })
+
   it('keeps literal tags in user questions while hiding the same assistant markup', async () => {
     const id = await chat()
     const question = 'How does <thinking>budget</thinking> work?'
