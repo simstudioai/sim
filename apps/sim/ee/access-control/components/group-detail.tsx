@@ -35,12 +35,15 @@ import {
   groupTabParam,
   groupTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import {
+  RESOURCE_LIST_STACK,
+  SettingsResourceRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
@@ -650,34 +653,25 @@ export function GroupDetail({
             {!viewingGroup.isDefault && (
               <SettingsSection label='Applies to'>
                 <div className='flex flex-col gap-3'>
-                  <div className='flex items-center justify-between gap-3'>
-                    <span className='min-w-0 text-small text-[var(--text-muted)]'>
-                      {viewingGroup.workspaces.length > 0
-                        ? `Everyone in ${viewingGroup.workspaces.length} workspace${
-                            viewingGroup.workspaces.length === 1 ? '' : 's'
-                          }`
-                        : 'No one until you select workspaces'}
-                    </span>
-                    <WorkspaceSelect
-                      aria-label='Workspaces'
-                      organizationId={organizationId}
-                      selected={viewingGroup.workspaces}
-                      onChange={handleScopeChange}
-                      allowAllWorkspaces={false}
-                      claimedBy={claimedBy}
-                      className='shrink-0'
-                    />
-                  </div>
+                  <span className='text-small text-[var(--text-muted)]'>
+                    {viewingGroup.workspaces.length > 0
+                      ? `Everyone in ${viewingGroup.workspaces.length} workspace${
+                          viewingGroup.workspaces.length === 1 ? '' : 's'
+                        }`
+                      : 'No one until you select workspaces'}
+                  </span>
+                  <WorkspaceSelect
+                    aria-label='Workspaces'
+                    organizationId={organizationId}
+                    selected={viewingGroup.workspaces}
+                    onChange={handleScopeChange}
+                    allowAllWorkspaces={false}
+                    claimedBy={claimedBy}
+                  />
                   {viewingGroup.workspaces.length > 0 && (
-                    <div className='-mx-2 flex flex-col gap-y-0.5'>
+                    <div className={RESOURCE_LIST_STACK}>
                       {viewingGroup.workspaces.map((ws) => (
-                        <MemberRow
-                          key={ws.id}
-                          name={ws.name}
-                          email={ws.name}
-                          image={null}
-                          status=''
-                        />
+                        <SettingsResourceRow key={ws.id} title={ws.name} density='compact' />
                       ))}
                     </div>
                   )}

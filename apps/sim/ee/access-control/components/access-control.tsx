@@ -335,7 +335,6 @@ export function AccessControl({
                 disabled={newGroupIsDefault}
                 allowAllWorkspaces={newGroupIsDefault}
                 claimedBy={claimedBy}
-                fullWidth
               />
             )}
           </ChipModalField>
