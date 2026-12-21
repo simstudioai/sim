@@ -71,12 +71,28 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
   })
 
   /**
-   * The executor exemption. A run — or a revert, or a fork copy — persists a
-   * graph the workspace already holds, and blocking it on the triggering
-   * member's group would fail a run for a block the deployment was authorized
-   * with. Every such caller states that by passing a `null` subject.
+   * The platform exemption. A run, a revert or a fork copy persists a graph the workspace already
+   * holds, and states that by passing no workspace: no group governs the platform's own writes.
    */
-  it('writes for an actorless caller even when the workspace withholds the block type', async () => {
+  it('writes for a platform caller even when the workspace withholds the block type', async () => {
+    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+      allowedIntegrations: ['slack'],
+    })
+
+    await expect(
+      saveWorkflowToNormalizedTables(
+        'workflow-1',
+        stateWith('gmail'),
+        { subjectHoldsGrants: false, workspaceId: null, subjectUserId: null },
+        dbChainMock.db
+      )
+    ).resolves.toMatchObject({ success: true })
+    expect(mocks.saveRaw).toHaveBeenCalled()
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).not.toHaveBeenCalled()
+  })
+
+  /** An authoring write with no person, such as a workspace API key, follows the workspace group alone. */
+  it('refuses an authoring write with no person when the workspace withholds the block type', async () => {
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
       allowedIntegrations: ['slack'],
     })
@@ -88,9 +104,14 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
         { subjectHoldsGrants: false, workspaceId: 'workspace-1', subjectUserId: null },
         dbChainMock.db
       )
-    ).resolves.toMatchObject({ success: true })
-    expect(mocks.saveRaw).toHaveBeenCalled()
-    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).not.toHaveBeenCalled()
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    expect(mocks.saveRaw).not.toHaveBeenCalled()
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+      null,
+      'workspace-1',
+      undefined,
+      { grants: false }
+    )
   })
 
   /**

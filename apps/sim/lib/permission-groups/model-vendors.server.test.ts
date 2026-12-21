@@ -26,7 +26,24 @@ describe('isModelVendorAllowed', () => {
     expect(await isModelVendorAllowed('cohere', { userId: 'restricted', ...scope })).toBe(false)
     expect(await isModelVendorAllowed('falai', { userId: 'restricted', ...scope })).toBe(true)
     expect(await isModelVendorAllowed('cohere', { userId: 'ungoverned', ...scope })).toBe(true)
-    expect(await isModelVendorAllowed('cohere', { userId: null, ...scope })).toBe(true)
+  })
+
+  it("holds a caller with no person to the workspace's group alone", async () => {
+    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(BLOCKS_COHERE)
+
+    expect(
+      await isModelVendorAllowed('cohere', {
+        userId: null,
+        workspaceId: 'workspace-1',
+        grants: false,
+      })
+    ).toBe(false)
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+      null,
+      'workspace-1',
+      undefined,
+      { grants: false }
+    )
   })
 
   it("applies the organization's policy where there is no workspace", async () => {

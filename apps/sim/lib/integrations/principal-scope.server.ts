@@ -14,23 +14,15 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
  * caller-specific integration availability.
  *
  * It exists as one module because it has two independent consumers — the
- * credential-provider catalog and the block/tool catalog — and the interesting
- * case is the one that is easy to get wrong twice: a workspace API key carries
- * no user, so there is no permission group to read, and the allowlist collapses
- * to the deployment's own. Two copies of that reasoning would disagree the
- * first time either changed, and the two endpoints describe the same
- * integrations.
+ * credential-provider catalog and the block/tool catalog — which describe the
+ * same integrations and must not disagree about who the group applies to.
  *
  * Server-only: `resolvePermissionGroupConfig` reads the database.
  */
 
 /**
- * The human whose permission groups apply, or `undefined` when the principal is
- * not user-bearing.
- *
- * A workspace API key authorizes as the workspace itself, independently of who
- * created it, so there is deliberately no fallback to a key owner: substituting
- * one would apply a bystander's permission groups to every caller of that key.
+ * The human the principal acts as, or `undefined` when it names none. Never a
+ * workspace key's creator, who is a bystander to every caller of that key.
  */
 export function principalUserId(principal: Principal): string | undefined {
   if (principal.kind === 'session' || isUserCredentialPrincipal(principal)) {
@@ -44,8 +36,9 @@ export function principalUserId(principal: Principal): string | undefined {
  * Lowercased block types this principal may see in this workspace, or `null`
  * when nothing restricts them.
  *
- * The intersection of the caller's permission-group allowlist with the
- * deployment's `ALLOWED_INTEGRATIONS`. A principal with no user contributes no
+ * The intersection of the workspace's permission-group allowlist with the
+ * deployment's `ALLOWED_INTEGRATIONS`. A workspace or organization API key is
+ * held to the group alone; any other principal with no user contributes no
  * permission-group half, leaving the deployment allowlist alone.
  *
  * Each half is successor-resolved *before* the intersection, so a group naming
@@ -57,11 +50,14 @@ export async function allowedIntegrationTypes(
   workspaceId: string
 ): Promise<ReadonlySet<string> | null> {
   const userId = principalUserId(principal)
-  const permissionConfig = userId
-    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
-        grants: principalHoldsGrants(principal, userId),
-      })
-    : null
+  const isApiKey =
+    principal.kind === 'workspace_api_key' || principal.kind === 'organization_api_key'
+  const permissionConfig =
+    userId || isApiKey
+      ? await resolvePermissionGroupConfig(userId ?? null, workspaceId, undefined, {
+          grants: userId !== undefined && principalHoldsGrants(principal, userId),
+        })
+      : null
   return intersectAccessControlAllowlists(
     permissionConfig?.allowedIntegrations ?? null,
     getAllowedIntegrationsFromEnv()

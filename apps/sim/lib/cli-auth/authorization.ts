@@ -69,8 +69,7 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
 
   /**
    * Only the platform scope redeems for a Sim API key; a copilot key is not one,
-   * so `cli.use` is its whole gate. Gating this mint is what the funnel's
-   * `workspace_api_key` pass-through relies on, since that principal has no group.
+   * so `cli.use` is its whole gate.
    */
   if (handoff.scope !== 'platform') return null
   const mintWithheld =

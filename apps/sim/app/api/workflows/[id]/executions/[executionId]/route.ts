@@ -40,8 +40,15 @@ export const GET = withRouteHandler(
         includeOutput,
         selectedOutputs,
         workspaceId: access.workflow.workspaceId,
-        /** A session or personal key reads as its person, whose grants count. */
-        viewer: viewerUserId ? { userId: viewerUserId, grants: true } : null,
+        /**
+         * A session or personal key reads as its person, whose grants count; a workspace key is
+         * held to the workspace's group alone; an internal executor call reads whole.
+         */
+        viewer: viewerUserId
+          ? { userId: viewerUserId, grants: true }
+          : access.auth?.apiKeyType === 'workspace'
+            ? { userId: null, grants: false }
+            : null,
       })
     } catch (error) {
       if (error instanceof FunctionalOutputsUnavailableError) {

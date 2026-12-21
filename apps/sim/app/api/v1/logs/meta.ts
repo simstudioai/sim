@@ -70,12 +70,10 @@ export async function getUserLimits(userId: string): Promise<UserLimits> {
  * Withholds the caller's period spend from the `limits` envelope when their
  * permission group withholds `logs.cost`.
  *
- * `hideCostInfo` withholds cost and token spend, and on a personal key the
- * keyholder IS the governed member: blanking every run's `cost` while the same
- * response reports what those runs added up to this period withholds nothing.
- * A workspace key resolves no group at all (`resolveLogFieldProjection` returns
- * the empty projection for it), so a shared credential still reports the billed
- * account's usage.
+ * `hideCostInfo` withholds cost and token spend: blanking every run's `cost`
+ * while the same response reports what those runs added up to this period
+ * withholds nothing. A workspace key is held to its workspace's group like any
+ * other caller.
  *
  * `limit`, `plan` and `isExceeded` stay: they are the caller's entitlement and
  * their own execution eligibility — the reason a run would be refused — not a

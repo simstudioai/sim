@@ -154,10 +154,19 @@ describe('v1 permission-group capability gate', () => {
     })
   })
 
+  it("refuses a workspace API key whose workspace's group withholds the module", async () => {
+    mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
+    governedBy({ hideTablesTab: true })
+
+    const response = await getTables(get(`/api/v1/tables?workspaceId=${WORKSPACE_ID}`))
+
+    expect(response.status).toBe(403)
+    expect(mockListTables).not.toHaveBeenCalled()
+  })
+
   describe('exceptions that must keep working', () => {
-    it('a workspace API key passes through ungated — it has no user, so no group', async () => {
+    it('a workspace API key passes when no group withholds the module', async () => {
       mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
-      governedBy({ hideTablesTab: true })
 
       const response = await getTables(get(`/api/v1/tables?workspaceId=${WORKSPACE_ID}`))
 

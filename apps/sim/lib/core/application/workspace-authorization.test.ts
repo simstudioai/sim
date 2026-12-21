@@ -28,6 +28,7 @@ import {
   PrincipalKindAuthorizationError,
   WorkspaceApiKeyAuthorizationError,
   WorkspaceApiKeyScopeAuthorizationError,
+  workspaceCapabilitySubject,
 } from '@/lib/core/application'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
@@ -271,6 +272,15 @@ const copilotCapabilityOperation = defineWorkspaceOperation({
   capability: 'tables.use',
 })
 
+const organizationKeyCapabilityOperation = defineWorkspaceOperation({
+  id: 'test.organization-key-capability-read',
+  minimumRole: 'read',
+  workspaceApiKey: 'deny',
+  principalKinds: ['session', 'organization_api_key'],
+  organizationApiKeyScope: 'workspaces:create',
+  capability: 'tables.use',
+})
+
 const personalKeyPrincipal = createPersonalApiKeyPrincipal({ keyId: 'key-personal-1' })
 
 const scopedWorkspaceKeyPrincipal = createWorkspaceApiKeyPrincipal()
@@ -376,18 +386,50 @@ describe('authorizeWorkspaceOperation permission-group capability', () => {
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
   })
 
-  /**
-   * A workspace API key authorizes as the workspace, so no group resolves for
-   * it. Documented policy rather than an oversight — the escape is closed by
-   * capability-gating key creation, not by guessing a user here.
-   */
-  it('does not apply to a workspace API key, which has no user', async () => {
+  it("refuses a workspace API key its workspace's group withholds, with no one's grants", async () => {
     resolveGroupConfigMock.mockResolvedValue(withholdingConfig())
 
     await expect(
       authorizeWorkspaceOperation(scopedWorkspaceKeyPrincipal, capabilityOperation, context)
+    ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
+    expect(resolveGroupConfigMock).toHaveBeenCalledWith(
+      null,
+      'workspace-1',
+      'organization-1',
+      { grants: false },
+      undefined
+    )
+  })
+
+  it('admits a workspace API key when no group withholds the capability', async () => {
+    await expect(
+      authorizeWorkspaceOperation(scopedWorkspaceKeyPrincipal, capabilityOperation, context)
     ).resolves.toBeUndefined()
-    expect(resolveGroupConfigMock).not.toHaveBeenCalled()
+  })
+
+  it("refuses an organization API key its workspace's group withholds", async () => {
+    resolveGroupConfigMock.mockResolvedValue(withholdingConfig())
+
+    await expect(
+      authorizeWorkspaceOperation(
+        {
+          kind: 'organization_api_key',
+          organizationId: 'organization-1',
+          keyId: 'org-key-1',
+          keyName: 'Org key',
+          scopes: ['workspaces:create'],
+        },
+        organizationKeyCapabilityOperation,
+        context
+      )
+    ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
+    expect(resolveGroupConfigMock).toHaveBeenCalledWith(
+      null,
+      'workspace-1',
+      'organization-1',
+      { grants: false },
+      undefined
+    )
   })
 
   /**
@@ -526,8 +568,12 @@ describe('capabilityGovernedPrincipalUserId', () => {
     ).toBe('user-2')
   })
 
-  it('names nobody for a workspace key, which has no user', () => {
+  it("names nobody for a workspace key, which its workspace's group gates alone", () => {
     expect(capabilityGovernedPrincipalUserId(workspaceKeyPrincipal)).toBeNull()
+    expect(workspaceCapabilitySubject(workspaceKeyPrincipal)).toEqual({
+      userId: null,
+      grants: false,
+    })
   })
 
   it('names nobody for an executor run, subject or not', () => {

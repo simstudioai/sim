@@ -135,4 +135,4 @@ Enterprise-entitled organizations can restrict model providers, integrations, in
 
 Sim chooses one governing group for each workspace: the non-default group that lists it, else the organization default. That group governs everyone in the workspace. A workspace belongs to at most one non-default group. To give specific people more, use [grants](/platform/enterprise/access-control#grants), which apply on top of the group.
 
-These restrictions govern people, including when they act through personal API keys and OAuth credentials, in the resource's owning workspace. A workspace API key holds no one's grants; its own requests follow its workspace scope, allowed endpoint policies, and role ceiling, and workflow runs it starts follow the workspace's group. Creating or managing that key remains an authorized action.
+These restrictions govern people, including when they act through personal API keys and OAuth credentials, in the resource's owning workspace. A workspace API key follows its workspace's group, on top of its workspace scope, allowed endpoint policies, and role ceiling, and holds no one's grants. Creating or managing that key remains an authorized action.
