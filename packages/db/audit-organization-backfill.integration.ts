@@ -112,4 +112,27 @@ describe('storing the organization of older audit entries', () => {
     expect(stopped.updated + resumed.updated).toBe(2003)
     expect(await storedOrganizations()).toEqual(FILLED)
   })
+
+  it('returns the batch Postgres cancelled as the place to resume', async () => {
+    const holder = await admin.reserve()
+    try {
+      await holder`BEGIN`
+      await holder.unsafe(`SELECT id FROM "${schemaName}".audit_log WHERE id = 'owned' FOR UPDATE`)
+      expect(await backfillAuditOrganizations(sql, { writtenBefore, pauseMs: 0 })).toMatchObject({
+        done: false,
+        stoppedBy: 'lock_timeout',
+        updated: 0,
+        nextBlock: 0,
+      })
+    } finally {
+      await holder`ROLLBACK`
+      holder.release()
+    }
+
+    expect(await backfillAuditOrganizations(sql, { writtenBefore, pauseMs: 0 })).toMatchObject({
+      done: true,
+      updated: 3,
+    })
+    expect(await storedOrganizations()).toEqual(FILLED)
+  })
 })
