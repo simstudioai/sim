@@ -49,6 +49,7 @@ export interface DesktopSettingsService {
     action: MeetingShortcutAction,
     shortcut: MeetingShortcut | null
   ): DesktopPreferences
+  setMeetingSpeakerNames(enabled: boolean): DesktopPreferences
   setAppearancePreference(
     key: DesktopAppearanceSettingKey,
     value: DesktopAppearanceTheme
@@ -84,6 +85,10 @@ interface DesktopSettingsServiceDeps {
   bindMeetingShortcuts?: () => void
   /** The meeting shortcuts as they are bound, or null while this person cannot record. */
   getMeetingShortcuts?: () => DesktopPreferences['meetingShortcuts'] | null
+  /** Naming meeting voices from the meeting app, or null where it cannot be had. */
+  getMeetingSpeakerNames?: () => DesktopPreferences['meetingSpeakerNames'] | null
+  /** Turns naming meeting voices from the meeting app on or off. */
+  setMeetingSpeakerNames?: (enabled: boolean) => void
   /** Repaints current browser tabs when their persisted appearance changes. */
   setBrowserTheme: (theme: DesktopAppearanceTheme) => void
   /** Applies a new default zoom to current and future browser tabs. */
@@ -229,6 +234,7 @@ export function createDesktopSettingsService(
   const read = (): DesktopPreferences => {
     const preferences = readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
     const meetingShortcuts = deps.getMeetingShortcuts?.()
+    const meetingSpeakerNames = deps.getMeetingSpeakerNames?.()
     return {
       ...preferences,
       launchAtLogin: osOwnsLoginItem(platform)
@@ -236,6 +242,7 @@ export function createDesktopSettingsService(
         : preferences.launchAtLogin,
       quickChatShortcutAvailable: deps.isQuickChatShortcutAvailable(),
       ...(meetingShortcuts ? { meetingShortcuts } : {}),
+      ...(meetingSpeakerNames ? { meetingSpeakerNames } : {}),
     }
   }
 
@@ -308,6 +315,10 @@ export function createDesktopSettingsService(
     setMeetingShortcut(action, shortcut) {
       persistSetting(deps.config, MEETING_SHORTCUT_KEYS[action], shortcut)
       deps.bindMeetingShortcuts?.()
+      return read()
+    },
+    setMeetingSpeakerNames(enabled) {
+      deps.setMeetingSpeakerNames?.(enabled)
       return read()
     },
     setAppearancePreference(key, value) {

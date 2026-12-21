@@ -12,11 +12,15 @@ export interface SpeakerName {
   name: string
 }
 
+/** `inferred` is any name the owner did not give: the meeting app's, or speech-to-text's. */
 export interface NamedSpeaker extends SpeakerName {
   source: 'inferred' | 'owner'
 }
 
-/** Keeps what speech-to-text last inferred each voice is called; an owner's name stays in front. */
+/**
+ * Keeps what speech-to-text last inferred each voice is called; the owner's name, and the one the
+ * meeting app showed, stay in front.
+ */
 export async function storeInferredNames(
   tx: DbTransaction,
   meetingId: string,
@@ -37,8 +41,8 @@ export async function storeInferredNames(
 
 /**
  * The owner names a voice in their own meeting, or with `name` null takes back the name they gave
- * it, which leaves the inferred one, if there is one. Only a voice its transcript, while kept, holds
- * is named.
+ * it, which leaves the meeting app's or the inferred one, if there is one. Only a voice its
+ * transcript, while kept, holds is named.
  */
 export async function nameSpeaker(
   actor: MeetingActor,
@@ -75,7 +79,9 @@ export async function nameSpeaker(
       throw new OrchestrationError('validation', 'This transcript has no such speaker')
     const speaker = and(eq(meetingSpeaker.meetingId, meetingId), eq(meetingSpeaker.label, label))
     if (name === null) {
-      await tx.delete(meetingSpeaker).where(and(speaker, isNull(meetingSpeaker.inferredName)))
+      await tx
+        .delete(meetingSpeaker)
+        .where(and(speaker, isNull(meetingSpeaker.inferredName), isNull(meetingSpeaker.appName)))
       await tx.update(meetingSpeaker).set({ ownerName: null, updatedAt: new Date() }).where(speaker)
       return
     }

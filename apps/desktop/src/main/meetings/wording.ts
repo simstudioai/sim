@@ -18,6 +18,17 @@ export const CONSENT = {
       : "Heads up: I'm using Sim to transcribe this meeting for my notes. No audio is saved. Let me know if you'd rather I didn't.",
 } as const
 
+/** What people are asked, at their first recording of a call, about naming its speakers. */
+export const SPEAKER_NAMES = {
+  title: 'Name the speakers?',
+  message:
+    'Sim can read who is talking in Zoom, Google Meet and Teams and use their names in the transcript.',
+  /** Added while macOS has yet to let Sim read other apps. */
+  macOSAsks: 'macOS will ask you to allow this.',
+  allow: 'Allow',
+  notNow: 'Not now',
+} as const
+
 function remedyAction(remedy: MeetingRemedy): { command: PillCommand; label: string } {
   switch (remedy.type) {
     case 'sign-in':

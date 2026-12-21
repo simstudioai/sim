@@ -28,6 +28,7 @@ import {
   labelVoices,
 } from '@/lib/meetings/refine/lines'
 import { queueBatchUsage } from '@/lib/meetings/refine/usage'
+import { assignAppNames } from '@/lib/meetings/speaker-turns'
 import { storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary } from '@/lib/meetings/summary/request'
 import { startSummary } from '@/lib/meetings/summary/start'
@@ -318,6 +319,8 @@ export async function finishRefinement(
       held.transcriptReadable && refined.length > 0
         ? await replaceCaptureLines(tx, held, refined)
         : []
+    // The new labels take the names the meeting app showed, before the notes are asked for.
+    if (used.length > 0) await assignAppNames(tx, held.id)
     const usedTracks = used.map(({ track }) => track)
     if (usedTracks.length > 0) {
       await tx
@@ -351,7 +354,6 @@ export async function finishRefinement(
     await requestSummary(tx, held, { delayMs: Math.max(0, notesSavedAt - Date.now()) })
     return used.length > 0 ? ('replaced' as const) : ('kept' as const)
   })
-  // SIM-1808: once `outcome` is 'replaced', names worked out from labels are assigned again here.
   if (outcome !== 'superseded') startSummary(request.meetingId)
   logger.info('Second transcription finished', {
     meetingId: request.meetingId,

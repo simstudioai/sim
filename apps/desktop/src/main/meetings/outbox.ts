@@ -17,6 +17,7 @@ import type {
   MeetingTarget,
   SpeakerLabel,
   SpeakerName,
+  SpeakerTurn,
   TranscriptLine,
 } from '@/main/meetings/client'
 
@@ -30,6 +31,8 @@ export const UNSENT_LINE_LIFETIME_MS = 7 * 24 * 60 * 60_000
 const SAVE_RETRY_MS = 10_000
 /** The highest number Sim takes for a speaker. */
 const MAX_SPEAKER = 999
+/** Who the meeting app showed speaking, unsent, for one meeting: as many as Sim keeps of it. */
+const MAX_SPEAKER_TURNS = 21_600
 
 /**
  * - `recording`: being recorded now, or when the app last ran.
@@ -56,6 +59,8 @@ export interface OutboxMeeting extends MeetingTarget {
   speakers: SpeakerLabel[]
   /** What speakers turned out to be called, the latest for each label. */
   speakerNames: SpeakerName[]
+  /** Who the meeting app showed speaking, unsent. */
+  speakerTurns: SpeakerTurn[]
 }
 
 interface EncryptionProvider {
@@ -73,7 +78,7 @@ export interface MeetingOutbox {
   add(
     meeting: Omit<
       OutboxMeeting,
-      'nextSeq' | 'nextSpeaker' | 'stage' | 'lines' | 'speakers' | 'speakerNames'
+      'nextSeq' | 'nextSpeaker' | 'stage' | 'lines' | 'speakers' | 'speakerNames' | 'speakerTurns'
     > &
       Partial<Pick<OutboxMeeting, 'nextSeq' | 'nextSpeaker'>>
   ): void
@@ -87,6 +92,8 @@ export interface MeetingOutbox {
   addSpeaker(id: string, speaker: SpeakerLabel): void
   /** Keeps what a speaker is called, in place of what it was called before. */
   addSpeakerName(id: string, name: SpeakerName): void
+  /** Keeps who the meeting app showed speaking, as long as there is room. */
+  addSpeakerTurns(id: string, turns: readonly SpeakerTurn[]): void
   /** Forgets lines Sim has. */
   dropLines(id: string, seqs: readonly number[]): void
   /** Forgets lines Sim will never take, and who spoke them. */
@@ -95,6 +102,8 @@ export interface MeetingOutbox {
   dropSpeakers(id: string, speakers: readonly SpeakerLabel[]): void
   /** Forgets names as they were sent; one learned for the same label meanwhile stays. */
   dropSpeakerNames(id: string, names: readonly SpeakerName[]): void
+  /** Forgets turns as they were sent. */
+  dropSpeakerTurns(id: string, turns: readonly SpeakerTurn[]): void
   /** Gives lines new numbers, because Sim already holds others under theirs: old to new. */
   renumber(id: string, seqs: readonly number[]): Map<number, number>
   setStage(id: string, stage: Exclude<Stage, 'recording'>): void
@@ -153,6 +162,19 @@ function parseSpeakerName(value: unknown): SpeakerName {
   return { label: value.label, name: value.name }
 }
 
+function parseSpeakerTurn(value: unknown): SpeakerTurn {
+  if (
+    !isRecordLike(value) ||
+    (value.kind !== 'speaking' && value.kind !== 'roster') ||
+    typeof value.name !== 'string' ||
+    typeof value.startMs !== 'number' ||
+    typeof value.endMs !== 'number'
+  ) {
+    throw new Error('Not a speaker turn')
+  }
+  return { kind: value.kind, name: value.name, startMs: value.startMs, endMs: value.endMs }
+}
+
 const STAGES: readonly Stage[] = ['recording', 'stopping', 'ended']
 
 function parseMeeting(value: unknown): OutboxMeeting {
@@ -189,6 +211,8 @@ function parseMeeting(value: unknown): OutboxMeeting {
     speakers: value.speakers.map(parseSpeaker),
     // Absent from what was saved before speakers had names.
     speakerNames: Array.isArray(value.speakerNames) ? value.speakerNames.map(parseSpeakerName) : [],
+    // Absent from what was saved before the meeting app named speakers.
+    speakerTurns: Array.isArray(value.speakerTurns) ? value.speakerTurns.map(parseSpeakerTurn) : [],
   }
 }
 
@@ -334,6 +358,7 @@ export function createMeetingOutbox(
         lines: [],
         speakers: [],
         speakerNames: [],
+        speakerTurns: [],
       })
       save()
     },
@@ -375,6 +400,12 @@ export function createMeetingOutbox(
         ]
       })
     },
+    addSpeakerTurns(id, turns) {
+      update(id, (meeting) => {
+        const room = MAX_SPEAKER_TURNS - meeting.speakerTurns.length
+        if (room > 0) meeting.speakerTurns = [...meeting.speakerTurns, ...turns.slice(0, room)]
+      })
+    },
     dropLines(id, seqs) {
       update(id, (meeting) => {
         meeting.lines = without(meeting.lines, seqs)
@@ -398,6 +429,12 @@ export function createMeetingOutbox(
         meeting.speakerNames = meeting.speakerNames.filter(
           ({ label, name }) => sent.get(label) !== name
         )
+      })
+    },
+    dropSpeakerTurns(id, turns) {
+      const sent = new Set(turns)
+      update(id, (meeting) => {
+        meeting.speakerTurns = meeting.speakerTurns.filter((turn) => !sent.has(turn))
       })
     },
     renumber(id, seqs) {

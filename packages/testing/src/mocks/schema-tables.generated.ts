@@ -2693,7 +2693,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
   ],
   meetingAttendee: ['meetingId', 'email', 'name', 'isOrganizer'],
-  meetingSpeaker: ['meetingId', 'label', 'inferredName', 'ownerName', 'updatedAt'],
+  meetingSpeaker: ['meetingId', 'label', 'inferredName', 'ownerName', 'appName', 'updatedAt'],
+  meetingSpeakerTurn: ['meetingId', 'kind', 'name', 'startMs', 'endMs'],
   meetingSegment: [
     'meetingId',
     'seq',

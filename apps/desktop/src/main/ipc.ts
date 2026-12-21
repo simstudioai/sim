@@ -1092,6 +1092,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         return deps.settings.setMeetingShortcut(action, shortcut)
       },
     },
+    'desktop:settings:set-meeting-speaker-names': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      needsUserActivation: true,
+      denied: null,
+      handler: (enabled) =>
+        typeof enabled === 'boolean'
+          ? deps.settings.setMeetingSpeakerNames(enabled)
+          : deps.settings.getPreferences(),
+    },
     'desktop:settings:set-browser-search-suggestions': {
       kind: 'invoke',
       gate: 'app-origin',

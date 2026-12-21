@@ -3746,6 +3746,13 @@
       "when": 1797860000000,
       "tag": "0535_meeting_audio",
       "breakpoints": true
+    },
+    {
+      "idx": 536,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0536_meeting_speaker_app_names",
+      "breakpoints": true
     }
   ]
 }

@@ -11151,7 +11151,8 @@ export const meetingAttendee = pgTable(
 
 /**
  * What a voice on a meeting's other-people track is called, by the label the recorder gave it.
- * The owner's name for it wins over the one speech-to-text inferred from what was said.
+ * The owner's name for it wins over the one the meeting app showed speaking, which wins over the
+ * one speech-to-text inferred from what was said.
  */
 export const meetingSpeaker = pgTable(
   'meeting_speaker',
@@ -11163,14 +11164,42 @@ export const meetingSpeaker = pgTable(
     label: text('label').notNull(),
     inferredName: text('inferred_name'),
     ownerName: text('owner_name'),
+    /** The display name Zoom, Meet or Teams showed speaking while this voice spoke. */
+    appName: text('app_name'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ name: 'meeting_speaker_pk', columns: [table.meetingId, table.label] }),
     check(
-      'meeting_speaker_named_check',
-      sql`${table.inferredName} IS NOT NULL OR ${table.ownerName} IS NOT NULL`
+      'meeting_speaker_any_name_check',
+      sql`${table.inferredName} IS NOT NULL OR ${table.ownerName} IS NOT NULL OR ${table.appName} IS NOT NULL`
     ),
+  ]
+)
+
+/**
+ * Who the meeting app showed speaking, and when, in meeting time: `speaking` while the app marked
+ * them as the one talking, `roster` while they were the only other person in the call. Kept only
+ * until the meeting's notes are written, to name its voices again when their labels change.
+ */
+export const meetingSpeakerTurn = pgTable(
+  'meeting_speaker_turn',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'speaking' | 'roster'>().notNull(),
+    name: text('name').notNull(),
+    startMs: integer('start_ms').notNull(),
+    endMs: integer('end_ms').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'meeting_speaker_turn_pk',
+      columns: [table.meetingId, table.startMs, table.kind, table.name],
+    }),
+    check('meeting_speaker_turn_kind_check', sql`${table.kind} IN ('speaking', 'roster')`),
+    check('meeting_speaker_turn_span_check', sql`${table.endMs} > ${table.startMs}`),
   ]
 )
 

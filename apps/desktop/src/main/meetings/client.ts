@@ -81,6 +81,17 @@ export interface RecordingPolicy {
   keepsAudio: boolean
 }
 
+/**
+ * Someone the meeting app showed speaking (`speaking`), or as the only other person in the call
+ * (`roster`), from `startMs` to `endMs` in meeting time.
+ */
+export interface SpeakerTurn {
+  kind: 'speaking' | 'roster'
+  name: string
+  startMs: number
+  endMs: number
+}
+
 interface ActiveMeeting {
   id: string
   title: string
@@ -268,10 +279,10 @@ export interface MeetingClient {
     meeting: MeetingTarget,
     lines: TranscriptLine[]
   ): Promise<{ accepted: number[]; reused: number[] }>
-  /** Says who spoke lines Sim has, and what speakers are called. */
+  /** Says who spoke lines Sim has, what speakers are called, and who the meeting app showed. */
   label(
     meeting: MeetingTarget,
-    labels: { speakers: SpeakerLabel[]; speakerNames: SpeakerName[] }
+    labels: { speakers: SpeakerLabel[]; speakerNames: SpeakerName[]; speakerTurns: SpeakerTurn[] }
   ): Promise<void>
   heartbeat(
     meeting: MeetingTarget,
@@ -366,12 +377,13 @@ export function createMeetingClient(options: {
         reused: understood(parseSeqs(body.reused)),
       }
     },
-    async label(meeting, { speakers, speakerNames }) {
+    async label(meeting, { speakers, speakerNames, speakerTurns }) {
       await post(meeting.organizationId, path(meeting, 'segments'), {
         lines: [],
         speakers,
-        // Left out when there are none, as a Sim from before names expects.
+        // Left out when there are none, as a Sim from before names or turns expects.
         ...(speakerNames.length > 0 ? { speakerNames } : {}),
+        ...(speakerTurns.length > 0 ? { speakerTurns } : {}),
       })
     },
     async heartbeat(meeting, body) {

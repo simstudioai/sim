@@ -13,6 +13,7 @@ import {
   MEETING_SEQ_MAX,
   MEETING_SPEAKER_BATCH_MAX,
   MEETING_SPEAKER_NAME_MAX_LENGTH,
+  MEETING_SPEAKER_TURN_BATCH_MAX,
   MEETING_SPEAKERS_MAX,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
@@ -38,12 +39,23 @@ const status = z.enum(['recording', 'paused', 'processing', 'ready', 'failed'])
 const track = z.enum(['me', 'others'])
 /** A voice speech-to-text told apart on the other people's track, as the recorder numbers it. */
 const speakerLabel = z.string().regex(/^Speaker [1-9]\d{0,2}$/)
-/** What a voice is called: its name, as speech-to-text inferred it or the owner gave it. */
+/** What a voice is called, as its owner, the meeting app or speech-to-text gave it. */
 const speakerName = z
   .string()
   .transform(withoutNul)
   .pipe(z.string().trim().min(1).max(MEETING_SPEAKER_NAME_MAX_LENGTH))
 const timeZone = z.string().max(100).refine(isValidTimezone, 'Unknown time zone')
+
+/**
+ * Someone the meeting app showed speaking (`speaking`), or in a call of two (`roster`), from
+ * `startMs` to `endMs` in meeting time.
+ */
+const speakerTurn = z.object({
+  kind: z.enum(['speaking', 'roster']),
+  name: speakerName,
+  startMs: offsetMs,
+  endMs: offsetMs,
+})
 
 const recordingSchema = z.object({
   id: z.string(),
@@ -156,11 +168,20 @@ export const appendMeetingLinesContract = defineRouteContract({
         .array(z.object({ label: speakerLabel, name: speakerName }))
         .max(MEETING_SPEAKERS_MAX)
         .default([]),
+      /**
+       * Who the meeting app showed speaking, to name the voices by. Sent again, one is kept once;
+       * one that ends no later than it starts, once its times are clamped, is dropped.
+       */
+      speakerTurns: z
+        .array(speakerTurn)
+        .max(MEETING_SPEAKER_TURN_BATCH_MAX)
+        .default([])
+        .transform((turns) => turns.filter(({ startMs, endMs }) => endMs > startMs)),
     })
     .refine(
-      ({ lines, speakers, speakerNames }) =>
-        lines.length + speakers.length + speakerNames.length > 0,
-      { message: 'Send at least one line, speaker or speaker name' }
+      ({ lines, speakers, speakerNames, speakerTurns }) =>
+        lines.length + speakers.length + speakerNames.length + speakerTurns.length > 0,
+      { message: 'Send at least one line, speaker, speaker name or speaker turn' }
     ),
   response: {
     mode: 'json',
@@ -363,7 +384,8 @@ const meetingDetailSchema = z.object({
   attendees: z.array(attendeeSchema),
   /**
    * What the voices on the other people's track are called, where that is known: given by the
-   * owner, or else inferred by speech-to-text. Defaults for servers that predate it.
+   * owner, or else shown speaking by the meeting app or inferred by speech-to-text, both of which
+   * are `inferred`. Defaults for servers that predate it.
    */
   speakers: z
     .array(z.object({ label: z.string(), name: z.string(), source: z.enum(['inferred', 'owner']) }))

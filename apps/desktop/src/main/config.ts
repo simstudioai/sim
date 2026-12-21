@@ -113,6 +113,11 @@ export interface DesktopSettings {
   meetingCallPrompt?: boolean
   /** The apps, by name, whose calls never bring that offer. */
   meetingCallPromptMuted?: string[]
+  /**
+   * Whether meeting voices are named after who Zoom, Meet or Teams shows speaking; absent until
+   * the person is asked, at their first recording of a call.
+   */
+  meetingSpeakerNames?: boolean
   /** Native app access is opt-in and cleared when the signed-in account changes. */
   computerUseEnabled?: boolean
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */

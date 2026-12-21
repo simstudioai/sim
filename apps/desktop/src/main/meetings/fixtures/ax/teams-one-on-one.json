@@ -1,0 +1,57 @@
+{
+  "synthesized": "Synthesized by hand, not recorded from a real app: a new Teams meeting with the People panel open, as anarlog (tools/meeting-capture MeetingAdapter.swift) reads it. Replace with a scrubbed recording once one is made on a real Mac.",
+  "root": {
+    "role": "AXWebArea",
+    "title": "Meeting with Dana Kim | Microsoft Teams",
+    "children": [
+      {
+        "role": "AXToolbar",
+        "description": "Meeting controls",
+        "children": [
+          {
+            "role": "AXButton",
+            "description": "People"
+          },
+          {
+            "role": "AXButton",
+            "description": "Mute mic"
+          },
+          {
+            "role": "AXButton",
+            "description": "Leave"
+          }
+        ]
+      },
+      {
+        "role": "AXGroup",
+        "description": "Calling controls"
+      },
+      {
+        "role": "AXOutline",
+        "description": "Attendees",
+        "children": [
+          {
+            "role": "AXRow",
+            "description": "Owen Lee, Organizer, Unmuted",
+            "children": [
+              {
+                "role": "AXStaticText",
+                "value": "Owen Lee"
+              }
+            ]
+          },
+          {
+            "role": "AXRow",
+            "description": "Dana Kim, Muted",
+            "children": [
+              {
+                "role": "AXStaticText",
+                "value": "Dana Kim"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

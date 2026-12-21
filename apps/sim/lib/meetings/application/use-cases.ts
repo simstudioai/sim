@@ -30,6 +30,7 @@ import { signAudioUploads } from '@/lib/meetings/refine/storage'
 import * as repository from '@/lib/meetings/repository'
 import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
+import type { SpeakerTurn } from '@/lib/meetings/voice-names'
 import { currentRealtimeSpeechModel, hasSTTService } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingUseCases')
@@ -70,6 +71,7 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
       lines: recording.TranscriptLine[]
       speakers?: recording.LineSpeaker[]
       speakerNames?: SpeakerName[]
+      speakerTurns?: SpeakerTurn[]
     }
   >) {
     return recording.appendLines(await loadMeetingReader(context), input)

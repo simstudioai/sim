@@ -37,10 +37,17 @@ import {
   type PendingUpload,
   pendingUploads,
 } from '@/lib/meetings/refine/schedule'
+import {
+  assignAppNames,
+  deleteSpeakerTurns,
+  holdNaming,
+  storeSpeakerTurns,
+} from '@/lib/meetings/speaker-turns'
 import { type SpeakerName, storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
 import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
+import type { SpeakerTurn } from '@/lib/meetings/voice-names'
 import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingRecording')
@@ -344,6 +351,7 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
+  await assignAppNames(tx, row.id)
   // Only the owner's Stop takes no later lines, so only then can the capture's lines be replaced.
   const refines = endedBy === 'owner' && audio.length > 0 && row.transcriptFullAtMs === null
   const summaryRequestId = await requestSummary(tx, closed, {
@@ -639,6 +647,7 @@ interface AppendInput {
   lines: TranscriptLine[]
   speakers?: LineSpeaker[]
   speakerNames?: SpeakerName[]
+  speakerTurns?: SpeakerTurn[]
 }
 
 /**
@@ -666,8 +675,22 @@ async function tryAppend(
     const { accepted, reused, added } =
       kept.length > 0 ? await storeLines(tx, row.id, kept) : { accepted: [], reused: [], added: 0 }
     await indexPassages(tx, row.id, kept)
+    if (input.speakers?.length || input.speakerNames?.length || input.speakerTurns?.length) {
+      await holdNaming(tx, row.id)
+    }
     if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
     if (input.speakerNames?.length) await storeInferredNames(tx, row.id, input.speakerNames)
+    const turns = input.speakerTurns ?? []
+    await storeSpeakerTurns(tx, row.id, turns)
+    // While it records, each batch of turns names its voices; once it has ended, each change of
+    // labels too, as no Stop is left to come and name them.
+    if (turns.length > 0 || (!isActive(row) && input.speakers?.length)) {
+      await assignAppNames(tx, row.id)
+    }
+    // Its notes are written or given up on, so nothing would name its voices from these again.
+    if (turns.length > 0 && (row.status === 'ready' || row.status === 'failed')) {
+      await deleteSpeakerTurns(tx, [row.id])
+    }
     if ((added > 0 || fills) && !isActive(row)) await summarizeLateLines(tx, row.id)
     /** A line that does not fit is accepted too, so the recorder is never left holding it. */
     return { accepted: [...accepted, ...dropped.map((line) => line.seq)], reused }

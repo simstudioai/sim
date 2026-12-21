@@ -8,12 +8,13 @@ export const namesLine = and(
 )
 
 /**
- * What a line's voice is called, where that is known: the owner's name for it, or else the one
- * speech-to-text inferred. Needs {@link namesLine} joined.
+ * What a line's voice is called, where that is known: the owner's name for it, or else the one the
+ * meeting app showed speaking, or else the one speech-to-text inferred. Needs {@link namesLine}
+ * joined.
  */
 export const speakerNameColumn = sql<
   string | null
->`coalesce(${meetingSpeaker.ownerName}, ${meetingSpeaker.inferredName})`
+>`coalesce(${meetingSpeaker.ownerName}, ${meetingSpeaker.appName}, ${meetingSpeaker.inferredName})`
 
 /** The columns of a transcript line, as every reader of one has it, with {@link namesLine} joined. */
 export const lineColumns = {

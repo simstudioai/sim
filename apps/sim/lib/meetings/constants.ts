@@ -40,6 +40,10 @@ export const MEETING_SPEAKER_BATCH_MAX = 1_000
 /** As many voices as the recorder numbers. */
 export const MEETING_SPEAKERS_MAX = 999
 export const MEETING_SPEAKER_NAME_MAX_LENGTH = 100
+/** Who the meeting app showed speaking, per upload. */
+export const MEETING_SPEAKER_TURN_BATCH_MAX = 1_000
+/** Who the meeting app showed speaking, per meeting: a change every half second for three hours. */
+export const MEETING_SPEAKER_TURNS_MAX = 21_600
 export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
 /** Counted for each transcript line on top of its text, so that empty lines have a limit too. */
 export const MEETING_LINE_OVERHEAD_BYTES = 32

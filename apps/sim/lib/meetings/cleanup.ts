@@ -7,6 +7,7 @@ import {
   meetingPassage,
   meetingSegment,
   meetingSpeaker,
+  meetingSpeakerTurn,
   organization,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -129,6 +130,7 @@ async function deleteLines(meetingId: string): Promise<void> {
     if (deleted.count < LINE_BATCH_SIZE) break
   }
   // Names come from what was said, so they go with it, once nothing is left to name.
+  await cleanupDb.delete(meetingSpeakerTurn).where(eq(meetingSpeakerTurn.meetingId, meetingId))
   await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
 }
 
@@ -248,8 +250,19 @@ async function markOrganizations(
   }
 }
 
+const hasSpeakerTurns = () =>
+  exists(
+    cleanupDb
+      .select({ name: meetingSpeakerTurn.name })
+      .from(meetingSpeakerTurn)
+      .where(eq(meetingSpeakerTurn.meetingId, meeting.id))
+  )
+
 async function expireTranscripts(sweep: Sweep): Promise<void> {
-  /** A version that knows nothing of passages or speaker names leaves them with the lines gone. */
+  /**
+   * A version that knows nothing of passages, speaker names or speaker turns leaves them with the
+   * lines gone.
+   */
   await sweepMeetings(
     sweep,
     and(
@@ -266,12 +279,36 @@ async function expireTranscripts(sweep: Sweep): Promise<void> {
             .select({ label: meetingSpeaker.label })
             .from(meetingSpeaker)
             .where(eq(meetingSpeaker.meetingId, meeting.id))
-        )
+        ),
+        hasSpeakerTurns()
       )
     ),
     async () => async (meetingId) => {
       await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
+      await cleanupDb.delete(meetingSpeakerTurn).where(eq(meetingSpeakerTurn.meetingId, meetingId))
       await cleanupDb.delete(meetingSpeaker).where(eq(meetingSpeaker.meetingId, meetingId))
+      return false
+    }
+  )
+  /**
+   * Who the meeting app showed speaking is kept only until the notes are written, which lets go of
+   * it; a version that predates that, or a step that failed after the notes, leaves it here.
+   */
+  await sweepMeetings(
+    sweep,
+    and(sql`${meeting.status} IN ('ready', 'failed')`, hasSpeakerTurns()),
+    async () => async (meetingId) => {
+      await cleanupDb.delete(meetingSpeakerTurn).where(
+        and(
+          eq(meetingSpeakerTurn.meetingId, meetingId),
+          exists(
+            cleanupDb
+              .select({ id: meeting.id })
+              .from(meeting)
+              .where(and(eq(meeting.id, meetingId), sql`${meeting.status} IN ('ready', 'failed')`))
+          )
+        )
+      )
       return false
     }
   )

@@ -8,7 +8,7 @@ import {
 } from '@sim/desktop-bridge'
 import { isRecordLike } from '@sim/utils/object'
 import type { MenuItemConstructorOptions, Session, WebContents } from 'electron'
-import { app } from 'electron'
+import { app, systemPreferences } from 'electron'
 import type { ConfigStore } from '@/main/config'
 import { readMeetingShortcut } from '@/main/desktop-settings'
 import { showShellDialog } from '@/main/dialogs'
@@ -23,6 +23,9 @@ import type { Organization } from '@/main/meetings/organizations'
 import { MeetingPill } from '@/main/meetings/pill'
 import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { createMeetingService } from '@/main/meetings/service'
+import { callTargets } from '@/main/meetings/speaker-apps'
+import { SpeakerNamesAsk } from '@/main/meetings/speaker-permission'
+import { loadSpeakerReader, SpeakerWatch } from '@/main/meetings/speaker-watch'
 import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
 import { pillView } from '@/main/meetings/wording'
@@ -104,6 +107,7 @@ export function createMeetings(deps: MeetingsDeps) {
       for (const page of pages()) page.send('meetings:transcript', event)
     },
     microphone: () => config.get('meetingMicrophone')?.deviceId ?? null,
+    takeSpeakerTurns: (meetingId, final) => speakerWatch.take(meetingId, final),
     onMicrophones: (found) => {
       const changed =
         found.length !== microphones.length ||
@@ -165,6 +169,21 @@ export function createMeetings(deps: MeetingsDeps) {
     isRunning,
   })
 
+  const speakerReader = loadSpeakerReader()
+  const speakerWatch = new SpeakerWatch({
+    reader: speakerReader,
+    isEnabled: () => config.get('meetingSpeakerNames') === true,
+    callApps: () => calls.callApps(),
+    now: () => service.hearing(),
+  })
+  const speakerNamesAsk = new SpeakerNamesAsk({
+    choice: () => config.get('meetingSpeakerNames'),
+    choose: chooseSpeakerNames,
+    inSupportedCall: () => callTargets(calls.callApps()).length > 0,
+    isTrusted: () => systemPreferences.isTrustedAccessibilityClient(false),
+    requestAccess: () => systemPreferences.isTrustedAccessibilityClient(true),
+  })
+
   const pill = new MeetingPill({
     position: {
       get: () => config.get('meetingPillPosition'),
@@ -223,6 +242,9 @@ export function createMeetings(deps: MeetingsDeps) {
     shownRecording = recording
     for (const page of pages()) page.send('meetings:recording', recording)
     calls.recordingChanged()
+    speakerWatch.update()
+    // Only where the meeting app can be read, so never where it cannot.
+    if (speakerReader) speakerNamesAsk.recordingChanged(service.isRecording())
 
     const isNew =
       recording?.meetingId !== before?.meetingId || recording?.capture !== before?.capture
@@ -427,6 +449,20 @@ export function createMeetings(deps: MeetingsDeps) {
     deps.onMenuChanged()
   }
 
+  function chooseSpeakerNames(enabled: boolean): void {
+    config.set('meetingSpeakerNames', enabled)
+    speakerWatch.update()
+  }
+
+  /**
+   * Names meeting voices after who the meeting app shows speaking, or stops, as set in settings.
+   * Turned on, it has macOS ask for access, unless Sim has it already.
+   */
+  function setSpeakerNames(enabled: boolean): void {
+    chooseSpeakerNames(enabled)
+    if (enabled && speakerReader) systemPreferences.isTrustedAccessibilityClient(true)
+  }
+
   function setCallPrompt(on: boolean): void {
     config.set('meetingCallPrompt', on)
     deps.onMenuChanged()
@@ -484,6 +520,15 @@ export function createMeetings(deps: MeetingsDeps) {
     },
     microphones: listMicrophones,
     chooseMicrophone,
+    /** As desktop settings shows it; null where Sim cannot read meeting apps, or cannot record. */
+    speakerNames(): DesktopPreferences['meetingSpeakerNames'] | null {
+      if (!speakerReader || !service.access()) return null
+      return {
+        enabled: config.get('meetingSpeakerNames') === true,
+        allowed: systemPreferences.isTrustedAccessibilityClient(false),
+      }
+    },
+    setSpeakerNames,
     /** The app menu's Meetings submenu, while this person can record. */
     meetingsMenu(): MenuItemConstructorOptions | null {
       if (!service.access()) return null
@@ -537,6 +582,8 @@ export function createMeetings(deps: MeetingsDeps) {
     /** Lets go of what belongs to the app rather than to a recording, as it quits. */
     quit(): void {
       stopWatchingCalls?.()
+      speakerWatch.dispose()
+      speakerNamesAsk.dispose()
       summaries.clear()
       for (const shortcut of Object.values(shortcuts)) shortcut.bind(null)
     },
