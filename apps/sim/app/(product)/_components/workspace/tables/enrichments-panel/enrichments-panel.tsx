@@ -10,6 +10,7 @@ import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { enrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
 import { EnrichmentConfig } from '@/app/(product)/_components/workspace/tables/enrichments-panel/enrichment-config'
 import styles from '@/app/(product)/_components/workspace/tables/enrichments-panel/enrichments-panel.module.css'
+import { TABLE_PANEL_WIDTH_KEYS } from '@/app/(product)/_components/workspace/tables/table-route/panel-width'
 import {
   ALL_ENRICHMENTS,
   type ColumnDefinition,
@@ -51,7 +52,12 @@ export function EnrichmentsPanel({
     // A group whose enrichment left the registry says so rather than offering the catalog.
     if (!enrichment) {
       return (
-        <SidePanel title='Enrichment' width='rail' onClose={onClose}>
+        <SidePanel
+          title='Enrichment'
+          width='rail'
+          storageKey={TABLE_PANEL_WIDTH_KEYS.form}
+          onClose={onClose}
+        >
           <InlineNotice
             intent='warning'
             message={`This enrichment ("${editGroup.enrichmentId ?? ''}") is no longer available. Delete the column and add a current enrichment.`}
@@ -96,7 +102,12 @@ export function EnrichmentsPanel({
     : ALL_ENRICHMENTS
 
   return (
-    <SidePanel title='Enrichments' width='rail' onClose={onClose}>
+    <SidePanel
+      title='Enrichments'
+      width='rail'
+      storageKey={TABLE_PANEL_WIDTH_KEYS.form}
+      onClose={onClose}
+    >
       <SearchField
         label='Search enrichments'
         placeholder='Search enrichments…'

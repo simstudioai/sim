@@ -5925,6 +5925,7 @@
                 "⇒": ["‹void›"]
               }
             },
+            "storageKey": ["‹string›"],
             "title": ["‹string›"],
             "width": ["inspector", "rail"]
           },
@@ -8479,7 +8480,7 @@
       "src/components/section/section.module.css": "81ff958d2fa3",
       "src/components/section/section.tsx": "9927b375b155",
       "src/components/side-panel/side-panel.module.css": "555a06023bf2",
-      "src/components/side-panel/side-panel.tsx": "1e163f493f40",
+      "src/components/side-panel/side-panel.tsx": "d5358e6765c1",
       "src/components/stack/stack.module.css": "7deae3ba87d2",
       "src/components/stack/stack.tsx": "9c1282860523",
       "src/components/status/status.module.css": "ffec5876ad44",

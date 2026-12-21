@@ -11,6 +11,7 @@ import { toast } from '@/lib/toast/sink'
 import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
 import { SelectOptionsEditor } from '@/app/(product)/_components/workspace/tables/select-field/select-field'
+import { TABLE_PANEL_WIDTH_KEYS } from '@/app/(product)/_components/workspace/tables/table-route/panel-width'
 import {
   type ColumnDefinition,
   DEFAULT_CURRENCY_CODE,
@@ -229,6 +230,7 @@ export function ColumnConfigPanel({
     <SidePanel
       title='Configure column'
       width='rail'
+      storageKey={TABLE_PANEL_WIDTH_KEYS.form}
       onClose={onClose}
       footerRef={footer}
       footer={

@@ -10,6 +10,7 @@ import { Tabs } from '@sim/emcn/tabs'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { formatDuration } from '@sim/utils/formatting'
 import styles from '@/app/(product)/_components/workspace/tables/enrichment-details/enrichment-details.module.css'
+import { TABLE_PANEL_WIDTH_KEYS } from '@/app/(product)/_components/workspace/tables/table-route/panel-width'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 import {
   type EnrichmentProviderOutcome,
@@ -299,7 +300,12 @@ export function EnrichmentDetailsPanel({
   }, [onClose])
 
   return (
-    <SidePanel title='Enrichment details' width='inspector' onClose={onClose}>
+    <SidePanel
+      title='Enrichment details'
+      width='inspector'
+      storageKey={TABLE_PANEL_WIDTH_KEYS.inspector}
+      onClose={onClose}
+    >
       <EnrichmentDetailsContent
         key={`${rowId}:${groupId}`}
         tableId={tableId}

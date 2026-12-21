@@ -15,6 +15,11 @@ interface SidePanelProps {
    * the space beside it, for payloads and traces.
    */
   width: 'rail' | 'inspector'
+  /**
+   * The resized width is remembered per browser under this key. Panels that replace one another in
+   * one place share a key, so a step from one view to the next keeps the width.
+   */
+  storageKey: string
   onClose: () => void
   /** `DirectoryBack`, before the title, when the panel has a view to return to. */
   back?: ReactNode
@@ -26,16 +31,16 @@ interface SidePanelProps {
 }
 
 /**
- * A panel docked beside the content it configures or inspects (L644–650), which narrows to make
- * room rather than sliding under it. It opens at the rail widths and widens from its edge as the
- * Logs and knowledge base rails do, the width remembered per browser for each width. It heads as a
- * section header does, in muted body text with a small Close, and pads `--padding-dialog` all
- * round as a dialog does. The body scrolls with edge fades. On a phone it lies over its
- * container's end instead.
+ * A panel docked beside the content it configures or inspects (docs/platform-brief.md L644–650),
+ * which narrows to make room rather than sliding under it. It opens at the rail widths and widens
+ * from its edge as the Logs and knowledge base rails do. It heads as a section header does, in
+ * muted body text with a small Close, and pads `--padding-dialog` all round as a dialog does. The
+ * body scrolls with edge fades. On a phone it lies over its container's end instead.
  */
 export function SidePanel({
   title,
   width,
+  storageKey,
   onClose,
   back,
   footer,
@@ -49,7 +54,7 @@ export function SidePanel({
       <div className={styles.edge}>
         <PanelResizer
           label='Resize panel'
-          storageKey={`sim-platform-side-panel-${width}-width`}
+          storageKey={storageKey}
           side='start'
           panel={() => panel.current}
           layout={{

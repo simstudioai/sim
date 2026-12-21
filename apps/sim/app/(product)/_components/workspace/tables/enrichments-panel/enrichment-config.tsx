@@ -10,6 +10,7 @@ import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
 import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { TABLE_PANEL_WIDTH_KEYS } from '@/app/(product)/_components/workspace/tables/table-route/panel-width'
 import { RunAfterField } from '@/app/(product)/_components/workspace/tables/workflow-panel/run-after-field'
 import {
   type AddWorkflowGroupBodyInput,
@@ -246,6 +247,7 @@ export function EnrichmentConfig({
     <SidePanel
       title={enrichment.name}
       width='rail'
+      storageKey={TABLE_PANEL_WIDTH_KEYS.form}
       onClose={onClose}
       back={onBack ? <DirectoryBack onBack={onBack} /> : undefined}
       footerRef={footer}

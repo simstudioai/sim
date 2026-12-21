@@ -23,6 +23,7 @@ import {
 } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
 import { Payload } from '@/app/(product)/_components/workspace/span-inspector/span-inspector'
 import styles from '@/app/(product)/_components/workspace/tables/execution-details/execution-details.module.css'
+import { TABLE_PANEL_WIDTH_KEYS } from '@/app/(product)/_components/workspace/tables/table-route/panel-width'
 import {
   TraceToolbar,
   TraceTree,
@@ -292,7 +293,12 @@ export function ExecutionDetailsPanel({
   }, [onClose])
 
   return (
-    <SidePanel title='Log details' width='inspector' onClose={onClose}>
+    <SidePanel
+      title='Log details'
+      width='inspector'
+      storageKey={TABLE_PANEL_WIDTH_KEYS.inspector}
+      onClose={onClose}
+    >
       {live.read.status === 'error' ? (
         <FailureNotice
           message='The run could not be loaded.'

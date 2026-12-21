@@ -1,6 +1,6 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). A panel's resize edge (L645–647): a resize
- * cursor over the boundary, whose line fades to Sim blue while pointed at or dragged. The caller's
- * layout places it; it fills the height it is given. */
+/* Registry tokens (styles/system.css). A panel's resize edge (docs/platform-brief.md L645–647): a
+ * resize cursor over the boundary, whose line fades to Sim blue while pointed at or dragged. The
+ * caller's layout places it; it fills the height it is given. */
 .handle {
   position: relative;
   box-sizing: border-box;
