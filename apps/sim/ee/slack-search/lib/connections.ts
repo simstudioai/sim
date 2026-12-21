@@ -12,6 +12,8 @@ interface SlackSearchConnectionsInput {
   token: string
   organizationId: string
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   chatId: string
   turnId: string
   channel: string
@@ -29,6 +31,7 @@ export async function deliverSlackSearchConnections(input: SlackSearchConnection
     const selected = await executeCopilotOrganizationKnowledgeUseCase(
       {
         userId: input.userId,
+        userIsActing: input.userIsActing,
         organizationId: input.organizationId,
         chatId: input.chatId,
         toolCallId: `${input.turnId}:connection:${index}`,

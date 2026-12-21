@@ -151,7 +151,7 @@ describe('chat-delegated file version history', () => {
       userId,
       workspaceId: fixture.workspaceId,
       chatId: generateId(),
-      secretAuthority: runSecretAuthority({ userId }),
+      secretAuthority: runSecretAuthority({ userId, userIsActing: true }),
     }
     const transport =
       layers.observer === false

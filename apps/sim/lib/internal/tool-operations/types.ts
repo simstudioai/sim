@@ -51,6 +51,8 @@ export interface InternalToolOperationContext {
    */
   callerPrincipal?: Principal
   copilotToolExecution?: boolean
+  /** Whether a Chat tool call's user is the person its turn answers; see `TurnSecretAuthority`. */
+  userIsActing?: boolean
   copilotInteractionMode?: 'interactive' | 'headless'
   requestMode?: string
   chatId?: string

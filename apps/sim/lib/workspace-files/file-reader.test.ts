@@ -56,6 +56,14 @@ const workspaceKeyRun = runStartedBy({
   keyId: 'key-1',
   access: 'write',
 })
+const standInRun = createExecutorPrincipal({
+  workspaceId: WORKSPACE_ID,
+  delegationContext: {
+    kind: 'workflow_execution',
+    workflowId: 'workflow-1',
+    governedSubject: { userId: 'user-1', holdsGrants: false },
+  },
+})
 const standInChat = createDelegatedPrincipal({ serviceId: 'copilot', userIsActing: false })
 
 async function render(key: string, reader: Principal | null) {
@@ -99,6 +107,7 @@ describe('files embedded in a rendered page', () => {
   it.each([
     ['the page is rendered for nobody', KEYS.workspace, null],
     ['nobody signed in for the run that holds the page', KEYS.run, publicRun],
+    ['the run only stands in for its user', KEYS.run, standInRun],
     ['a chat answers someone Sim could not identify', KEYS.chat, standInChat],
   ])('stay URLs, unread, when %s', async (_case, key, reader) => {
     const html = await render(key, reader)

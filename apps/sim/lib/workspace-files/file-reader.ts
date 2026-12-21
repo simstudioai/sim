@@ -1,4 +1,4 @@
-import type { Principal } from '@sim/auth/principal'
+import { hasStandInSubject, type Principal } from '@sim/auth/principal'
 import type { StorageContext } from '@/lib/uploads/shared/types'
 
 /**
@@ -9,14 +9,13 @@ import type { StorageContext } from '@/lib/uploads/shared/types'
  */
 export type FileReader = () => Principal | null | Promise<Principal | null>
 
-/** Whether `principal` stands in for someone Sim could not identify, or for nobody at all. */
-function isStandIn(principal: Principal): boolean {
-  if (principal.kind === 'system') return true
-  if (principal.kind !== 'delegated') return false
-  if (principal.serviceId === 'copilot') return !principal.userIsActing
+/** Whether nobody, or only a stand-in subject, is behind `principal`. */
+function isUnidentified(principal: Principal): boolean {
   const startedBy =
-    principal.serviceId === 'executor' ? principal.delegationContext?.principal : undefined
-  return startedBy !== undefined && isStandIn(startedBy)
+    principal.kind === 'delegated' && principal.serviceId === 'executor'
+      ? principal.delegationContext?.principal
+      : undefined
+  return (startedBy ?? principal).kind === 'system' || hasStandInSubject(principal)
 }
 
 /**
@@ -28,6 +27,6 @@ export function embeddedFileReader(context: StorageContext, reader: FileReader):
   if (context === 'workspace') return reader
   return async () => {
     const principal = await reader()
-    return principal && !isStandIn(principal) ? principal : null
+    return principal && !isUnidentified(principal) ? principal : null
   }
 }

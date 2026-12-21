@@ -236,6 +236,7 @@ export async function runSlackSearchAssistant(
           token: secret.botToken,
           organizationId: installation.organizationId,
           userId,
+          userIsActing: true,
           chatId: chat.id,
           turnId,
           channel: job.message.channelId,
@@ -248,6 +249,7 @@ export async function runSlackSearchAssistant(
     const payload = await buildCopilotRequestPayload({
       message: job.message.query,
       userId,
+      userIsActing: true,
       userMessageId: messageId,
       organizationId: installation.organizationId,
       chatId: chat.id,

@@ -573,6 +573,7 @@ async function resolveBranch(params: {
       buildPayload: async (payloadParams) =>
         buildCopilotRequestPayload({
           ...payloadParams,
+          userIsActing: true,
           principal,
           organizationId,
           mode,
@@ -625,6 +626,7 @@ async function resolveBranch(params: {
           workflowName: payloadParams.workflowName,
           workspaceId: payloadParams.workspaceId,
           userId: payloadParams.userId,
+          userIsActing: true,
           principal,
           userMessageId: payloadParams.userMessageId,
           mode: payloadParams.mode ?? 'agent',
@@ -695,6 +697,7 @@ async function resolveBranch(params: {
         message: payloadParams.message,
         workspaceId: requestedWorkspaceId,
         userId: payloadParams.userId,
+        userIsActing: true,
         principal,
         userMessageId: payloadParams.userMessageId,
         mode: mode ?? 'agent',

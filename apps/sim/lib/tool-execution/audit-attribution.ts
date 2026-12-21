@@ -1,6 +1,7 @@
 import {
   type PrincipalAuditAttribution,
   resolvePrincipalAuditAttribution,
+  UNATTRIBUTED_TURN_ACTOR_NAME,
 } from '@sim/auth/principal'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 
@@ -38,7 +39,7 @@ export function resolveToolCallAuditAttribution(
   }
   return context.governedSubjectHoldsGrants
     ? { actor, actorId: context.userId }
-    : { actor, actorId: null, actorName: 'Unattributed chat turn' }
+    : { actor, actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME }
 }
 
 /** The trusted context of a call, as far as its audit entry names where it was made. */

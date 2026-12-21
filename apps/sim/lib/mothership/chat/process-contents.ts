@@ -526,6 +526,7 @@ export async function processContextsServer(
         const { projects } = await executeCopilotProjectDiscovery(
           {
             userId,
+            userIsActing,
             chatId,
             organizationId,
             requestMode,
