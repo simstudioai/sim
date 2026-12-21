@@ -2,9 +2,10 @@
  * A real TLS CONNECT gateway and the HTTPS origin behind it, on loopback, for the gateway suites.
  * One self-signed certificate covers `gateway.invalid` (the proxy), `origin.invalid` and `1.1.1.1`
  * (the origin); the proxy admits only `1.1.1.1:443` and only the bearer tokens it was started with.
+ * A client that names the proxy `expired.invalid` is served an expired certificate instead.
  */
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as httpsServer } from 'node:https'
 import { type AddressInfo, connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -21,7 +22,11 @@ interface GatewayAdmission {
 export interface GatewayTlsFixture {
   cert: string
   certificatePath: string
+  /** The certificate the proxy serves as `expired.invalid`, past its end date since 2020. */
+  expiredCertificatePath: string
   proxyPort: number
+  /** TCP connections the proxy accepted, including those whose TLS handshake failed. */
+  proxyConnections: number
   /** Every CONNECT the proxy received, admitted or not. */
   admissions: GatewayAdmission[]
   /** Each queued entry makes one CONNECT fail: `reset` drops the connection, a number answers with that status. */
@@ -29,6 +34,68 @@ export interface GatewayTlsFixture {
   /** What the origin last received, and how many requests reached it. */
   origin: { requests: number; headers: Record<string, unknown>; target: string }
   close: () => Promise<void>
+}
+
+/** `openssl req -x509` cannot backdate a certificate; a one-entry `openssl ca` can on every version. */
+async function createExpiredCertificate(directory: string) {
+  const file = (name: string) => join(directory, `expired-${name}`)
+  writeFileSync(file('index'), '')
+  writeFileSync(file('serial'), '01')
+  writeFileSync(
+    file('ca.cnf'),
+    [
+      '[ca]',
+      'default_ca = expired',
+      '[expired]',
+      `database = ${file('index')}`,
+      `serial = ${file('serial')}`,
+      `new_certs_dir = ${directory}`,
+      'default_md = sha256',
+      'policy = any_name',
+      'x509_extensions = server',
+      '[any_name]',
+      'commonName = supplied',
+      '[server]',
+      'subjectAltName = DNS:expired.invalid',
+    ].join('\n')
+  )
+  const run = promisify(execFile)
+  await run('openssl', [
+    'req',
+    '-new',
+    '-newkey',
+    'rsa:2048',
+    '-nodes',
+    '-keyout',
+    file('key.pem'),
+    '-out',
+    file('request.pem'),
+    '-subj',
+    '/CN=expired.invalid',
+  ])
+  await run('openssl', [
+    'ca',
+    '-batch',
+    '-selfsign',
+    '-notext',
+    '-config',
+    file('ca.cnf'),
+    '-keyfile',
+    file('key.pem'),
+    '-in',
+    file('request.pem'),
+    '-out',
+    file('cert.pem'),
+    '-startdate',
+    '20200101000000Z',
+    '-enddate',
+    '20200102000000Z',
+  ])
+  return {
+    path: file('cert.pem'),
+    cert: readFileSync(file('cert.pem'), 'utf8'),
+    key: readFileSync(file('key.pem'), 'utf8'),
+  }
 }
 
 /**
@@ -64,6 +131,7 @@ export async function startGatewayTlsFixture(
   ])
   const cert = readFileSync(certificatePath, 'utf8')
   const key = readFileSync(keyPath, 'utf8')
+  const expired = await createExpiredCertificate(certificateDirectory)
   const admittedAuthorizations = new Set(acceptedTokens.map((token) => `Bearer ${token}`))
   const sockets = new Set<Duplex>()
   const proxiedPorts = new Set<number>()
@@ -88,6 +156,7 @@ export async function startGatewayTlsFixture(
     res.end(req.method === 'POST' || req.method === 'PUT' ? Buffer.concat(chunks) : 'tls reached')
   })
   const proxy = httpsServer({ cert, key })
+  proxy.addContext('expired.invalid', { cert: expired.cert, key: expired.key })
   proxy.on('connect', (req, socket, head) => {
     socket.on('error', () => {})
     const tlsSocket = req.socket as Socket & { servername?: string }
@@ -131,9 +200,16 @@ export async function startGatewayTlsFixture(
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   }
 
+  let proxyConnections = 0
+  proxy.on('connection', () => proxyConnections++)
+
   return {
     cert,
     certificatePath,
+    expiredCertificatePath: expired.path,
+    get proxyConnections() {
+      return proxyConnections
+    },
     proxyPort: (proxy.address() as AddressInfo).port,
     admissions,
     connectFailures,

@@ -12,6 +12,36 @@ import { checkResolvedEgress, validateEgressUrl } from '@/lib/core/security/egre
 const CONNECT_TIMEOUT_MS = 10_000
 const MAX_CONNECT_ATTEMPTS = 2
 
+/**
+ * How Node and Bun report a peer certificate that failed verification; `UNSPECIFIED` is their
+ * fallback for a verification error without its own code. Retrying cannot help: the gateway fails
+ * the same way until its certificate or the pinned CA is replaced.
+ */
+const CERTIFICATE_ERROR_CODES = new Set([
+  'CERT_CHAIN_TOO_LONG',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REJECTED',
+  'CERT_REVOKED',
+  'CERT_SIGNATURE_FAILURE',
+  'CERT_UNTRUSTED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'ERROR_IN_CERT_NOT_AFTER_FIELD',
+  'ERROR_IN_CERT_NOT_BEFORE_FIELD',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'HOSTNAME_MISMATCH',
+  'INVALID_CA',
+  'INVALID_PURPOSE',
+  'PATH_LENGTH_EXCEEDED',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY',
+  'UNABLE_TO_DECRYPT_CERT_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNSPECIFIED',
+])
+
 const logger = createLogger('OutboundGateway')
 
 /** The proxy CA never changes trust for the upstream service. */
@@ -72,14 +102,18 @@ export async function openGatewayTunnel(
   for (let attempt = 1; ; attempt++) {
     const result = await attemptGatewayConnect(gateway, `${address}:443`)
     if (result.socket) return result.socket
+    const errorCode = getErrorCode(result.error)
     logger.warn('Gateway CONNECT failed', {
       gatewayId: gateway.id,
       organizationId: gateway.organizationId,
       attempt,
       statusCode: result.statusCode,
       errorName: result.error?.name,
-      errorCode: getErrorCode(result.error),
+      errorCode,
     })
+    if (errorCode && CERTIFICATE_ERROR_CODES.has(errorCode)) {
+      throw new OutboundRoutingError('GATEWAY_CERTIFICATE_INVALID')
+    }
     if (!result.retryable || attempt >= MAX_CONNECT_ATTEMPTS) {
       throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
     }

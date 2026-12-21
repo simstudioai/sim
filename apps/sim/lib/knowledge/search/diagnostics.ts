@@ -348,6 +348,7 @@ const ERROR_CODES = new Set([
   'ROUTE_BLOCKED',
   'UNSUPPORTED_TRANSPORT',
   'GATEWAY_UNAVAILABLE',
+  'GATEWAY_CERTIFICATE_INVALID',
 ])
 
 interface ProviderMetadata {
