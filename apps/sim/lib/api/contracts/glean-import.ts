@@ -155,7 +155,10 @@ const itemSchema = z.object({
   gone: z.boolean(),
   /** True when the last attempt failed, which an imported item's status alone does not show. */
   failed: z.boolean(),
-  /** Whether a retry takes it: it failed or its name was taken, and trying again may help. */
+  /**
+   * Whether a retry takes it: it failed, its name was taken, or it is a chat that came over only in
+   * part, and trying again may help.
+   */
   retryable: z.boolean(),
   /** Why the last attempt wrote nothing. */
   reason: z.enum(GLEAN_ITEM_REASONS).nullable(),
@@ -229,9 +232,9 @@ export type UpdateGleanImportSelectionBody = z.input<
 
 /**
  * Starts a run. A `preview` lists the person's Glean without reading or writing anything, an `import`
- * brings everything ticked, and a `retry` tries again the items whose last attempt failed or whose
- * name was taken in Sim: all of them, or the ones named. A retry never touches an unticked item or
- * one deleted in Sim. Answers with the run already going if that does what was asked, and is refused
+ * brings everything ticked, and a `retry` tries again the items whose last attempt failed, whose name
+ * was taken in Sim, or of which Glean gave only a part of a chat: all of them, or the ones named. A
+ * retry never touches an unticked item or one deleted in Sim. Answers with the run already going if that does what was asked, and is refused
  * with 409 if it does not.
  */
 export const startGleanImportRunContract = defineRouteContract({
@@ -279,8 +282,8 @@ const reportSectionSchema = sectionCountsSchema.extend({
   /** Items that are picked, came over and were deleted in Sim since. Restoring one takes it out. */
   deletedInSim: count,
   /**
-   * Items worth a retry: they failed, though not for their size, or were skipped because their name
-   * was taken in Sim. All are picked and still listed by Glean.
+   * Items worth a retry: they failed, though not for their size, were skipped because their name was
+   * taken in Sim, or are chats that came over only in part. All are picked and still listed by Glean.
    */
   retryable: count,
   /**

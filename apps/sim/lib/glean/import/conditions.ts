@@ -81,20 +81,6 @@ export const itemFailed = sql<boolean>`(${or(
   )
 )}) IS TRUE`
 
-/** The person may have it tried again: it failed, or was left out for a reason they can put right. */
-export const itemMayBeRetried = or(
-  itemFailed,
-  inArray(sourceImportItem.reason, [...GLEAN_FIXABLE_SKIP_REASONS])
-)
-
-/** Trying it again may help: not so for one that failed for its size, or that Glean no longer lists. */
-export const itemRetryable = and(
-  itemMayBeRetried,
-  sql`${sourceImportItem.reason} IS DISTINCT FROM 'too_large'`,
-  sourceImportItem.selected,
-  isNull(sourceImportItem.goneAt)
-)
-
 /** Its last attempt has to be made again later. */
 export const itemWaiting = sql<boolean>`(${or(
   eq(sourceImportItem.status, 'waiting'),
@@ -105,6 +91,7 @@ export const itemWaiting = sql<boolean>`(${or(
 )}) IS TRUE`
 
 const NEEDS_INSTRUCTIONS: GleanImportNote = 'instructions_missing'
+const GAVE_IN_PART: GleanImportNote = 'messages_missing'
 
 /** Whether its row in a table is there and not in the trash. */
 const stillIn = (
@@ -186,6 +173,24 @@ const itemFileUntouched = stillIn(
 )
 
 const hasNote = (note: string) => sql`${sourceImportItem.notes} ? ${note}`
+
+/**
+ * The person may have it tried again: it failed, was left out for a reason they can put right, or is
+ * a chat Glean gave only in part, which it may give whole later without showing a change.
+ */
+export const itemMayBeRetried = or(
+  itemFailed,
+  and(hasNote(GAVE_IN_PART), itemNotedInSim),
+  inArray(sourceImportItem.reason, [...GLEAN_FIXABLE_SKIP_REASONS])
+)
+
+/** Trying it again may help: not so for one that failed for its size, or that Glean no longer lists. */
+export const itemRetryable = and(
+  itemMayBeRetried,
+  sql`${sourceImportItem.reason} IS DISTINCT FROM 'too_large'`,
+  sourceImportItem.selected,
+  isNull(sourceImportItem.goneAt)
+)
 
 /**
  * What tells one write of an item from the next: the revisions the import recorded for its object

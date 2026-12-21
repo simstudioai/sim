@@ -265,7 +265,8 @@ export function ReportView({
                 section={section}
                 problem={problem}
                 asOf={asOf}
-                onRetry={null}
+                onRetry={problem === UNFINISHED && onRetry ? (id) => onRetry([id]) : null}
+                canRetry={canRetry}
               />
             ))}
           </ul>

@@ -145,15 +145,23 @@ it('tells of a chat Glean gives only in part, and never puts one in place of a w
   }
   const inPart = async () => {
     const page = { section: 'chat', filter: 'messages_missing', limit: 10 } as const
-    return (await listItems(person, page)).data.length
+    return (await listItems(person, page)).data.map(({ retryable }) => ({ retryable }))
   }
   const [part] = await importNow(partOf('c1', 1))
   expect(part.text).toContain('This chat starts with an answer.')
-  expect(await inPart()).toBe(1)
+  expect(await inPart()).toEqual([{ retryable: true }])
+
+  // Glean gives it whole at the same date, which only a retry finds out.
+  expect(await importNow(chat('c1', 1))).toEqual([part])
+  const { run } = await startRun(person, 'retry')
+  await workOnRun(run.id)
+  const [retried] = await filesIn(workspaceId)
+  expect(retried).toMatchObject({ id: part.id, text: expect.stringContaining('Question 1') })
+  expect(await inPart()).toEqual([])
 
   const [whole] = await importNow(chat('c1', 2))
-  expect(whole).toMatchObject({ id: part.id, text: expect.stringContaining('Question 1') })
-  expect(await inPart()).toBe(0)
+  expect(whole).toMatchObject({ id: part.id, text: expect.stringContaining('Question 2') })
+  expect(await inPart()).toEqual([])
 
   expect(await importNow(partOf('c1', 3))).toEqual([whole])
   const [later] = await importNow(chat('c1', 4))
