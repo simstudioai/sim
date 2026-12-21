@@ -55,11 +55,24 @@ describe('chat retention ownership', () => {
     expect(mockPrepareChatCleanup).toHaveBeenCalledWith(['org-chat'], organizationPayload.label)
     expect(mockBatchDelete).not.toHaveBeenCalled()
     expect(mockDeleteRowsById).not.toHaveBeenCalled()
-    expect(dbChainMockFns.from).toHaveBeenCalledTimes(1)
+    expect(dbChainMockFns.from).toHaveBeenCalledTimes(2)
     expect(dbChainMockFns.from).toHaveBeenCalledWith(schemaMock.copilotChats)
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(schemaMock.copilotChats)
-    expect(dbChainMockFns.where).toHaveBeenCalledTimes(2)
-    for (const [predicate] of dbChainMockFns.where.mock.calls) {
+    const [selected, locked, purged] = dbChainMockFns.where.mock.calls.map(
+      ([predicate]) => predicate
+    )
+    expect(dbChainMockFns.where).toHaveBeenCalledTimes(3)
+    expect(
+      hasMockCondition(
+        locked,
+        (item) =>
+          item.type === 'inArray' &&
+          item.column === schemaMock.copilotChats.id &&
+          item.values.length === 1 &&
+          item.values[0] === 'org-chat'
+      )
+    ).toBe(true)
+    for (const predicate of [selected, purged]) {
       expect(
         hasMockCondition(
           predicate,

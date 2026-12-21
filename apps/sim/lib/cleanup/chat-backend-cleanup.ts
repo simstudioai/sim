@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
-import { copilotChats, workflow, workspace } from '@sim/db/schema'
+import { copilotChats, copilotRuns, organization, workflow, workspace } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, type SQL, sql, type SQLWrapper } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -168,24 +169,80 @@ export async function enqueueAccountRemovalChatCleanupInTx(
   await enqueueChatBackendCleanup(tx, { chatIds, files: [...preRead.files, ...newChatFiles] })
 }
 
+/** Runs a locking select without sending its rows back: a removal may lock thousands. */
+async function lockRowsTx(tx: DbTransaction, locking: SQLWrapper): Promise<void> {
+  await tx.execute(sql`SELECT count(*) FROM ${locking} AS locked`)
+}
+
 /**
- * Locks every chat an account removal is about to cascade away, in id order. The sweep of orphaned
- * runs locks many chats in that order, whatever their runs' status by then, and every controller
- * locks its chat before its run; a removal that wrote a run first, or left some chats to the
- * cascade's own order, would deadlock with them. The caller already holds the account and the
- * workspaces. Chats on the account's workflows in workspaces that survive are left out: those
- * workflows are handed over before the account goes.
+ * Locks the chats `where` selects in id order, before the caller deletes them or a row they cascade
+ * from: the orphaned-run sweep locks chats in that order, and every controller locks a chat before
+ * its runs. Chat writers lock a chat's owners first, so a caller removing an owner locks it first.
+ */
+export async function lockChatsForRemovalTx(tx: DbTransaction, where: SQL): Promise<void> {
+  await lockRowsTx(
+    tx,
+    tx
+      .select({ id: copilotChats.id })
+      .from(copilotChats)
+      .where(where)
+      .orderBy(copilotChats.id)
+      .for('update')
+  )
+}
+
+/** Deletes the listed chats that `where` still matches, locked first ({@link lockChatsForRemovalTx}). */
+export function deleteChatsForRemoval(
+  executor: typeof db,
+  chatIds: string[],
+  where: SQL | undefined
+): Promise<Array<{ id: string }>> {
+  const listed = inArray(copilotChats.id, chatIds)
+  return executor.transaction(async (tx) => {
+    await lockChatsForRemovalTx(tx, listed)
+    return tx.delete(copilotChats).where(and(listed, where)).returning({ id: copilotChats.id })
+  })
+}
+
+/**
+ * Locks every chat an account removal is about to cascade away ({@link lockChatsForRemovalTx}).
+ * The caller already holds the account and the workspaces. Chats on the account's workflows in
+ * workspaces that survive are left out: those workflows are handed over before the account goes.
+ * The workspaces and organizations of the account's own chats are held first, as chat writers hold
+ * them: stopping the account's runs writes Stops naming them.
  */
 export async function lockAccountRemovalChatsTx(
   tx: DbTransaction,
   { userId, workspaceIds }: { userId: string; workspaceIds: string[] }
 ): Promise<void> {
+  const own = eq(copilotChats.userId, userId)
+  const ownChatOwners = (owner: AnyPgColumn) =>
+    tx.select({ id: owner }).from(copilotChats).where(own)
+  await lockRowsTx(
+    tx,
+    tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(inArray(workspace.id, ownChatOwners(copilotChats.workspaceId)))
+      .orderBy(workspace.id)
+      .for('key share')
+  )
+  await lockRowsTx(
+    tx,
+    tx
+      .select({ id: organization.id })
+      .from(organization)
+      .where(inArray(organization.id, ownChatOwners(copilotChats.organizationId)))
+      .orderBy(organization.id)
+      .for('key share')
+  )
+
   const chatId = { id: copilotChats.id }
   /** Joined by id, not by an `or` across tables, so each branch uses its own index. */
   const removed = tx
     .select(chatId)
     .from(copilotChats)
-    .where(or(eq(copilotChats.userId, userId), inArray(copilotChats.workspaceId, workspaceIds)))
+    .where(or(own, inArray(copilotChats.workspaceId, workspaceIds)))
     .unionAll(
       tx
         .select(chatId)
@@ -198,14 +255,30 @@ export async function lockAccountRemovalChatsTx(
           )
         )
     )
-  const locked = tx
-    .select(chatId)
+  await lockChatsForRemovalTx(tx, inArray(copilotChats.id, removed))
+}
+
+/**
+ * Locks the chats deleting these workflows reaches ({@link lockChatsForRemovalTx}): chats on the
+ * workflows, which cascade away, and the chats of runs on them, whose runs cascade away. A run
+ * names the workflow its turn was about, so its chat may be on no workflow at all.
+ */
+export async function lockWorkflowRemovalChatsTx(
+  tx: DbTransaction,
+  workflowIds: string[]
+): Promise<void> {
+  /** Joined by id, not by an `or` across tables, so each branch uses its own index. */
+  const reached = tx
+    .select({ id: copilotChats.id })
     .from(copilotChats)
-    .where(inArray(copilotChats.id, removed))
-    .orderBy(copilotChats.id)
-    .for('update')
-  /** Counted, so a person's thousands of chat ids are not sent back. */
-  await tx.execute(sql`SELECT count(*) FROM ${locked} AS locked`)
+    .where(inArray(copilotChats.workflowId, workflowIds))
+    .unionAll(
+      tx
+        .select({ id: copilotRuns.chatId })
+        .from(copilotRuns)
+        .where(inArray(copilotRuns.workflowId, workflowIds))
+    )
+  await lockChatsForRemovalTx(tx, inArray(copilotChats.id, reached))
 }
 
 /**

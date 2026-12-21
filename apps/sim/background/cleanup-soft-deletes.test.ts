@@ -450,7 +450,8 @@ describe('organization-owned Search retention cleanup', () => {
     await runCleanupSoftDeletes(organizationPayload)
     expect(mockDeleteFiles).toHaveBeenCalledWith(['knowledge-base/org-key'], 'knowledge-base')
     expect(mockPrepareChatCleanup).toHaveBeenCalledWith(['org-chat'], organizationPayload.label)
-    expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
+    /** The chat purge's own transaction is the only one; the storage ledger is never opened. */
+    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
     expect(mockBatchDeleteByWorkspaceAndTimestamp).not.toHaveBeenCalled()
     expect(mockChunkedBatchDelete).not.toHaveBeenCalled()
     expect(mockScopedChunkedBatchDelete).toHaveBeenCalledWith(
