@@ -510,6 +510,7 @@ export interface BlockFieldIssues {
  * did not already check — a canvas block has no LLM to fill the field, so a
  * missing knowledge base id is as fatal there as a missing table id, and the
  * tool-level visibility of the parameter must not decide whether lint says so.
+ * Only lint reads a sub-block's `missingWhen`.
  */
 export interface BlockFieldIssueOptions {
   mode?: 'execution' | 'lint'
@@ -854,6 +855,11 @@ export function collectBlockFieldIssues(
     )
 
     if (!isVisible) {
+      return
+    }
+
+    if (options.mode === 'lint' && subBlockConfig.missingWhen?.(params)) {
+      recordMissing(subBlockConfig.title || subBlockConfig.id, subBlockConfig)
       return
     }
 
