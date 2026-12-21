@@ -40,6 +40,8 @@ const EVENTS: Readonly<Record<string, Partial<Record<Action, string>>>> = {
     AUTH_TWO_FACTOR_DISABLED: 'A person turned off two-factor authentication.',
     AUTH_TWO_FACTOR_BACKUP_CODES_REGENERATED: 'A person regenerated their backup codes.',
     AUTH_TWO_FACTOR_RESET: "An administrator reset a person's two-factor authentication.",
+    AUTH_TWO_FACTOR_REMOVED:
+      "Sim turned off two-factor authentication set up before the account's email was first verified.",
     AUTH_TWO_FACTOR_LOCKED: 'Two-factor codes were locked after repeated failures.',
     PASSWORD_RESET_REQUESTED: 'A password reset was requested.',
     PASSWORD_RESET: 'A password was reset.',

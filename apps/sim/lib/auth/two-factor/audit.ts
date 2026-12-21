@@ -39,7 +39,7 @@ const EVENTS: Record<TwoFactorAuditEvent, { action: AuditActionType; description
     description: 'Administrator reset two-factor authentication',
   },
   removed: {
-    action: AuditAction.AUTH_TWO_FACTOR_RESET,
+    action: AuditAction.AUTH_TWO_FACTOR_REMOVED,
     description: 'Two-factor authentication set up before the email was verified was removed',
   },
   locked: {

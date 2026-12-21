@@ -23,6 +23,7 @@ const AuditAction = {
   AUTH_TWO_FACTOR_DISABLED: 'auth.two_factor_disabled',
   AUTH_TWO_FACTOR_BACKUP_CODES_REGENERATED: 'auth.two_factor_backup_codes_regenerated',
   AUTH_TWO_FACTOR_RESET: 'auth.two_factor_reset',
+  AUTH_TWO_FACTOR_REMOVED: 'auth.two_factor_removed',
   AUTH_TWO_FACTOR_LOCKED: 'auth.two_factor_locked',
   AUDIT_LOGS_EXPORTED: 'audit_logs.exported',
   AWS_MARKETPLACE_LICENSE_LINKED: 'aws_marketplace_license.linked',
