@@ -69,18 +69,17 @@ export const accessGrantSettingsActions = {
   update_grant: settingsOperation(
     'write',
     z.strictObject({ ...grantTarget, changes: updateAccessGrantBodySchema }),
-    async (context, input) => ({
-      grant: presentAccessGrantDetail(
-        await updateAccessGrant.execute({
-          principal: context.principal,
-          input: {
-            organizationId: settingsOrganizationId(context),
-            grantId: input.grantId,
-            changes: readAccessGrantChanges(input.changes),
-          },
-        })
-      ),
-    })
+    async (context, input) => {
+      const { grant } = await updateAccessGrant.execute({
+        principal: context.principal,
+        input: {
+          organizationId: settingsOrganizationId(context),
+          grantId: input.grantId,
+          changes: readAccessGrantChanges(input.changes),
+        },
+      })
+      return { grant: presentAccessGrantDetail(grant) }
+    }
   ),
   delete_grant: settingsOperation('write', z.strictObject(grantTarget), async (context, input) => {
     await deleteAccessGrant.execute({

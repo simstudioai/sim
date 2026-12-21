@@ -1,7 +1,6 @@
 import { workflowExecutionLogs } from '@sim/db/schema'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { and, inArray, isNotNull } from 'drizzle-orm'
-import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
   decodeTimeCursor,
@@ -12,11 +11,12 @@ import {
 } from '@/ee/data-drains/lib/sources/cursor'
 import {
   readBoundedSourcePage,
+  withExecutionData,
   workspaceInOrganization,
 } from '@/ee/data-drains/lib/sources/helpers'
-import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
+import type { Cursor, DrainRow, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/types'
 
-type WorkflowLogRow = Omit<typeof workflowExecutionLogs.$inferSelect, 'cost'>
+type WorkflowLogRow = Omit<typeof workflowExecutionLogs.$inferSelect, 'cost'> & DrainRow
 
 /**
  * Cursors on `endedAt` (terminal timestamp) rather than `startedAt`. A running
@@ -56,23 +56,7 @@ async function* pages(input: SourcePageInput): AsyncIterable<WorkflowLogRow[]> {
 
     if (rows.length === 0) return
 
-    // Heavy execution data may live in object storage; resolve pointers (bounded
-    // concurrency) so the drain exports full execution data, not the slim row.
-    // Use the order-preserving returned array (the util's documented contract)
-    // and write back, rather than mutating rows inside the mapper.
-    const materialized = await mapWithConcurrency(rows, 2, (row) =>
-      materializeExecutionDataForDisplay(row.executionData as Record<string, unknown> | null, {
-        workspaceId: row.workspaceId,
-        workflowId: row.workflowId,
-        executionId: row.executionId,
-        maxBytes: DATA_DRAIN_LIMITS.maxRowBytes,
-      })
-    )
-    for (let i = 0; i < rows.length; i++) {
-      rows[i].executionData = materialized[i] as WorkflowLogRow['executionData']
-    }
-
-    yield rows
+    yield await mapWithConcurrency(rows, 2, (row) => withExecutionData(row, row.workflowId))
     const last = rows[rows.length - 1]
     cursor = { ts: last.endedAt!.toISOString(), id: last.id }
     if (rows.length < Math.min(input.chunkSize, DATA_DRAIN_LIMITS.pageRows)) return

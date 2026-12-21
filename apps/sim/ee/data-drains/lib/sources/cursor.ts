@@ -60,8 +60,9 @@ export function timeCursorOrderBy(timestampCol: PgColumn, idCol: PgColumn): [SQL
  * rows become visible in timestamp order, but out-of-order commits and replica
  * lag can surface an earlier-stamped row after the cursor has advanced past it
  * — permanently skipping it. Leaving the freshest rows for the next run bounds
- * both.
+ * both. The bound is a whole millisecond, the cursor's own precision, and excludes it: a
+ * millisecond exported in part would leave its later rows behind the cursor.
  */
 export function timeCursorStabilityBound(timestampCol: PgColumn): SQL {
-  return sql`${timestampCol} <= now() - interval '5 minutes'`
+  return sql`${timestampCol} < date_trunc('milliseconds', now() - interval '5 minutes')`
 }

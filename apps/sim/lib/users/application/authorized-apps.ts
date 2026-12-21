@@ -11,6 +11,7 @@ import {
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireUserAccountPrincipal } from '@/lib/users/application/authorization'
@@ -148,6 +149,7 @@ export const revokeAuthorizedAppUseCase: OperationUseCase<
 
     if (!revoked) throw new OrchestrationError('not_found', 'Authorized app not found')
 
+    const organizationId = await getMemberOrganizationId(userId)
     recordAudit({
       workspaceId: null,
       actorId: userId,
@@ -156,6 +158,7 @@ export const revokeAuthorizedAppUseCase: OperationUseCase<
       resourceId: revoked.clientId,
       resourceName: revoked.name,
       description: `Revoked ${revoked.name}'s access to the account`,
+      metadata: organizationId ? { organizationId } : {},
     })
 
     return revoked

@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
 import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
@@ -654,7 +655,12 @@ export async function verifyProviderAuth(
     requestId,
     providerConfig,
   })
-  if (authResult) return authResult
+  if (authResult) {
+    if (authResult.status === 401 || authResult.status === 403) {
+      recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request, requestId)
+    }
+    return authResult
+  }
 
   if (unresolvedReads.size > 0) {
     logger.warn('Webhook auth rejected: it read config fields with unresolved env vars', {
@@ -662,10 +668,50 @@ export async function verifyProviderAuth(
       webhookId: foundWebhook.id,
       fields: [...unresolvedReads],
     })
+    recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request, requestId)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   return null
+}
+
+/**
+ * Records a request whose signature, token, or address the webhook's provider check refused. Where
+ * several webhooks share the path, each is offered every request and refuses the ones meant for
+ * another, so those are not recorded. Never throws, and settles after the sender is answered.
+ */
+function recordRejectedWebhookRequest(
+  { id, path, provider }: WebhookRecord,
+  { id: workflowId, workspaceId }: WorkflowRecord,
+  request: NextRequest,
+  requestId: string
+): void {
+  if (!workspaceId) return
+  void findAllWebhooksForPath({ requestId, path: path ?? undefined })
+    .then((targets) => {
+      if (targets.length > 1) return
+      recordAccessDenied({
+        key: id,
+        params: {
+          workspaceId,
+          actorId: null,
+          action: AuditAction.WEBHOOK_REQUEST_REJECTED,
+          resourceType: AuditResourceType.WEBHOOK,
+          resourceId: id,
+          resourceName: provider ?? undefined,
+          description: `Rejected a request to the ${provider} webhook that failed its authentication`,
+          metadata: { provider, workflowId },
+          request,
+        },
+      })
+    })
+    .catch((error) => {
+      logger.error('Failed to record a rejected webhook request', {
+        requestId,
+        webhookId: id,
+        error,
+      })
+    })
 }
 
 /**

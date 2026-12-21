@@ -48,7 +48,11 @@ import {
   type OperationUseCase,
   requireOAuthOperationScope,
 } from '@/lib/core/application'
-import { admitsOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
+import {
+  admitsOrganizationApiKey,
+  OrganizationApiKeyNotPermittedError,
+} from '@/lib/core/application/organization-api-key-authorization'
+import { recordOperationRefusal } from '@/lib/core/application/refusal-audit'
 import {
   getRateLimit,
   RateLimiter,
@@ -489,6 +493,7 @@ async function admitAuthenticatedV2Request(
   try {
     requireOAuthOperationScope(auth.principal, operation)
   } catch (error) {
+    recordOperationRefusal({ error, principal: auth.principal, operation })
     const response = v2CaughtOrchestrationError(error)
     if (!response) throw error
     return { success: false, response }
@@ -502,6 +507,11 @@ async function admitAuthenticatedV2Request(
    * operations that opted in.
    */
   if (auth.principal.kind === 'organization_api_key' && !admitsOrganizationApiKey(operation)) {
+    recordOperationRefusal({
+      error: new OrganizationApiKeyNotPermittedError(),
+      principal: auth.principal,
+      operation,
+    })
     return { success: false, response: v2Error('NOT_FOUND', 'Not found') }
   }
   return { success: true, auth }

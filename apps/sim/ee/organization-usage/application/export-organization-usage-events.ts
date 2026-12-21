@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   resolveUsageAnalyticsWindow,
   usageWindowLedgerFilter,
@@ -114,4 +115,16 @@ export const exportOrganizationUsageEvents = defineAuthorizedOrganizationUsageUs
 
     return { rows: rows.slice(0, USAGE_EXPORT_SAFETY_CAP), truncated }
   },
+  projectAudit: ({ input, result }) => ({
+    action: AuditAction.ORGANIZATION_USAGE_EXPORTED,
+    resourceType: AuditResourceType.ORGANIZATION,
+    resourceId: input.organizationId,
+    description: 'Exported organization usage events',
+    metadata: {
+      format: 'csv',
+      dataset: 'usage_events',
+      rowCount: result.rows.length,
+      truncated: result.truncated,
+    },
+  }),
 })

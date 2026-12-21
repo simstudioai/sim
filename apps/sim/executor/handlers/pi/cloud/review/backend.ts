@@ -183,7 +183,7 @@ async function submitReview(
       comments: findings.comments,
       apiKey: params.githubToken,
     },
-    { signal }
+    { signal, auditRun: params.auditRun }
   )
 
   if (!result.success) {

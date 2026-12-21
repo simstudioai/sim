@@ -104,7 +104,13 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       },
       'execute'
     )
-    requireMcpOperationAccess(allowed, input.toolName)
+    const call = {
+      principal,
+      workspaceId: context.workspaceId,
+      serverId: runtime.mcpServerId,
+      name: input.toolName,
+    }
+    requireMcpOperationAccess(allowed, call)
     const tools = await mcpService.discoverManagedMcpTools(
       runtime.mcpServerId,
       runtime.scope,
@@ -163,7 +169,7 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       },
       'execute'
     )
-    requireMcpOperationAccess(currentAccess, input.toolName)
+    requireMcpOperationAccess(currentAccess, call)
     await requireCredentialGroupCredentialAccess(
       principal,
       context,

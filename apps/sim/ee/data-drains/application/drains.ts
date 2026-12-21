@@ -1,4 +1,5 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { isDeepStrictEqual } from 'node:util'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { dataDrainRuns, dataDrains } from '@sim/db/schema'
@@ -9,12 +10,12 @@ import { omit } from '@sim/utils/object'
 import { and, asc, desc, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { isBillingEnabled, isDataDrainsEnabled } from '@/lib/core/config/env-flags'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import {
@@ -22,6 +23,7 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
+import { auditedDestination } from '@/ee/data-drains/application/destination-audit'
 import {
   type DataDrainOperation,
   dataDrainOperations,
@@ -59,7 +61,7 @@ export async function authorizeDataDrainOperation(
 ): Promise<void> {
   let roleError: OrchestrationError | undefined
   try {
-    await authorizeOrganizationOperation(principal, operation, input)
+    await authorizeOrganizationAttempt(principal, operation, input)
   } catch (error) {
     if (error instanceof OrchestrationError && error.code === 'not_found') {
       throw new OrchestrationError('forbidden', 'Forbidden - Not a member of this organization')
@@ -121,6 +123,15 @@ function defineDrainUseCase<
 
 function publicDrain(row: typeof dataDrains.$inferSelect): DataDrainRecord {
   return omit(row, ['destinationCredentials'])
+}
+/** A drain's settings as an audit entry compares them. */
+function auditedDrain(row: DataDrainRecord): Record<string, unknown> {
+  return {
+    name: row.name,
+    scheduleCadence: row.scheduleCadence,
+    enabled: row.enabled,
+    ...auditedDestination(row.destinationType, row.destinationConfig),
+  }
 }
 async function loadDrain({ organizationId, drainId }: DrainInput) {
   const [row] = await db
@@ -223,7 +234,9 @@ export const createDataDrain = defineDrainUseCase({
       organizationId: input.organizationId,
       source: result.source,
       destinationType: result.destinationType,
+      destination: auditedDestination(result.destinationType, result.destinationConfig),
       scheduleCadence: result.scheduleCadence,
+      enabled: result.enabled,
     },
   }),
 })
@@ -277,7 +290,14 @@ export const updateDataDrain = defineDrainUseCase({
       throw error
     }
     if (!updated) throw new OrchestrationError('not_found', 'Data drain not found')
-    return publicDrain(updated)
+    return {
+      ...publicDrain(updated),
+      changes: auditChanges(auditedDrain(drain), auditedDrain(updated)),
+      destinationConfigChanged: !isDeepStrictEqual(
+        drain.destinationConfig,
+        updated.destinationConfig
+      ),
+    }
   },
   projectAudit: ({ input, result }) => ({
     action: AuditAction.DATA_DRAIN_UPDATED,
@@ -286,14 +306,10 @@ export const updateDataDrain = defineDrainUseCase({
     resourceName: result.name,
     description: `Updated data drain '${result.name}'`,
     metadata: {
-      changes: {
-        name: input.body.name,
-        source: input.body.source,
-        scheduleCadence: input.body.scheduleCadence,
-        enabled: input.body.enabled,
-        destinationConfigChanged: input.body.destinationConfig !== undefined,
-        destinationCredentialsChanged: input.body.destinationCredentials !== undefined,
-      },
+      destinationType: result.destinationType,
+      changes: result.changes,
+      destinationConfigChanged: result.destinationConfigChanged,
+      destinationCredentialsChanged: input.body.destinationCredentials !== undefined,
     },
   }),
 })
@@ -317,7 +333,14 @@ export const deleteDataDrain = defineDrainUseCase({
           resourceId: result.drain.id,
           resourceName: result.drain.name,
           description: `Deleted data drain '${result.drain.name}'`,
-          metadata: { source: result.drain.source, destinationType: result.drain.destinationType },
+          metadata: {
+            source: result.drain.source,
+            destinationType: result.drain.destinationType,
+            destination: auditedDestination(
+              result.drain.destinationType,
+              result.drain.destinationConfig
+            ),
+          },
         }
       : undefined,
 })
@@ -410,7 +433,6 @@ export const testDataDrain = defineDrainUseCase({
     metadata: {
       destinationType: result.drain.destinationType,
       outcome: result.ok ? 'success' : 'failed',
-      ...(!result.ok ? { error: result.error } : {}),
     },
   }),
 })

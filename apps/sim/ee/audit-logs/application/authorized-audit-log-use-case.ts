@@ -6,6 +6,7 @@ import {
   type OperationUseCase,
   PersonalApiKeysDisabledError,
 } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
@@ -98,6 +99,85 @@ async function resolveOperationOrganizationId(
   return resolved.organizationId
 }
 
+async function authorizeAuditLogRead(
+  principal: Principal,
+  operation: AuditLogOperation,
+  requestedOrganizationId: string | undefined
+): Promise<{ principal: AuditLogPrincipal; context: AuthorizedAuditLogContext }> {
+  requireAuditLogPrincipal(principal, operation)
+  requireOAuthOperationScope(principal, operation)
+  const actorUserId = auditActorUserId(principal)
+  let workspaceId: string | undefined
+  let targetOrganizationId: string | undefined
+  if (principal.kind === 'delegated') {
+    if (!isCopilotWorkspaceInvocation(principal))
+      throw new OrchestrationError('forbidden', 'Private Copilot invocation required')
+    const workspaceOperation = Object.values(copilotAuditLogOperations).find(
+      (candidate) => candidate.id === operation.id
+    )
+    if (!workspaceOperation) throw new Error('Missing private workspace read policy')
+    const workspace = await resolveActiveWorkspaceApplicationContext(principal.workspaceId)
+    await authorizeWorkspaceOperation(principal, workspaceOperation, workspace, {
+      delegation: {
+        audience: 'sim:audit-logs',
+        isWithinScope: (actor, target) => actor.workspaceId === target.workspaceId,
+      },
+    })
+    if (
+      !workspace.workspaceOrganizationId ||
+      (requestedOrganizationId && requestedOrganizationId !== workspace.workspaceOrganizationId)
+    )
+      throw new OrchestrationError('not_found', 'Organization not found in the selected workspace')
+    workspaceId = workspace.workspaceId
+    targetOrganizationId = workspace.workspaceOrganizationId
+  }
+  if (
+    principal.kind === 'personal_api_key' &&
+    (await isCapabilityWithheldForUser(actorUserId, 'personal_api_key.use', { grants: true }))
+  ) {
+    throw new PersonalApiKeysDisabledError()
+  }
+  /**
+   * permission-group-enforced: personal_api_key.use, cli.use, oauth_apps.use, oauth_apps.client — this path
+   * authorizes against an organization rather than a workspace, so the
+   * workspace-keyed funnel never runs. The user-global form is the policy
+   * that applies when there is no workspace key.
+   */
+  if (
+    principal.kind === 'oauth_access_token' &&
+    (await isCapabilityWithheldForUser(actorUserId, 'oauth_apps.use', { grants: true }))
+  ) {
+    refuseCapability('oauth_apps.use')
+  }
+  if (
+    principal.kind === 'oauth_access_token' &&
+    principal.clientId === SIM_CLI_CLIENT_ID &&
+    (await isCapabilityWithheldForUser(actorUserId, 'cli.use', { grants: true }))
+  ) {
+    refuseCapability('cli.use')
+  }
+  if (
+    principal.kind === 'oauth_access_token' &&
+    (await isOAuthClientWithheldForUser(actorUserId, principal.clientId))
+  ) {
+    refuseCapability('oauth_apps.client')
+  }
+  const organizationId = await resolveOperationOrganizationId(
+    actorUserId,
+    targetOrganizationId ?? requestedOrganizationId
+  )
+  const target = { workspaceId: null, organizationId }
+  const access = await withRefusalAudit({ principal, operation, target }, async () => {
+    const resolved = await resolveEnterpriseAuditAccess(actorUserId, organizationId)
+    if (!resolved.success) throw new ForbiddenOperationError(resolved.code, resolved.message)
+    return resolved.context
+  })
+  return {
+    principal,
+    context: { ...access, actorUserId, ...(workspaceId ? { workspaceId } : {}) },
+  }
+}
+
 export function defineAuthorizedAuditLogUseCase<const O extends AuditLogOperation, I, R>(
   definition: AuthorizedAuditLogDefinition<O, I, R>
 ): OperationUseCase<O, I, R> {
@@ -105,89 +185,24 @@ export function defineAuthorizedAuditLogUseCase<const O extends AuditLogOperatio
     operation: definition.operation,
     delegationAudience: 'sim:audit-logs',
     async execute({ principal, input, request }) {
-      requireAuditLogPrincipal(principal, definition.operation)
-      requireOAuthOperationScope(principal, definition.operation)
-      const actorUserId = auditActorUserId(principal)
-      let workspaceId: string | undefined
-      let targetOrganizationId: string | undefined
-      if (principal.kind === 'delegated') {
-        if (!isCopilotWorkspaceInvocation(principal))
-          throw new OrchestrationError('forbidden', 'Private Copilot invocation required')
-        const workspaceOperation = Object.values(copilotAuditLogOperations).find(
-          (candidate) => candidate.id === definition.operation.id
-        )
-        if (!workspaceOperation) throw new Error('Missing private workspace read policy')
-        const workspace = await resolveActiveWorkspaceApplicationContext(principal.workspaceId)
-        await authorizeWorkspaceOperation(principal, workspaceOperation, workspace, {
-          delegation: {
-            audience: 'sim:audit-logs',
-            isWithinScope: (actor, target) => actor.workspaceId === target.workspaceId,
-          },
-        })
-        if (
-          !workspace.workspaceOrganizationId ||
-          (definition.organizationId(input) &&
-            definition.organizationId(input) !== workspace.workspaceOrganizationId)
-        )
-          throw new OrchestrationError(
-            'not_found',
-            'Organization not found in the selected workspace'
-          )
-        workspaceId = workspace.workspaceId
-        targetOrganizationId = workspace.workspaceOrganizationId
-      }
-      if (
-        principal.kind === 'personal_api_key' &&
-        (await isCapabilityWithheldForUser(actorUserId, 'personal_api_key.use', { grants: true }))
-      ) {
-        throw new PersonalApiKeysDisabledError()
-      }
-      /**
-       * permission-group-enforced: personal_api_key.use, cli.use, oauth_apps.use, oauth_apps.client — this path
-       * authorizes against an organization rather than a workspace, so the
-       * workspace-keyed funnel never runs. The user-global form is the policy
-       * that applies when there is no workspace key.
-       */
-      if (
-        principal.kind === 'oauth_access_token' &&
-        (await isCapabilityWithheldForUser(actorUserId, 'oauth_apps.use', { grants: true }))
-      ) {
-        refuseCapability('oauth_apps.use')
-      }
-      if (
-        principal.kind === 'oauth_access_token' &&
-        principal.clientId === SIM_CLI_CLIENT_ID &&
-        (await isCapabilityWithheldForUser(actorUserId, 'cli.use', { grants: true }))
-      ) {
-        refuseCapability('cli.use')
-      }
-      if (
-        principal.kind === 'oauth_access_token' &&
-        (await isOAuthClientWithheldForUser(actorUserId, principal.clientId))
-      ) {
-        refuseCapability('oauth_apps.client')
-      }
-      const organizationId = await resolveOperationOrganizationId(
-        actorUserId,
-        targetOrganizationId ?? definition.organizationId(input)
+      const { operation } = definition
+      const authorized = await withRefusalAudit({ principal, operation }, () =>
+        authorizeAuditLogRead(principal, operation, definition.organizationId(input))
       )
-      const access = await resolveEnterpriseAuditAccess(actorUserId, organizationId)
-      if (!access.success) throw new ForbiddenOperationError(access.code, access.message)
       const result = await definition.execute({
-        principal,
+        ...authorized,
         input,
         request,
-        context: { ...access.context, actorUserId, ...(workspaceId ? { workspaceId } : {}) },
       })
       const entry = definition.projectAudit?.({ input, result })
       if (entry) {
         recordProjectedUseCaseAuditEntries(
           definition.operation,
-          workspaceId ?? null,
+          authorized.context.workspaceId ?? null,
           principal,
           request,
           [entry],
-          organizationId
+          authorized.context.organizationId
         )
       }
       return result

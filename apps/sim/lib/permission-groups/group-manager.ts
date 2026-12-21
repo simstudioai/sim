@@ -273,13 +273,23 @@ export async function updatePermissionGroupRecord(
       )
       .returning()
     if (!updated) throw new OrchestrationError('not_found', 'Permission group not found')
+    let previousWorkspaceIds = workspaceIds
     if (scopeProvided) {
-      await tx
+      const unlinked = await tx
         .delete(permissionGroupWorkspace)
         .where(eq(permissionGroupWorkspace.permissionGroupId, groupId))
+        .returning({ workspaceId: permissionGroupWorkspace.workspaceId })
+      previousWorkspaceIds = unlinked.map((link) => link.workspaceId)
       await insertWorkspaceLinks(organizationId, groupId, workspaceIds, now, tx)
     }
-    return { ...updated, config: parsePermissionGroupConfig(updated.config), workspaceIds }
+    return {
+      group: { ...updated, config: parsePermissionGroupConfig(updated.config), workspaceIds },
+      previous: {
+        ...group,
+        config: parsePermissionGroupConfig(group.config),
+        workspaceIds: previousWorkspaceIds,
+      },
+    }
   })
 }
 

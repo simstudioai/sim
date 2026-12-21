@@ -211,7 +211,8 @@ async function executeAuthorizedSelector(args: {
     })
 
     const credentialAccess = credential?.access
-    const credentialResourceId = credentialAccess?.resolvedCredentialId
+    const credentialResourceId =
+      credentialAccess?.workspaceCredentialId ?? credentialAccess?.resolvedCredentialId
     let credentialUseRecorded = false
     const recordCredentialUse =
       attachment.auditCredentialUse && credentialResourceId
@@ -221,6 +222,7 @@ async function executeAuthorizedSelector(args: {
             recordCredentialAccess({
               actorId: requirePrincipalSubjectUserId(args.principal),
               workspaceId: args.context.workspaceId ?? null,
+              organizationId,
               resourceId: credentialResourceId,
               providerId: credential?.providerId ?? providerId,
               credentialType:

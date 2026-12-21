@@ -1,4 +1,5 @@
 import { createServer } from 'http'
+import { flushAuditRollups } from '@sim/audit'
 import { reportSecretSealing } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import type { Server as SocketIOServer } from 'socket.io'
@@ -137,6 +138,9 @@ async function main() {
     } catch (error) {
       logger.error('Error draining socket connections on shutdown:', error)
     }
+
+    /** After the drain, so the edits it lets finish are in the entries written here. */
+    await flushAuditRollups()
 
     try {
       await roomManager.shutdown()

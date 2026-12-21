@@ -301,6 +301,7 @@ export class PiBlockHandler implements BlockHandler {
       task,
       thinkingLevel: asOptString(inputs.thinkingLevel),
       ...(search ? { search } : {}),
+      auditRun: ctx,
     }
 
     if (mode === 'cloud_review') {

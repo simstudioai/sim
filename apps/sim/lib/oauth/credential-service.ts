@@ -1,4 +1,5 @@
 import { createHash, createHmac, createSign } from 'crypto'
+import { AuditAction, AuditResourceType, recordAuditBatch } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -1296,12 +1297,13 @@ async function recordRefreshRevocation(
   chainVersion: Date | undefined
 ): Promise<boolean> {
   const revokedTokenHash = refreshTokenFingerprint(rejectedRefreshToken)
-  return db.transaction(async (tx) => {
+  const newlyRevoked = await db.transaction(async (tx) => {
     const chain = await tx
       .select({
         id: account.id,
         refreshToken: account.refreshToken,
         notifiedHash: account.refreshRevokedNotifiedHash,
+        recordedHash: account.refreshRevokedTokenHash,
       })
       .from(account)
       .where(
@@ -1318,7 +1320,7 @@ async function recordRefreshRevocation(
       .orderBy(account.id)
       .for('no key update')
     const revoked = chain.filter((row) => row.refreshToken === rejectedRefreshToken)
-    if (revoked.length === 0) return false
+    if (revoked.length === 0) return null
 
     await tx
       .update(account)
@@ -1337,8 +1339,45 @@ async function recordRefreshRevocation(
       kind: 'account',
       ids: revoked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
     })
-    return true
+    return revoked.flatMap((row) => (row.recordedHash === revokedTokenHash ? [] : [row.id]))
   })
+  if (!newlyRevoked) return false
+  if (newlyRevoked.length > 0) void auditRefreshFailures(newlyRevoked)
+  return true
+}
+
+/** Records, wherever a credential uses one of these accounts, that it now needs reconnecting. */
+async function auditRefreshFailures(accountIds: string[]): Promise<void> {
+  try {
+    const affected = await db
+      .select({
+        id: credential.id,
+        displayName: credential.displayName,
+        providerId: credential.providerId,
+        workspaceId: credential.workspaceId,
+        organizationId: credential.organizationId,
+      })
+      .from(credential)
+      .where(inArray(credential.accountId, accountIds))
+    recordAuditBatch(
+      affected.map((row) => ({
+        workspaceId: row.workspaceId,
+        actorId: null,
+        actorName: 'System',
+        action: AuditAction.CREDENTIAL_REFRESH_FAILED,
+        resourceType: AuditResourceType.CREDENTIAL,
+        resourceId: row.id,
+        resourceName: row.displayName,
+        description: `The provider refused to renew credential "${row.displayName}"`,
+        metadata: {
+          providerId: row.providerId,
+          ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+        },
+      }))
+    )
+  } catch (error) {
+    logger.error('Failed to record credential refresh failures', { error: toError(error).message })
+  }
 }
 
 /**

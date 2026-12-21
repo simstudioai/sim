@@ -1,5 +1,6 @@
 import { toError } from '@sim/utils/errors'
 import { z } from 'zod'
+import type { SourceType } from '@/ee/data-drains/lib/types'
 
 export function normalizePrefix(raw: string | undefined): string {
   if (!raw) return ''
@@ -28,6 +29,22 @@ export function buildObjectKey(prefix: string | undefined, metadata: ObjectKeyMe
   const dd = partition.getUTCDate().toString().padStart(2, '0')
   const seq = metadata.sequence.toString().padStart(5, '0')
   return `${normalizePrefix(prefix)}${metadata.source}/${metadata.drainId}/${yyyy}/${mm}/${dd}/${metadata.runId}-${seq}.ndjson`
+}
+
+/** The serialized row field each source records its event time in. */
+const EVENT_TIME_FIELD: Record<SourceType, string> = {
+  workflow_logs: 'startedAt',
+  job_logs: 'startedAt',
+  audit_logs: 'createdAt',
+  copilot_chats: 'createdAt',
+  copilot_runs: 'startedAt',
+}
+
+/** When a serialized row's event happened, or null when the row has no parseable timestamp. */
+export function rowEventTime(row: Record<string, unknown>, source: SourceType): Date | null {
+  const value = row[EVENT_TIME_FIELD[source]]
+  const ms = typeof value === 'string' ? Date.parse(value) : Number.NaN
+  return Number.isNaN(ms) ? null : new Date(ms)
 }
 
 export interface ParsedServiceAccount {

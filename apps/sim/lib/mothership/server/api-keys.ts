@@ -1,3 +1,5 @@
+import { AuditAction, type AuditLogParams, AuditResourceType, recordAudit } from '@sim/audit'
+import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { env } from '@/lib/core/config/env'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
@@ -106,7 +108,8 @@ export async function listCopilotApiKeys(userId: string): Promise<CopilotApiKeyS
 
 export async function generateCopilotApiKey(
   userId: string,
-  name: string
+  name: string,
+  audit: { source?: string; request?: AuditLogParams['request'] } = {}
 ): Promise<GeneratedCopilotApiKey> {
   const data = (await callValidateKey({
     userId,
@@ -119,6 +122,24 @@ export async function generateCopilotApiKey(
   if (!data?.apiKey) {
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
   }
+
+  const organizationId = await getMemberOrganizationId(userId)
+  recordAudit({
+    workspaceId: null,
+    actorId: userId,
+    action: AuditAction.PERSONAL_API_KEY_CREATED,
+    resourceType: AuditResourceType.API_KEY,
+    resourceId: data.id,
+    resourceName: name,
+    description: `Created Copilot API key: ${name}`,
+    metadata: {
+      keyName: name,
+      keyType: 'copilot',
+      source: audit.source ?? 'settings',
+      ...(organizationId ? { organizationId } : {}),
+    },
+    request: audit.request,
+  })
 
   return { id: data.id || 'new', apiKey: data.apiKey }
 }
@@ -136,4 +157,15 @@ export async function deleteCopilotApiKey(userId: string, apiKeyId: string): Pro
   if (!data?.success) {
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
   }
+
+  const organizationId = await getMemberOrganizationId(userId)
+  recordAudit({
+    workspaceId: null,
+    actorId: userId,
+    action: AuditAction.PERSONAL_API_KEY_REVOKED,
+    resourceType: AuditResourceType.API_KEY,
+    resourceId: apiKeyId,
+    description: 'Revoked Copilot API key',
+    metadata: { keyType: 'copilot', ...(organizationId ? { organizationId } : {}) },
+  })
 }

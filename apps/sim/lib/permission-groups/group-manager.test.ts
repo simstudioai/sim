@@ -63,7 +63,7 @@ beforeEach(() => {
 describe('permission group mutation consistency', () => {
   it('accepts an explicitly empty workspace scope when promoting the default', async () => {
     dbChainMockFns.returning.mockResolvedValueOnce([{ ...group, isDefault: true }])
-    const result = await updatePermissionGroupRecord('org-1', 'group-1', {
+    const { group: result } = await updatePermissionGroupRecord('org-1', 'group-1', {
       isDefault: true,
       workspaceIds: [],
     })
@@ -91,7 +91,9 @@ describe('permission group mutation consistency', () => {
 
   it('demotes a default to an inactive scope when no workspace list is supplied', async () => {
     mocks.group.mockResolvedValueOnce({ ...group, isDefault: true })
-    const result = await updatePermissionGroupRecord('org-1', 'group-1', { isDefault: false })
+    const { group: result } = await updatePermissionGroupRecord('org-1', 'group-1', {
+      isDefault: false,
+    })
     expect(result.workspaceIds).toEqual([])
     expect(mocks.workspaces).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).toHaveBeenCalledOnce()

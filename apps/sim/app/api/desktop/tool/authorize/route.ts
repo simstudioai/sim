@@ -5,6 +5,7 @@ import { parseRequest } from '@/lib/api/server'
 import { internalOrchestrationErrorPolicy } from '@/lib/api/server/routes/internal-json-route'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { isSavedLoginSignInAllowedForChat } from '@/lib/desktop/application/availability'
+import { recordChatViewDesktopClaim } from '@/lib/desktop/application/call-audit'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { DESKTOP_TOOL_CLAIM_OWNER } from '@/lib/mothership/async-runs/lifecycle'
 import {
@@ -138,6 +139,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           : {}),
       })
       if (outcome !== 'claimed') return refusedClaimResponse(outcome, alreadyStarted)
+      recordChatViewDesktopClaim({
+        toolCallId: toolCall.toolCallId,
+        toolName: toolCall.toolName,
+        run,
+      })
     } else if (
       toolCall.status !== 'running' ||
       toolCall.claimedBy !== DESKTOP_TOOL_CLAIM_OWNER.files
@@ -158,6 +164,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         claimedBy: DESKTOP_TOOL_CLAIM_OWNER.files,
       })
       if (outcome !== 'claimed') return refusedClaimResponse(outcome, notPending)
+      recordChatViewDesktopClaim({
+        toolCallId: toolCall.toolCallId,
+        toolName: toolCall.toolName,
+        run,
+      })
     } else if (toolCall.claimedBy !== null && toolCall.claimedBy !== DESKTOP_TOOL_CLAIM_OWNER.files)
       return notPending()
   }
@@ -180,6 +191,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       claimedBy: actionClaimOwner,
     })
     if (outcome !== 'claimed') return refusedClaimResponse(outcome, notPending)
+    recordChatViewDesktopClaim({
+      toolCallId: toolCall.toolCallId,
+      toolName: toolCall.toolName,
+      run,
+    })
   }
 
   return NextResponse.json({

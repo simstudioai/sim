@@ -1,3 +1,4 @@
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db, dbReplica } from '@sim/db'
 import { member, organization } from '@sim/db/schema'
 import { count, eq } from 'drizzle-orm'
@@ -86,9 +87,15 @@ export const getAdminOrganizationBilling = defineAdminUseCase(
 
 export const updateAdminOrganizationBilling = defineAdminUseCase(
   adminOrganizationOperations.updateBilling,
-  async ({ input }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
+  async ({
+    input,
+    audit,
+  }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
     const { organizationId, orgUsageLimit } = input
-    await requireAdminOrganization(organizationId)
+    const existing = await requireAdminOrganization(organizationId, {
+      name: organization.name,
+      orgUsageLimit: organization.orgUsageLimit,
+    })
 
     if (orgUsageLimit === undefined) {
       throw new OrchestrationError('validation', 'No valid fields to update')
@@ -105,6 +112,20 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
         `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
       )
     }
+
+    audit({
+      action: AuditAction.ORGANIZATION_UPDATED,
+      resourceType: AuditResourceType.ORGANIZATION,
+      resourceId: organizationId,
+      resourceName: existing.name,
+      description: `Admin API changed the usage limit of "${existing.name}"`,
+      metadata: {
+        changes: auditChanges(
+          { orgUsageLimit: existing.orgUsageLimit && Number(existing.orgUsageLimit) },
+          { orgUsageLimit }
+        ),
+      },
+    })
 
     return { data: { success: true as const, orgUsageLimit: newLimit } }
   }

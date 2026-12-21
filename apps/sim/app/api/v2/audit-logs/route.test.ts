@@ -48,6 +48,7 @@ const log = {
   createdAt: new Date('2026-08-01T00:00:00Z'),
   ipAddress: null,
   userAgent: null,
+  surface: null,
 }
 
 describe('v2 audit-log routes', () => {

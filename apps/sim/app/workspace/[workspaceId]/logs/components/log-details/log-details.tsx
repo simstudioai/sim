@@ -58,7 +58,7 @@ import { apportionCredits, dollarsToCredits } from '@/lib/billing/credits/conver
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
-import type { TraceSpan } from '@/lib/logs/types'
+import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 /**
  * Deep imports on purpose: importing these back through the parent `logs/components`
@@ -113,6 +113,13 @@ const ExecutionSnapshot = lazy(() =>
 function creditLabel(credits: number, dollars: number): string {
   if (credits <= 0) return dollars > 0 ? '<1 credit' : '0 credits'
   return `${credits.toLocaleString()} ${credits === 1 ? 'credit' : 'credits'}`
+}
+
+/** The run a log's files download through, once it has finished and still names a workflow. */
+function finishedRunOf(log: WorkflowLogRow) {
+  if (!log.workflowId || !log.executionId || !log.status) return undefined
+  if (!isTerminalWorkflowExecutionStatus(log.status)) return undefined
+  return { workflowId: log.workflowId, executionId: log.executionId }
 }
 
 const WorkflowOutputSection = memo(
@@ -661,7 +668,9 @@ export function LogDetailsContent({
               )}
 
               {/* Files */}
-              {log.files && log.files.length > 0 && <FileCards files={log.files} isExecutionFile />}
+              {log.files && log.files.length > 0 && (
+                <FileCards files={log.files} isExecutionFile run={finishedRunOf(log)} />
+              )}
 
               {/* Cost Breakdown */}
               {hasCostInfo && costBreakdown && (

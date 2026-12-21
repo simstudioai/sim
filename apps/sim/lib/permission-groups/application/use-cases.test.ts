@@ -13,6 +13,7 @@ import {
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@sim/audit', () => auditMock)
 
 const hoisted = vi.hoisted(() => ({

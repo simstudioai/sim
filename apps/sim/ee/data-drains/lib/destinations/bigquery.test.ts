@@ -83,6 +83,31 @@ describe('bigqueryDestination', () => {
     await session.close()
   })
 
+  it('sends a newer row field only when the table has a column for it', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ schema: { fields: [{ name: 'id' }, { name: 'Outcome' }] } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const session = bigqueryDestination.openSession({ config, credentials })
+    await session.deliver({
+      body: Buffer.from(
+        `${JSON.stringify({ id: 'a', outcome: 'success', organizationId: 'org-1', unknown: 1 })}\n`
+      ),
+      contentType: 'application/x-ndjson',
+      metadata: { ...meta, source: 'audit_logs' },
+      signal: new AbortController().signal,
+    })
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).rows[0].json).toEqual({
+      id: 'a',
+      outcome: 'success',
+      unknown: 1,
+    })
+    await session.close()
+  })
+
   it('throws with row indices and warns on partial-failure insertErrors', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(

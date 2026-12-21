@@ -46,7 +46,13 @@ export interface SourcePageInput {
   signal: AbortSignal
 }
 
-export interface DrainSource<TRow = unknown> {
+/** What every source row may carry beside its own columns. */
+export interface DrainRow {
+  /** Fields left out of the row because it was over the record limit. */
+  truncatedFields?: string[]
+}
+
+export interface DrainSource<TRow extends DrainRow = DrainRow> {
   readonly type: SourceType
   readonly displayName: string
   /**

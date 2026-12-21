@@ -26,7 +26,12 @@ const metadata = {
   rowCount: 1,
   runStartedAt: new Date('2026-10-16T12:00:00Z'),
 }
-const row = { id: 'event-1', createdAt: '2026-10-15T12:00:00Z', action: 'workflow.updated' }
+const row = {
+  id: 'event-1',
+  createdAt: '2026-10-15T12:00:00Z',
+  startedAt: '2026-10-15T12:00:00Z',
+  action: 'workflow.updated',
+}
 const network = inputValidationMockFns.mockSecureFetchWithPinnedIP
 
 function delivery(rows: Record<string, unknown>[] = [row]) {
@@ -74,6 +79,7 @@ describe('Sentinel ingestion', () => {
       expect(JSON.parse(init.body)).toEqual([
         {
           TimeGenerated: metadata.runStartedAt.toISOString(),
+          EventTime: '2026-10-15T12:00:00.000Z',
           Source: source,
           RecordId: row.id,
           DrainId: metadata.drainId,
@@ -146,13 +152,12 @@ describe('Sentinel ingestion', () => {
     expect(network).toHaveBeenCalledTimes(3)
   })
 
-  it('rejects records that Azure would truncate before sending any data', async () => {
-    await expect(
-      sentinelDestination
-        .openSession({ config, credentials })
-        .deliver(delivery([row, { ...row, text: '🙂'.repeat(16_000) }]))
-    ).rejects.toThrow(/64000-byte.*Data/)
-    expect(network).not.toHaveBeenCalled()
+  it('leaves out the largest field of a record Azure would truncate, naming it', async () => {
+    await sentinelDestination
+      .openSession({ config, credentials })
+      .deliver(delivery([row, { ...row, text: '🙂'.repeat(16_000) }]))
+    const events = JSON.parse(network.mock.calls[1][2].body) as { Data: unknown }[]
+    expect(events.map((event) => event.Data)).toEqual([row, { ...row, truncatedFields: ['text'] }])
   })
 
   it.each([

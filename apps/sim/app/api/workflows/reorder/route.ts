@@ -17,6 +17,7 @@ import { parseRequest } from '@/lib/api/server'
 import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { notifyWorkspaceWorkflowsChanged } from '@/lib/realtime/notify'
+import { recordWorkflowMoves } from '@/lib/workflows/move-audit'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('WorkflowReorderAPI')
@@ -44,6 +45,7 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
     const existingWorkflows = await db
       .select({
         id: workflow.id,
+        name: workflow.name,
         workspaceId: workflow.workspaceId,
         locked: workflow.locked,
         folderId: workflow.folderId,
@@ -123,6 +125,12 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       }
     })
 
+    recordWorkflowMoves({
+      workspaceId,
+      actorId: userId,
+      workflows: workflowsById,
+      updates: validUpdates,
+    })
     logger.info(`Reordered ${validUpdates.length} workflows in workspace ${workspaceId}`)
 
     await notifyWorkspaceWorkflowsChanged(workspaceId)

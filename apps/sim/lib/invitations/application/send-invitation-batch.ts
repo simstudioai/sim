@@ -16,7 +16,10 @@ import {
   ForbiddenOperationError,
   type OperationUseCase,
 } from '@/lib/core/application'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import {
+  authorizeOrganizationAttempt,
+  withRefusalAudit,
+} from '@/lib/core/application/attempt-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   authorizeWorkspaceOperation,
@@ -191,29 +194,27 @@ async function executeInvitationBatch(
         )
     }
     if (organizationOnly && input.organizationId) {
-      await authorizeOrganizationOperation(
-        principal,
-        invitationAuthorityOperations.organization,
-        {
-          organizationId: input.organizationId,
-        },
-        { executor: db }
-      )
+      await authorizeOrganizationAttempt(principal, invitationAuthorityOperations.organization, {
+        organizationId: input.organizationId,
+      })
     }
     for (const [workspaceId, context] of credentialContexts) {
-      await authorizeWorkspaceOperation(
-        principal,
-        invitationAuthorityOperations.workspace,
-        context,
-        { executor: db }
-      )
-      await assertWorkspaceCapability(
-        actorId,
-        workspaceId,
-        'invitations.workspace',
-        { grants: actorHoldsGrants, organizationId: context.workspaceOrganizationId },
-        db
-      )
+      const target = { workspaceId, organizationId: context.workspaceOrganizationId }
+      await withRefusalAudit({ principal, operation, target }, async () => {
+        await authorizeWorkspaceOperation(
+          principal,
+          invitationAuthorityOperations.workspace,
+          context,
+          { executor: db }
+        )
+        await assertWorkspaceCapability(
+          actorId,
+          workspaceId,
+          'invitations.workspace',
+          { grants: actorHoldsGrants, organizationId: context.workspaceOrganizationId },
+          db
+        )
+      })
     }
   }
   await authorizeCredential()
@@ -568,7 +569,7 @@ export const sendOrganizationInvitationBatch: OperationUseCase<
         'forbidden',
         'Organization invitation delegation cannot grant workspace access'
       )
-    await authorizeOrganizationOperation(principal, organizationInvitationSendOperation, {
+    await authorizeOrganizationAttempt(principal, organizationInvitationSendOperation, {
       organizationId: input.organizationId,
     })
     return executeInvitationBatch(principal, input, organizationInvitationSendOperation, request)

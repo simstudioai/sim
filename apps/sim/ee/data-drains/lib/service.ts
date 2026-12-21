@@ -9,7 +9,9 @@ import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { getDestination } from '@/ee/data-drains/lib/destinations/registry'
 import { decryptCredentials } from '@/ee/data-drains/lib/encryption'
 import { createCredentialErrorRedactor } from '@/ee/data-drains/lib/errors'
+import { recordDrainFailure, recordDrainRecovery } from '@/ee/data-drains/lib/failure-state'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
+import { fitRecord, withoutFields } from '@/ee/data-drains/lib/reduced-record'
 import { getSource } from '@/ee/data-drains/lib/sources/registry'
 import type { Cursor, RunTrigger } from '@/ee/data-drains/lib/types'
 
@@ -272,14 +274,9 @@ export async function runDrain(
           hasMore = true
           break pages
         }
-        const line = JSON.stringify(source.serialize(row))
-        const rowBytes = Buffer.byteLength(line, 'utf8')
-        if (rowBytes > DATA_DRAIN_LIMITS.maxRowBytes) {
-          throw new Error(
-            `Data drain record is ${rowBytes} bytes, exceeds the ${DATA_DRAIN_LIMITS.maxRowBytes}-byte limit`
-          )
-        }
-        const lineBytes = rowBytes + 1
+        const record = withoutFields(source.serialize(row), row.truncatedFields ?? [])
+        const line = JSON.stringify(fitRecord(record, DATA_DRAIN_LIMITS.maxRowBytes))
+        const lineBytes = Buffer.byteLength(line, 'utf8') + 1
         if (chunkBytes + lineBytes > DATA_DRAIN_LIMITS.maxChunkBytes) {
           await deliverChunk()
           if (runWindowFull()) {
@@ -309,6 +306,7 @@ export async function runDrain(
     }
 
     await checkpoint('success')
+    await recordDrainRecovery(drain)
 
     logger.info('Data drain run succeeded', {
       drainId,
@@ -374,6 +372,8 @@ export async function runDrain(
         statusError: redactError(statusError),
       })
     }
+
+    await recordDrainFailure(drainId)
 
     logger.error('Data drain run failed', {
       drainId,

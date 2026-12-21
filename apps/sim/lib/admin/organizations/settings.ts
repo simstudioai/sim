@@ -1,4 +1,10 @@
-import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import {
+  ADMIN_API_ACTOR_ID,
+  AuditAction,
+  auditChanges,
+  AuditResourceType,
+  recordAudit,
+} from '@sim/audit'
 import { db } from '@sim/db'
 import { organization } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
@@ -34,7 +40,7 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
     settings: ContractBody<typeof adminV1UpdateOrganizationDataRetentionContract>
   }>) => {
     const { organizationId, settings } = input
-    const { organizationName } = await saveDataRetention(organizationId, settings, {
+    const { organizationName, auditedChanges } = await saveDataRetention(organizationId, settings, {
       meetingsEnabled: await isMeetingsEnabled(organizationId),
     })
 
@@ -46,7 +52,7 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
       resourceId: organizationId,
       resourceName: organizationName,
       description: `Admin API updated data retention for "${organizationName}"`,
-      metadata: { fields: Object.keys(settings) },
+      metadata: { changes: auditedChanges },
       request,
     })
 
@@ -64,7 +70,10 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     policy: ContractBody<typeof adminV1UpdateOrganizationSessionPolicyContract>
   }>) => {
     const { organizationId, policy } = input
-    const existing = await requireAdminOrganization(organizationId, { name: organization.name })
+    const existing = await requireAdminOrganization(organizationId, {
+      name: organization.name,
+      sessionPolicySettings: organization.sessionPolicySettings,
+    })
 
     /**
      * Same entitlement gate the settings UI applies: with the feature off `getSessionPolicy`
@@ -111,7 +120,7 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
       resourceId: organizationId,
       resourceName: existing.name,
       description: `Admin API updated the session policy for "${existing.name}"`,
-      metadata: { changes: policy },
+      metadata: { changes: auditChanges({ ...existing.sessionPolicySettings }, merged) },
       request,
     })
 
@@ -123,7 +132,10 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
   adminOrganizationOperations.updateMemberWorkspaces,
   async ({ input, request }: AdminUseCaseArgs<{ organizationId: string; enabled: boolean }>) => {
     const { organizationId, enabled } = input
-    const existing = await requireAdminOrganization(organizationId, { name: organization.name })
+    const existing = await requireAdminOrganization(organizationId, {
+      name: organization.name,
+      memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
+    })
 
     /**
      * The setting and the backfill that applies it to existing members commit together, under the
@@ -166,7 +178,12 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
       resourceId: organizationId,
       resourceName: existing.name,
       description: `Admin API turned member workspaces ${enabled ? 'on' : 'off'} for "${existing.name}"`,
-      metadata: { memberWorkspacesEnabled: enabled },
+      metadata: {
+        changes: auditChanges(
+          { memberWorkspacesEnabled: existing.memberWorkspacesEnabled },
+          { memberWorkspacesEnabled: enabled }
+        ),
+      },
       request,
     })
 

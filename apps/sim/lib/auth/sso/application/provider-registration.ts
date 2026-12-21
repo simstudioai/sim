@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, ssoDomain, ssoProvider } from '@sim/db'
 import { keepDomainSignInProvider, ssoProviderDomainKey } from '@sim/db/sso-primary-provider'
@@ -10,6 +10,7 @@ import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { and, eq, sql } from 'drizzle-orm'
 import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
+import { auditedSsoProvider } from '@/lib/auth/sso/application/provider-audit'
 import { type SsoProviderConfig, ssoProviderWriter } from '@/lib/auth/sso/provider-adapter'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import type { SsoRegistrationInput } from '@/lib/auth/sso/registration-input'
@@ -665,8 +666,15 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
         .update(ssoProvider)
         .set({ domainVerified: true, jitProvisioningEnabled })
         .where(and(ownerClause, eq(ssoProvider.id, rowId)))
-        .returning({ id: ssoProvider.id })
-      if (!granted.length)
+        .returning({
+          issuer: ssoProvider.issuer,
+          domain: ssoProvider.domain,
+          jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+          oidcConfig: ssoProvider.oidcConfig,
+          samlConfig: ssoProvider.samlConfig,
+        })
+      const saved = granted[0]
+      if (!saved)
         throw new OrchestrationError('conflict', 'The provider changed during registration.')
       if (!existing || !existing.domainVerified || normalizeSSODomain(existing.domain) !== domain)
         await keepDomainSignInProvider(tx, {
@@ -677,6 +685,10 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
         })
       return {
         created: !existing,
+        auditedChanges: auditChanges(
+          existing ? auditedSsoProvider(existing) : {},
+          auditedSsoProvider(saved)
+        ),
         providerId,
         providerType,
         message: `${providerType.toUpperCase()} provider ${existing ? 'updated' : 'registered'} successfully`,
@@ -698,7 +710,10 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       providerId: result.providerId,
       providerType: result.providerType,
       domain: normalizeSSODomain(input.domain),
-      jitProvisioningEnabled: input.jitProvisioningEnabled,
+      changes: result.auditedChanges,
+      ...(input.providerType === 'oidc'
+        ? { clientSecretChanged: input.clientSecret !== REDACTED_MARKER }
+        : {}),
     },
   }),
 })

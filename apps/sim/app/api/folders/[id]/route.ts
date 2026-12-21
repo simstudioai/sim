@@ -9,6 +9,7 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { recordFolderUpdate } from '@/lib/folders/move-audit'
 import { deleteFolder, updateFolder } from '@/lib/folders/orchestration'
 import { toFolderApi } from '@/lib/folders/queries'
 import { folderResourceSupportsLocking } from '@/lib/folders/resource-traits'
@@ -128,6 +129,13 @@ export const PUT = withRouteHandler(
         return NextResponse.json({ error: result.error }, { status })
       }
 
+      recordFolderUpdate({
+        workspaceId: existingFolder.workspaceId,
+        resourceType,
+        actor: session.user,
+        before: existingFolder,
+        after: result.folder,
+      })
       logger.info('Updated folder:', { id, updates: parsed.data.body })
 
       return NextResponse.json({ folder: toFolderApi(result.folder) })

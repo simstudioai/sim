@@ -37,6 +37,7 @@ describe('OAuth revocation route', () => {
     expect(mocks.revoke).toHaveBeenCalledWith({
       credentials: { clientId: 'sim-cli', method: 'none' },
       token: 'sim_ort_current',
+      request: expect.any(NextRequest),
     })
   })
 

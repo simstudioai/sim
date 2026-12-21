@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { copilotChats, workflow, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -155,6 +156,27 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         { status: 500 }
       )
     }
+
+    recordAudit({
+      workspaceId: sourceWorkflow.workspaceId,
+      actorId: session.user.id,
+      action: AuditAction.WORKFLOW_EXPORTED,
+      resourceType: AuditResourceType.WORKFLOW,
+      resourceId: sourceWorkflow.id,
+      resourceName: sourceWorkflow.name,
+      description: `A platform admin copied workflow "${sourceWorkflow.name}" with any chats it has`,
+      metadata: { source: 'superuser_import' },
+    })
+    recordAudit({
+      workspaceId: targetWorkspaceId,
+      actorId: session.user.id,
+      action: AuditAction.WORKFLOW_CREATED,
+      resourceType: AuditResourceType.WORKFLOW,
+      resourceId: newWorkflowId,
+      resourceName: created.workflow.name,
+      description: `Imported workflow "${created.workflow.name}"`,
+      metadata: { source: 'superuser_import', sourceWorkflowId: sourceWorkflow.id },
+    })
 
     // Copy copilot chats associated with the source workflow
     const sourceCopilotChats = await db

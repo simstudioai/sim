@@ -7,6 +7,11 @@ import {
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { ForbiddenOperationError, type OperationUseCase } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
+import {
+  recordProjectedUseCaseAuditEntries,
+  type WorkspaceUseCaseAuditEntry,
+} from '@/lib/core/application/authorized-workspace-use-case'
 import {
   authorizeOrganizationAuthority,
   requireAllowedOrganizationPrincipal,
@@ -38,6 +43,7 @@ interface AuthorizedOrganizationUsageDefinition<O extends OrganizationUsageOpera
     input: I
     context: AuthorizedOrganizationUsageContext
   }): Promise<R>
+  projectAudit?(args: { input: I; result: R }): WorkspaceUseCaseAuditEntry
 }
 
 /** Narrows to the principal kinds usage operations name; the shared check refuses the rest. */
@@ -60,13 +66,18 @@ export function defineAuthorizedOrganizationUsageUseCase<
 >(definition: AuthorizedOrganizationUsageDefinition<O, I, R>): OperationUseCase<O, I, R> {
   return {
     operation: definition.operation,
-    async execute({ principal, input }) {
-      requireOrganizationUsagePrincipal(principal, definition.operation)
+    async execute({ principal, input, request }) {
+      const { operation } = definition
       const organizationId = definition.organizationId(input)
       const billingEntity: BillingEntity = { type: 'organization', id: organizationId }
 
       /** A member with admin authority, or an organization key the operation admits. */
-      await authorizeOrganizationAuthority(principal, definition.operation, { organizationId })
+      const target = { workspaceId: null, organizationId }
+      const usagePrincipal = await withRefusalAudit({ principal, operation, target }, async () => {
+        requireOrganizationUsagePrincipal(principal, operation)
+        await authorizeOrganizationAuthority(principal, operation, { organizationId })
+        return principal
+      })
 
       /**
        * One call covers both the plan and the deployment: with billing on it checks
@@ -92,11 +103,22 @@ export function defineAuthorizedOrganizationUsageUseCase<
 
       const period = resolveSubscriptionUsagePeriodOrDefault(subscription ?? {})
 
-      return definition.execute({
-        principal,
+      const result = await definition.execute({
+        principal: usagePrincipal,
         input,
         context: { organizationId, billingEntity, period, subscription },
       })
+      if (definition.projectAudit) {
+        recordProjectedUseCaseAuditEntries(
+          definition.operation,
+          null,
+          principal,
+          request,
+          [definition.projectAudit({ input, result })],
+          organizationId
+        )
+      }
+      return result
     },
   }
 }

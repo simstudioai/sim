@@ -24,6 +24,7 @@ const hoisted = vi.hoisted(() => ({
   decrypt: vi.fn(),
   outbound: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock(
   '@/lib/core/application/authorized-workspace-use-case',
   () => authorizedWorkspaceUseCaseMock

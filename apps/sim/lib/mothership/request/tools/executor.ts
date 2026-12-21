@@ -114,7 +114,11 @@ import {
   type StreamingContext,
   type ToolCallState,
 } from '@/lib/mothership/request/types'
-import { ensureHandlersRegistered, executeTool } from '@/lib/mothership/tool-executor'
+import {
+  ensureHandlersRegistered,
+  executeTool,
+  recordRefusedChatTool,
+} from '@/lib/mothership/tool-executor'
 import {
   isBackgroundDesktopToolCall,
   isDesktopToolCall,
@@ -833,6 +837,12 @@ async function executeToolAndReportInner(
   let bindingRefusal: OrchestrationError | null = (await isToolAllowed(executableName, execContext))
     ? null
     : new OrchestrationError('forbidden', TOOL_NOT_ALLOWED_MESSAGE)
+  if (bindingRefusal) {
+    recordRefusedChatTool(executableName, 'CHAT_TOOL_NOT_ALLOWED', {
+      ...execContext,
+      toolCallId: toolCall.id,
+    })
+  }
   if (
     !bindingRefusal &&
     execContext.requestMode === 'assistant' &&

@@ -1,5 +1,6 @@
 import type { Readable } from 'node:stream'
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -435,6 +436,20 @@ export async function performTableCsvImport(
         createdColumns: additions.length,
       })
       signalTableSchemaChanged(table.id)
+      recordAudit({
+        workspaceId,
+        actorId: userId,
+        action: AuditAction.TABLE_UPDATED,
+        resourceType: AuditResourceType.TABLE,
+        resourceId: table.id,
+        resourceName: table.name,
+        description: `Imported ${inserted.length} row(s) from a CSV into table "${table.name}"`,
+        metadata: {
+          op: 'csv_append',
+          rowsInserted: inserted.length,
+          columnsCreated: additions.length,
+        },
+      })
 
       return { success: true, data: { ...summary, insertedCount: inserted.length } }
     }
@@ -455,6 +470,21 @@ export async function performTableCsvImport(
       createdColumns: additions.length,
     })
     signalTableSchemaChanged(table.id)
+    recordAudit({
+      workspaceId,
+      actorId: userId,
+      action: AuditAction.TABLE_UPDATED,
+      resourceType: AuditResourceType.TABLE,
+      resourceId: table.id,
+      resourceName: table.name,
+      description: `Replaced the rows of table "${table.name}" from a CSV`,
+      metadata: {
+        op: 'csv_replace',
+        rowsDeleted: result.deletedCount,
+        rowsInserted: result.insertedCount,
+        columnsCreated: additions.length,
+      },
+    })
 
     return {
       success: true,
@@ -669,6 +699,20 @@ export async function performCreateTableFromCsv(
     fileName,
     columns: state.schema.columns.length,
     rows: inserted,
+  })
+  recordAudit({
+    workspaceId,
+    actorId: userId,
+    action: AuditAction.TABLE_CREATED,
+    resourceType: AuditResourceType.TABLE,
+    resourceId: state.table.id,
+    resourceName: state.table.name,
+    description: `Created table "${state.table.name}" from a CSV`,
+    metadata: {
+      op: 'csv_create',
+      rowsInserted: inserted,
+      columnCount: state.schema.columns.length,
+    },
   })
 
   const rejected = rejectionFields(rejections.summary, cellsRejected)

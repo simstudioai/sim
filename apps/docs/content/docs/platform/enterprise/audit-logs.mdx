@@ -18,19 +18,19 @@ Open **Settings → Organization → Audit logs**. Search actions, actors, resou
 | **Description** | Human-readable action summary. |
 | **Actor** | Email or name when available; a system fallback for actions without one. |
 
-By default, queries include actors who are current organization members and anonymous actions. API and CSV queries can set `includeDeparted=true` to include departed and external workspace actors. External workspace members may act on workspace resources without joining the organization; invitation metadata records internal or external membership.
+The viewer and its CSV export include everyone who acted on the organization: current and former members, external workspace members, Sim staff, and anonymous actions. API queries include only current organization members and anonymous actions unless they set `includeDeparted=true`. External workspace members may act on workspace resources without joining the organization; invitation metadata records internal or external membership.
 
 Historical visibility depends on current workspace ownership and stored organization attribution. Workspace moves or physical deletion can change which events an organization query returns. Export events you need to retain under independent archive controls.
 
 ## Export and integrate
 
-Download CSV from the viewer, paginate the API, or use an audit-log drain for continuous delivery. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; and per-action metadata. The JSON API omits IP addresses and user agents.
+Download CSV from the viewer, paginate the API, or use an audit-log drain for scheduled export. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; per-action metadata; and outcome. The v2 API returns the same fields; the v1 API omits IP address, user agent, surface, and outcome.
 
 CSV is capped at **10,000 rows or 64 MiB**. An oversized record can also stop it early. `X-Export-Truncated: 1` indicates a partial download; narrow the filters and export again. CSV export is itself an audited operation.
 
 ### Organization API
 
-For new integrations, use the [v2 audit-log reference](/api-reference/audit-logs/listAuditLogs). It supports `orgId`, `actorEmail`, UTC date filters, and the v2 pagination envelope. The v1 request below remains supported; changing only its URL to v2 does not preserve its query or response contract.
+For new integrations, use the [v2 audit-log reference](/api-reference/audit-logs/listAuditLogs). It supports `organizationId`, `actorEmail`, UTC date filters, and the v2 pagination envelope. The v1 request below remains supported; changing only its URL to v2 does not preserve its query or response contract.
 
 ```http
 GET /api/v1/audit-logs
@@ -84,36 +84,55 @@ A v1 page contains `data`, an optional `nextCursor`, and `limits`. Each entry ha
 
 The limits above are illustrative. Pass `nextCursor` as the next request's `cursor`; its absence ends pagination. Keep filters unchanged across pages.
 
+### Outcome and request context
+
+`outcome`, in CSV, the v2 API, and drains, is `success`, `failure`, or `denied`. `denied` means Sim refused the request, as in `access.denied`.
+
+`metadata.context` ties an entry to the request that wrote it: `requestId`, `sessionId` for a signed-in session, and `impersonatedBy`, the user ID of a Sim operator acting as the user. Each is present only when it applies.
+
 ## Recorded events and limits
 
-Events use identifiers such as `resource.action`. These categories are representative, not an exhaustive event catalog.
+Events use identifiers such as `resource.action`. [Audit events](/platform/enterprise/audit-events) lists them by category, with what each one means.
 
-| Category | Example events |
+### Refused access
+
+When Sim refuses a signed-in person, an API key, or a connected app an operation for lack of access, it records `access.denied` with the operation (`metadata.operation`) and the reason (`metadata.reason`). A caller from outside the organization is not named. Failures that are not about the caller's access, such as invalid input, a missing resource, or a plan limit, record no refusal.
+
+A known API key that is refused records `api_key.rejected`. Failed checks on deployed chats, shared files, incoming webhooks, and SCIM tokens record [their own events](/platform/enterprise/audit-events#refused-access). Those entries have no actor, because whoever sent the request was not verified.
+
+### Tool runs
+
+`tool.executed` records integration and MCP tools. What is recorded depends on how the tool was run:
+
+| Run | Recorded |
 | --- | --- |
-| Authentication | `auth.login_succeeded`, `auth.login_failed`, `auth.logout`, `auth.impersonation_started`, `auth.impersonation_ended`, `auth.sessions_revoked` |
-| Workflows | `workflow.created`, `workflow.deleted`, `workflow.deployed`, `workflow.locked` |
-| Workspaces | `workspace.created`, `workspace.updated`, `workspace.deleted` |
-| Members | `member.invited`, `member.removed`, `member.role_changed` |
-| Permission groups | `permission_group.created`, `permission_group.updated`, `permission_group.deleted` |
-| Environments | `environment.updated`, `environment.deleted` |
-| Knowledge bases | `knowledge_base.created`, `knowledge_base.deleted`, `connector.synced` |
-| Tables | `table.created`, `table.updated`, `table.deleted` |
-| API keys | `api_key.created`, `api_key.revoked` |
-| Credentials | `credential.created`, `credential.deleted`, `oauth.disconnected` |
-| Organization | `organization.updated`, `org_member.added`, `org_member.role_changed`, `organization.sso_provider.updated` |
-| Links | `sim_link.created`, `sim_link.updated`, `sim_link.deleted` |
-| Exports and drains | `audit_logs.exported`, `data_drain.created`, `data_drain.updated`, `data_drain.ran`, `data_drain.tested` |
-| Organization webhooks | `organization_webhook.created`, `organization_webhook.updated`, `organization_webhook.deleted`, `organization_webhook.secret_rotated`, `organization_webhook.redelivery_requested` |
-| Integration tools | `tool.executed` |
-| Search API | `search_api.called` |
+| Integration tool run directly through the v2 API or Sim's MCP server, for example from Claude Code or Cursor | Reads and writes |
+| Integration tool run by a workflow or in Chat | Writes, such as sending a message or creating an issue |
+| Tool of an MCP server connected to a workspace | Every call, because Sim cannot tell whether it reads or writes |
 
-A built-in integration tool run directly through the v2 API or Sim's MCP server, for example from Claude Code or Cursor, records `tool.executed`, whether it reads something, such as searching a mailbox, or changes something, such as sending a message or creating an issue. A failed call is recorded too, whether the provider rejected it or Sim refused it, for example because an admin denied the tool. Error text is not stored, because it can repeat the tool's input. The entry names the person, the tool (`resourceId`, such as `slack_message`), whether it succeeded or failed (`metadata.status`), whether the tool reads or writes (`metadata.effect`), and the credential used (`metadata.credentialId`), and its surface is `mcp` for calls made through the MCP server. Tool inputs, outputs, and error messages are not copied into the entry.
+A failed run is recorded too. For a direct run, that includes one Sim refused, for example because an admin denied the tool. The entry names the tool (`resourceId`, such as `slack_message`), whether it succeeded or failed (`metadata.status`), whether the tool reads or writes (`metadata.effect`, `unknown` for a connected MCP server's tool), and, for an integration tool that used one, the credential (`metadata.credentialId`). A direct run made through Sim's MCP server has the surface `mcp`. Tool inputs, outputs, and error messages are not copied into the entry, because they can hold private data.
 
-A search or Assistant call made with a personal API key, through the [Search API](/search/api) or Search MCP, records `search_api.called`, whether it succeeds or fails. The entry names the person, the key (`metadata.keyName`), the kind of call (`metadata.kind`, `search` or `assistant`), the tool (`metadata.tool`), and whether it succeeded (`metadata.status`). What was asked is not copied into the entry. A call refused for lack of access records nothing.
+### Search and Assistant calls
+
+A search or Assistant call made with a personal API key or an OAuth app, through the [Search API](/search/api) or Search MCP, records `search_api.called`, whether it succeeds or fails. The entry names the person, the key (`metadata.keyName`) or app (`metadata.clientName`), the kind of call (`metadata.kind`, `search` or `assistant`), the tool (`metadata.tool`), and whether it succeeded (`metadata.status`). What was asked is not copied into the entry. A call refused for lack of access records `access.denied` instead.
+
+### Merged entries
+
+Repeats of the same event in quick succession can share one entry. A merged entry says so in `metadata.rollup`: `entries` is how many events it stands for, and `firstAt` and `lastAt` are when the first and last happened.
+
+| Repeated event | How it is merged |
+| --- | --- |
+| Row changes a workflow run makes to one table | One `table.updated` entry. It keeps every row ID in `metadata.rowIds` and sums the counts. |
+| Credential use by a workflow run | One `credential.accessed` entry per credential. |
+| The same tool run repeatedly by a workflow run | One `tool.executed` entry per tool and result. |
+| One person's edits to a workflow on the canvas | One `workflow.updated` entry for about five minutes of edits, with counts of what changed. Moving blocks around the canvas is not recorded. |
+| The same refusal, repeated | The first is recorded at once. Later ones are counted in one entry about every five minutes, with up to 10 of the resources in `metadata.resourceIds`. |
+
+The actor of an entry made by a workflow names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`).
+
+### What entries leave out
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
-
-When a workflow run makes the same kind of change to a table many times in quick succession, such as inserting rows in a loop, the repeats are merged into one `table.updated` entry. The merged entry keeps every row ID in `metadata.rowIds`, sums the counts, and records in `metadata.rollup` how many changes it covers and when the first and last happened. The actor of any workflow-made entry names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`). Credential use by a workflow run is merged the same way: one `credential.accessed` entry per credential, counting the repeats, that names the workflow (`metadata.workflowId`) and the run (`metadata.executionId`).
 
 Most audit writes are best effort: an outage can prevent an entry from being saved after the action succeeds. Some operations, such as deployment activation, always record exactly one entry before they finish. The feed is not a complete record of every tool call or operation.
 
@@ -142,6 +161,7 @@ This endpoint returns events across the deployment, including IP addresses and u
 
 ## Related docs
 
+- [Audit events](/platform/enterprise/audit-events)
 - [Data drains](/platform/enterprise/data-drains)
 - [Send logs to a SIEM](/platform/enterprise/siem)
 - [Permission groups](/platform/enterprise/access-control)

@@ -429,10 +429,17 @@ export async function listCredentialMembershipsForUser(userId: string) {
 export async function leaveCredentialMembership(params: {
   userId: string
   credentialId: string
-}): Promise<void> {
+}): Promise<{ workspaceId: string | null; organizationId: string | null } | null> {
   const [membership] = await db
-    .select()
+    .select({
+      id: credentialMember.id,
+      role: credentialMember.role,
+      status: credentialMember.status,
+      workspaceId: credential.workspaceId,
+      organizationId: credential.organizationId,
+    })
     .from(credentialMember)
+    .innerJoin(credential, eq(credential.id, credentialMember.credentialId))
     .where(
       and(
         eq(credentialMember.credentialId, params.credentialId),
@@ -441,7 +448,7 @@ export async function leaveCredentialMembership(params: {
     )
     .limit(1)
   if (!membership) throw new OrchestrationError('not_found', 'Membership not found')
-  if (membership.status !== 'active') return
+  if (membership.status !== 'active') return null
 
   const revoked = await db.transaction(async (tx) => {
     if (membership.role === 'admin') {
@@ -467,4 +474,5 @@ export async function leaveCredentialMembership(params: {
   if (!revoked) {
     throw new OrchestrationError('validation', 'Cannot leave credential as the last active admin')
   }
+  return { workspaceId: membership.workspaceId, organizationId: membership.organizationId }
 }

@@ -4,6 +4,7 @@ import { copilotChats } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -74,7 +75,7 @@ export async function requireOrganizationBuildPermission(context: {
 export const authorizeOrganizationChat = {
   operation: organizationChatOperations.read,
   async execute({ principal, input }: { principal: Principal; input: OrganizationChatInput }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationChatOperations.read,
       input
@@ -109,7 +110,7 @@ export const listOrganizationChats = {
     principal: Principal
     input: OrganizationChatInput & { scope: MothershipChatScope; limit?: number }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationChatOperations.list,
       input
@@ -126,7 +127,7 @@ export const listOrganizationChats = {
 export const createOrganizationChat = {
   operation: organizationChatOperations.create,
   async execute({ principal, input }: { principal: Principal; input: OrganizationChatInput }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationChatOperations.create,
       input

@@ -1,4 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import {
@@ -16,7 +17,7 @@ import {
   invitationAuthorityOperations,
   invitationOperations,
 } from '@/lib/invitations/application/operations'
-import { getInvitationById } from '@/lib/invitations/core'
+import { getInvitationById, type InvitationWithGrants } from '@/lib/invitations/core'
 import { loadWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export interface InvitationMutationInput {
@@ -24,6 +25,11 @@ export interface InvitationMutationInput {
   assertedOrganizationId?: string
   workspaceId?: string
 }
+
+type InvitationMutationPrincipal = Extract<
+  Principal,
+  { kind: 'session' | 'personal_api_key' | 'oauth_access_token' }
+>
 
 /** Public credentials administer an asserted organization; internal sessions retain workspace authority. */
 export async function authorizeInvitationMutation(
@@ -48,12 +54,26 @@ export async function authorizeInvitationMutation(
       invitation.organizationId !== input.assertedOrganizationId)
   )
     throw new OrchestrationError('not_found', 'Invitation not found')
+  const target = { workspaceId: null, organizationId: invitation.organizationId }
+  return withRefusalAudit({ principal, operation, target }, async () => ({
+    invitation,
+    actorUserId: await requireInvitationAuthority(principal, input, action, invitation),
+  }))
+}
+
+/** The caller's user id, once the invitation's organization or its workspaces admit them. */
+async function requireInvitationAuthority(
+  principal: InvitationMutationPrincipal,
+  input: InvitationMutationInput,
+  action: 'resend' | 'revoke',
+  invitation: InvitationWithGrants
+): Promise<string> {
   if (invitation.organizationId) {
     try {
       await authorizeOrganizationOperation(principal, invitationAuthorityOperations.organization, {
         organizationId: invitation.organizationId,
       })
-      return { invitation, actorUserId: principal.userId }
+      return principal.userId
     } catch (error) {
       if (
         input.assertedOrganizationId !== undefined ||
@@ -98,5 +118,5 @@ export async function authorizeInvitationMutation(
           ? 'This invitation spans several workspaces. Revoke it from a workspace you administer, or ask an organization admin.'
           : `Only an organization or workspace admin can ${action === 'resend' ? 'resend' : 'cancel'} this invitation`
     )
-  return { invitation, actorUserId: principal.userId }
+  return principal.userId
 }

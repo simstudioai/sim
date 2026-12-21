@@ -325,8 +325,8 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
         groupId: z.string().min(1),
         settings: updatePermissionGroupBodySchema.strict(),
       }),
-      (context, input) =>
-        updatePermissionGroup.execute({
+      async (context, input) => {
+        const { group } = await updatePermissionGroup.execute({
           principal: context.principal,
           input: {
             groupId: input.groupId,
@@ -334,6 +334,8 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
             organizationId: settingsOrganizationId(context),
           },
         })
+        return group
+      }
     ),
     delete_group: settingsOperation(
       'write',

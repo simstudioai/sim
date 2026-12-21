@@ -47,6 +47,7 @@ import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { PgInsertValue } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { countWorkflowEdits, recordWorkflowEdit } from '@/database/edit-audit'
 import { env } from '@/env'
 
 const logger = createLogger('SocketDatabase')
@@ -497,6 +498,17 @@ export async function persistWorkflowOperation(
     ) {
       auditWorkflowLockToggle(workflowId, userId).catch((error) => {
         logger.error('Failed to audit workflow lock toggle', { error, workflowId })
+      })
+    }
+
+    const counts = countWorkflowEdits(target, op, payload)
+    if (userId && counts) {
+      recordWorkflowEdit({
+        workflowId,
+        workflowName: activeWorkflow.workflow.name,
+        workspaceId: activeWorkflow.workspaceId,
+        actorId: userId,
+        counts,
       })
     }
 

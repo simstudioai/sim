@@ -182,7 +182,7 @@ async function openPullRequest(
       draft,
       apiKey: params.githubToken,
     },
-    { signal }
+    { signal, auditRun: params.auditRun }
   )
 
   if (!result.success) {
@@ -260,7 +260,7 @@ async function updatePullRequest(
         ...(base ? { base } : {}),
         apiKey: params.githubToken,
       },
-      { signal }
+      { signal, auditRun: params.auditRun }
     )
     if (!result.success) {
       throw toolResultError(`PR update failed for branch ${params.targetBranch}`, result)
@@ -667,6 +667,7 @@ async function runCloudAuthoringPi(
       reviewMentions: params.babysit.reviewMentions,
       ...(params.babysit.executionId ? { executionId: params.babysit.executionId } : {}),
       executionBudgetMs: Math.min(remainingExecutionMs, sandboxBudgetMs),
+      auditRun: params.auditRun,
     },
     context
   )

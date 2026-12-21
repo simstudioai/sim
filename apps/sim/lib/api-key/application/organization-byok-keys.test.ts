@@ -25,6 +25,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 
 const { isEntitled } = vi.hoisted(() => ({ isEntitled: vi.fn() }))
 
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)

@@ -163,6 +163,17 @@ export type UpsertScimGroupMappingInput = { organizationId: string } & (
   | { targetKind: 'org_role'; groupId: string; role: 'admin' }
 )
 
+/** What a mapping grants, as its audit entries record it. */
+function auditedMapping(mapping: MappingRow & { id: string }): Record<string, unknown> {
+  return {
+    mappingId: mapping.id,
+    targetKind: mapping.targetKind,
+    ...(mapping.workspaceId
+      ? { targetWorkspaceId: mapping.workspaceId, permissionType: mapping.permissionType }
+      : { role: mapping.role }),
+  }
+}
+
 export const upsertScimGroupMapping = defineAuthorizedScimAdminUseCase({
   operation: scimAdminOperations.upsertMapping,
   async execute({ input, context }: ScimAdminUseCaseArgs<UpsertScimGroupMappingInput>) {
@@ -189,28 +200,32 @@ export const upsertScimGroupMapping = defineAuthorizedScimAdminUseCase({
      * row that won is updated instead.
      */
     const targetId = values.workspaceId ?? values.role
-    const mapping = await db.transaction(async (tx) => {
+    const { mapping, previousPermissionType } = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, context.organizationId)
       const [inserted] = await tx
         .insert(scimGroupMapping)
         .values(values)
         .onConflictDoNothing()
         .returning(MAPPING_COLUMNS)
-      if (inserted) return inserted
+      if (inserted) return { mapping: inserted, previousPermissionType: null }
 
+      const sameTarget = and(
+        eq(scimGroupMapping.groupId, group.id),
+        eq(scimGroupMapping.targetKind, input.targetKind),
+        sql`coalesce(${scimGroupMapping.workspaceId}, ${scimGroupMapping.role}) = ${targetId}`
+      )
+      const [existing] = await tx
+        .select({ permissionType: scimGroupMapping.permissionType })
+        .from(scimGroupMapping)
+        .where(sameTarget)
+        .limit(1)
       const [updated] = await tx
         .update(scimGroupMapping)
         .set({ permissionType: values.permissionType, createdBy: context.actorUserId })
-        .where(
-          and(
-            eq(scimGroupMapping.groupId, group.id),
-            eq(scimGroupMapping.targetKind, input.targetKind),
-            sql`coalesce(${scimGroupMapping.workspaceId}, ${scimGroupMapping.role}) = ${targetId}`
-          )
-        )
+        .where(sameTarget)
         .returning(MAPPING_COLUMNS)
       if (!updated) throw new OrchestrationError('internal', 'The mapping could not be written')
-      return updated
+      return { mapping: updated, previousPermissionType: existing?.permissionType ?? null }
     })
 
     const reconciledUsers = await reconcileGroupMembers({
@@ -222,6 +237,7 @@ export const upsertScimGroupMapping = defineAuthorizedScimAdminUseCase({
     return {
       mapping: toMappingView({ ...mapping, groupDisplayName: group.displayName }),
       reconciledUsers,
+      previousPermissionType,
     }
   },
   projectAudit: ({ result }) => ({
@@ -229,7 +245,12 @@ export const upsertScimGroupMapping = defineAuthorizedScimAdminUseCase({
     resourceType: AuditResourceType.SCIM_GROUP,
     resourceId: result.mapping.groupId,
     resourceName: result.mapping.groupDisplayName,
-    metadata: { targetKind: result.mapping.targetKind, mappingId: result.mapping.id },
+    metadata: {
+      ...auditedMapping(result.mapping),
+      ...(result.previousPermissionType
+        ? { previousPermissionType: result.previousPermissionType }
+        : {}),
+    },
   }),
 })
 
@@ -242,7 +263,7 @@ export const deleteScimGroupMapping = defineAuthorizedScimAdminUseCase({
     const connection = await requireConnection(context.organizationId)
 
     const [mapping] = await db
-      .select({ id: scimGroupMapping.id, groupId: scimGroupMapping.groupId })
+      .select({ ...MAPPING_COLUMNS, groupDisplayName: scimGroup.displayName })
       .from(scimGroupMapping)
       .innerJoin(scimGroup, eq(scimGroup.id, scimGroupMapping.groupId))
       .where(
@@ -265,6 +286,7 @@ export const deleteScimGroupMapping = defineAuthorizedScimAdminUseCase({
     action: AuditAction.SCIM_GROUP_MAPPING_DELETED,
     resourceType: AuditResourceType.SCIM_GROUP,
     resourceId: result.mapping.groupId,
-    metadata: { mappingId: result.mapping.id },
+    resourceName: result.mapping.groupDisplayName,
+    metadata: auditedMapping(result.mapping),
   }),
 })

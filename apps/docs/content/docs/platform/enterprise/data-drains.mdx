@@ -106,6 +106,7 @@ Use this input stream declaration:
   "Custom-SimLogs": {
     "columns": [
       { "name": "TimeGenerated", "type": "datetime" },
+      { "name": "EventTime", "type": "datetime" },
       { "name": "Source", "type": "string" },
       { "name": "RecordId", "type": "string" },
       { "name": "DrainId", "type": "string" },
@@ -130,6 +131,7 @@ An audit event is delivered as:
 [
   {
     "TimeGenerated": "2026-10-16T12:00:00.000Z",
+    "EventTime": "2026-10-15T09:00:00.000Z",
     "Source": "audit_logs",
     "RecordId": "audit-event-123",
     "DrainId": "drain-123",
@@ -144,7 +146,7 @@ An audit event is delivered as:
 ]
 ```
 
-`TimeGenerated` is the **drain run start**, allowing retained-history backfills to be ingested without changing the original event. Source timestamps remain in `Data.createdAt`, `Data.startedAt`, `Data.endedAt`, or `Data.completedAt`. Use the appropriate original timestamp for security correlation; ingestion time alone does not establish when an action happened. The destination preserves the full original row under `Data` and does not automatically create Sentinel analytics rules or map entities to ASIM schemas.
+`TimeGenerated` is the **drain run start**, allowing retained-history backfills to be ingested without changing the original event. `EventTime` is when the event happened: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. A rule whose stream does not declare `EventTime` keeps working, and Azure discards the value; to store it, add the column to the table and the stream. Every source timestamp also remains under `Data`. Use the event time for security correlation; ingestion time alone does not establish when an action happened. The destination puts the source row under `Data` and does not automatically create Sentinel analytics rules or map entities to ASIM schemas.
 
 For audit events, query and deduplicate by source and record ID:
 
@@ -160,7 +162,7 @@ SimLogs_CL
 
 #### Limits and failures
 
-Sim splits JSON arrays at **1,000,000 UTF-8 bytes** and records each accepted batch before sending the next. Azure can truncate field values above 64 KB, so Sim conservatively rejects a source row whose serialized `Data` exceeds **64,000 UTF-8 bytes**, before sending that chunk. It never truncates the row to fit. Large Chat transcripts and workflow outputs may need an object-storage drain instead. See [Azure ingestion limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits#logs-ingestion-api).
+Sim splits JSON arrays at **1,000,000 UTF-8 bytes** and records each accepted batch before sending the next. Azure can truncate field values above 64 KB, so Sim [leaves the largest fields out](#oversized-rows) of a source row whose serialized `Data` exceeds **64,000 UTF-8 bytes**. Use an object-storage drain to keep large Chat transcripts and workflow outputs. See [Azure ingestion limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits#logs-ingestion-api).
 
 Network failures, `408`, `429`, and `5xx` receive up to three retries after the initial attempt. Sim respects `Retry-After` up to 60 seconds; a longer delay fails the run for later retry rather than sending early. Invalid schema/stream (`400`) and missing DCR permissions (`403`) fail immediately. An ingestion `401` refreshes authentication once. Errors omit provider response bodies and token values.
 
@@ -168,9 +170,9 @@ Delivery remains **at least once**. If Azure accepts a batch but Sim doesn't rec
 
 ### Google BigQuery
 
-Supply **Project ID**, **Dataset ID**, **Table ID**, and a **Service account JSON key**. Domain-scoped project IDs such as `example.com:my-project` are accepted. The table must already exist with compatible columns for the source's top-level fields; rows are not wrapped in one JSON or STRING column. Rows with fields the table doesn't define are rejected.
+Supply **Project ID**, **Dataset ID**, **Table ID**, and a **Service account JSON key**. Domain-scoped project IDs such as `example.com:my-project` are accepted. The table must already exist with compatible columns for the source's top-level fields; rows are not wrapped in one JSON or STRING column. Rows with fields the table doesn't define are rejected, except `organizationId`, `outcome`, `impersonatedBy`, `requestId`, and `truncatedFields`: Sim leaves out the ones the table has no column for. To store them, add nullable `STRING` columns, and a `REPEATED` `STRING` column for `truncatedFields`.
 
-The account needs `roles/bigquery.dataEditor` for inserts and `roles/bigquery.metadataViewer` for the `tables.get` connection probe. Sim writes rows with streaming inserts (`tabledata.insertAll`).
+The account needs `roles/bigquery.dataEditor` for inserts and `roles/bigquery.metadataViewer` for the `tables.get` call that tests the connection and reads the table's columns. Sim writes rows with streaming inserts (`tabledata.insertAll`).
 
 Each row gets a BigQuery `insertId` from its drain, run, chunk, and position. BigQuery offers best-effort deduplication for repeated IDs for up to one minute, so duplicates remain possible during any retry. Partial `insertErrors` fail the chunk and report row indices; rows already accepted can be repeated. Deduplicate source IDs downstream. See [BigQuery streaming behavior](https://docs.cloud.google.com/bigquery/docs/write-api-rest).
 
@@ -188,9 +190,9 @@ Each source row is inserted as one table row, parsed as JSON into the VARIANT co
 
 Choose **Site** from `us1`, `us3`, `us5`, `eu1`, `ap1`, `ap2`, or `gov`. Supply a logs-write **API key**, not an Application key. **Service** defaults to `sim`; optional **Tags** are comma-separated.
 
-Sim posts to v2 logs intake, exposes top-level row fields as log attributes, and adds `sim_drain_id:`, `sim_run_id:`, and `sim_source:` tags. It sets the reserved `ddsource`, `service`, `ddtags`, and `message` fields, overriding source fields with those names.
+Sim posts to v2 logs intake, exposes top-level row fields as log attributes, and adds `sim_drain_id:`, `sim_run_id:`, and `sim_source:` tags. It sets the reserved `ddsource`, `service`, `ddtags`, and `message` fields, overriding source fields with those names. It sets `timestamp` to the event time, `createdAt` for audit logs and Chats and `startedAt` for the other sources. Datadog [rejects logs dated more than 18 hours ago](https://docs.datadoghq.com/logs/log_configuration/pipelines/?tab=date), so an event older than 17 hours is sent without `timestamp` and gets its intake time.
 
-Requests are limited to **5,000,000 uncompressed bytes**, **1,000 entries**, and **1,000,000 bytes per entry**.
+Requests are limited to **5,000,000 uncompressed bytes**, **1,000 entries**, and **1,000,000 bytes per entry**. A larger entry is sent [without its largest fields](#oversized-rows). An entry holds the row twice, as attributes and as `message`, so a row of about 500,000 bytes reaches the limit.
 
 ### Splunk
 
@@ -198,7 +200,7 @@ Create an HTTP Event Collector (HEC) token in Splunk, then supply the **HEC URL*
 
 Each source row becomes one HEC event with the full row under `event`, `source` set to `sim`, and indexed fields `sim_drain_id`, `sim_run_id`, and `sim_source`. `time` is the row's own event time: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. A row without a parseable time uses the drain run start. Search with `index=<index> sourcetype="sim:audit_logs"`; Splunk extracts the JSON fields at search time.
 
-Sim batches events into requests of at most **1,000,000 bytes**, within Splunk Cloud Platform's 1 MB HEC limit. An event larger than one request fails the run; send large workflow logs or Chats to object storage instead. If large events appear cut off in search, raise `TRUNCATE` in `props.conf` for the source type. When the token has indexer acknowledgment enabled, Sim counts a batch as delivered only after Splunk confirms it was indexed; a batch not confirmed within 120 seconds fails the run, and the next run resends it. Without acknowledgment, HTTP 200 counts as delivered.
+Sim batches events into requests of at most **1,000,000 bytes**, within Splunk Cloud Platform's 1 MB HEC limit. An event larger than one request is sent [without its largest fields](#oversized-rows); send large workflow logs or Chats to object storage to keep them. If large events appear cut off in search, raise `TRUNCATE` in `props.conf` for the source type. When the token has indexer acknowledgment enabled, Sim counts a batch as delivered only after Splunk confirms it was indexed; a batch not confirmed within 120 seconds fails the run, and the next run resends it. Without acknowledgment, HTTP 200 counts as delivered.
 
 **Test connection writes one probe event** with `event: {"sim":"connection-test"}` and indexed field `sim_probe=1` to the configured index. A successful test confirms Splunk accepted the event, not that it is already indexed or searchable. Invalid tokens, disabled tokens, and indexes the token may not write fail immediately with Splunk's reason; `408`, `429`, and `5xx` responses retry up to three times with backoff, honoring `Retry-After` up to 60 seconds; a longer `Retry-After` fails the run for the next one to retry. Like the webhook, the URL must use HTTPS and resolve to public addresses on Sim Cloud, and redirects are refused. HEC certificates must be trusted by Sim's TLS store.
 
@@ -237,7 +239,23 @@ A drain's progress advances only after the destination acknowledges delivery. A 
 | One run | 100 chunks, 10,000 rows, or 100 MiB |
 | Run time | 20 minutes of work; a run still going at 25 minutes fails |
 
-A run that reaches its row, chunk, size, or 20-minute limit continues in a follow-up run. Oversized records and missing execution archives fail visibly without advancing past the incomplete record.
+A run that reaches its row, chunk, size, or 20-minute limit continues in a follow-up run. A missing execution archive fails the run without advancing past the incomplete record.
+
+### Oversized rows
+
+A row over the 1 MiB record limit, or over a smaller limit of its destination, is delivered without its largest fields instead of stopping the drain. `truncatedFields` lists the fields left out. IDs, timestamps, and every other field up to 1 KB are always kept.
+
+| Destination | Row limit |
+| --- | --- |
+| Object storage, webhook, BigQuery, Snowflake | 1 MiB |
+| Microsoft Sentinel | 64,000 bytes of `Data` |
+| Datadog, Splunk | 1,000,000 bytes, including the destination's own fields |
+
+### Failure notices
+
+When three runs in a row fail, the drain counts as failing. Sim emails the organization's owners and admins, records `data_drain.failed` in the audit log, and marks the drain **Failing** in the list. A scheduled run can be attempted up to three times, so this can happen within one scheduled run. The email and the audit entry are not repeated while the drain keeps failing. The next successful run records `data_drain.recovered`.
+
+A failing audit-log drain cannot deliver its own `data_drain.failed` entry until it recovers, so rely on the email. Self-hosted deployments need [email](/platform/self-hosting/authentication#email) configured to receive it.
 
 The webhook idempotency key covers retries of one chunk within one run. A later replay has a new run ID; partially accepted destination requests can also repeat rows. Keep source-ID deduplication even when the destination offers its own deduplication.
 

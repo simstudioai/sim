@@ -35,7 +35,7 @@ export const PATCH = defineV2JsonRoute({
   errorPolicy: v2PermissionGroupErrorPolicy,
   mapInput: ({ params, body }) => ({ ...params, changes: readAccessGrantChanges(body) }),
   useCase: updateAccessGrant,
-  present: (grant) => ({ data: presentAccessGrantDetail(grant) }),
+  present: ({ grant }) => ({ data: presentAccessGrantDetail(grant) }),
 })
 
 export const DELETE = defineV2JsonRoute({

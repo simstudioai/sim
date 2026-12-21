@@ -99,6 +99,7 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
@@ -289,6 +290,14 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       const { organizationWebhookOutboxHandlers } =
         await import('@/lib/organization-webhooks/outbox')
       return organizationWebhookOutboxHandlers
+    },
+  },
+  {
+    events: [DATA_DRAIN_FAILING_NOTICE_EVENT],
+    load: async () => {
+      const { dataDrainFailingNoticeOutboxHandlers } =
+        await import('@/ee/data-drains/lib/failure-notice')
+      return dataDrainFailingNoticeOutboxHandlers
     },
   },
   {

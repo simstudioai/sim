@@ -25,6 +25,7 @@ import { rollbackFork } from '@/ee/workspace-forking/lib/promote/rollback'
 
 const logger = createLogger('WorkspaceForkRecovery')
 const AUDIT_NAME_LIMIT = 20
+const AUDIT_MAPPING_LIMIT = 100
 
 interface EdgeInput {
   workspaceId: string
@@ -112,6 +113,26 @@ export const updateWorkspaceForkMappings = defineForkUseCase<
       }
       return { updated }
     })
+  },
+  projectAudit({ input, context, result }) {
+    const dependentValueCount = input.dependentValues?.length ?? 0
+    if (result.updated === 0 && input.dependentValues === undefined) return []
+    return {
+      action: AuditAction.WORKSPACE_FORK_MAPPINGS_UPDATED,
+      resourceType: AuditResourceType.WORKSPACE,
+      resourceId: input.workspaceId,
+      resourceName: context.workspace.name,
+      description: `Changed what ${result.updated} resource(s) of a workspace fork map to`,
+      metadata: {
+        otherWorkspaceId: input.otherWorkspaceId,
+        direction: input.direction,
+        mappingCount: result.updated,
+        mappings: input.mappings
+          .slice(0, AUDIT_MAPPING_LIMIT)
+          .map(({ resourceType, sourceId, targetId }) => ({ resourceType, sourceId, targetId })),
+        dependentValueCount,
+      },
+    }
   },
 })
 

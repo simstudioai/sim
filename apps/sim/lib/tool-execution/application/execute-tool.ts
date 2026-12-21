@@ -555,6 +555,9 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         status: result.status,
         effect: tool?.effect === 'read' ? 'read' : 'write',
         ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+        ...(result.toolId === 'mcp_run_operation'
+          ? { mcpServerId: input.input.server, mcpToolName: input.input.tool }
+          : {}),
       },
     }
   },

@@ -150,6 +150,7 @@ async function resolveBedrockSession(
       workflowId: input.workflowId,
       workspaceId,
       executionId: context.executionContext.executionId,
+      auditContext: context.executionContext,
       signal: context.signal,
     })
   } catch (error) {

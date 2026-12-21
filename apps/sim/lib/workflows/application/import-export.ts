@@ -168,7 +168,7 @@ export const exportWorkflow = defineAuthorizedWorkflowUseCase({
       resourceType: AuditResourceType.WORKFLOW,
       resourceId: context.workflow.id,
       resourceName: context.workflow.name,
-      description: `Exported workflow "${context.workflow.name}" via the API`,
+      description: `Exported workflow "${context.workflow.name}"`,
       metadata: {
         workspaceId: context.workspaceId,
         folderPath: result.folderPath,

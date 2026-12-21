@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { scimConnection } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -140,6 +141,7 @@ export async function reconcileConnection(connection: {
     grantsRemoved: 0,
   }
 
+  const correctedUserIds: string[] = []
   let completed = false
   try {
     /** Pruned before the pass, so a connection whose pass keeps failing still keeps its log bounded. */
@@ -172,6 +174,9 @@ export async function reconcileConnection(connection: {
         scimUserIds: drifted,
         mode,
       })
+      if (delta.added.length > 0 || delta.raised.length > 0 || delta.removed.length > 0) {
+        correctedUserIds.push(...drifted)
+      }
       report.reconciledUsers += page.length
       report.grantsAdded += delta.added.length + delta.raised.length
       report.grantsRemoved += delta.removed.length
@@ -184,6 +189,24 @@ export async function reconcileConnection(connection: {
     }
     return report
   } finally {
+    /** Recorded even when a later page failed: the pages before it are committed. */
+    if (correctedUserIds.length > 0) {
+      recordAudit({
+        actorId: null,
+        actorName: 'System',
+        action: AuditAction.SCIM_RECONCILED,
+        resourceType: AuditResourceType.SCIM_CONNECTION,
+        resourceId: connection.id,
+        description: 'Corrected access that had drifted from the directory',
+        metadata: {
+          organizationId: connection.organizationId,
+          grantsAdded: report.grantsAdded,
+          grantsRemoved: report.grantsRemoved,
+          scimUserIds: correctedUserIds,
+          completed,
+        },
+      })
+    }
     await releaseLease(connection.id, runId, completed)
   }
 }

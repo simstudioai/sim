@@ -8,6 +8,7 @@ import {
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq, isNull, or } from 'drizzle-orm'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -551,11 +552,19 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
     if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && row.workspaceId)
       await assertWorkspaceAdmin(executor, callerUserId, row.workspaceId, row.organizationId)
     else if (filedForAnother)
-      await authorizeOrganizationAuthority(
-        principal,
-        fileForMemberOperation,
-        { organizationId: row.organizationId },
-        { executor, forUpdate: true }
+      await withRefusalAudit(
+        {
+          principal,
+          operation: accessRequestOperations.cancel,
+          target: { workspaceId: null, organizationId: row.organizationId },
+        },
+        () =>
+          authorizeOrganizationAuthority(
+            principal,
+            fileForMemberOperation,
+            { organizationId: row.organizationId },
+            { executor, forUpdate: true }
+          )
       )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }

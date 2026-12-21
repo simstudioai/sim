@@ -54,6 +54,8 @@ export interface InternalToolOperationContext {
   copilotInteractionMode?: 'interactive' | 'headless'
   requestMode?: string
   chatId?: string
+  /** The chat run a Chat tool call belongs to. */
+  runId?: string
   toolCallId?: string
   billingAttribution?: BillingAttributionSnapshot
   callChain?: string[]

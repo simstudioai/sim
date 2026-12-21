@@ -1,4 +1,9 @@
-import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
+import {
+  isUserCredentialPrincipal,
+  type OAuthAccessTokenPrincipal,
+  type PersonalApiKeyPrincipal,
+  type Principal,
+} from '@sim/auth/principal'
 import {
   permissionSatisfies,
   resolveEffectiveWorkspacePermission,
@@ -14,6 +19,7 @@ import {
   type OperationUseCase,
   requireUserCredentialCapabilities,
 } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { isCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import {
@@ -161,31 +167,53 @@ async function resolveBillingReadScope(
     if (!workspace.allowPersonalApiKeys) {
       throw new PersonalApiKeysDisabledError()
     }
-    const permission = await resolveEffectiveWorkspacePermission(
-      principal.userId,
-      workspace.workspaceId,
-      workspace.workspaceOrganizationId
+    const target = { workspaceId, organizationId: workspace.workspaceOrganizationId }
+    await withRefusalAudit({ principal, operation, target }, () =>
+      authorizeUserCredentialBillingRead(principal, operation, workspace)
     )
-    if (permission === null) throw new NoWorkspaceAccessError()
-    if (!permissionSatisfies(permission, operation.workspaceMinimumRole)) {
-      throw new InsufficientWorkspacePermissionsError()
-    }
-    /**
-     * permission-group-enforced: personal_api_key.use, cli.use — this path
-     * resolves its own workspace scope instead of running through
-     * `authorizeWorkspaceOperation`, so the funnel's capability refusals have
-     * to be repeated here or the same credential the funnel refuses still
-     * reads billing.
-     *
-     * After the role check, like the funnel: it answers with a 403 naming how an
-     * organization configured one cohort, and running it ahead of the concealed
-     * no-access refusal would hand that to a caller with no reach into the
-     * workspace at all.
-     */
-    await requireUserCredentialCapabilities(principal, workspace)
   }
 
   return { kind: 'workspace', workspace }
+}
+
+async function authorizeUserCredentialBillingRead(
+  principal: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
+  operation: BillingReadOperation,
+  workspace: ActiveWorkspaceApplicationContext
+): Promise<void> {
+  const permission = await resolveEffectiveWorkspacePermission(
+    principal.userId,
+    workspace.workspaceId,
+    workspace.workspaceOrganizationId
+  )
+  if (permission === null) throw new NoWorkspaceAccessError()
+  if (!permissionSatisfies(permission, operation.workspaceMinimumRole)) {
+    throw new InsufficientWorkspacePermissionsError()
+  }
+  /**
+   * permission-group-enforced: personal_api_key.use, cli.use — this path
+   * resolves its own workspace scope instead of running through
+   * `authorizeWorkspaceOperation`, so the funnel's capability refusals have
+   * to be repeated here or the same credential the funnel refuses still
+   * reads billing.
+   *
+   * After the role check, like the funnel: it answers with a 403 naming how an
+   * organization configured one cohort, and running it ahead of the concealed
+   * no-access refusal would hand that to a caller with no reach into the
+   * workspace at all.
+   */
+  await requireUserCredentialCapabilities(principal, workspace)
+}
+
+async function authorizeBillingRead(
+  principal: Principal,
+  operation: BillingReadOperation,
+  requestedWorkspaceId: string | undefined
+): Promise<{ principal: BillingReadPrincipal; scope: BillingReadScope }> {
+  requireBillingReadPrincipal(principal, operation)
+  requireOAuthOperationScope(principal, operation)
+  const scope = await resolveBillingReadScope(principal, operation, requestedWorkspaceId)
+  return { principal, scope }
 }
 
 export function defineAuthorizedBillingReadUseCase<const O extends BillingReadOperation, I, R>(
@@ -195,14 +223,11 @@ export function defineAuthorizedBillingReadUseCase<const O extends BillingReadOp
     operation: definition.operation,
     delegationAudience: 'sim:billing',
     async execute({ principal, input }) {
-      requireBillingReadPrincipal(principal, definition.operation)
-      requireOAuthOperationScope(principal, definition.operation)
-      const scope = await resolveBillingReadScope(
-        principal,
-        definition.operation,
-        definition.requestedWorkspaceId(input)
+      const { operation } = definition
+      const authorized = await withRefusalAudit({ principal, operation }, () =>
+        authorizeBillingRead(principal, operation, definition.requestedWorkspaceId(input))
       )
-      return definition.execute({ principal, operation: definition.operation, input, scope })
+      return definition.execute({ ...authorized, operation, input })
     },
   }
 }

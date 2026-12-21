@@ -30,6 +30,11 @@ const mocks = vi.hoisted(() => ({
   explicitAbort: vi.fn(),
 }))
 
+/** Who a key call is audited for is proved against PostgreSQL in `scoped-keys.integration.ts`. */
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
+vi.mock('@/lib/knowledge/application/api-key-audit', () => ({
+  withApiKeyCallAudit: (_call: unknown, run: () => Promise<unknown>) => run(),
+}))
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
   loadCopilotSearchIntegrations: mocks.inventory,
 }))

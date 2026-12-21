@@ -13,7 +13,7 @@ const logger = createLogger('AuditRollup')
 /** How long the first entry of a rollup waits for repeats before it is written. */
 const ROLLUP_WINDOW_MS = 2_000
 
-/** Entries merged into one row; bounds the identifier arrays its metadata collects. */
+/** Entries merged into one row that collects identifiers; bounds the arrays its metadata holds. */
 const ROLLUP_MAX_ENTRIES = 100
 
 /** Pending rollups held by the process; reaching it writes every one of them. */
@@ -32,7 +32,7 @@ export interface AuditRollupSummary {
 
 /**
  * One occurrence of a repetitive audit event. Occurrences sharing a rollup key
- * within {@link ROLLUP_WINDOW_MS} become one row, and nothing an occurrence
+ * within one window become one row, and nothing an occurrence
  * carried is dropped: a lone occurrence is written exactly as `params`, and a
  * merged row sums every counter, collects every identifier, and records how
  * many occurrences it stands for and when the first and last happened.
@@ -51,6 +51,11 @@ export interface AuditRollupEntry {
   counters: Record<string, number>
   /** Collected into `rollupMetadata[`${name}s`]`; an absent value is skipped. */
   identifiers: Record<string, string | undefined>
+  /**
+   * How long the row waits for repeats, {@link ROLLUP_WINDOW_MS} unless given. A process that
+   * records with a longer window must call {@link flushAuditRollups} before it exits.
+   */
+  windowMs?: number
   describe(summary: AuditRollupSummary): string
 }
 
@@ -76,6 +81,7 @@ interface PendingRollup {
 }
 
 const pending = new Map<string, PendingRollup>()
+const writes = new Set<Promise<void>>()
 const queuedWrites: Array<{ rollup: PendingRollup; written: () => void }> = []
 let activeWrites = 0
 const scopeStorage = new AsyncLocalStorage<RollupScope>()
@@ -84,7 +90,7 @@ let nextScopeId = 0
 /**
  * Records a repetitive audit event, merging it with its repeats. Fire-and-forget
  * like `recordAudit`. Each pending row is written when its window closes, when
- * it reaches {@link ROLLUP_MAX_ENTRIES}, or when the {@link withAuditRollupScope}
+ * it has collected identifiers from {@link ROLLUP_MAX_ENTRIES} entries, or when the {@link withAuditRollupScope}
  * it was recorded in ends. The window timer is not unref'd, so a process that
  * ends naturally still writes it.
  */
@@ -123,7 +129,9 @@ export function recordAuditRollup(recorded: AuditRollupEntry): void {
   const existing = pending.get(key)
   if (existing) {
     mergeInto(existing, entry)
-    if (existing.entries >= ROLLUP_MAX_ENTRIES) startWrite([take(key)])
+    if (existing.identifiers.size > 0 && existing.entries >= ROLLUP_MAX_ENTRIES) {
+      startWrite([take(key)])
+    }
     return
   }
 
@@ -141,7 +149,7 @@ export function recordAuditRollup(recorded: AuditRollupEntry): void {
     entries: 1,
     counters: { ...entry.counters },
     identifiers: new Map(),
-    timer: setTimeout(() => startWrite([take(key)]), ROLLUP_WINDOW_MS),
+    timer: setTimeout(() => startWrite([take(key)]), entry.windowMs ?? ROLLUP_WINDOW_MS),
   }
   collectIdentifiers(rollup, entry)
   pending.set(key, rollup)
@@ -168,6 +176,15 @@ export async function withAuditRollupScope<T>(work: () => Promise<T>): Promise<T
   }
 }
 
+/**
+ * Writes every pending rollup and waits for all writes in flight, so a process that is about to
+ * exit loses none. A failed write is logged, never thrown.
+ */
+export async function flushAuditRollups(): Promise<void> {
+  if (pending.size > 0) startWrite([...pending.keys()].map(take))
+  await Promise.all(writes)
+}
+
 /** What every occurrence of a merged row shares: a row spanning requests names no single one. */
 function rollupContext(): AuditRequestContext {
   const { surface, context } = ambientAuditContext()
@@ -179,9 +196,11 @@ function rollupContext(): AuditRequestContext {
 
 function startWrite(rollups: PendingRollup[]): void {
   const done = writePending(rollups)
+  writes.add(done)
   const scopes = new Set(rollups.map((rollup) => rollup.scope))
   for (const scope of scopes) scope?.writes.add(done)
   void done.finally(() => {
+    writes.delete(done)
     for (const scope of scopes) scope?.writes.delete(done)
   })
 }

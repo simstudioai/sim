@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
@@ -169,7 +170,17 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
       requireAccessRequestPrincipal(caller, definition.operation)
       const principal: AccessRequestPrincipal = caller
       const call: AccessRequestCall<I> = { principal, input, request }
-      const initial = await authorize(principal, input)
+      const scope = definition.scope(input)
+      const initial = await withRefusalAudit(
+        {
+          principal,
+          operation: definition.operation,
+          ...(scope.kind === 'organization'
+            ? { target: { workspaceId: null, organizationId: scope.organizationId } }
+            : {}),
+        },
+        () => authorize(principal, input)
+      )
       const { organizationId } = initial.context
       return runWithOutboundOrganization(organizationId, async () => {
         const recordAudit = (authorization: A, result: R) => {

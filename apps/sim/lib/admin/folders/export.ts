@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { folder as folderTable, workflow } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
@@ -69,7 +70,7 @@ async function requireExportableFolder(folderId: string) {
  */
 export const exportAdminFolder = defineAdminUseCase(
   adminFolderOperations.export,
-  async ({ input }: AdminUseCaseArgs<{ folderId: string; format: 'zip' | 'json' }>) => {
+  async ({ input, audit }: AdminUseCaseArgs<{ folderId: string; format: 'zip' | 'json' }>) => {
     const { folderId, format } = input
     const folderData = await requireExportableFolder(folderId)
 
@@ -112,6 +113,20 @@ export const exportAdminFolder = defineAdminUseCase(
         state,
       })
     )
+
+    audit({
+      workspaceId: folderData.workspaceId,
+      action: AuditAction.WORKFLOW_EXPORTED,
+      resourceType: AuditResourceType.FOLDER,
+      resourceId: folderId,
+      resourceName: folderData.name,
+      description: `Admin API exported folder "${folderData.name}"`,
+      metadata: {
+        format,
+        exportedCount: workflowExports.length,
+        workflowIds: workflowExports.map((exported) => exported.workflow.id),
+      },
+    })
 
     if (format === 'json') {
       return {

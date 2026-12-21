@@ -182,6 +182,11 @@ export const AuditAction = {
   INVITATION_REVOKED: 'invitation.revoked',
   INVITATION_UPDATED: 'invitation.updated',
 
+  /** The workspace's email inbox: its address, whether it is on, and what an emailed task may use. */
+  INBOX_UPDATED: 'inbox.updated',
+  INBOX_SENDER_ADDED: 'inbox.sender_added',
+  INBOX_SENDER_REMOVED: 'inbox.sender_removed',
+
   CONNECTOR_CREATED: 'connector.created',
   CONNECTOR_UPDATED: 'connector.updated',
   CONNECTOR_DELETED: 'connector.deleted',
@@ -235,6 +240,8 @@ export const AuditAction = {
   ORGANIZATION_CREATED: 'organization.created',
   ORGANIZATION_UPDATED: 'organization.updated',
   ORGANIZATION_DELETED: 'organization.deleted',
+  /** Usage or member activity was downloaded as a file. */
+  ORGANIZATION_USAGE_EXPORTED: 'organization.usage_exported',
   ORGANIZATION_SESSION_POLICY_UPDATED: 'organization.session_policy.updated',
   ORGANIZATION_SSO_POLICY_UPDATED: 'organization.sso_policy.updated',
   ORGANIZATION_TWO_FACTOR_POLICY_UPDATED: 'organization.two_factor_policy.updated',
@@ -335,6 +342,8 @@ export const AuditAction = {
   WORKFLOW_PUBLIC_API_TOGGLED: 'workflow.public_api_toggled',
   WORKFLOW_EXPORTED: 'workflow.exported',
   WORKFLOW_RUN_LOGS_EXPORTED: 'workflow.run_logs_exported',
+  /** Someone answered a step that paused a run for a person's decision. */
+  WORKFLOW_RUN_RESUMED: 'workflow.run_resumed',
 
   /** A platform admin changed an account. */
   USER_BANNED: 'user.banned',
@@ -351,6 +360,7 @@ export const AuditAction = {
   WORKSPACE_FORK_ROLLED_BACK: 'workspace.fork_rolled_back',
   WORKSPACE_FORK_UNLINKED: 'workspace.fork_unlinked',
   WORKSPACE_FORK_SYNC_DEFAULT_CHANGED: 'workspace.fork_sync_default_changed',
+  WORKSPACE_FORK_MAPPINGS_UPDATED: 'workspace.fork_mappings_updated',
   WORKSPACE_EXPORTED: 'workspace.exported',
   WORKSPACE_USAGE_BUDGET_CHANGED: 'workspace.usage_budget_changed',
   SCIM_CONNECTION_ENABLED: 'scim_connection.enabled',

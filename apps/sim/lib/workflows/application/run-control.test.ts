@@ -53,7 +53,7 @@ const mockResolveRunContext = workflowContextMockFns.mockResolveActiveWorkflowRu
 
 const runContext = {
   workflowId: 'workflow-1',
-  workflow: { id: 'workflow-1', workspaceId: 'workspace-1' },
+  workflow: { id: 'workflow-1', name: 'Approvals', workspaceId: 'workspace-1' },
   workspaceId: 'workspace-1',
   workspaceOrganizationId: null,
   allowPersonalApiKeys: true,
@@ -239,7 +239,19 @@ describe('workflow run-control application use cases', () => {
         resumedBy: { subjectUserId },
       })
       expect(result).toMatchObject({ executionId: 'resumed-run-2' })
-      expect(mockAudit).not.toHaveBeenCalled()
+      expect(mockAudit).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          action: 'workflow.run_resumed',
+          actorId: subjectUserId,
+          resourceId: 'workflow-1',
+          metadata: {
+            runId: 'parent-run-1',
+            contextId: 'context-1',
+            operation: 'workflows.runs.resume',
+            actor: expect.objectContaining({ kind: principal.kind }),
+          },
+        })
+      )
     }
   )
 

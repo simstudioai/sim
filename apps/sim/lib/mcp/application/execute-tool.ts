@@ -1,9 +1,12 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { ErrorObject } from 'ajv'
 import {
   capabilityGovernedPrincipalSubject,
   defineAuthorizedWorkspaceUseCase,
+  recordProjectedUseCaseAuditEntries,
+  type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
@@ -20,6 +23,8 @@ import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
+import { createMcpToolId } from '@/lib/mcp/utils'
+import { recordPermissionGroupRefusal } from '@/lib/tool-execution/refusal-audit'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
@@ -159,6 +164,32 @@ export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult
   return { success: false, error: errorText || 'Tool execution failed' }
 }
 
+/**
+ * One call sent to a shared MCP server. Every call is recorded, since only the server says whether
+ * a tool reads or writes and Sim cannot check the claim.
+ */
+function mcpToolAudit(
+  serverId: string,
+  toolName: string,
+  status: 'succeeded' | 'failed'
+): WorkspaceUseCaseAuditEntry {
+  const outcome = status === 'failed' ? ' (failed)' : ''
+  const toolId = createMcpToolId(serverId, toolName)
+  return {
+    action: AuditAction.TOOL_EXECUTED,
+    resourceType: AuditResourceType.TOOL,
+    resourceId: toolId,
+    resourceName: toolName,
+    description: `Ran MCP tool ${toolName}${outcome}`,
+    metadata: { toolId, mcpServerId: serverId, status, effect: 'unknown' },
+    executionRollup: {
+      counterKeys: [],
+      identifierKeys: [],
+      describe: ({ entries }) => `Ran MCP tool ${toolName} ${entries} times${outcome}`,
+    },
+  }
+}
+
 export { McpToolsNotAllowedError }
 
 export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
@@ -178,13 +209,22 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     /** Gated on whom the run's own gate decided about; the credentials stay the actor's. */
     const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
       capabilityGovernedPrincipalSubject(principal)
-    if (capabilityGovernedUserId)
-      await assertPermissionsAllowed({
-        userId: capabilityGovernedUserId,
-        workspaceId: context.workspaceId,
-        toolKind: 'mcp',
-        grants: capabilityGovernedHoldsGrants,
-      })
+    if (capabilityGovernedUserId) {
+      try {
+        await assertPermissionsAllowed({
+          userId: capabilityGovernedUserId,
+          workspaceId: context.workspaceId,
+          toolKind: 'mcp',
+          grants: capabilityGovernedHoldsGrants,
+        })
+      } catch (error) {
+        recordPermissionGroupRefusal(error, {
+          toolId: createMcpToolId(context.server.id, input.toolName),
+          context: { callerPrincipal: principal, workspaceId: context.workspaceId, workflowId: '' },
+        })
+        throw error
+      }
+    }
     input.signal?.throwIfAborted()
 
     const allowed = await loadMcpOperationAccess(
@@ -195,7 +235,13 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       },
       'execute'
     )
-    requireMcpOperationAccess(allowed, input.toolName)
+    const call = {
+      principal,
+      workspaceId: context.workspaceId,
+      serverId: context.server.id,
+      name: input.toolName,
+    }
+    requireMcpOperationAccess(allowed, call)
     const tools = await mcpService.discoverServerTools(
       userId,
       context.server.id,
@@ -226,18 +272,33 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
         { workspaceId: context.workspaceId, serverId: context.server.id },
         'execute'
       ),
-      input.toolName
+      call
     )
     if (input.checkOnly) return checkedMcpToolCall(tool)
-    const providerResult = await mcpService.executeTool(
-      userId,
-      context.server.id,
-      toolCall,
-      context.workspaceId,
-      extraHeaders,
-      input.onResolvedSecretTraceProvenance,
-      { signal: input.signal, timeoutMs: input.timeoutMs }
-    )
+    let status: 'succeeded' | 'failed' = 'failed'
+    let providerResult: McpToolResult
+    try {
+      providerResult = await mcpService.executeTool(
+        userId,
+        context.server.id,
+        toolCall,
+        context.workspaceId,
+        extraHeaders,
+        input.onResolvedSecretTraceProvenance,
+        { signal: input.signal, timeoutMs: input.timeoutMs }
+      )
+      if (!providerResult.isError) status = 'succeeded'
+    } finally {
+      // A direct caller's run of the tool is recorded by the tool execution use case.
+      if (principal.kind === 'delegated')
+        recordProjectedUseCaseAuditEntries(
+          mcpServerOperations.executeTool,
+          context.workspaceId,
+          principal,
+          undefined,
+          [mcpToolAudit(context.server.id, input.toolName, status)]
+        )
+    }
     input.signal?.throwIfAborted()
     const result = transformToolResult(providerResult)
     if (!result.success) return result
