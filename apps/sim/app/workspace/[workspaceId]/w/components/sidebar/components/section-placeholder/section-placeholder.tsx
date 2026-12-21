@@ -2,30 +2,35 @@
 
 import { chipVariants, cn, DropdownMenuItem } from '@sim/emcn'
 
-interface ChatsPlaceholderProps {
+interface SectionPlaceholderProps {
+  /** What the section lists, in lowercase plural. */
+  noun: string
   /** The first read failed, so the list is unknown rather than empty. */
   failed: boolean
   onRetry: () => void
-  /** Renders as an item of the collapsed sidebar's menu instead of a sidebar row. */
+  /** Renders as a menu item instead of a sidebar row. */
   inMenu?: boolean
 }
 
-const FAILED_LABEL = 'Could not load chats. Retry'
-
-/** What the Chats section shows with no chats to list: none yet, or a failed read to retry. */
-export function ChatsPlaceholder({ failed, onRetry, inMenu = false }: ChatsPlaceholderProps) {
+/** What a sidebar section shows with nothing to list: none yet, or a failed read to retry. */
+export function SectionPlaceholder({
+  noun,
+  failed,
+  onRetry,
+  inMenu = false,
+}: SectionPlaceholderProps) {
+  const label = failed ? `Could not load ${noun}. Retry` : `No ${noun} yet`
   if (inMenu) {
-    return failed ? (
+    return (
       <DropdownMenuItem
+        disabled={!failed}
         onSelect={(event) => {
           event.preventDefault()
           onRetry()
         }}
       >
-        {FAILED_LABEL}
+        {label}
       </DropdownMenuItem>
-    ) : (
-      <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
     )
   }
   return failed ? (
@@ -34,11 +39,11 @@ export function ChatsPlaceholder({ failed, onRetry, inMenu = false }: ChatsPlace
       onClick={onRetry}
       className={cn(chipVariants({ fullWidth: true }), 'text-small text-[var(--text-muted)]')}
     >
-      {FAILED_LABEL}
+      {label}
     </button>
   ) : (
     <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
-      No chats yet
+      {label}
     </div>
   )
 }

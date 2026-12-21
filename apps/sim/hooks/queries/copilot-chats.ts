@@ -22,13 +22,8 @@ async function fetchCopilotChats(
   workflowId: string,
   signal?: AbortSignal
 ): Promise<CopilotChatListItem[]> {
-  try {
-    const data = await requestJson(listCopilotChatsContract, { query: {}, signal })
-    return data.chats.filter((c) => c.workflowId === workflowId)
-  } catch (error) {
-    if (error instanceof ApiClientError) return []
-    throw error
-  }
+  const data = await requestJson(listCopilotChatsContract, { query: {}, signal })
+  return data.chats.filter((c) => c.workflowId === workflowId)
 }
 
 /**

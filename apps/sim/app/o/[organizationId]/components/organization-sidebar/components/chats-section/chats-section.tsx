@@ -7,9 +7,9 @@ import { useOrganizationChatActions } from '@/app/o/[organizationId]/components/
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import {
   ChatNavigationLink,
-  ChatsPlaceholder,
   CollapsedChatFlyoutItem,
   CollapsedSidebarMenu,
+  SectionPlaceholder,
   SidebarSection,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
@@ -120,7 +120,7 @@ export function ChatsSection({
               isEditing={rename.editingId !== null}
             >
               {isLoading ? null : chats.length === 0 ? (
-                <ChatsPlaceholder failed={isFailed} onRetry={onRetry} inMenu />
+                <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} inMenu />
               ) : (
                 chats.map((chat) => (
                   <CollapsedChatFlyoutItem
@@ -149,7 +149,9 @@ export function ChatsSection({
           <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
             {!isLoading && (
               <>
-                {chats.length === 0 && <ChatsPlaceholder failed={isFailed} onRetry={onRetry} />}
+                {chats.length === 0 && (
+                  <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} />
+                )}
                 {chats.map((chat) =>
                   rename.editingId === chat.id ? (
                     <SidebarRenameRow

@@ -1,3 +1,4 @@
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import {
   collectGroupTools,
@@ -18,7 +19,9 @@ function isStandaloneItem(item: AgentGroupItem, standaloneToolIds?: ReadonlySet<
     item.type !== 'tool' ||
     standaloneToolIds?.has(item.data.id) ||
     needsToolInput(item.data) ||
-    item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID
+    item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID ||
+    /** Its card recaps what the user typed to answer it, which no message row shows. */
+    (item.data.toolName === WAIT_FOR_USER_TOOL && item.data.status === ToolCallStatus.success)
   )
 }
 
@@ -237,7 +240,7 @@ export interface TurnLane extends Pick<NestedAgentGroup, 'error' | 'isDelegating
   items: AgentGroupItem[]
 }
 
-/** The thinking row stays hidden while a lane shows a live indicator or waits on the user. */
+/** A lane shows a live indicator or waits on the user, so the turn's wait has an owner. */
 export function ownsTurnWait({ isAwaitingUser, byLane }: TurnLiveIndicators): boolean {
   return isAwaitingUser || byLane.size > 0
 }
@@ -253,8 +256,10 @@ export interface TurnLiveIndicators {
  * The live indicators of a turn. This is the single owner of the rule:
  *
  * - One live indicator per active lane. The turn-level thinking row shows only
- *   when no lane has a live indicator and the turn is not waiting on the user.
- *   Once the stream finishes, nothing shimmers.
+ *   when no lane has a live indicator and the turn is not waiting on the user,
+ *   or when the live step is not the last thing on screen: its run header is
+ *   closed, or text already sits below it. Once the stream finishes, nothing
+ *   shimmers.
  * - Within a lane there is at most one current live call: the newest running
  *   call anywhere in the lane, across all of its runs and the lanes nested in
  *   it. With none running and the lane open, the latest call of its trailing

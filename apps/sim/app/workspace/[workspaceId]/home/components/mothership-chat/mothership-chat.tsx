@@ -41,6 +41,7 @@ import {
   MessageActions,
   MessageTime,
 } from '@/app/workspace/[workspaceId]/components/message-actions'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
@@ -59,6 +60,7 @@ import {
   parseLastQuestionTag,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
+import { TRANSCRIPT_SCROLLER_ATTRIBUTES } from '@/app/workspace/[workspaceId]/home/components/message-content/components/use-hold-reading-position'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
 import {
   JumpToLatest,
@@ -111,6 +113,8 @@ interface MothershipChatProps {
   isSending: boolean
   isReconnecting?: boolean
   isLoading?: boolean
+  /** Set when the transcript failed to load, which shows a retry in place of messages. */
+  onRetryLoad?: () => void
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
   onSubmit: (
@@ -160,8 +164,8 @@ interface MothershipChatProps {
  * blended number would over/under-shoot both and drift the scrollbar more.
  */
 const ROW_HEIGHT_ESTIMATE = {
-  'mothership-view': { user: 84, assistant: 280 },
-  'copilot-view': { user: 80, assistant: 180 },
+  'mothership-view': { user: 78, assistant: 280 },
+  'copilot-view': { user: 74, assistant: 180 },
 } as const
 
 /**
@@ -214,9 +218,6 @@ const LAYOUT_STYLES = {
 } as const
 
 const EMPTY_BLOCKS: ContentBlock[] = []
-
-/** Expandable content still animating shut: closed, but not yet hidden. */
-const COLLAPSING_CONTENT = '[data-state="closed"] > [data-state="closed"]:not([hidden])'
 
 /** Epoch ms of a message's stored instant, if it has a readable one. */
 function getMessageTime(message: ChatMessage | undefined): number | undefined {
@@ -348,7 +349,7 @@ const UserMessageRow = memo(function UserMessageRow({
       <div className={bubbleClassName} data-chat-find-content>
         <UserMessageContent content={content} contexts={contexts} />
       </div>
-      <div className='flex h-[26px] items-center pointer-coarse:h-[44px]'>
+      <div className='-mt-1.5 flex h-[26px] items-center pointer-coarse:h-[44px]'>
         {sentAt !== undefined && <MessageTime sentAt={sentAt} />}
         {content.trim() && (
           <CopyMessageButton
@@ -503,6 +504,7 @@ export function MothershipChat({
   isSending,
   isReconnecting = false,
   isLoading = false,
+  onRetryLoad,
   onSubmit,
   onComposerSubmit,
   onStopGeneration,
@@ -747,6 +749,18 @@ export function MothershipChat({
   }, [messages])
 
   /**
+   * The message each reply is timed from: the one that opened its stream, not one that steered
+   * it midway. A turn automation opened has none, since its message is not when work began.
+   */
+  const startByIndex = useMemo(() => {
+    const byId = new Map(messages.map((message) => [message.id, message]))
+    return messages.map((message, index) => {
+      const opener = (message.streamId && byId.get(message.streamId)) || precedingUserByIndex[index]
+      return opener?.role === 'user' && !opener.origin ? opener : undefined
+    })
+  }, [messages, precedingUserByIndex])
+
+  /**
    * Pairs each assistant question/credential card with the user message that
    * completed it. The paired user message is hidden — the answered card IS the
    * user turn — and the assistant row renders a recap both live and on reload.
@@ -874,22 +888,11 @@ export function MothershipChat({
    * option. Skips scroll compensation for the streaming last row: it starts
    * above the viewport but grows at its bottom edge, so the default dragged
    * the viewport down in lockstep with growth even after the user scrolled
-   * away. The exception is its run header folding its steps away at settle: when the header is
-   * already above the viewport, the shrink is too, and what the user is reading must hold still.
-   * Other rows keep the library default.
+   * away; its run header holds the reading position itself. Other rows keep the library
+   * default.
    */
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, delta, instance) => {
-    const scroller = instance.scrollElement
-    if (!scroller) return false
-    if (item.index !== lastIndex) return item.start < scroller.scrollTop
-    if (delta >= 0 || floorActive) return false
-    const header = scroller.querySelector(`[data-index="${item.index}"] [data-run-summary]`)
-    return (
-      header !== null &&
-      header.querySelector(COLLAPSING_CONTENT) !== null &&
-      header.getBoundingClientRect().bottom < scroller.getBoundingClientRect().top
-    )
-  }
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
+    item.index !== lastIndex && item.start < (instance.scrollElement?.scrollTop ?? 0)
 
   /**
    * Older messages load in above the newest window while the chat is open, pushing every row
@@ -1113,12 +1116,15 @@ export function MothershipChat({
         )}
         <div
           ref={setScrollElement}
+          {...TRANSCRIPT_SCROLLER_ATTRIBUTES}
           className={cn(styles.scrollContainer, scrollFadeClass, overflowFadeSizeClass)}
           {...scrollFadeAttributes(scrollEdges)}
           onCopy={handleCopy}
         >
           {isLoading && !hasMessages ? (
             <MothershipChatSkeleton layout={layout} />
+          ) : onRetryLoad && !hasMessages ? (
+            <ResourceLoadError message='Could not load this chat' onRetry={onRetryLoad} />
           ) : (
             <div
               ref={sizerRef}
@@ -1188,11 +1194,7 @@ export function MothershipChat({
                           prepareContentForCopy={prepareContentForCopy}
                           isStreaming={isLast && msg.id === streamingMessageId}
                           isLast={isLast}
-                          startedAt={
-                            messages[index - 1]?.origin
-                              ? undefined
-                              : getMessageTime(messages[index - 1])
-                          }
+                          startedAt={getMessageTime(startByIndex[index])}
                           precedingUserContent={precedingUserByIndex[index]?.content}
                           requestMode={precedingUserByIndex[index]?.requestMode}
                           questionAnswers={interactionPairing.answersByIndex[index]}

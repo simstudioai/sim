@@ -70,7 +70,6 @@ import {
 import { createCommands } from '@/app/workspace/[workspaceId]/utils/commands'
 import {
   ChatNavigationLink,
-  ChatsPlaceholder,
   CollapsedChatFlyoutItem,
   CollapsedFolderItems,
   CollapsedSidebarMenu,
@@ -80,6 +79,7 @@ import {
   isNavItemActive,
   NavItemContextMenu,
   SearchModal,
+  SectionPlaceholder,
   SettingsSidebar,
   SidebarFooter,
   SidebarNavChip,
@@ -1548,7 +1548,8 @@ export const Sidebar = memo(function Sidebar({
                               isEditing={!!chatFlyoutRename.editingId}
                             >
                               {chatsLoading ? null : chats.length === 0 ? (
-                                <ChatsPlaceholder
+                                <SectionPlaceholder
+                                  noun='chats'
                                   failed={chatsFailed}
                                   onRetry={refetchChats}
                                   inMenu
@@ -1582,7 +1583,11 @@ export const Sidebar = memo(function Sidebar({
                             {!chatsLoading && (
                               <>
                                 {chats.length === 0 ? (
-                                  <ChatsPlaceholder failed={chatsFailed} onRetry={refetchChats} />
+                                  <SectionPlaceholder
+                                    noun='chats'
+                                    failed={chatsFailed}
+                                    onRetry={refetchChats}
+                                  />
                                 ) : null}
                                 {/* `selectChatOnly` populates `selectedChats` on every click, so
                                     a single entry just means "last clicked" — already conveyed by

@@ -1,7 +1,7 @@
 'use client'
 
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Button, Chip, cn, ComposerActionButton, toast } from '@sim/emcn'
+import { Button, Chip, cn, ComposerActionButton } from '@sim/emcn'
 import { ArrowUp, StopFilled, X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -20,6 +20,7 @@ import {
   getMothershipUseChatOptions,
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import { useMeetingChat } from '@/hooks/queries/meeting-chat'
 import { isRecording } from '@/hooks/queries/meetings'
 
@@ -139,9 +140,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
   }
 
   const { error, messages, messageQueue } = chat
-  useEffect(() => {
-    if (error) toast.error(error)
-  }, [error])
+  useChatErrorToast(error)
 
   /** A question Sim refuses to take is nowhere in the chat, so it goes back to be asked again. */
   useEffect(() => {
@@ -180,6 +179,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
         isSending={chat.isSending}
         isReconnecting={chat.isReconnecting}
         isLoading={messages.length === 0 && chat.isChatHistoryPending}
+        onRetryLoad={chat.retryChatHistory}
         onSubmit={(text) => void ask(text)}
         onStopGeneration={() => void chat.stopGeneration()}
         messageQueue={messageQueue}

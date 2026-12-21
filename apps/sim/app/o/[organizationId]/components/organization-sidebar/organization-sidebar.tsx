@@ -52,7 +52,7 @@ const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
 interface OrganizationChatsProps extends Omit<
   ComponentProps<typeof ChatsSection>,
-  'chats' | 'isLoading'
+  'chats' | 'isLoading' | 'isFailed' | 'onRetry'
 > {
   organizationId: string
 }

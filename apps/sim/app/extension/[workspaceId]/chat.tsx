@@ -159,6 +159,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           isLoading={
             Boolean(selectedChatId) && chat.messages.length === 0 && chat.isChatHistoryPending
           }
+          onRetryLoad={chat.retryChatHistory}
           onSubmit={(message, files, contexts) => submit(message, files, contexts, false)}
           onComposerSubmit={submit}
           onStopGeneration={stop}

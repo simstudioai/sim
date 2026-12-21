@@ -1,12 +1,13 @@
 'use client'
 
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { formatDuration } from '@sim/utils/formatting'
 import { ACTIVITY_LABEL_CLASS } from '@/components/ui/activity-status'
 import { ActivityDisclosure } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-disclosure'
+import { useHoldReadingPosition } from '@/app/workspace/[workspaceId]/home/components/message-content/components/use-hold-reading-position'
 
-/** How far this clock may trail the stored end before it is a late notice, not transport delay. */
-const LATE_NOTICE_MS = 5_000
+/** How far this clock may differ from the stored end and still be transport delay. */
+const CLOCK_TOLERANCE_MS = 5_000
 
 /** The current instant while `active`, then the instant it stopped; absent if it never ran. */
 function useClock(active: boolean): number | undefined {
@@ -34,14 +35,17 @@ interface RunTiming {
 /**
  * The run's label, ticking on its own so nothing around it renders each second. A turn seen
  * running here ends when this clock stopped, so the figure holds still when the stored reply
- * replaces the live one, unless this device noticed late (it slept, or reconnected): then the
- * stored end is the true one.
+ * replaces the live one, unless the two disagree (this device slept or reconnected, or its clock
+ * is off): then the stored end is the true one.
  */
 function RunLabel({ running, startedAt, endedAt }: RunTiming) {
   const now = useClock(running)
-  const noticedLate =
-    !running && now !== undefined && endedAt !== undefined && now - endedAt > LATE_NOTICE_MS
-  const end = noticedLate ? endedAt : (now ?? endedAt)
+  const disagrees =
+    !running &&
+    now !== undefined &&
+    endedAt !== undefined &&
+    Math.abs(now - endedAt) > CLOCK_TOLERANCE_MS
+  const end = disagrees ? endedAt : (now ?? endedAt)
   const elapsed = startedAt !== undefined && end !== undefined ? end - startedAt : 0
   /** A turn stored whole has no measurable length, so under a second reads without one. */
   const duration = elapsed >= 1_000 ? formatDuration(elapsed) : null
@@ -51,6 +55,8 @@ function RunLabel({ running, startedAt, endedAt }: RunTiming) {
 }
 
 interface RunSummaryProps extends RunTiming {
+  /** The transcript's last turn, whose height the virtualizer leaves to its content. */
+  isLast: boolean
   expanded: boolean
   onToggle: () => void
   /** The turn's activity, which the header expands; absent when it has none. */
@@ -61,7 +67,9 @@ interface RunSummaryProps extends RunTiming {
  * The line every reply opens with, above the turn's rule: "Working for …" while it runs, then
  * "Worked for 2m 42s". With activity it is a disclosure over the turn's steps.
  */
-export function RunSummary({ expanded, onToggle, children, ...timing }: RunSummaryProps) {
+export function RunSummary({ isLast, expanded, onToggle, children, ...timing }: RunSummaryProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  useHoldReadingPosition(ref, isLast)
   const header = (
     <span className={ACTIVITY_LABEL_CLASS}>
       <span className='tabular-nums select-none'>
@@ -71,7 +79,7 @@ export function RunSummary({ expanded, onToggle, children, ...timing }: RunSumma
   )
 
   return (
-    <div data-chat-activity data-run-summary className='flex min-w-0 flex-col gap-2'>
+    <div ref={ref} data-chat-activity data-run-summary className='flex min-w-0 flex-col gap-2'>
       {children ? (
         <ActivityDisclosure
           header={header}

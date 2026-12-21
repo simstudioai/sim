@@ -45,6 +45,7 @@ import {
   getMothershipUseChatOptions,
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -324,9 +325,7 @@ function OrganizationConversationContent({
       fileAttachments,
     })
   }, [draftKey, files.attachedFiles])
-  useEffect(() => {
-    if (chat.error) toast.error(chat.error)
-  }, [chat.error])
+  useChatErrorToast(chat.error)
   const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
@@ -529,6 +528,7 @@ function OrganizationConversationContent({
             isSending={chat.isSending}
             isReconnecting={chat.isReconnecting}
             isLoading={Boolean(chatId) && !chat.messages.length && chat.isChatHistoryPending}
+            onRetryLoad={chat.retryChatHistory}
             onSubmit={send}
             onStopGeneration={() => {
               void chat.stopGeneration()

@@ -901,6 +901,8 @@ interface TurnLayout {
   visible: Array<Exclude<MessageSegment, StoppedSegment> & { streamIndex: number }>
   /** A subagent lane is waiting on the user, so the header must stay open. */
   isLaneAwaitingUser: boolean
+  /** A subagent failed, so the header opens on its error until the user closes it. */
+  hasLaneError: boolean
 }
 
 /**
@@ -912,7 +914,12 @@ function layoutTurn(
   segments: MessageSegment[],
   { standaloneToolIds, reviewedToolIds }: ReturnType<typeof useAssistantActionLayout>
 ): TurnLayout {
-  const layout: TurnLayout = { activity: [], visible: [], isLaneAwaitingUser: false }
+  const layout: TurnLayout = {
+    activity: [],
+    visible: [],
+    isLaneAwaitingUser: false,
+    hasLaneError: false,
+  }
   for (const [streamIndex, segment] of segments.entries()) {
     if (segment.type === 'stopped') continue
     if (segment.type !== 'agent_group') {
@@ -933,6 +940,7 @@ function layoutTurn(
     } else {
       layout.isLaneAwaitingUser ||= isLaneAwaitingUser(steps, reviewedToolIds)
     }
+    layout.hasLaneError ||= Boolean(segment.error)
     if (segment.error || steps.some(hasAgentGroupItemContent)) {
       /** Judged with its cards: steps before a pending approval must not claim the activity is done. */
       const activity =
@@ -1162,7 +1170,8 @@ function MessageContentInner({
   if (segments.length === 0 && !isLast) return null
 
   const running = phase !== 'settled'
-  const activityExpanded = turnLayout.isLaneAwaitingUser || (manualExpanded ?? running)
+  const activityExpanded =
+    turnLayout.isLaneAwaitingUser || (manualExpanded ?? (running || turnLayout.hasLaneError))
 
   // A mid-stream special tag renders nothing until complete, so its bytes are a
   // wait, not output — the shimmer bridges it without the quiet-period delay.
@@ -1223,6 +1232,7 @@ function MessageContentInner({
       {(running || segments.length > 0) && (
         <div className={cn(turnLayout.visible.length > 0 && 'mb-4')}>
           <RunSummary
+            isLast={isLast}
             running={running}
             startedAt={startedAt}
             endedAt={endedAt}

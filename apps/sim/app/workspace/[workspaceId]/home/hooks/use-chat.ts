@@ -305,8 +305,11 @@ interface WithdrawnSend extends SendPayload {
 export interface UseChatReturn {
   messages: ChatMessage[]
   isChatHistoryPending: boolean
+  /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
+  retryChatHistory?: () => void
   isSending: boolean
   isReconnecting: boolean
+  /** Why a send, stop, reconnect or later history read failed. */
   error: string | null
   resolvedChatId: string | undefined
   /** Existing chat id, or the short-lived provisional scope before first send. */
@@ -1434,6 +1437,8 @@ export function useChat(
     data: chatHistory,
     isPending: isChatHistoryPending,
     error: chatHistoryError,
+    isLoadingError: isChatHistoryLoadError,
+    refetch: refetchChatHistory,
   } = useMothershipChatHistory(resolvedChatId)
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
   const requestModeRef = useRef<ChatRequestMode>(
@@ -5565,10 +5570,14 @@ export function useChat(
   return {
     messages,
     isChatHistoryPending,
+    retryChatHistory: isChatHistoryLoadError ? () => void refetchChatHistory() : undefined,
     isSending,
     isReconnecting,
     error:
-      error ?? (chatHistoryError ? 'Failed to load chat history. Refresh to try again.' : null),
+      error ??
+      (chatHistoryError && !isChatHistoryLoadError
+        ? 'Failed to load chat history. Refresh to try again.'
+        : null),
     resolvedChatId,
     desktopScopeId,
     sendMessage,

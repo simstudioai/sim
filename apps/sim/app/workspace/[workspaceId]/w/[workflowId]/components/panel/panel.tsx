@@ -43,6 +43,7 @@ import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/c
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { getWorkflowCopilotUseChatOptions, useChat } from '@/app/workspace/[workspaceId]/home/hooks'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -64,7 +65,7 @@ import { useAutoLayout } from '@/app/workspace/[workspaceId]/w/[workflowId]/hook
 import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-current-workflow'
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
-import { ChatsPlaceholder } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/chats-placeholder'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/section-placeholder'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
 import {
@@ -450,6 +451,8 @@ export const Panel = memo(function Panel() {
 
   const {
     messages: copilotMessages,
+    retryChatHistory: retryCopilotChatHistory,
+    error: copilotError,
     isSending: copilotIsSending,
     isReconnecting: copilotIsReconnecting,
     sendMessage: copilotSendMessage,
@@ -478,6 +481,7 @@ export const Panel = memo(function Panel() {
       },
     })
   )
+  useChatErrorToast(copilotError)
 
   const handleCopilotNewChat = useCallback(() => {
     if (!activeWorkflowId || !workspaceId) return
@@ -1099,8 +1103,11 @@ export const Panel = memo(function Panel() {
                         sideOffset={8}
                         className='max-h-[280px] w-[220px]'
                       >
-                        {isCopilotChatListLoading ? null : copilotChatList.length === 0 ? (
-                          <ChatsPlaceholder
+                        {isCopilotChatListLoading ? (
+                          <DropdownMenuItem disabled>Loading chats…</DropdownMenuItem>
+                        ) : copilotChatList.length === 0 ? (
+                          <SectionPlaceholder
+                            noun='chats'
                             failed={isCopilotChatListFailed}
                             onRetry={refetchCopilotChatList}
                             inMenu
@@ -1144,6 +1151,7 @@ export const Panel = memo(function Panel() {
                   messages={copilotMessages}
                   isSending={copilotIsSending}
                   isReconnecting={copilotIsReconnecting}
+                  onRetryLoad={retryCopilotChatHistory}
                   onSubmit={handleCopilotSubmit}
                   onStopGeneration={handleCopilotStopGeneration}
                   messageQueue={copilotMessageQueue}

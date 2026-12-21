@@ -18,6 +18,7 @@ import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link
 import { WorkspaceContextMenu } from '@/components/workspaces/workspace-context-menu'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/section-placeholder'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-flyout-inline-rename'
@@ -35,7 +36,8 @@ interface WorkspaceListProps {
 }
 
 export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceListProps) {
-  const { workspaces, pinnedWorkspaceIds, isLoading } = useOrganizationWorkspaces(organizationId)
+  const { workspaces, pinnedWorkspaceIds, isLoading, isFailed, refetch } =
+    useOrganizationWorkspaces(organizationId)
   const { mutate: togglePin } = useToggleWorkspacePin()
   const { mutateAsync: updateWorkspace } = useUpdateWorkspace()
   const menu = useContextMenu()
@@ -75,7 +77,12 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
   return (
     <>
       {!isLoading && workspaces.length === 0 && (
-        <div className='px-2 py-1 text-small text-[var(--text-muted)]'>No workspaces yet</div>
+        <SectionPlaceholder
+          noun='workspaces'
+          failed={isFailed}
+          onRetry={refetch}
+          inMenu={Boolean(flyout)}
+        />
       )}
       {visibleWorkspaces.map((workspace) => {
         const href = `/workspace/${workspace.id}`
