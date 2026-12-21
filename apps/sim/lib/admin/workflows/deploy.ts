@@ -33,6 +33,7 @@ export const deployAdminWorkflow = defineAdminUseCase(
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
       actorId: ADMIN_API_ACTOR_ID,
+      auditActor: { actorId: ADMIN_API_ACTOR_ID },
       admitDraft: admitAnyGraph,
     })
 
@@ -86,6 +87,7 @@ export const activateAdminWorkflowVersion = defineAdminUseCase(
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
       actorId: ADMIN_API_ACTOR_ID,
+      auditActor: { actorId: ADMIN_API_ACTOR_ID },
       admitVersion: admitAnyGraph,
     })
 

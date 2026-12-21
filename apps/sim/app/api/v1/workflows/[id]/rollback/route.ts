@@ -85,7 +85,14 @@ export const POST = withRouteHandler(
         requireRateLimitPrincipal(rateLimit),
         { workflowId: id, workspaceId: target.workspaceId },
         (admitVersion) =>
-          performActivateVersion({ workflowId: id, version, userId, requestId, admitVersion })
+          performActivateVersion({
+            workflowId: id,
+            version,
+            userId,
+            auditActor: { actorId: userId },
+            requestId,
+            admitVersion,
+          })
       )
 
       if (!result.success) {

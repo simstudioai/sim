@@ -1,3 +1,4 @@
+import type { AuditActor } from '@sim/audit'
 import { db } from '@sim/db'
 import { type MemberSeatClass, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -107,10 +108,15 @@ export async function updateOrganizationMemberRecord(input: {
   return result
 }
 
-export async function removeOrganizationMemberRecord(input: {
+export async function removeOrganizationMemberRecord({
+  auditActor,
+  ...input
+}: {
   organizationId: string
   userId: string
   actorUserId: string
+  /** Who the seat change's audit entry names. */
+  auditActor: AuditActor
   spareSessionId?: string
 }) {
   const target = await findOrganizationMemberRecord(input.organizationId, input.userId)
@@ -165,7 +171,7 @@ export async function removeOrganizationMemberRecord(input: {
     seatReduction = await reconcileOrganizationSeats({
       organizationId: input.organizationId,
       reason: 'member-removed',
-      actorId: input.actorUserId,
+      actor: { userId: input.actorUserId, audit: auditActor },
     })
   } catch (error) {
     logger.error('Failed to reduce seats after member removal', {

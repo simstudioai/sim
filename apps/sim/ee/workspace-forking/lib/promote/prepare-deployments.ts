@@ -6,6 +6,7 @@ import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
 import { webhookTriggerAdmissionForUser } from '@/lib/workflows/application/deployments'
+import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import { prepareWorkflowSnapshotDeployment } from '@/lib/workflows/orchestration/deploy'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 
@@ -18,6 +19,7 @@ export interface PrepareForkDeploymentsParams {
   needsConfigurationIds: ReadonlySet<string>
   userId: string
   userHoldsGrants: boolean
+  auditActor: DeploymentAuditActor
   requestId: string
   workspaceOperationId?: string
 }
@@ -77,6 +79,7 @@ export async function prepareForkSyncDeployments(
       params: {
         workflowId,
         userId: params.userId,
+        auditActor: params.auditActor,
         requestId: params.requestId,
         admitDraft: admitDraft(workflowId),
       },

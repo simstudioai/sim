@@ -1,5 +1,4 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import type { PrincipalActor } from '@sim/auth/principal'
 import { db, workflow as workflowTable, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
@@ -26,6 +25,7 @@ import {
 } from '@/lib/workflows/deployment-lifecycle'
 import {
   DEPLOYMENT_READINESS_COMPONENTS,
+  type DeploymentAuditActor,
   enqueueWorkflowDeploymentPreparation,
   enqueueWorkflowUndeploySideEffects,
   notifySocketDeploymentChanged,
@@ -133,11 +133,11 @@ export interface PerformFullDeployParams {
   /** Correlation ID for logging and outbox tracing. */
   requestId?: string
   /**
-   * Override the actor ID used in audit logs and the `deployedBy` field.
-   * Defaults to `userId`. Use `'admin-api'` for admin-initiated actions.
+   * Override the actor ID used for the `deployedBy` field. Defaults to `userId`.
+   * Use `'admin-api'` for admin-initiated actions.
    */
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   /**
    * The application gates on the exact draft snapshot this deploy publishes (see
@@ -270,7 +270,7 @@ export async function prepareWorkflowSnapshotDeployment(params: {
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId: params.params.userId,
-        actor: params.params.actor,
+        auditActor: params.params.auditActor,
         captureAnalytics: params.params.captureAnalytics,
         requestId: params.requestId,
         checkpoints: {},
@@ -703,9 +703,9 @@ export interface PerformActivateVersionParams {
   idempotencyKey?: string
   /** Correlation ID for logging and outbox tracing. */
   requestId?: string
-  /** Override the actor ID used in audit logs. Defaults to `userId`. */
+  /** Override the actor ID stored on the deployment operation. Defaults to `userId`. */
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   /**
    * The application gates on the stored version this activation makes live (see
@@ -855,7 +855,7 @@ export async function performActivateVersion(
       version,
       userId,
       actorId,
-      actor: params.actor,
+      auditActor: params.auditActor,
       captureAnalytics: params.captureAnalytics,
       name: params.name,
       description: params.description,
@@ -879,7 +879,7 @@ async function performStableVersionActivation(params: {
   version: number
   userId: string
   actorId: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   name?: string | null
   description?: string | null
@@ -929,7 +929,7 @@ async function performStableVersionActivation(params: {
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId: params.userId,
-        actor: params.actor,
+        auditActor: params.auditActor,
         captureAnalytics: params.captureAnalytics,
         requestId: params.requestId,
         checkpoints: {},

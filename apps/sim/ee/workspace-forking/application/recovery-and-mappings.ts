@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { user, workflow, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -184,11 +185,12 @@ export const rollbackWorkspaceFork = defineForkUseCase<
   Awaited<ReturnType<typeof rollbackFork>>
 >({
   operation: forkOperations.rollback,
-  execute: ({ context, input }) =>
+  execute: ({ principal, context, input }) =>
     rollbackFork({
       targetWorkspaceId: input.workspaceId,
       otherWorkspaceId: input.otherWorkspaceId,
       userId: context.userId,
+      auditActor: resolvePrincipalAuditAttribution(principal),
       requestId: generateShortId(),
     }),
   projectAudit: ({ input, context, result }) => ({

@@ -100,10 +100,22 @@ describe('organization member removal', () => {
     })
     expect(mocks.seats).toHaveBeenCalledWith({
       organizationId: 'org',
-      actorId: 'actor',
+      actor: { userId: 'actor', audit: expect.objectContaining({ actorId: 'actor' }) },
       reason: 'member-removed',
     })
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ actorId: 'actor' }))
+  })
+  it('has the freed seat’s entry name no one when a stand-in turn removed the member', async () => {
+    target()
+    await removeOrganizationMember.execute({
+      principal: { ...principal, userIsActing: false },
+      input,
+    })
+    expect(mocks.seats).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        actor: { userId: 'actor', audit: expect.objectContaining({ actorId: null }) },
+      })
+    )
   })
   it('refuses ordinary members removing somebody else', async () => {
     target('member')

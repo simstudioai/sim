@@ -986,10 +986,15 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     let removing: ReturnType<typeof removeWorkspaceMemberRecord> | undefined
     try {
       const approvingPid = await waitForBlockedBy(gate.pid)
-      removing = removeWorkspaceMemberRecord(f.workspaceIds.main, f.users.orgAdmin, {
-        kind: 'user',
-        userId: f.users.wsAdmin,
-      })
+      removing = removeWorkspaceMemberRecord(
+        f.workspaceIds.main,
+        f.users.orgAdmin,
+        {
+          kind: 'user',
+          userId: f.users.wsAdmin,
+        },
+        { actorId: f.users.wsAdmin }
+      )
       await waitForBlockedBy(approvingPid)
     } finally {
       await gate.release()

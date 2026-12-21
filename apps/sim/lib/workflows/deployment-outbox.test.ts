@@ -1,7 +1,10 @@
+import { resolvePrincipalAuditAttribution, UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
+import { db } from '@sim/db'
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { dbChainMock } from '@sim/testing/mocks/database.mock'
-import { outboxServiceMock } from '@sim/testing/mocks/outbox-service.mock'
+import { outboxServiceMock, outboxServiceMockFns } from '@sim/testing/mocks/outbox-service.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -114,6 +117,7 @@ import type { OutboxEventContext } from '@/lib/core/outbox/service'
 import { NonRetryableDeploymentError } from '@/lib/workflows/deployment-lifecycle'
 import {
   createWorkflowDeploymentOutboxHandlers,
+  enqueueWorkflowDeploymentPreparation,
   type PrepareDeploymentV2Payload,
 } from '@/lib/workflows/deployment-outbox'
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
@@ -591,6 +595,51 @@ describe('versioned deployment preparation outbox', () => {
     expect(mockCleanupInactiveDeploymentWebhooks).not.toHaveBeenCalled()
     expect(mockMarkDeploymentOperationFailed).not.toHaveBeenCalled()
     expect(mockRecordDeploymentOperationRetry).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the person whose Chat turn deployed', true, { actorId: 'user-1', actorName: undefined }],
+    [
+      'no one when the turn ran under a stand-in',
+      false,
+      { actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME },
+    ],
+  ])('names %s once the queued deployment goes live', async (_label, userIsActing, named) => {
+    const principal = createDelegatedPrincipal({ userIsActing })
+    await enqueueWorkflowDeploymentPreparation(db, {
+      ...payload(),
+      auditActor: resolvePrincipalAuditAttribution(principal),
+    })
+    const queued = JSON.parse(
+      JSON.stringify(outboxServiceMockFns.mockEnqueueOutboxEvent.mock.calls[0][2])
+    )
+    mockIsDeploymentOperationCurrent.mockResolvedValue(true)
+    mockGetDeploymentOperation.mockResolvedValue(operation({ status: 'active', completedAt: NOW }))
+    queueTableRows(schemaMock.workflow, [
+      { id: 'workflow-1', name: 'Workflow', workspaceId: 'workspace-1' },
+    ])
+
+    await handler()(queued, context())
+
+    expect(mockRecordAudit).toHaveBeenCalledExactlyOnceWith(
+      'operation-1:deployment-audit',
+      expect.objectContaining(named)
+    )
+  })
+
+  it('names the operation’s user for a deployment queued before entries named their actor', async () => {
+    mockIsDeploymentOperationCurrent.mockResolvedValue(true)
+    mockGetDeploymentOperation.mockResolvedValue(operation({ status: 'active', completedAt: NOW }))
+    queueTableRows(schemaMock.workflow, [
+      { id: 'workflow-1', name: 'Workflow', workspaceId: 'workspace-1' },
+    ])
+
+    await handler()(payload(), context())
+
+    expect(mockRecordAudit).toHaveBeenCalledExactlyOnceWith(
+      'operation-1:deployment-audit',
+      expect.objectContaining({ actorId: 'user-1' })
+    )
   })
 
   it('resumes post-activation work while the activated attempt is still current', async () => {

@@ -1683,7 +1683,7 @@ async function runInvitationAcceptancePostCommitEffects(
       await reconcileOrganizationSeats({
         organizationId: effects.organizationId,
         reason: 'member-accepted-invite',
-        actorId: input.userId,
+        actor: { userId: input.userId, audit: { actorId: input.userId } },
       })
     } catch (seatError) {
       logger.error('Failed to reconcile organization seats after invite acceptance', {

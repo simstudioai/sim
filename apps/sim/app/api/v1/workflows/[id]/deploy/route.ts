@@ -69,6 +69,7 @@ export const POST = withRouteHandler(
           performFullDeploy({
             workflowId: id,
             userId,
+            auditActor: { actorId: userId },
             versionName: body.data.name,
             versionDescription: body.data.description ?? undefined,
             requestId,

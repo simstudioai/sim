@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { Principal } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
 import { generateShortId } from '@sim/utils/id'
@@ -260,6 +260,7 @@ export const syncWorkspace = defineForkUseCase<
         expectedSourceVersions: input.expectedSourceVersions,
         userId: context.userId,
         userHoldsGrants: principalHoldsGrants(principal, context.userId),
+        auditActor: resolvePrincipalAuditAttribution(principal),
         actorName: await loadActorName(context.userId),
         otherWorkspaceName: context.other!.name,
         requestId: input.requestId ?? request?.headers.get('x-request-id') ?? generateShortId(),

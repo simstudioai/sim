@@ -126,7 +126,7 @@ describe('SSO JIT admission', () => {
     expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
       organizationId: 'org-1',
       reason: 'sso-jit-member-added',
-      actorId: 'user-1',
+      actor: { userId: 'user-1', audit: { actorId: 'user-1' } },
     })
     expect(mockSyncUsageLimitsFromSubscription).toHaveBeenCalledWith('user-1')
     expect(auditMock.recordAudit).toHaveBeenCalledWith(
@@ -338,7 +338,7 @@ describe('SSO JIT admission', () => {
     expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
       organizationId: 'org-1',
       reason: 'sso-jit-member-added',
-      actorId: 'user-1',
+      actor: { userId: 'user-1', audit: { actorId: 'user-1' } },
       subscriptionId: 'subscription-current',
     })
   })

@@ -1927,7 +1927,7 @@ export async function removeDashboardOrganizationMember(
     await reconcileOrganizationSeats({
       organizationId,
       reason: 'admin-member-removed',
-      actorId: actor.id ?? undefined,
+      ...(actor.id ? { actor: { userId: actor.id, audit: { actorId: actor.id } } } : {}),
     })
   } catch {
     // See add path: reconciliation is retry-safe and must not turn a committed

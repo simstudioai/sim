@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import type { MemberSeatClass } from '@sim/db/schema'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { getOrganizationTransferCredentialDependencies } from '@/lib/billing/organizations/membership'
@@ -89,6 +90,7 @@ export const removeOrganizationMember = defineAuthorizedOrganizationUseCase({
     const result = await removeOrganizationMemberRecord({
       ...input,
       actorUserId: context.userId,
+      auditActor: resolvePrincipalAuditAttribution(principal),
       ...(principal.kind === 'session' && input.userId === principal.userId
         ? { spareSessionId: principal.sessionId }
         : {}),
