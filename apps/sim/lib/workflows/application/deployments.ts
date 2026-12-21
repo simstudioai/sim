@@ -476,11 +476,12 @@ export const readWorkflowDeploymentStatus = defineAuthorizedWorkflowUseCase({
     const deploymentSummary = await getWorkflowDeploymentSummary(context.workflowId)
     const isDeployed = deploymentSummary.activeDeployment !== null
     const attemptStatus = deploymentSummary.latestDeploymentAttempt?.status
-    const needsRedeployment =
+    const [needsRedeployment, webhooks] = await Promise.all([
       isDeployed && attemptStatus !== 'preparing' && attemptStatus !== 'activating'
-        ? await checkNeedsRedeployment(context.workflowId)
-        : false
-    const webhooks = isDeployed ? await listDeployedWebhookUrls(context.workflowId) : []
+        ? checkNeedsRedeployment(context.workflowId)
+        : false,
+      isDeployed ? listDeployedWebhookUrls(context.workflowId) : [],
+    ])
     return {
       workflow: context.workflow,
       workspaceId: context.workspaceId,
