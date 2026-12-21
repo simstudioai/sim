@@ -2,15 +2,16 @@ name: checks
 
 on:
   workflow_call:
-    inputs:
-      base:
-        description: Optional comparison commit for a scoped manual check
-        type: string
-        required: false
+  # A manual run picks the suites the merge queue would for the branch's changes. On staging or main
+  # themselves, and whenever the comparison commit cannot be resolved, it runs everything.
   workflow_dispatch:
     inputs:
+      full:
+        description: Run every check, whatever changed
+        type: boolean
+        default: false
       base:
-        description: Compare to this full commit SHA (empty runs all checks)
+        description: Compare to this full commit SHA (empty compares with staging)
         type: string
         required: false
 
@@ -100,12 +101,44 @@ jobs:
         run: |
           .github/scripts/git-fetch.sh 30 --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
           echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
+      # GitHub names the merge base and how many commits the branch adds to it: fetching one more
+      # than that always reaches it, however far staging has moved on.
+      - name: Resolve what a manual run compares with
+        id: manual_base
+        if: >-
+          github.event_name == 'workflow_dispatch' && !inputs.full &&
+          (inputs.base != '' || (github.ref != 'refs/heads/staging' && github.ref != 'refs/heads/main'))
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.base || 'staging' }}
+        run: |
+          comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET...$GITHUB_SHA?per_page=1" \
+            --jq '[.merge_base_commit.sha, .ahead_by] | @tsv')
+          read -r base ahead <<< "$comparison"
+          .github/scripts/git-fetch.sh 30 --quiet --depth="$((ahead + 1))" origin "$GITHUB_SHA"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || steps.manual_base.outputs.sha }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Say what this manual run covers
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          REQUESTED: ${{ inputs.full }}
+        run: |
+          jq -r --arg requested "$REQUESTED" '
+            if $requested == "true" then "**Full run**, as requested."
+            elif .fallback then "**Full run**: \(.fallback)"
+            else "**Scoped run**: \(.files | length) files changed since `\(.base)`.",
+              "",
+              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes (lint and audits, docs-content, type-check)" else . end)",
+              "",
+              "E2E groups: \([.http[].group, (.production[] | .name)] | join("; ") | if . == "" then "none" else . end)"
+            end' "$RUNNER_TEMP/ci-plan.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Defer slow suites to the merge queue
         id: defer
         env:
