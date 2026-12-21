@@ -1,8 +1,8 @@
 /**
- * The usage cost rollup against the real ledger, triggers and fold (SIM-1695). Every read is
- * checked against the ledger's own row-by-row sum, through the rollup path itself (a fallback to
- * the ledger would match trivially), while concurrent writers insert, top up, restamp, backdate
- * and delete rows and the fold and backfill run beside them.
+ * The usage cost rollup against the real ledger, triggers and fold (SIM-1695, SIM-1846). Every read
+ * is checked against the ledger's own row-by-row sum, through the rollup path itself (a fallback to
+ * the ledger would match trivially), while concurrent writers insert, top up, restamp, backdate and
+ * delete rows and the fold and backfill run beside them.
  */
 
 import { db } from '@sim/db'
@@ -26,7 +26,14 @@ import {
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
 import { runUsageRollupMaintenance } from '@/lib/billing/usage-rollup/maintenance'
-import { readRolledUpUsageCost, USAGE_ROLLUP_STATE_ID } from '@/lib/billing/usage-rollup/read'
+import {
+  readRolledUpUsageCost,
+  readRolledUpWeeks,
+  USAGE_ROLLUP_STATE_ID,
+  USAGE_ROLLUP_STATE_IDS,
+  USAGE_ROLLUP_WEEKS_STATE_ID,
+  type UsageRollupStateId,
+} from '@/lib/billing/usage-rollup/read'
 import { checkUsageRollupDrift, verifyUsageRollup } from '@/lib/billing/usage-rollup/verify'
 import { toDecimal } from '@/lib/billing/utils/decimal'
 
@@ -35,8 +42,18 @@ const DAY_MS = 24 * HOUR_MS
 const DAY0 = Date.UTC(2026, 2, 1)
 const at = (day: number, hours = 0) => new Date(DAY0 + day * DAY_MS + hours * HOUR_MS)
 
-const PERIOD_A = { start: new Date(Date.UTC(2026, 1, 15)), end: new Date(Date.UTC(2026, 2, 15)) }
-const PERIOD_B = { start: PERIOD_A.end, end: new Date(Date.UTC(2026, 3, 15)) }
+/**
+ * Periods start mid-day, as Stripe's do, so weeks of A start inside day 0 and day 7 and split those
+ * days' buckets.
+ */
+const PERIOD_A = {
+  start: new Date(Date.UTC(2026, 1, 15, 9, 17, 31)),
+  end: new Date(Date.UTC(2026, 2, 15, 9, 17, 31)),
+}
+const PERIOD_B = { start: PERIOD_A.end, end: new Date(Date.UTC(2026, 3, 15, 9, 17, 31)) }
+const WEEK_MS = 7 * DAY_MS
+/** The first week boundary of {@link PERIOD_A} the fixtures write around, inside day 0. */
+const WEEK_BOUNDARY = new Date(PERIOD_A.start.getTime() + 2 * WEEK_MS)
 
 /** Windows with ragged edges, aligned edges, no whole day, and both Stripe periods. */
 const WINDOWS: UsageQueryPeriod[] = [
@@ -47,6 +64,9 @@ const WINDOWS: UsageQueryPeriod[] = [
   { ...PERIOD_A },
   { ...PERIOD_B },
 ]
+
+/** Every read the rollup serves: each window but the one with no whole day, and A's and B's weeks. */
+const ALL_SERVED = WINDOWS.length - 1 + 2
 
 const userId = generateId()
 /** Every payer the suite writes for, so teardown can clear their rollup rows too. */
@@ -82,9 +102,11 @@ const cursorBefore = (payer: BillingEntity) => ({
   cursorPeriodEnd: new Date(DAY_MS),
 })
 
+/** Sets both state rows, or the `only` one named. */
 async function setRollupState(state: {
   complete: boolean
   readsEnabled: boolean
+  only?: UsageRollupStateId
   cursor?: ReturnType<typeof cursorBefore>
 }): Promise<void> {
   const values = {
@@ -96,17 +118,19 @@ async function setRollupState(state: {
     cursorPeriodEnd: null,
     ...state.cursor,
   }
-  await db
-    .insert(usageLogCostRollupState)
-    .values({ id: USAGE_ROLLUP_STATE_ID, ...values })
-    .onConflictDoUpdate({ target: usageLogCostRollupState.id, set: values })
+  for (const id of state.only ? [state.only] : USAGE_ROLLUP_STATE_IDS) {
+    await db
+      .insert(usageLogCostRollupState)
+      .values({ id, ...values })
+      .onConflictDoUpdate({ target: usageLogCostRollupState.id, set: values })
+  }
 }
 
-async function readRollupState() {
+async function readRollupState(id: UsageRollupStateId = USAGE_ROLLUP_STATE_ID) {
   const [state] = await db
     .select()
     .from(usageLogCostRollupState)
-    .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
+    .where(eq(usageLogCostRollupState.id, id))
   return state
 }
 
@@ -174,6 +198,50 @@ async function rolledUpSum(payer: BillingEntity, window: UsageQueryPeriod): Prom
   })
 }
 
+/** Non-zero week totals in a comparable order; a side may hold no row for a week that nets to zero. */
+const comparableWeeks = (totals: string[]) =>
+  totals
+    .map((total) => toDecimal(total))
+    .filter((total) => !total.isZero())
+    .map((total) => total.toString())
+    .sort()
+
+/** The period's cost per week, added up here row by row from the ledger. */
+async function ledgerWeeks(payer: BillingEntity, period: { start: Date; end: Date }) {
+  const rows = await db
+    .select({ cost: usageLog.cost, createdAt: usageLog.createdAt })
+    .from(usageLog)
+    .where(
+      and(
+        eq(usageLog.billingEntityType, payer.type),
+        eq(usageLog.billingEntityId, payer.id),
+        eq(usageLog.billingPeriodStart, period.start)
+      )
+    )
+  const lastWeek = Math.ceil((period.end.getTime() - period.start.getTime()) / WEEK_MS) - 1
+  const weeks = new Map<number, ReturnType<typeof toDecimal>>()
+  for (const row of rows) {
+    const elapsed = Math.floor((row.createdAt.getTime() - period.start.getTime()) / WEEK_MS)
+    const week = Math.min(Math.max(elapsed, 0), lastWeek)
+    weeks.set(week, (weeks.get(week) ?? toDecimal(0)).plus(toDecimal(row.cost)))
+  }
+  return comparableWeeks([...weeks.values()].map((total) => total.toString()))
+}
+
+/**
+ * The rollup's cost per week, or `null` when it does not serve sums by week. Checks on the way that
+ * the period total read beside the weeks is the period's own ledger sum.
+ */
+async function rolledUpWeeks(payer: BillingEntity, period: { start: Date; end: Date }) {
+  const weeks = await db.transaction(
+    (tx) => readRolledUpWeeks(tx, payer, { start: period.start, cap: period.end }, period.end),
+    { accessMode: 'read only' }
+  )
+  if (!weeks) return null
+  expect(toDecimal(weeks[0]?.periodTotal ?? '0').equals(await ledgerSum(payer, period))).toBe(true)
+  return comparableWeeks(weeks.map((week) => week.weekTotal))
+}
+
 /** Every window's rollup read equals its ledger sum exactly; returns how many the rollup served. */
 async function expectExact(payer: BillingEntity): Promise<number> {
   let served = 0
@@ -191,6 +259,15 @@ async function expectExact(payer: BillingEntity): Promise<number> {
       ).toBe(true)
     }
     expect(read).toBe(Number.parseFloat(expected))
+  }
+  for (const period of [PERIOD_A, PERIOD_B]) {
+    const [expected, rolledUp] = await Promise.all([
+      ledgerWeeks(payer, period),
+      rolledUpWeeks(payer, period),
+    ])
+    if (rolledUp === null) continue
+    served++
+    expect(rolledUp).toEqual(expected)
   }
   return served
 }
@@ -271,9 +348,9 @@ describe('usage cost rollup', () => {
     const folds = Array.from({ length: 6 }, () => runUsageRollupMaintenance(30_000))
     await Promise.all([...writers, ...folds])
 
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
     await foldAll()
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
   })
 
   it('counts late rows in folded days, top-ups, restamps, moved rows, refunds and deletes', async () => {
@@ -285,7 +362,7 @@ describe('usage cost rollup', () => {
       }))
     )
     await foldAll()
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
 
     await Promise.all([
       insertRows(payer, [
@@ -310,9 +387,9 @@ describe('usage cost rollup', () => {
         .set({ description: 'metadata only' })
         .where(inArray(usageLog.id, ids.slice(18, 22))),
     ])
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
     await foldAll()
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
   })
 
   it('serves no read until the backfill adds rows the triggers never saw, then matches', async () => {
@@ -340,13 +417,13 @@ describe('usage cost rollup', () => {
     })()
     await Promise.all([backfill, writes])
 
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
     await foldAll()
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
 
     // Running the completed backfill again adds nothing.
     await runUsageRollupMaintenance(30_000)
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
   })
 
   it('logs the deletes cascaded from removing the user who wrote the rows', async () => {
@@ -378,7 +455,7 @@ describe('usage cost rollup', () => {
     await db.delete(user).where(eq(user.id, otherUser))
 
     expect(await rollupRowsOf(payer)).toBeGreaterThan(0)
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
     expect(await rolledUpSum(payer, WINDOWS[1])).toBe('3.00')
   })
   it('counts only the rows a multi-row ON CONFLICT DO NOTHING insert keeps', async () => {
@@ -444,9 +521,9 @@ describe('usage cost rollup', () => {
       // A read while the writer is open sees neither its row nor its logged change.
       await writer.begin(async (tx) => {
         await insertOpenRow(tx)
-        expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+        expect(await expectExact(payer)).toBe(ALL_SERVED)
       })
-      expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+      expect(await expectExact(payer)).toBe(ALL_SERVED)
 
       // The backfill reaches this payer's key while a writer holds the fold off and keeps the
       // change log locked, so the key's difference waits for the commit: read in one snapshot it
@@ -475,7 +552,7 @@ describe('usage cost rollup', () => {
       })
       await pass
       await backfillAll()
-      expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+      expect(await expectExact(payer)).toBe(ALL_SERVED)
     } finally {
       await writer.end()
     }
@@ -488,13 +565,81 @@ describe('usage cost rollup', () => {
 
     await setRollupState({ complete: false, readsEnabled: false })
     await backfillAll()
-    const state = await readRollupState()
-    expect(state?.backfillCompletedAt).not.toBeNull()
-    expect(state?.readsEnabled).toBe(false)
+    for (const id of USAGE_ROLLUP_STATE_IDS) {
+      const state = await readRollupState(id)
+      expect(state?.backfillCompletedAt).not.toBeNull()
+      expect(state?.readsEnabled).toBe(false)
+    }
     expect(await expectExact(payer)).toBe(0)
 
     await setRollupState({ complete: true, readsEnabled: true })
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
+  })
+
+  it('moves cost rolled up in whole days into weeks while totals stay served and exact', async () => {
+    const before = (ms: number) => new Date(WEEK_BOUNDARY.getTime() - ms)
+    await insertRows(payer, [
+      { cost: '1.00', createdAt: at(0) },
+      { cost: '2.00', createdAt: before(1) },
+      { cost: '4.00', createdAt: WEEK_BOUNDARY },
+      { cost: '8.00', createdAt: at(0, 23.9) },
+      // Written before its period started and after it ended: the first and the last week.
+      { cost: '16.00', createdAt: new Date(PERIOD_A.start.getTime() - 1), period: PERIOD_A },
+      { cost: '32.00', createdAt: new Date(PERIOD_A.end.getTime() + DAY_MS), period: PERIOD_A },
+      // Same start, other end: in its week, outside the period's own total.
+      { cost: '64.00', createdAt: before(1), period: { start: PERIOD_A.start, end: at(90) } },
+    ])
+    await foldAll()
+    expect(await rolledUpWeeks(payer, PERIOD_A)).toEqual(['12', '16', '32', '67'])
+
+    // The buckets as they were before weeks split them: one per payer, period and UTC day.
+    await db.execute(sql`
+      WITH split AS (
+        DELETE FROM usage_log_daily_cost WHERE billing_entity_id = ${payer.id} RETURNING *
+      )
+      INSERT INTO usage_log_cost_changes
+        (billing_entity_type, billing_entity_id, billing_period_start, billing_period_end, day, cost)
+      SELECT billing_entity_type, billing_entity_id, billing_period_start, billing_period_end,
+             date_trunc('day', day), sum(cost)
+      FROM split GROUP BY 1, 2, 3, 4, 5`)
+    await foldAll()
+    const weeksDiffer = async () =>
+      (await rolledUpWeeks(payer, PERIOD_A))?.join() !== (await ledgerWeeks(payer, PERIOD_A)).join()
+    expect(await weeksDiffer()).toBe(true)
+
+    const weeksOnly = USAGE_ROLLUP_WEEKS_STATE_ID
+    await setRollupState({ complete: false, readsEnabled: true, only: weeksOnly })
+    // Totals keep being served from the rollup; only the reads by week go back to the ledger.
+    expect(await expectExact(payer)).toBe(ALL_SERVED - 2)
+    let done = false
+    const backfill = backfillAll().finally(() => {
+      done = true
+    })
+    while (!done) expect(await expectExact(payer)).toBeGreaterThanOrEqual(ALL_SERVED - 2)
+    await backfill
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
+    await foldAll()
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
+    expect(await weeksDiffer()).toBe(false)
+  })
+
+  it('takes a deleted row out of the week it was in when that week starts mid-day', async () => {
+    const [id] = await insertRows(payer, [
+      { cost: '3.00', createdAt: WEEK_BOUNDARY },
+      { cost: '5.00', createdAt: at(0) },
+    ])
+    await db.delete(usageLog).where(eq(usageLog.id, id))
+    expect(await rolledUpWeeks(payer, PERIOD_A)).toEqual(['5'])
+    await foldAll()
+    expect(await rolledUpWeeks(payer, PERIOD_A)).toEqual(['5'])
+  })
+
+  it('stops reads by week when reads of the totals are turned off', async () => {
+    await insertRows(payer, [{ cost: '4.00', createdAt: at(1, 2) }])
+    expect(await rolledUpWeeks(payer, PERIOD_A)).toEqual(['4'])
+    await setRollupState({ complete: true, readsEnabled: false, only: USAGE_ROLLUP_STATE_ID })
+    expect(await rolledUpWeeks(payer, PERIOD_A)).toBeNull()
+    await setRollupState({ complete: true, readsEnabled: true })
   })
 
   it('backfills a key found only in the change log', async () => {
@@ -515,7 +660,7 @@ describe('usage cost rollup', () => {
     }
     expect(await rolledUpSum(payer, PERIOD_B)).not.toBeNull()
     expect(toDecimal((await rolledUpSum(payer, PERIOD_B)) ?? '').isZero()).toBe(true)
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
   })
 
   it("reports drift in today's totals and in the pre-enable verification", async () => {
@@ -546,7 +691,10 @@ describe('usage cost rollup', () => {
       expect(verification.failure).toMatch(/differ from the ledger/)
       // The 30-day window reads its partial last day, today, from the ledger, so only the
       // Stripe period, which reads every day from the rollup, sees the corrupted day.
-      expect((await flagged()).map((mismatch) => mismatch.window)).toEqual(['stripe-period'])
+      expect((await flagged()).map((mismatch) => mismatch.window)).toEqual([
+        'stripe-period',
+        'stripe-period-weeks',
+      ])
     } finally {
       await corrupt('-0.01')
     }
@@ -577,6 +725,7 @@ describe('usage cost rollup', () => {
       )
       expect(flagged.map(({ window, start }) => ({ window, start }))).toEqual([
         { window: 'stripe-period', start: PERIOD_A.start.toISOString() },
+        { window: 'stripe-period-weeks', start: PERIOD_A.start.toISOString() },
       ])
     } finally {
       await corrupt('-0.01')
@@ -597,6 +746,7 @@ describe('usage cost rollup', () => {
       expect(flagged.map((mismatch) => mismatch.window).sort()).toEqual([
         'last-30-days',
         'stripe-period',
+        'stripe-period-weeks',
       ])
     } finally {
       await setRollupState({ complete: false, readsEnabled: true, cursor: cursorBefore(payer) })
@@ -660,6 +810,6 @@ describe('usage cost rollup', () => {
     await backfillAll()
     expect((await verifyUsageRollup(10)).failure).toMatch(/Nothing was compared/)
     await insertRows(payer, [{ cost: '1.50', createdAt: at(2, 3) }])
-    expect(await expectExact(payer)).toBe(WINDOWS.length - 1)
+    expect(await expectExact(payer)).toBe(ALL_SERVED)
   })
 })

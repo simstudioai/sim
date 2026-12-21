@@ -296,11 +296,11 @@ Generated from `docker/crontab`, the schedule both Helm and Compose run.
 
 #### Usage cost rollup
 
-Optional; nothing breaks if you skip it. Once the rollup is on, usage limits and billing pages sum a payer's usage from daily totals instead of from every charge. A new install starts with it on; an install upgraded with existing usage keeps summing every charge until you turn it on:
+Optional; nothing breaks if you skip it. Once the rollup is on, usage limits and billing pages sum a payer's usage from daily totals instead of from every charge. A new install starts with it on; an install upgraded with existing usage keeps summing every charge until you turn it on. An upgrade that adds weekly totals leaves the reads that use them summing every charge until you repeat these steps:
 
 1. Keep the `usage-rollup` job running. Its log reports `backfillComplete: true` once usage from before the upgrade is folded in.
 2. From `apps/sim` in a checkout of your release, with `DATABASE_URL` set, run `bun scripts/verify-usage-rollup.ts --limit=20`. It only reads, and exits `1` unless the backfill is complete and every compared total matches. "Nothing was compared" means no payer had usage in the last 30 days: run it again later.
-3. After a clean run: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true WHERE id = 'usage_log';`. Setting it back to `false` returns every read to summing each charge.
+3. After a clean run: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true;`. Setting it back to `false` returns every read to summing each charge.
 
 #### Data drains
 

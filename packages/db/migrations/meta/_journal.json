@@ -3760,6 +3760,13 @@
       "when": 1797828237430,
       "tag": "0537_audit_log_organization",
       "breakpoints": true
+    },
+    {
+      "idx": 538,
+      "version": "7",
+      "when": 1797832000000,
+      "tag": "0538_usage_log_cost_week_buckets",
+      "breakpoints": true
     }
   ]
 }
