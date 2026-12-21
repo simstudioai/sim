@@ -104,6 +104,9 @@ const EMPTY_CREDENTIALS = {
   truncatedEnvironmentVariableKeys: 0,
 }
 
+vi.mock('@/lib/workspaces/access/workspace-access', () => ({
+  revokeSearchOnlyMemberAccessTx: vi.fn(),
+}))
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/storage/payer-transfer', () => billingPayerTransferMock)

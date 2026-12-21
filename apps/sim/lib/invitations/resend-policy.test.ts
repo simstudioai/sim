@@ -57,6 +57,7 @@ const invitation: InvitationWithGrants = {
   email: 'person@example.com',
   inviterId: 'actor',
   role: 'member',
+  seatClass: 'platform',
   status: 'pending',
   token: 'token',
   expiresAt: new Date('2099-01-01'),

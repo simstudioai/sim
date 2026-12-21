@@ -25,12 +25,15 @@ import {
 
 /**
  * Which kinds would come over with the sign-in as last seen, and why the others would not. One that
- * is turned off for the organization is not there at all.
+ * is turned off for the person or the organization is not there at all.
  */
-async function readableKinds(organizationId: string, capabilities: GleanCapabilities | null) {
+async function readableKinds(
+  { organizationId, userId }: GleanImportPerson,
+  capabilities: GleanCapabilities | null
+) {
   const available = await Promise.all(
     gleanImportWiring.kinds.map(async ({ kind, isAvailable }) =>
-      (await isAvailable(organizationId)) ? [kind] : []
+      (await isAvailable(organizationId, userId)) ? [kind] : []
     )
   )
   return available.flat().map((kind) => {
@@ -57,10 +60,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
     return {
       ...effectiveSettings(settings),
       connection,
-      kinds: await readableKinds(
-        context.organizationId,
-        (row?.capabilities ?? null) as GleanCapabilities | null
-      ),
+      kinds: await readableKinds(context, (row?.capabilities ?? null) as GleanCapabilities | null),
       keepImporting: row?.keepImporting ?? true,
       personalWorkspaceId: workspaceId,
       personalWorkspacesEnabled,

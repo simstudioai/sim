@@ -79,7 +79,7 @@ function activityDescription(
 function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): string | undefined {
   if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
-  if (workspace.deletesAt) {
+  if (workspace.retiredAt) {
     const deletes = deletionText({
       deletesAt: workspace.deletesAt,
       deletedAt: workspace.deletedAt,

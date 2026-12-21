@@ -11,6 +11,7 @@ import { requireAdminWorkspace } from '@/lib/admin/workspaces/records'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { assertCanHoldWorkspaceAccess } from '@/lib/organizations/members/seat-class'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 
@@ -161,6 +162,7 @@ export const addAdminWorkspaceMember = defineAdminUseCase(
       email: user.email,
       image: user.image,
     })
+    await assertCanHoldWorkspaceAccess(db, workspaceId, userId)
     const toMember = (row: {
       id: string
       permissionType: PermissionLevel

@@ -1,4 +1,5 @@
 import type { OrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
+import type { MemberSeatClass } from '@sim/db/schema'
 import {
   admitsPersonalApiKey,
   type AuthorizingUseCase,
@@ -70,6 +71,8 @@ interface AuthorizedKnowledgeUseCaseContext<
   principal: KnowledgePrincipalForOperation<O>
   input: I
   context: C
+  /** The person's seat class as authorization read it, for an organization's base only. */
+  seatClass?: MemberSeatClass
   request?: OrchestrationRequestContext
 }
 
@@ -170,6 +173,7 @@ export function defineAuthorizedKnowledgeUseCase<
         scope: 'organization'
         principal: KnowledgePrincipalForOperation<O>
         context: C & { organizationId: string }
+        seatClass: MemberSeatClass
       }
     | {
         scope: 'workspace'
@@ -185,12 +189,13 @@ export function defineAuthorizedKnowledgeUseCase<
     }
     const context = await definition.resolveContext({ principal, input })
     if (context.organizationId) {
+      let seatClass: MemberSeatClass
       try {
-        await authorizeOrganizationOperation(
+        ;({ seatClass } = await authorizeOrganizationOperation(
           principal,
           definition.operation.organizationOperation,
           context
-        )
+        ))
       } catch (error) {
         onRefused?.(error, { workspaceId: null, organizationId: context.organizationId })
         throw error
@@ -199,6 +204,7 @@ export function defineAuthorizedKnowledgeUseCase<
         scope: 'organization',
         principal,
         context: context as C & { organizationId: string },
+        seatClass,
       }
     }
     if (principal.kind === 'organization_delegated')
@@ -257,6 +263,7 @@ export function defineAuthorizedKnowledgeUseCase<
         principal: resolved.principal,
         input,
         context: resolved.context,
+        seatClass: resolved.seatClass,
         request,
       }
       const { organizationId } = resolved.context

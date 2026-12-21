@@ -26,6 +26,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { organizationOperations } from '@/lib/organizations/application/operations'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
 import { linkNewWorkspaceToPermissionGroup } from '@/lib/permission-groups/group-manager'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -163,7 +164,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     const [planActive, [ownerMembership]] = await Promise.all([
       isOrganizationWorkspacePlanActive(organizationId),
       db
-        .select({ id: member.id })
+        .select({ seatClass: member.seatClass })
         .from(member)
         .where(and(eq(member.organizationId, organizationId), eq(member.userId, ownerUserId)))
         .limit(1),
@@ -177,6 +178,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     if (!ownerMembership) {
       throw new OrchestrationError('validation', 'ownerUserId is not a member of this organization')
     }
+    assertSeatClassAllowsWorkspaces(ownerMembership.seatClass)
 
     let created: V2CreatedOrganizationWorkspace
     try {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { connectorPermissionGrantsSchema } from '@/lib/api/contracts/knowledge/connector-permissions'
 import {
+  memberSeatClassSchema,
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
@@ -46,6 +47,8 @@ const v2OrganizationSchema = z
     description: 'An organization the acting user belongs to.',
   })
 
+const SEAT_CLASS_DESCRIPTION = '`platform` uses a seat; `search` is Sim Search only and uses none.'
+
 const v2OrganizationMemberSchema = z
   .object({
     userId: z
@@ -56,6 +59,7 @@ const v2OrganizationMemberSchema = z
     role: organizationRoleSchema.describe(
       'Organization role; separate from workspace permissions.'
     ),
+    seatClass: memberSeatClassSchema.describe(SEAT_CLASS_DESCRIPTION),
     joinedAt: v2TimestampSchema.describe('When the user joined the organization.'),
   })
   .meta({
@@ -81,7 +85,7 @@ const v2OrganizationWorkspaceSchema = v2OrganizationWorkspaceIdentitySchema
     retiredAt: v2TimestampSchema
       .nullable()
       .describe(
-        'When the member this member workspace belongs to left the organization, or null while it is active. A retired workspace is read-only and runs nothing.'
+        'When the member this member workspace belongs to left the organization or became Search-only, or null while it is active. A retired workspace is read-only and runs nothing.'
       ),
     member: z
       .object({
@@ -122,6 +126,9 @@ export const v2OrganizationInvitationSchema = z
     organizationId: z.string().describe('Organization that owns the invitation.'),
     email: z.string().describe('Email address of the invitee.'),
     role: z.enum(['member', 'admin']).describe('Organization role offered to an internal invitee.'),
+    seatClass: memberSeatClassSchema.describe(
+      `What an internal invitee joins with. ${SEAT_CLASS_DESCRIPTION}`
+    ),
     kind: z
       .enum(['organization', 'workspace'])
       .describe('Whether the invitation originated from organization or workspace administration.'),
@@ -199,9 +206,19 @@ const v2UpdateOrganizationMemberBodySchema = z
   .object({
     role: z
       .enum(['member', 'admin'])
+      .optional()
       .describe('New organization role. Ownership transfers use a separate operation.'),
+    seatClass: memberSeatClassSchema
+      .optional()
+      .describe(
+        `New seat class. ${SEAT_CLASS_DESCRIPTION} Switching to \`search\` ends the member's workspace access and hands what they own there to the organization owner; switching to \`platform\` returns \`409\` when no seat is available. Admins must be \`platform\`.`
+      ),
   })
   .strict()
+  .refine(
+    (body) => body.role !== undefined || body.seatClass !== undefined,
+    'Send role, seatClass, or both'
+  )
 const v2CreateOrganizationInvitationBodySchema = z
   .object({
     email: z
@@ -216,6 +233,11 @@ const v2CreateOrganizationInvitationBodySchema = z
       .default('member')
       .describe(
         'Organization role to offer. Defaults to member; grants no workspace-specific permissions.'
+      ),
+    seatClass: memberSeatClassSchema
+      .default('platform')
+      .describe(
+        `What the invitee joins with. ${SEAT_CLASS_DESCRIPTION} Admins must be \`platform\`.`
       ),
   })
   .strict()

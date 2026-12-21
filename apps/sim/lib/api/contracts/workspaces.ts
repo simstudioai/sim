@@ -332,6 +332,13 @@ export const deploymentShapeSchema = z.object({
    * Optional for rolling compatibility; readers treat an absent map or key as the declared default.
    */
   modelDefaults: z.record(z.string(), z.string()).optional(),
+  /**
+   * Whether signing up joins everyone to one organization (`INSTANCE_ORG_NAME`), with Platform
+   * access and ahead of SSO or a directory, whose access for new members then never applies.
+   * Projected only by `resolveServerDeploymentShape`. Optional for rolling compatibility; readers
+   * treat absent as `false`.
+   */
+  instanceOrganization: z.boolean().optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>

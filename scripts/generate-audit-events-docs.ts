@@ -101,6 +101,7 @@ const EVENTS: Readonly<Record<string, Partial<Record<Action, string>>>> = {
     ORG_MEMBER_ADDED: 'A person joined the organization.',
     ORG_MEMBER_REMOVED: 'A person left or was removed from the organization.',
     ORG_MEMBER_ROLE_CHANGED: "A member's organization role changed, or ownership was transferred.",
+    ORG_MEMBER_SEAT_CLASS_CHANGED: 'A member was made Search-only, or given Platform access again.',
     ORG_MEMBER_PROFILE_UPDATED: "A member's directory profile was changed.",
     ORG_INVITATION_UPDATED: 'An organization invitation was changed.',
     ORG_INVITATION_RESENT: 'An organization invitation was sent again.',

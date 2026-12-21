@@ -19,6 +19,7 @@ export async function lockOrganizationMemberRows(
       id: member.id,
       userId: member.userId,
       role: member.role,
+      seatClass: member.seatClass,
       createdAt: member.createdAt,
     })
     .from(member)

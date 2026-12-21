@@ -6,7 +6,7 @@ import { isPermissionType, permissionSatisfies } from '@sim/platform-authz/predi
 import { toError } from '@sim/utils/errors'
 import { LRUCache } from 'lru-cache'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
-import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
+import { getSubscriptionInOrganization } from '@/lib/billing/core/member-plan'
 import { isPaid } from '@/lib/billing/plan-helpers'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { yieldWhenSliceExpires } from '@/lib/core/utils/event-loop'
@@ -178,12 +178,16 @@ const integrationToolSchemaVariants = new LRUCache<
 })
 
 /** Whether the viewer's plan adds the email tagline; as fresh as the subscription read it caches. */
-const emailTaglineCache = new LRUCache<string, boolean>({
+const emailTaglineCache = new LRUCache<
+  string,
+  boolean,
+  { userId: string; organizationId: string | undefined }
+>({
   max: EMAIL_TAGLINE_CACHE_MAX_ENTRIES,
   ttl: EMAIL_TAGLINE_CACHE_TTL_MS,
   ignoreFetchAbort: true,
-  fetchMethod: async (userId) => {
-    const subscription = await getHighestPrioritySubscription(userId)
+  fetchMethod: async (_key, _staleValue, { context }) => {
+    const subscription = await getSubscriptionInOrganization(context.userId, context.organizationId)
     return !subscription || !isPaid(subscription.plan)
   },
 })
@@ -240,7 +244,9 @@ export async function buildIntegrationToolSchemas(
     integrationToolSchemaVariants.fetch(JSON.stringify([schemaSurface, personalAccountsOnly]), {
       context: { schemaSurface, personalAccountsOnly },
     }),
-    emailTaglineCache.fetch(userId),
+    emailTaglineCache.fetch(JSON.stringify([userId, options.organizationId]), {
+      context: { userId, organizationId: options.organizationId },
+    }),
   ])
   if (!variant || appendEmailTagline === undefined)
     throw new Error('Integration tool catalog is unavailable')

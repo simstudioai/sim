@@ -80,11 +80,15 @@ const v2RetiredWorkspaceReportSchema = z
     memberUserId: z
       .string()
       .nullable()
-      .describe('User identifier of the departed member it belongs to, or null if unknown.'),
-    retiredAt: v2TimestampSchema.describe('When the member left and the workspace was retired.'),
-    deletesAt: v2TimestampSchema.describe(
-      'When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins.'
+      .describe('User identifier of the member it belongs to, or null if unknown.'),
+    retiredAt: v2TimestampSchema.describe(
+      'When the member left or became Search-only and the workspace was retired.'
     ),
+    deletesAt: v2TimestampSchema
+      .nullable()
+      .describe(
+        'When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins. Null while its member is in the organization: a Search-only member gets it back with Platform access, and one who rejoined with Platform access gets it back shortly.'
+      ),
     deletedAt: v2TimestampSchema
       .nullable()
       .describe(
@@ -126,7 +130,7 @@ const itemBase = {
   deletesAt: v2TimestampSchema
     .nullable()
     .describe(
-      'When a pending item is due to be deleted with the workspace; null once it was moved or deleted.'
+      'When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date.'
     ),
 }
 

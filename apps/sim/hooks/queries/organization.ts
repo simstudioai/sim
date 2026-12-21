@@ -34,7 +34,7 @@ import {
   transferOwnershipContract,
   updateOrganizationContract,
   updateOrganizationDefaultMemberUsageLimitContract,
-  updateOrganizationMemberRoleContract,
+  updateOrganizationMemberContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
@@ -366,24 +366,24 @@ export function useRemoveMember() {
   })
 }
 
-interface UpdateMemberRoleParams {
+type UpdateMemberParams = ContractBodyInput<typeof updateOrganizationMemberContract> & {
   orgId: string
   userId: string
-  role: ContractBodyInput<typeof updateOrganizationMemberRoleContract>['role']
 }
 
-export function useUpdateOrganizationMemberRole() {
+/** Changes a member's organization role, their seat class, or both. */
+export function useUpdateOrganizationMember() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ orgId, userId, role }: UpdateMemberRoleParams) => {
-      return requestJson(updateOrganizationMemberRoleContract, {
+    mutationFn: async ({ orgId, userId, ...body }: UpdateMemberParams) => {
+      return requestJson(updateOrganizationMemberContract, {
         params: { id: orgId, memberId: userId },
-        body: { role },
+        body,
       })
     },
     onError: (error) => {
-      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
+      toast.error('Failed to update member', { description: getErrorMessage(error, 'Try again.') })
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({

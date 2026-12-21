@@ -6,8 +6,9 @@ import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   removeOrganizationMemberContract,
-  updateOrganizationMemberRoleContract,
+  updateOrganizationMemberContract,
 } from '@/lib/api/contracts/organization'
+import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -69,6 +70,7 @@ export const GET = withRouteHandler(
           userId: member.userId,
           organizationId: member.organizationId,
           role: member.role,
+          seatClass: member.seatClass,
           createdAt: member.createdAt,
           userName: user.name,
           userEmail: user.email,
@@ -148,7 +150,7 @@ export const GET = withRouteHandler(
 )
 
 export const PUT = defineInternalJsonRoute({
-  contract: updateOrganizationMemberRoleContract,
+  contract: updateOrganizationMemberContract,
   auth: internalSessionAuth,
   operation: organizationOperations.updateMember,
   rateLimit: internalRateLimits.none({
@@ -158,21 +160,38 @@ export const PUT = defineInternalJsonRoute({
   mapInput: ({ params, body }) => ({
     organizationId: params.id,
     userId: params.memberId,
-    role: body.role,
+    ...body,
   }),
   useCase: updateOrganizationMember,
   present: ({ member }, { principal }) => ({
     success: true,
-    message: 'Member role updated successfully',
-    data: { id: member.id, userId: member.userId, role: member.role, updatedBy: principal.userId },
+    message: 'Member updated successfully',
+    data: {
+      id: member.id,
+      userId: member.userId,
+      role: organizationRoleSchema.parse(member.role),
+      seatClass: member.seatClass,
+      updatedBy: principal.userId,
+    },
   }),
-  onSuccess: ({ principal, input }) => {
-    captureServerEvent(
-      principal.userId,
-      'org_member_role_changed',
-      { organization_id: input.organizationId, new_role: input.role },
-      { groups: { organization: input.organizationId } }
-    )
+  onSuccess: ({ principal, input, result }) => {
+    const groups = { organization: input.organizationId }
+    if (input.role) {
+      captureServerEvent(
+        principal.userId,
+        'org_member_role_changed',
+        { organization_id: input.organizationId, new_role: input.role },
+        { groups }
+      )
+    }
+    if (result.seatClassChanged) {
+      captureServerEvent(
+        principal.userId,
+        'org_member_seat_class_changed',
+        { organization_id: input.organizationId, new_seat_class: result.member.seatClass },
+        { groups }
+      )
+    }
   },
 })
 

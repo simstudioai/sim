@@ -180,7 +180,8 @@ describe('organization MCP request admission', () => {
     expect(mocks.close).toHaveBeenCalledOnce()
     expect(v2RouteMocks.authenticate).toHaveBeenCalledWith(
       { apiKey: 'personal-key', bearer: null },
-      { resource, allowUnboundApiTokens: true }
+      { resource, allowUnboundApiTokens: true },
+      'org-1'
     )
   })
   it('preserves API keys supplied in the MCP bearer header', async () => {
@@ -189,7 +190,8 @@ describe('organization MCP request admission', () => {
     expect((await post(req)).status).toBe(200)
     expect(v2RouteMocks.authenticate).toHaveBeenCalledWith(
       { apiKey: 'personal-key', bearer: null },
-      { resource, allowUnboundApiTokens: true }
+      { resource, allowUnboundApiTokens: true },
+      'org-1'
     )
   })
   it('authenticates OAuth bearer tokens and checks organization membership', async () => {
@@ -211,7 +213,8 @@ describe('organization MCP request admission', () => {
     expect((await post(req)).status).toBe(200)
     expect(v2RouteMocks.authenticate).toHaveBeenCalledWith(
       { apiKey: null, bearer: token },
-      { resource, allowUnboundApiTokens: true }
+      { resource, allowUnboundApiTokens: true },
+      'org-1'
     )
     expect(mocks.index).toHaveBeenCalledWith({ kind: 'organization', organizationId: 'org-1' })
   })

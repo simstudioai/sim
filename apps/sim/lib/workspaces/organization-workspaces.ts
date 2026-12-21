@@ -18,6 +18,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
+import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
@@ -448,6 +449,10 @@ export async function attachOwnedWorkspacesToOrganizationTx(
         target: [permissions.userId, permissions.entityType, permissions.entityId],
         set: { permissionType: 'admin', updatedAt: now },
       })
+    await revokeSearchOnlyMemberAccessTx(tx, {
+      organizationId,
+      workspaceIds: attachedWorkspaceIds,
+    })
   }
 
   return {

@@ -12,7 +12,6 @@ import { internalOrganizationErrorPolicy } from '@/lib/api/server/routes/organiz
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import { listOrganizationWorkspaces } from '@/lib/organizations/application/reads'
 import type { OrganizationWorkspaceFilters } from '@/lib/organizations/queries'
-import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 export const dynamic = 'force-dynamic'
@@ -81,9 +80,7 @@ export const GET = defineInternalJsonRoute({
     workspaces: data.map(({ activity, archivedAt, ...workspace }) => ({
       ...workspace,
       retiredAt: workspace.retiredAt?.toISOString() ?? null,
-      deletesAt: workspace.retiredAt
-        ? retiredWorkspaceDeletesAt(workspace.retiredAt).toISOString()
-        : null,
+      deletesAt: workspace.deletesAt?.toISOString() ?? null,
       deletedAt: archivedAt?.toISOString() ?? null,
       activity: activity && {
         ...activity,

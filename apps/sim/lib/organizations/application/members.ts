@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import type { MemberSeatClass } from '@sim/db/schema'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { getOrganizationTransferCredentialDependencies } from '@/lib/billing/organizations/membership'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -18,21 +19,57 @@ export const updateOrganizationMember = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: {
-    input: { organizationId: string; userId: string; role: 'member' | 'admin' | 'owner' }
+    input: {
+      organizationId: string
+      userId: string
+      role?: 'member' | 'admin' | 'owner'
+      seatClass?: MemberSeatClass
+    }
     context: { userId: string }
   }) => updateOrganizationMemberRecord({ ...input, actorUserId: context.userId }),
-  projectAudit: ({ input, result }) => ({
-    action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: input.organizationId,
-    description: `Changed role for member ${input.userId} to ${input.role}`,
-    metadata: {
+  projectAudit: ({ input, result }) => {
+    const target = {
       targetUserId: input.userId,
       targetEmail: result.member.userEmail,
       targetName: result.member.userName,
-      changes: [{ field: 'role', from: result.previousRole, to: input.role }],
-    },
-  }),
+    }
+    return [
+      ...(input.role
+        ? [
+            {
+              action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
+              resourceType: AuditResourceType.ORGANIZATION,
+              resourceId: input.organizationId,
+              description: `Changed role for member ${input.userId} to ${input.role}`,
+              metadata: {
+                ...target,
+                changes: [{ field: 'role', from: result.previousRole, to: input.role }],
+              },
+            },
+          ]
+        : []),
+      ...(result.seatClassChanged
+        ? [
+            {
+              action: AuditAction.ORG_MEMBER_SEAT_CLASS_CHANGED,
+              resourceType: AuditResourceType.ORGANIZATION,
+              resourceId: input.organizationId,
+              description: `Changed access for member ${input.userId} to ${isSearchOnlySeat(result.member.seatClass) ? 'Search-only' : 'Platform'}`,
+              metadata: {
+                ...target,
+                changes: [
+                  {
+                    field: 'seatClass',
+                    from: result.previousSeatClass,
+                    to: result.member.seatClass,
+                  },
+                ],
+              },
+            },
+          ]
+        : []),
+    ]
+  },
 })
 
 export const removeOrganizationMember = defineAuthorizedOrganizationUseCase({

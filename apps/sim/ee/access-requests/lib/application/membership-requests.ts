@@ -13,6 +13,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withTransactionRetry } from '@/lib/db/transaction'
 import type { DbTransaction } from '@/lib/db/types'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
 import {
   recordWorkspaceMembershipAuditTx,
   type WorkspaceMembershipAuditSource,
@@ -225,7 +226,11 @@ async function assertInviterMayRequest(
   const { organizationId, workspaceId, inviterId } = input
   if (!(await hasActiveAccount(tx, inviterId, true)))
     throw new OrchestrationError('not_found', 'Workspace not found')
-  await lockOrganizationMemberRows(tx, organizationId, [inviterId, input.invitee.id])
+  const members = await lockOrganizationMemberRows(tx, organizationId, [
+    inviterId,
+    input.invitee.id,
+  ])
+  assertSeatClassAllowsWorkspaces(members.find((row) => row.userId === input.invitee.id)?.seatClass)
   const scope = await loadWorkspaceScope(tx, workspaceId, organizationId, { lock: 'share' })
   if (scope.state === 'gone' || !scope.name)
     throw new OrchestrationError(

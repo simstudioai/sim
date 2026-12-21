@@ -4,10 +4,11 @@ import {
   type InvitationKind,
   type InvitationMembershipIntent,
   invitationWorkspaceGrant,
+  type MemberSeatClass,
   organization,
   workspace,
 } from '@sim/db/schema'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
@@ -45,6 +46,8 @@ export interface CreatePendingInvitationInput {
   organizationId: string | null
   membershipIntent?: InvitationMembershipIntent
   role: 'admin' | 'member'
+  /** `search` carries no grants. Defaults to `platform`. */
+  seatClass?: MemberSeatClass
   grants: WorkspaceGrantInput[]
   expiresAt?: Date
   /**
@@ -151,6 +154,7 @@ export async function findPendingOrganizationInvitation(
       token: invitation.token,
       expiresAt: invitation.expiresAt,
       role: invitation.role,
+      seatClass: invitation.seatClass,
       membershipIntent: invitation.membershipIntent,
       updatedAt: invitation.updatedAt,
       organizationId: invitation.organizationId,
@@ -167,10 +171,18 @@ export async function findPendingOrganizationInvitation(
   return row ?? null
 }
 
-function describeInvitationStanding(
-  membershipIntent: InvitationMembershipIntent,
+interface InvitationStanding {
+  membershipIntent: InvitationMembershipIntent
   role: string
-): string {
+  seatClass: MemberSeatClass
+}
+
+function describeInvitationStanding({
+  membershipIntent,
+  role,
+  seatClass,
+}: InvitationStanding): string {
+  if (isSearchOnlySeat(seatClass)) return 'a Search-only member'
   if (membershipIntent === 'external') return 'an external collaborator'
   return isOrgAdminRole(role) ? 'an organization admin' : 'an organization member'
 }
@@ -185,17 +197,13 @@ function describeInvitationStanding(
 export class ConflictingPendingInvitationError extends Error {
   constructor(params: {
     email: string
-    existing: { membershipIntent: InvitationMembershipIntent; role: string }
-    requested: { membershipIntent: InvitationMembershipIntent; role: string }
+    existing: InvitationStanding
+    requested: InvitationStanding
   }) {
     super(
       `${params.email} already has a pending invitation as ${describeInvitationStanding(
-        params.existing.membershipIntent,
-        params.existing.role
-      )}. Cancel it before inviting them as ${describeInvitationStanding(
-        params.requested.membershipIntent,
-        params.requested.role
-      )}.`
+        params.existing
+      )}. Cancel it before inviting them as ${describeInvitationStanding(params.requested)}.`
     )
     this.name = 'ConflictingPendingInvitationError'
   }
@@ -309,6 +317,7 @@ async function createOrExtendPendingInvitation(
       organizationId,
       membershipIntent: input.membershipIntent ?? 'internal',
       role: input.role,
+      seatClass: input.seatClass ?? 'platform',
       status: 'pending',
       token,
       expiresAt,
@@ -362,6 +371,7 @@ async function extendPendingInvitation(
       token: string
       expiresAt: Date
       role: string
+      seatClass: MemberSeatClass
       membershipIntent: InvitationMembershipIntent
       updatedAt: Date
       organizationId: string | null
@@ -373,15 +383,20 @@ async function extendPendingInvitation(
 ): Promise<CreatePendingInvitationResult> {
   const { existing, input, expiresAt, now } = params
 
-  const requestedIntent = input.membershipIntent ?? 'internal'
+  const requested: InvitationStanding = {
+    membershipIntent: input.membershipIntent ?? 'internal',
+    role: input.role,
+    seatClass: input.seatClass ?? 'platform',
+  }
   if (
-    existing.membershipIntent !== requestedIntent ||
+    existing.membershipIntent !== requested.membershipIntent ||
+    existing.seatClass !== requested.seatClass ||
     isOrgAdminRole(existing.role) !== isOrgAdminRole(input.role)
   ) {
     throw new ConflictingPendingInvitationError({
       email: normalizeEmail(input.email),
-      existing: { membershipIntent: existing.membershipIntent, role: existing.role },
-      requested: { membershipIntent: requestedIntent, role: input.role },
+      existing,
+      requested,
     })
   }
 

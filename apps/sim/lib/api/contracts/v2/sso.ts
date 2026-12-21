@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  memberSeatClassSchema,
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
@@ -48,6 +49,9 @@ const v2SsoProviderSchema = z.object({
     .describe(
       'Whether successful SSO sign-in may add organization members, subject to membership and seat policies.'
     ),
+  jitSeatClass: memberSeatClassSchema.describe(
+    'What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none.'
+  ),
   domainVerified: z.boolean().describe('Whether the provider has a verified domain grant.'),
   isPrimary: z
     .boolean()
@@ -108,6 +112,11 @@ const shared = {
     .default(true)
     .describe(
       'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.'
+    ),
+  jitSeatClass: memberSeatClassSchema
+    .optional()
+    .describe(
+      'What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.'
     ),
 }
 const v2SaveSsoProviderBodySchema = z.discriminatedUnion('providerType', [

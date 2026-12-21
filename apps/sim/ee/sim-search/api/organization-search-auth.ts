@@ -12,9 +12,10 @@ export const organizationSearchAuth = {
   authenticate(request: NextRequest, params: { organizationId?: string | string[] }) {
     /** An ID that is not one names no server, so no bound token matches and the contract refuses it. */
     const organizationId = organizationIdSchema.safeParse(params.organizationId).data ?? ''
-    return authenticateV2Credential(readV2CredentialHeaders(request.headers), {
-      resource: getSearchMcpUrl(organizationId),
-      allowUnboundApiTokens: true,
-    })
+    return authenticateV2Credential(
+      readV2CredentialHeaders(request.headers),
+      { resource: getSearchMcpUrl(organizationId), allowUnboundApiTokens: true },
+      organizationId || undefined
+    )
   },
 } as const

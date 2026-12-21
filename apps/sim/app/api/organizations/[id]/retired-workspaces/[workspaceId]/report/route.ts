@@ -26,7 +26,7 @@ export const GET = defineInternalJsonRoute({
       name: workspace.name,
       member: workspace.member,
       retiredAt: workspace.retiredAt.toISOString(),
-      deletesAt: workspace.deletesAt.toISOString(),
+      deletesAt: workspace.deletesAt?.toISOString() ?? null,
       deletedAt: workspace.deletedAt?.toISOString() ?? null,
     },
     counts,

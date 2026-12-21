@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  memberSeatClassSchema,
   organizationRoleSchema,
   piiRedactionSettingsSchema,
   retentionOverridesSchema,
@@ -66,9 +67,16 @@ export const updateOrganizationBodySchema = z.object({
   logo: z.string().nullable().optional(),
 })
 
-export const updateOrganizationMemberRoleBodySchema = z.object({
-  role: organizationRoleSchema,
+/** What an admin can change about a member. At least one is sent; both change together or not at all. */
+const organizationMemberChangeSchema = z.object({
+  role: organizationRoleSchema.optional(),
+  seatClass: memberSeatClassSchema.optional(),
 })
+
+const updateOrganizationMemberBodySchema = organizationMemberChangeSchema.refine(
+  (body) => body.role !== undefined || body.seatClass !== undefined,
+  'Send a role or a seat class'
+)
 
 const organizationDataRetentionHoursSchema = z
   .number()
@@ -404,11 +412,11 @@ export const listOrganizationMembersContract = defineRouteContract({
   },
 })
 
-export const updateOrganizationMemberRoleContract = defineRouteContract({
+export const updateOrganizationMemberContract = defineRouteContract({
   method: 'PUT',
   path: '/api/organizations/[id]/members/[memberId]',
   params: organizationMemberParamsSchema,
-  body: updateOrganizationMemberRoleBodySchema,
+  body: updateOrganizationMemberBodySchema,
   response: {
     mode: 'json',
     schema: successResponseSchema.extend({
@@ -417,6 +425,7 @@ export const updateOrganizationMemberRoleContract = defineRouteContract({
           id: z.string(),
           userId: z.string(),
           role: organizationRoleSchema,
+          seatClass: memberSeatClassSchema.optional(),
           updatedBy: z.string(),
         })
         .passthrough()
@@ -736,6 +745,11 @@ const organizationPlanSeatsResponseSchema = z.object({
     subscriptionPlan: z.string().min(1).nullable(),
     subscriptionStatus: z.string().nullable(),
     totalSeats: z.number().int().nonnegative(),
+    /**
+     * Seats committed members use, without Search-only members; `usedSeats` adds pending
+     * invitations. Optional while older instances serve the API.
+     */
+    memberSeats: z.number().int().nonnegative().optional(),
     usedSeats: z.number().int().nonnegative(),
     membersTotal: z.number().int().nonnegative(),
     hasEnterprisePlan: z.boolean(),

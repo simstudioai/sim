@@ -9200,6 +9200,7 @@
                           "name": "Example Member",
                           "email": "member@example.com",
                           "role": "member",
+                          "seatClass": "platform",
                           "joinedAt": "2026-06-01T09:00:00.000Z"
                         }
                       ],
@@ -9238,7 +9239,7 @@
       "patch": {
         "operationId": "updateOrganizationMember",
         "summary": "Update organization member",
-        "description": "Change a member’s organization role. Requires organization Admin access. The owner’s role and memberships managed by an identity provider cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Change a member’s organization role, seat class, or both together. Requires organization Admin access. The owner, and the role of a member managed by an identity provider, cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organizations.members.update",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -9276,7 +9277,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "The new organization role for this member.",
+          "description": "The new organization role, seat class, or both.",
           "content": {
             "application/json": {
               "schema": {
@@ -9295,7 +9296,7 @@
         },
         "responses": {
           "200": {
-            "description": "The member with the updated organization role.",
+            "description": "The updated member.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -9321,6 +9322,7 @@
                         "name": "Example Member",
                         "email": "member@example.com",
                         "role": "admin",
+                        "seatClass": "platform",
                         "joinedAt": "2026-06-01T09:00:00.000Z"
                       }
                     }
@@ -9589,6 +9591,7 @@
                           "organizationId": "org-123",
                           "email": "member@example.com",
                           "role": "member",
+                          "seatClass": "platform",
                           "kind": "organization",
                           "membershipIntent": "internal",
                           "status": "pending",
@@ -9629,7 +9632,7 @@
       "post": {
         "operationId": "createOrganizationInvitation",
         "summary": "Create organization invitation",
-        "description": "Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan and available seat are required when billing is enabled. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan is required when billing is enabled, and an available seat unless the invitee joins Search-only. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organizations.invitations.create",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -9702,6 +9705,7 @@
                         "organizationId": "org-123",
                         "email": "member@example.com",
                         "role": "member",
+                        "seatClass": "platform",
                         "kind": "organization",
                         "membershipIntent": "internal",
                         "status": "pending",
@@ -9815,6 +9819,7 @@
                         "organizationId": "org-123",
                         "email": "member@example.com",
                         "role": "member",
+                        "seatClass": "platform",
                         "kind": "organization",
                         "membershipIntent": "internal",
                         "status": "pending",
@@ -10196,6 +10201,7 @@
                         "organizationId": "org-123",
                         "email": "member@example.com",
                         "role": "member",
+                        "seatClass": "platform",
                         "kind": "organization",
                         "membershipIntent": "internal",
                         "status": "pending",
@@ -20566,6 +20572,7 @@
           "PRINCIPAL_KIND_NOT_PERMITTED",
           "ORGANIZATION_MEMBERSHIP_REQUIRED",
           "ORGANIZATION_ADMIN_REQUIRED",
+          "PLATFORM_SEAT_REQUIRED",
           "ENTERPRISE_PLAN_REQUIRED",
           "SSO_DISABLED",
           "SSO_DOMAIN_NOT_VERIFIED",
@@ -29847,7 +29854,7 @@
                 "type": "null"
               }
             ],
-            "description": "When the member this member workspace belongs to left the organization, or null while it is active. A retired workspace is read-only and runs nothing."
+            "description": "When the member this member workspace belongs to left the organization or became Search-only, or null while it is active. A retired workspace is read-only and runs nothing."
           },
           "member": {
             "anyOf": [
@@ -30106,6 +30113,11 @@
             "enum": ["owner", "admin", "member"],
             "description": "Organization role; separate from workspace permissions."
           },
+          "seatClass": {
+            "type": "string",
+            "enum": ["platform", "search"],
+            "description": "`platform` uses a seat; `search` is Sim Search only and uses none."
+          },
           "joinedAt": {
             "type": "string",
             "format": "date-time",
@@ -30113,7 +30125,7 @@
             "description": "When the user joined the organization."
           }
         },
-        "required": ["userId", "name", "email", "role", "joinedAt"],
+        "required": ["userId", "name", "email", "role", "seatClass", "joinedAt"],
         "additionalProperties": false,
         "title": "Organization member",
         "description": "An organization membership identified by user ID."
@@ -30152,6 +30164,7 @@
                 "name": "Example Member",
                 "email": "member@example.com",
                 "role": "member",
+                "seatClass": "platform",
                 "joinedAt": "2026-06-01T09:00:00.000Z"
               }
             ],
@@ -30170,7 +30183,7 @@
         "required": ["data"],
         "additionalProperties": false,
         "title": "Update organization member response",
-        "description": "The member with the updated organization role.",
+        "description": "The updated member.",
         "examples": [
           {
             "data": {
@@ -30178,6 +30191,7 @@
               "name": "Example Member",
               "email": "member@example.com",
               "role": "admin",
+              "seatClass": "platform",
               "joinedAt": "2026-06-01T09:00:00.000Z"
             }
           }
@@ -30187,15 +30201,19 @@
         "type": "object",
         "properties": {
           "role": {
+            "description": "New organization role. Ownership transfers use a separate operation.",
             "type": "string",
-            "enum": ["member", "admin"],
-            "description": "New organization role. Ownership transfers use a separate operation."
+            "enum": ["member", "admin"]
+          },
+          "seatClass": {
+            "description": "New seat class. `platform` uses a seat; `search` is Sim Search only and uses none. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
+            "type": "string",
+            "enum": ["platform", "search"]
           }
         },
-        "required": ["role"],
         "additionalProperties": false,
         "title": "Update organization member body",
-        "description": "The new organization role for this member.",
+        "description": "The new organization role, seat class, or both.",
         "examples": [
           {
             "role": "admin"
@@ -30261,6 +30279,11 @@
             "enum": ["member", "admin"],
             "description": "Organization role offered to an internal invitee."
           },
+          "seatClass": {
+            "type": "string",
+            "enum": ["platform", "search"],
+            "description": "What an internal invitee joins with. `platform` uses a seat; `search` is Sim Search only and uses none."
+          },
           "kind": {
             "type": "string",
             "enum": ["organization", "workspace"],
@@ -30294,6 +30317,7 @@
           "organizationId",
           "email",
           "role",
+          "seatClass",
           "kind",
           "membershipIntent",
           "status",
@@ -30338,6 +30362,7 @@
                 "organizationId": "org-123",
                 "email": "member@example.com",
                 "role": "member",
+                "seatClass": "platform",
                 "kind": "organization",
                 "membershipIntent": "internal",
                 "status": "pending",
@@ -30368,6 +30393,7 @@
               "organizationId": "org-123",
               "email": "member@example.com",
               "role": "member",
+              "seatClass": "platform",
               "kind": "organization",
               "membershipIntent": "internal",
               "status": "pending",
@@ -30393,6 +30419,12 @@
             "description": "Organization role to offer. Defaults to member; grants no workspace-specific permissions.",
             "type": "string",
             "enum": ["member", "admin"]
+          },
+          "seatClass": {
+            "default": "platform",
+            "description": "What the invitee joins with. `platform` uses a seat; `search` is Sim Search only and uses none. Admins must be `platform`.",
+            "type": "string",
+            "enum": ["platform", "search"]
           }
         },
         "required": ["email"],
@@ -30425,6 +30457,7 @@
               "organizationId": "org-123",
               "email": "member@example.com",
               "role": "member",
+              "seatClass": "platform",
               "kind": "organization",
               "membershipIntent": "internal",
               "status": "pending",
@@ -30528,6 +30561,7 @@
               "organizationId": "org-123",
               "email": "member@example.com",
               "role": "member",
+              "seatClass": "platform",
               "kind": "organization",
               "membershipIntent": "internal",
               "status": "pending",
@@ -33493,19 +33527,26 @@
                 "type": "null"
               }
             ],
-            "description": "User identifier of the departed member it belongs to, or null if unknown."
+            "description": "User identifier of the member it belongs to, or null if unknown."
           },
           "retiredAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the member left and the workspace was retired."
+            "description": "When the member left or became Search-only and the workspace was retired."
           },
           "deletesAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins. Null while its member is in the organization: a Search-only member gets it back with Platform access, and one who rejoined with Platform access gets it back shortly."
           },
           "deletedAt": {
             "anyOf": [
@@ -33836,7 +33877,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date."
               },
               "isDeployed": {
                 "type": "boolean",
@@ -33957,7 +33998,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date."
               },
               "workflowId": {
                 "type": "string",
@@ -34094,7 +34135,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date."
               },
               "deploymentType": {
                 "type": "string",
@@ -34229,7 +34270,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date."
               },
               "documentCount": {
                 "type": "integer",
@@ -34338,7 +34379,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date."
               },
               "rowCount": {
                 "type": "integer",
@@ -34445,7 +34486,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted, and while the workspace has no deletion date."
               },
               "sizeBytes": {
                 "anyOf": [
@@ -34771,6 +34812,11 @@
                   "type": "boolean",
                   "description": "Whether successful SSO sign-in may add organization members, subject to membership and seat policies."
                 },
+                "jitSeatClass": {
+                  "type": "string",
+                  "enum": ["platform", "search"],
+                  "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none."
+                },
                 "domainVerified": {
                   "type": "boolean",
                   "description": "Whether the provider has a verified domain grant."
@@ -34790,6 +34836,7 @@
                 "oidcConfig",
                 "samlConfig",
                 "jitProvisioningEnabled",
+                "jitSeatClass",
                 "domainVerified",
                 "isPrimary"
               ],
@@ -34873,6 +34920,11 @@
                 "type": "boolean",
                 "description": "Whether successful SSO sign-in may add organization members, subject to membership and seat policies."
               },
+              "jitSeatClass": {
+                "type": "string",
+                "enum": ["platform", "search"],
+                "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none."
+              },
               "domainVerified": {
                 "type": "boolean",
                 "description": "Whether the provider has a verified domain grant."
@@ -34892,6 +34944,7 @@
               "oidcConfig",
               "samlConfig",
               "jitProvisioningEnabled",
+              "jitSeatClass",
               "domainVerified",
               "isPrimary"
             ],
@@ -34967,6 +35020,11 @@
                 "default": true,
                 "description": "Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.",
                 "type": "boolean"
+              },
+              "jitSeatClass": {
+                "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.",
+                "type": "string",
+                "enum": ["platform", "search"]
               },
               "mapping": {
                 "default": {
@@ -35108,6 +35166,11 @@
                 "default": true,
                 "description": "Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.",
                 "type": "boolean"
+              },
+              "jitSeatClass": {
+                "description": "What a member added by SSO sign-in joins with: `platform` uses a seat; `search` is Sim Search only and uses none. Omit to keep the current value, which starts as `platform`.",
+                "type": "string",
+                "enum": ["platform", "search"]
               },
               "mapping": {
                 "default": {

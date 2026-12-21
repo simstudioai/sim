@@ -1,12 +1,16 @@
 'use client'
 
-import { ChipDropdown, ChipTag } from '@sim/emcn'
+import { useState } from 'react'
+import { ChipConfirmModal, ChipDropdown, ChipTag } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import {
   organizationRoleLockReason,
   type OrgRole,
   type PermissionType,
   RoleLockTooltip,
+  SEAT_CLASS_LABELS,
+  SEAT_CLASS_OPTIONS,
   workspaceRoleLockReason,
 } from '@/components/permissions'
 import type {
@@ -24,7 +28,7 @@ import {
   useCancelInvitation,
   useResendInvitation,
   useUpdateInvitation,
-  useUpdateOrganizationMemberRole,
+  useUpdateOrganizationMember,
 } from '@/hooks/queries/organization'
 
 const logger = createLogger('RoleControls')
@@ -49,7 +53,7 @@ const ORG_ROLE_LABELS: Record<RosterMember['role'], string> = {
 
 interface OrganizationRoleControlProps {
   organizationId: string
-  member: Pick<RosterMember, 'userId' | 'role' | 'isRoleDirectoryManaged'>
+  member: Pick<RosterMember, 'userId' | 'role' | 'seatClass' | 'isRoleDirectoryManaged'>
   canManage: boolean
   isSelf: boolean
 }
@@ -64,25 +68,88 @@ export function OrganizationRoleControl({
   canManage,
   isSelf,
 }: OrganizationRoleControlProps) {
-  const updateMemberRole = useUpdateOrganizationMemberRole()
+  const updateMember = useUpdateOrganizationMember()
   if (!canManage || isSelf || member.role === 'owner' || member.role === 'external')
     return <ChipTag variant='mono'>{ORG_ROLE_LABELS[member.role]}</ChipTag>
 
+  const lockReason =
+    organizationRoleLockReason(member.isRoleDirectoryManaged) ??
+    (isSearchOnlySeat(member.seatClass) ? 'Admins need Platform access' : null)
   return (
-    <RoleLockTooltip reason={organizationRoleLockReason(member.isRoleDirectoryManaged)}>
+    <RoleLockTooltip reason={lockReason}>
       <ChipDropdown
         value={member.role}
         onChange={(role) =>
-          updateMemberRole
+          updateMember
             .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
             .catch((error) => logger.error('Failed to update member role', { error }))
         }
         options={ORG_ROLE_OPTIONS}
         matchTriggerWidth={false}
         aria-label='Organization role'
-        disabled={updateMemberRole.isPending || member.isRoleDirectoryManaged}
+        disabled={updateMember.isPending || lockReason !== null}
       />
     </RoleLockTooltip>
+  )
+}
+
+interface SeatClassControlProps {
+  organizationId: string
+  member: Pick<RosterMember, 'userId' | 'name' | 'email' | 'role' | 'seatClass'>
+  canManage: boolean
+}
+
+/**
+ * Whether a member has the whole platform or is Search-only: a dropdown an admin can change, or a
+ * tag for everyone else. Making someone Search-only ends their workspace access, so it asks first.
+ */
+export function SeatClassControl({ organizationId, member, canManage }: SeatClassControlProps) {
+  const updateMember = useUpdateOrganizationMember()
+  const [isConfirming, setIsConfirming] = useState(false)
+  const seatClass = member.seatClass ?? 'platform'
+  if (!canManage) return <ChipTag variant='mono'>{SEAT_CLASS_LABELS[seatClass]}</ChipTag>
+
+  const isAdmin = isOrgAdminRole(member.role)
+  const changeTo = (next: keyof typeof SEAT_CLASS_LABELS) =>
+    updateMember.mutate(
+      { orgId: organizationId, userId: member.userId, seatClass: next },
+      { onSuccess: () => setIsConfirming(false) }
+    )
+  return (
+    <>
+      <RoleLockTooltip reason={isAdmin ? 'Admins need Platform access' : null}>
+        <ChipDropdown
+          value={seatClass}
+          onChange={(next) => {
+            if (next === seatClass) return
+            if (next === 'search') setIsConfirming(true)
+            else changeTo('platform')
+          }}
+          options={SEAT_CLASS_OPTIONS}
+          matchTriggerWidth={false}
+          aria-label='Access'
+          disabled={updateMember.isPending || isAdmin}
+        />
+      </RoleLockTooltip>
+      <ChipConfirmModal
+        open={isConfirming}
+        onOpenChange={(open) => {
+          if (!updateMember.isPending) setIsConfirming(open)
+        }}
+        title='Make Search-only'
+        text={[
+          { text: member.name || member.email, bold: true },
+          ' will lose access to every workspace and to Meetings, and their seat is freed. Shared work they own goes to the organization owner. Their member workspace is kept and comes back with Platform access.',
+        ]}
+        confirm={{
+          label: 'Make Search-only',
+          pendingLabel: 'Saving...',
+          pending: updateMember.isPending,
+          disabled: updateMember.isPending,
+          onClick: () => changeTo('search'),
+        }}
+      />
+    </>
   )
 }
 
@@ -137,7 +204,10 @@ export function WorkspaceRoleControl({
 
 interface InvitationRoleControlProps {
   organizationId: string
-  invitation: Pick<RosterPendingInvitation, 'id' | 'kind' | 'role' | 'membershipIntent'>
+  invitation: Pick<
+    RosterPendingInvitation,
+    'id' | 'kind' | 'role' | 'seatClass' | 'membershipIntent'
+  >
   canManage: boolean
 }
 
@@ -153,7 +223,12 @@ export function InvitationRoleControl({
   const updateInvitation = useUpdateInvitation()
   const isExternal = invitation.membershipIntent === 'external'
   const role = invitation.role === 'admin' ? 'admin' : 'member'
-  if (isExternal || invitation.kind === 'workspace' || !canManage)
+  if (
+    isExternal ||
+    invitation.kind === 'workspace' ||
+    isSearchOnlySeat(invitation.seatClass) ||
+    !canManage
+  )
     return <ChipTag variant='mono'>{isExternal ? 'External' : ORG_ROLE_LABELS[role]}</ChipTag>
 
   return (
