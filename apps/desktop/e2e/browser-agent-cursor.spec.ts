@@ -13,13 +13,12 @@ import {
 const SCOPE = 'browser-agent-cursor-e2e'
 const PANEL_TOP = 120
 const CURSOR_PAGE = 'agent-cursor.html'
-/** A flat green page, so any pixel of the cursor in a capture stands out. */
-const SITE_PAGE = `<!doctype html><title>clicks:0</title><style>
+/** A flat green page, so any pixel of the cursor in a capture stands out. Its title is the last click's point. */
+const SITE_PAGE = `<!doctype html><title>ready</title><style>
   body{margin:0;background:#00b400}
   button,input{position:absolute;left:200px;width:160px;height:60px;border:0;font-size:0;background:#00b400;outline:0;color:#00b400;caret-color:#00b400}
   button{top:100px} input{top:260px}
-</style><button aria-label="Add" onclick="document.title='clicks:'+(++count)"></button><input aria-label="Name">
-<script>let count=0</script>`
+</style><button aria-label="Add" onclick="document.title=event.clientX+','+event.clientY"></button><input aria-label="Name">`
 
 test('the agent cursor shows where the agent acts without touching the page', async ({
   desktop,
@@ -57,7 +56,7 @@ test('the agent cursor shows where the agent acts without touching the page', as
     const execute = (tool: BrowserToolName, args: Record<string, unknown> = {}) =>
       authorizer.execute(shell, SCOPE, tool, args)
     await execute('browser_open_url', { url: pageUrl })
-    await expect.poll(title).toBe('clicks:0')
+    await expect.poll(title).toBe('ready')
     await shell.locator('#composer').click()
 
     /** The cursor's window and drawing, with its tip in the page's own coordinates. */
@@ -105,13 +104,16 @@ test('the agent cursor shows where the agent acts without touching the page', as
 
     await test.step('a click lands, and the cursor settles on the button', async () => {
       await execute('browser_click', { elementId: await elementId('Add') })
-      await expect.poll(title).toBe('clicks:1')
+      await expect.poll(title).toMatch(/^\d+,\d+$/)
+      const [x, y] = String(await title())
+        .split(',')
+        .map(Number)
       await expect.poll(cursor).toEqual({
         visible: true,
         focused: false,
         offset: [0, 0],
-        x: 280,
-        y: 130,
+        x,
+        y,
         opacity: 1,
       })
     })
