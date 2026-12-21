@@ -3,10 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chip, cn, useNativeSurfaceOcclusionReady } from '@sim/emcn'
 import { useSession } from '@/lib/auth/client'
-import { recoverFromStaleSession } from '@/lib/auth/stale-session-recovery'
+import type { AppSession } from '@/lib/auth/session-response'
+import { recoverFromStaleSession, reloadAsCurrentUser } from '@/lib/auth/stale-session-recovery'
+
+interface Viewer {
+  userId: string
+  /** The person behind the session: the admin while impersonating, otherwise the user. */
+  actorId: string
+}
+
+function toViewer(session: AppSession): Viewer | null {
+  if (!session?.user) return null
+  const userId = session.user.id
+  return { userId, actorId: session.session?.impersonatedBy ?? userId }
+}
 
 /**
- * Cleanly logs out when the session dies while the app is mounted.
+ * Cleanly logs out when the session dies while the app is mounted, and reloads
+ * when it comes back as someone else.
  *
  * The workspace shell's auth gate is a Server Component, so it only re-evaluates
  * on a server render — a session that expires or is revoked mid-visit leaves the
@@ -25,23 +39,38 @@ import { recoverFromStaleSession } from '@/lib/auth/stale-session-recovery'
  * without requiring a live session), wipes per-user client state, and only
  * navigates when the sign-out succeeded — navigating after a failed sign-out
  * would recreate the redirect loop.
+ *
+ * Another tab that signs in as someone else, or starts or stops impersonating,
+ * swaps the shared cookie under this one. The session then returns a different
+ * user than the one this tab loaded for, so the tab goes through
+ * {@link reloadAsCurrentUser}, which keeps the new session. The reloaded page
+ * starts from the new user, so it cannot loop.
  */
 export function SessionExpired() {
   const { data: session, isPending, error } = useSession()
   const startedRef = useRef(false)
-  const [sawSession, setSawSession] = useState(false)
+  const reloadStartedRef = useRef(false)
+  const [viewer, setViewer] = useState<Viewer | null>(null)
+  /** Set once and kept: clearing the previous person's data also empties the session query. */
+  const [switchedTo, setSwitchedTo] = useState<Viewer | null>(null)
   const [wasImpersonation, setWasImpersonation] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  if (!sawSession && session?.user) {
-    setSawSession(true)
+  const current = toViewer(session)
+  if (!viewer && current) {
+    setViewer(current)
+  }
+  if (viewer && current && !switchedTo && current.userId !== viewer.userId) {
+    setSwitchedTo(current)
   }
   if (!wasImpersonation && session?.session?.impersonatedBy) {
     setWasImpersonation(true)
   }
 
-  const expired = sawSession && !isPending && !error && !session?.user
-  const nativeSurfaceReady = useNativeSurfaceOcclusionReady(expired, 'takeover')
+  const userChanged = switchedTo !== null
+  const sameActor = viewer?.actorId === switchedTo?.actorId
+  const expired = !userChanged && viewer !== null && !isPending && !error && !current
+  const nativeSurfaceReady = useNativeSurfaceOcclusionReady(expired || userChanged, 'takeover')
 
   const attemptRecovery = useCallback(() => {
     setFailed(false)
@@ -56,11 +85,25 @@ export function SessionExpired() {
     attemptRecovery()
   }, [expired, attemptRecovery])
 
-  if (!expired) {
+  const reload = useCallback(() => {
+    void reloadAsCurrentUser({ preserveRecentImpersonations: sameActor })
+  }, [sameActor])
+
+  useEffect(() => {
+    if (!userChanged || reloadStartedRef.current) return
+    reloadStartedRef.current = true
+    reload()
+  }, [userChanged, reload])
+
+  if (!expired && !userChanged) {
     return null
   }
 
   const subject = wasImpersonation ? 'The impersonation session expired' : 'Your session expired'
+  const showsFailure = failed && !userChanged
+  const expiredMessage = failed
+    ? `${subject}, but signing out failed.`
+    : `${subject}. Signing you out...`
 
   return (
     <main
@@ -71,12 +114,18 @@ export function SessionExpired() {
       <p
         className={cn(
           'text-sm',
-          failed ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
+          showsFailure ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
         )}
       >
-        {failed ? `${subject}, but signing out failed.` : `${subject}. Signing you out...`}
+        {userChanged ? 'You switched accounts. Reloading...' : expiredMessage}
       </p>
-      {failed && (
+      {/* An unsaved-work prompt can cancel the reload and leave this cover up. */}
+      {userChanged && (
+        <Chip variant='primary' onClick={reload}>
+          Reload
+        </Chip>
+      )}
+      {showsFailure && (
         <Chip variant='primary' onClick={attemptRecovery}>
           Try again
         </Chip>

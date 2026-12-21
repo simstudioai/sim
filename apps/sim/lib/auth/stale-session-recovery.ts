@@ -1,10 +1,15 @@
 'use client'
 
 import { createLogger } from '@sim/logger'
+import { sleep } from '@sim/utils/helpers'
 import { signOut } from '@/lib/auth/client'
+import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { clearUserData } from '@/stores'
 
 const logger = createLogger('StaleSessionRecovery')
+
+/** How long clearing may take before the reload goes anyway. */
+const CLEAR_TIMEOUT_MS = 3000
 
 /**
  * Signs out (clearing every auth cookie server-side), wipes per-user client
@@ -26,4 +31,16 @@ export async function recoverFromStaleSession(): Promise<boolean> {
   await clearUserData()
   window.location.assign('/login')
   return true
+}
+
+/**
+ * Clears the previous person's client state and reloads into the app as whoever the browser is
+ * now signed in as. Never signs out: the session cookie already belongs to the new person.
+ * Reloads even when clearing fails or hangs, because the document load drops what is in memory.
+ */
+export async function reloadAsCurrentUser(options: {
+  preserveRecentImpersonations: boolean
+}): Promise<void> {
+  await Promise.race([Promise.allSettled([clearUserData(options)]), sleep(CLEAR_TIMEOUT_MS)])
+  window.location.assign(APP_ENTRY_PATH)
 }

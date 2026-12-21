@@ -4,7 +4,7 @@
 import { act, useContext } from 'react'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -240,5 +240,32 @@ describe('SessionProvider', () => {
 
     invalidateSpy.mockRestore()
     h.unmount()
+  })
+  it('notices another person on the next focus, and keeps the session when that read fails', async () => {
+    const refocus = () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    }
+    mockGetSession.mockResolvedValue({ data: STALE_SESSION })
+    const h = renderProvider()
+    try {
+      await flushUntil(() => h.ctx()?.data != null)
+
+      mockGetSession.mockRejectedValueOnce(new Error('Offline'))
+      refocus()
+      await flushUntil(() => h.ctx()?.error != null)
+      expect(h.ctx()?.error).not.toBeNull()
+      expect(h.ctx()?.data).toEqual(STALE_SESSION)
+
+      mockGetSession.mockResolvedValue({
+        data: { ...STALE_SESSION, user: { id: 'user-2', email: 'other@x.com' } },
+      })
+      refocus()
+      await flushUntil(() => h.ctx()?.data?.user?.id === 'user-2')
+      expect(h.ctx()?.data?.user?.id).toBe('user-2')
+    } finally {
+      focusManager.setFocused(undefined)
+      h.unmount()
+    }
   })
 })
