@@ -44,6 +44,8 @@ describe('unprepared queries sent in one round trip', () => {
 
   /** Starts a query that runs until {@link release}, and returns once the server is running it. */
   const startHeld = async (value: SQL) => {
+    // A new connection takes nothing else until its first query ends, so that one goes first.
+    await read('warm')
     const held = start(
       db.execute<{ value: string }>(
         sql`SELECT ${value} AS value FROM pg_advisory_xact_lock(${sql.raw(String(lockKey))})`
