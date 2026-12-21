@@ -16,8 +16,7 @@ import {
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 export interface SportmonksExpectedByTeamParams
-  extends SportmonksBaseParams,
-    SportmonksPaginationParams {}
+  extends SportmonksBaseParams, SportmonksPaginationParams {}
 
 export interface SportmonksExpectedByTeamResponse extends ToolResponse {
   output: {

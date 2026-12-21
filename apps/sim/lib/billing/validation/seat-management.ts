@@ -6,8 +6,8 @@ import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import {
-  type BillingPolicySponsorship,
   billingPolicy,
+  type BillingPolicySponsorship,
   sponsoredSeatCount,
 } from '@/lib/billing/subscriptions/policy'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'

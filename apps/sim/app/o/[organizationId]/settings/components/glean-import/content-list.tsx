@@ -116,7 +116,7 @@ function SectionRow({
   }
 
   return (
-    <li className='border-[var(--border)] border-b last:border-b-0'>
+    <li className='border-b border-[var(--border)] last:border-b-0'>
       <Expandable expanded={open && canChoose}>
         <div className='flex items-start gap-2.5 px-3 py-3'>
           <Checkbox
@@ -144,17 +144,17 @@ function SectionRow({
             >
               {describeCount()}
               {hasImported && deleted > 0 && (
-                <span className='block text-[var(--text-muted)] text-caption'>
+                <span className='block text-caption text-[var(--text-muted)]'>
                   {deleted.toLocaleString()} deleted in Sim
                 </span>
               )}
               {hasImported && blocked === null && failed > 0 && (
-                <span className='block text-[var(--text-error)] text-caption'>
+                <span className='block text-caption text-[var(--text-error)]'>
                   {failed.toLocaleString()} failed
                 </span>
               )}
             </span>
-            <span className='text-pretty text-[var(--text-muted)] text-caption max-sm:col-span-2'>
+            <span className='text-caption text-pretty text-[var(--text-muted)] max-sm:col-span-2'>
               {blocked ?? detail}
               {blocked === null &&
                 notImportable > 0 &&
@@ -168,7 +168,7 @@ function SectionRow({
           </button>
           <span
             className={cn(
-              'flex h-5 w-[128px] shrink-0 items-center text-[var(--text-muted)] text-sm max-sm:hidden',
+              'flex h-5 w-[128px] shrink-0 items-center text-sm text-[var(--text-muted)] max-sm:hidden',
               canOpen && '-ml-2 w-[136px]'
             )}
           >
@@ -268,7 +268,7 @@ export function KeepImporting({ organizationId, state }: KeepImportingProps) {
     <div className='flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] px-3 py-3'>
       <div className='flex flex-col gap-1'>
         <Label htmlFor='glean-keep-importing'>Keep importing</Label>
-        <p className='text-pretty text-[var(--text-muted)] text-caption'>
+        <p className='text-caption text-pretty text-[var(--text-muted)]'>
           New and changed items come over{' '}
           {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you deselect stays
           out.

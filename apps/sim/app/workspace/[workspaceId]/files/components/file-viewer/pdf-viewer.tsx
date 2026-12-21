@@ -8,10 +8,10 @@ import '@/lib/core/utils/browser-polyfills'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import {
+  Document as ReactPdfDocument,
   type DocumentProps,
   PasswordResponses,
   pdfjs,
-  Document as ReactPdfDocument,
   type TextContent,
 } from 'react-pdf'
 import { PdfPageCollector } from '@/lib/file-parsers/pdf-layout'
@@ -24,6 +24,7 @@ import { PdfPasswordForm } from '@/app/workspace/[workspaceId]/files/components/
 import {
   PREVIEW_LOADING_OVERLAY,
   PreviewError,
+  previewFailureReason,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
 import { usePagedView } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-paged-view'
@@ -80,7 +81,7 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
   /** `null` until every page's size is known; a page that cannot be read holds `null`. */
   const [pages, setPages] = useState<(LoadedPdfPage | null)[] | null>(null)
   const [pageTexts, setPageTexts] = useState<string[]>([])
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<Error | null>(null)
   const [passwordRequest, setPasswordRequest] = useState<{
     submit: (password: string) => void
     isIncorrect: boolean
@@ -147,12 +148,12 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
 
       <div
         ref={scrollRef}
-        className='relative flex-1 overflow-auto bg-[var(--surface-1)] [scrollbar-gutter:stable]'
+        className='relative flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)]'
       >
         {!pages && !loadError && !passwordRequest && PREVIEW_LOADING_OVERLAY}
-        {loadError !== null && (
+        {loadError && (
           <div className='absolute inset-0 flex'>
-            <PreviewError label='PDF' error={loadError} />
+            <PreviewError label='PDF' error={previewFailureReason(loadError)} />
           </div>
         )}
         {passwordRequest && (
@@ -184,7 +185,7 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
               onLoadSuccess={setPdf}
               onLoadError={(error) => {
                 logger.error('PDF load failed', { error: error.message })
-                setLoadError(error.message)
+                setLoadError(error)
               }}
             >
               {pages?.map((page, index) => (

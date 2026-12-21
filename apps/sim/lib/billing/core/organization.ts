@@ -351,6 +351,13 @@ export async function getOrganizationBillingData(
   }
 }
 
+type UsageLimitUpdate =
+  { success: true; previousLimit: number | null; limit: number } | { success: false; error: string }
+
+function storedLimit(value: string | null | undefined): number | null {
+  return value == null ? null : toNumber(toDecimal(value))
+}
+
 /**
  * Sets a self-serve Enterprise customer's own usage limit. It may not fall below what the
  * contract already covers (its allowance plus prepaid credit); usage past the allowance is billed
@@ -359,7 +366,7 @@ export async function getOrganizationBillingData(
 async function updateSelfServeEnterpriseUsageLimit(
   organizationId: string,
   newLimit: number
-): Promise<{ success: boolean; error?: string }> {
+): Promise<UsageLimitUpdate> {
   return db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     // The contract webhook takes the same lock, so these terms are the ones it last applied.
@@ -378,7 +385,10 @@ async function updateSelfServeEnterpriseUsageLimit(
     }
     const includedUsage = getOrgIncludedUsageDollars(subscription)
     const [row] = await tx
-      .select({ creditBalance: organization.creditBalance })
+      .select({
+        creditBalance: organization.creditBalance,
+        orgUsageLimit: organization.orgUsageLimit,
+      })
       .from(organization)
       .where(eq(organization.id, organizationId))
       .for('update')
@@ -400,7 +410,11 @@ async function updateSelfServeEnterpriseUsageLimit(
       newLimit,
       minimumLimit,
     })
-    return { success: true }
+    return {
+      success: true,
+      previousLimit: storedLimit(row?.orgUsageLimit),
+      limit: Number(limit),
+    }
   })
 }
 
@@ -410,7 +424,7 @@ async function updateSelfServeEnterpriseUsageLimit(
 export async function updateOrganizationUsageLimit(
   organizationId: string,
   newLimit: number
-): Promise<{ success: boolean; error?: string }> {
+): Promise<UsageLimitUpdate> {
   try {
     // Validate the organization exists
     const orgRecord = await db
@@ -469,10 +483,11 @@ export async function updateOrganizationUsageLimit(
       }
     }
 
+    const limit = roundCurrency(newLimit).toFixed(2)
     await db
       .update(organization)
       .set({
-        orgUsageLimit: roundCurrency(newLimit).toFixed(2),
+        orgUsageLimit: limit,
         updatedAt: new Date(),
       })
       .where(eq(organization.id, organizationId))
@@ -483,7 +498,11 @@ export async function updateOrganizationUsageLimit(
       minimumLimit,
     })
 
-    return { success: true }
+    return {
+      success: true,
+      previousLimit: storedLimit(orgRecord[0].orgUsageLimit),
+      limit: Number(limit),
+    }
   } catch (error) {
     logger.error('Failed to update organization usage limit', {
       organizationId,

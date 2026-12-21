@@ -101,7 +101,7 @@ function commandRoots(
   }
   const roots: number[] = []
   const visited = new Set<number>()
-  for (let shell = byPid.get(shellPid); shell && !visited.has(shell.pid); ) {
+  for (let shell = byPid.get(shellPid); shell && !visited.has(shell.pid);) {
     visited.add(shell.pid)
     const own = children.get(shell.pid) ?? []
     for (const child of own) if (child.createdAt >= startedAt) roots.push(child.pid)

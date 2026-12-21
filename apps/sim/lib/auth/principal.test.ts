@@ -1,6 +1,7 @@
 import {
-  PrincipalSubjectUserRequiredError,
   parsePrincipal,
+  parsePrincipalFields,
+  PrincipalSubjectUserRequiredError,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
   resolvePrincipalAuditAttribution,
@@ -8,6 +9,7 @@ import {
   resolvePrincipalSubject,
   resolvePrincipalSubjectUserId,
   serializePrincipal,
+  serializePrincipalFields,
   toPrincipalActor,
 } from '@sim/auth/principal'
 import { describe, expect, it } from 'vitest'
@@ -59,6 +61,7 @@ describe('principal subject users', () => {
       requirePrincipalSubjectUserId({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'delegated-user',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -218,6 +221,7 @@ describe('principal persistence', () => {
     const principal = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'delegation-1',
@@ -227,7 +231,7 @@ describe('principal persistence', () => {
       resourceScope: { executionId: 'execution-1' },
     }
 
-    const restored = parsePrincipal(structuredClone(serializePrincipal(principal)))
+    const restored = parsePrincipalFields(structuredClone(serializePrincipalFields(principal)))
 
     expect(restored).toEqual(principal)
     expect(restored.kind === 'delegated' && restored.issuedAt).toBeInstanceOf(Date)
@@ -505,6 +509,7 @@ describe('principal actors', () => {
       resolvePrincipalAuditAttribution({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-2',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -561,18 +566,22 @@ describe('principal actors', () => {
       toPrincipalActor({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-1',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
         audience: 'sim:workspace-files',
         issuedAt: new Date('2026-01-01T00:00:00Z'),
         expiresAt: new Date('2026-01-01T00:05:00Z'),
+        resourceScope: { chatId: 'chat-1', executionId: 'turn-1', fileId: 'file-1' },
       })
     ).toEqual({
       kind: 'delegated',
       serviceId: 'copilot',
       subjectUserId: 'user-1',
       delegationId: 'delegation-1',
+      chatId: 'chat-1',
+      chatExecutionId: 'turn-1',
     })
   })
 
@@ -604,6 +613,7 @@ describe('principal actors', () => {
       resolvePrincipalAttribution({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-3',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',

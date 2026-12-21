@@ -49,6 +49,7 @@ async function executeParsed<S extends z.ZodType>(
   }
   const response = await execute(parsed.data, {
     userId,
+    workspaceId: request.context.workspaceId,
     requestId: request.requestId,
     signal: request.signal,
   })

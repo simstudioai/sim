@@ -115,6 +115,7 @@ describe('WhatsApp media operations', () => {
     const response = await executeWhatsAppGetMedia(input, {
       userId: 'user-1',
       requestId: 'request-1',
+      workspaceId: undefined,
     })
 
     expect(response.status).toBe(413)

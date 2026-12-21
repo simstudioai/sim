@@ -165,7 +165,10 @@ describe('workspace file live-document outbox', () => {
     )
   })
 
-  it('invalidates a live document when its file is replaced with text that is not UTF-8', async () => {
+  it.each([
+    ['Latin-1', Buffer.from('caf\u00e9', 'latin1')],
+    ['UTF-16 without a byte order mark', Buffer.from('coffee', 'utf16le')],
+  ])('invalidates a live document when its file becomes %s', async (_encoding, stored) => {
     dbChainMockFns.limit.mockResolvedValueOnce([
       {
         key: 'workspace/workspace-1/file.md',
@@ -175,7 +178,7 @@ describe('workspace file live-document outbox', () => {
         contentUpdatedAt: VERSION,
       },
     ])
-    mockDownloadFile.mockResolvedValue(Buffer.from('caf\u00e9', 'latin1'))
+    mockDownloadFile.mockResolvedValue(stored)
 
     await handler()(PAYLOAD, context())
 

@@ -126,8 +126,7 @@ export interface FoundryReadDatasetParams extends FoundryGetDatasetSchemaParams 
 }
 
 export interface FoundryListDatasetFilesParams
-  extends FoundryGetDatasetSchemaParams,
-    FoundryPageParams {
+  extends FoundryGetDatasetSchemaParams, FoundryPageParams {
   pathPrefix?: string
 }
 

@@ -4,22 +4,22 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson, requestRaw } from '@/lib/api/client/request'
 import {
-  type ActivateDeploymentVersionResponse,
   activateDeploymentVersionContract,
+  type ActivateDeploymentVersionResponse,
   type ChatDeploymentStatus,
   type ChatDetail,
   type DeploymentInfoResponse,
   type DeploymentVersionsResponse,
-  type DeployWorkflowResponse,
   deployWorkflowContract,
+  type DeployWorkflowResponse,
   getChatDeploymentStatusContract,
   getChatDetailContract,
   getDeployedWorkflowStateContract,
   getDeploymentInfoContract,
   listDeploymentVersionsContract,
-  type UpdateDeploymentVersionMetadataResponse,
   undeployWorkflowContract,
   updateDeploymentVersionMetadataContract,
+  type UpdateDeploymentVersionMetadataResponse,
   updatePublicApiContract,
 } from '@/lib/api/contracts/deployments'
 import { wandGenerateStreamContract } from '@/lib/api/contracts/hotspots'
@@ -119,12 +119,14 @@ export function useDeploymentInfo(workflowId: string | null, options?: { enabled
     queryFn: ({ signal }) => fetchDeploymentInfo(workflowId!, signal),
     enabled: Boolean(workflowId) && (options?.enabled ?? true),
     staleTime: DEPLOYMENT_INFO_STALE_TIME,
+    // rq-lint-allow: the outbox marks an attempt failed on its final preparation attempt
     refetchInterval: (query) => {
       const status = query.state.data?.latestDeploymentAttempt?.status
       return status === 'preparing' || status === 'activating'
         ? DEPLOYMENT_STATUS_REFETCH_INTERVAL
         : false
     },
+    // rq-lint-allow: the workflow registry seeds this entry without needsRedeployment
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -189,6 +191,7 @@ export function useDeploymentVersions(workflowId: string | null, options?: { ena
     queryFn: ({ signal }) => fetchDeploymentVersions(workflowId!, signal),
     enabled: Boolean(workflowId) && (options?.enabled ?? true),
     staleTime: DEPLOYMENT_VERSIONS_STALE_TIME,
+    // rq-lint-allow: the outbox marks an attempt failed on its final preparation attempt
     refetchInterval: (query) => {
       const hasInFlightVersion = query.state.data?.versions.some(
         (version) =>

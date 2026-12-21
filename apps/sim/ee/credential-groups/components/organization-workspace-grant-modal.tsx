@@ -32,16 +32,14 @@ interface OrganizationWorkspaceGrantModalBaseProps {
   onClose: () => void
 }
 
-interface CreateOrganizationWorkspaceGrantModalProps
-  extends OrganizationWorkspaceGrantModalBaseProps {
+interface CreateOrganizationWorkspaceGrantModalProps extends OrganizationWorkspaceGrantModalBaseProps {
   mode: 'create'
   organizationId: string
   /** Whether any workspace has access, which tells an empty search what it means. */
   hasGrants: boolean
 }
 
-interface EditOrganizationWorkspaceGrantModalProps
-  extends OrganizationWorkspaceGrantModalBaseProps {
+interface EditOrganizationWorkspaceGrantModalProps extends OrganizationWorkspaceGrantModalBaseProps {
   mode: 'edit'
   grant: Grant
   workspaceName: string
@@ -49,8 +47,7 @@ interface EditOrganizationWorkspaceGrantModalProps
 }
 
 type OrganizationWorkspaceGrantModalProps =
-  | CreateOrganizationWorkspaceGrantModalProps
-  | EditOrganizationWorkspaceGrantModalProps
+  CreateOrganizationWorkspaceGrantModalProps | EditOrganizationWorkspaceGrantModalProps
 
 /** All integrations is an explicit grant; an empty picker selection never grants access. */
 export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGrantModalProps) {

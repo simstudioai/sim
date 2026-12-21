@@ -49,7 +49,7 @@ export function ShortcutRow<Shortcut extends string>({
       <div className='flex min-w-0 flex-col gap-1'>
         <Label>{label}</Label>
         {value && !available && (
-          <p className='text-[var(--text-muted)] text-caption'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Another app is using this shortcut
           </p>
         )}

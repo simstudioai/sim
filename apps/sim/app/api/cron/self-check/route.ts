@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { type SelfCheckResponse, selfCheckContract } from '@/lib/api/contracts/self-check'
+import { selfCheckContract, type SelfCheckResponse } from '@/lib/api/contracts/self-check'
 import { parseRequest } from '@/lib/api/server'
 import { verifyCronAuth } from '@/lib/auth/internal'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'

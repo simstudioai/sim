@@ -23,7 +23,7 @@ import {
   isSharedSection,
   mayLag,
 } from '@/lib/glean/import/ledger'
-import { type MeetingIdentity, matchMeeting, refPartIds } from '@/lib/glean/import/meeting-parts'
+import { matchMeeting, type MeetingIdentity, refPartIds } from '@/lib/glean/import/meeting-parts'
 import {
   type GleanDiscoveryState,
   type GleanListing,
@@ -222,18 +222,16 @@ async function recordItems(
     // One that comes back is let in whatever the room: the person may have imported it.
     kept = listed.filter((ref) => !isShared(ref) || known.has(ref.externalId) || room-- > 0)
   }
-  const values = kept.map(
-    (ref): ItemInsert => ({
-      ...listedValues(ref, held, now),
-      id: generateId(),
-      importId: held.importId,
-      externalId: ref.externalId,
-      versionKey: ref.versionKey,
-      selected: startsTicked(ref, modeOf, held.person.scope),
-      sortAt: ref.updatedAt ?? now,
-      createdAt: now,
-    })
-  )
+  const values = kept.map((ref): ItemInsert => ({
+    ...listedValues(ref, held, now),
+    id: generateId(),
+    importId: held.importId,
+    externalId: ref.externalId,
+    versionKey: ref.versionKey,
+    selected: startsTicked(ref, modeOf, held.person.scope),
+    sortAt: ref.updatedAt ?? now,
+    createdAt: now,
+  }))
   const isOlder = mayLag(kind)
     ? /** One without a date may be older, so it never replaces one that has a date. */
       sql`(${sourceImportItem.sourceUpdatedAt} IS NOT NULL AND (excluded.source_updated_at IS NULL

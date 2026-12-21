@@ -17,14 +17,14 @@ import { runSandboxTask } from '@/lib/execution/sandbox/run-task'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { DocCompileUserError } from '@/lib/uploads/documents/compile-error'
 import {
-  type CompiledDocReadOptions,
+  COMPILED_PDF_MAGIC as PDF_MAGIC,
+  COMPILED_ZIP_MAGIC as ZIP_MAGIC,
   compiledArtifactKey,
+  type CompiledDocReadOptions,
   loadCompiledDoc,
   loadPublishedCompiledDoc,
-  COMPILED_PDF_MAGIC as PDF_MAGIC,
   publishCompiledDocArtifact,
   storeCompiledDoc,
-  COMPILED_ZIP_MAGIC as ZIP_MAGIC,
 } from '@/lib/uploads/documents/compiled-store'
 import { PPTX_SHIM_JS } from '@/lib/uploads/documents/pptx-shim'
 import {

@@ -533,7 +533,10 @@ describe('createWorkspaceInvitation', () => {
         }
       }
     )
-    mockFindPendingOrganizationInvitation.mockResolvedValueOnce({ id: 'inv-existing' })
+    mockFindPendingOrganizationInvitation.mockResolvedValueOnce({
+      id: 'inv-existing',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
 
     await createWorkspaceInvitation({
       context,
@@ -697,11 +700,12 @@ describe('prepareWorkspaceInvitationContext refusal ordering', () => {
 
     await expect(
       prepareWorkspaceInvitationContext({
+        inviterHoldsGrants: true,
         workspaceIds: ['ws-1'],
         inviterId: 'user-1',
         inviterName: 'Owner',
       })
     ).rejects.toThrow('Sending invitations is not available under your permission group')
-    expect(validateInvitationsAllowed).toHaveBeenCalledWith('user-1', 'ws-1')
+    expect(validateInvitationsAllowed).toHaveBeenCalledWith('user-1', true, 'ws-1')
   })
 })

@@ -40,6 +40,7 @@ const MAX_SFTP_UPLOAD_BYTES = 100 * 1024 * 1024
 
 export interface SftpOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -450,12 +451,7 @@ export async function executeSftpUpload(
         for (const file of userFiles) {
           context.signal?.throwIfAborted()
           try {
-            const denied = await assertToolFileAccess(
-              file.key,
-              context.userId,
-              context.requestId,
-              logger
-            )
+            const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
             if (denied) return denied
             const { buffer } = await downloadServableFileFromStorage(
               file,

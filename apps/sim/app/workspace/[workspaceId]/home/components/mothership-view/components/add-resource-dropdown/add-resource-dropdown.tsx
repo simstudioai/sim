@@ -286,7 +286,7 @@ export function ResourceMenuSections({
                   >
                     {config.renderDropdownItem({ item })}
                     {typeof item.workspaceName === 'string' && (
-                      <span className='ml-auto text-[var(--text-muted)] text-xs'>
+                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
                         {item.workspaceName}
                       </span>
                     )}
@@ -380,7 +380,7 @@ function ResourceMenuSearch({
                 >
                   {config.renderDropdownItem({ item })}
                   {typeof item.workspaceName === 'string' && (
-                    <span className='ml-auto text-[var(--text-muted)] text-xs'>
+                    <span className='ml-auto text-xs text-[var(--text-muted)]'>
                       {item.workspaceName}
                     </span>
                   )}
@@ -388,7 +388,7 @@ function ResourceMenuSearch({
               )
             })
           ) : (
-            <div className='px-2 py-1.5 text-center text-[var(--text-tertiary)] text-caption'>
+            <div className='px-2 py-1.5 text-center text-caption text-[var(--text-tertiary)]'>
               {isHydrating ? 'Loading resources' : 'No results'}
             </div>
           )

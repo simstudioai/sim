@@ -1,7 +1,7 @@
 import type { Json } from '@sim/workflow-code'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { type ToolDecl, toolCodec } from './tools'
+import { toolCodec, type ToolDecl } from './tools'
 
 const text = fc.string({ maxLength: 30 }).filter((value) => !/[\u0000\ud800-\udfff]/.test(value))
 /** A JSON key the declaration reader accepts: it refuses `__proto__` and the helper marker. */

@@ -35,8 +35,8 @@ import type { AwsCloudtrailLookupEventsBody } from '@/lib/api/contracts/tools/aw
 import type { AwsCloudtrailStartQueryBody } from '@/lib/api/contracts/tools/aws/cloudtrail-start-query'
 import {
   type CloudTrailConnectionConfig,
-  type CreateCloudTrailClientOptions,
   createCloudTrailClient,
+  type CreateCloudTrailClientOptions,
 } from '@/lib/internal/cloudtrail/client'
 
 const logger = createLogger('CloudTrailOperations')

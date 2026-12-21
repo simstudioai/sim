@@ -144,9 +144,8 @@ export const quickBooksHandler: WebhookProviderHandler = {
     const event = toRecordOrNull(body)
     const triggerId = typeof providerConfig.triggerId === 'string' ? providerConfig.triggerId : ''
     const eventType = typeof event?.type === 'string' ? event.type : ''
-    const { isQuickBooksEventMatch, quickBooksEventTypesSubBlockId } = await import(
-      '@/triggers/quickbooks/quickbooks'
-    )
+    const { isQuickBooksEventMatch, quickBooksEventTypesSubBlockId } =
+      await import('@/triggers/quickbooks/quickbooks')
     return isQuickBooksEventMatch(
       triggerId,
       eventType,
@@ -157,9 +156,8 @@ export const quickBooksHandler: WebhookProviderHandler = {
   async formatInput({ body }: FormatInputContext): Promise<FormatInputResult> {
     const event = toRecordOrNull(body) ?? {}
     const eventType = typeof event.type === 'string' ? event.type : ''
-    const { getQuickBooksTriggerDefinitionByEntity, parseQuickBooksWebhookType } = await import(
-      '@/triggers/quickbooks/quickbooks'
-    )
+    const { getQuickBooksTriggerDefinitionByEntity, parseQuickBooksWebhookType } =
+      await import('@/triggers/quickbooks/quickbooks')
     const parsed = parseQuickBooksWebhookType(eventType)
     const definition = parsed ? getQuickBooksTriggerDefinitionByEntity(parsed.entity) : undefined
 

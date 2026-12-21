@@ -1,12 +1,12 @@
 import { createLogger } from '@sim/logger'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { toError } from '@sim/utils/errors'
 import type { NextRequest, NextResponse } from 'next/server'
 import {
+  type AuthResult as HybridAuthResult,
   type AuthTypeValue,
   capabilityGovernedAuthUserId,
   checkSessionOrInternalAuth,
-  type AuthResult as HybridAuthResult,
 } from '@/lib/auth/hybrid'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -69,7 +69,8 @@ async function capabilityRefusalResponse(
   if (capability === 'none') return null
   const userId = capabilityGovernedAuthUserId(auth)
   if (!userId) return null
-  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability))) return null
+  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, { grants: true })))
+    return null
 
   logger.warn('MCP request blocked by permission group', { workspaceId, userId, capability })
   return createMcpErrorResponse(null, capabilityRefusal(capability), 403)

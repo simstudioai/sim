@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
+  knowledgeConnectorPermissionImport as imports,
   knowledgeConnectorPermissionImportGrant as grants,
   knowledgeConnectorPermissionImportIdentity as identities,
-  knowledgeConnectorPermissionImport as imports,
   knowledgeConnectorPermissionImportReaders as readers,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
@@ -228,13 +228,15 @@ export async function validatePermissionImportScope(
     const table = manifest.projectPermissions.format === 'project-readers' ? readers : grants
     const catalog = JSON.stringify(metadata.projects)
     const [invalid] = await db
-      .execute<{ invalid: boolean }>(sql`
+      .execute<{ invalid: boolean }>(
+        sql`
       select exists (
         select 1 from ${table} grant_row
         left join jsonb_to_recordset(${catalog}::jsonb) project(id bigint, path text)
           on project.path = grant_row.project_path and 'project:' || project.id::text = grant_row.group_key
         where grant_row.import_id = ${record.id} and project.id is null
-      ) as invalid`)
+      ) as invalid`
+      )
       .catch(() => {
         throw new OrchestrationError(
           'internal',

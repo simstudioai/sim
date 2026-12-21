@@ -34,6 +34,7 @@ const delegated: OrganizationDelegatedPrincipal = {
   organizationId: 'org',
   subjectUserId: 'member',
   serviceId: 'copilot',
+  userIsActing: true,
   delegationId: 'delegation',
   audience: 'sim:knowledge',
   issuedAt: new Date('2020-01-01'),

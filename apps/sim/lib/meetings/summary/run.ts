@@ -8,12 +8,12 @@ import { summarizeNewMaterial } from '@/lib/meetings/summary/request'
 import {
   failSummary,
   loadSummarySource,
+  saveSummary,
   type SummaryFailure,
   type SummarySource,
-  saveSummary,
 } from '@/lib/meetings/summary/store'
 import { openSummaryBilling, recordSummaryUsage } from '@/lib/meetings/summary/usage'
-import { type WrittenSummary, writeSummary } from '@/lib/meetings/summary/write'
+import { writeSummary, type WrittenSummary } from '@/lib/meetings/summary/write'
 import { organizationRoutes } from '@/lib/navigation/paths'
 
 const logger = createLogger('MeetingSummaryRun')

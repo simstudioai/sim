@@ -7,8 +7,8 @@ import {
   type VantaUploadDocumentFileInput,
 } from '@/lib/internal/vanta/input'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
@@ -38,7 +38,12 @@ async function responseBody(response: Response): Promise<unknown> {
 
 export async function resolveVantaUploadFile(
   input: VantaUploadDocumentFileInput,
-  context: { requestId: string; signal?: AbortSignal; userId: string }
+  context: {
+    requestId: string
+    signal?: AbortSignal
+    userId: string
+    workspaceId: string | undefined
+  }
 ): Promise<VantaResolvedUploadFile> {
   context.signal?.throwIfAborted()
   if (input.file) {
@@ -54,12 +59,7 @@ export async function resolveVantaUploadFile(
       throw new VantaOperationError(400, { success: false, error: 'Invalid file input' })
     }
     const userFile = userFiles[0]
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) throw new VantaOperationError(denied.status, await responseBody(denied))
     if (userFile.size > VANTA_MAX_TRANSFER_BYTES) throw uploadSizeError(userFile.size)

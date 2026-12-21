@@ -46,6 +46,7 @@ export interface S3OperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 async function withS3Client<T>(
@@ -335,7 +336,7 @@ export async function executeS3PresignedUrl(input: AwsS3PresignedUrlBody, signal
 }
 
 export async function executeS3PutObject(input: AwsS3PutObjectBody, context: S3OperationContext) {
-  const { requestId, signal, userId } = context
+  const { requestId, signal, userId, workspaceId } = context
   signal?.throwIfAborted()
   if (!userId) throw new S3OperationError('Authentication required', 401)
 
@@ -349,7 +350,12 @@ export async function executeS3PutObject(input: AwsS3PutObjectBody, context: S3O
       throw new S3OperationError(getErrorMessage(error, 'Failed to process file'), 400)
     }
 
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId, workspaceId },
+      requestId,
+      logger
+    )
     if (denied) throw new S3OperationError('File not found', 404)
     signal?.throwIfAborted()
 

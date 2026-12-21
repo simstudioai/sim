@@ -1,8 +1,8 @@
 import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  type CancelWorkflowExecutionResult,
   cancelWorkflowExecution,
+  type CancelWorkflowExecutionResult,
   WorkflowExecutionNotFoundError,
 } from '@/lib/execution/cancel-workflow-execution'
 import { captureServerEvent } from '@/lib/posthog/server'

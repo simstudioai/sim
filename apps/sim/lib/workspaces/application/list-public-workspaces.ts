@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import type { ListSortOrder } from '@/lib/api/list-query'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import {
@@ -5,14 +6,18 @@ import {
   type OperationUseCase,
   requireAllowedWorkspacePrincipal,
 } from '@/lib/core/application'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
-  loadOAuthClientRedirectUris,
+  loadOAuthClientRegistration,
   oauthClientDeniedBy,
 } from '@/lib/permission-groups/oauth-client-access'
 import {
+  getEntitledOrganizationPermissionConfig,
+  isOrganizationPermissionRegimeActive,
   mergeEnvAllowlist,
   resolveUserPermissionConfigsForWorkspaces,
 } from '@/lib/permission-groups/resolve.server'
@@ -67,7 +72,8 @@ async function requirePublicWorkspaceDetail(workspaceId: string): Promise<Public
  */
 async function resolveCandidateConfigs(
   userId: string,
-  candidates: readonly WorkspaceRow[]
+  candidates: readonly WorkspaceRow[],
+  grants: boolean
 ): Promise<Map<string, PermissionGroupConfig | null>> {
   const byOrganization = new Map<string, string[]>()
   const configs = new Map<string, PermissionGroupConfig | null>()
@@ -82,13 +88,44 @@ async function resolveCandidateConfigs(
   }
   const resolved = await Promise.all(
     [...byOrganization].map(([organizationId, workspaceIds]) =>
-      resolveUserPermissionConfigsForWorkspaces(userId, organizationId, workspaceIds)
+      resolveUserPermissionConfigsForWorkspaces(userId, organizationId, workspaceIds, { grants })
     )
   )
   for (const organizationConfigs of resolved) {
     for (const [id, config] of organizationConfigs) configs.set(id, config)
   }
   return configs
+}
+
+/**
+ * The account-level config of the organization that owns a candidate, for a caller who is its
+ * member: as the workspace funnel holds their OAuth token to it on every request, the listing
+ * omits what it refuses. Organizations the caller is not a member of are left out.
+ */
+async function resolveOwningOrganizationConfigs(
+  userId: string,
+  candidates: readonly WorkspaceRow[]
+): Promise<Map<string, PermissionGroupConfig | null>> {
+  const organizationIds = [
+    ...new Set(
+      candidates.flatMap(({ organizationId }) => (organizationId ? [organizationId] : []))
+    ),
+  ]
+  const configs = await Promise.all(
+    organizationIds.map(async (organizationId) =>
+      /** An ungoverned organization allows every app, so it needs no membership or config read. */
+      (await isOrganizationPermissionRegimeActive(organizationId)) &&
+      (await readOrganizationRole(userId, organizationId))
+        ? ([
+            [
+              organizationId,
+              await getEntitledOrganizationPermissionConfig(organizationId, userId, db),
+            ],
+          ] as const)
+        : []
+    )
+  )
+  return new Map(configs.flat())
 }
 
 export const listPublicWorkspaces: OperationUseCase<
@@ -114,26 +151,42 @@ export const listPublicWorkspaces: OperationUseCase<
     }
 
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
-    const configs = await resolveCandidateConfigs(principal.userId, candidates)
-    /** Read once, and only when some workspace's group restricts OAuth apps. */
-    const redirectUris =
+    const [configs, accountConfigs] = await Promise.all([
+      resolveCandidateConfigs(
+        principal.userId,
+        candidates,
+        principalHoldsGrants(principal, principal.userId)
+      ),
+      principal.kind === 'oauth_access_token'
+        ? resolveOwningOrganizationConfigs(principal.userId, candidates)
+        : new Map<string, PermissionGroupConfig | null>(),
+    ])
+    /** Read once, and only when some workspace's group or owning organization restricts OAuth apps. */
+    const client =
       principal.kind === 'oauth_access_token' &&
-      [...configs.values()].some((config) => config && config.allowedOAuthApps !== null)
-        ? await loadOAuthClientRedirectUris(principal.clientId)
-        : []
-    const governed = candidates.filter(({ id }) => {
+      [...configs.values(), ...accountConfigs.values()].some(
+        (config) => config && config.allowedOAuthApps !== null
+      )
+        ? await loadOAuthClientRegistration(principal.clientId)
+        : null
+    const allowsApp = (config: PermissionGroupConfig | null, clientId: string) =>
+      /** permission-group-enforced: oauth_apps.use — omit restricted workspaces before pagination. */
+      !capabilityDeniedBy('oauth_apps.use', config) &&
+      /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
+      !oauthClientDeniedBy(config, client) &&
+      (clientId !== SIM_CLI_CLIENT_ID || !capabilityDeniedBy('cli.use', config))
+    const governed = candidates.filter(({ id, organizationId }) => {
       const config = configs.get(id) ?? null
       if (principal.kind === 'personal_api_key')
         return !capabilityDeniedBy('personal_api_key.use', config)
       if (principal.kind !== 'oauth_access_token') return true
-
-      /** permission-group-enforced: oauth_apps.use — omit restricted workspaces before pagination. */
-      if (capabilityDeniedBy('oauth_apps.use', config)) return false
-
-      /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
-      if (oauthClientDeniedBy(config, redirectUris)) return false
-
-      return principal.clientId !== SIM_CLI_CLIENT_ID || !capabilityDeniedBy('cli.use', config)
+      return (
+        allowsApp(config, principal.clientId) &&
+        allowsApp(
+          organizationId ? (accountConfigs.get(organizationId) ?? null) : null,
+          principal.clientId
+        )
+      )
     })
     const sorted = governed.sort((left, right) =>
       compareWorkspaceRows(left, right, input.sortBy, input.sortOrder)

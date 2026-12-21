@@ -288,6 +288,7 @@ export async function insertRow(
     requestId,
     triggeredByUserId: data.userId,
     capabilityGovernedUserId: data.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (insertRow) failed:', err, { requestId }))
 
   return insertedRow
@@ -325,7 +326,14 @@ export async function batchInsertRows(
     addedRows: rows.length,
     limit: rowLimit,
   })
-  dispatchAfterBatchInsert(written, rows, requestId, data.userId, data.capabilityGovernedUserId)
+  dispatchAfterBatchInsert(
+    written,
+    rows,
+    requestId,
+    data.userId,
+    data.capabilityGovernedUserId,
+    data.capabilityGovernedHoldsGrants
+  )
   return rows
 }
 
@@ -486,7 +494,9 @@ export function dispatchAfterBatchInsert(
   requestId: string,
   actorUserId: string | null | undefined,
   /** The gate's subject for the auto-fire pass; see {@link InsertRowData.capabilityGovernedUserId}. */
-  capabilityGovernedUserId: string | null
+  capabilityGovernedUserId: string | null,
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 ): void {
   void fireTableTrigger(
     table.id,
@@ -511,6 +521,7 @@ export function dispatchAfterBatchInsert(
     requestId,
     triggeredByUserId: actorUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (batchInsertRows) failed:', err, { requestId }))
 }
 
@@ -1019,6 +1030,7 @@ export async function upsertRow(
     requestId,
     triggeredByUserId: data.userId,
     capabilityGovernedUserId: data.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (upsertRow) failed:', err, { requestId }))
 
   return result
@@ -2251,6 +2263,7 @@ export async function updateRow(
           requestId,
           triggeredByUserId: data.actorUserId,
           capabilityGovernedUserId: data.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
         })
       } catch (err) {
         logger.error('cancel+rerun for in-flight downstream groups failed:', err, { requestId })
@@ -2266,6 +2279,7 @@ export async function updateRow(
     requestId,
     triggeredByUserId: data.actorUserId,
     capabilityGovernedUserId: data.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
   }).catch((err) => logger.error('auto-dispatch (updateRow) failed:', err, { requestId }))
 
   return updatedRow
@@ -2523,7 +2537,9 @@ function dispatchBulkUpdateEffects(
   requestId: string,
   actorUserId: BulkUpdateData['actorUserId'],
   /** The gate's subject for the auto-fire pass; see {@link BulkUpdateData.capabilityGovernedUserId}. */
-  capabilityGovernedUserId: string | null
+  capabilityGovernedUserId: string | null,
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 ): void {
   const affectedRowIdSet = new Set(affectedRowIds)
   const affectedRows = rows.filter((row) => affectedRowIdSet.has(row.id))
@@ -2557,6 +2573,7 @@ function dispatchBulkUpdateEffects(
     requestId,
     triggeredByUserId: actorUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   }).catch((error) =>
     logger.error('auto-dispatch (updateRowsByFilter) failed:', error, { requestId })
   )
@@ -2671,7 +2688,8 @@ export async function updateRowsByFilter(
         now,
         requestId,
         data.actorUserId,
-        data.capabilityGovernedUserId
+        data.capabilityGovernedUserId,
+        data.capabilityGovernedHoldsGrants
       )
       afterId = nextAfterId
       if (batchRows.length < TABLE_LIMITS.UPDATE_BATCH_SIZE) break
@@ -2729,7 +2747,8 @@ export async function updateRowsByFilter(
     now,
     requestId,
     data.actorUserId,
-    data.capabilityGovernedUserId
+    data.capabilityGovernedUserId,
+    data.capabilityGovernedHoldsGrants
   )
 
   return {
@@ -3095,6 +3114,7 @@ export async function batchUpdateRowsWithTx(
               requestId,
               triggeredByUserId: data.actorUserId,
               capabilityGovernedUserId: data.capabilityGovernedUserId,
+              capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
             })
           }
         } catch (err) {
@@ -3114,6 +3134,7 @@ export async function batchUpdateRowsWithTx(
         requestId,
         triggeredByUserId: data.actorUserId,
         capabilityGovernedUserId: data.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
       }).catch((err) => logger.error('auto-dispatch (batchUpdateRows) failed:', err, { requestId }))
     }
   }

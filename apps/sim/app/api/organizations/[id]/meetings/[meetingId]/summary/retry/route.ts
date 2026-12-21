@@ -8,6 +8,11 @@ export const POST = defineInternalJsonRoute({
   contract: retryMeetingSummaryContract,
   operation: retryMeetingSummary.operation,
   useCase: retryMeetingSummary,
-  mapInput: ({ params }) => ({ organizationId: params.id, meetingId: params.meetingId }),
+  parseOptions: { optionalJsonBody: true },
+  mapInput: ({ params, body }) => ({
+    organizationId: params.id,
+    meetingId: params.meetingId,
+    replaceEdits: body?.replaceEdits ?? false,
+  }),
   present: presentMeeting,
 })

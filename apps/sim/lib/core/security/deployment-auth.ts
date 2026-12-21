@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
 import type { NextRequest } from 'next/server'
 import {
+  deploymentAuthCookieName,
   type DeploymentAuthKind,
   type DeploymentAuthResource,
-  deploymentAuthCookieName,
 } from '@/lib/core/security/deployment'
 import {
   type DeploymentAuthBody,

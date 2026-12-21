@@ -62,7 +62,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
       return (
         <ChipModalBody>
           <p
-            className='flex items-center gap-2 px-2 py-6 text-[var(--text-muted)] text-sm'
+            className='flex items-center gap-2 px-2 py-6 text-sm text-[var(--text-muted)]'
             role='status'
           >
             <Loader animate className='size-[14px]' />
@@ -75,7 +75,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     if (blocked || run) {
       return (
         <ChipModalBody>
-          <p className='text-pretty px-2 py-6 text-[var(--text-body)] text-sm'>
+          <p className='px-2 py-6 text-sm text-pretty text-[var(--text-body)]'>
             {blocked
               ? BLOCKED_TEXT[blocked]
               : `${run?.startedBy?.name ?? 'Another admin'} is adding links now. Look again when that finishes.`}
@@ -101,7 +101,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     if (items.data.length === 0) {
       return (
         <ChipModalBody>
-          <p className='px-2 py-6 text-[var(--text-body)] text-sm'>
+          <p className='px-2 py-6 text-sm text-[var(--text-body)]'>
             There are no new links to add.
           </p>
         </ChipModalBody>
@@ -178,7 +178,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
     <>
       <ChipModalBody>
         <div className='flex flex-col gap-3 px-2'>
-          <p className='text-pretty text-[var(--text-body)] text-sm'>
+          <p className='text-sm text-pretty text-[var(--text-body)]'>
             Everyone in your organization can see and use these. Each link belongs to the person who
             made it, or to you if they aren't in Sim.
           </p>

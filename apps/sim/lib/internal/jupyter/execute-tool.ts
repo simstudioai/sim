@@ -109,6 +109,7 @@ export const executeJupyterTool: InternalToolOperationHandler<
     try {
       const response = await executeJupyterUpload(parsed.data, {
         userId: context.userId,
+        workspaceId: context.workspaceId,
         requestId,
         signal,
       })

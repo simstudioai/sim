@@ -1,3 +1,7 @@
+import {
+  MEET_SPEAKER_NAME_MAX_LENGTH,
+  MEET_SPEAKER_TURNS_MAX,
+} from '@sim/browser-extension-protocol'
 import type { ImportSource } from '@sim/db/schema'
 
 const MINUTE_MS = 60_000
@@ -33,8 +37,17 @@ export const MEETING_TITLE_MAX_LENGTH = 300
 export const MEETING_ATTENDEES_MAX = 200
 /** Characters of a calendar invite that are kept and shown. */
 export const MEETING_INVITE_MAX_LENGTH = 20_000
+/** The highest a transcript line may be numbered: more lines than any three-hour meeting has. */
+export const MEETING_SEQ_MAX = 1_000_000
 export const MEETING_SEGMENT_BATCH_MAX = 200
 export const MEETING_SPEAKER_BATCH_MAX = 1_000
+/** As many voices as the recorder numbers. */
+export const MEETING_SPEAKERS_MAX = 999
+export const MEETING_SPEAKER_NAME_MAX_LENGTH = MEET_SPEAKER_NAME_MAX_LENGTH
+/** Who the meeting app showed speaking, per upload. */
+export const MEETING_SPEAKER_TURN_BATCH_MAX = MEET_SPEAKER_TURNS_MAX
+/** Who the meeting app showed speaking, per meeting: a change every half second for three hours. */
+export const MEETING_SPEAKER_TURNS_MAX = 21_600
 export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
 /** Counted for each transcript line on top of its text, so that empty lines have a limit too. */
 export const MEETING_LINE_OVERHEAD_BYTES = 32
@@ -80,6 +93,11 @@ export const MEETING_SHARE_BATCH_MAX = 50
 export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
   glean: 'Glean',
 }
+
+/** The most audio one track of one capture may upload: about 3 hours at the recorder's bitrate, doubled. */
+export const MEETING_AUDIO_MAX_BYTES = 64 * 1024 * 1024
+/** The most stretches one track's audio may be cut into: each pause, switch of device or sleep is one. */
+export const MEETING_AUDIO_TIMELINE_MAX = 10_000
 
 /** Less speech than this is not worth summarizing. */
 export const MEETING_MIN_SPEECH_MS = MINUTE_MS

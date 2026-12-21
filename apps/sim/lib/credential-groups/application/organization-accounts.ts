@@ -53,7 +53,7 @@ import {
   listViewerOrganizationMcpAccounts,
 } from '@/lib/credential-groups/viewer-accounts'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
-import { listSavedSearchCredentials } from '@/lib/sim-search/live/accounts'
+import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
 
 export const organizationAccountOperations = {
   read: defineOrganizationOperation({

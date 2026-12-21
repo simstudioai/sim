@@ -18,6 +18,10 @@
  * entity's ledger total: rows from a member who departed the organization
  * mid-period stay stamped to the organization, and a member's pre-join rows
  * are user-stamped, so they can never appear under an organization entity.
+ *
+ * Reads for a Stripe period come from the usage cost rollup once it serves sums by week, which
+ * gives the same exact costs from one row per day (see `lib/billing/usage-rollup/read.ts`), and
+ * sum the ledger until then.
  */
 
 import { db } from '@sim/db'
@@ -26,6 +30,7 @@ import { createLogger } from '@sim/logger'
 import { and, eq, gte, lt, or, sql, sum } from 'drizzle-orm'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
 import type { BillingEntity, UsageQueryPeriod } from '@/lib/billing/core/usage-log'
+import { readRolledUpWeeks, refreshWeeks, weekIndexSql } from '@/lib/billing/usage-rollup/read'
 import type { DbClient } from '@/lib/db/types'
 
 const logger = createLogger('WeeklyRefresh')
@@ -50,6 +55,9 @@ interface BillingPeriodUsageWithWeeklyRefreshParams {
  * membership is the captured period-start stamp alone — created-at only
  * buckets rows into weeks, clamped into the period (see
  * `computeWeeklyRefreshConsumed` for why).
+ *
+ * A reporting window always reads the ledger: its total is cut by creation time, which can split a
+ * rollup bucket.
  */
 export async function computeBillingPeriodUsageWithWeeklyRefresh(
   params: BillingPeriodUsageWithWeeklyRefreshParams,
@@ -64,10 +72,9 @@ export async function computeBillingPeriodUsageWithWeeklyRefresh(
     weeklyRefreshDollars,
     seats = 1,
   } = params
-  const now = new Date()
-  const cap = refreshPeriodEnd && refreshPeriodEnd < now ? refreshPeriodEnd : now
+  const weeks = refreshWeeks(refreshPeriodStart, refreshPeriodEnd)
   const weeklyAllowanceDollars = weeklyRefreshDollars * seats
-  const refreshWindowActive = cap > refreshPeriodStart
+  const refreshWindowActive = weeks.cap > refreshPeriodStart
   const refreshFilter = refreshWindowActive
     ? eq(usageLog.billingPeriodStart, refreshPeriodStart)
     : sql<boolean>`false`
@@ -88,23 +95,23 @@ export async function computeBillingPeriodUsageWithWeeklyRefresh(
       ? eq(usageLog.billingPeriodStart, billingPeriod.start)
       : or(ledgerPeriodFilter, refreshFilter)
 
-  const startEpoch = Math.floor(refreshPeriodStart.getTime() / 1000)
-  const capEpoch = Math.floor(cap.getTime() / 1000)
   const rows = await readLedgerBounded(
     executor,
-    (tx) =>
-      tx
+    async (tx) => {
+      const rolledUp =
+        refreshWindowActive && sameCapturedPeriodStart
+          ? await readRolledUpWeeks(tx, billingEntity, weeks, billingPeriod.end)
+          : null
+      if (rolledUp) return rolledUp
+      return tx
         .select({
-          weekIndex:
-            sql<number>`FLOOR((LEAST(GREATEST(EXTRACT(EPOCH FROM ${usageLog.createdAt}), ${startEpoch}), ${capEpoch - 1}) - ${startEpoch}) / 604800)`.as(
-              'week_index'
-            ),
-          ledgerTotal:
+          weekIndex: weekIndexSql(usageLog.createdAt, weeks).as('week_index'),
+          periodTotal:
             sql<string>`SUM(SUM(${usageLog.cost}) FILTER (WHERE ${ledgerPeriodFilter})) OVER ()`.as(
-              'ledger_total'
+              'period_total'
             ),
-          refreshWeekTotal: sql<string>`SUM(${usageLog.cost}) FILTER (WHERE ${refreshFilter})`.as(
-            'refresh_week_total'
+          weekTotal: sql<string>`SUM(${usageLog.cost}) FILTER (WHERE ${refreshFilter})`.as(
+            'week_total'
           ),
         })
         .from(usageLog)
@@ -115,18 +122,19 @@ export async function computeBillingPeriodUsageWithWeeklyRefresh(
             scanFilter
           )
         )
-        .groupBy(sql`week_index`),
+        .groupBy(sql`week_index`)
+    },
     budgetMs
   )
 
   let refreshConsumed = 0
   for (const row of rows) {
-    const weekUsage = Number.parseFloat(row.refreshWeekTotal ?? '0')
+    const weekUsage = Number.parseFloat(row.weekTotal ?? '0')
     refreshConsumed += Math.min(weekUsage, weeklyAllowanceDollars)
   }
 
   return {
-    ledgerUsage: Number.parseFloat(rows[0]?.ledgerTotal ?? '0'),
+    ledgerUsage: Number.parseFloat(rows[0]?.periodTotal ?? '0'),
     refreshConsumed,
   }
 }
@@ -159,12 +167,11 @@ export async function computeWeeklyRefreshConsumed(
 
   const weeklyAllowanceDollars = weeklyRefreshDollars * seats
 
-  const now = new Date()
-  const cap = periodEnd && periodEnd < now ? periodEnd : now
+  const weeks = refreshWeeks(periodStart, periodEnd)
 
-  if (cap <= periodStart) return 0
+  if (weeks.cap <= periodStart) return 0
 
-  const dayCount = Math.ceil((cap.getTime() - periodStart.getTime()) / MS_PER_DAY)
+  const dayCount = Math.ceil((weeks.cap.getTime() - periodStart.getTime()) / MS_PER_DAY)
   if (dayCount > MAX_BILLING_PERIOD_DAYS) {
     throw new Error('Billing period exceeds the supported annual bound')
   }
@@ -174,15 +181,12 @@ export async function computeWeeklyRefreshConsumed(
   // a straggler row written after the rollover (billing attribution is frozen
   // at run start) is billed by the stamp-based close, so it must consume
   // refresh in the period's final week rather than fall out of the deduction.
-  const startEpoch = Math.floor(periodStart.getTime() / 1000)
-  const capEpoch = Math.floor(cap.getTime() / 1000)
-  const rows = await readLedgerBounded(executor, (tx) =>
-    tx
+  const rows = await readLedgerBounded(executor, async (tx) => {
+    const rolledUp = await readRolledUpWeeks(tx, billingEntity, weeks)
+    if (rolledUp) return rolledUp
+    return tx
       .select({
-        weekIndex:
-          sql<number>`FLOOR((LEAST(GREATEST(EXTRACT(EPOCH FROM ${usageLog.createdAt}), ${startEpoch}), ${capEpoch - 1}) - ${startEpoch}) / 604800)`.as(
-            'week_index'
-          ),
+        weekIndex: weekIndexSql(usageLog.createdAt, weeks).as('week_index'),
         weekTotal: sum(usageLog.cost).as('week_total'),
       })
       .from(usageLog)
@@ -194,7 +198,7 @@ export async function computeWeeklyRefreshConsumed(
         )
       )
       .groupBy(sql`week_index`)
-  )
+  })
 
   let totalConsumed = 0
   for (const row of rows) {

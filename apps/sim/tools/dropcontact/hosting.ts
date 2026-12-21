@@ -9,15 +9,9 @@ export const DROPCONTACT_API_KEY_PREFIX = 'DROPCONTACT_API_KEY'
 /**
  * Dollar cost of a single Dropcontact credit.
  *
- * Dropcontact's Starter plan is €79/month for 500 credits (≈ $0.158/credit at
- * parity). Credits are only deducted when a verified business email is
- * successfully returned; no charge if no email is found.
- *
- * Pricing source: https://www.dropcontact.com/pricing (retrieved 2026-05)
- *
- * NOTE: This is an approximation based on the Starter plan rate. Actual
- * per-credit cost varies by plan tier and currency. A human should verify
- * before deploying hosted-key billing.
+ * Credits are only deducted when a verified business email is successfully
+ * returned; no charge if no email is found. Approximated from Dropcontact's
+ * public list price: https://www.dropcontact.com/pricing
  */
 export const DROPCONTACT_CREDIT_USD = 0.17
 

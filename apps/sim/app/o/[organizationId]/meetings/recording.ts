@@ -1,6 +1,6 @@
 import {
-  type DesktopMeetingRecording,
   describeRecording,
+  type DesktopMeetingRecording,
   type MeetingMessage,
   type MeetingRemedy,
 } from '@sim/desktop-bridge'
@@ -24,7 +24,7 @@ interface RecordingMessage extends MeetingMessage {
 export function recordingMessage(recording: DesktopMeetingRecording): RecordingMessage | null {
   const message = describeRecording(recording)
   if (!message) return null
-  const { text, remedy } = message
+  const { remedy, ...rest } = message
   // Signing in is the app's own to offer: this page is only there for someone signed in.
-  return remedy && remedy.type !== 'sign-in' ? { text, remedy } : { text }
+  return remedy && remedy.type !== 'sign-in' ? { ...rest, remedy } : rest
 }

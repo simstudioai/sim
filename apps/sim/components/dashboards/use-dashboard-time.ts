@@ -7,8 +7,8 @@ import { getBrowserTimezone } from '@sim/utils/timezone'
 import { useIsFetching } from '@tanstack/react-query'
 import type { DashboardRange, DashboardTime } from '@/lib/dashboards/spec'
 import {
-  type DashboardTimeRange,
   dashboardRangeFromCalendar,
+  type DashboardTimeRange,
   parseDashboardCustomRange,
   relativeDashboardRange,
 } from '@/lib/dashboards/time'

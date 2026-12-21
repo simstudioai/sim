@@ -180,7 +180,8 @@ describe('POST /api/table/[tableId]/import', () => {
       expect.anything(),
       expect.anything(),
       'user-1',
-      'user-1'
+      'user-1',
+      true
     )
   })
 
@@ -204,7 +205,8 @@ describe('POST /api/table/[tableId]/import', () => {
       expect.anything(),
       expect.anything(),
       'billing-owner',
-      null
+      null,
+      false
     )
   })
 

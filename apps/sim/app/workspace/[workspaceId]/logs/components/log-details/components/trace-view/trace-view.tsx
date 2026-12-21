@@ -7,8 +7,8 @@ import {
   Button,
   ChevronDown,
   ChipInput,
-  Code,
   cn,
+  Code,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -363,12 +363,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
           <Tooltip.Content side='right' className='max-w-[320px]'>
             <div className='flex flex-col gap-0.5'>
               <span>{getDisplayName(span)}</span>
-              <span className='text-[var(--text-tertiary)] text-caption'>
+              <span className='text-caption text-[var(--text-tertiary)]'>
                 {formatDuration(duration, { precision: 2 }) || '—'}
                 {offsetMs > 0 && ` · +${formatDuration(offsetMs, { precision: 2 })}`}
               </span>
               {pctOfTotal !== null && pctOfTotal >= 0.1 && (
-                <span className='text-[var(--text-tertiary)] text-caption'>
+                <span className='text-caption text-[var(--text-tertiary)]'>
                   {pctOfTotal.toFixed(pctOfTotal >= 10 ? 0 : 1)}% of total
                   {pctOfParent !== null &&
                     pctOfParent >= 0.1 &&
@@ -378,7 +378,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
             </div>
           </Tooltip.Content>
         </Tooltip.Root>
-        <span className='shrink-0 text-[var(--text-tertiary)] text-caption tabular-nums'>
+        <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
           {formatDuration(duration, { precision: 2 })}
         </span>
       </div>
@@ -658,7 +658,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpan | null }) {
   if (!span) {
     return (
-      <div className='flex h-full items-center justify-center p-6 text-[var(--text-tertiary)] text-caption'>
+      <div className='flex h-full items-center justify-center p-6 text-caption text-[var(--text-tertiary)]'>
         Select a step to see details.
       </div>
     )
@@ -747,7 +747,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
           >
             {getDisplayName(span)}
           </h3>
-          <div className='flex items-center gap-1.5 text-[var(--text-tertiary)] text-caption'>
+          <div className='flex items-center gap-1.5 text-caption text-[var(--text-tertiary)]'>
             <Badge variant={hasError ? 'red' : 'green'} size='sm'>
               {statusLabel}
             </Badge>
@@ -802,7 +802,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
       )}
 
       {Number.isFinite(startedAt) && Number.isFinite(endedAt) && startedAt > 0 && endedAt > 0 && (
-        <div className='flex items-center justify-between text-[var(--text-tertiary)] text-caption'>
+        <div className='flex items-center justify-between text-caption text-[var(--text-tertiary)]'>
           <span title={new Date(startedAt).toISOString()} suppressHydrationWarning>
             Started {new Date(startedAt).toLocaleTimeString()}
           </span>
@@ -997,7 +997,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
 
   if (!traceSpans || traceSpans.length === 0) {
     return (
-      <div className='flex h-full items-center justify-center text-[var(--text-tertiary)] text-caption'>
+      <div className='flex h-full items-center justify-center text-caption text-[var(--text-tertiary)]'>
         No trace for this run
       </div>
     )
@@ -1006,7 +1006,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   return (
     <div className='-mx-3.5 flex h-full min-h-0 flex-col'>
       {/* Header strip */}
-      <div className='flex items-center gap-2 border-[var(--border)] border-b px-3.5 pb-2'>
+      <div className='flex items-center gap-2 border-b border-[var(--border)] px-3.5 pb-2'>
         <Badge variant={runStatus === 'error' ? 'red' : 'green'} size='sm' className='shrink-0'>
           {runStatus === 'error' ? 'Error' : 'Success'}
         </Badge>
@@ -1020,16 +1020,16 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             Jump to error
           </Button>
         )}
-        <span className='shrink-0 text-[var(--text-secondary)] text-caption tabular-nums'>
+        <span className='shrink-0 text-caption text-[var(--text-secondary)] tabular-nums'>
           {formatDuration(totalDuration, { precision: 2 }) || '—'}
         </span>
-        <span className='shrink-0 text-[var(--text-tertiary)] text-caption'>
+        <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
           {blockCount} {blockCount === 1 ? 'span' : 'spans'}
         </span>
         {(() => {
           const rootCost = formatCostAmount(runCostDollars ?? normalizedSpans[0]?.cost?.total)
           return rootCost ? (
-            <span className='shrink-0 text-[var(--text-tertiary)] text-caption tabular-nums'>
+            <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
               {rootCost}
             </span>
           ) : null
@@ -1103,7 +1103,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           role='tree'
         >
           {flatList.length === 0 && (
-            <div className='p-3 text-[var(--text-tertiary)] text-caption'>No steps found</div>
+            <div className='p-3 text-caption text-[var(--text-tertiary)]'>No steps found</div>
           )}
           {flatList.map((entry) => {
             const id = getSpanId(entry.span)
@@ -1137,7 +1137,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             document.body.style.userSelect = 'none'
           }}
         >
-          <div className='-left-1 -right-1 absolute inset-y-0' />
+          <div className='absolute inset-y-0 -right-1 -left-1' />
         </div>
         <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
           <TraceDetailPane span={selectedSpan} />

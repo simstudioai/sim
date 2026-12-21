@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { calendarReader, EVENTS_PER_PAGE, readPages } from '@/lib/meetings/calendar/http'
 import {
-  type CalendarSource,
-  type CalendarWindow,
   calendarEvent,
   calendarIdentifier,
+  type CalendarSource,
+  type CalendarWindow,
 } from '@/lib/meetings/calendar/source'
 import { readGoogleErrorDetails } from '@/connectors/google-workspace/api-errors'
 

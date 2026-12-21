@@ -39,8 +39,8 @@ import { MEMBER_TOMBSTONE_RECONCILE_PAGES_PER_RUN } from '@/lib/knowledge/connec
 import {
   assertSyncLeaseHeldInTx,
   createMemberSyncLease,
-  SyncLockLostException,
   stillHoldsMemberSyncLock,
+  SyncLockLostException,
 } from '@/lib/knowledge/connectors/sync-lock'
 
 /**

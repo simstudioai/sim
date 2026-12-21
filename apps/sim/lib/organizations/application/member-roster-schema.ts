@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 
 export const rosterWorkspaceAccessSchema = z.object({
   workspaceId: z.string(),
@@ -11,6 +12,10 @@ export const rosterWorkspaceAccessSchema = z.object({
    */
   roleSource: z.enum(['owner', 'explicit', 'org-admin']),
   isBilledAccount: z.boolean(),
+  /** A departed member's retired workspace: access can still be removed, but not changed. */
+  isRetired: z.boolean().optional(),
+  /** The person's own member workspace, which they cannot be removed from. */
+  isOwnMemberWorkspace: z.boolean().optional(),
 })
 
 export const rosterMemberSchema = z.object({
@@ -58,11 +63,33 @@ export const organizationRosterSchema = z.object({
       team: z.object({ ownerId: z.string(), billedAccountUserId: z.string() }).optional(),
     })
   ),
+  /**
+   * The caller's own standing, which a paged roster may not list on the page they read.
+   * `isRoleDirectoryManaged` is read for owners and admins only, like the members' own.
+   */
+  viewer: z
+    .object({
+      role: organizationRoleSchema,
+      isRoleDirectoryManaged: z.boolean().optional(),
+    })
+    .optional(),
+  /** Every person a paged roster lists for its search, across pages; sent with the first page only. */
+  memberTotal: z.number().int().min(0).optional(),
+})
+
+/** One person on the roster, with every workspace they can open. */
+export const rosterMemberDetailSchema = z.object({
+  member: rosterMemberSchema.omit({ workspaces: true }),
+  /** Every workspace they can open, those their organization role gives them included. */
+  workspaces: z.array(rosterWorkspaceAccessSchema),
+  /** The organization's team workspaces, which an admin can add them to. */
+  teamWorkspaces: z.array(z.object({ id: z.string(), name: z.string() })),
 })
 
 export type OrganizationRoster = z.infer<typeof organizationRosterSchema>
 export type RosterWorkspaceAccess = z.infer<typeof rosterWorkspaceAccessSchema>
 export type RosterMember = z.infer<typeof rosterMemberSchema>
+export type RosterMemberDetail = z.infer<typeof rosterMemberDetailSchema>
 
 /**
  * A member's access to every workspace in the roster: their own `workspaces`, plus, for an

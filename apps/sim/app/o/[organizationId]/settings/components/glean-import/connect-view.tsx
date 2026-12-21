@@ -20,7 +20,7 @@ export function ConnectView({ sections, action, account }: ConnectViewProps) {
   return (
     <>
       <div className='flex flex-col items-start gap-4'>
-        <p className='max-w-[60ch] text-pretty text-[var(--text-body)] text-sm'>
+        <p className='max-w-[60ch] text-sm text-pretty text-[var(--text-body)]'>
           Copy what you have in Glean into Sim, and keep it up to date. You see everything before
           it's imported, and nothing in Glean changes.
         </p>
@@ -43,7 +43,7 @@ export function ConnectView({ sections, action, account }: ConnectViewProps) {
           ))}
         </dl>
       </SettingsSection>
-      <p className='text-[var(--text-muted)] text-caption'>{describePrivacy(sections)}</p>
+      <p className='text-caption text-[var(--text-muted)]'>{describePrivacy(sections)}</p>
     </>
   )
 }

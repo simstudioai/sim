@@ -1,6 +1,5 @@
 import { db, mothershipInboxAllowedSender, permissions, user } from '@sim/db'
 import { createLogger } from '@sim/logger'
-import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { addInboxSenderContract, removeInboxSenderContract } from '@/lib/api/contracts/inbox'
@@ -8,6 +7,7 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { hasWorkspaceInboxAccess } from '@/lib/billing/core/subscription'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { addInboxSender, removeInboxSender } from '@/lib/mothership/inbox/senders'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
@@ -34,7 +34,11 @@ export const GET = withRouteHandler(
     }
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
-    if (await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use')) {
+    if (
+      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
+        grants: true,
+      })
+    ) {
       return capabilityRefusalResponse('inbox.use')
     }
 
@@ -95,7 +99,11 @@ export const POST = withRouteHandler(
     }
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
-    if (await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use')) {
+    if (
+      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
+        grants: true,
+      })
+    ) {
       return capabilityRefusalResponse('inbox.use')
     }
 
@@ -103,33 +111,15 @@ export const POST = withRouteHandler(
       const parsed = await parseRequest(addInboxSenderContract, req, context)
       if (!parsed.success) return parsed.response
       const { email, label } = parsed.data.body
-      const normalizedEmail = email.toLowerCase()
-
-      const [existing] = await db
-        .select({ id: mothershipInboxAllowedSender.id })
-        .from(mothershipInboxAllowedSender)
-        .where(
-          and(
-            eq(mothershipInboxAllowedSender.workspaceId, workspaceId),
-            eq(mothershipInboxAllowedSender.email, normalizedEmail)
-          )
-        )
-        .limit(1)
-
-      if (existing) {
+      const sender = await addInboxSender({
+        workspaceId,
+        actorId: session.user.id,
+        email,
+        label,
+      })
+      if (!sender) {
         return NextResponse.json({ error: 'Sender already exists' }, { status: 409 })
       }
-
-      const [sender] = await db
-        .insert(mothershipInboxAllowedSender)
-        .values({
-          id: generateId(),
-          workspaceId,
-          email: normalizedEmail,
-          label: label || null,
-          addedBy: session.user.id,
-        })
-        .returning()
 
       return NextResponse.json({ sender })
     } catch (error) {
@@ -159,7 +149,11 @@ export const DELETE = withRouteHandler(
     }
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
-    if (await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use')) {
+    if (
+      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
+        grants: true,
+      })
+    ) {
       return capabilityRefusalResponse('inbox.use')
     }
 
@@ -168,14 +162,7 @@ export const DELETE = withRouteHandler(
       if (!parsed.success) return parsed.response
       const { senderId } = parsed.data.body
 
-      await db
-        .delete(mothershipInboxAllowedSender)
-        .where(
-          and(
-            eq(mothershipInboxAllowedSender.id, senderId),
-            eq(mothershipInboxAllowedSender.workspaceId, workspaceId)
-          )
-        )
+      await removeInboxSender({ workspaceId, actorId: session.user.id, senderId })
 
       return NextResponse.json({ ok: true })
     } catch (error) {

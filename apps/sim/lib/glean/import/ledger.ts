@@ -177,6 +177,8 @@ export const GLEAN_IMPORT_NOTES = [
   'instructions_missing',
   /** Glean lists a change to the chat well after the last message it gave. */
   'end_unsure',
+  /** Glean gave the chat without its opening question, or does not mark it as finished. */
+  'messages_missing',
   /** Glean counts more in the project than it gave. */
   'items_missing',
 ] as const

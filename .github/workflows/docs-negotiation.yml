@@ -1,4 +1,4 @@
-name: docs content negotiation
+name: docs-negotiation
 
 on:
   pull_request:
@@ -15,6 +15,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/docs-negotiation.yml'
+      - '.github/actions/apt-snapshot/**'
       - '.github/actions/docs-content-cache/**'
       - '.github/actions/cache/**'
       - '.github/actions/setup/**'
@@ -36,6 +37,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/docs-negotiation.yml'
+      - '.github/actions/apt-snapshot/**'
       - '.github/actions/docs-content-cache/**'
       - '.github/actions/cache/**'
       - '.github/actions/setup/**'
@@ -76,7 +78,7 @@ concurrency:
 jobs:
   benchmark:
     if: github.event_name == 'workflow_dispatch' && inputs.benchmark
-    name: docs benchmark (${{ matrix.target }})
+    name: benchmark (${{ matrix.target }})
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 150
     strategy:
@@ -104,8 +106,16 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: .readiness-harness
-          sparse-checkout: apps/docs/scripts/benchmark-readiness.ts
+          sparse-checkout: |
+            /apps/docs/scripts/benchmark-readiness.ts
+            /.github/actions/apt-snapshot/
+            /.github/scripts/install-playwright.sh
           sparse-checkout-cone-mode: false
+      # From the harness checkout: the measured revision may predate the action.
+      - name: Install the browser's system packages
+        uses: ./.readiness-harness/.github/actions/apt-snapshot
+        with:
+          set: chromium
       - name: Prepare measurements
         env:
           GH_TOKEN: ${{ github.token }}
@@ -121,7 +131,7 @@ jobs:
             REVISION=$(git rev-parse HEAD)
           fi
           echo "DOCS_BENCHMARK_REVISION=$REVISION" >> "$GITHUB_ENV"
-          bunx --no-install playwright install --with-deps chromium
+          bash .readiness-harness/.github/scripts/install-playwright.sh chromium
       - name: Build measured production docs
         id: build
         if: matrix.target == 'build'
@@ -170,7 +180,7 @@ jobs:
 
   changes:
     if: github.event_name != 'workflow_dispatch' || !inputs.benchmark
-    name: docs changes
+    name: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -179,15 +189,23 @@ jobs:
       docs_platform: ${{ steps.classify.outputs.docs_platform }}
       docs_matrix: ${{ steps.classify.outputs.docs_matrix }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run 27 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-history
           fetch-depth: 0
           filter: blob:none
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-history
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
@@ -208,13 +226,24 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
-    name: docs build
+    name: build
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 45
     env:
       DATABASE_URL: postgresql://docs_test:docs_test@127.0.0.1:1/docs_test
     steps:
-      - name: Checkout code
+      # The writable mirror is shared per repository, so only trusted PR jobs use it, as in
+      # checks.yml; forks and pushes keep a plain checkout. Full history dates the pages
+      # (compile-content.ts), and the mirror already holds every object.
+      - &checkout-history-mirror
+        name: Checkout code (mirror)
+        if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 0
+      - &checkout-history-plain
+        name: Checkout code
+        if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 0
@@ -260,7 +289,7 @@ jobs:
   source:
     needs: changes
     if: needs.changes.outputs.docs_site == 'true'
-    name: docs source
+    name: source
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 45
     env:
@@ -270,11 +299,8 @@ jobs:
       DOCS_HEADER_REPORT_PATH: ${{ github.workspace }}/apps/docs/test-results/docs-headers.json
       GITLAB_EXPORT_REPORT_PATH: ${{ github.workspace }}/apps/docs/test-results/gitlab-export.json
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          fetch-depth: 0
-          filter: blob:none
+      - *checkout-history-mirror
+      - *checkout-history-plain
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
@@ -314,7 +340,7 @@ jobs:
   acceptance:
     if: needs.changes.outputs.docs == 'true'
     needs: [changes, build]
-    name: docs acceptance (${{ matrix.group }})
+    name: acceptance (${{ matrix.group }})
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 45
     strategy:
@@ -363,7 +389,11 @@ jobs:
       DOCS_PROVIDER_E2E_BASE_URL: http://127.0.0.1:3001
       DOCS_PROVIDER_E2E_REPORT_PATH: ${{ github.workspace }}/apps/docs/test-results/platform-consumer/report.json
     steps:
+      - name: Checkout code (mirror)
+        if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
       - name: Checkout code
+        if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -392,6 +422,11 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
+      - name: Install the browser's system packages
+        if: matrix.group == 'chromium' || (matrix.group == 'webkit' && vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
+        uses: ./.github/actions/apt-snapshot
+        with:
+          set: ${{ matrix.group }}
       - name: Install the selected navigation browser
         if: matrix.group == 'chromium' || (matrix.group == 'webkit' && vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
         env:
@@ -491,7 +526,7 @@ jobs:
   http:
     if: always() && (github.event_name != 'workflow_dispatch' || !inputs.benchmark)
     needs: [changes, build, source, acceptance]
-    name: docs HTTP
+    name: http
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -27,14 +27,13 @@ describe('withCalculatedFormulas', () => {
   })
   afterAll(resetEnvFlagsMock)
 
-  const recalculated = Buffer.from('PK\x03\x04 recalculated workbook')
-
   it.each([
     ['a formula openpyxl saved with an empty value', '<c r="A1"><f>SUM(B1:B2)</f><v></v></c>'],
     ['a formula saved with no value at all', '<c r="A1"><f>B1*2</f></c>'],
     ['a shared formula without a value', '<c r="A1" s="1"/><c r="B1"><f t="shared" si="0"/></c>'],
   ])('recalculates a workbook with %s', async (_name, cells) => {
     const workbook = await workbookWith(cells)
+    const recalculated = await workbookWith('<c r="A1"><f>B1*2</f><v>4</v></c>')
     executeInSandboxMock.mockResolvedValue({
       exportedFileContent: recalculated.toString('base64'),
     })
@@ -80,6 +79,24 @@ describe('withCalculatedFormulas', () => {
   ])('keeps the original workbook when %s', async (_name, sandboxResult) => {
     const workbook = await workbookWith('<c r="A1"><f>B1*2</f><v></v></c>')
     executeInSandboxMock.mockResolvedValue(sandboxResult)
+
+    expect(await withCalculatedFormulas(workbook, 'model.xlsx')).toBe(workbook)
+  })
+
+  it.each([
+    [
+      'a truncated workbook',
+      async () => {
+        const whole = await workbookWith('<c r="A1"><f>B1*2</f><v>4</v></c>')
+        return whole.subarray(0, whole.length / 2)
+      },
+    ],
+    ['an empty archive', () => new JSZip().generateAsync({ type: 'nodebuffer' })],
+  ])('keeps the original workbook when the sandbox returns %s', async (_name, output) => {
+    const workbook = await workbookWith('<c r="A1"><f>B1*2</f><v></v></c>')
+    executeInSandboxMock.mockResolvedValue({
+      exportedFileContent: (await output()).toString('base64'),
+    })
 
     expect(await withCalculatedFormulas(workbook, 'model.xlsx')).toBe(workbook)
   })

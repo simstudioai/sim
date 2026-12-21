@@ -54,6 +54,7 @@ function workspaceExecutionPrincipal(owner = tenant) {
   return {
     kind: 'delegated' as const,
     serviceId: 'copilot' as const,
+    userIsActing: true,
     subjectUserId: owner.ownerId,
     workspaceId: owner.workspaceId,
     delegationId: `function-execute:${generateId()}`,
@@ -162,6 +163,7 @@ describe('workbench entitlements for a Mothership Function execution', () => {
       principal: createTrustedOrganizationCopilotPrincipal(
         {
           userId: tenant.ownerId,
+          userIsActing: true,
           organizationId: tenant.orgId,
           chatId,
           delegationId: `function-execute:${generateId()}`,

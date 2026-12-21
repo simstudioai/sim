@@ -52,6 +52,7 @@ export const executeServiceNowTool: InternalToolOperationHandler = async (reques
       requestId: request.requestId,
       signal: request.signal,
       userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

@@ -15,6 +15,7 @@ import {
   type CaptureCommand,
   type CaptureEvent,
   MEETING_TRACKS,
+  type Microphone,
   type NoSpeechSession,
   PAUSE_LINGER_MS,
 } from '@/shared/meeting-capture'
@@ -40,6 +41,10 @@ interface CaptureWindowDeps {
   onEvent(event: CaptureEvent): void
   onCrash(): void
   openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
+  /** The microphone chosen to hear the person through; null is this Mac's default. */
+  microphone(): string | null
+  /** The microphones this Mac has, as the page last saw them. */
+  onMicrophones(microphones: Microphone[]): void
 }
 
 /**
@@ -128,6 +133,8 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
       setTimeout(() => {
         if (hearing) command({ type: 'retry', track })
       }, retryInMs)
+    } else if (event.type === 'microphones') {
+      deps.onMicrophones(event.microphones)
     } else {
       deps.onEvent(event)
     }
@@ -207,15 +214,21 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
   }
 
   return {
-    start(elapsedMs) {
+    start(elapsedMs, keepAudio) {
       if (lingering) clearTimeout(lingering)
       win ??= open()
       hearing = true
       turn += 1
-      command({ type: 'start', elapsedMs })
+      command({ type: 'start', elapsedMs, microphone: deps.microphone(), keepAudio })
+    },
+    switchMicrophone(microphone) {
+      command({ type: 'microphone', microphone })
     },
     retry(track) {
       command({ type: 'retry', track })
+    },
+    updateKeyterms(keyterms) {
+      command({ type: 'keyterms', keyterms: [...keyterms] })
     },
     async flush() {
       const target = win

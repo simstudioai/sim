@@ -10,8 +10,8 @@ import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import {
   hasRateLimitEvidence,
-  type RetryOptions,
   resolveRetryDelayMs,
+  type RetryOptions,
 } from '@/lib/knowledge/documents/utils'
 
 const logger = createLogger('GitHubConnectorRequest')

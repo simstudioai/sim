@@ -27,9 +27,9 @@ import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
-import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 
 interface LiveMemberIntegrationsProps {
   organizationId: string

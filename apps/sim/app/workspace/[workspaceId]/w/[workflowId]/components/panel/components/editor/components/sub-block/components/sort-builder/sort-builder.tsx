@@ -90,7 +90,7 @@ export function SortBuilder({
       <Button
         variant='ghost'
         onClick={addRule}
-        className='h-7 w-full justify-start gap-1.5 border border-[var(--border-1)] border-dashed text-[var(--text-muted)] text-small'
+        className='h-7 w-full justify-start gap-1.5 border border-dashed border-[var(--border-1)] text-small text-[var(--text-muted)]'
       >
         <Plus className='size-[14px]' />
         Add sort

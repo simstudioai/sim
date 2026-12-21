@@ -23,13 +23,11 @@ export interface MockBlockVisibilityState {
  * ```
  */
 export const blockVisibilityMockFns = {
-  mockGetBlockVisibility: vi.fn(
-    async (_ctx?: unknown): Promise<MockBlockVisibilityState> => ({
-      revealed: new Set(),
-      disabled: new Set(),
-      previewTagged: new Set(),
-    })
-  ),
+  mockGetBlockVisibility: vi.fn(async (_ctx?: unknown): Promise<MockBlockVisibilityState> => ({
+    revealed: new Set(),
+    disabled: new Set(),
+    previewTagged: new Set(),
+  })),
 }
 
 /**

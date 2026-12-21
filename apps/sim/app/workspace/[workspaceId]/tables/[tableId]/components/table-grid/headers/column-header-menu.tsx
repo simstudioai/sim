@@ -265,7 +265,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
       data-column-drag-target={column.key}
       data-column-drag-group={column.workflowGroupId}
       className={cn(
-        'group relative border-[var(--border)] border-r border-b bg-[var(--bg)] p-0 text-left align-middle',
+        'group relative border-r border-b border-[var(--border)] bg-[var(--bg)] p-0 text-left align-middle',
         stickyLeft !== undefined && 'z-[11]',
         isLastPinned && '[box-shadow:2px_0_0_0_var(--border)]'
       )}
@@ -305,7 +305,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
               if (e.key === 'Escape') onRenameCancel()
             }}
             onBlur={onRenameSubmit}
-            className='ml-1.5 min-w-0 flex-1 border-0 bg-transparent p-0 text-[var(--text-primary)] text-small outline-hidden focus:outline-hidden focus:ring-0'
+            className='ml-1.5 min-w-0 flex-1 border-0 bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden focus:ring-0 focus:outline-hidden'
           />
         </div>
       ) : readOnly ? (
@@ -318,7 +318,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
           />
           <HeaderLabel
             label={column.workflowGroupId ? column.headerLabel : column.name}
-            className='ml-1.5 text-[var(--text-primary)] text-small'
+            className='ml-1.5 text-small text-[var(--text-primary)]'
           />
         </div>
       ) : (
@@ -339,12 +339,12 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
             />
             <HeaderLabel
               label={column.workflowGroupId ? column.headerLabel : column.name}
-              className='ml-1.5 text-[var(--text-primary)] text-small'
+              className='ml-1.5 text-small text-[var(--text-primary)]'
             />
           </button>
           <button
             type='button'
-            className='flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 pointer-coarse:opacity-100 transition-opacity hover:text-[var(--text-primary)] group-hover:opacity-100 max-md:min-w-8 max-md:justify-center max-md:opacity-100'
+            className='flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--text-primary)] max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100'
             onClick={handleChevronClick}
             draggable={false}
             aria-label='Column options'
@@ -375,7 +375,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
         </div>
       )}
       <div
-        className='-right-[3px] absolute top-0 z-[1] hidden h-full w-[6px] cursor-col-resize md:block'
+        className='absolute top-0 -right-[3px] z-[1] hidden h-full w-[6px] cursor-col-resize md:block'
         draggable={false}
         onDragStart={(e) => e.stopPropagation()}
         onPointerDown={handleResizePointerDown}

@@ -105,7 +105,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
   return (
     <>
       {state.error && (
-        <p role='alert' className='py-4 text-center text-[var(--text-error)] text-sm'>
+        <p role='alert' className='py-4 text-center text-sm text-[var(--text-error)]'>
           {state.error.message}
         </p>
       )}

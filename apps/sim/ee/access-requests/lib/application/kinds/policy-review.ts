@@ -1,7 +1,19 @@
 import { workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
+import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
+import { expandAccessGrantItems, type ExpandedAccessGrantItem } from '@/lib/access-grants/items'
+import {
+  findPersonalAccessGrant,
+  isAtPersonalAccessGrantCap,
+  isOrganizationMember,
+  PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
+} from '@/lib/access-grants/repository'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbOrTx } from '@/lib/db/types'
+import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
+import { isAccessItemRestricted, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindReviewArgs } from '@/ee/access-requests/lib/application/kinds/types'
@@ -16,11 +28,17 @@ import { presentAccessRequest, type StoredAccessRequest } from '@/ee/access-requ
 import { requestableAccessRequestTargetSchema } from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import {
+  type AccessRequestCatalog,
   type AccessRequestScope,
+  getAccessRequestTargetKey,
   isWorkspaceMembershipTarget,
+  type PolicyAccessRequestTarget,
   type StoredAccessRequestTarget,
 } from '@/ee/access-requests/lib/targets'
-import type { AccessRequestPreview } from '@/ee/access-requests/lib/types'
+import type {
+  AccessRequestOutcomeChoice,
+  AccessRequestPreview,
+} from '@/ee/access-requests/lib/types'
 
 /**
  * Loads the deployment catalog a group-policy or credit-cap review evaluates against, before any
@@ -48,6 +66,9 @@ function policyFingerprintInputs(state: {
   limit: Awaited<ReturnType<typeof loadMemberLimit>>
   enabled: boolean
   unavailableReason: string | null
+  /** Only a `grant` outcome adds to the inputs, so a `policy` approval keeps its fingerprint. */
+  choice: AccessRequestOutcomeChoice | null
+  grantFingerprint: unknown
 }) {
   return {
     requestId: state.row.id,
@@ -62,6 +83,98 @@ function policyFingerprintInputs(state: {
     limit: state.limit,
     enabled: state.enabled,
     unavailableReason: state.unavailableReason,
+    ...(state.choice ? { choice: state.choice, grant: state.grantFingerprint } : {}),
+  }
+}
+
+/** What a `grant` outcome would give, as the preview shows it and the apply writes it. */
+export interface GrantOutcomePlan {
+  /** The item and its prerequisites, as the requester's personal grant stores them. */
+  items: ExpandedAccessGrantItem[]
+  /** Where it applies: the request's workspace, or everywhere for a request outside one. */
+  places: { appliesEverywhere: boolean; workspaceIds: string[] }
+  problem: string | null
+}
+
+/**
+ * Whether the requester can already use every item at the request's place, through their group or
+ * grants there: the workspace they asked from, or their account-level access for a request made
+ * outside any workspace.
+ */
+async function isAvailableToRequester(
+  executor: DbOrTx,
+  row: StoredAccessRequest,
+  items: readonly ExpandedAccessGrantItem[]
+): Promise<boolean> {
+  const [group, held] = await loadGroupAndGrants(
+    row.requesterId,
+    row.organizationId,
+    row.workspaceId,
+    executor
+  )
+  const config = applyAccessGrants(group?.config ?? null, held).config
+  if (!config) return true
+  return items.every((entry) => {
+    const item = parseAccessItemKey(entry.key)
+    return item !== null && !isAccessItemRestricted(item, config)
+  })
+}
+
+/**
+ * Whether approval can give the requester the items on a personal grant: they are under the
+ * personal-grant cap, or one of theirs at this place has room. Whichever end date the approver
+ * picks is not known yet, so any of theirs here counts; approval itself rechecks with it.
+ */
+async function hasPersonalGrantRoom(
+  executor: DbOrTx,
+  row: StoredAccessRequest,
+  items: readonly ExpandedAccessGrantItem[]
+): Promise<boolean> {
+  if (!(await isAtPersonalAccessGrantCap(executor, row.organizationId, row.requesterId)))
+    return true
+  const reusable = await findPersonalAccessGrant(
+    executor,
+    row.organizationId,
+    row.requesterId,
+    row.workspaceId,
+    undefined,
+    (itemKeys) =>
+      itemKeys.length + items.filter((item) => !itemKeys.includes(item.key)).length <=
+      MAX_ACCESS_GRANT_ITEMS
+  )
+  return reusable !== null
+}
+
+/**
+ * What approving with the `grant` outcome would do: the requester's personal grant gives them the
+ * item and its prerequisites, in the request's workspace, or for a request outside any workspace
+ * everywhere: in every workspace whose group marks the item requestable, and outside workspaces.
+ */
+async function planGrantOutcome(
+  executor: DbOrTx,
+  row: StoredAccessRequest,
+  target: PolicyAccessRequestTarget,
+  catalog: AccessRequestCatalog
+): Promise<GrantOutcomePlan> {
+  const places = {
+    appliesEverywhere: row.workspaceId === null,
+    workspaceIds: row.workspaceId ? [row.workspaceId] : [],
+  }
+  if (!(await isOrganizationMember(executor, row.organizationId, row.requesterId)))
+    return {
+      items: [],
+      places,
+      problem: 'Grants are only for organization members. Change the group instead.',
+    }
+  try {
+    const items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
+      limitedToWorkspaces: row.workspaceId !== null,
+    })
+    return { items, places, problem: null }
+  } catch (error) {
+    if (error instanceof OrchestrationError && error.code === 'validation')
+      return { items: [], places, problem: error.message }
+    throw error
   }
 }
 
@@ -74,6 +187,7 @@ export async function loadPolicyReview({
   executor: reader,
   row,
   prepared,
+  choice,
   lockingTx,
 }: AccessRequestKindReviewArgs) {
   const executor = lockingTx ?? reader
@@ -128,21 +242,37 @@ export async function loadPolicyReview({
     currentPolicy
   )
   const enabled = await isAccessRequestEnabled(row.organizationId, executor)
-  const audience = policy.group
-    ? await loadAccessRequestGroupImpact(
-        executor,
-        row.organizationId,
-        policy.group.permissionGroupId
-      )
-    : {
-        impact: {
-          memberCount: 1,
-          workspaceCount: row.workspaceId ? 1 : 0,
-          workspaceNames: [],
-          truncated: false,
-        },
-        revision: '',
-      }
+  const outcomeChoice = target.kind === 'usage_limit' ? null : (choice ?? null)
+  const grantOutcome = outcomeChoice?.outcome === 'grant'
+  const grantPlan =
+    grantOutcome && target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit'
+      ? await planGrantOutcome(executor, row, target, catalog)
+      : null
+  const alreadyAvailable =
+    grantPlan !== null &&
+    !grantPlan.problem &&
+    (await isAvailableToRequester(executor, row, grantPlan.items))
+  const personalGrantFull =
+    grantPlan !== null &&
+    !grantPlan.problem &&
+    !alreadyAvailable &&
+    !(await hasPersonalGrantRoom(executor, row, grantPlan.items))
+  const audience =
+    policy.group && !grantOutcome
+      ? await loadAccessRequestGroupImpact(
+          executor,
+          row.organizationId,
+          policy.group.permissionGroupId
+        )
+      : {
+          impact: {
+            memberCount: 1,
+            workspaceCount: row.workspaceId ? 1 : 0,
+            workspaceNames: [],
+            truncated: false,
+          },
+          revision: '',
+        }
   const limit =
     target.kind === 'usage_limit'
       ? await loadMemberLimit(executor, row.organizationId, row.requesterId, forUpdate)
@@ -160,7 +290,8 @@ export async function loadPolicyReview({
               ? 'The governing permission group changed. Ask the requester to send a new request.'
               : target.kind === 'usage_limit' && !limit
                 ? 'The requester no longer has a member credit cap.'
-                : null
+                : (grantPlan?.problem ??
+                  (personalGrantFull ? PERSONAL_ACCESS_GRANT_CAP_MESSAGE : null))
   const fingerprint = fingerprintOf(
     policyFingerprintInputs({
       row,
@@ -171,12 +302,15 @@ export async function loadPolicyReview({
       limit,
       enabled,
       unavailableReason,
+      choice: grantOutcome ? outcomeChoice : null,
+      grantFingerprint: grantPlan ? { alreadyAvailable } : null,
     })
   )
   const common = {
     newLimitCredits: null,
     request,
-    changes: policy.delta?.changes ?? [],
+    /** A `grant` outcome changes no group, so it proposes and records no group changes. */
+    changes: grantOutcome ? [] : (policy.delta?.changes ?? []),
     impact: audience.impact,
     fingerprint,
     canApply: !unavailableReason,
@@ -197,6 +331,16 @@ export async function loadPolicyReview({
             ? { id: policy.group.permissionGroupId, name: policy.group.groupName }
             : null,
           currentLimitCredits: null,
+          outcome: outcomeChoice?.outcome ?? 'policy',
+          grant: null,
+          grantPlaces: grantPlan?.places ?? null,
+          grantItems:
+            grantPlan?.items.map(({ key, label, includedForKey }) => ({
+              key,
+              label,
+              includedForKey,
+            })) ?? null,
+          alreadyAvailable,
         }
-  return { preview, policy }
+  return { preview, policy, grantPlan }
 }

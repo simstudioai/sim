@@ -78,11 +78,11 @@ export function EnterprisePaymentMethodRow({
       )}
     >
       <div className='flex min-w-0 flex-col'>
-        <span className='text-[var(--text-body)] text-small'>Payment method</span>
+        <span className='text-small text-[var(--text-body)]'>Payment method</span>
         {promptAutoPay ? (
-          <span className='text-[var(--text-muted)] text-caption'>{describe()}</span>
+          <span className='text-caption text-[var(--text-muted)]'>{describe()}</span>
         ) : (
-          <OverflowText label={describe()} className='text-[var(--text-muted)] text-caption' />
+          <OverflowText label={describe()} className='text-caption text-[var(--text-muted)]' />
         )}
       </div>
       {canManage && (

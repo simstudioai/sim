@@ -1371,7 +1371,7 @@
                 },
                 "tag": {
                   "type": "string",
-                  "description": "Copilot image tag: the main-<commit> tag from the Mothership release notes (required unless digest is set)"
+                  "description": "Copilot image tag: the release's vX.Y.Z tag from the Mothership release notes (required unless digest is set)"
                 },
                 "digest": {
                   "type": "string",

@@ -13,6 +13,12 @@ Zoom Search requires deployment enablement and organization access before setup 
 2. Each person opens **Integrations → Zoom**, selects **Connect**, and authorizes the read permissions. Your Zoom admin may need to approve the app.
 3. Return to Sim, confirm the account appears, and search a known meeting. Read the result and follow its source link.
 
+### What Zoom needs
+
+- **A licensed Zoom user on Workplace Pro or higher**, which Zoom lists as a requirement. Smaller plans may still return results, but Zoom allows them fewer requests.
+- **Meeting summary or Smart Recording** must be on for the meetings you want to search. Zoom searches what these features produce, so a meeting without them may not be found by what was said in it.
+- **Access to the meeting.** You can read summaries and recordings of meetings you hosted, or that the host shared with you. Attending a meeting isn't always enough. See [Zoom's access rules](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0085220).
+
 A workflow Zoom connection does not authorize Search, and connecting or reconnecting Zoom for Search doesn't change a workflow's Zoom credential.
 
 ## Search and read meetings
@@ -23,7 +29,7 @@ Results identify past occurrences by UUID rather than recurring meeting number. 
 
 Each page returns at most ten meetings, and date sorting orders only that page, not every meeting in your account. Narrow the topic or dates to find the newest or oldest match. Boolean/field operators, project selection, ownership, and modification-date filters are unsupported.
 
-Reads return available timestamped transcripts, personal notes, and separately labeled AI summaries. Notes and summaries are not verbatim speech. Sim does not download recordings or transcribe audio. Recording, transcription, AI Companion settings, licenses, processing state, and sharing permissions determine which artifacts exist.
+Reads return available timestamped transcripts, with speaker names when Zoom provides them, personal notes, and separately labeled AI summaries. Notes and summaries are not verbatim speech. Sim does not download recordings or transcribe audio. Recording, transcription, AI Companion settings, licenses, processing state, and sharing permissions determine which artifacts exist.
 
 Missing artifacts do not prove a discussion never happened. Oversized or malformed reads fail explicitly; provider failures do not appear as complete searches with no matches.
 
@@ -51,11 +57,13 @@ To remove Zoom authorization too, open **Zoom App Marketplace → My Library**, 
 | --- | --- |
 | Connect unavailable | Check organization enablement, source setup, dedicated OAuth app, and Zoom app approval. |
 | **Reconnect** needed | Authorize the same account again. |
-| Meeting or text missing | Check Zoom access, topic/dates, recording/transcript/summary settings, and processing state. |
+| Meeting or text missing | Check that [Meeting summary or Smart Recording was on](#what-zoom-needs), that you hosted the meeting or were given access, the topic and dates, and whether Zoom is still processing it. |
+| Only some meetings listed, or a request limit message | Zoom limits requests per second for your whole Zoom account, across every app that uses it. Wait a moment and search again, or narrow the dates. |
 | Expired cursor or changed content | Search again before continuing. |
 
 ## Related docs
 
+- [Zoom's requirements for searching meetings](https://developers.zoom.us/docs/mcp/plug-ins-and-connectors/)
 - [Zoom Meetings MCP server](https://developers.zoom.us/docs/mcp/zoom-meetings-mcp-server/)
 - [Sim Privacy Policy](https://www.sim.ai/privacy) — data handling and deletion requests
 - [Contact support](mailto:help@sim.ai)

@@ -11,9 +11,7 @@ import {
 import type { ExtractedIndexText } from '@/lib/workspace-files/search/extract'
 
 export type FileSearchExclusionReason =
-  | 'extracted_text_too_large'
-  | 'incomplete_extraction'
-  | 'encoded_content'
+  'extracted_text_too_large' | 'incomplete_extraction' | 'encoded_content'
 
 const TRIGRAM_WORD = /[\p{L}\p{N}]+/gu
 
@@ -158,7 +156,7 @@ export function* iterateFileSearchChunks(
     if (nextLine - lineStart > FILE_SEARCH_CHUNK_BYTES) {
       if (lineStart > blockStart) yield chunk(blockStart, lineStart, blockLine)
       let overlap = 0
-      for (let position = lineStart; position < lineEnd; ) {
+      for (let position = lineStart; position < lineEnd;) {
         let end = Math.min(position + FILE_SEARCH_CHUNK_BYTES, lineEnd)
         while (end < lineEnd && (bytes[end] & 0xc0) === 0x80) end--
         yield chunk(position, end, lineNumber, true, overlap)

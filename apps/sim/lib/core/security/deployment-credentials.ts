@@ -7,6 +7,7 @@ import {
 } from '@/lib/auth/email-verification-route'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter'
 import { RateLimiter } from '@/lib/core/rate-limiter'
+import { recordDeploymentAccessFailure } from '@/lib/core/security/access-failure-audit'
 import {
   type DeploymentAuthKind,
   type DeploymentAuthResource,
@@ -176,6 +177,7 @@ export async function validateDeploymentCredentials(
 
       const { decrypted } = await decryptSecret(resource.password)
       if (!safeCompare(password, decrypted)) {
+        recordDeploymentAccessFailure(cookiePrefix, resource.id, 'password')
         return { authorized: false, error: 'Invalid password' }
       }
 
@@ -229,6 +231,7 @@ export async function validateDeploymentCredentials(
       }
 
       if (!isEmailAllowed(session.email, resource.allowedEmails)) {
+        recordDeploymentAccessFailure(cookiePrefix, resource.id, 'sso_identity')
         return { authorized: false, error: 'Your email is not authorized to access this resource' }
       }
 

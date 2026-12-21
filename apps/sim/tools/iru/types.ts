@@ -237,8 +237,7 @@ export interface IruGetVulnerabilityResponse extends ToolResponse {
 }
 
 export interface IruListVulnerabilityDevicesParams
-  extends IruGetVulnerabilityParams,
-    IruVulnerabilityPageParams {}
+  extends IruGetVulnerabilityParams, IruVulnerabilityPageParams {}
 
 interface IruAffectedDevice {
   deviceId: string | null

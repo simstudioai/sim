@@ -4,10 +4,10 @@ import { ssoDomain, ssoProvider } from '@sim/db/schema'
 import { verifiedDomainOfProvider } from '@sim/db/sso-primary-provider'
 import { and, eq, exists, sql } from 'drizzle-orm'
 import { ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
@@ -55,7 +55,7 @@ export const setPrimarySsoProvider: OperationUseCase<
     ) {
       throw new OrchestrationError('not_found', 'Provider not found')
     }
-    const { organizationId } = await authorizeOrganizationOperation(
+    const { organizationId } = await authorizeOrganizationAttempt(
       principal,
       setPrimarySsoProviderOperation,
       { organizationId: provider.organizationId }

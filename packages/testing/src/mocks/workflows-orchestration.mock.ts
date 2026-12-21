@@ -36,6 +36,8 @@ export const workflowsOrchestrationMockFns = {
  * ```
  */
 export const workflowsOrchestrationMock = {
+  /** The real no-gate admission: it decides nothing a test would configure. */
+  admitAnyGraph: async () => null,
   performChatDeploy: workflowsOrchestrationMockFns.mockPerformChatDeploy,
   performChatUndeploy: workflowsOrchestrationMockFns.mockPerformChatUndeploy,
   getWorkflowDeploymentSummary: workflowsOrchestrationMockFns.mockGetWorkflowDeploymentSummary,

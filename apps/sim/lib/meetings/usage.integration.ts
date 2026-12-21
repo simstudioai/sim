@@ -3,7 +3,14 @@
  * stretch is billed once however its capture ends and reopens, and when speech is refused.
  */
 import { db } from '@sim/db'
-import { meetingShare, organization, outboxEvent, usageLog } from '@sim/db/schema'
+import {
+  meetingAttendee,
+  meetingShare,
+  organization,
+  outboxEvent,
+  usageLog,
+  user,
+} from '@sim/db/schema'
 import { authMock, authMockFns, createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -62,8 +69,8 @@ import {
   backdate,
   deliver,
   HOUR_MS,
-  MINUTE_MS,
   meetingRow,
+  MINUTE_MS,
   outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
@@ -212,12 +219,12 @@ describe('billing', () => {
     // The operator moves the deployment back to ElevenLabs mid-meeting.
     speech.provider = undefined
     expect((await openSession(id)).status).toBe(200)
-    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
     await backdate(id, { recordedMs: 2 * HOUR_MS, lastHeartbeatAt: new Date() })
     await stop(id)
     const costs = (await usageOf(id)).map(({ cost }) => Number(cost)).sort((a, b) => a - b)
     expect(costs[0]).toBeCloseTo(0.36, 3)
-    expect(costs[1]).toBeCloseTo(0.44, 3)
+    expect(costs[1]).toBeCloseTo(0.54, 3)
   })
 
   it('bills only the new time of a capture that was closed, reopened and closed again', async () => {
@@ -390,6 +397,44 @@ function chooseOpenAI(): void {
 
 const BOTH = ['elevenlabs-realtime', 'openai-realtime']
 
+describe('key terms', () => {
+  const invite = (meetingId: string) =>
+    db.insert(meetingAttendee).values([
+      { meetingId, email: 'dana@partner.test', name: 'Dana Kim', isOrganizer: true },
+      { meetingId, email: 'sam@partner.test', name: null },
+    ])
+
+  it('gives a heartbeat the names of the people invited once an event links', async () => {
+    const id = await start()
+    expect((await openSession(id, { track: 'others' })).status).toBe(200)
+    expect((await beat(id)).keyterms).not.toContain('Dana Kim')
+    await invite(id)
+    expect((await beat(id)).keyterms).toContain('Dana Kim')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+  })
+
+  it('keeps terms from a session billed without them, until its next session', async () => {
+    await db.update(user).set({ name: 'A' }).where(eq(user.id, owner))
+    await db.update(organization).set({ name: 'B' }).where(eq(organization.id, organizationId))
+    const id = await start()
+    const { url } = await (await openSession(id, { track: 'others' })).json()
+    expect(new URL(url).searchParams.getAll('keyterms')).toEqual([])
+    await invite(id)
+    expect((await beat(id)).keyterms).toBeUndefined()
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    const next = await (await openSession(id, { track: 'others' })).json()
+    expect(new URL(next.url).searchParams.getAll('keyterms')).toEqual(['Dana Kim'])
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+  })
+
+  it('gives none where the provider takes none', async () => {
+    chooseOpenAI()
+    const id = await start()
+    await invite(id)
+    expect((await beat(id)).keyterms).toBeUndefined()
+  })
+})
+
 describe('speech sessions', () => {
   it('gives an app the chosen provider, and refuses one too old to speak it', async () => {
     chooseOpenAI()
@@ -466,6 +511,12 @@ describe('speech sessions', () => {
     })
     const url = new URL(session.url)
     expect(url.origin + url.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
+    // The owner and the organization; the title is still the automatic one, which names no one.
+    expect(url.searchParams.getAll('keyterms')).toEqual([
+      expect.stringMatching(/^Person /),
+      'Meetings fixture',
+    ])
+    url.searchParams.delete('keyterms')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       model_id: 'scribe_v3_live',
       audio_format: 'pcm_16000',
@@ -476,6 +527,7 @@ describe('speech sessions', () => {
       keepalive_interval_ms: '3000',
       enable_logging: 'false',
       diarize: 'true',
+      infer_speaker_names: 'true',
       token: 'single-use',
     })
     const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))

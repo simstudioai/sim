@@ -63,7 +63,7 @@ export function PrivacyView({ onBack }: PrivacyViewProps) {
             />
           </div>
           {managedByOrganization && (
-            <p className='text-[var(--text-muted)] text-small'>Turned off by your organization.</p>
+            <p className='text-small text-[var(--text-muted)]'>Turned off by your organization.</p>
           )}
         </div>
       </SettingsSection>

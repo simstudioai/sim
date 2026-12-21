@@ -252,6 +252,7 @@ describe('table workflow usage-limit clear', () => {
       executionsPatch: { 'group-1': null },
       /** Clearing a pre-stamp writes no values, so no acting person governs it. */
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
       cancellationGuard: { groupId: 'group-1', executionId: 'execution-1' },
     })
   })

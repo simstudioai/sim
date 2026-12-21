@@ -1,10 +1,10 @@
 import {
   mapUser,
   ROCKETLANE_API_BASE,
-  type RocketlaneGetUserParams,
-  type RocketlaneUserResponse,
   rocketlaneError,
+  type RocketlaneGetUserParams,
   rocketlaneHeaders,
+  type RocketlaneUserResponse,
   USER_OUTPUT_PROPERTIES,
 } from '@/tools/rocketlane/types'
 import { ROCKETLANE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'

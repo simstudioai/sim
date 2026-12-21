@@ -19,6 +19,14 @@ export class MockModelNotAllowedError extends Error {
   }
 }
 
+/** Mirrors `ModelVendorNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+class MockModelVendorNotAllowedError extends Error {
+  constructor(vendor: string) {
+    super(`${vendor} is not allowed based on your permission group settings`)
+    this.name = 'ModelVendorNotAllowedError'
+  }
+}
+
 /** Mirrors `IntegrationNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
 export class MockIntegrationNotAllowedError extends Error {
   constructor(blockType: string, reason?: string) {
@@ -124,6 +132,7 @@ export const permissionCheckMock = {
   resolveWorkspaceGroup: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
   ProviderNotAllowedError: MockProviderNotAllowedError,
   ModelNotAllowedError: MockModelNotAllowedError,
+  ModelVendorNotAllowedError: MockModelVendorNotAllowedError,
   IntegrationNotAllowedError: MockIntegrationNotAllowedError,
   ToolNotAllowedError: MockToolNotAllowedError,
   McpToolsNotAllowedError: MockMcpToolsNotAllowedError,

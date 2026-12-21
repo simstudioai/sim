@@ -8,8 +8,8 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import {
   getArticleImage,
-  type ListedRecord,
   listArticleImages,
+  type ListedRecord,
   matchArticleImageHash,
   parseArticleImageId,
 } from '@/connectors/servicenow/article-images'

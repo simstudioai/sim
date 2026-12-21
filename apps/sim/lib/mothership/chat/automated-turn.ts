@@ -7,8 +7,7 @@ import type { TaskBlockInfo } from '@/lib/mothership/request/types'
  * record a persisted automated turn keeps.
  */
 export type AutomatedTurn =
-  | { origin: 'task'; task: TaskBlockInfo }
-  | { origin: 'job'; title: string; run: string }
+  { origin: 'task'; task: TaskBlockInfo } | { origin: 'job'; title: string; run: string }
 
 /** Mothership's `notificationText`: `Task <id> (<target>) <status>: <summary>`. */
 const TASK_LINE = /^Task (\S+) \((.+?)\) (completed|failed|stopped|expired): (.*)$/

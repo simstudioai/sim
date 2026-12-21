@@ -32,6 +32,7 @@ export const executeAutodeskDocsTool: InternalToolOperationHandler<
     requestId: request.requestId,
     signal: request.signal,
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
   }
   try {
     switch (request.toolId) {

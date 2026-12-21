@@ -200,9 +200,8 @@ describe('a document deleted in Sim', () => {
 describe('the folder', () => {
   it('is the import’s own, is followed when renamed, and is made again when deleted', async () => {
     const taken = await db.transaction(async (tx) => {
-      const { createFileFolderRow } = await import(
-        '@/lib/uploads/contexts/workspace/file-folder-manager'
-      )
+      const { createFileFolderRow } =
+        await import('@/lib/uploads/contexts/workspace/file-folder-manager')
       const owner = { entityType: 'workspace' as const, entityId: workspaceId }
       return createFileFolderRow({ owner, userId: person.userId, name: 'From Glean' }, tx)
     })
@@ -252,6 +251,35 @@ describe('a document Glean gives as a file', () => {
     expect(after[0].text).toContain('Ship it')
     expect(after[1].text).toBe('my notes')
     expect(after[2].text).toBe('v1')
+  })
+
+  it('keeps the files that go with it in an archive beside it, apart from its comments', async () => {
+    const withFiles = (version: string, comments: GleanArtifactItem['comments']) => ({
+      ...slides(version, comments),
+      otherFiles: {
+        bytes: Buffer.from(`pictures ${version}`),
+        fileName: 'files.zip',
+        mimeType: 'application/zip',
+      },
+    })
+    const names = (files: { name: string }[]) => files.map(({ name }) => name)
+    const first = await importNow(withFiles('v1', [comment]))
+    expect(names(first)).toEqual([
+      'Kickoff - comments.md',
+      'Kickoff - other files.zip',
+      'Kickoff.pptx',
+    ])
+
+    // A version without comments must not lose track of the comments file.
+    const second = await importNow(withFiles('v2', []))
+    expect(second.map(({ id }) => id)).toEqual(first.map(({ id }) => id))
+    expect(second.map(({ text }) => text)).toEqual([first[0].text, 'pictures v2', 'v2'])
+
+    await deleteWorkspaceFile(workspaceId, second[1].id)
+    const third = await importNow(withFiles('v3', [comment, { ...comment, text: 'Ship it' }]))
+    expect(names(third)).toEqual(['Kickoff - comments.md', 'Kickoff.pptx'])
+    expect(third[0].id).toBe(first[0].id)
+    expect(third[0].text).toContain('Ship it')
   })
 
   it('no longer says its comments are missing once they come over', async () => {

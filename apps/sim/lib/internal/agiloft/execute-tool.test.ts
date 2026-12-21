@@ -95,6 +95,7 @@ describe('executeAgiloftTool', () => {
     expect(operationMocks.executeAgiloftCreateRecord).toHaveBeenCalledWith(input, {
       requestId: 'request-1',
       userId: 'user-origin',
+      workspaceId: 'workspace-1',
       signal: controller.signal,
     })
   })

@@ -1,8 +1,8 @@
 /**
  * `printWorkflow`: a canonical workflow → one TypeScript source file plus optional function-code
  * files. Output is deterministic: the same input
- * prints byte-identical text, a one-param change touches one line, and the file is a Biome fixed
- * point. This module prints the blocks and the file around them; `scope.ts`, `params.ts`,
+ * prints byte-identical text, a one-param change touches one line, and the file is a `bun fmt`
+ * fixed point. This module prints the blocks and the file around them; `scope.ts`, `params.ts`,
  * `tools.ts` and `edges.ts` print the parts.
  */
 
@@ -27,7 +27,7 @@ import type { AnchorKey, BlockKey, CanonicalBlock, CanonicalVariable, Json } fro
 import { getOwn, pushTo, setOwn } from '../records'
 import { type BlockMetaKey, GENERIC_BUILDER, SDK_MODULE, type TemplateTag } from '../sdk'
 import { holdsDetectedSecret, variableSecretFinding } from '../secrets'
-import { type AttachedComments, anchors, withComments } from './comments'
+import { anchors, type AttachedComments, withComments } from './comments'
 import type { PrintContext } from './context'
 import { createPrintContext, type PrintInput } from './context'
 import { type Doc, group, hardline, ifBreak, indent, join, line, printDoc } from './doc'
@@ -45,7 +45,7 @@ import { printKey } from './strings'
 import { arrowExpr, type Expr, objectExpr, type Property, type StatementList } from './syntax'
 import { findBuilder } from './tools'
 
-/** biome.json's line width. */
+/** bunfig.toml `[fmt] printWidth`. */
 const LINE_WIDTH = 100
 
 interface PrintedFile {
@@ -362,7 +362,7 @@ function printSource(ctx: PrintContext): PrintResult {
   const footer = ctx.comments.take(anchors.footer)
   ctx.comments.dropRemaining()
 
-  // compareStrings is the order Biome's organizeImports keeps import specifiers in.
+  // For the SDK's lowercase export names, compareStrings is the order `bun fmt` sorts specifiers to.
   const importNames = [...ctx.imports].sort(compareStrings)
   const importLine = group([
     'import {',

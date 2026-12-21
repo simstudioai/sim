@@ -12,11 +12,7 @@ const MAX_NAME_ATTEMPTS = 8
 
 type MigrationSql = Sql | TransactionSql
 export type LegacyKnowledgeBaseMoveOutcome =
-  | 'moved'
-  | 'renamed'
-  | 'already_scoped'
-  | 'no_workspace'
-  | 'file_conflict'
+  'moved' | 'renamed' | 'already_scoped' | 'no_workspace' | 'file_conflict'
 
 export interface LegacyKnowledgeBaseWorkspaceStore {
   listCandidateIds(afterId: string, limit: number): Promise<string[]>

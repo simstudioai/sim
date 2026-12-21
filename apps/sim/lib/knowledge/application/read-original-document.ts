@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { sha256Hex } from '@sim/security/hash'
 import { recordContentUse } from '@/lib/content-use/record'
@@ -29,6 +30,8 @@ export interface ReadOriginalKnowledgeDocumentInput {
   maxBytes?: number
   /** False for a read that only hashes the bytes, which is not a use of the document. */
   recordUse?: boolean
+  /** True when the bytes are handed to the caller as a file, which the audit log records. */
+  download?: boolean
   signal?: AbortSignal
 }
 
@@ -117,6 +120,20 @@ export const readOriginalKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
       await recordDocumentFileSha256(doc.id, doc.storageKey, sha256)
     }
     return { ...metadata, sourceAvailable: true as const, buffer, sha256, hasRecordedSecrets }
+  },
+  projectAudit({ input, result }) {
+    if (!input.download || !result.sourceAvailable) return []
+    return {
+      action: AuditAction.DOCUMENT_DOWNLOADED,
+      resourceType: AuditResourceType.DOCUMENT,
+      resourceId: result.documentId,
+      resourceName: result.name,
+      description: `Downloaded document "${result.name}"`,
+      metadata: {
+        knowledgeBaseId: result.knowledgeBaseId,
+        bytes: result.buffer.byteLength,
+      },
+    }
   },
   afterSuccess: ({ input, result }) => {
     if (result.sourceAvailable && input.recordUse !== false)

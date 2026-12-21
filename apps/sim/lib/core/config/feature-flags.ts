@@ -107,6 +107,15 @@ const FEATURE_FLAGS = {
       'to SLACK_SEARCH_SHARED_APP.',
     fallback: 'SLACK_SEARCH_SHARED_APP',
   },
+  'gitlab-combined-group-search': {
+    description:
+      'Search an organization’s administrator-managed GitLab group sources with CSV permissions ' +
+      'that share a host, token and settings as one account: one instance-wide request per ' +
+      'collection instead of one per group. Results follow each group’s daily import for project ' +
+      'moves and grants. Supports organization rollout; disabled by default. ' +
+      'Off-AppConfig falls back to GITLAB_COMBINED_GROUP_SEARCH.',
+    fallback: 'GITLAB_COMBINED_GROUP_SEARCH',
+  },
   'trigger-eu-region': {
     description:
       'Route Trigger.dev runs to eu-central-1 instead of the default us-east-1. Global on/off ' +
@@ -131,14 +140,6 @@ const FEATURE_FLAGS = {
       'modes use workspaceId; workspace retrieval defaults may additionally use user/admin ' +
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
-  },
-  'isolated-vm-local-workers': {
-    description:
-      'Kill switch: run JavaScript sandbox workers as local child processes even where ' +
-      'IVM_REMOTE_WORKER_URL names a dedicated worker host. Global on/off only; off by default, ' +
-      'so a configured host is used unless this is turned on. AppConfig-only: when AppConfig is ' +
-      'unreachable the host stays in use.',
-    fallback: null,
   },
   'organization-activity-rollup-reads': {
     description:

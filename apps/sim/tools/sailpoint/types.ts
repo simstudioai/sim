@@ -80,13 +80,7 @@ export interface SailPointListReviewItemsParams extends SailPointListParams {
 }
 
 type SailPointSearchIndex =
-  | 'accessprofiles'
-  | 'accountactivities'
-  | 'entitlements'
-  | 'events'
-  | 'identities'
-  | 'roles'
-  | '*'
+  'accessprofiles' | 'accountactivities' | 'entitlements' | 'events' | 'identities' | 'roles' | '*'
 
 interface SailPointSearchQuery {
   query?: string
@@ -144,14 +138,12 @@ export interface SailPointSearchBodyParams extends SailPointCredentials {
 }
 
 export interface SailPointSearchParams
-  extends SailPointSearchBodyParams,
-    SailPointPaginationParams {}
+  extends SailPointSearchBodyParams, SailPointPaginationParams {}
 
 export interface SailPointSearchCountParams extends SailPointSearchBodyParams {}
 
 export interface SailPointSearchAggregateParams
-  extends SailPointSearchBodyParams,
-    SailPointPaginationParams {}
+  extends SailPointSearchBodyParams, SailPointPaginationParams {}
 
 type SailPointAccessRequestType = 'GRANT_ACCESS' | 'REVOKE_ACCESS' | 'MODIFY_ACCESS'
 type SailPointRequestedItemType = 'ACCESS_PROFILE' | 'ROLE' | 'ENTITLEMENT'
@@ -218,8 +210,7 @@ export interface SailPointUnlockAccountParams extends SailPointAccountStateParam
 }
 
 export interface SailPointListLifecycleStatesParams
-  extends SailPointCredentials,
-    SailPointPaginationParams {
+  extends SailPointCredentials, SailPointPaginationParams {
   identityProfileId: string
   sorters?: string
 }

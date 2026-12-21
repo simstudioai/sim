@@ -126,7 +126,7 @@ export function CreateWorkflowMcpServerModal({
               <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
             </ChipButtonGroup>
             {formData.isPublic && (
-              <span className='text-[var(--text-muted)] text-caption'>
+              <span className='text-caption text-[var(--text-muted)]'>
                 No authentication required
               </span>
             )}

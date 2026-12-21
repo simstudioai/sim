@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { findCyclicPaths } from '@/lib/people/hierarchy'
 import {
   type MemberProfileFields,
-  PROFILE_TEXT_MAX_LENGTH,
   parseStartDate,
+  PROFILE_TEXT_MAX_LENGTH,
 } from '@/lib/people/validation'
 
 type ProfileField = keyof MemberProfileFields

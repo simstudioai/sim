@@ -9,8 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   OverflowText,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { PanelLeft, Send, Settings } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -162,7 +162,7 @@ export function OrganizationHeader({
         <DropdownMenuTrigger asChild>
           <Chip
             aria-label='Organization menu'
-            className='min-w-0 max-w-full'
+            className='max-w-full min-w-0'
             leftAdornment={<IdentityTile initial={initial} logoUrl={organization.logo} />}
             rightAdornment={<ChipChevronDown />}
           >
@@ -185,7 +185,7 @@ export function OrganizationHeader({
                     aria-label='Change organization logo'
                     aria-busy={isUploadingLogo}
                     textValue='Change organization logo'
-                    className='h-auto shrink-0 p-0 hover-hover:opacity-70 focus-visible:opacity-70'
+                    className='h-auto shrink-0 p-0 focus-visible:opacity-70 hover-hover:opacity-70'
                     disabled={isUploadingLogo}
                     onSelect={(event) => {
                       event.preventDefault()
@@ -229,7 +229,7 @@ export function OrganizationHeader({
                 <DropdownMenuItem
                   aria-label='Rename organization'
                   textValue='Rename organization'
-                  className='h-auto min-w-0 p-0 hover-hover:opacity-70 focus-visible:opacity-70'
+                  className='h-auto min-w-0 p-0 focus-visible:opacity-70 hover-hover:opacity-70'
                   onSelect={(event) => {
                     event.preventDefault()
                     setDraftName(organizationName)
@@ -241,11 +241,11 @@ export function OrganizationHeader({
                 <OverflowText label={organizationName} />
               )}
               {renameOrganization.isError && (
-                <span role='alert' className='text-[var(--text-error)] text-caption'>
+                <span role='alert' className='text-caption text-[var(--text-error)]'>
                   {getErrorMessage(renameOrganization.error, 'Failed to rename organization')}
                 </span>
               )}
-              <span className='text-[var(--text-muted)] text-caption'>
+              <span className='text-caption text-[var(--text-muted)]'>
                 {memberCount} {memberCount === 1 ? 'member' : 'members'}
               </span>
             </div>

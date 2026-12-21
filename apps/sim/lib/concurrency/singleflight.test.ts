@@ -2,8 +2,8 @@ import { sleep } from '@sim/utils/helpers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   __resetCoalesceLocallyForTests,
-  CoalesceSettleTimeoutError,
   coalesceLocally,
+  CoalesceSettleTimeoutError,
 } from '@/lib/concurrency/singleflight'
 
 afterEach(() => {

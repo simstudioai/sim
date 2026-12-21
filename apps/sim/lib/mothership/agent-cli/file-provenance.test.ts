@@ -97,7 +97,7 @@ mothershipWorkspaceTargetMockFns.mockResolveInvocationWorkspace.mockImplementati
 
 const principal = createPersonalApiKeyPrincipal({ userId: 'reader', keyId: 'fixture-key' })
 const CHAT = createCopilotChatPrincipal(
-  { userId: 'reader', workspaceId: 'workspace', chatId: 'chat' },
+  { userIsActing: true, userId: 'reader', workspaceId: 'workspace', chatId: 'chat' },
   WORKSPACE_FILES_DELEGATION_AUDIENCE
 )
 

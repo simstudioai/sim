@@ -54,8 +54,7 @@ export type UsageBucket = 'day' | 'week' | 'month'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export type UsageAnalyticsWindow =
-  | { kind: 'period'; period: ResolvedUsagePeriod }
-  | { kind: 'range'; from: Date; to: Date }
+  { kind: 'period'; period: ResolvedUsagePeriod } | { kind: 'range'; from: Date; to: Date }
 
 /**
  * The ledger predicate every usage query is built from.
@@ -386,17 +385,17 @@ export interface UsageSeriesPoint {
   events: number
 }
 
-interface SparseBucketRow {
-  bucketStart: string | null
-  cost: string | number | null
-  events: number | string | null
-}
-
 function toNumber(value: string | number | null | undefined): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0
   const parsed = Number.parseFloat(value ?? '0')
   return Number.isFinite(parsed) ? parsed : 0
 }
+
+/**
+ * A sum of costs, rounded far below a credit: adding in floating point must not carry a total the
+ * ledger holds exactly across a half credit, or a headline and its bars round apart.
+ */
+const roundSummedCost = (cost: number) => Number(cost.toFixed(9))
 
 /** The `YYYY-MM-DD` an instant falls on in the viewer's calendar — what `AT TIME ZONE` produced. */
 function localCalendarDate(instant: Date, timezone: string): string {
@@ -439,9 +438,8 @@ export function resolveUsageCalendarWindow(
 }
 
 /**
- * Mirrors Postgres `date_trunc(bucket, …)`: an ISO week starts Monday, a month on
- * the 1st. The series keys have to land on the same boundaries the SQL emitted or
- * no lookup below will ever hit.
+ * The first day of the bucket a calendar day falls in: an ISO week starts Monday, a month on
+ * the 1st.
  */
 export function truncateToBucket(key: string, bucket: UsageBucket): string {
   const date = civilDate(key)
@@ -451,40 +449,37 @@ export function truncateToBucket(key: string, bucket: UsageBucket): string {
 }
 
 /**
- * Fills every bucket in the window, because SQL only returns buckets that have rows.
+ * A dimension's `[day, rows]` entries summed into every bucket of the window, including the
+ * buckets no entry falls in.
  *
  * A period with no usage must render a flat zero line, not the chart's "No data"
  * branch — zero is information, "No data" reads as a failure.
  *
- * The keys are generated in the *same calendar the query grouped by*:
- * `readUsageTimeSeries` truncates `created_at AT TIME ZONE <timezone>`, so a viewer
- * east or west of UTC buckets rows by their own calendar date. Walking UTC dates
- * here instead dropped the edge buckets of every non-UTC window — their cost stayed
- * in the headline while their bar read zero. Week and month were worse than an edge
- * case: Postgres aligns those to Monday and the 1st, so a cursor stepping from an
- * arbitrary period start shared no key with the query at all and the whole chart
- * came back zeroed. That is reachable today through an annual enterprise period,
- * which resolves to `week`.
+ * Days are the viewer's calendar dates, and both they and the window's buckets go through
+ * {@link truncateToBucket}. Walking UTC dates instead would drop the edge buckets of every
+ * non-UTC window, leaving their cost in the headline while their bar read zero.
  */
 export function densifyUsageSeries(
-  rows: SparseBucketRow[],
+  days: Iterable<[string, UsageGroupRow[]]>,
   window: UsageAnalyticsWindow,
   bucket: UsageBucket,
   timezone: string
 ): UsageSeriesPoint[] {
-  const byBucket = new Map<string, SparseBucketRow>()
-  for (const row of rows) {
-    if (row.bucketStart) byBucket.set(row.bucketStart.slice(0, 10), row)
-  }
-
-  return usageBucketTimestamps(window, bucket, timezone).map((timestamp) => {
-    const row = byBucket.get(timestamp.slice(0, 10))
-    return {
-      timestamp,
-      cost: toNumber(row?.cost),
-      events: Math.round(toNumber(row?.events)),
+  const points = usageBucketTimestamps(window, bucket, timezone).map((timestamp) => ({
+    timestamp,
+    cost: 0,
+    events: 0,
+  }))
+  const byBucket = new Map(points.map((point) => [point.timestamp.slice(0, 10), point]))
+  for (const [day, rows] of days) {
+    const point = byBucket.get(truncateToBucket(day, bucket))
+    if (!point) continue
+    for (const row of rows) {
+      point.cost += row.cost
+      point.events += row.events
     }
-  })
+  }
+  return points.map((point) => ({ ...point, cost: roundSummedCost(point.cost) }))
 }
 
 /** Calendar-aligned buckets shared by credit and activity series, including empty days. */
@@ -551,7 +546,9 @@ export function usageHourKey(day: string, hour: number): string {
 export const USAGE_WINDOW_MAX_DAYS = 1000
 
 /**
- * The window cut at the viewer's midnights, and the unsettled days at their hours.
+ * The window so far, cut at the viewer's midnights, and the unsettled days at their hours. A
+ * period still running stops at `now`: nothing is recorded in the future, and an annual one
+ * would otherwise be mostly hours still to come.
  *
  * A whole day that settled is one segment, which keeps a year to a few hundred
  * cache entries. Every other day — the window's partial ends, today, yesterday until
@@ -565,7 +562,8 @@ export function usageWindowSegments(
   timezone: string,
   { settleMs = USAGE_SETTLE_MS, now = new Date() }: { settleMs?: number; now?: Date } = {}
 ): UsageSegment[] {
-  const { start, end } = usageWindowBounds(window)
+  const { start, end: windowEnd } = usageWindowBounds(window)
+  const end = windowEnd < now ? windowEnd : now
   const settledBefore = now.getTime() - settleMs
   const segments: UsageSegment[] = []
   const cursor = civilDate(localCalendarDate(start, timezone))
@@ -808,4 +806,11 @@ export function sumUsageDays(
     (key) => key
   )
   return billedOnly ? merged.filter((row) => row.cost > 0) : merged
+}
+
+/** What a dimension's `[day, rows]` entries cost in all. */
+export function usageDaysCost(days: Iterable<[string, UsageGroupRow[]]>): number {
+  let cost = 0
+  for (const [, rows] of days) for (const row of rows) cost += row.cost
+  return roundSummedCost(cost)
 }

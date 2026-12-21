@@ -3,8 +3,8 @@
 import { createContext, type ReactNode, useContext } from 'react'
 import { useSession } from '@/lib/auth/client'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
-import { SourceHistoryProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SocketProvider } from '@/app/workspace/providers/socket-provider'
+import { SourceHistoryProvider } from '@/ee/sim-search/components/source-history-provider'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
 import { useSeedDeploymentShape } from '@/hooks/use-seed-deployment-shape'
 
@@ -44,12 +44,16 @@ export function OrganizationProvider({ children, context }: OrganizationProvider
             : undefined
         }
       >
-        <SourceHistoryProvider
-          organizationId={context.searchAccess.memberScoped ? context.organization.id : undefined}
-          userId={session?.user?.id}
-        >
-          {children}
-        </SourceHistoryProvider>
+        {context.searchAccess.memberScoped ? (
+          <SourceHistoryProvider
+            organizationId={context.organization.id}
+            userId={session?.user?.id}
+          >
+            {children}
+          </SourceHistoryProvider>
+        ) : (
+          children
+        )}
       </SocketProvider>
     </OrganizationContextValue.Provider>
   )

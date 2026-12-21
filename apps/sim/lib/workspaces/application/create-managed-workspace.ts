@@ -6,7 +6,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { canonicalJson } from '@sim/utils/object'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type {
   V2CreatedOrganizationWorkspace,
   V2CreateOrganizationWorkspaceBody,
@@ -103,7 +103,6 @@ async function findRequestedWorkspace(
     .select({ id: permissionGroupWorkspace.permissionGroupId })
     .from(permissionGroupWorkspace)
     .where(eq(permissionGroupWorkspace.workspaceId, existing.id))
-    .orderBy(asc(permissionGroupWorkspace.createdAt))
     .limit(1)
   return {
     id: existing.id,

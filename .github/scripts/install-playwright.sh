@@ -49,6 +49,8 @@ if ! bunx --no-install playwright install-deps --dry-run "${browsers[@]}"; then
       exit 1
     fi
     echo "Browser system package download attempt $attempt failed or stalled; resuming." >&2
+    # Packages an earlier install left half done fail even a download.
+    repair_packages
   done
   for attempt in $(seq "$DEPS_ATTEMPTS"); do
     if install_deps; then

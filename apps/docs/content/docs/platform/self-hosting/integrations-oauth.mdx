@@ -110,11 +110,11 @@ Configure Confluence and Jira with their respective OAuth credentials and callba
 2. Under **Authorization → OAuth 2.0 (3LO)**, register the callback for the service using the exact Sim origin.
 3. Under **Permissions**, add the corresponding Confluence/Jira API scopes below, including **User Identity API → read:me**. Sim requests `offline_access` for refresh tokens.
 4. Enable sharing under **Distribution** so members other than the app owner can connect.
-5. Store the service's client ID/secret from **Settings**, recreate the app, and connect from **Integrations**, selecting the intended site. After changing client/scopes, update the organization's provider configuration and reconnect affected accounts.
+5. Store the service's client ID/secret from **Settings**, recreate the app, and connect from **Integrations**, selecting the intended site.
 
-Add the scopes listed for [Confluence](/integrations/confluence#oauth-scopes) and [Jira](/integrations/jira#oauth-scopes). A service-account credential for Search is configured separately.
+Add the scopes listed for [Confluence](/integrations/confluence#oauth-scopes) and [Jira](/integrations/jira#oauth-scopes).
 
-Jira's List Boards, List Sprints, and Get Sprint actions use `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software`. Sim requests them on every Jira connect, so add them to the Jira OAuth app before upgrading: Atlassian accepts only scopes already added to the app, so a connect that asks for a missing one fails. Accounts connected before these scopes were requested keep working for every other action; reconnect them to use the board and sprint actions. Service-account credentials need the scopes [on the token](/integrations/atlassian-service-account#workflow-actions) instead.
+Jira's List Boards, List Sprints, and Get Sprint actions use `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software`. Sim requests them on every Jira connect, and Atlassian refuses a connect that asks for a scope the app does not have, so add them to the Jira OAuth app. Service-account credentials need the scopes [on the token](/integrations/atlassian-service-account#workflow-actions) instead.
 
 ### GitHub Search
 
@@ -149,33 +149,25 @@ Replace `<NEXT_PUBLIC_APP_URL>` with your configured public origin, such as `htt
 
 Authorization starts from Sim so the callback can finish the pending connection. The **Setup URL** returns installation approval to that same setup attempt. Keep **Request user authorization (OAuth) during installation** disabled: Sim starts account authorization when it is needed, before installation. See GitHub's [Setup URL guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url).
 
-Use a separate GitHub App per deployment origin so installation approval returns to the instance that started it. Before changing an existing App registration, deploy a Sim version that serves the setup callback; retain its user authorization callback.
-
-Live Search queries GitHub on demand and does not need a webhook. Ordinary GitHub knowledge-base connectors have their own polling/indexing path.
+Use a separate GitHub App per deployment origin so installation approval returns to the instance that started it.
 
 </Step>
 <Step>
 
 #### Set read permissions
 
-Expand **Permissions → Repository permissions**. Set **Contents**, **Issues**, and **Pull requests** to **Read-only**; leave mandatory **Metadata** at **Read-only**. Contents supports code reads; Issues and Pull requests allow the connected member’s App user token to search and read private issues and pull requests.
-
-
-Expand **Account permissions** and set **Email addresses → Access: Read-only**.
-
-Expand **Organization permissions** and set **Members → Access: Read-only**. Sim uses this to verify that the person connecting an organization installation is an organization owner. Existing installations must approve this permission update; repository read access alone cannot verify ownership.
-
+Under **Permissions**, set:
 
 | Permission area | Permission | Access |
 |---|---|---|
 | Repository | Contents | Read-only |
 | Repository | Issues | Read-only |
 | Repository | Pull requests | Read-only |
-| Organization | Members | Read-only |
 | Repository | Metadata | Read-only |
+| Organization | Members | Read-only |
 | Account | Email addresses | Read-only |
 
-Leave other permissions at **No access**. Search does not need administration or write permissions. An installation made before you added the issue and pull-request permissions must approve them, and members may need to reconnect. Sim uses the App's installation only to check which repositories a source covers; content search runs with each member's own App authorization. GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains these settings.
+Sim uses **Members** to verify that the person connecting an organization installation is an organization owner. Leave other permissions at **No access**; Search needs no administration or write permissions. Sim uses the App's installation only to check which repositories a source covers; content search runs with each member's own App authorization. GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains these settings.
 
 GitHub App user tokens use these permissions rather than OAuth scopes. An empty `scope` value in the token response is expected; see GitHub's [user token reference](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).
 
@@ -200,24 +192,20 @@ GITHUB_APP_CLIENT_SECRET=<Client secret>
 GITHUB_APP_PRIVATE_KEY=<complete RSA PEM private key>
 ```
 
-The private key must include its PEM header, footer, and contents. Sim accepts actual newlines or escaped `\n` sequences. When storing it in a JSON secret, use the plaintext JSON editor and encode each line break as `\n` inside the string. Single-line key/value fields can remove line breaks; replacing them with spaces makes the PEM invalid. Recreate the app after saving configuration changes.
+The private key must include its PEM header, footer, and contents. Sim accepts actual newlines or escaped `\n` sequences. When storing it in a JSON secret, use the plaintext JSON editor and encode each line break as `\n` inside the string. Single-line key/value fields can remove line breaks; replacing them with spaces makes the PEM invalid.
 
 Keep the private key and client secret in the deployment's server configuration; organization **Admins** select installations in Sim without entering these secrets.
 
-The **Client ID** is different from the numeric **App ID**. Use credentials from **Developer settings → GitHub Apps**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration and remain unchanged.
+The **Client ID** differs from the numeric **App ID**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration.
 
 Keep **Expire user authorization tokens** enabled so Sim receives the refresh token it needs to [renew personal connections](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens).
 
 Complete the installation through [the GitHub Search source setup](/search/github#add-a-repository).
 
-If you replace a deployment's GitHub App, an organization **Admin** selects **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**. This applies the deployment's current App configuration to the organization's existing GitHub providers. Accounts whose App configuration changed must reconnect. Then reconnect personal GitHub accounts and connect an installation of the new App. Reconnecting alone cannot update the organization's saved App configuration.
+If you replace a deployment's GitHub App, an organization **Admin** re-applies the app configuration as described in [Set up an OAuth client](#setup); members then reconnect their GitHub accounts and connect an installation of the new App.
 
 </Step>
 </Steps>
-
-If GitHub rejects `redirect_uri`, compare the App's registered callback with `NEXT_PUBLIC_APP_URL` followed by `/api/auth/oauth2/callback/github-repositories`. Keep wildcard matching disabled. If App installation setup is unavailable, confirm all five `GITHUB_APP_*` variables belong to the same App and include a complete RSA private key.
-
-GitHub workflow blocks and knowledge-base token connections continue to use personal access tokens.
 
 ### Slack [#slack]
 
@@ -280,7 +268,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 
 | Service | Extra setup |
 |---|---|
-| Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings. An existing app must also enable `data.recordComments:read`, `data.recordComments:write`, and `schema.bases:write`, or connecting Airtable fails with `invalid_scope`. |
+| Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings, or connecting Airtable fails with `invalid_scope`. |
 | BambooHR | Optional. Without an app, workspaces connect with a [BambooHR API key and company domain](/integrations/bamboohr-service-account). |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
@@ -317,6 +305,8 @@ Your deployment must also be reachable from the provider's servers for webhook t
 ## Sim Search [#sim-search]
 
 [Sim Search](/search) lets members of an organization search the apps they connect. It is off by default on self-hosted deployments. This section covers the standard configuration with billing disabled.
+
+Sim Search and Slack search are Enterprise features, licensed under the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) rather than Apache 2.0. You can run them for development and testing; production use needs an Enterprise subscription.
 
 ### Before you start
 

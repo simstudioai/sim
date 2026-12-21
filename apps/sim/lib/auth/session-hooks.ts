@@ -12,6 +12,18 @@ import { assertTwoFactorAllowsSession } from '@/lib/auth/two-factor/guard'
 
 const logger = createLogger('SessionHooks')
 
+/** Whose session each Better Auth request tried to create, keyed by the request's auth context. */
+const sessionSubjects = new WeakMap<object, string>()
+
+/**
+ * The account a request's sign-in resolved to, known even when {@link prepareSessionForCreation}
+ * refused the session. A provider callback names no account of its own, so without this a refusal
+ * could not be attributed to anyone.
+ */
+export function getSessionSubject(authContext: object): string | undefined {
+  return sessionSubjects.get(authContext)
+}
+
 /**
  * Rejects accounts access control does not admit and applies membership policy using the adapter's
  * current transaction.
@@ -20,8 +32,9 @@ const logger = createLogger('SessionHooks')
  */
 export async function prepareSessionForCreation<T extends Session>(
   session: T,
-  context?: { path?: string } | null
+  context?: { path?: string; context?: object } | null
 ) {
+  if (context?.context) sessionSubjects.set(context.context, session.userId)
   const executor = getAuthDatabase()
   const accessControl = await getAccessControlConfig()
   const [sessionUser] = await executor

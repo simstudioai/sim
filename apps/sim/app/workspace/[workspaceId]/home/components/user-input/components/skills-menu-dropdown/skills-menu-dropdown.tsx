@@ -5,8 +5,8 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuTrigger,
   dropdownMenuRowClass,
+  DropdownMenuTrigger,
 } from '@sim/emcn'
 import { AgentSkillsIcon, McpIcon } from '@/components/icons'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -239,7 +239,7 @@ export const SkillsMenuDropdown = React.memo(
                     {target.kind === 'skill' ? <AgentSkillsIcon /> : <McpServerIcon />}
                     <span>{target.item.name}</span>
                     {target.kind === 'skill' && target.item.workspaceName && (
-                      <span className='ml-auto text-[var(--text-muted)] text-xs'>
+                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
                         {target.item.workspaceName}
                       </span>
                     )}
@@ -247,7 +247,7 @@ export const SkillsMenuDropdown = React.memo(
                 )
               })
             ) : (
-              <div className='flex h-[28px] items-center justify-center px-2 text-[var(--text-muted)] text-caption'>
+              <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
                 {isLoading ? 'Loading skills' : 'No skills or MCP servers'}
               </div>
             )}

@@ -42,7 +42,7 @@ const DOWNLOAD_USER_AGENT = 'SimWhatsAppMedia/1.0'
 export interface WhatsAppOperationContext {
   userId: string
   requestId: string
-  workspaceId?: string
+  workspaceId: string | undefined
   workflowId?: string
   executionId?: string
   signal?: AbortSignal
@@ -130,6 +130,7 @@ export async function executeWhatsAppSendMedia(
         accessToken: input.accessToken,
         phoneNumberId: input.phoneNumberId,
         userId: context.userId,
+        workspaceId: context.workspaceId,
         requestId: context.requestId,
         signal: context.signal,
       })

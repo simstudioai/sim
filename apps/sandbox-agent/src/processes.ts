@@ -213,8 +213,7 @@ function fingerprintOf(request: StartProcessRequest): string {
 const SHELL = ['/bin/bash', '-l', '-c'] as const
 
 export type StartOutcome =
-  | { record: ProcessRecord }
-  | { error: 'process_key_conflict' | 'too_many_processes' }
+  { record: ProcessRecord } | { error: 'process_key_conflict' | 'too_many_processes' }
 
 /**
  * Every process the agent launched, keyed by the client's idempotency key. A key launches at most

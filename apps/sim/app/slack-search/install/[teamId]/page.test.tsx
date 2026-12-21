@@ -13,7 +13,7 @@ vi.mock('@sim/emcn', () => ({
 vi.mock('@/app/(auth)/components', () => ({
   AuthShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
-vi.mock('@/lib/slack-search/shared-app-env', () => ({
+vi.mock('@/ee/slack-search/lib/shared-app-env', () => ({
   getSharedSlackSearchAppConfiguration: m.app,
 }))
 vi.mock('next/navigation', () => nextNavigationMock)

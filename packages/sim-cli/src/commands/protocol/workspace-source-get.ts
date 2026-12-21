@@ -52,8 +52,8 @@ import {
   assertListedBlobs,
   blobDigests,
   editedBlobs,
-  type FetchedBlob,
   fetchBlob,
+  type FetchedBlob,
   recordHashedBlobs,
 } from './workspace-source-blobs'
 import {

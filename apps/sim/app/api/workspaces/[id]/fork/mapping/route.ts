@@ -36,5 +36,5 @@ export const PUT = defineInternalJsonRoute({
     dependentValues: body.dependentValues,
   }),
   useCase: updateWorkspaceForkMappings,
-  present: (result) => ({ success: true as const, ...result }),
+  present: ({ updated }) => ({ success: true as const, updated }),
 })

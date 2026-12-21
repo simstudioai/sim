@@ -30,19 +30,18 @@ const customToolUpsertItemSchema = z.object({
 })
 
 const customToolsQuerySchema = z.object({
-  workspaceId: z.string().optional(),
-  workflowId: z.string().optional(),
+  workspaceId: z.string().min(1),
 })
 
 const upsertCustomToolsBodySchema = z.object({
   tools: z.array(customToolUpsertItemSchema),
-  workspaceId: z.string().optional(),
+  workspaceId: z.string().min(1),
   source: z.enum(['settings', 'tool_input']).optional(),
 })
 
 const deleteCustomToolQuerySchema = z.object({
   id: z.string().min(1),
-  workspaceId: z.string().optional(),
+  workspaceId: z.string().min(1),
   source: z.enum(['settings', 'tool_input']).optional().catch(undefined),
 })
 

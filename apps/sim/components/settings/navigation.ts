@@ -24,12 +24,13 @@ import {
   Sprout,
   TerminalWindow,
   Trash,
+  Unlock,
   Upload,
   Users,
   Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/predicates'
 import { CodeIcon, McpIcon, SlackIcon } from '@/components/icons'
 import type { SettingsHeaderMeta } from '@/components/settings/settings-header'
 import type { DeploymentFeatures, DeploymentShape } from '@/lib/api/contracts/workspaces'
@@ -38,12 +39,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 export type SettingsPlane = 'account' | 'selfhost' | 'workspace'
 
 export type AccountSettingsSection =
-  | 'general'
-  | 'desktop'
-  | 'billing'
-  | 'api-keys'
-  | 'admin'
-  | 'mothership'
+  'general' | 'desktop' | 'billing' | 'personal-api-keys' | 'admin' | 'mothership'
 
 /**
  * Settings a self-hoster needs from the managed service: their profile, what
@@ -63,6 +59,7 @@ export type OrganizationSettingsSection =
   | 'billing'
   | 'usage'
   | 'access-control'
+  | 'grants'
   | 'requests'
   | 'audit-logs'
   | 'sso'
@@ -184,8 +181,10 @@ export interface UnifiedSettingsNavigationItem {
   organizationSection?: OrganizationSettingsSection
 }
 
-interface UnifiedSettingsProjection
-  extends Omit<UnifiedSettingsNavigationItem, 'label' | 'icon' | 'section' | 'docsLink'> {
+interface UnifiedSettingsProjection extends Omit<
+  UnifiedSettingsNavigationItem,
+  'label' | 'icon' | 'section' | 'docsLink'
+> {
   group: UnifiedNavigationSection
 }
 
@@ -273,7 +272,8 @@ export function getWorkspaceSettingsHref(
 }
 
 export const ACCOUNT_SETTINGS_PATH_ALIASES = {
-  apikeys: 'api-keys',
+  apikeys: 'personal-api-keys',
+  'api-keys': 'personal-api-keys',
 } as const satisfies Readonly<Record<string, AccountSettingsSection>>
 
 export const WORKSPACE_SETTINGS_PATH_ALIASES = {
@@ -587,7 +587,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
     planes: {
       account: {
-        id: 'api-keys',
+        id: 'personal-api-keys',
+        label: 'Personal API keys',
         description: 'Create and manage your personal Sim API keys.',
         group: 'developer',
         order: 2,
@@ -868,10 +869,10 @@ export const WORKSPACE_SETTINGS_ITEMS: SettingsNavigationItem<WorkspaceSettingsS
   buildPlaneSettingsItems('workspace')
 
 /**
- * Unified sections that resolve to organization-plane settings. The workspace
- * settings section page routes these through the organization gate (host
- * organization present + org-admin viewer), so workspace-plane navigation must
- * apply the same requirement before surfacing them.
+ * Unified sections that resolve to organization-plane settings. They live in the
+ * organization's own settings: the workspace settings page redirects them there,
+ * and workspace-plane navigation never lists them (a personal workspace keeps its
+ * own billing).
  */
 export const ORGANIZATION_PLANE_UNIFIED_SECTIONS: ReadonlySet<UnifiedSettingsSection> = new Set(
   SETTINGS_SECTION_REGISTRY.flatMap((entry) =>
@@ -908,6 +909,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     'api-keys': 'organization',
     'audit-logs': 'governance',
     'access-control': 'governance',
+    grants: 'governance',
     sso: 'governance',
     security: 'governance',
     'data-retention': 'governance',
@@ -977,10 +979,19 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       group,
     }
   }
+  if (id === 'grants') {
+    return {
+      id,
+      label: 'Grants',
+      description: 'Give people access beyond their permission group.',
+      icon: Unlock,
+      group,
+    }
+  }
   if (id === 'api-keys') {
     return {
       id,
-      label: 'API keys',
+      label: 'Organization API keys',
       description: "Create keys for your organization's automation.",
       icon: TerminalWindow,
       group,
@@ -1090,8 +1101,9 @@ export interface OrganizationSettingsFeatures {
   hasEnterprisePlan: boolean
   /**
    * Whether the organization's permission-group regime is in force, which outlives the plan gate
-   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control reads
-   * it, because only that section edits something that keeps applying while the gate is closed.
+   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control and
+   * Grants read it, because only those sections edit something that keeps applying while the gate
+   * is closed.
    */
   governanceActive: boolean
   hosted: boolean
@@ -1113,6 +1125,7 @@ export function getOrganizationSettingsFeatures(
     selfHosted: {
       'connected-accounts': true,
       'access-control': features.accessControl,
+      grants: features.accessControl,
       'audit-logs': features.auditLogs,
       sso: features.sso,
       security: true,
@@ -1148,11 +1161,12 @@ export function isOrganizationSettingsSectionAvailable(
   if (section === 'integrations' || section === 'search-slack')
     return !features.hosted || features.hasEnterprisePlan
   /**
-   * Access Control follows governance rather than the plan gate: its restrictions keep applying
-   * through a failing payment, so hiding the page that edits them would leave an organization
-   * governed by rules it cannot see or loosen until the invoice clears.
+   * Access Control and its grants follow governance rather than the plan gate: its restrictions
+   * keep applying through a failing payment, so hiding the page that edits them would leave an
+   * organization governed by rules it cannot see or loosen until the invoice clears.
    */
-  if (section === 'access-control' && features.hosted) return features.governanceActive
+  if ((section === 'access-control' || section === 'grants') && features.hosted)
+    return features.governanceActive
   if (features.hosted) return features.hasEnterprisePlan
   return features.selfHosted[section] ?? false
 }
@@ -1246,8 +1260,7 @@ function isWorkspaceSectionOfferedByDeployment(
   return true
 }
 
-export interface ResolvedWorkspaceNavigationItem
-  extends SettingsNavigationItem<WorkspaceSettingsSection> {
+export interface ResolvedWorkspaceNavigationItem extends SettingsNavigationItem<WorkspaceSettingsSection> {
   canMutate: boolean
   locked: boolean
 }
@@ -1260,7 +1273,7 @@ const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, Permission
   sandboxes: 'admin',
   'custom-tools': 'write',
   mcp: 'write',
-  'workflow-mcp-servers': 'write',
+  'workflow-mcp-servers': 'admin',
   'api-keys': 'admin',
   inbox: 'admin',
   'recently-deleted': 'write',

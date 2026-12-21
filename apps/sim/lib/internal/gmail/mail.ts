@@ -22,6 +22,7 @@ export interface GmailMailOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 type MailInput = GmailDraftBody | GmailEditDraftBody | GmailSendBody
@@ -43,7 +44,7 @@ async function buildRawMessage(
   context: GmailMailOperationContext,
   client: GmailClient
 ): Promise<string> {
-  const { requestId, signal, userId } = context
+  const { requestId, signal, userId, workspaceId } = context
   const threading = input.replyToMessageId
     ? await client.threadingHeaders(input.replyToMessageId, signal)
     : {}
@@ -63,7 +64,12 @@ async function buildRawMessage(
       }
       for (const file of attachments) {
         signal?.throwIfAborted()
-        const denied = await assertToolFileAccess(file.key, userId, requestId, logger)
+        const denied = await assertToolFileAccess(
+          file.key,
+          { userId, workspaceId },
+          requestId,
+          logger
+        )
         if (denied) {
           throw new GmailOperationError('File not found', denied.status, {
             success: false,

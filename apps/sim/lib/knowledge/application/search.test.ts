@@ -50,7 +50,9 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const hoisted = vi.hoisted(() => ({
   hasRerankerCredential: vi.fn(async () => true),
-  isModelVendorAllowed: vi.fn(async (_vendor: string, _subject: { userId: string | null }) => true),
+  isModelVendorAllowed: vi.fn(
+    async (_vendor: string, _subject: { userId: string | null } | null) => true
+  ),
   getKnowledgeBase: vi.fn(),
   executeSearch: vi.fn(),
   retrieval: vi.fn(),
@@ -639,7 +641,7 @@ describe('knowledge search application use case', () => {
           })
         )
         hoisted.isModelVendorAllowed.mockImplementation(
-          async (_vendor, { userId }) => userId !== 'cell-author'
+          async (_vendor, subject) => subject?.userId !== 'cell-author'
         )
         mocks.rerank.mockResolvedValue({
           results: [{ item: { id: 'embedding-1', text: 'answer' }, relevanceScore: 0.9 }],

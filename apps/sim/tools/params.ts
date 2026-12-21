@@ -167,6 +167,11 @@ function buildParameterSchema(
       : buildFileReferenceParameterSchema(param)
   }
 
+  if (param.schema) {
+    const declaredSchema: SchemaProperty = {}
+    return Object.assign(declaredSchema, param.schema, { description: param.description || '' })
+  }
+
   // `json` and `any` params take arrays as often as objects, so they carry no
   // `type`: an `object` claim would contradict their descriptions and make a
   // validating runtime reject a correct array argument.

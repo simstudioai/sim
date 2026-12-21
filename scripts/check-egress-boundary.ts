@@ -43,6 +43,7 @@ const SCAN_DIRS = [
   'apps/sim/background',
   'apps/sim/blocks',
   'apps/sim/connectors',
+  'apps/sim/ee',
   'apps/sim/executor',
   'apps/sim/lib',
   'apps/sim/providers',

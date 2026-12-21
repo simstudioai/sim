@@ -14,6 +14,7 @@ function stored(seq: number, overrides: Partial<TranscriptLine> = {}): Transcrip
     kind: 'speech',
     track: 'others',
     speakerLabel: null,
+    speakerName: null,
     text: `line ${seq}`,
     startMs: seq * 1000,
     endMs: seq * 1000,
@@ -26,7 +27,7 @@ function said(
   text = `line ${seq}`,
   replacesSeq?: number
 ): DesktopMeetingTranscriptEvent {
-  const { speakerLabel: _, ...line } = stored(seq, { text })
+  const { speakerLabel: _label, speakerName: _name, ...line } = stored(seq, { text })
   return { meetingId: 'meeting', type: 'line', ...line, replacesSeq }
 }
 

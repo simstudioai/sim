@@ -34,7 +34,7 @@ export class NdjsonDecoder {
   push(chunk: Uint8Array): unknown[] {
     const values: unknown[] = []
     let start = 0
-    for (let newline = chunk.indexOf(NEWLINE); newline !== -1; ) {
+    for (let newline = chunk.indexOf(NEWLINE); newline !== -1;) {
       const line = this.takeLine(chunk.subarray(start, newline))
       if (line.trim()) values.push(this.parse(line))
       start = newline + 1

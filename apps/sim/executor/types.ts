@@ -415,6 +415,8 @@ interface ExecutionMetadata {
    * declared `null` is an actorless run and applies no group gate at all.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
   principal?: WorkflowExecutionPrincipal
   executionId?: string
   triggerType?: string

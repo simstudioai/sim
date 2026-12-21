@@ -30,15 +30,16 @@ const FILE_PREVIEW_PHASE = {
   complete: 'file_preview_complete',
 } as const
 
-type EnvelopeToStreamEvent<T> = T extends MothershipStreamV1Envelope<infer TType, infer TPayload>
-  ? {
-      type: TType
-      payload: TPayload
-      scope?: MothershipStreamV1StreamScope
-      /** Wire ordering key, carried off the envelope; absent on synthetic events. */
-      seq?: number
-    }
-  : never
+type EnvelopeToStreamEvent<T> =
+  T extends MothershipStreamV1Envelope<infer TType, infer TPayload>
+    ? {
+        type: TType
+        payload: TPayload
+        scope?: MothershipStreamV1StreamScope
+        /** Wire ordering key, carried off the envelope; absent on synthetic events. */
+        seq?: number
+      }
+    : never
 
 interface SyntheticFilePreviewTarget {
   kind: FilePreviewTargetKind
@@ -104,8 +105,7 @@ type SyntheticFilePreviewEventEnvelope = MothershipStreamV1Envelope<
 >
 
 export type PersistedStreamEventEnvelope =
-  | MothershipStreamV1EventEnvelope
-  | SyntheticFilePreviewEventEnvelope
+  MothershipStreamV1EventEnvelope | SyntheticFilePreviewEventEnvelope
 
 type ContractStreamEvent = EnvelopeToStreamEvent<MothershipStreamV1EventEnvelope>
 type SyntheticStreamEvent = EnvelopeToStreamEvent<SyntheticFilePreviewEventEnvelope>
@@ -141,8 +141,7 @@ export interface ParseStreamEventEnvelopeFailure {
 }
 
 export type ParseStreamEventEnvelopeResult =
-  | ParseStreamEventEnvelopeSuccess
-  | ParseStreamEventEnvelopeFailure
+  ParseStreamEventEnvelopeSuccess | ParseStreamEventEnvelopeFailure
 
 // Structural helpers (CSP-safe – no codegen / eval / new Function)
 

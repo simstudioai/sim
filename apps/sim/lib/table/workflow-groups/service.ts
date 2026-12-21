@@ -305,6 +305,7 @@ export async function addWorkflowGroup(
       requestId,
       triggeredByUserId: data.actorUserId,
       capabilityGovernedUserId: data.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
     }).catch((err) => logger.error('auto-dispatch (addWorkflowGroup) failed:', err, { requestId }))
   }
 
@@ -642,6 +643,7 @@ export async function updateWorkflowGroup(
         requestId,
         actorUserId: data.actorUserId,
         capabilityGovernedUserId: data.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
       })
     } catch (err) {
       logger.warn(
@@ -662,6 +664,7 @@ export async function updateWorkflowGroup(
         requestId,
         actorUserId: data.actorUserId,
         capabilityGovernedUserId: data.capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
       })
     } catch (err) {
       logger.warn(
@@ -685,6 +688,7 @@ export async function updateWorkflowGroup(
       requestId,
       triggeredByUserId: data.actorUserId,
       capabilityGovernedUserId: data.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: data.capabilityGovernedHoldsGrants,
     }).catch((err) =>
       logger.error('auto-dispatch (updateWorkflowGroup autoRun=true) failed:', err, { requestId })
     )

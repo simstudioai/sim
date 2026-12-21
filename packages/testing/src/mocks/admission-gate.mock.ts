@@ -25,18 +25,17 @@ const mockRelease = vi.fn((): void => {})
 export const admissionGateMockFns = {
   mockRelease,
   mockTryAdmit: vi.fn((): { release: () => void } | null => ({ release: mockRelease })),
-  mockAdmissionRejectedResponse: vi.fn(
-    (): Response =>
-      Response.json(
-        {
-          error: 'Too many requests',
-          message: 'Server is at capacity. Please retry shortly.',
-          code: 'ADMISSION_GATE_CAPACITY',
-          retryable: true,
-          retryAfterSeconds: 5,
-        },
-        { status: 429, headers: { 'Retry-After': '5' } }
-      )
+  mockAdmissionRejectedResponse: vi.fn((): Response =>
+    Response.json(
+      {
+        error: 'Too many requests',
+        message: 'Server is at capacity. Please retry shortly.',
+        code: 'ADMISSION_GATE_CAPACITY',
+        retryable: true,
+        retryAfterSeconds: 5,
+      },
+      { status: 429, headers: { 'Retry-After': '5' } }
+    )
   ),
 }
 

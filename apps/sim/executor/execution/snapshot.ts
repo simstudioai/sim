@@ -1,6 +1,6 @@
 import {
-  parsePrincipal,
-  serializePrincipal,
+  parsePrincipalFields,
+  serializePrincipalFields,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { normalizeStringArray } from '@/lib/core/utils/arrays'
@@ -74,7 +74,7 @@ export class ExecutionSnapshot {
     return {
       metadata: {
         ...this.metadata,
-        principal: serializePrincipal(this.metadata.principal),
+        ...serializePrincipalFields(this.metadata.principal),
       },
       version: EXECUTION_SNAPSHOT_VERSION,
       workflow: this.workflow,
@@ -98,13 +98,19 @@ export class ExecutionSnapshot {
     if (!parsed.metadata || typeof parsed.metadata !== 'object' || Array.isArray(parsed.metadata)) {
       throw new Error('Execution snapshot metadata must be an object')
     }
-    const serializedMetadata = parsed.metadata as Record<string, unknown>
+    const { principalUserIsActing, ...serializedMetadata } = parsed.metadata as Record<
+      string,
+      unknown
+    >
     let principal: WorkflowExecutionPrincipal
     if (parsed.version === EXECUTION_SNAPSHOT_VERSION) {
       if (serializedMetadata.principal === undefined) {
         throw new Error('Execution snapshot metadata is missing its principal')
       }
-      principal = parsePrincipal(serializedMetadata.principal)
+      principal = parsePrincipalFields({
+        principal: serializedMetadata.principal,
+        principalUserIsActing,
+      })
     } else if (parsed.version === undefined) {
       if (serializedMetadata.principal !== undefined) {
         throw new Error('Unversioned execution snapshots cannot contain a principal')

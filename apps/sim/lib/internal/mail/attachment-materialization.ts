@@ -4,8 +4,8 @@ import { isRecordLike } from '@sim/utils/object'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFilesWithinBudget } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFilesWithinBudget } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('MailAttachmentMaterialization')
@@ -14,6 +14,7 @@ export interface MailAttachmentContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 export interface MaterializedMailAttachment {
@@ -73,7 +74,7 @@ export async function materializeAuthorizedMailAttachments(
 
   for (const file of files) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       throw new MailAttachmentMaterializationError(

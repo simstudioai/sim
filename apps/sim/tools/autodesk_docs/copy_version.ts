@@ -8,16 +8,16 @@ import {
   copyableProjectPath,
   dataManagementHeaders,
   dataManagementUrl,
-  ITEM_OUTPUT_PROPERTIES,
   includedOf,
+  ITEM_OUTPUT_PROPERTIES,
   JSON_API_VERSION,
   mapItem,
   mapVersion,
   PROJECT_ID_PARAM,
   requireUrn,
   resourceOf,
-  VERSION_OUTPUT_PROPERTIES,
   validDataManagementName,
+  VERSION_OUTPUT_PROPERTIES,
 } from '@/tools/autodesk_docs/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'

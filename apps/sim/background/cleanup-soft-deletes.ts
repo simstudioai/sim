@@ -16,6 +16,7 @@ import { chunkArray } from '@sim/utils/helpers'
 import { task } from '@trigger.dev/sdk'
 import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { type CleanupJobPayload, runCleanupWithLimits } from '@/lib/billing/cleanup-dispatcher'
+import { type RetentionTally, withRetentionAudit } from '@/lib/cleanup/audit'
 import {
   batchDeleteByWorkspaceAndTimestamp,
   chunkedBatchDelete,
@@ -29,8 +30,8 @@ import { prepareChatCleanup } from '@/lib/cleanup/chat-cleanup'
 import type { CleanupBudgets, LimitedCleanupPayload } from '@/lib/cleanup/limits'
 import { retentionCleanupQueue } from '@/lib/cleanup/queue'
 import {
-  type CleanupOwnerScope,
   cleanupOwnerCondition,
+  type CleanupOwnerScope,
   resolveCleanupOwnerScope,
 } from '@/lib/cleanup/resource-scope'
 import { beginFileArchiveCleanup, fileRetentionOwners } from '@/lib/file-retention'
@@ -438,12 +439,23 @@ async function cleanupOrphanedKnowledgeBaseBindings(
   return stats
 }
 
-export async function runCleanupSoftDeletes(
+export function runCleanupSoftDeletes(
   payload: CleanupJobPayload,
   budgets?: CleanupBudgets
 ): Promise<void> {
+  return withRetentionAudit(payload, (tally, cutoff) =>
+    cleanupExpiredSoftDeletes(payload, cutoff, tally, budgets)
+  )
+}
+
+async function cleanupExpiredSoftDeletes(
+  payload: CleanupJobPayload,
+  retentionDate: Date,
+  tally: RetentionTally,
+  budgets?: CleanupBudgets
+): Promise<void> {
   const startTime = Date.now()
-  const { workspaceIds, retentionHours, label } = payload
+  const { workspaceIds, label } = payload
   const scope = resolveCleanupOwnerScope(payload)
   const fileOwners = fileRetentionOwners(payload)
   if (scope.ids.length === 0 && fileOwners.length === 0) {
@@ -451,7 +463,6 @@ export async function runCleanupSoftDeletes(
     return
   }
 
-  const retentionDate = new Date(Date.now() - retentionHours * 60 * 60 * 1000)
   logger.info(
     `Processing ${scope.ids.length} ${scope.kind} owners, cutoff: ${retentionDate.toISOString()}`,
     { label }
@@ -545,6 +556,7 @@ export async function runCleanupSoftDeletes(
         )
         .returning({ id: workflow.id })
       totalDeleted += deleted.length
+      tally('workflows', deleted.length)
     } catch (error) {
       if (budgets) throw error
       logger.error('Archived workflow delete failed', { label: `${label}/workflow`, error })
@@ -570,13 +582,16 @@ export async function runCleanupSoftDeletes(
         )
         .returning({ id: copilotChats.id })
       totalDeleted += deleted.length
+      tally('chats', deleted.length)
     } catch (error) {
       if (budgets) throw error
       logger.error('Soft-deleted chat delete failed', { label: `${label}/copilotChats`, error })
     }
   }
 
-  totalDeleted += await fileCleanup.deleteRows()
+  const deletedFiles = await fileCleanup.deleteRows()
+  totalDeleted += deletedFiles
+  tally('files', deletedFiles)
 
   const knowledgeBaseResult = await cleanupExpiredKnowledgeBases(
     scope,
@@ -585,6 +600,7 @@ export async function runCleanupSoftDeletes(
     budgets?.knowledgeBases
   )
   totalDeleted += knowledgeBaseResult.deleted
+  tally('knowledgeBases', knowledgeBaseResult.deleted)
 
   for (const target of scope.kind === 'workspace' ? CLEANUP_TARGETS : []) {
     const result = await batchDeleteByWorkspaceAndTimestamp({
@@ -604,6 +620,7 @@ export async function runCleanupSoftDeletes(
       dbClient: cleanupDb,
     })
     totalDeleted += result.deleted
+    tally(target.name, result.deleted)
   }
 
   const orphanBindingStats = await cleanupOrphanedKnowledgeBaseBindings(

@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import {
+  auditLog,
   credential,
   credentialMember,
   permissions,
@@ -27,6 +28,7 @@ vi.mock('@/lib/auth', () => authMock)
 
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { createWorkspaceCredential } from '@/lib/credentials/application/crud'
+import { deleteWorkspaceSecrets } from '@/lib/credentials/secret-values'
 import { deleteSecretUseCase, setSecretUseCase } from '@/lib/secrets/application/use-cases'
 import { DELETE, PUT } from '@/app/api/workspaces/[id]/environment/route'
 
@@ -70,7 +72,10 @@ function callEnvironmentRoute(
   userId: string,
   body: Record<string, unknown>
 ) {
-  authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId } })
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: { id: userId },
+    session: { id: generateId() },
+  })
   return environmentHandlers[method](
     createMockRequest(method, body),
     createRouteContext({ id: workspaceId })
@@ -80,6 +85,26 @@ function callEnvironmentRoute(
 async function expectLegacySecretUntouched() {
   expect(await storedValue(LEGACY)).toBe(ORIGINAL)
   expect(await credentialAdmins(LEGACY)).toEqual([])
+}
+
+/**
+ * The `removedKeys` of each settings batch delete audited in the workspace (a single-secret delete
+ * is audited against the secret instead). Audits are written after the response, so a test that
+ * deletes through settings waits for its own row here: one landing after the next test's
+ * `beforeEach` would be counted against that test.
+ */
+async function removedKeyAudits(): Promise<(string[] | undefined)[]> {
+  const rows = await db
+    .select({ metadata: auditLog.metadata })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.workspaceId, workspaceId),
+        eq(auditLog.action, 'environment.deleted'),
+        eq(auditLog.resourceId, workspaceId)
+      )
+    )
+  return rows.map((row) => (row.metadata as { removedKeys?: string[] }).removedKeys)
 }
 
 describe('workspace secrets that predate the credential ACL', () => {
@@ -115,6 +140,7 @@ describe('workspace secrets that predate the credential ACL', () => {
   })
 
   beforeEach(async () => {
+    await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId))
     await db.delete(credential).where(eq(credential.workspaceId, workspaceId))
     const variables = { [LEGACY]: (await encryptSecret(ORIGINAL)).encrypted }
     await db
@@ -124,6 +150,7 @@ describe('workspace secrets that predate the credential ACL', () => {
   })
 
   afterAll(async () => {
+    await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId))
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(user).where(inArray(user.id, [adminId, writerId]))
   })
@@ -226,5 +253,56 @@ describe('workspace secrets that predate the credential ACL', () => {
     expect(await credentialAdmins('constructor')).toEqual([writerId])
     expect((await save('second')).status).toBe(200)
     expect(await storedValue('constructor')).toBe('second')
+  })
+
+  it('gives a legacy secret its credential when an admin rotates it in settings', async () => {
+    const response = await callEnvironmentRoute('PUT', adminId, {
+      variables: { [LEGACY]: 'rotated' },
+    })
+
+    expect(response.status).toBe(200)
+    expect(await storedValue(LEGACY)).toBe('rotated')
+    expect(await credentialAdmins(LEGACY)).toEqual([adminId])
+  })
+
+  it('keeps the credential of a named key that holds no value when settings removes a batch', async () => {
+    await createWorkspaceCredential.execute({
+      principal: admin,
+      input: { workspaceId, type: 'env_workspace', envKey: 'UNSET_KEY' },
+    })
+
+    const response = await callEnvironmentRoute('DELETE', adminId, {
+      keys: [LEGACY, 'UNSET_KEY'],
+    })
+
+    expect(response.status).toBe(200)
+    expect(await storedValue(LEGACY)).toBeUndefined()
+    expect(await credentialAdmins('UNSET_KEY')).toEqual([adminId])
+    await expect.poll(removedKeyAudits).toEqual([[LEGACY]])
+  })
+
+  it('audits only the keys a settings batch actually removed', async () => {
+    const response = await callEnvironmentRoute('DELETE', adminId, {
+      keys: [LEGACY, 'NEVER_STORED'],
+    })
+
+    expect(response.status).toBe(200)
+    await expect.poll(removedKeyAudits).toEqual([[LEGACY]])
+  })
+
+  /**
+   * The settings route checks before the map lock; the delete rechecks under it, as the write
+   * does, so a credential-admin grant revoked in between cannot be acted on. Called directly,
+   * the lock-held check is the only one left standing between a writer and the legacy key.
+   */
+  it('refuses, under the map lock, a batch delete the caller may no longer make', async () => {
+    const result = await deleteWorkspaceSecrets({
+      workspaceId,
+      names: [LEGACY],
+      userId: writerId,
+    })
+
+    expect(result).toEqual({ unwritable: [LEGACY] })
+    await expectLegacySecretUntouched()
   })
 })

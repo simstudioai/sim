@@ -11,8 +11,8 @@ import { afterEach, describe, expect, vi } from 'vitest'
 import {
   actions,
   apply,
-  type Directory,
   declaration,
+  type Directory,
   docs,
   filenames,
   get,
@@ -198,7 +198,6 @@ describe('knowledge bases as workspace source', () => {
       createdBy: ownerId,
       name: `Knowledge uploads withheld ${groupId}`,
       config: { disableKnowledgeBaseFileUpload: true },
-      membershipMode: 'inherit',
     })
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),

@@ -4,12 +4,12 @@
  */
 
 import { jsonResponse } from '@sim/testing/helpers/http'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import {
   providersConversationHistoryMock,
   providersConversationHistoryMockFns,
 } from '@sim/testing/mocks/providers-conversation-history.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'

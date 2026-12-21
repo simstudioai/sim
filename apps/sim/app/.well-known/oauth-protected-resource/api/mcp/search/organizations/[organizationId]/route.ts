@@ -2,8 +2,8 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { organizationKnowledgeMcpContract } from '@/lib/api/contracts/knowledge/mcp'
 import { isAuthDisabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { searchMcpResourceMetadata } from '@/lib/knowledge/mcp/oauth-metadata'
-import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
+import { searchMcpResourceMetadata } from '@/ee/sim-search/lib/mcp/oauth-metadata'
+import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'
 
 export const GET = withRouteHandler(
   async (_request: NextRequest, context: { params: Promise<{ organizationId: string }> }) => {

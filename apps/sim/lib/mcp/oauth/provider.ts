@@ -16,6 +16,7 @@ import {
   MANAGED_MCP_CONNECTORS,
   requireManagedMcpConnectorUrl,
 } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { getMcpOauthClientMetadataUrl } from '@/lib/mcp/oauth/client-metadata'
 import {
   assertPinnedOauthOrigin,
@@ -35,7 +36,6 @@ import {
   saveState,
   saveTokens as saveTokensDb,
 } from '@/lib/mcp/oauth/storage'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 
 const logger = createLogger('SimMcpOauthProvider')
 

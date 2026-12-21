@@ -6,10 +6,10 @@ import type { AccessRevokedBroadcast } from '@sim/realtime-protocol/events'
 import {
   parseRoomName,
   ROOM_TYPES,
-  type RoomRef,
-  type RoomType,
   roomAuthorizesConnection,
   roomName,
+  type RoomRef,
+  type RoomType,
 } from '@sim/realtime-protocol/rooms'
 import { chunkArray, sleep } from '@sim/utils/helpers'
 import { and, gt, inArray } from 'drizzle-orm'
@@ -20,7 +20,7 @@ import {
 } from '@/handlers/room-eviction'
 import { publishRoomPermission } from '@/handlers/room-permission'
 import type { AuthenticatedSocket } from '@/middleware/auth'
-import { ROLE_REVALIDATION_TTL_MS, resolveCurrentRoomPermission } from '@/middleware/permissions'
+import { resolveCurrentRoomPermission, ROLE_REVALIDATION_TTL_MS } from '@/middleware/permissions'
 import type { IRoomManager } from '@/rooms'
 
 const logger = createLogger('AccessRevalidation')

@@ -602,6 +602,26 @@ describe('a body field the contract clears with null', () => {
   })
 })
 
+describe('a date or identifier field the contract clears with null', () => {
+  it('sends the word null as JSON null where the command declares it, and a value as itself', async () => {
+    const member = [
+      'grants',
+      'members',
+      'update',
+      'user_1',
+      '--organization',
+      'org_1',
+      '--grant',
+      'grant_1',
+    ]
+    const [, cleared] = await run([...member, '--ends-at', 'null'], { data: {} })
+    expect(cleared.body).toEqual({ endsAt: null })
+
+    const [, dated] = await run([...member, '--ends-at', '2027-01-31'], { data: {} })
+    expect(dated.body).toEqual({ endsAt: '2027-01-31' })
+  })
+})
+
 describe('bodies and fields the generator cannot flatten', () => {
   it('sends a union body whole, with the profile workspace merged in', async () => {
     // `createTableRows` is `z.union([batch, single])`, so there is no field list

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AccessWatch, type MeetingAccess } from '@/main/meetings/access'
-import { MeetingRequestError } from '@/main/meetings/client'
+import { MeetingRequestError, type RecordingPolicy } from '@/main/meetings/client'
 
 const ORG = 'org-1'
 
 let organizationId: string | null
-let answer: () => Promise<boolean>
+let answer: () => Promise<RecordingPolicy>
 let changes: (MeetingAccess | null)[]
 let access: AccessWatch
 let recording: boolean
@@ -19,7 +19,7 @@ const unreachable = () => Promise.reject(new MeetingRequestError('unreachable', 
 beforeEach(() => {
   vi.useFakeTimers()
   organizationId = ORG
-  answer = async () => true
+  answer = async () => ({ consentReminder: true, keepsAudio: false })
   changes = []
   recording = false
   asked = 0
@@ -30,7 +30,7 @@ beforeEach(() => {
       return organizationId
     },
     client: {
-      readConsentReminder: () => {
+      readRecordingPolicy: () => {
         asked += 1
         return answer()
       },
@@ -52,7 +52,7 @@ it('shows nothing until Sim says yes', async () => {
   await access.check()
   expect(changes).toEqual([])
 
-  answer = async () => false
+  answer = async () => ({ consentReminder: false, keepsAudio: false })
   await vi.advanceTimersByTimeAsync(60 * 60_000)
   expect(changes).toEqual([{ organizationId: ORG }])
 })
@@ -90,7 +90,7 @@ it('takes nothing away while a meeting is being recorded, until the person signs
   await vi.advanceTimersByTimeAsync(5 * 60_000)
   expect(access.current).toBeNull()
 
-  answer = async () => true
+  answer = async () => ({ consentReminder: true, keepsAudio: false })
   await access.check()
   recording = true
   access.clear()
@@ -98,7 +98,7 @@ it('takes nothing away while a meeting is being recorded, until the person signs
 })
 
 it('ignores an answer that comes after signing out', async () => {
-  let allow = (_reminder: boolean) => {}
+  let allow = (_policy: RecordingPolicy) => {}
   answer = () =>
     new Promise((resolve) => {
       allow = resolve
@@ -106,7 +106,7 @@ it('ignores an answer that comes after signing out', async () => {
   const pending = access.check()
   await vi.advanceTimersByTimeAsync(0)
   access.clear()
-  allow(true)
+  allow({ consentReminder: true, keepsAudio: false })
   await pending
   expect(changes).toEqual([])
 })

@@ -6,9 +6,9 @@
 import { generateId } from '@sim/utils/id'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  type CredentialGroupOAuthAttempt,
   consumeCredentialGroupOAuthAttempt,
   createCredentialGroupOAuthAttempt,
+  type CredentialGroupOAuthAttempt,
 } from '@/lib/credential-groups/oauth-state'
 import { resolveCredentialGroupCompletionView } from '@/app/credential-groups/complete/completion-view'
 

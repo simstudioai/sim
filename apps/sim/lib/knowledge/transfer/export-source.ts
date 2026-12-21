@@ -13,11 +13,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { KbEmbeddingDimensions } from '@/lib/embeddings/catalog'
 import { knowledgeAccessCondition } from '@/lib/knowledge/access/predicate'
 import { WORKSPACE_ACCESS_SCOPE } from '@/lib/knowledge/access/scope'
-import {
-  ALL_TAG_SLOTS,
-  MAX_KNOWLEDGE_BUNDLE_CHUNK_CONTENT_LENGTH,
-  MAX_KNOWLEDGE_BUNDLE_DOCUMENTS,
-} from '@/lib/knowledge/constants'
+import { ALL_TAG_SLOTS, MAX_KNOWLEDGE_BUNDLE_DOCUMENTS } from '@/lib/knowledge/constants'
 import { getTagDefinitions } from '@/lib/knowledge/tags/service'
 import type {
   ExportableDocumentRecord,
@@ -29,7 +25,7 @@ import { embeddingVectorColumn } from '@/lib/knowledge/vector-columns'
  * Chunk rows per page, sized for chunks of ordinary width. A vector page
  * carries the widest column pgvector holds, so it pages far smaller than a
  * text-only one. Content is bounded by
- * {@link MAX_KNOWLEDGE_BUNDLE_CHUNK_CONTENT_LENGTH} rather than by these counts,
+ * `MAX_KNOWLEDGE_BUNDLE_CHUNK_CONTENT_LENGTH` rather than by these counts,
  * so a base of unusually wide chunks pages heavier than the numbers suggest.
  */
 const CHUNK_PAGE_SIZE = { text: 500, vectors: 100 } as const

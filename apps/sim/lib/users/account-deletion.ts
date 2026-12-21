@@ -12,10 +12,10 @@ import {
   uploadSession,
   user,
   workflowMcpServer,
+  workspace as workspaceTable,
   workspaceFile,
   workspaceFiles,
   workspaceFileVersion,
-  workspace as workspaceTable,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
@@ -41,6 +41,7 @@ import {
 } from '@/lib/billing/organizations/resource-handoff'
 import {
   enqueueAccountRemovalChatCleanupInTx,
+  lockAccountRemovalChatsTx,
   readAccountRemovalChats,
 } from '@/lib/cleanup/chat-backend-cleanup'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -50,7 +51,7 @@ import {
   recordExecutionStops,
   signalExecutionStops,
 } from '@/lib/execution/removal-stop-records'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { enqueueMemoryCleanup } from '@/lib/mothership/memories/cleanup-outbox'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
@@ -829,6 +830,8 @@ export async function deleteUserAccount(
       true
     )
     if (executionBlockers.length) throw new AccountDeletionBlockedError(executionBlockers)
+    /** Before the stops below, which write the chats' runs. */
+    await lockAccountRemovalChatsTx(tx, { userId, workspaceIds: doomedWorkspaceIds })
     /**
      * A deleted person's Chat runs stop like their table runs below. Collected before the
      * workspace and user deletes cascade their rows away; delivered after commit.

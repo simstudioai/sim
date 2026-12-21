@@ -11,8 +11,8 @@ import {
 import {
   CANDIDATE_LIMIT,
   classifyCredentialResourceType,
-  type ForkResourceCandidate,
   filterExistingForkTargets,
+  type ForkResourceCandidate,
   getCredentialProvidersByIds,
   getWorkspaceEnvKeys,
   listForkResourceCandidates,

@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -105,12 +105,17 @@ describe('file and message operation security', () => {
     const controller = new AbortController()
     await executeClickUpUploadAttachment(
       { accessToken: 'token', taskId: 'task-1', file: FILE },
-      { requestId: 'request-1', signal: controller.signal, userId: 'user-1' }
+      {
+        requestId: 'request-1',
+        signal: controller.signal,
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+      }
     )
 
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       FILE.key,
-      'user-1',
+      expect.objectContaining({ userId: 'user-1', workspaceId: 'workspace-1' }),
       'request-1',
       expect.anything()
     )
@@ -143,7 +148,7 @@ describe('file and message operation security', () => {
         content: 'hello',
         files: [FILE, secondFile],
       },
-      { requestId: 'request-1', userId: 'user-1' }
+      { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
     )
 
     expect(mockAssertToolFileAccess.mock.calls.map(([key]) => key)).toEqual([
@@ -168,7 +173,12 @@ describe('file and message operation security', () => {
     await expect(
       executeLinqCreateAttachment(
         { apiKey: 'key', file: FILE },
-        { headers: new Headers(), requestId: 'request-1', userId: 'user-1' }
+        {
+          headers: new Headers(),
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+        }
       )
     ).rejects.toEqual(expect.objectContaining<LinqOperationError>({ status: 403 }))
     expect(mockAssertToolFileAccess).not.toHaveBeenCalled()

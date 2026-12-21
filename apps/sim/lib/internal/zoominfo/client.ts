@@ -16,6 +16,8 @@ import {
 
 const logger = createLogger('ZoomInfoClient')
 
+/** The only media type the data API accepts; it refuses plain `application/json`. */
+const JSON_API_MEDIA_TYPE = 'application/vnd.api+json'
 const OUTBOUND_FETCH_TIMEOUT_MS = 30_000
 const MAX_TOKEN_RESPONSE_BYTES = 256 * 1024
 const TOKEN_CACHE_MAX_ENTRIES = 500
@@ -202,8 +204,8 @@ function extractZoomInfoError(body: unknown, status: number): string {
           if (!entry || typeof entry !== 'object') return String(entry)
           const error = entry as Record<string, unknown>
           const title = typeof error.title === 'string' ? error.title : ''
-          const detail = typeof error.detail === 'string' ? `: ${error.detail}` : ''
-          return `${title}${detail}`.trim()
+          const detail = typeof error.detail === 'string' ? error.detail : ''
+          return [title, detail].filter(Boolean).join(': ')
         })
         .filter(Boolean)
         .join('; ')
@@ -222,9 +224,9 @@ async function invokeZoomInfo(
   const hasBody = input.body !== undefined && input.body !== null
   const headers: Record<string, string> = {
     Authorization: `Bearer ${accessToken}`,
-    Accept: 'application/json',
+    Accept: JSON_API_MEDIA_TYPE,
   }
-  if (hasBody) headers['Content-Type'] = 'application/json'
+  if (hasBody) headers['Content-Type'] = JSON_API_MEDIA_TYPE
   const response = await secureFetchWithValidation(
     url,
     {

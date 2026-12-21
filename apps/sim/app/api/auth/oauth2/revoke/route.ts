@@ -51,7 +51,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     const token = parsed.value.form.get('token')
     if (!token) return oauthErrorResponse('invalid_request', 'Token is required.')
 
-    const result = await revokeOAuthToken({ credentials: parsed.value.credentials, token })
+    const result = await revokeOAuthToken({
+      credentials: parsed.value.credentials,
+      token,
+      request,
+    })
     if (!result.success) {
       return oauthProtocolErrorResponse(
         result.error,

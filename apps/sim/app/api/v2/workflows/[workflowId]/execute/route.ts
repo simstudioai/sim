@@ -16,10 +16,10 @@ import { parseRequest } from '@/lib/api/server'
 import {
   admitOptionalV2Request,
   V2_PARSE_DEFAULTS,
-  V2RouteInfrastructureError,
   v2ApiKeyAuth,
   v2InvalidBodyResponse,
   v2RateLimits,
+  V2RouteInfrastructureError,
 } from '@/lib/api/server/routes'
 import { getWorkspaceBilledAccountUserId } from '@/lib/billing/core/attribution'
 import { tryAdmit } from '@/lib/core/admission/gate'
@@ -47,12 +47,12 @@ import {
 } from '@/lib/workflows/application/execute-workflow'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
+  executeWorkflowService,
   type ExecuteWorkflowServiceFailure,
   type ExecuteWorkflowServicePendingRun,
   type ExecuteWorkflowServiceResult,
   type ExecuteWorkflowServiceRun,
   type ExecuteWorkflowServiceTerminalResult,
-  executeWorkflowService,
 } from '@/lib/workflows/executor/execute-service'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
@@ -126,7 +126,7 @@ function encodeNdjson(value: unknown): Uint8Array {
 /**
  * The run resource, its bounded fields ahead of `output` and `blockOutputs`: a reader that keeps
  * only the head of an oversized response (an agent's output window) still sees the status, the
- * failing block and its error, and the duration.
+ * failing block and its error, the run's notices, and the duration.
  */
 function presentRun(result: ExecuteWorkflowServiceRun) {
   return {
@@ -134,6 +134,7 @@ function presentRun(result: ExecuteWorkflowServiceRun) {
     workflowId: result.workflowId,
     status: result.status,
     error: presentV2RunError(result.error, result.rerunFromBlockId),
+    ...(result.notices?.length ? { notices: result.notices } : {}),
     startedAt: result.startedAt,
     endedAt: result.endedAt,
     durationMs: result.durationMs,
@@ -408,7 +409,7 @@ export const POST = withRouteHandler(
         return v2Error('UNAUTHORIZED', 'Unauthorized')
       }
       try {
-        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId)
+        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId, { grants: false })
       } catch (err) {
         if (err instanceof PublicApiNotAllowedError) {
           return v2Error('UNAUTHORIZED', 'Unauthorized')

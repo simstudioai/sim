@@ -925,6 +925,16 @@ export class WorkflowBlockHandler implements BlockHandler {
           // Fall back to the inherited metadata so a toggle-off intermediate
           // child still carries the trusted identity chain to deeper children.
           startRunMetadata: childStartRunMetadata ?? inherited,
+          // A same-workspace child gates on the person this run gates on, with the same grants.
+          // Not a custom block's: its child runs as the publisher.
+          ...(isCustomBlock || ctx.metadata.capabilityGovernedUserId === undefined
+            ? {}
+            : {
+                inheritedGovernedSubject: {
+                  capabilityGovernedUserId: ctx.metadata.capabilityGovernedUserId,
+                  capabilityGovernedHoldsGrants: ctx.metadata.capabilityGovernedHoldsGrants,
+                },
+              }),
           abortSignal: childCancellation?.signal ?? ctx.abortSignal,
           stream: shouldStreamChild,
           selectedOutputs: childSelectedOutputs,

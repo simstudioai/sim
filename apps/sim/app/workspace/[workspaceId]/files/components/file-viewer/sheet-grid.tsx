@@ -37,7 +37,7 @@ interface SheetGridPreviewProps {
  */
 const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGridProps) {
   return (
-    <table className='w-max border-separate border-spacing-0 text-[var(--text-primary)] text-small'>
+    <table className='w-max border-separate border-spacing-0 text-small text-[var(--text-primary)]'>
       <thead>
         <tr>
           <td className={cn(GRID_LINE, GUTTER, 'sticky top-0 left-0 z-20 h-[24px] min-w-[44px]')} />
@@ -95,7 +95,7 @@ export function SheetGridPreview({ data, notice }: SheetGridPreviewProps) {
         </div>
       )}
       {notice && (
-        <p className='shrink-0 border-[var(--border)] border-t px-3 py-2 text-center text-[var(--text-muted)] text-caption'>
+        <p className='shrink-0 border-t border-[var(--border)] px-3 py-2 text-center text-caption text-[var(--text-muted)]'>
           {notice}
         </p>
       )}

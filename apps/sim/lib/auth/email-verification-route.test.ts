@@ -1,6 +1,6 @@
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterEach, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)

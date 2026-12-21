@@ -61,10 +61,12 @@ export const memberUsageLimitSettingsActions = {
         "Whole credits, not dollars. 'unlimited' exempts the member from the organization default. Null clears the member's own setting, so the organization default applies unless they own the organization. A limit on the owner also stops scheduled and automated runs."
       ),
     }),
-    (context, input) =>
-      updateOrganizationMemberUsageLimit.execute({
+    async (context, input) => {
+      const { creditLimit } = await updateOrganizationMemberUsageLimit.execute({
         principal: context.principal,
         input: { ...input, organizationId: settingsOrganizationId(context) },
       })
+      return { creditLimit }
+    }
   ),
 }

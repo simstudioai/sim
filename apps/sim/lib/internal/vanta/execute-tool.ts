@@ -51,7 +51,12 @@ export const executeVantaTool: InternalToolOperationHandler<InternalToolOperatio
       if (!userId) {
         return Response.json({ success: false, error: 'Unauthorized' }, { status: 401 })
       }
-      const context = { requestId: request.requestId, signal: request.signal, userId }
+      const context = {
+        requestId: request.requestId,
+        signal: request.signal,
+        userId,
+        workspaceId: request.context.workspaceId,
+      }
       const result =
         request.toolId === 'vanta_upload_document_file'
           ? await executeVantaUploadDocumentFile(

@@ -19,8 +19,8 @@ import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import {
   continueOutboxHandler,
   enqueueOutboxEvent,
-  type OutboxHandler,
   outboxEventHasSourceOperationId,
+  type OutboxHandler,
   outboxPayloadHasSourceOperationId,
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'

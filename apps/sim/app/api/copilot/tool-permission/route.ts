@@ -11,6 +11,7 @@ import {
   getRunSegment,
   recordToolPermissionDecision,
 } from '@/lib/mothership/async-runs/repository'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import {
@@ -23,6 +24,7 @@ import {
   addAutoAllowedTool,
   addChatAutoAllowedTool,
 } from '@/lib/mothership/persistence/tool-permission/auto-allow'
+import { recordToolPermissionDecisionAudit } from '@/lib/mothership/persistence/tool-permission/decision-audit'
 import {
   authenticateCopilotRequestSessionOnly,
   createInternalServerErrorResponse,
@@ -92,45 +94,59 @@ async function applyDecision(
    * hiccup. Withholding is also the fail-closed reading of the capability: the
    * always-allow is simply not remembered, and the user is asked again.
    */
-  const mayRemember = run.workspaceId
-    ? !(await isWorkspaceCapabilityWithheld(
-        userId,
-        run.workspaceId,
-        'copilot.tool_auto_approval'
-      ).catch((err) => {
-        logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
-          toolCallId,
-          error: getErrorMessage(err),
-        })
-        return true
-      }))
+  const workspaceId = run.workspaceId
+  const mayRemember = workspaceId
+    ? !(await isStandInChat(run.chatId)
+        .then((standIn) =>
+          isWorkspaceCapabilityWithheld(userId, workspaceId, 'copilot.tool_auto_approval', {
+            /** An always-allow in a chat a stand-in turn ran in counts no grants, as its turns do. */
+            grants: !standIn,
+          })
+        )
+        .catch((err) => {
+          logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
+            toolCallId,
+            error: getErrorMessage(err),
+          })
+          return true
+        }))
     : true
 
   // Best-effort: failing to remember the preference must not block the tool the
   // user just allowed. Worst case they get prompted again next time.
+  /** Whether later calls of the tool will run unasked. */
+  let remembered = false
   if (!mayRemember) {
     logger.info('Not persisting an always-allow decision withheld by permission group', {
       toolCallId,
       toolName: claimed.toolName,
     })
   } else if (decision === TOOL_PERMISSION_DECISION.always_allow) {
-    await addAutoAllowedTool(userId, toolApprovalKey(claimed.toolName)).catch((err) => {
+    try {
+      await addAutoAllowedTool(userId, toolApprovalKey(claimed.toolName))
+      remembered = true
+    } catch (err) {
       logger.error('Failed to persist always-allow preference', {
         toolCallId,
         toolName: claimed.toolName,
         error: getErrorMessage(err),
       })
-    })
+    }
   } else if (decision === TOOL_PERMISSION_DECISION.allow_chat && run.chatId) {
-    await addChatAutoAllowedTool(run.chatId, toolApprovalKey(claimed.toolName)).catch((err) => {
+    try {
+      await addChatAutoAllowedTool(run.chatId, toolApprovalKey(claimed.toolName))
+      remembered = true
+    } catch (err) {
       logger.error('Failed to persist chat-scoped allow preference', {
         toolCallId,
         chatId: run.chatId,
         toolName: claimed.toolName,
         error: getErrorMessage(err),
       })
-    })
+    }
   }
+
+  recordToolPermissionDecisionAudit({ run, call: claimed, decision, remembered })
 
   publishToolPermissionDecision({
     toolCallId,

@@ -12,8 +12,8 @@ import {
 } from '@/lib/core/security/deployment-credentials'
 import type { DbTransaction } from '@/lib/db/types'
 import {
-  type PublicFileReadOperation,
   publicFileOperations,
+  type PublicFileReadOperation,
 } from '@/lib/public-shares/application/operations'
 import { loadPublicFileOwner } from '@/lib/public-shares/application/owner-adapters'
 import { resolveFileOwner } from '@/lib/workspace-files/ownership'
@@ -243,6 +243,11 @@ export async function preparePublicFileShareChallenge(
       }
     },
   })
+}
+
+/** The email address the grant's holder proved, for a share gated by email or SSO. */
+export function publicFileShareGrantEmail(grant: VerifiedPublicFileShareGrant): string | undefined {
+  return grants.get(grant)?.authenticatedEmail
 }
 
 /** Every bearer read rechecks current token, owner, file lifetime, and verified session policy. */

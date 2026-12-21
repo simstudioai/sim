@@ -16,9 +16,9 @@ const deploymentSettings = {
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
   /**
-   * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json` reads it). As
+   * The app's key, which opens secrets sealed at rest (`@sim/db` reads it). As
    * on the app, a missing or malformed key is unusable rather than fatal: startup reports it once
-   * (`reportWorkflowSecretSealing`), writes stay plaintext, and a read of a sealed value fails.
+   * (`reportSecretSealing`), writes are stored as given, and a read of a sealed value fails.
    */
   ENCRYPTION_KEY: z.string().optional(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */

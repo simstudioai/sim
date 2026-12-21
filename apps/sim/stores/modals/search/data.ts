@@ -1,5 +1,5 @@
 import { Repeat, Split } from '@sim/emcn/icons'
-import { type IsToolAllowed, isOperationAllowed } from '@/lib/permission-groups/operation-access'
+import { isOperationAllowed, type IsToolAllowed } from '@/lib/permission-groups/operation-access'
 import { toSearchToken } from '@/lib/search/tokens'
 import { getToolOperationsIndex } from '@/lib/search/tool-operations'
 import { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/triggers/utils'
@@ -130,16 +130,14 @@ export function buildSearchData(
     }
   )
 
-  const triggers = sortedTriggers.map(
-    (block): SearchBlockItem => ({
-      id: block.type,
-      name: block.name,
-      icon: block.icon,
-      bgColor: block.bgColor || '#6B7280',
-      type: block.type,
-      triggerCapable: hasTriggerCapability(block),
-    })
-  )
+  const triggers = sortedTriggers.map((block): SearchBlockItem => ({
+    id: block.type,
+    name: block.name,
+    icon: block.icon,
+    bgColor: block.bgColor || '#6B7280',
+    type: block.type,
+    triggerCapable: hasTriggerCapability(block),
+  }))
 
   const allowedBlockTypes = new Set(tools.map((t) => t.type))
   const toolOperations: SearchToolOperationItem[] = getToolOperationsIndex()

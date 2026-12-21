@@ -28,6 +28,7 @@ import {
   defaultMemberCreditLimitUpdateSchema,
   workspaceBudgetUpdateSchema,
 } from '@/lib/billing/application/usage-limit-validation'
+import { SEARCH_REQUEST_GROUPINGS } from '@/lib/billing/search-requests/types'
 
 const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
   .extend({
@@ -298,6 +299,65 @@ const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdownQueryS
   })
   .strict()
   .superRefine(validateWindow)
+
+const v2OrganizationSearchRequestsQuerySchema = organizationUsageSummaryQuerySchema
+  .omit({ workspaceId: true })
+  .extend({
+    ...windowFields,
+    groupBy: z
+      .enum(SEARCH_REQUEST_GROUPINGS)
+      .default('member')
+      .describe('What to count requests by: the person, request type, surface, or outcome.'),
+    limit: v2PaginationFields({
+      description: 'Maximum groups to return, those with the most requests first.',
+    }).limit,
+  })
+  .strict()
+  .superRefine(validateWindow)
+
+const v2SearchRequestCountSchema = z.number().int()
+
+const v2OrganizationSearchRequestsSchema = z
+  .object({
+    groupBy: z.enum(SEARCH_REQUEST_GROUPINGS).describe('What the rows are grouped by.'),
+    window: z
+      .object({
+        start: v2TimestampSchema.describe('Inclusive reporting-window start.'),
+        end: v2TimestampSchema.describe('Exclusive reporting-window end.'),
+      })
+      .describe('Resolved reporting window. A request counts in the window it began in.'),
+    rows: z
+      .array(
+        z.object({
+          id: z
+            .string()
+            .nullable()
+            .describe(
+              'The group: a user ID, request type, surface, or outcome. Null for requests no person could be identified for.'
+            ),
+          label: z.string().describe('The person’s name, or the group itself.'),
+          requests: v2SearchRequestCountSchema.describe('Requests made, however they ended.'),
+          succeeded: v2SearchRequestCountSchema.describe('Requests that succeeded.'),
+          pending: v2SearchRequestCountSchema.describe('Assistant answers still being written.'),
+          cost: z
+            .string()
+            .describe(
+              'Recorded model cost of the Assistant answers in US dollars, as a decimal string. It is already charged as credits.'
+            ),
+        })
+      )
+      .describe('Groups, those with the most requests first.'),
+    truncated: z.boolean().describe('Whether the limit left groups out.'),
+  })
+  .meta({ id: 'V2OrganizationSearchRequests' })
+
+export const v2GetOrganizationSearchRequestsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/organizations/[organizationId]/usage/search-requests',
+  params: v2OrganizationParamsSchema,
+  query: v2OrganizationSearchRequestsQuerySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationSearchRequestsSchema) },
+})
 
 const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuerySchema
   .omit({ workspaceId: true })

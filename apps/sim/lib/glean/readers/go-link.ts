@@ -7,7 +7,7 @@ import { remember } from '@/lib/glean/once'
 import { gleanInstant, readabilityOf } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
-import { SHORTCUTS_PAGE_SIZE, shortcutPages } from '@/lib/glean/shortcuts'
+import { shortcutPages, SHORTCUTS_PAGE_SIZE } from '@/lib/glean/shortcuts'
 import type { GleanOtherRef, GleanPerson } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
 

@@ -9,10 +9,10 @@ import type { KnowledgeBaseData } from '@/lib/api/contracts/knowledge/base'
 import { type ChunkData, chunkDataSchema } from '@/lib/api/contracts/knowledge/chunks'
 import {
   type ConnectorData,
-  type ConnectorDetailData,
-  type ConnectorMemberSummary,
   connectorDataSchema,
+  type ConnectorDetailData,
   connectorDetailDataSchema,
+  type ConnectorMemberSummary,
 } from '@/lib/api/contracts/knowledge/connectors'
 import { type DocumentData, documentDataSchema } from '@/lib/api/contracts/knowledge/documents'
 import { type TagDefinitionData, tagDefinitionDataSchema } from '@/lib/api/contracts/knowledge/tags'

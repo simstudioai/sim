@@ -28,6 +28,7 @@ Spend is in **credits**, where 1 credit = $0.005; the UI rounds displayed credit
 | --- | --- |
 | **Overview** | Credit consumption, recorded activity, workflow failure rate, and sources. |
 | **Activity** | Run trends and performance by workspace, workflow, chat member, or trigger. |
+| **Search** | Search requests by member, type, where they were used, or outcome. |
 | **Members** | Credit consumption attributed to people. |
 | **Workspaces** | Credit consumption by workspace; select one to drill in. |
 | **Models** | Paid model usage. |
@@ -100,6 +101,14 @@ USAGE_MONITORING_ENABLED=true
 ```
 
 Explicit values take precedence over the enterprise master configuration. Billing-enabled deployments retain the Enterprise gate. Organization owner or Admin access is still required. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+
+## Search requests
+
+The **Search** tab counts every Sim Search request in the period: searches, Assistant answers, documents read, people and expert searches, and Sim Links, wherever they were made. Group them by member, request type, where they were used, or outcome.
+
+Searches the Assistant runs to write an answer are part of that answer, not separate requests. The questions, results and answers themselves aren't stored with the count.
+
+The same counts are available from the [API](/api-reference/organizations/getOrganizationSearchRequests) and with `sim organizations usage search-requests`.
 
 ## Related docs
 

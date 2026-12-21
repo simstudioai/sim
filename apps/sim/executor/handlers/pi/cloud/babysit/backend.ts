@@ -18,10 +18,10 @@ import {
   type BabysitCheck,
   type BabysitCheckState,
   BabysitGitHubError,
+  babysitReviewLandedSince,
   type BabysitSnapshot,
   type BabysitStopReason,
   type BabysitThreadsState,
-  babysitReviewLandedSince,
   fetchBabysitCheckDiagnostics,
   fetchBabysitCheckState,
   fetchBabysitSnapshot,
@@ -52,8 +52,8 @@ import {
   MIN_PI_TIMEOUT_MS,
   PROMPT_PATH,
   PUSH_ERROR_MAX,
-  REPO_DIR,
   raceAbort,
+  REPO_DIR,
   resolvePiTimeoutMs,
   scrubGitSecrets,
 } from '@/executor/handlers/pi/cloud/shared'
@@ -66,8 +66,8 @@ import { buildPiPrompt } from '@/executor/handlers/pi/core/context'
 import {
   applyPiEvent,
   createPiTotals,
-  type PiRunTotals,
   parseJsonLine,
+  type PiRunTotals,
 } from '@/executor/handlers/pi/core/events'
 import { mapThinkingLevel, providerApiKeyEnvVar } from '@/executor/handlers/pi/core/keys'
 import {
