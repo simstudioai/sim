@@ -10,7 +10,7 @@ import { useRecordSearchOpen } from '@/ee/sim-search/hooks/search-activity'
 import { useRecordSearchHistory } from '@/ee/sim-search/hooks/search-history'
 
 interface SourceHistoryProviderProps {
-  organizationId?: string
+  organizationId: string
   userId?: string
   children: ReactNode
 }
@@ -25,27 +25,22 @@ export function SourceHistoryProvider({
   const { mutate: countOpen } = useRecordSearchOpen()
   const recordSource = useCallback(
     (source: ViewedSearchSource) => {
-      if (
-        organizationId &&
-        userId &&
-        source.url.length <= 4096 &&
-        isKnowledgeSourceUrl(source.url)
-      ) {
+      if (userId && source.url.length <= 4096 && isKnowledgeSourceUrl(source.url)) {
         mutate({ kind: 'source', source })
       }
     },
-    [organizationId, userId, mutate]
+    [userId, mutate]
   )
   const recordQuery = useCallback(
     (query: string) => {
-      if (organizationId && userId && query.trim() && query.trim().length <= 4000)
+      if (userId && query.trim() && query.trim().length <= 4000)
         mutate({ kind: 'query', query: query.trim() })
     },
-    [organizationId, userId, mutate]
+    [userId, mutate]
   )
   const recordOpen = useCallback(
     (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => {
-      if (organizationId && userId && surface && isLiveSearchProviderId(connectorType))
+      if (userId && surface && isLiveSearchProviderId(connectorType))
         countOpen({ organizationId, connectorType, surface })
     },
     [organizationId, userId, countOpen]

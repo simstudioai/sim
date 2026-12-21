@@ -21,14 +21,11 @@ export function useSearchHistory(organizationId: string | undefined, userId: str
   })
 }
 
-export function useRecordSearchHistory(
-  organizationId: string | undefined,
-  userId: string | undefined
-) {
+export function useRecordSearchHistory(organizationId: string, userId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: RecordSearchHistoryBody) =>
-      requestJson(recordSearchHistoryContract, { params: { id: organizationId! }, body }),
+      requestJson(recordSearchHistoryContract, { params: { id: organizationId }, body }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),
   })
