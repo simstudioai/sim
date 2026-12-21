@@ -1,6 +1,10 @@
+import { db } from '@sim/db'
+import { auditLog } from '@sim/db/schema'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
+import { generateId } from '@sim/utils/id'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
@@ -8,6 +12,8 @@ vi.mock('@/components/emails', () => emailTemplatesMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 
 const ORIGIN = 'http://localhost:3000'
+/** A refusal names no account, so this is what finds its audit entry. */
+const USER_AGENT = `OAuth attempt purpose fixture ${generateId()}`
 
 /** Sim's own auth instance mounts the check, over state saved in PostgreSQL. */
 describe('OAuth attempts finishing only where they belong', () => {
@@ -22,12 +28,13 @@ describe('OAuth attempts finishing only where they belong', () => {
     })
   }, 90_000)
 
-  afterAll(() => {
+  afterAll(async () => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
+    await db.delete(auditLog).where(eq(auditLog.userAgent, USER_AGENT))
   })
 
-  it('refuses a sign-in at a connected app’s callback', async () => {
+  it('refuses and audits a sign-in at a connected app’s callback', async () => {
     const started = await auth.handler(
       new Request(`${ORIGIN}/api/auth/sign-in/social`, {
         method: 'POST',
@@ -45,12 +52,23 @@ describe('OAuth attempts finishing only where they belong', () => {
       .map((value) => value.split(';')[0])
       .join('; ')
 
-    const response = await auth.handler(new Request(callback, { headers: { cookie } }))
+    const response = await auth.handler(
+      new Request(callback, { headers: { cookie, 'user-agent': USER_AGENT } })
+    )
 
     expect(response.status).toBe(302)
     const location = new URL(response.headers.get('location') ?? '')
     expect(location.pathname).toBe('/oauth-error')
     expect(location.searchParams.get('error')).toBe('state_mismatch')
     expect(response.headers.getSetCookie().join()).not.toMatch(/session_token=[^;]/)
+
+    const audited = () => db.select().from(auditLog).where(eq(auditLog.userAgent, USER_AGENT))
+    await expect.poll(async () => (await audited()).length).toBe(1)
+    const [entry] = await audited()
+    expect(entry).toMatchObject({
+      action: 'auth.login_failed',
+      actorId: null,
+      metadata: { authenticationMethod: 'social', failureReason: 'provider_rejected' },
+    })
   })
 })

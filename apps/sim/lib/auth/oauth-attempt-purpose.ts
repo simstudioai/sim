@@ -45,6 +45,9 @@ function parseOAuthState(value: unknown): Record<string, unknown> | null {
  * The purpose is written as the state is saved, from the endpoint that started the attempt, so it
  * replaces anything the request put in the state. The callback is checked before Better Auth reads
  * the state or calls the provider. State saved without a purpose is refused.
+ *
+ * This relies on Better Auth keeping OAuth state in the database (its default when it has one),
+ * because the purpose is written and read on the `verification` record.
  */
 export function oauthAttemptPurposePlugin() {
   return {
