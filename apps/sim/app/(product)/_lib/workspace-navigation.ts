@@ -8,7 +8,7 @@ import { platformHref } from '@/app/(product)/_lib/navigation'
  * from. A page with no live adapter yet is fixture-only; a page built on live data alone has no
  * fixtures.
  */
-const WORKSPACE_TABS = [
+export const WORKSPACE_TABS = [
   { section: 'workflows', label: 'Workflows', modes: ['live'] },
   { section: 'tables', label: 'Tables', modes: ['live'] },
   { section: 'files', label: 'Files', modes: ['live'] },

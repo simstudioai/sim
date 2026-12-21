@@ -24,6 +24,7 @@ export const GET = defineInternalJsonRoute({
     organizationId: params.id,
     query: query.query,
     family: query.family,
+    workspaceId: query.workspaceId,
     limit: query.limit,
   }),
   useCase: searchMentions,

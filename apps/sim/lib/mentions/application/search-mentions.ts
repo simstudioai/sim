@@ -45,6 +45,8 @@ interface SearchMentionsInput {
   organizationId: string
   query: string
   family?: MentionListFamily
+  /** One of the viewer's workspaces to read alone; a workspace they cannot open reads nothing. */
+  workspaceId?: string
   limit: number
 }
 
@@ -228,9 +230,9 @@ function workspaceRows(workspaces: readonly MentionWorkspace[], query: string, l
 }
 
 /**
- * What a composer may mention across the viewer's workspaces in one organization: an `@` query's
- * best rows per family (the most recently updated when empty), the organization's workspaces, or
- * every skill. Each family is one query across the workspaces its operation allows.
+ * What a composer may mention across the viewer's workspaces in one organization, or in one of them:
+ * an `@` query's best rows per family (the most recently updated when empty), the organization's
+ * workspaces, or every skill. Each family is one query across the workspaces its operation allows.
  */
 export const searchMentions = defineAuthorizedOrganizationUseCase({
   operation: mentionOperations.search,
@@ -243,11 +245,11 @@ export const searchMentions = defineAuthorizedOrganizationUseCase({
       'active',
       context.organizationId
     )
-    const workspaces = accessible.map(({ workspace }) => ({
-      id: workspace.id,
-      name: workspace.name,
-      updatedAt: workspace.updatedAt,
-    }))
+    const workspaces = accessible.flatMap(({ workspace }) =>
+      !input.workspaceId || workspace.id === input.workspaceId
+        ? [{ id: workspace.id, name: workspace.name, updatedAt: workspace.updatedAt }]
+        : []
+    )
     const query = input.query.toLowerCase()
 
     if (input.family === 'workspaces')

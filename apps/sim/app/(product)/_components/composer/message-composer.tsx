@@ -115,6 +115,8 @@ export function MessageComposer({
           <ResourceMenu
             label='Add attachment'
             items={refs.browse}
+            pending={composer.browsePending}
+            onOpenWorkspace={composer.onBrowseWorkspace}
             onSelect={refs.selectResource}
             onOpenChange={(open) => {
               if (open) composer.onPickerOpen?.()

@@ -13,6 +13,7 @@ import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
 import {
   useMentionsFollowMutations,
   useOrganizationMentions,
+  useWorkspaceMentions,
 } from '@/hooks/queries/organization-mentions'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
@@ -34,8 +35,8 @@ const GROUPS: Record<OfferedFamily, string> = {
   chats: 'Chats',
   tables: 'Tables',
   files: 'Files',
-  file_folders: 'File Folders',
-  knowledge_bases: 'Knowledge Bases',
+  file_folders: 'File folders',
+  knowledge_bases: 'Knowledge bases',
   workflows: 'Workflows',
   logs: 'Logs',
   folders: 'Folders',
@@ -142,26 +143,41 @@ export function grouped(rows: readonly MentionRow[] | undefined) {
 }
 
 /**
- * The resource menu's reads: the organization's workspaces and the menu's own search, which the
- * server answers. Nothing is read while `enabled` is false.
+ * The resource menu's reads: the organization's workspaces, each workspace's own resources once its
+ * row opens, and the menu's own search, which the server answers. Nothing is read while `enabled`
+ * is false.
  */
 function useMentionBrowse(enabled: boolean, organizationId: string) {
   const [browseSearch, setBrowseSearch] = useState('')
+  const [opened, setOpened] = useState<readonly string[]>([])
   const browseQuery = useSearchFilterValue(browseSearch, SEARCH_DEBOUNCE_MS).trim()
   const workspaces = useOrganizationMentions(
     organizationId,
     { query: '', family: 'workspaces', limit: MENTION_BROWSE_LIMIT },
     { enabled }
   )
+  const resources = useWorkspaceMentions(organizationId, opened, { enabled })
   const browseMatches = useOrganizationMentions(
     organizationId,
     { query: browseQuery, limit: MENTION_SUGGESTION_LIMIT },
     { enabled: enabled && Boolean(browseQuery) }
   )
+  const reads = new Map(opened.map((workspaceId, index) => [workspaceId, resources[index]]))
+  const rows = [...(workspaces.data?.rows ?? [])]
+  const browsePending: Record<string, 'loading' | 'failed'> = {}
+  for (const workspace of workspaces.data?.rows ?? []) {
+    const read = reads.get(workspace.id)
+    if (read?.data) rows.push(...read.data.rows.filter((row) => row.family !== 'workspaces'))
+    else browsePending[workspace.id] = read?.isError ? 'failed' : 'loading'
+  }
   return {
-    /** Whether the rows are the search's matches rather than the workspaces. */
-    searching: Boolean(browseSearch.trim()),
-    rows: browseSearch.trim() ? (browseMatches.data?.rows ?? []) : (workspaces.data?.rows ?? []),
+    browse: grouped(browseSearch.trim() ? browseMatches.data?.rows : rows),
+    browsePending,
+    onBrowseWorkspace: (workspaceId: string) => {
+      const read = reads.get(workspaceId)
+      if (!read) setOpened((current) => [...current, workspaceId])
+      else if (read.isError) void read.refetch()
+    },
     onBrowseSearch: setBrowseSearch,
   }
 }
@@ -176,9 +192,9 @@ interface MentionInventoryWanted {
 
 /**
  * What the composer can mention across the viewer's workspaces in this organization, from one
- * server read per question: the `@` query's matches (the most recent rows when empty), every
- * skill for `/`, and the resource menu's workspaces or its own search. Each is read only once `wanted` asks for it, so a `/` alone reads no
- * resource list.
+ * server read per question: the `@` query's matches (the most recent rows when empty), every skill
+ * for `/`, and the resource menu's workspaces, each opened workspace's resources, or its own search.
+ * Each is read only once `wanted` asks for it, so a `/` alone reads no resource list.
  */
 export function useMentionInventory(
   wanted: MentionInventoryWanted,
@@ -197,7 +213,7 @@ export function useMentionInventory(
     { query: '', family: 'skills', limit: MENTION_BROWSE_LIMIT },
     { enabled: wanted.skills }
   )
-  const { rows, onBrowseSearch } = useMentionBrowse(wanted.resources, organizationId)
+  const browse = useMentionBrowse(wanted.resources, organizationId)
   const skillList: SkillListStatus = skills.data ? 'landed' : skills.isError ? 'failed' : 'pending'
   return {
     references: grouped(suggestions.data?.rows),
@@ -207,7 +223,6 @@ export function useMentionInventory(
     skills: grouped(skills.data?.rows).flatMap(({ items }) => items),
     skillsLoading: wanted.skills && skills.isPending,
     skillList,
-    browse: grouped(rows),
-    onBrowseSearch,
+    ...browse,
   }
 }

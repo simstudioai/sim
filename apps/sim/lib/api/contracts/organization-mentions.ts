@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 /** The resource families an `@` mention names, in the picker's group order. */
@@ -36,6 +36,8 @@ const querySchema = z.object({
   query: z.string().trim().max(MENTION_QUERY_MAX_LENGTH).default(''),
   /** The organization's workspaces, or every skill the viewer can use across them. */
   family: z.enum(MENTION_LIST_FAMILIES).optional(),
+  /** Narrows the read to one of the viewer's workspaces, as the resource menu's workspace rows ask. */
+  workspaceId: workspaceIdSchema.optional(),
   limit: z.coerce.number().int().min(1).max(MENTION_BROWSE_LIMIT).default(MENTION_SUGGESTION_LIMIT),
 })
 

@@ -635,6 +635,7 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": ["‹…›"],
                     "onSelect": ["‹…›"],
                     "separatorBefore": ["false", "true"]
                   }
@@ -1499,6 +1500,11 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": {
+                      "()": {
+                        "⇒": ["‹void›"]
+                      }
+                    },
                     "onSelect": {
                       "()": {
                         "⇒": ["‹void›"]
@@ -1639,6 +1645,7 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": ["‹…›"],
                     "onSelect": ["‹…›"],
                     "separatorBefore": ["false", "true"]
                   }
@@ -1766,6 +1773,11 @@
                 "id": ["‹string›"],
                 "label": ["‹string›"],
                 "loading": ["true"],
+                "onOpen": {
+                  "()": {
+                    "⇒": ["‹void›"]
+                  }
+                },
                 "onSelect": {
                   "()": {
                     "⇒": ["‹void›"]
@@ -4053,6 +4065,11 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": {
+                      "()": {
+                        "⇒": ["‹void›"]
+                      }
+                    },
                     "onSelect": {
                       "()": {
                         "⇒": ["‹void›"]
@@ -4193,6 +4210,7 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": ["‹…›"],
                     "onSelect": ["‹…›"],
                     "separatorBefore": ["false", "true"]
                   }
@@ -4320,6 +4338,11 @@
                 "id": ["‹string›"],
                 "label": ["‹string›"],
                 "loading": ["true"],
+                "onOpen": {
+                  "()": {
+                    "⇒": ["‹void›"]
+                  }
+                },
                 "onSelect": {
                   "()": {
                     "⇒": ["‹void›"]
@@ -4480,6 +4503,11 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": {
+                      "()": {
+                        "⇒": ["‹void›"]
+                      }
+                    },
                     "onSelect": {
                       "()": {
                         "⇒": ["‹void›"]
@@ -4620,6 +4648,7 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": ["‹…›"],
                     "onSelect": ["‹…›"],
                     "separatorBefore": ["false", "true"]
                   }
@@ -4747,6 +4776,11 @@
                 "id": ["‹string›"],
                 "label": ["‹string›"],
                 "loading": ["true"],
+                "onOpen": {
+                  "()": {
+                    "⇒": ["‹void›"]
+                  }
+                },
                 "onSelect": {
                   "()": {
                     "⇒": ["‹void›"]
@@ -7655,6 +7689,7 @@
                     "id": ["‹string›"],
                     "label": ["‹string›"],
                     "loading": ["true"],
+                    "onOpen": ["‹…›"],
                     "onSelect": ["‹…›"],
                     "separatorBefore": ["false", "true"]
                   }
@@ -8335,7 +8370,7 @@
       "src/components/icon/provider-marks.ts": "82841291448d",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
       "src/components/menu/menu.module.css": "8f91b5858a7d",
-      "src/components/menu/menu.tsx": "f0f87e950303",
+      "src/components/menu/menu.tsx": "bcd83518a183",
       "src/components/menu/popup.shared.module.css": "70efd0830aed",
       "src/components/menu/use-popover-container.ts": "935040caac24",
       "src/components/meter/meter.module.css": "871b615b156b",

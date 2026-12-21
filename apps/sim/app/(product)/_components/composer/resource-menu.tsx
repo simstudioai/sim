@@ -4,14 +4,18 @@ import { useState } from 'react'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import {
   type ComposerOption,
-  GROUP_ICONS,
   referenceKey,
 } from '@/app/(product)/_components/composer/reference-options'
+import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'
+import { WORKSPACE_TABS, type WorkspaceTab } from '@/app/(product)/_lib/workspace-navigation'
 
 interface ResourceMenuProps {
   /** The trigger's accessible name and tooltip. */
   label: string
   items: readonly ComposerOption[]
+  /** Workspaces whose resources are not in `items` yet, which their rows ask for as they open. */
+  pending?: ComposerController['browsePending']
+  onOpenWorkspace?: (workspaceId: string) => void
   onSelect: (item: ComposerOption) => void
   onOpenChange: (open: boolean) => void
   /** The menu's search as typed, which the host answers. */
@@ -19,11 +23,18 @@ interface ResourceMenuProps {
   /** Upload rows head the menu when given, as the composer's attachment menu has. */
   onUploadFiles?: () => void
   onUploadFolder?: () => void
-  /** Whether a workspace itself is a pick, first in its submenu; the chat panel opens none. */
-  selectWorkspaces?: boolean
 }
 
 type SelectResource = ResourceMenuProps['onSelect']
+
+/** The reference group each workspace page lists; Teammates and Settings hold nothing to attach. */
+const TAB_GROUPS: Partial<Record<WorkspaceTab, string>> = {
+  workflows: 'Workflows',
+  tables: 'Tables',
+  files: 'Files',
+  knowledge: 'Knowledge bases',
+  logs: 'Logs',
+}
 
 function groupItems<Key>(
   items: readonly ComposerOption[],
@@ -48,60 +59,56 @@ function selection(item: ComposerOption, select: SelectResource): MenuAction {
   }
 }
 
-function familyRows(items: readonly ComposerOption[], select: SelectResource): MenuAction[] {
-  const families = groupItems(items, (item) => item.folderFor ?? item.group)
-  return Array.from(families).flatMap(([family, members]): MenuAction[] => {
-    const folders = new Set(members.filter((item) => item.folderFor).map((item) => item.id))
-    const byParent = groupItems(members, (item) =>
-      item.parentId && folders.has(item.parentId) ? item.parentId : undefined
-    )
-    function row(item: ComposerOption): MenuAction {
-      const choose = selection(item, select)
-      if (!item.folderFor) return choose
-      return {
-        id: choose.id,
-        label: item.name,
-        icon: item.icon,
-        children: [choose, ...(byParent.get(item.id) ?? []).map(row)],
-      }
-    }
-    const [first, ...rest] = (byParent.get(undefined) ?? []).map(row)
-    if (!first) return []
-    return [
-      {
-        id: family,
-        label: family,
-        icon: GROUP_ICONS[family] ?? first.icon,
-        children: [first, ...rest],
-      },
-    ]
-  })
+/** A workspace's resources under its tabs' names, top to bottom as the tabs run left to right. */
+function resourceRows(items: readonly ComposerOption[], select: SelectResource): MenuAction[] {
+  return WORKSPACE_TABS.flatMap(({ section, label }) =>
+    items
+      .filter((item) => item.group === TAB_GROUPS[section])
+      .map((item, index) => ({
+        ...selection(item, select),
+        headingBefore: index === 0 ? label : undefined,
+      }))
+  )
 }
 
 function browseRows(
   items: readonly ComposerOption[],
   select: SelectResource,
-  selectWorkspaces: boolean
+  pending: ResourceMenuProps['pending'],
+  openWorkspace: ResourceMenuProps['onOpenWorkspace']
 ): MenuAction[] {
-  const workspaces = items.filter((item) => item.group === 'Workspaces')
-  const workspaceIds = new Set(workspaces.map((item) => item.id))
-  const byWorkspace = groupItems(
+  const resources = groupItems(
     items.filter((item) => item.group !== 'Workspaces'),
-    (item) =>
-      item.workspaceId && workspaceIds.has(item.workspaceId) ? item.workspaceId : undefined
+    (item) => item.workspaceId
   )
-  const workspaceRows = workspaces.flatMap((workspace): MenuAction[] => {
-    const [first, ...rest] = [
-      ...(selectWorkspaces ? [selection(workspace, select)] : []),
-      ...familyRows(byWorkspace.get(workspace.id) ?? [], select),
-    ]
-    if (!first) return []
-    return [
+  return items
+    .filter((item) => item.group === 'Workspaces')
+    .map((workspace): MenuAction => {
       // A workspace is named by its text alone (docs/platform-brief.md L295).
-      { id: workspace.id, label: workspace.name, children: [first, ...rest] },
-    ]
-  })
-  return [...workspaceRows, ...familyRows(byWorkspace.get(undefined) ?? [], select)]
+      const row = { id: workspace.id, label: workspace.name }
+      const status = pending?.[workspace.id]
+      if (status === 'loading')
+        return { ...row, loading: true, children: [], onOpen: () => openWorkspace?.(workspace.id) }
+      if (status === 'failed')
+        return {
+          ...row,
+          children: [
+            {
+              id: 'retry',
+              label: 'Try again',
+              headingBefore: 'Resources could not load',
+              onSelect: () => openWorkspace?.(workspace.id),
+            },
+          ],
+        }
+      const [first, ...rest] = resourceRows(resources.get(workspace.id) ?? [], select)
+      return {
+        ...row,
+        children: first
+          ? [first, ...rest]
+          : [{ id: 'none', label: 'No resources yet', disabled: true }],
+      }
+    })
 }
 
 function searchRows(
@@ -117,19 +124,19 @@ function searchRows(
   return matches.map((item, index) => ({
     ...selection(item, select),
     headingBefore: matches[index - 1]?.group !== item.group ? item.group : undefined,
-    detail: item.workspaceName,
   }))
 }
 
 export function ResourceMenu({
   label,
   items,
+  pending,
+  onOpenWorkspace,
   onSelect,
   onOpenChange,
   onSearchChange,
   onUploadFiles,
   onUploadFolder,
-  selectWorkspaces = true,
 }: ResourceMenuProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -159,7 +166,7 @@ export function ResourceMenu({
                 },
               ]
             : []),
-          ...browseRows(items, onSelect, selectWorkspaces).map((action, index) => ({
+          ...browseRows(items, onSelect, pending, onOpenWorkspace).map((action, index) => ({
             ...action,
             separatorBefore: index === 0 && Boolean(onUploadFiles || onUploadFolder),
           })),

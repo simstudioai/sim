@@ -4,8 +4,8 @@
  * The organization-wide mention read batches each family across workspaces, so the per-workspace
  * gates its families' own routes apply must hold inside it. Failure modes: a family read in a
  * workspace whose permission group withholds it, a workspace whose access cannot be read taking
- * the search down or vanishing silently, a failing family taking the others with it, and
- * dashboards read while switched off.
+ * the search down or vanishing silently, a failing family taking the others with it, dashboards
+ * read while switched off, and a read narrowed to a workspace the viewer cannot open.
  */
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import {
@@ -146,5 +146,13 @@ describe('dashboards switched off for the organization', () => {
     featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(false)
     const result = await search()
     expect(result.rows.filter((row) => row.family === 'dashboards')).toEqual([])
+  })
+})
+
+describe('a read narrowed to one workspace', () => {
+  it('lists nothing for a workspace outside the viewer’s access', async () => {
+    seed('tables', 'ws-hidden')
+    const result = await search({ workspaceId: 'ws-hidden' })
+    expect(result.rows).toEqual([])
   })
 })

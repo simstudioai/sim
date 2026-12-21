@@ -45,15 +45,22 @@ export type MenuAction = {
   headingBefore?: string
   separatorBefore?: boolean
 } & (
-  | { children: readonly [MenuAction, ...MenuAction[]]; loading?: never; onSelect?: never }
+  | {
+      children: readonly [MenuAction, ...MenuAction[]]
+      loading?: never
+      onOpen?: never
+      onSelect?: never
+    }
   /**
-   * A group whose rows load once it is asked for, such as an account's calendars: it opens on one
-   * muted Loading… line, set as the menu's other quiet lines are, and holds no rows until they arrive.
+   * A group whose rows load once it is asked for, such as an account's calendars or a workspace's
+   * resources: it opens on one muted Loading… line, set as the menu's other quiet lines are, and
+   * holds no rows until they arrive. `onOpen` asks for them as the group itself opens.
    */
-  | { children: readonly []; loading: true; onSelect?: never }
+  | { children: readonly []; loading: true; onOpen?: () => void; onSelect?: never }
   | {
       children?: never
       loading?: never
+      onOpen?: never
       onSelect?: () => void
       /** A row that navigates, such as a collapsed breadcrumb, as a link rather than a command. */
       href?: string
@@ -188,7 +195,7 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
         </div>
       )}
       {action.children ? (
-        <MenuSubmenu label={action.label} icon={action.icon}>
+        <MenuSubmenu label={action.label} icon={action.icon} onOpen={action.onOpen}>
           {action.loading ? (
             <div className={popup.loading} role='presentation'>
               Loading…
@@ -473,14 +480,15 @@ function MenuPopup({
 interface MenuSubmenuProps {
   label: string
   icon?: IconName
+  onOpen?: () => void
   children: ReactNode
 }
 
 /** A group row: its only right-side mark is the chevron that opens it (docs/platform-brief.md L297). */
-function MenuSubmenu({ label, icon, children }: MenuSubmenuProps) {
+function MenuSubmenu({ label, icon, onOpen, children }: MenuSubmenuProps) {
   const { trigger, container } = usePopoverContainer()
   return (
-    <BaseMenu.SubmenuRoot>
+    <BaseMenu.SubmenuRoot onOpenChange={(open) => open && onOpen?.()}>
       <BaseMenu.SubmenuTrigger
         ref={trigger}
         render={<button type='button' />}

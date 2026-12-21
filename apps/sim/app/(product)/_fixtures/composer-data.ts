@@ -89,35 +89,26 @@ export function composerInventory({
       { group: 'Dashboards', items: owned([{ id: 'activity', name: 'Workspace activity' }]) },
       {
         group: 'Tables',
-        items: owned([{ id: 'requests', name: 'Customer requests', parentId: 'account-tables' }]),
+        items: owned([{ id: 'requests', name: 'Customer requests' }]),
       },
       {
         group: 'Files',
         items: owned(
           files
             .filter((file) => file.kind !== 'text')
-            .map((file) => ({
-              id: file.id,
-              name: file.name,
-              parentId: file.kind === 'document' ? 'account-briefs' : undefined,
-            }))
+            .map((file) => ({ id: file.id, name: file.name }))
         ),
       },
       {
-        group: 'File Folders',
+        group: 'File folders',
         items: owned([
           { id: 'account-briefs', name: 'Account briefs', folderFor: 'Files' },
-          {
-            id: 'prior-briefs',
-            name: 'Previous reviews',
-            folderFor: 'Files',
-            parentId: 'account-briefs',
-          },
+          { id: 'prior-briefs', name: 'Previous reviews', folderFor: 'Files' },
         ]),
       },
       {
-        group: 'Knowledge Bases',
-        items: owned([{ id: 'onboarding', name: 'Onboarding guide', parentId: 'team-guides' }]),
+        group: 'Knowledge bases',
+        items: owned([{ id: 'onboarding', name: 'Onboarding guide' }]),
       },
       {
         group: 'Workflows',
@@ -127,7 +118,6 @@ export function composerInventory({
             name: workflow.name,
             workspaceId: id,
             workspaceName: name,
-            parentId: workflow.folder ? `${id}:${workflow.folder}` : undefined,
           }))
         ),
       },
@@ -140,7 +130,7 @@ export function composerInventory({
         items: [
           ...owned([
             { id: 'account-tables', name: 'Account tables', folderFor: 'Tables' },
-            { id: 'team-guides', name: 'Team guides', folderFor: 'Knowledge Bases' },
+            { id: 'team-guides', name: 'Team guides', folderFor: 'Knowledge bases' },
           ]),
           ...workspaces.flatMap(({ id, name, workflows }) =>
             Array.from(new Set(workflows?.flatMap((item) => item.folder ?? [])), (folder) => ({

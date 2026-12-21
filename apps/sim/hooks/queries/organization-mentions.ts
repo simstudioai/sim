@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  MENTION_SUGGESTION_LIMIT,
   type MentionListFamily,
   searchOrganizationMentionsContract,
 } from '@/lib/api/contracts/organization-mentions'
@@ -13,6 +14,7 @@ const ORGANIZATION_MENTIONS_STALE_TIME = 10 * 1000
 interface MentionRequest {
   query: string
   family?: MentionListFamily
+  workspaceId?: string
   limit: number
 }
 
@@ -27,6 +29,7 @@ const organizationMentionKeys = {
       ...organizationMentionKeys.organizationSearches(organizationId),
       request.query,
       request.family ?? '',
+      request.workspaceId ?? '',
       request.limit,
     ] as const,
 }
@@ -55,6 +58,23 @@ export function useOrganizationMentions(
     ...mentionQueryOptions(organizationId, request, options.enabled),
     placeholderData: keepPreviousDataWithin(
       organizationMentionKeys.organizationSearches(organizationId)
+    ),
+  })
+}
+
+/** One read per workspace in `workspaceIds`: each workspace's own resources, family by family. */
+export function useWorkspaceMentions(
+  organizationId: string,
+  workspaceIds: readonly string[],
+  options: { enabled: boolean }
+) {
+  return useQueries({
+    queries: workspaceIds.map((workspaceId) =>
+      mentionQueryOptions(
+        organizationId,
+        { query: '', workspaceId, limit: MENTION_SUGGESTION_LIMIT },
+        options.enabled
+      )
     ),
   })
 }

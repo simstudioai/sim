@@ -58,8 +58,7 @@ export interface ComposerReference {
   detail?: string
   workspaceId?: string
   workspaceName?: string
-  parentId?: string
-  /** Resource family whose browse tree contains this selectable folder. */
+  /** The resource family a folder holds, which the resource menu's search also matches. */
   folderFor?: string
   skillKind?: 'mcp'
   /** A family name an `@` query also matches, for rows named after something else. */
@@ -146,8 +145,15 @@ export interface ComposerController extends ComposerInventory {
   onPickerOpen?: () => void
   /** What follows an `@` as it is typed, which the host searches by. */
   onReferenceSearch?: (query: string) => void
-  /** What the resource menu lists: workspaces, or its search's matches. */
+  /** What the resource menu lists: workspaces with the resources read so far, or its search's matches. */
   browse: ComposerReferences
+  /**
+   * Workspaces whose resources are not in `browse` yet: loading until they land, which the row asks
+   * for as it opens (`onBrowseWorkspace`), or failed. A workspace not named here lists what it holds.
+   */
+  browsePending?: Readonly<Record<string, 'loading' | 'failed'>>
+  /** Tells the host a workspace's row opened, or asked again after a failure, to read its resources. */
+  onBrowseWorkspace?: (workspaceId: string) => void
   /** The resource menu's search, which the host answers. */
   onBrowseSearch?: (query: string) => void
   settings?: ComposerSettings

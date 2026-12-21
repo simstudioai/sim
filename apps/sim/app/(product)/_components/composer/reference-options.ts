@@ -6,15 +6,15 @@ import type {
   ComposerReference,
 } from '@/app/(product)/_lib/data/models/composer'
 
-export const GROUP_ICONS: Record<string, IconName> = {
+const GROUP_ICONS: Record<string, IconName> = {
   Workspaces: 'I025',
   Integrations: 'I070',
   Chats: 'I073',
   Dashboards: 'I025',
   Tables: 'I033',
   Files: 'I015',
-  'File Folders': 'I100',
-  'Knowledge Bases': 'I082',
+  'File folders': 'I100',
+  'Knowledge bases': 'I082',
   Workflows: 'I118',
   Logs: 'I075',
   Folders: 'I100',
@@ -63,10 +63,10 @@ const CONTEXT_GROUPS: Partial<Record<ChatContext['kind'], string>> = {
   dashboard: 'Dashboards',
   table: 'Tables',
   file: 'Files',
-  filefolder: 'File Folders',
+  filefolder: 'File folders',
   file_selection: 'Files',
   table_selection: 'Tables',
-  knowledge: 'Knowledge Bases',
+  knowledge: 'Knowledge bases',
   workflow: 'Workflows',
   logs: 'Logs',
   folder: 'Folders',

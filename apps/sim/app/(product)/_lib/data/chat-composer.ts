@@ -438,6 +438,8 @@ export function useLiveComposer({
     onSkillIntent: () => setSkillIntent(true),
     onReferenceSearch: setReferenceSearch,
     browse: mentions.browse,
+    browsePending: mentions.browsePending,
+    onBrowseWorkspace: mentions.onBrowseWorkspace,
     onBrowseSearch: mentions.onBrowseSearch,
     settings,
     accept: assistant ? ASSISTANT_ACCEPT : undefined,
