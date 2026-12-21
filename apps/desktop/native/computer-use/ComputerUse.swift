@@ -976,14 +976,14 @@ func windowsFor(_ pid: pid_t) -> [[String: Any]] {
 func windowBounds(_ entry: [String: Any]) -> CGRect? {
     (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
 }
-/// Whether the front window at a global point belongs to `pid`. The app's own menus count; another app's windows
-/// count below the Dock level, above which the system keeps full-screen click-through windows.
+/// Whether the front window at a global point belongs to `pid`. The app's own windows count at every level; another
+/// app's count below the Dock level, above which the system keeps full-screen click-through windows, and as menus.
 func showsApp(_ pid: pid_t, at point: CGPoint) -> Bool {
     guard let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
-    let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
+    let dockLevel = Int(CGWindowLevelForKey(.dockWindow)), menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
     let front = entries.first { entry in
         guard let owner = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, let layer = entry[kCGWindowLayer as String] as? Int,
-              owner == pid || (0..<dockLevel).contains(layer), (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0 else { return false }
+              owner == pid || (0..<dockLevel).contains(layer) || layer == menuLevel, (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0 else { return false }
         return windowBounds(entry)?.contains(point) == true
     }
     return (front?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid
@@ -1914,7 +1914,7 @@ final class Driver {
     /// Shows where an action is about to land. Anything unclear shows nothing: the action's own checks decide its outcome.
     func showCursor(for method: String, _ p: Parameters, pid: pid_t, snapshot: Snapshot) {
         switch method {
-        case "type_text", "input_sequence": cursor.hide()
+        case "type_text", "input_sequence", "press_key": cursor.hide()
         case "click", "set_value", "perform_action", "scroll", "drag":
             var target: CGPoint?
             if let elementId = p.elementId {
@@ -2027,6 +2027,7 @@ final class Driver {
                         guard let error = error as? ComputerError else { throw error }
                         throw ComputerError(error.code, "Batch step 1 failed: " + error.message, dispatchState: error.dispatchState)
                     }
+                    cursor.hide()
                     return stopped("Step \(index + 1) failed: " + ((error as? ComputerError)?.message ?? "its outcome is unknown."))
                 }
                 completed += 1

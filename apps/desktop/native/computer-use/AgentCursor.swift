@@ -47,7 +47,7 @@ import AppKit
         watch(point, in: pid)
     }
 
-    /// Fades out, as when typing starts, so the cursor never covers the text.
+    /// Fades out, as when the agent turns to the keyboard, so the cursor never covers the text.
     func hide() {
         guard visible else { return }
         fade?.cancel()
@@ -81,6 +81,8 @@ import AppKit
     /// Fades from the opacity on screen, so showing during a fade-out does not flicker.
     private func setOpacity(_ opacity: Float, duration: CFTimeInterval) {
         let current = panel?.isVisible == true ? travel.presentation()?.opacity ?? 0 : 0
+        // A glide still running would offset the place the cursor next appears.
+        if opacity > 0 { travel.removeAllAnimations() }
         travel.opacity = opacity
         travel.add(Self.basic("opacity", from: current, to: opacity, duration: duration), forKey: "opacity")
     }
