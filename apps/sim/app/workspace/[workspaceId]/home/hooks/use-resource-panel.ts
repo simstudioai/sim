@@ -112,53 +112,56 @@ export function useResourcePanelController() {
     return () => observer.disconnect()
   }, [])
 
+  const presentResourceEvent = useCallback(
+    (resourceId: string, options: ResourceEventOptions | undefined, mayOpen: boolean) => {
+      const activeResourceId = effectiveActiveResourceIdRef.current
+      const presentation = resolveResourceEventPresentation({
+        activeResourceId,
+        activationRequested: shouldActivateResourceEvent(activeResourceId, resourceId, options),
+        panelCollapseOwnedByUser: resourceCollapseOwnedByUser,
+        panelCollapsed: isResourceCollapsedRef.current,
+        resourceId,
+        selectionOwnedByUser: resourceSelectionOwnedByUserRef.current,
+      })
+
+      const keepChatVisible = isResourceCollapsedRef.current && (isMobileViewport() || !mayOpen)
+      if (presentation.revealPanel && !keepChatVisible) setResourceCollapsed(false)
+      if (presentation.markActivity || keepChatVisible) {
+        setResourceActivityIds((current) => new Set(current).add(resourceId))
+        if (presentation.markActivity) return
+      } else {
+        setResourceActivityIds((current) => {
+          if (!current.has(resourceId)) return current
+          const next = new Set(current)
+          next.delete(resourceId)
+          return next
+        })
+      }
+      if (presentation.activateResource && options?.tableViewId) {
+        /** A live view request replaces the host URL's previous table selection. */
+        void setTableParams({ view: options.tableViewId, sort: null, dir: null })
+      }
+      if (presentation.activateResource && activeResourceId !== resourceId) {
+        activeResourceParamRef.current = resourceId
+        setActiveResourceUrl(resourceId)
+      }
+    },
+    [resourceCollapseOwnedByUser, setActiveResourceUrl, setResourceCollapsed, setTableParams]
+  )
+
   /** Agent activity opens the panel only where it fits; a narrower chat marks the toggle instead. */
-  function handleResourceEvent(resourceId: string, options?: ResourceEventOptions) {
-    presentResourceEvent(resourceId, options, panelFitsRef.current)
-  }
+  const handleResourceEvent = useCallback(
+    (resourceId: string, options?: ResourceEventOptions) =>
+      presentResourceEvent(resourceId, options, panelFitsRef.current),
+    [presentResourceEvent]
+  )
 
   /** A live page or shell may need the user, such as to sign in, so it opens at any desktop width. */
-  function handleDesktopTabEvent(resourceId: string, options?: ResourceEventOptions) {
-    presentResourceEvent(resourceId, options, true)
-  }
-
-  function presentResourceEvent(
-    resourceId: string,
-    options: ResourceEventOptions | undefined,
-    mayOpen: boolean
-  ) {
-    const activeResourceId = effectiveActiveResourceIdRef.current
-    const presentation = resolveResourceEventPresentation({
-      activeResourceId,
-      activationRequested: shouldActivateResourceEvent(activeResourceId, resourceId, options),
-      panelCollapseOwnedByUser: resourceCollapseOwnedByUser,
-      panelCollapsed: isResourceCollapsedRef.current,
-      resourceId,
-      selectionOwnedByUser: resourceSelectionOwnedByUserRef.current,
-    })
-
-    const keepChatVisible = isResourceCollapsedRef.current && (isMobileViewport() || !mayOpen)
-    if (presentation.revealPanel && !keepChatVisible) setResourceCollapsed(false)
-    if (presentation.markActivity || keepChatVisible) {
-      setResourceActivityIds((current) => new Set(current).add(resourceId))
-      if (presentation.markActivity) return
-    } else {
-      setResourceActivityIds((current) => {
-        if (!current.has(resourceId)) return current
-        const next = new Set(current)
-        next.delete(resourceId)
-        return next
-      })
-    }
-    if (presentation.activateResource && options?.tableViewId) {
-      /** A live view request replaces the host URL's previous table selection. */
-      void setTableParams({ view: options.tableViewId, sort: null, dir: null })
-    }
-    if (presentation.activateResource && activeResourceId !== resourceId) {
-      activeResourceParamRef.current = resourceId
-      setActiveResourceUrl(resourceId)
-    }
-  }
+  const handleDesktopTabEvent = useCallback(
+    (resourceId: string, options?: ResourceEventOptions) =>
+      presentResourceEvent(resourceId, options, true),
+    [presentResourceEvent]
+  )
 
   return {
     isCompactLayout,
