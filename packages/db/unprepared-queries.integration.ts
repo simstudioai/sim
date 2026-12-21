@@ -55,6 +55,16 @@ describe('unprepared queries sent in one round trip', () => {
     await expect(read('later')).resolves.toBe('later')
   })
 
+  it('starts the next result clean after a query that fails partway through its rows', async () => {
+    const partial = db.execute(
+      sql`SELECT 1 / (${40_000}::int - n) FROM generate_series(1, 50000) AS n`
+    )
+
+    await expect(partial).rejects.toThrow()
+    const rows = await db.execute<{ value: string }>(sql`SELECT ${'next'}::text AS value`)
+    expect([...rows]).toEqual([{ value: 'next' }])
+  })
+
   it('rolls back and frees the connection when a parallel query in a transaction fails', async () => {
     const transaction = db.transaction(async (tx) => {
       await Promise.all([
