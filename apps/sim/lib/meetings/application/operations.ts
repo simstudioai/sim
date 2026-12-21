@@ -1,4 +1,4 @@
-import { defineOperation } from '@/lib/core/application'
+import { defineOperation } from '@/lib/core/application/operation'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 
 const member = { minimumRole: 'member', principalKinds: ['session'] } as const

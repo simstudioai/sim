@@ -2,7 +2,6 @@ import {
   MEET_SPEAKER_TURNS_MAX,
   MEET_SPEAKERS_PATH,
   meetSpeakersAnswerSchema,
-  type MeetSpeakerTurn,
   meetSpeakerTurnSchema,
 } from '@sim/browser-extension-protocol'
 import { createLogger } from '@sim/logger'
@@ -12,42 +11,89 @@ import {
   MEET_ORIGINS,
   MEET_SPEAKER_TURNS_MESSAGE,
   MEET_SPEAKERS_KEY,
+  MEET_SPEAKERS_STOP_MESSAGE,
   SIM_ORIGIN,
 } from '@/config'
 
 const logger = createLogger('MeetSpeakers')
 const SCRIPT_ID = 'meet-speakers'
+const SCRIPT_FILE = 'meet-speakers.js'
+const STATE_KEY = 'meetSpeakers'
+const ALARM = 'meet-speakers'
 /** Turns wait this long to go together, so a call sends one request every few seconds at most. */
 const BATCH_MS = 5_000
 /** Once Sim says nothing is recording, it is asked again no sooner than this, and sent no names. */
 const ASK_AGAIN_MS = 60_000
+/** The soonest Chrome wakes a stopped worker by alarm. */
+const ALARM_MIN_MS = 30_000
+const SEND_TIMEOUT_MS = 15_000
 
 const turnsMessageSchema = z.object({
   type: z.literal(MEET_SPEAKER_TURNS_MESSAGE),
   turns: z.array(meetSpeakerTurnSchema).max(MEET_SPEAKER_TURNS_MAX),
 })
 
-let enabled = false
 /**
- * Whether Sim last said this person is recording, and so takes their turns. Until it has said so,
- * it is asked first, so that no name leaves before a recording is known to want it.
+ * What waits to be sent, kept in session storage, which Chrome holds in memory only, so a worker
+ * stopped while idle picks it up again. `recording` is whether Sim last said this person records,
+ * and so takes their turns; until it has said so it is asked first, so that no name leaves before
+ * a recording is known to want it.
  */
-let recording = false
-let askAgainAt = 0
-let pending: MeetSpeakerTurn[] = []
+const stateSchema = z.object({
+  pending: z.array(meetSpeakerTurnSchema),
+  recording: z.boolean(),
+  askAgainAt: z.number(),
+})
+type UploadState = z.output<typeof stateSchema>
+const FRESH: UploadState = { pending: [], recording: false, askAgainAt: 0 }
+
+let enabled = false
 let timer: ReturnType<typeof setTimeout> | null = null
+/** Every change of state, one at a time, so a message never lands in the middle of a send. */
+let queue = Promise.resolve()
+
+function serially<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task)
+  queue = run.then(
+    () => undefined,
+    () => logger.warn('Could not name Meet speakers')
+  )
+  return run
+}
+
+async function readState(): Promise<UploadState> {
+  const stored = await chrome.storage.session.get(STATE_KEY)
+  return stateSchema.safeParse(stored[STATE_KEY]).data ?? FRESH
+}
+
+/** Saves the state, and wakes the worker when it is next due, even if Chrome stops it meanwhile. */
+async function saveState(state: UploadState) {
+  await chrome.storage.session.set({ [STATE_KEY]: state })
+  if (timer) clearTimeout(timer)
+  timer = null
+  if (!enabled || state.pending.length === 0) {
+    await chrome.alarms.clear(ALARM)
+    return
+  }
+  const delayMs = state.recording ? BATCH_MS : Math.max(state.askAgainAt - Date.now(), 0)
+  timer = setTimeout(() => void serially(upload), delayMs)
+  await chrome.alarms.create(ALARM, { when: Date.now() + Math.max(delayMs, ALARM_MIN_MS) })
+}
 
 /** Sends what Meet showed, or while nothing records, asks only whether something does now. */
 async function upload() {
-  if (!enabled) return
-  const turns = recording ? pending.splice(0) : []
+  const state = await readState()
+  if (!enabled || state.pending.length === 0) return
+  const turns = state.recording ? state.pending : []
   let answered = false
+  let recording = false
   try {
     const response = await fetch(`${SIM_ORIGIN}${MEET_SPEAKERS_PATH}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sentAt: Date.now(), turns }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     })
     // Refused, as when signed out, is final; a busy or failing Sim may pass, so the turns wait.
     answered = response.status < 500 && response.status !== 429
@@ -55,42 +101,65 @@ async function upload() {
       response.ok && meetSpeakersAnswerSchema.parse(await response.json()).recording === true
   } catch {
     logger.warn('Could not send who Meet showed speaking')
-    recording = false
   }
-  // Sim drops what came before the recording started, so turns kept for later can only be late.
-  if (!answered) pending = [...turns, ...pending].slice(-MEET_SPEAKER_TURNS_MAX)
-  if (!recording) askAgainAt = Date.now() + ASK_AGAIN_MS
+  // Turning it off waits for this, then lets go of everything, so nothing comes back after it.
+  await saveState({
+    // Sim drops what came before the recording started, so turns kept for later can only be late.
+    pending: answered && turns.length > 0 ? [] : state.pending,
+    recording,
+    askAgainAt: recording ? 0 : Date.now() + ASK_AGAIN_MS,
+  })
 }
 
-function schedule() {
-  if (timer || pending.length === 0) return
-  const delayMs = recording ? BATCH_MS : Math.max(askAgainAt - Date.now(), 0)
-  timer = setTimeout(() => {
-    void upload().finally(() => {
-      timer = null
-      schedule()
-    })
-  }, delayMs)
+async function queueTurns(turns: UploadState['pending']): Promise<boolean> {
+  if (!enabled) return false
+  const state = await readState()
+  await saveState({
+    ...state,
+    pending: [...state.pending, ...turns].slice(-MEET_SPEAKER_TURNS_MAX),
+  })
+  return true
 }
+
+/** The Meet tabs open now; Chrome lists them only while access to Meet is granted. */
+const meetTabIds = async () =>
+  (await chrome.tabs.query({ url: MEET_ORIGINS })).flatMap(({ id }) =>
+    id === undefined ? [] : [id]
+  )
 
 /**
- * Reads Meet calls only while the person has turned it on and Chrome grants access to Meet, and
- * stops reading as soon as either is taken back.
+ * Reads Meet calls only while the person has turned it on and Chrome grants access to Meet. When
+ * either `changed`, it starts reading the calls open now, or stops every copy already reading and
+ * lets go of what waits to be sent, so that turning it on again asks Sim before sending a name.
  */
-async function sync() {
+async function sync(changed: boolean) {
   const [stored, allowed, registered] = await Promise.all([
     chrome.storage.local.get(MEET_SPEAKERS_KEY),
     chrome.permissions.contains({ origins: MEET_ORIGINS }),
     chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] }),
   ])
   enabled = stored[MEET_SPEAKERS_KEY] === true && allowed
-  if (!enabled) pending = []
   if (enabled && registered.length === 0) {
     await chrome.scripting.registerContentScripts([
-      { id: SCRIPT_ID, matches: MEET_ORIGINS, js: ['meet-speakers.js'], runAt: 'document_idle' },
+      { id: SCRIPT_ID, matches: MEET_ORIGINS, js: [SCRIPT_FILE], runAt: 'document_idle' },
     ])
   } else if (!enabled && registered.length > 0) {
     await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] })
+  }
+  if (!changed) return
+  await saveState(FRESH)
+  if (enabled) {
+    for (const tabId of await meetTabIds()) {
+      void chrome.scripting
+        .executeScript({ target: { tabId }, files: [SCRIPT_FILE] })
+        .catch(() => undefined)
+    }
+  } else {
+    // Without access, Chrome no longer says which tabs are Meet, so every tab is told.
+    for (const { id } of await chrome.tabs.query({})) {
+      if (id !== undefined)
+        void chrome.tabs.sendMessage(id, MEET_SPEAKERS_STOP_MESSAGE).catch(() => undefined)
+    }
   }
 }
 
@@ -100,29 +169,26 @@ async function sync() {
  * recording, in batches, keeping nothing but the batch.
  */
 export function registerMeetSpeakers() {
-  let syncing = Promise.resolve()
-  const resync = () => {
-    syncing = syncing
-      .then(sync)
-      .catch(() => logger.warn('Could not turn naming Meet speakers on or off'))
-  }
-  resync()
-  chrome.runtime.onInstalled.addListener(resync)
-  chrome.permissions.onAdded.addListener(resync)
-  chrome.permissions.onRemoved.addListener(resync)
+  const resync = (changed: boolean) => void serially(() => sync(changed))
+  resync(false)
+  // A worker stopped with turns waiting picks them up when it starts again.
+  void serially(async () => saveState(await readState()))
+  chrome.runtime.onInstalled.addListener(() => resync(true))
+  chrome.permissions.onAdded.addListener(() => resync(true))
+  chrome.permissions.onRemoved.addListener(() => resync(true))
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && MEET_SPEAKERS_KEY in changes) resync()
+    if (area === 'local' && MEET_SPEAKERS_KEY in changes) resync(true)
   })
-  chrome.runtime.onMessage.addListener((message: unknown, sender) => {
+  chrome.alarms.onAlarm.addListener(({ name }) => {
+    if (name === ALARM) void serially(upload)
+  })
+  chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return
     if (!sender.url || new URL(sender.url).origin !== MEET_ORIGIN) return
     const parsed = turnsMessageSchema.safeParse(message)
     if (!parsed.success) return
-    // A message can be what wakes this worker, before it has read whether naming is on.
-    void syncing.then(() => {
-      if (!enabled) return
-      pending = [...pending, ...parsed.data.turns].slice(-MEET_SPEAKER_TURNS_MAX)
-      schedule()
-    })
+    // Answers whether naming is still on, so a copy reading a page it was turned off for stops.
+    void serially(() => queueTurns(parsed.data.turns)).then(sendResponse, () => sendResponse(true))
+    return true
   })
 }

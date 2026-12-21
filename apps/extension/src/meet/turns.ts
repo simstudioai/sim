@@ -12,24 +12,31 @@ const PART_MS = 60_000
 
 /**
  * Turns looks at Meet, made over time, into who it showed speaking from when until when. A turn
- * ends when someone else, or nobody, is shown, or when the looks stop for a while.
+ * runs from the first look that showed the name to the last, so one look alone is never a turn,
+ * however far apart the looks are. It ends when someone else, or nobody, is shown, or when the
+ * looks stop for a while.
  */
 export class MeetTurns {
-  private open: { name: string; startAt: number } | null = null
-  private lastAt: number | null = null
+  private open: { name: string; startAt: number; lastAt: number } | null = null
 
   /** Who a look at `at` showed speaking, if anyone; returns the turns that this ended. */
   observe(at: number, name: string | null): MeetSpeakerTurn[] {
     const ended: MeetSpeakerTurn[] = []
-    const close = (endAt: number) => {
-      if (this.open && endAt - this.open.startAt >= MIN_TURN_MS)
-        ended.push({ name: this.open.name, startAt: this.open.startAt, endAt })
+    const open = this.open
+    if (open && (open.name !== name || at - open.lastAt > MAX_GAP_MS)) {
+      if (open.lastAt - open.startAt >= MIN_TURN_MS)
+        ended.push({ name: open.name, startAt: open.startAt, endAt: open.lastAt })
       this.open = null
     }
-    if (this.lastAt !== null && at - this.lastAt > MAX_GAP_MS) close(this.lastAt)
-    if (this.open && (this.open.name !== name || at - this.open.startAt >= PART_MS)) close(at)
-    if (!this.open && name !== null) this.open = { name, startAt: at }
-    this.lastAt = at
+    if (this.open) {
+      this.open.lastAt = at
+      if (at - this.open.startAt >= PART_MS) {
+        ended.push({ name: this.open.name, startAt: this.open.startAt, endAt: at })
+        this.open.startAt = at
+      }
+    } else if (name !== null) {
+      this.open = { name, startAt: at, lastAt: at }
+    }
     return ended
   }
 }

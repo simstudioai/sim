@@ -11,6 +11,8 @@ const SELF = '[data-self-name]'
 const TILE_NAME = '[data-participant-name], [data-name]'
 /** How deep in a tile its ring may be drawn. */
 const RING_DEPTH = 3
+/** Fewer people than this in the call is a call of two, or of one. */
+const MIN_PEOPLE = 3
 /** A call's own address, such as `/abc-defg-hij`. */
 const CALL_PATH = /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/
 
@@ -27,13 +29,17 @@ function isRinged(element: Element): boolean {
   const style = getComputedStyle(element)
   const draws = (width: string, kind: string, color: string) =>
     Number.parseFloat(width) >= 2 && kind !== 'none' && kind !== 'hidden' && !isTransparent(color)
-  // Chrome computes a shadow as `<color> <x> <y> <blur> <spread>`; the spread is the ring.
-  const shadow = style.boxShadow
-  const spread = Number.parseFloat(shadow.match(/-?\d+(?:\.\d+)?px/g)?.[3] ?? '')
   return (
     draws(style.outlineWidth, style.outlineStyle, style.outlineColor) ||
     draws(style.borderTopWidth, style.borderTopStyle, style.borderTopColor) ||
-    (shadow !== 'none' && spread >= 2 && !isTransparent(shadow))
+    // Chrome computes each shadow as `<color> <x> <y> <blur> <spread>`; the spread is the ring.
+    style.boxShadow
+      .split(/,(?![^(]*\))/)
+      .some(
+        (shadow) =>
+          Number.parseFloat(shadow.match(/-?\d+(?:\.\d+)?px/g)?.[3] ?? '') >= 2 &&
+          !isTransparent(shadow.trim())
+      )
   )
 }
 
@@ -54,9 +60,9 @@ function nameOf(tile: Element): string {
 }
 
 /**
- * Who Meet shows speaking now, when that is one person besides the owner: null while it shows
- * nobody, the owner alone, more than one person, or someone whose name another person in the call
- * also has.
+ * Who Meet shows speaking now, when that is one person besides the owner in a call of three or
+ * more: null while it shows nobody, the owner alone, more than one person, or someone whose name
+ * another person in the call also has.
  */
 export function readSpeaker(root: ParentNode): string | null {
   const selfName = clean(root.querySelector(SELF)?.getAttribute('data-self-name'))
@@ -71,6 +77,8 @@ export function readSpeaker(root: ParentNode): string | null {
     person.lit ||= isLit(tile)
     people.set(id, person)
   }
+  // A call of two is named from who is in it instead, and the desktop app does that.
+  if (people.size < MIN_PEOPLE) return null
   const others = [...people.values()].filter(
     ({ name, self }) => !self && (selfName === '' || name !== selfName)
   )

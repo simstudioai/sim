@@ -14,6 +14,7 @@ import {
   recordMeetSpeakers,
   startMeeting,
 } from '@/lib/meetings/application/use-cases'
+import { MEETING_MAX_DURATION_MS, MEETING_STALE_AFTER_MS } from '@/lib/meetings/constants'
 import {
   addMember,
   addOrganization,
@@ -184,6 +185,25 @@ describe('naming voices after who Meet showed speaking', () => {
     ).toEqual({ recording: true })
     const [turn] = await storedTurns(id)
     expectNear(turn.startMs, afterPause)
+  })
+
+  it('keeps nothing for a recording its Mac went quiet on, or one past the longest a meeting may be', async () => {
+    const quiet = await start()
+    await backdate(quiet, {
+      lastHeartbeatAt: new Date(Date.now() - MEETING_STALE_AFTER_MS - MINUTE_MS),
+    })
+    expect(await send(quiet, [{ name: 'Dana', startMs: 0, endMs: 4_000 }])).toEqual({
+      recording: false,
+    })
+    expect(await storedTurns(quiet)).toEqual([])
+
+    await backdate(quiet, { status: 'processing', endedBy: 'watchdog', endedAt: new Date() })
+    const spent = await start()
+    await backdate(spent, { startedAt: new Date(Date.now() - MEETING_MAX_DURATION_MS - MINUTE_MS) })
+    expect(await send(spent, [{ name: 'Dana', startMs: 0, endMs: 4_000 }])).toEqual({
+      recording: false,
+    })
+    expect(await storedTurns(spent)).toEqual([])
   })
 
   it('drops what Meet showed before the recording started, and keeps the rest of a turn across it', async () => {

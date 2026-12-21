@@ -1476,7 +1476,7 @@ try {
         .tile { display: inline-block; width: 160px; height: 90px; margin: 8px }
         .outline { outline: 3px solid rgb(26, 115, 232) }
         .border { border: 2px solid rgb(26, 115, 232) }
-        .shadow { box-shadow: inset 0 0 0 3px rgb(26, 115, 232) }
+        .shadow { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 0 0 3px rgb(26, 115, 232) }
         .thin { outline: 1px solid rgb(26, 115, 232) }
       </style></head><body><main>
         <div class="tile" id="owner" data-participant-id="spaces/a/devices/1"><div data-self-name="Owner Person"></div><span data-participant-name>Owner Person</span></div>
@@ -1512,7 +1512,9 @@ try {
         await sleep(700)
       }
       const sentTurns = () =>
-        meetRequests.flatMap(({ body }) => (body as { turns: { name: string }[] }).turns)
+        meetRequests.flatMap(
+          ({ body }) => (body as { turns: { name: string; startAt: number }[] }).turns
+        )
 
       await meet.goto('https://meet.google.com/abc-defg-hij')
       await meet.bringToFront()
@@ -1520,8 +1522,8 @@ try {
       await sleep(6_000)
       assert(meetRequests.length === 0, 'Meet speakers were sent before being turned on')
 
+      // Turning it on reads the call already open, without reloading it.
       await meetSwitch(true)
-      await meet.reload()
       await meet.bringToFront()
       await show(['#ana .inner'], 'outline')
       await show(['#owner'], 'outline')
@@ -1557,7 +1559,42 @@ try {
       await sleep(7_000)
       assert(meetRequests.length === asked, 'Meet speakers were sent while Sim records nothing')
 
+      // Ben speaks across turning it off and on again. The copy reading when it was turned off
+      // stops, and the one started again asks Sim before sending a name: one turn arrives, begun
+      // after it was turned off.
       meetRecording = true
+      const before = sentTurns().length
+      await meet.evaluate(() => document.getElementById('ben')?.classList.add('outline'))
+      await sleep(1_000)
+      const offAt = Date.now()
+      await meetSwitch(false)
+      await meetSwitch(true)
+      await meet.bringToFront()
+      await sleep(1_200)
+      await meet.evaluate(() => document.getElementById('ben')?.classList.remove('outline'))
+      await expect
+        .poll(
+          () =>
+            sentTurns()
+              .slice(before)
+              .map(({ name }) => name),
+          { timeout: 15_000 }
+        )
+        .toEqual(['Ben Ode'])
+      await sleep(6_000)
+      const again = sentTurns().slice(before)
+      assert(again.length === 1, 'Two copies read the call after turning it on again')
+      assert(again[0].startAt > offAt, 'The copy reading before it was turned off kept reading')
+
+      // A call of two is left to the desktop app.
+      await meet.evaluate(() => {
+        for (const id of ['ben', 'cy', 'dee', 'other-dee', 'ana-presenting'])
+          document.getElementById(id)?.remove()
+      })
+      await show(['#ana .inner'], 'outline')
+      await sleep(6_000)
+      assert(sentTurns().length === before + 1, 'A call of two was named from Meet')
+
       await meetSwitch(false)
       await meet.close()
     }

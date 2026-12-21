@@ -464,19 +464,15 @@ export async function startRecording(actor: MeetingActor, input: StartInput): Pr
   }
 }
 
-/**
- * The meeting this person is recording now, not paused, in whichever organization: a person has
- * one recording at most.
- */
-export async function findLiveRecording(
-  userId: string
-): Promise<Pick<Recording, 'id' | 'organizationId' | 'startedAt'> | null> {
+/** Recording now: not paused, its Mac still heard from, and not past the longest a meeting may be. */
+function isLive(row: Recording, now: Date): boolean {
+  return row.status === 'recording' && !isStale(row, now) && !isSpent(row, now)
+}
+
+/** The meeting this person is recording now, in whichever organization: one at most. */
+export async function findLiveRecording(userId: string, now: Date): Promise<Recording | null> {
   const [row] = await db
-    .select({
-      id: meeting.id,
-      organizationId: meeting.organizationId,
-      startedAt: meeting.startedAt,
-    })
+    .select(recordingColumns)
     .from(meeting)
     .where(
       and(
@@ -485,7 +481,45 @@ export async function findLiveRecording(
         isNull(meeting.deletedAt)
       )
     )
-  return row ?? null
+  return row && isLive(row, now) ? row : null
+}
+
+/** Someone a meeting app showed speaking, from `startAt` to `endAt` on the clock that saw it. */
+export interface ShownSpeaker {
+  name: string
+  startAt: number
+  endAt: number
+}
+
+/**
+ * Keeps who a meeting app showed speaking, seen apart from the recorder, while the meeting records.
+ * The turns' clock runs `offsetMs` behind Sim's. A meeting's time runs on from its start through
+ * every pause and resume, as its Mac's clock does, so wall time alone places a turn. Under the
+ * meeting's lock, so that a pause or Stop committed first turns them away: false, with nothing
+ * kept, once it no longer records.
+ */
+export async function appendShownSpeakers(
+  actor: MeetingActor,
+  input: { meetingId: string; offsetMs: number; turns: ShownSpeaker[] }
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const row = await lockOwnMeeting(tx, actor, input.meetingId, 'share')
+    if (!isLive(row, new Date())) return false
+    const startedAt = row.startedAt.getTime()
+    const meetingMs = (at: number) =>
+      Math.min(Math.max(at + input.offsetMs - startedAt, 0), MEETING_MAX_DURATION_MS)
+    const turns = input.turns.flatMap(({ name, startAt, endAt }) => {
+      const startMs = meetingMs(startAt)
+      const endMs = meetingMs(endAt)
+      return endMs > startMs ? [{ kind: 'speaking' as const, name, startMs, endMs }] : []
+    })
+    if (turns.length > 0) {
+      await holdNaming(tx, row.id)
+      await storeSpeakerTurns(tx, row.id, turns)
+      await assignAppNames(tx, row.id)
+    }
+    return true
+  })
 }
 
 /**

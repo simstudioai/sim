@@ -127,6 +127,7 @@ await writeFile(
         'storage',
         'contextMenus',
         'declarativeNetRequestWithHostAccess',
+        'alarms',
       ],
       host_permissions: [
         `${origin.origin}/*`,

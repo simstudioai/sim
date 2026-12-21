@@ -14,3 +14,4 @@ export const MEET_ORIGINS = [`${MEET_ORIGIN}/*`]
 /** Whether the person turned on naming Meet speakers; it runs only while Meet access is granted too. */
 export const MEET_SPEAKERS_KEY = 'nameMeetSpeakers'
 export const MEET_SPEAKER_TURNS_MESSAGE = 'meet-speaker-turns'
+export const MEET_SPEAKERS_STOP_MESSAGE = 'meet-speakers-stop'
