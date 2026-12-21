@@ -1,3 +1,4 @@
+import { defineOperation } from '@/lib/core/application/operation'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 
 const member = { minimumRole: 'member', principalKinds: ['session'] } as const
@@ -40,6 +41,16 @@ export const meetingOperations = {
     id: 'organization.meetings.resume',
     capability: 'meetings.record',
     ...member,
+  }),
+  /**
+   * Not organization-scoped, as the extension names no organization: it finds the caller's own
+   * recording, and stores through {@link meetingOperations.append} in that recording's.
+   */
+  // permission-group-exempt: what it stores is authorized as append, which requires meetings.record.
+  recordMeetSpeakers: defineOperation({
+    id: 'meetings.meet_speakers.record',
+    principalKinds: ['session'],
+    capability: 'none',
   }),
   readRecordingPolicy: defineOrganizationOperation({
     id: 'organization.meetings.recording_policy.read',
