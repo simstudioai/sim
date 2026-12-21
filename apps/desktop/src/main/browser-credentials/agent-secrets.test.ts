@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
-import type { WebContents } from 'electron'
+import { type WebContents, webContents } from 'electron'
 import { AgentSecrets } from '@/main/browser-credentials/agent-secrets'
 
 const SECRET = `P@ss word's"x!`
@@ -226,6 +226,37 @@ describe('passwords the user entered', () => {
     secrets.remember(SECRET, typedIn, 'https://x.example')
     expect(secrets.redact(SECRET, otherSite)).toBe('[redacted]')
     expect(secrets.redact(SECRET)).toBe('[redacted]')
+  })
+
+  it('apply to a popup their page opened, wherever it goes', () => {
+    const secrets = new AgentSecrets()
+    const loginFrame = {}
+    const login = page(1, 'https://x.example/login').contents
+    const popup = page(2, 'https://y.example/').contents
+    Object.assign(popup, { opener: { top: loginFrame } })
+    vi.mocked(webContents.fromFrame).mockImplementation((frame) =>
+      frame === loginFrame ? login : undefined
+    )
+    try {
+      secrets.remember(SECRET, login, 'https://x.example', USER)
+      expect(secrets.redact(`got ${SECRET}`, popup)).toBe('got [redacted]')
+      expect(secrets.contains(`https://y.example/?p=${encodeURIComponent(SECRET)}`, popup)).toBe(
+        true
+      )
+      expect(secrets.redact(SECRET, page(3, 'https://y.example/other').contents)).toBe(SECRET)
+    } finally {
+      vi.mocked(webContents.fromFrame).mockReset()
+    }
+  })
+
+  it('strike a long pasted password as entered', () => {
+    const secrets = new AgentSecrets()
+    const { contents } = page()
+    const long = Array.from({ length: 600 }, (_, index) =>
+      String.fromCharCode(97 + (index % 26))
+    ).join('')
+    secrets.remember(long, contents, 'https://example.com', { ...USER, key: 'field:1' })
+    expect(secrets.redact(`value="${long}"`, contents)).toBe('value="[redacted]"')
   })
 
   it('keep only the latest value typed into a field', () => {

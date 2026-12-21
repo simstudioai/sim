@@ -6,6 +6,11 @@ import { normalizeOrigin } from '@/main/browser-credentials/origin'
 const MAX_SECRETS = 100
 /** Most passwords one page keeps from the user; the oldest goes first. */
 const MAX_USER_SECRETS_PER_PAGE = 16
+/**
+ * Longest password the user entered that is kept in every encoded form; a longer one is matched
+ * only as entered, so a long paste rebuilt on every keystroke stays cheap.
+ */
+const MAX_ENCODED_USER_SECRET_LENGTH = 512
 /** Pages whose own set of passwords to strike is kept between changes. */
 const MAX_SCOPED_SOURCES = 64
 /** Shortest head of a password worth matching where a page read cut a value short. */
@@ -108,9 +113,9 @@ function decodings(text: string): string[] {
  * everything the agent reads, including a tab the agent reaches only later,
  * and kept out of every request a page the agent can reach makes. A password
  * the agent filled is struck everywhere. One the user entered is struck only
- * from what comes from its own tab or another page on its origin, since the
- * page could have chosen what was in the field, and so cannot strike chosen
- * words from every other site.
+ * from what comes from its own tab, another page on its origin, or a popup
+ * that tab opened, since the page could have chosen what was in the field,
+ * and so cannot strike chosen words from every other site.
  * Each one lives exactly as long as the page it was filled into stays on that
  * origin: the field can hold it for as long as that lasts.
  */
@@ -145,25 +150,28 @@ export class AgentSecrets {
     { agentReaches, key = secret }: RememberOptions = {}
   ): void {
     const values = [...new Set([secret, secret.replace(/\s+/g, ' ').trim()])].filter(Boolean)
+    const encoded = !agentReaches || secret.length <= MAX_ENCODED_USER_SECRET_LENGTH
     const forms = new Set<string>()
     const cuts = new Set<string>()
     for (const value of values) {
       const escaped = JSON.stringify(value).slice(1, -1)
-      for (const form of [
-        value,
-        escaped,
-        encodeURIComponent(value),
-        encodeURI(value),
-        new URLSearchParams([['', value]]).toString().slice(1),
-        Buffer.from(value).toString('base64'),
-        Buffer.from(value).toString('base64url'),
-      ]) {
+      for (const form of encoded
+        ? [
+            value,
+            escaped,
+            encodeURIComponent(value),
+            encodeURI(value),
+            new URLSearchParams([['', value]]).toString().slice(1),
+            Buffer.from(value).toString('base64'),
+            Buffer.from(value).toString('base64url'),
+          ]
+        : [value]) {
         forms.add(form)
         forms.add(form.replace(/%[0-9A-F]{2}/g, (hex) => hex.toLowerCase()))
       }
       if (secret.length >= MIN_FREE_MATCH_LENGTH) {
         cuts.add(value)
-        cuts.add(escaped)
+        if (encoded) cuts.add(escaped)
       }
     }
     const list = agentReaches ? this.userEntries : this.entries
@@ -271,18 +279,20 @@ export class AgentSecrets {
 
   /**
    * What a read or request from `source` is checked against: the agent's own fills, and what the
-   * user entered in `source` or another page on its origin. With no source (a service worker),
-   * the agent's own fills alone.
+   * user entered in `source`, another page on its origin, or a page that opened it, which can
+   * hand a popup the password through `window.opener` or a message. With no source (a service
+   * worker), the agent's own fills alone.
    */
   private strikesFor(source: WebContents | undefined): Strikes {
     const { agent, scoped } = this.lists()
     if (!source || !this.userEntries.size) return agent
     const origin = source.isDestroyed() ? null : normalizeOrigin(source.getURL())
-    const cacheKey = `${source.id}:${origin}`
+    const chain = openerChain(source)
+    const cacheKey = `${chain.map((page) => page.id).join(',')}:${origin}`
     let strikes = scoped.get(cacheKey)
     if (!strikes) {
       const own = [...this.userEntries.values()].filter(
-        (entry) => entry.contents === source || (origin !== null && entry.origin === origin)
+        (entry) => chain.includes(entry.contents) || (origin !== null && entry.origin === origin)
       )
       strikes = own.length ? strikesOf([...this.entries.values(), ...own]) : agent
       scoped.set(cacheKey, strikes)
@@ -335,13 +345,7 @@ export class AgentSecrets {
     if (!contents) return this.entries.size > 0
     // A popup the page opened, or one opened from that popup, is watched with it: it can read
     // the page through `window.opener` and be sent to the password's address.
-    let current: WebContents | undefined = contents
-    for (let depth = 0; current && depth <= MAX_OPENER_DEPTH; depth++) {
-      if (this.guards(current)) return true
-      const opener: WebFrameMain | null | undefined = current.opener?.top
-      current = opener ? webContents.fromFrame(opener) : undefined
-    }
-    return false
+    return openerChain(contents).some((page) => this.guards(page))
   }
 
   /**
@@ -401,6 +405,18 @@ export class AgentSecrets {
     for (const cut of cuts) redacted = strikeCutHeads(redacted, cut)
     return redacted
   }
+}
+
+/** `contents` and the pages that opened it, nearest first, as far as a popup chain is watched. */
+function openerChain(contents: WebContents): WebContents[] {
+  const chain: WebContents[] = []
+  let current: WebContents | undefined = contents
+  for (let depth = 0; current && depth <= MAX_OPENER_DEPTH; depth++) {
+    chain.push(current)
+    const opener: WebFrameMain | null | undefined = current.opener?.top
+    current = opener ? webContents.fromFrame(opener) : undefined
+  }
+  return chain
 }
 
 /**

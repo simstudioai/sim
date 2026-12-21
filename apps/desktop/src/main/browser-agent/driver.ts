@@ -654,13 +654,16 @@ function instrumentTab(contents: WebContents): void {
 
   const callbacks: cdp.CdpCallbacks = {
     onDialog: inScope((dialog: cdp.PageDialog) => {
-      recordNotice(
+      // Any tab of the chat can raise one, so it is struck of that tab's passwords here.
+      const notice = agentSecrets.redact(
         !dialog.handled
           ? `The page showed a ${dialog.type} dialog ("${dialog.message}") which could not be answered and may still be blocking the page.`
           : dialog.accepted
             ? `The page showed a ${dialog.type} dialog ("${dialog.message}") which was accepted as requested.`
-            : `The page showed a ${dialog.type} dialog ("${dialog.message}") which was dismissed. If the task needs it accepted, repeat the same action with dialog: {"accept": true}.`
+            : `The page showed a ${dialog.type} dialog ("${dialog.message}") which was dismissed. If the task needs it accepted, repeat the same action with dialog: {"accept": true}.`,
+        contents
       )
+      recordNotice(notice)
     }),
     dialogResponse: () =>
       session.withBrowserScope(scopeId, () => {

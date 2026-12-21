@@ -22,7 +22,7 @@ import {
   type CredentialPasswordTyped,
   type CredentialPickerKey,
   type CredentialPickerState,
-  MAX_TYPED_PASSWORD_LENGTH,
+  MAX_SECRET_VALUE_LENGTH,
 } from '@/shared/browser-credentials'
 
 const RESCAN_DELAY_MS = 250
@@ -136,7 +136,7 @@ function submitCapture(): void {
  */
 function sendTypedPassword(field: HTMLInputElement): void {
   if (!field.value && !passwordFieldIds.has(field)) return
-  if (field.value.length > MAX_TYPED_PASSWORD_LENGTH) return
+  if (field.value.length > MAX_SECRET_VALUE_LENGTH) return
   let fieldId = passwordFieldIds.get(field)
   if (!fieldId) {
     fieldId = generateId()

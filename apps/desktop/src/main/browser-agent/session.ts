@@ -4726,12 +4726,25 @@ export function getTabsState(): BrowserTabsState {
   }
 }
 
-/** Tool-facing tab list whose active marker follows the agent cursor. */
+/**
+ * Tool-facing tab list whose active marker follows the agent cursor. Each tab's title and address
+ * are struck of the passwords that apply to that tab, since a password the user entered applies
+ * only where it was entered.
+ */
 export function getAutomationTabsState(): BrowserTabsState {
   const automationTabId = automationTab()?.id ?? null
+  const contentsById = new Map(tabs.map((tab) => [tab.id, tab.view.webContents]))
   return {
     scopeId: getBrowserScopeId(),
-    tabs: listTabs().map((tab) => ({ ...tab, active: tab.tabId === automationTabId })),
+    tabs: listTabs().map((tab) => {
+      const source = contentsById.get(tab.tabId)
+      return {
+        ...tab,
+        title: agentSecrets.redact(tab.title, source),
+        url: agentSecrets.redact(tab.url, source),
+        active: tab.tabId === automationTabId,
+      }
+    }),
     activeTabId: automationTabId,
     automationTabId,
     automationActive: currentScope.automationActive,

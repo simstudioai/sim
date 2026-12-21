@@ -2,8 +2,6 @@
 export const MAX_CREDENTIAL_ORIGIN_LENGTH = 2_048
 export const MAX_LOGIN_NAME_LENGTH = 4_096
 export const MAX_SECRET_VALUE_LENGTH = 65_536
-/** Longest typed password main remembers: each one is kept in many encoded forms. */
-export const MAX_TYPED_PASSWORD_LENGTH = 512
 
 export interface CredentialFieldBounds {
   x: number
