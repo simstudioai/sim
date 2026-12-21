@@ -16,13 +16,13 @@ import {
   assertSafeOauthServerUrl,
   getOrCreateOauthRow,
   loadPreregisteredClient,
-  McpOauthInsecureUrlError,
-  McpOauthRedirectRequired,
   makeTimedStep,
   mcpAuthGuarded,
+  McpOauthInsecureUrlError,
+  McpOauthRedirectRequired,
   OauthStepTimeoutError,
-  SimMcpOauthProvider,
   setOauthRowUser,
+  SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import { createMcpErrorResponse } from '@/lib/mcp/utils'
 

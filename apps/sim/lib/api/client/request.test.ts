@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { requestJson } from '@/lib/api/client/request'
 import { CLIENT_ID_HEADER } from '@/lib/api/client-id'
+import { requestJson } from '@/lib/api/client/request'
 import { listKnowledgeDocumentsContract } from '@/lib/api/contracts/knowledge'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 

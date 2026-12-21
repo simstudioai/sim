@@ -107,12 +107,11 @@ describe('workspace receipts against PostgreSQL', () => {
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
   })
 
-  it('stores a keyed hash while sealing, and replays a receipt stored before it', async () => {
-    vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32))
+  it('stores a keyed hash under a usable key, and replays a receipt stored before one was set', async () => {
     const requestId = generateId()
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
+    vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
     const original = await apply(requestId, 'payload')
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+    vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32))
     expect(await apply(requestId, 'payload')).toEqual(original)
     await expect(apply(requestId, 'changed')).rejects.toThrow('already used')
 

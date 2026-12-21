@@ -1,10 +1,10 @@
 import type { PrincipalSubject } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
-  type CredentialGroupOptionConfig,
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  type CredentialGroupOptionConfig,
   user,
 } from '@sim/db/schema'
 import { isValidEmailSyntax } from '@sim/utils/string'
@@ -47,8 +47,7 @@ export interface OrganizationAccountCredentialReference extends CredentialGroupC
  * so a caller reconciling membership can tell a live credential from one that
  * needs re-authorisation or whose enrollment was revoked.
  */
-export interface CredentialGroupOptionCredentialReference
-  extends CredentialGroupCredentialReference {
+export interface CredentialGroupOptionCredentialReference extends CredentialGroupCredentialReference {
   managedOauthStatus: ManagedOAuthCredentialStatus
   enrollmentStatus: CredentialGroupEnrollmentStatus
 }

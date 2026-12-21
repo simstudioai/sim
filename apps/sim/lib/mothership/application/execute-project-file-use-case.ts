@@ -14,8 +14,8 @@ import { projectFileOperations } from '@/lib/projects/files/application'
 import type { ProjectFileTarget } from '@/lib/projects/files/application/authorization'
 import {
   PROJECT_FILE_DELEGATION_TTL_MS,
-  type ProjectFileOperation,
   projectFileDelegationScope,
+  type ProjectFileOperation,
 } from '@/lib/projects/files/application/operations'
 
 const PROJECT_FILE_DELEGATION: CopilotResourceDelegationConfiguration = {

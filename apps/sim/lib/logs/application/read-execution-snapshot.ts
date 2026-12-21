@@ -12,11 +12,7 @@ import {
 import { logOperations } from '@/lib/logs/application/operations'
 import { hydrateChildTraces } from '@/lib/logs/execution/hydrate-child-traces'
 import { materializeExecutionData } from '@/lib/logs/execution/trace-store'
-import {
-  logProjectionSubjectUserId,
-  projectCostTotal,
-  resolveLogFieldProjection,
-} from '@/lib/logs/projection'
+import { projectCostTotal, resolvePrincipalLogFieldProjection } from '@/lib/logs/projection'
 import type { TraceSpan, WorkflowExecutionLog } from '@/lib/logs/types'
 import {
   type ActiveWorkspaceApplicationContext,
@@ -192,11 +188,7 @@ const authorizedReadExecutionSnapshotUseCase = defineAuthorizedWorkspaceUseCase(
      *
      * permission-group-enforced: logs.cost
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     if (record.kind === 'job') {
       return {

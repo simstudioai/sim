@@ -86,8 +86,8 @@ export function ResourceActionBar({
   return (
     <div
       className={cn(
-        '-translate-x-1/2 fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-[var(--z-dropdown)] max-w-[calc(100%_-_2rem)] md:max-w-none',
-        'fade-in-0 slide-in-from-bottom-2 animate-in duration-200 ease-out motion-reduce:animate-none',
+        'fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-[var(--z-dropdown)] max-w-[calc(100%_-_2rem)] -translate-x-1/2 md:max-w-none',
+        'animate-in duration-200 ease-out fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none',
         className
       )}
     >

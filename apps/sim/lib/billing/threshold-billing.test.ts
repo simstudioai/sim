@@ -7,13 +7,13 @@ import {
   billingPlanHelpersMockFns,
 } from '@sim/testing/mocks/billing-plan-helpers.mock'
 import {
-  billingSubscriptionMock,
-  billingSubscriptionMockFns,
-} from '@sim/testing/mocks/billing-subscription.mock'
-import {
   billingSubscriptionUtilsMock,
   billingSubscriptionUtilsMockFns,
 } from '@sim/testing/mocks/billing-subscription-utils.mock'
+import {
+  billingSubscriptionMock,
+  billingSubscriptionMockFns,
+} from '@sim/testing/mocks/billing-subscription.mock'
 import {
   billingUsageLogMock,
   billingUsageLogMockFns,
@@ -111,44 +111,43 @@ function queueLockedStats(row: Record<string, unknown>) {
   queueTableRows(schemaMock.userStats, [row])
 }
 
-const orgMemberUsageRow = {
-  userId: 'owner-1',
-  role: 'owner',
-}
-
-/**
- * Queues the organization settlement reads in table order: the pre-transaction
- * member join, then the locked owner row, owner stats, organization row, and
- * locked member join inside the transaction.
- */
-function queueOrgReads({
-  memberUsageRows = [orgMemberUsageRow],
-  lockedOwnerRows = [{ userId: 'owner-1' }],
-  ownerStatsRows = [{ billedOverageThisPeriod: '0' }],
-  organizationRows = [{ creditBalance: '0' }],
-  lockedMemberUsageRows = memberUsageRows,
-}: {
-  memberUsageRows?: unknown[]
-  lockedOwnerRows?: unknown[]
-  ownerStatsRows?: unknown[]
-  organizationRows?: unknown[]
-  lockedMemberUsageRows?: unknown[]
-} = {}) {
-  queueTableRows(schemaMock.member, memberUsageRows)
-  queueTableRows(schemaMock.member, lockedOwnerRows)
-  queueTableRows(schemaMock.userStats, ownerStatsRows)
-  queueTableRows(schemaMock.organization, organizationRows)
-  queueTableRows(schemaMock.member, lockedMemberUsageRows)
-}
-
 const usableOrgSubscription = {
   id: 'sub-db-team-1',
   plan: 'team',
   seats: 2,
+  metadata: null,
+  billingInterval: null,
   periodStart: new Date('2026-05-01T00:00:00.000Z'),
   periodEnd: new Date('2026-06-01T00:00:00.000Z'),
+  allowancePeriodStart: null,
+  allowanceSeatMonths: null,
   stripeSubscriptionId: 'sub_team_1',
   stripeCustomerId: 'cus_team_1',
+}
+
+/**
+ * Queues the organization settlement reads in table order: the pre-transaction owner and
+ * tracker join, then the locked owner row, owner stats, organization row, and the
+ * subscription's overage terms inside the transaction.
+ */
+function queueOrgReads({
+  ownerRows = [{ userId: 'owner-1', billedOverageThisPeriod: '0' }],
+  lockedOwnerRows = [{ userId: 'owner-1' }],
+  ownerStatsRows = [{ billedOverageThisPeriod: '0' }],
+  organizationRows = [{ creditBalance: '0' }],
+  lockedTermsRows = [usableOrgSubscription],
+}: {
+  ownerRows?: unknown[]
+  lockedOwnerRows?: unknown[]
+  ownerStatsRows?: unknown[]
+  organizationRows?: unknown[]
+  lockedTermsRows?: unknown[]
+} = {}) {
+  queueTableRows(schemaMock.member, ownerRows)
+  queueTableRows(schemaMock.member, lockedOwnerRows)
+  queueTableRows(schemaMock.userStats, ownerStatsRows)
+  queueTableRows(schemaMock.organization, organizationRows)
+  queueTableRows(schemaMock.subscription, lockedTermsRows)
 }
 
 describe('checkAndBillOverageThreshold', () => {
@@ -526,7 +525,7 @@ describe('checkAndBillOverageThreshold', () => {
     await checkAndBillOverageThreshold('user-1')
 
     expect(mockComputeOrgOverageAmount).toHaveBeenCalledWith({
-      subscription: expect.objectContaining({ plan: 'team', seats: 2, metadata: undefined }),
+      subscription: expect.objectContaining({ plan: 'team', seats: 2, metadata: null }),
       periodStart: new Date('2026-05-01T00:00:00.000Z'),
       periodEnd: new Date('2026-06-01T00:00:00.000Z'),
       organizationId: userSubscription.referenceId,
@@ -562,14 +561,7 @@ describe('checkAndBillOverageThreshold', () => {
     mockIsOrgScopedSubscription.mockReturnValue(true)
     mockIsOrganizationBillingBlocked.mockResolvedValue(false)
     mockGetOrganizationSubscriptionUsable.mockResolvedValue(usableOrgSubscription)
-    queueOrgReads({
-      memberUsageRows: [orgMemberUsageRow, { userId: 'member-1', role: 'member' }],
-      lockedOwnerRows: [{ userId: 'member-1' }],
-      lockedMemberUsageRows: [
-        { userId: 'owner-1', role: 'member' },
-        { userId: 'member-1', role: 'owner' },
-      ],
-    })
+    queueOrgReads({ lockedOwnerRows: [{ userId: 'member-1' }] })
     mockComputeOrgOverageAmount.mockResolvedValue({
       totalOverage: 250,
       baseSubscriptionAmount: 100,

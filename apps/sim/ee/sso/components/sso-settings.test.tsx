@@ -277,6 +277,7 @@ function provider(organizationId: string) {
     issuer: `https://issuer-${suffix}.example.com`,
     organizationId,
     jitProvisioningEnabled: true,
+    jitSeatClass: 'platform',
     providerType: 'oidc',
     oidcConfig: JSON.stringify({
       /** What the API actually returns: the sentinel plus a display-only hint, never the secret itself. */

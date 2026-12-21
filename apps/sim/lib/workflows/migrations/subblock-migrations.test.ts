@@ -970,14 +970,14 @@ describe('migrateCanonicalModeIds', () => {
     const { blocks } = migrateCanonicalModeIds({
       b1: mistralBlock({ canonicalModes: { document: 'advanced' } }, both),
     })
-    expect((blocks.b1.data?.canonicalModes as Record<string, string>).file).toBe('advanced')
+    expect(blocks.b1.data?.canonicalModes).toMatchObject({ file: 'advanced' })
 
     // Same input through the backfill alone resolves to basic — the regression
     // this migration exists to prevent.
     const { blocks: backfilled } = backfillCanonicalModes({
       b1: mistralBlock({ canonicalModes: {} }, both),
     })
-    expect((backfilled.b1.data?.canonicalModes as Record<string, string>).file).toBe('basic')
+    expect(backfilled.b1.data?.canonicalModes).toMatchObject({ file: 'basic' })
   })
 
   it('prefers a value already written under the current id over the legacy one', () => {

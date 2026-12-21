@@ -77,7 +77,7 @@ import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-tr
 const SECRET = 'fixture-knowledge-token-41875'
 const ids = createKnowledgeAclFixtureIds()
 const principal = createCopilotChatPrincipal(
-  { userId: ids.aliceId, workspaceId: ids.workspaceId },
+  { userIsActing: true, userId: ids.aliceId, workspaceId: ids.workspaceId },
   KNOWLEDGE_DELEGATION_AUDIENCE
 )
 const session = { kind: 'session' as const, userId: ids.aliceId, sessionId: generateId() }

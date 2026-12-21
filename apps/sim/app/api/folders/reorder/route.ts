@@ -14,6 +14,7 @@ import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withTransactionRetry } from '@/lib/db/transaction'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
+import { type FolderMove, recordFolderMoves } from '@/lib/folders/move-audit'
 import { folderResourceSupportsLocking } from '@/lib/folders/resource-traits'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
@@ -38,8 +39,10 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Write access required' }, { status: 403 })
     }
 
-    return await withTransactionRetry(
+    let moves: FolderMove[] = []
+    const response = await withTransactionRetry(
       async (tx) => {
+        moves = []
         await acquireFolderMutationLock(tx, workspaceId, resourceType)
         const folderIds = updates.map((u) => u.id)
         /**
@@ -109,6 +112,7 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         const workspaceFolders = await tx
           .select({
             id: folderTable.id,
+            name: folderTable.name,
             parentId: folderTable.parentId,
             locked: folderTable.locked,
             deletedAt: folderTable.deletedAt,
@@ -218,6 +222,13 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
           }
         }
 
+        moves = workspaceFolders.flatMap(({ id, name, parentId: previousParentId }) => {
+          const parentId = merged.get(id)?.parentId
+          return parentId === undefined || parentId === previousParentId
+            ? []
+            : [{ id, name, previousParentId, parentId }]
+        })
+
         logger.info(
           `Reordered ${validUpdates.length} ${resourceType} folders in workspace ${workspaceId}`
         )
@@ -226,6 +237,8 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       },
       { label: 'reorder-folders' }
     )
+    recordFolderMoves({ workspaceId, resourceType, actor: session.user, moves })
+    return response
   } catch (error) {
     if (error instanceof FolderLockedError) {
       return NextResponse.json({ error: error.message }, { status: error.status })

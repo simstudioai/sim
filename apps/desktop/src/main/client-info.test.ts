@@ -42,8 +42,8 @@ describe('attachClientInfo', () => {
       { url: `${APP_ORIGIN}/api/workflows`, requestHeaders: { 'X-Sim-Client-Info': 'web' } },
       cb
     )
-    expect(cb).toHaveBeenCalledWith({
-      requestHeaders: { 'x-sim-client-info': CLIENT_INFO },
-    })
+    const { requestHeaders } = cb.mock.calls[0][0]
+    expect(requestHeaders['x-sim-client-info']).toBe(CLIENT_INFO)
+    expect(requestHeaders).not.toHaveProperty('X-Sim-Client-Info')
   })
 })

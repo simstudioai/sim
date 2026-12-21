@@ -6,9 +6,9 @@ import { eq } from 'drizzle-orm'
 import type { z } from 'zod'
 import {
   type UpdateUserProfileBody,
-  type UserProfileApiUser,
   updateUserProfileBodySchema,
   updateUserSettingsBodySchema,
+  type UserProfileApiUser,
 } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -56,7 +56,7 @@ export const updateCurrentUserPreferences: OperationUseCase<
     if (
       changes.telemetryEnabled === true &&
       // permission-group-enforced: telemetry.browser — a member cannot turn back on what their organization turned off
-      (await isCapabilityWithheldForUser(userId, 'telemetry.browser'))
+      (await isCapabilityWithheldForUser(userId, 'telemetry.browser', { grants: true }))
     ) {
       refuseCapability('telemetry.browser')
     }

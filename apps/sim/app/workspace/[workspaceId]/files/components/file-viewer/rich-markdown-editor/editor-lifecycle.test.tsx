@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { act, Suspense, startTransition } from 'react'
+import { act, startTransition, Suspense } from 'react'
 import { toast } from '@sim/emcn'
 import { FILE_DOC_SEED, type JoinFileDocError } from '@sim/realtime-protocol/file-doc'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'

@@ -8,7 +8,7 @@ async function loadRuntime() {
       import('@sim/db/schema'),
       import('drizzle-orm'),
       import('@/lib/audit-logs/query'),
-      import('@/lib/data-drains/sources/audit-logs'),
+      import('@/ee/data-drains/lib/sources/audit-logs'),
     ])
   return { db, auditLog, eq, inArray, sql, query, auditLogsSource }
 }

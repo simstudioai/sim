@@ -2,8 +2,8 @@ import type { CustomerResponse, GetCustomerParams } from '@/tools/revenuecat/typ
 import {
   extractSubscriber,
   METADATA_OUTPUT_PROPERTIES,
-  SUBSCRIBER_OUTPUT,
   shapeSubscriber,
+  SUBSCRIBER_OUTPUT,
   throwIfRevenueCatError,
 } from '@/tools/revenuecat/types'
 import type { ToolConfig } from '@/tools/types'

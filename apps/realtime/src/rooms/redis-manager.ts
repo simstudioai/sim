@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
 import {
   presenceEventName,
+  roomName,
   type RoomRef,
   type RoomType,
-  roomName,
 } from '@sim/realtime-protocol/rooms'
 import { createClient, type RedisClientType } from 'redis'
 import type { Server } from 'socket.io'

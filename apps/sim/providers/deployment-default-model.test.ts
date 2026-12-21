@@ -1,7 +1,11 @@
 import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import {
+  DEFAULT_BLOCK_MODEL,
+  PI_DEFAULT_MODEL,
+  PI_STAND_IN_MODELS,
+} from '@/providers/default-model'
 import {
   requirePiDefaultModel,
   resolveDeploymentDefaultModel,
@@ -174,7 +178,7 @@ describe('resolvePiDefaultModel', () => {
 
   it('takes the next candidate a further gate allows, the deployment default first', () => {
     const notPiDefault = (model: string) => model !== PI_DEFAULT_MODEL
-    expect(resolvePiDefaultModel(notPiDefault)).toBe(DEFAULT_BLOCK_MODEL)
+    expect(resolvePiDefaultModel(notPiDefault)).toBe(PI_STAND_IN_MODELS[DEFAULT_BLOCK_MODEL])
     setEnv({ DEFAULT_MODEL: 'gpt-6-sol' })
     expect(resolvePiDefaultModel(notPiDefault)).toBe('gpt-6-sol')
   })

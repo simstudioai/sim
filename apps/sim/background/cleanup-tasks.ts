@@ -11,6 +11,7 @@ import { chunkArray } from '@sim/utils/helpers'
 import { task } from '@trigger.dev/sdk'
 import { and, inArray, lt } from 'drizzle-orm'
 import type { CleanupJobPayload } from '@/lib/billing/cleanup-dispatcher'
+import { type RetentionTally, withRetentionAudit } from '@/lib/cleanup/audit'
 import {
   batchDeleteByWorkspaceAndTimestamp,
   DEFAULT_DELETE_CHUNK_SIZE,
@@ -73,9 +74,17 @@ async function cleanupRunChildren(
   )
 }
 
-export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void> {
+export function runCleanupTasks(payload: CleanupJobPayload): Promise<void> {
+  return withRetentionAudit(payload, (tally, cutoff) => cleanupExpiredTasks(payload, cutoff, tally))
+}
+
+async function cleanupExpiredTasks(
+  payload: CleanupJobPayload,
+  retentionDate: Date,
+  tally: RetentionTally
+): Promise<void> {
   const startTime = Date.now()
-  const { workspaceIds, retentionHours, label } = payload
+  const { workspaceIds, label } = payload
   const scope = resolveCleanupOwnerScope(payload)
 
   if (scope.ids.length === 0) {
@@ -83,7 +92,6 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
     return
   }
 
-  const retentionDate = new Date(Date.now() - retentionHours * 60 * 60 * 1000)
   logger.info(
     `Processing ${scope.ids.length} ${scope.kind} owners, cutoff: ${retentionDate.toISOString()}`,
     { label }
@@ -125,6 +133,7 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
           dbClient: cleanupDb,
         })
       : { deleted: 0, failed: 0 }
+  tally('assistantRuns', runsResult.deleted)
 
   /**
    * Delete the selected chats only if their owner and cutoff still match.
@@ -145,6 +154,7 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
         )
         .returning({ id: copilotChats.id })
       chatsResult.deleted += deleted.length
+      tally('chats', deleted.length)
     } catch (error) {
       chatsResult.failed += batch.length
       logger.error('Chat retention delete failed', { label: `${label}/copilotChats`, error })
@@ -163,6 +173,7 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
           dbClient: cleanupDb,
         })
       : { deleted: 0, failed: 0 }
+  tally('inboxTasks', inboxResult.deleted)
 
   const totalDeleted =
     runChildResults.reduce((s, r) => s + r.deleted, 0) +

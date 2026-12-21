@@ -1,5 +1,7 @@
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { describe, expect, it } from 'vitest'
+import type { CanonicalizeOptions } from '.'
+import { canonicalize } from '.'
 import { executableInactiveParams } from '../catalog/activity'
 import type { BlockCatalog, CatalogBlock, CatalogSubBlock } from '../catalog/types'
 import { canonicalEquals, canonicalHash } from '../equivalence'
@@ -13,8 +15,6 @@ import type {
   Value,
 } from '../model'
 import { mulberry32 } from '../random.test-helpers'
-import type { CanonicalizeOptions } from '.'
-import { canonicalize } from '.'
 
 /*
  * The catalog below is hand-projected from real registry configs (apps/sim/blocks/blocks:

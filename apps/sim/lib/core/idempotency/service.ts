@@ -87,8 +87,7 @@ export type IdempotentExecution<T> = { outcome: 'resolved'; result: T } | { outc
 
 /** An in-progress outcome carries the wait on the live holder, so each caller decides whether to take it. */
 type ClaimedExecution<T> =
-  | { outcome: 'resolved'; result: T }
-  | { outcome: 'in-progress'; wait: () => Promise<T> }
+  { outcome: 'resolved'; result: T } | { outcome: 'in-progress'; wait: () => Promise<T> }
 
 export interface AtomicClaimResult {
   claimed: boolean

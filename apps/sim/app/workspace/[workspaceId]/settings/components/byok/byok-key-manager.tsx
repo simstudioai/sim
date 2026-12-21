@@ -321,7 +321,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       const keyCount = getProviderKeys(provider.id).length
       return (
         <div className='flex items-center gap-2'>
-          <span className='text-[var(--text-muted)] text-caption'>
+          <span className='text-caption text-[var(--text-muted)]'>
             {keyCount} {keyCount === 1 ? 'key' : 'keys'}
           </span>
           <Chip onClick={() => setManagingProviderId(provider.id)}>
@@ -370,7 +370,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           />
         )}
 
-        {description && <p className='text-[var(--text-secondary)] text-sm'>{description}</p>}
+        {description && <p className='text-sm text-[var(--text-secondary)]'>{description}</p>}
 
         {isLoading ? null : showNoResults ? (
           <SettingsEmptyState variant='inline'>
@@ -431,7 +431,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         </ChipModalHeader>
         <ChipModalBody>
           {resolvedKeyUsageDescription && (
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-secondary)]'>
               {resolvedKeyUsageDescription}
             </p>
           )}

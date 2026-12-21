@@ -8,8 +8,8 @@ import { generateId } from '@sim/utils/id'
 import { bindInternalExecutorDelegation } from '@/lib/auth/internal-delegation'
 import { WORKFLOW_DELEGATION_AUDIENCE } from '@/lib/workflows/application/authorization'
 import {
-  type ReadWorkflowDefinitionInput,
   readWorkflowDefinition,
+  type ReadWorkflowDefinitionInput,
 } from '@/lib/workflows/application/read-workflow-definition'
 
 export interface ExecutorWorkflowDefinitionOrigin {

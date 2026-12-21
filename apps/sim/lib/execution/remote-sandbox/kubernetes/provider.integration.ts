@@ -92,9 +92,7 @@ interface StoredEvent {
 
 /** How the next watch request is answered; unscripted watches stream normally. */
 type WatchStep =
-  | { kind: 'status'; code: number }
-  | { kind: 'close' }
-  | { kind: 'error-event'; code: number }
+  { kind: 'status'; code: number } | { kind: 'close' } | { kind: 'error-event'; code: number }
 
 /** How the next pod create is answered; unscripted creates succeed. */
 type CreateStep = 'store-then-drop' | 'store-then-hang' | 'conflict' | 'quota' | 'forbidden'

@@ -1,12 +1,15 @@
+import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { type MeetingClient, MeetingRequestError } from '@/main/meetings/client'
+import { type AudioUpload, type MeetingClient, MeetingRequestError } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 
 const logger = createLogger('MeetingUploader')
 
 /** The most lines Sim takes at once. */
 const BATCH_SIZE = 200
+/** The most turns of who the meeting app showed speaking that Sim takes at once. */
+const TURNS_BATCH_SIZE = 1_000
 /** Gathers the lines of a few seconds into one request. */
 const BATCH_DELAY_MS = 2_000
 const RETRY_MS = 5_000
@@ -31,6 +34,13 @@ interface MeetingUploaderDeps {
   onPass(error: MeetingRequestError | null): void
   /** Nothing more is owed for a meeting, which Sim may say can be resumed. */
   onSettled(meeting: OutboxMeeting, resumable: boolean): void
+  /**
+   * The audio this run holds of a meeting's last capture, said with its Stop. A Stop sent by a
+   * later run has none: the keys to it went with the run that recorded it.
+   */
+  audioOf(meeting: OutboxMeeting): { track: DesktopMeetingTrack; bytes: number }[]
+  /** What Sim asked of the audio of a capture whose Stop it took; nothing means delete it. */
+  onAudio(meeting: OutboxMeeting, capture: number, uploads: AudioUpload[]): void
 }
 
 /**
@@ -123,9 +133,13 @@ export class MeetingUploader {
       const lines = meeting.lines.slice(0, BATCH_SIZE).map(({ heardAt: _heardAt, ...line }) => line)
       // Only of lines Sim has, which are all those no longer here.
       const speakers = lines.length > 0 ? [] : meeting.speakers.slice(0, BATCH_SIZE)
-      const request = lines.length > 0 ? 'lines' : speakers.length > 0 ? 'labels' : 'stop'
+      const speakerNames = lines.length > 0 ? [] : meeting.speakerNames
+      const speakerTurns = lines.length > 0 ? [] : meeting.speakerTurns.slice(0, TURNS_BATCH_SIZE)
+      const labels = speakers.length + speakerNames.length + speakerTurns.length > 0
+      const request = lines.length > 0 ? 'lines' : labels ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {
         outbox.remove(id)
+        this.deps.onAudio(meeting, meeting.capture, [])
         this.deps.onSettled(meeting, false)
         return null
       }
@@ -144,12 +158,19 @@ export class MeetingUploader {
           const renumbered = outbox.renumber(id, reused)
           if (renumbered.size > 0) this.deps.onRenumbered(id, renumbered)
         } else if (request === 'labels') {
-          await client.label(meeting, speakers)
+          await client.label(meeting, { speakers, speakerNames, speakerTurns })
           outbox.dropSpeakers(id, speakers)
+          outbox.dropSpeakerNames(id, speakerNames)
+          outbox.dropSpeakerTurns(id, speakerTurns)
           if (this.disposed) return null
         } else {
-          const { resumable } = await client.stop(meeting, meeting.capture)
+          const { resumable, uploads } = await client.stop(
+            meeting,
+            meeting.capture,
+            this.deps.audioOf(meeting)
+          )
           if (this.disposed) return null
+          this.deps.onAudio(meeting, meeting.capture, uploads)
           outbox.remove(id)
           this.deps.onSettled(meeting, resumable)
           return null
@@ -163,6 +184,8 @@ export class MeetingUploader {
         // A label is never worth holding up a line or the Stop for.
         if (request === 'labels' && (error.failure === 'failed' || error.failure === 'conflict')) {
           outbox.dropSpeakers(id, speakers)
+          outbox.dropSpeakerNames(id, speakerNames)
+          outbox.dropSpeakerTurns(id, speakerTurns)
           continue
         }
         const seqs = lines.map((line) => line.seq)

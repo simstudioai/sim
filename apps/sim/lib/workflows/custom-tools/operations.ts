@@ -5,11 +5,11 @@ import { generateShortId } from '@sim/utils/id'
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   searchFilter,
   textKey,
@@ -24,7 +24,7 @@ const logger = createLogger('CustomToolsOperations')
 export type CustomToolSortBy = 'title' | 'createdAt' | 'updatedAt'
 
 /** A strict batch write found a title the workspace already holds; the caller's to fix. */
-export class CustomToolTitleConflictError extends Error {
+class CustomToolTitleConflictError extends Error {
   constructor(title: string) {
     super(`A tool with the title "${title}" already exists in this workspace`)
     this.name = 'CustomToolTitleConflictError'
@@ -337,6 +337,30 @@ export async function deleteWorkspaceCustomTool(params: {
   const deleted = await db
     .delete(customTools)
     .where(and(eq(customTools.id, params.toolId), eq(customTools.workspaceId, params.workspaceId)))
+    .returning({ id: customTools.id })
+  return deleted.length > 0
+}
+
+/**
+ * {@link deleteWorkspaceCustomTool} that also reaches the user's own legacy
+ * personal tool, the counterpart of {@link getAvailableCustomTool}'s fallback.
+ */
+export async function deleteAvailableCustomTool(params: {
+  workspaceId: string
+  userId: string
+  toolId: string
+}): Promise<boolean> {
+  const deleted = await db
+    .delete(customTools)
+    .where(
+      and(
+        eq(customTools.id, params.toolId),
+        or(
+          eq(customTools.workspaceId, params.workspaceId),
+          and(isNull(customTools.workspaceId), eq(customTools.userId, params.userId))
+        )
+      )
+    )
     .returning({ id: customTools.id })
   return deleted.length > 0
 }

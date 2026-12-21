@@ -3,11 +3,11 @@ import {
   type GenerateContentParameters,
   type GenerateContentResponse,
 } from '@google/genai'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import {
   providersConversationHistoryMock,
   providersConversationHistoryMockFns,
 } from '@sim/testing/mocks/providers-conversation-history.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'

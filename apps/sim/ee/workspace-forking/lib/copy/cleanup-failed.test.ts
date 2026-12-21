@@ -1,6 +1,7 @@
 import {
   document,
   knowledgeBase,
+  userTableDefinitions,
   workflow,
   workflowBlocks,
   workflowDeploymentVersion,
@@ -298,6 +299,25 @@ describe('cleanup-failed', () => {
       expect(cleared.knowledgeBaseId.value).toBe('failed-kb')
       expect(cleared.documentId.value).toBe('')
       expect(deletes().map(({ table }) => table)).toEqual([document])
+    })
+
+    it('leaves only the document whose placeholder could not be dropped', async () => {
+      queueTableRows(workflow, [{ id: 'wf-1' }])
+      queueTableRows(workflowBlocks, [draftBlockRow('other-kb')])
+      dbChainMockFns.transaction.mockRejectedValueOnce(new Error('connection lost'))
+
+      const cleaned = await clearFailedForkResourceReferences({
+        childWorkspaceId: 'child-ws',
+        failures: [
+          { kind: 'knowledge-document', childId: 'doc-keep', childKnowledgeBaseId: 'other-kb' },
+          { kind: 'table', childId: 'failed-table' },
+        ],
+        requestId: 'test',
+      })
+
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: true })
+      expect(updates()).toEqual([])
+      expect(deletes()).toEqual([{ table: userTableDefinitions }])
     })
 
     it('guards the final KB delete against a non-fork document inserted during cleanup', async () => {

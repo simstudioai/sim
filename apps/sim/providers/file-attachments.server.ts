@@ -6,17 +6,19 @@ import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { StorageService } from '@/lib/uploads'
 import { resolveTrustedFileContext } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { verifyFileAccess } from '@/app/api/files/authorization'
 import type { ExecutionContext, UserFile } from '@/executor/types'
 import {
   formatAttachmentSizes,
   getProviderAttachmentMaxBytes,
   getProviderFileStrategy,
-  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
+  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   shouldUseLargeFilePath,
 } from '@/providers/attachments'
@@ -165,6 +167,7 @@ export async function uploadLargeFilesToProvider(
   if (groups.length === 0) return
 
   const maxBytes = getProviderAttachmentMaxBytes(providerId)
+  const reader = executionContext ? createToolFileReader(executionContext) : () => null
   const ai =
     providerId === 'google'
       ? new GoogleGenAI({ apiKey: request.apiKey, httpOptions: { fetch: outboundFetch } })
@@ -178,11 +181,12 @@ export async function uploadLargeFilesToProvider(
         representative,
         request.apiKey,
         maxBytes,
+        reader,
         removals,
         request.abortSignal
       )
     } else if (ai) {
-      await uploadGeminiFile(representative, ai, maxBytes, removals, request.abortSignal)
+      await uploadGeminiFile(representative, ai, maxBytes, reader, removals, request.abortSignal)
     }
     for (const file of group) {
       file.providerFileId = representative.providerFileId
@@ -244,12 +248,16 @@ function groupUploadableFiles(messages: Message[] | undefined): UserFile[][] {
  * signed URL), so there is no server-side URL fetch to be an SSRF vector and internal
  * object storage works. Bounded by the provider's attachment ceiling.
  */
-async function downloadFileForUpload(file: UserFile, maxBytes: number): Promise<Blob> {
+async function downloadFileForUpload(
+  file: UserFile,
+  maxBytes: number,
+  reader: FileReader
+): Promise<Blob> {
   const { buffer, contentType } = await downloadServableFileFromStorage(
     file,
     'provider-file-upload',
     logger,
-    { maxBytes }
+    { maxBytes, reader }
   )
   return new Blob([new Uint8Array(buffer)], {
     type: contentType || file.type || inferAttachmentMimeType(file),
@@ -265,11 +273,12 @@ async function uploadOpenAIFile(
   file: UserFile,
   apiKey: string | undefined,
   maxBytes: number,
+  reader: FileReader,
   removals: ProviderFileRemoval[],
   signal?: AbortSignal
 ): Promise<void> {
   const mimeType = inferAttachmentMimeType(file)
-  const blob = await downloadFileForUpload(file, maxBytes)
+  const blob = await downloadFileForUpload(file, maxBytes, reader)
 
   const form = new FormData()
   form.append('purpose', mimeType.startsWith('image/') ? 'vision' : 'user_data')
@@ -317,11 +326,12 @@ async function uploadGeminiFile(
   file: UserFile,
   ai: GoogleGenAI,
   maxBytes: number,
+  reader: FileReader,
   removals: ProviderFileRemoval[],
   signal?: AbortSignal
 ): Promise<void> {
   const mimeType = inferAttachmentMimeType(file)
-  const blob = await downloadFileForUpload(file, maxBytes)
+  const blob = await downloadFileForUpload(file, maxBytes, reader)
   file.providerFileUri = await uploadGeminiBlob(ai, blob, mimeType, file.name, removals, signal)
 }
 

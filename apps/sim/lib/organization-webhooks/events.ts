@@ -12,6 +12,11 @@
  * Dependency-free: the outbox handler registry and the API contracts import it.
  */
 export const ORGANIZATION_WEBHOOK_EVENT_TYPES = [
+  'access_grant.created',
+  'access_grant.updated',
+  'access_grant.deleted',
+  'access_grant.member.added',
+  'access_grant.member.removed',
   'access_request.created',
   'access_request.resolved',
   'workspace.member.added',
@@ -31,7 +36,28 @@ interface AccessRequestPartyData {
   id: string
 }
 
+/** Who changed an access grant: a person or an organization API key; null when Sim did. */
+type AccessGrantActorData = AccessRequestPartyData | null
+
 export interface OrganizationWebhookEventData {
+  'access_grant.created': { accessGrantId: string; changedBy: AccessGrantActorData }
+  /** Its name, reason, end date, items, workspaces or directory group changed. */
+  'access_grant.updated': { accessGrantId: string; changedBy: AccessGrantActorData }
+  'access_grant.deleted': { accessGrantId: string; changedBy: AccessGrantActorData }
+  /** A person was named on the grant, or their end date changed. */
+  'access_grant.member.added': {
+    accessGrantId: string
+    userId: string
+    /** When their access through the grant ends; null when it never does. */
+    endsAt: string | null
+    changedBy: AccessGrantActorData
+  }
+  /** A person was taken off the grant, by an admin or because they left the organization. */
+  'access_grant.member.removed': {
+    accessGrantId: string
+    userId: string
+    changedBy: AccessGrantActorData
+  }
   'access_request.created': {
     accessRequest: {
       id: string
@@ -61,6 +87,13 @@ export interface OrganizationWebhookEventData {
        * workspace's monthly credit budget. Null otherwise.
        */
       appliedCreditLimit: number | null
+      /**
+       * How a fulfilled permission request was applied: `grant` gave the requester an access grant,
+       * `policy` changed their governing permission group for everyone it governs. Null otherwise.
+       */
+      outcome: 'grant' | 'policy' | null
+      /** The access grant a `grant` outcome created or added the requester to; null otherwise. */
+      accessGrantId: string | null
       resolvedAt: string
     }
   }

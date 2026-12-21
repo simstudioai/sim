@@ -44,13 +44,13 @@ import {
   type WorkflowAttachmentInput,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-attachment-upload'
 import {
+  addExecutionErrorConsoleEntry as sharedAddExecutionErrorConsoleEntry,
   addHttpErrorConsoleEntry,
   type BlockEventHandlerConfig,
   createBlockEventHandlers,
-  reconcileFinalBlockLogs,
-  addExecutionErrorConsoleEntry as sharedAddExecutionErrorConsoleEntry,
   handleExecutionCancelledConsole as sharedHandleExecutionCancelledConsole,
   handleExecutionErrorConsole as sharedHandleExecutionErrorConsole,
+  reconcileFinalBlockLogs,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution'
 import { getBlock } from '@/blocks'
 import type { SerializableExecutionState } from '@/executor/execution/types'
@@ -68,9 +68,9 @@ import {
 import { WorkflowValidationError } from '@/serializer'
 import { defaultWorkflowExecutionState, useExecutionStore } from '@/stores/execution'
 import {
-  type ConsolePersistenceExecution,
   clearExecutionPointer,
   consolePersistence,
+  type ConsolePersistenceExecution,
   loadExecutionPointer,
   saveExecutionPointer,
   useTerminalConsoleStore,

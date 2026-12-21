@@ -1,6 +1,6 @@
 import { resolveDefaultAwsRegion } from '@sim/deployment-config/aws-region'
 import { createLogger } from '@sim/logger'
-import { type AWSCredentials, awsCredentialProvider } from '@trigger.dev/sdk/oidc/aws'
+import { awsCredentialProvider, type AWSCredentials } from '@trigger.dev/sdk/oidc/aws'
 import { env } from '@/lib/core/config/env'
 
 const logger = createLogger('AwsCredentials')

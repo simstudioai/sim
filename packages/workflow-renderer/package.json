@@ -9,7 +9,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=20.0.0"
   },
   "exports": {
@@ -43,11 +43,7 @@
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
+    "type-check": "bun check",
     "test": "vitest run"
   },
   "peerDependencies": {
@@ -76,7 +72,6 @@
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "streamdown": "2.7.1",
-    "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   }
 }

@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { member, permissions, workspace } from '@sim/db/schema'
 import { and, eq, sql } from 'drizzle-orm'
-import { isOrgAdminRole, type PermissionType } from './predicates'
+import { isOrgAdminRole, isSearchOnlySeat, type PermissionType } from './predicates'
 
 export * from './predicates'
 
@@ -10,7 +10,8 @@ export * from './predicates'
  *
  * Resolves under the governance inheritance model: the owners/admins of the organization that owns
  * the workspace are derived workspace admins, so this is the higher of any explicit grant and the
- * org-admin derivation.
+ * org-admin derivation. A Search-only member of that organization has no access, whatever grant
+ * is left: writers never give them one, and this keeps a stray one from opening anything.
  *
  * The workspace owner is intentionally NOT a special case: every owner already holds an explicit
  * `admin` row in `permissions` (added at creation, verified across all production workspaces), so
@@ -26,8 +27,12 @@ export async function resolveEffectiveWorkspaceAccess(
 ): Promise<{ permission: PermissionType | null; retired: boolean }> {
   /** Rides on whichever row answers, so the retired state costs no query of its own. */
   const retiredAt = sql<Date | null>`(SELECT ${workspace.retiredAt} FROM ${workspace} WHERE ${workspace.id} = ${workspaceId})`
+  /** On the grant's row for the same reason, as an explicit admin skips the membership read. */
+  const searchOnly = workspaceOrganizationId
+    ? sql<boolean>`EXISTS (SELECT 1 FROM ${member} WHERE ${member.userId} = ${userId} AND ${member.organizationId} = ${workspaceOrganizationId} AND ${member.seatClass} = 'search')`
+    : sql<boolean>`false`
   const permissionQuery = executor
-    .select({ permissionType: permissions.permissionType, retiredAt })
+    .select({ permissionType: permissions.permissionType, retiredAt, searchOnly })
     .from(permissions)
     .where(
       and(
@@ -40,17 +45,19 @@ export async function resolveEffectiveWorkspaceAccess(
     ? await permissionQuery.for('update').limit(1)
     : await permissionQuery.limit(1)
 
+  if (permissionRow?.searchOnly) return { permission: null, retired: false }
+
   const explicit = (permissionRow?.permissionType as PermissionType | undefined) ?? null
 
   if (workspaceOrganizationId && explicit !== 'admin') {
     const memberQuery = executor
-      .select({ role: member.role, retiredAt })
+      .select({ role: member.role, seatClass: member.seatClass, retiredAt })
       .from(member)
       .where(and(eq(member.userId, userId), eq(member.organizationId, workspaceOrganizationId)))
     const [memberRow] = options?.forUpdate
       ? await memberQuery.for('update').limit(1)
       : await memberQuery.limit(1)
-    if (isOrgAdminRole(memberRow?.role)) {
+    if (isOrgAdminRole(memberRow?.role) && !isSearchOnlySeat(memberRow?.seatClass)) {
       return { permission: 'admin', retired: Boolean(memberRow?.retiredAt) }
     }
   }

@@ -4,8 +4,8 @@ import { sleep } from '@sim/utils/helpers'
 import { readSSEEvents } from '@/lib/core/utils/sse'
 import {
   type AnthropicSessionEvent,
-  type CreateSessionInput,
   createSession,
+  type CreateSessionInput,
   type EnvironmentType,
   getEnvironmentType,
   getSession,

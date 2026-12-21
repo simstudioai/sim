@@ -6,14 +6,7 @@ import { buildTriggerSubBlocks } from '@/triggers/subblocks'
 import type { TriggerConfig, TriggerOutput } from '@/triggers/types'
 
 type JamfEventKind =
-  | 'device'
-  | 'policy'
-  | 'patchPolicy'
-  | 'command'
-  | 'group'
-  | 'patch'
-  | 'enrollment'
-  | 'any'
+  'device' | 'policy' | 'patchPolicy' | 'command' | 'group' | 'patch' | 'enrollment' | 'any'
 
 interface JamfTriggerDefinition {
   id: string

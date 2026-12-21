@@ -17,7 +17,10 @@ import {
   internalToolIdentityFaultMessage,
   internalToolIdentityFaultStatus,
 } from '@/lib/internal/tool-operations/identity-faults'
-import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
+import {
+  internalToolHoldsGrants,
+  type InternalToolOperationHandler,
+} from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { executeManagedMcpToolUseCase } from '@/lib/mcp/application/execute-managed-tool'
 import {
@@ -140,7 +143,13 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
     const principal =
       request.context.copilotToolExecution && !request.context.mcpBlockId
         ? createCopilotApplicationPrincipal(
-            requireTrustedCopilotExecutionContext(request.context),
+            requireTrustedCopilotExecutionContext({
+              ...request.context,
+              userIsActing: Boolean(
+                request.context.userId &&
+                internalToolHoldsGrants(request.context, request.context.userId)
+              ),
+            }),
             {
               audience,
               resourceScope,

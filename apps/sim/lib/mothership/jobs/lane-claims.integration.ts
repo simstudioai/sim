@@ -298,6 +298,7 @@ describe('the scheduled job lane', () => {
         secretAuthority: {
           secretMountPolicy: { secretScope: 'selected', mountedSecrets: [] },
           secretActorUserId: userId,
+          userIsActing: true,
         },
       })
     ).toBe('duplicate')

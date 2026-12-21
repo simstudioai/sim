@@ -19,13 +19,13 @@ import {
   organization,
   outboxEvent,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   settings,
   user,
   workspace,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
@@ -877,7 +877,7 @@ describe('unused document review', () => {
     }
   })
 
-  it('leaves out everyone whose permission group withholds the Knowledge Base', async () => {
+  it('leaves out everyone the workspace group withholds the Knowledge Base from', async () => {
     const admin = await seedUser()
     const withheldAdmin = await seedUser()
     const withheldUploader = await seedUser()
@@ -893,7 +893,6 @@ describe('unused document review', () => {
       createdBy: admin,
       name: `No knowledge ${groupId}`,
       config: { hideKnowledgeBaseTab: true },
-      membershipMode: 'explicit',
     })
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),
@@ -901,14 +900,15 @@ describe('unused document review', () => {
       workspaceId,
       organizationId: organizationOn,
     })
-    await db.insert(permissionGroupMember).values(
-      [withheldAdmin, withheldUploader].map((userId) => ({
-        id: generateId(),
-        permissionGroupId: groupId,
-        organizationId: organizationOn,
-        userId,
-      }))
-    )
+    await db
+      .insert(member)
+      .values({ id: generateId(), organizationId: organizationOn, userId: admin, role: 'member' })
+    await insertAccessGrantFixture(db, {
+      organizationId: organizationOn,
+      userIds: [admin],
+      itemKeys: ['feature:hideKnowledgeBaseTab'],
+      workspaceIds: [workspaceId],
+    })
     const doc = await seedDocument(knowledgeBaseId, { uploadedBy: withheldUploader })
 
     try {

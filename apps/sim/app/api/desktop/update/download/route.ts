@@ -11,7 +11,8 @@ import { feedErrorResponse } from '@/app/api/desktop/update/manifest-feed'
 
 /**
  * Redirects to the platform's installer for the newest release of this
- * deployment's channel (see `lib/desktop/update-feed.ts`).
+ * deployment's channel (see `lib/desktop/update-feed.ts`), or to that release's
+ * MDM package for `format=pkg`.
  *
  * This is the manual escape hatch behind the blocking update gate: shells too
  * old to expose the updater bridge send the user here instead of
@@ -27,13 +28,24 @@ export const GET = withRouteHandler(async (request: NextRequest): Promise<Respon
   const parsed = await parseRequest(downloadDesktopUpdateContract, request, {})
   if (!parsed.success) return parsed.response
 
+  const { platform, format } = parsed.data.query
   const resolved = await resolveDeploymentRelease({
     environment: env.APPCONFIG_ENVIRONMENT,
     githubToken: env.GITHUB_TOKEN,
-    platform: parsed.data.query.platform,
+    platform,
   })
   if (resolved.status !== 'release') return feedErrorResponse(resolved, 'installer')
-  return NextResponse.redirect(resolved.assets.installer.browser_download_url, {
+  // Only the newest release's package: an older one would install a version the feed no longer offers.
+  const target = format === 'pkg' ? resolved.assets.packageInstaller : resolved.assets.installer
+  if (!target) {
+    return NextResponse.json(
+      {
+        error: `No package installer in the newest desktop release for channel ${resolved.channel}`,
+      },
+      { status: 404 }
+    )
+  }
+  return NextResponse.redirect(target.browser_download_url, {
     status: 302,
     headers: { 'cache-control': `public, max-age=${DESKTOP_FEED_REVALIDATE_SECONDS}` },
   })

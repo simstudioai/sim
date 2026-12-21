@@ -124,8 +124,7 @@ export interface AutodeskDocsGetHubResponse extends ToolResponse {
 }
 
 export interface AutodeskDocsListProjectsParams
-  extends AutodeskDocsBaseParams,
-    AutodeskDocsPageParams {
+  extends AutodeskDocsBaseParams, AutodeskDocsPageParams {
   hubId: string
   filters?: AutodeskDocsFilters
 }
@@ -164,8 +163,7 @@ export interface AutodeskDocsGetFolderResponse extends ToolResponse {
 }
 
 export interface AutodeskDocsListFolderContentsParams
-  extends AutodeskDocsBaseParams,
-    AutodeskDocsPageParams {
+  extends AutodeskDocsBaseParams, AutodeskDocsPageParams {
   projectId: string
   folderId: string
   contentType?: string
@@ -209,8 +207,7 @@ export interface AutodeskDocsGetItemResponse extends ToolResponse {
 }
 
 export interface AutodeskDocsListItemVersionsParams
-  extends AutodeskDocsBaseParams,
-    AutodeskDocsPageParams {
+  extends AutodeskDocsBaseParams, AutodeskDocsPageParams {
   projectId: string
   itemId: string
   filters?: AutodeskDocsFilters

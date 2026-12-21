@@ -4,8 +4,7 @@ import { FILE_CACHE_CONTROL, presentFileDelivery } from '@/lib/uploads/server/de
 /** Presents authorized bytes without caching the mutable file URL. */
 export function presentProjectFileContent(
   result: { file: OwnedFileRecord } & (
-    | { stream: ReadableStream<Uint8Array>; contentLength: number }
-    | { content: Buffer }
+    { stream: ReadableStream<Uint8Array>; contentLength: number } | { content: Buffer }
   )
 ) {
   const { file } = result

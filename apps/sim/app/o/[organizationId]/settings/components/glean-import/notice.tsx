@@ -30,7 +30,7 @@ export function Notice({ tone, icon: Icon, children, action }: NoticeProps) {
     >
       <div className='flex min-w-0 flex-1 basis-[240px] items-start gap-2.5'>
         <Icon className='mt-[3px] size-[14px] shrink-0' />
-        <p className='min-w-0 flex-1 text-pretty leading-5'>{children}</p>
+        <p className='min-w-0 flex-1 leading-5 text-pretty'>{children}</p>
       </div>
       {action}
     </div>

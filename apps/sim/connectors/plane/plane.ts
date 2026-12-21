@@ -4,8 +4,8 @@ import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.ser
 import { type RetryOptions, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { planeConnectorMeta } from '@/connectors/plane/meta'
 import {
-  type PlaneContentConfig,
   parsePlanePage,
+  type PlaneContentConfig,
   planePageDocument,
   planeWorkItemDocument,
 } from '@/connectors/plane/utils'

@@ -4,9 +4,9 @@ import { useMemo, useRef } from 'react'
 import {
   Badge,
   Button,
+  cn,
   Combobox,
   type ComboboxOption,
-  cn,
   handleKeyboardActivation,
   Input,
   Label,
@@ -211,8 +211,8 @@ export function DocumentTagEntry({
     const tagCount = tags.filter((t) => t.tagName?.trim()).length
     return (
       <div className='space-y-1'>
-        <Label className='text-muted-foreground text-xs'>Document tags</Label>
-        <div className='text-muted-foreground text-sm'>
+        <Label className='text-xs text-muted-foreground'>Document tags</Label>
+        <div className='text-sm text-muted-foreground'>
           {tagCount > 0 ? `${tagCount} tag(s) configured` : 'No tags'}
         </div>
       </div>
@@ -221,10 +221,10 @@ export function DocumentTagEntry({
 
   if (!isLoading && tagDefinitions.length === 0 && knowledgeBaseId) {
     return (
-      <div className='flex h-32 items-center justify-center rounded-sm border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
+      <div className='flex h-32 items-center justify-center rounded-sm border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
         <div className='text-center'>
-          <p className='text-[var(--text-secondary)] text-sm'>No tags yet</p>
-          <p className='mt-1 text-[var(--text-muted)] text-xs'>
+          <p className='text-sm text-[var(--text-secondary)]'>No tags yet</p>
+          <p className='mt-1 text-xs text-[var(--text-muted)]'>
             Add tags to the knowledge base first
           </p>
         </div>
@@ -248,7 +248,7 @@ export function DocumentTagEntry({
       }}
     >
       <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {tag.collapsed ? tag.tagName || `Tag ${index + 1}` : `Tag ${index + 1}`}
         </span>
         {tag.collapsed && tag.tagName && (
@@ -331,7 +331,7 @@ export function DocumentTagEntry({
           disabled={isReadOnly}
           autoComplete='off'
           placeholder={placeholder}
-          className='allow-scroll w-full overflow-auto text-transparent caret-foreground [letter-spacing:inherit]'
+          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
         />
         <div
           ref={(el) => {
@@ -382,7 +382,7 @@ export function DocumentTagEntry({
     }))
 
     return (
-      <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+      <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
         <div className='flex flex-col gap-1.5'>
           <Label className='text-small'>Tag</Label>
           <Combobox

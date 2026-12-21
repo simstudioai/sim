@@ -5,7 +5,7 @@ import { createLogger } from '@sim/logger'
 import { type Options, parse } from 'csv-parse'
 import { CompleteTextBuilder } from '@/lib/file-parsers/complete-text'
 import { FileParserError } from '@/lib/file-parsers/errors'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import {
   type DecodedText,
   decodeTextBuffer,

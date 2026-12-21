@@ -18,6 +18,10 @@ vi.mock('@/lib/billing/organizations/seats', () => organizationSeatsMock)
 vi.mock('@/ee/scim/lib/managed-membership', () => ({
   assertMembershipNotScimManaged: hoisted.scim,
 }))
+/** The real delivery outlives the call: it polls for each stopped run to settle. */
+vi.mock('@/lib/mothership/request/application/stop-delivery', () => ({
+  deliverRunStops: vi.fn(),
+}))
 
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
@@ -36,6 +40,7 @@ const mocks = {
 const input = {
   organizationId: 'org',
   actorUserId: 'actor',
+  auditActor: { actorId: 'actor' },
   userId: 'target',
   role: 'admin' as const,
 }

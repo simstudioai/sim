@@ -465,7 +465,7 @@ export const workflowOperations = {
    * A workflow run's executor delegation may too, as it could before this
    * moved onto the use case.
    *
-   * permission-group-exempt: `triggers.webhook` is asserted inside the use case and only for enabling a webhook-table row, because a group that withholds inbound webhooks must still let a member switch a live one off
+   * permission-group-exempt: `triggers.webhook` is asserted inside the use case and only for enabling a Generic Webhook row, because a group that withholds generic webhook triggers must still let a member switch a live one off
    */
   setTriggerEnabled: defineWorkspaceOperation({
     id: 'workflows.triggers.set_enabled',

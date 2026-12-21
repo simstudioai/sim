@@ -109,9 +109,9 @@ import { toast } from '@sim/emcn'
 import type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 import {
   captureRevealedSimKeys,
-  type RevealedSimKeysByMessage,
   redactSensitiveContent,
   restoreRevealedSimKeysForMessage,
+  type RevealedSimKeysByMessage,
 } from '@/lib/mothership/chat/sim-key-redaction'
 import type { CredentialItemData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'
 import { SpecialTags } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'

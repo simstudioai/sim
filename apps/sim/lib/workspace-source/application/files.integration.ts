@@ -14,7 +14,6 @@ import { db } from '@sim/db'
 import {
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   user,
   workspaceFiles,
@@ -231,8 +230,8 @@ export default workflow('${name}', {}, () => {
 
 const workflowsOnly = sourceRunner(['workflow'], owner)
 
-/** Puts the `blocked` member in a permission group that withholds Files in `workspaceId`. */
-async function withholdFilesFromBlocked(workspaceId: string) {
+/** Governs `workspaceId` with a permission group that withholds Files from everyone in it. */
+async function withholdFilesInWorkspace(workspaceId: string) {
   const groupId = generateId()
   await db.insert(permissionGroup).values({
     id: groupId,
@@ -246,12 +245,6 @@ async function withholdFilesFromBlocked(workspaceId: string) {
     permissionGroupId: groupId,
     workspaceId,
     organizationId,
-  })
-  await db.insert(permissionGroupMember).values({
-    id: generateId(),
-    permissionGroupId: groupId,
-    organizationId,
-    userId: blockedId,
   })
 }
 
@@ -436,7 +429,7 @@ describe('workspace source files', () => {
     'a member whose permission group withholds Files is refused before anything is written',
     async () => {
       const workspaceId = await newWorkspace()
-      await withholdFilesFromBlocked(workspaceId)
+      await withholdFilesInWorkspace(workspaceId)
 
       const refused = await refusal(apply(workspaceId, STARTER, { principal: blocked }))
 
@@ -1092,7 +1085,7 @@ export default workflow('Reader', {}, () => {
     async () => {
       const workspaceId = await newWorkspace()
       await uploadInUi(workspaceId, 'moved', 'a.txt', 'hidden from the member')
-      await withholdFilesFromBlocked(workspaceId)
+      await withholdFilesInWorkspace(workspaceId)
 
       const unknown = await refusal(
         workflowsOnly.apply(workspaceId, {
@@ -1120,7 +1113,7 @@ export default workflow('Reader', {}, () => {
       if (applied.failed) throw new Error('The owner could not name the file')
       const workflowId = applied.base.resources['workflow:path-reader']?.id
       if (!workflowId) throw new Error('The apply wrote no workflow')
-      await withholdFilesFromBlocked(workspaceId)
+      await withholdFilesInWorkspace(workspaceId)
 
       const refusedAs = async (path: string) => {
         const refused = await refusal(

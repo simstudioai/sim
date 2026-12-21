@@ -85,7 +85,8 @@ const citationSchema = z
 
 const chatSchema = z.object({
   session_id: z.string(),
-  status: z.literal('SUCCESS').nullish(),
+  /** `SUCCESS` for a finished one. No other value has been seen. */
+  status: z.string().toUpperCase().nullish(),
   created_at: timeSchema.nullish(),
   /** Only what tells them apart: a type of message Glean adds may look like no other. */
   messages: z.array(
@@ -185,9 +186,9 @@ function conversationIn({ messages }: Chat): GleanChatMessage[] {
 }
 
 /**
- * Reads the Assistant chats the person started. One that Glean does not give whole is refused, one
- * that may go on after what Glean gave says so in `endUnsure`, and a message of a type not known
- * here is marked in its place.
+ * Reads the Assistant chats the person started. What Glean gives of one comes over, with
+ * `startMissing`, `endUnsure` and `unfinished` for what may not be in it, and a message of a type
+ * not known here is marked in its place. One that gives nothing to read is refused.
  */
 export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
   return {
@@ -223,18 +224,28 @@ export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
       // Every chat starts with a question, so one that does not has lost its start. What was left
       // out before it does not count, since a type not known here may come before a question.
       const first = messages.find(({ role, leftOut }) => role === 'user' || !leftOut)
-      if (first?.role !== 'user') refuse('messages')
+      if (!first) {
+        logger.warn('Glean gave a chat with nothing to read', {
+          status: chat.status,
+          types: [...new Set(chat.messages.map(({ message_type: type }) => type))],
+        })
+        refuse('messages')
+      }
 
       // Not spread into `Math.max`, which a chat of very many steps would be too much for.
       const readTo = chat.messages.reduce(
         (last, { ts }) => Math.max(last, Number(anyTimeSchema.parse(ts) ?? 0)),
         0
       )
+      const unfinished = Boolean(chat.status) && chat.status !== 'SUCCESS'
+      if (unfinished) logger.info('Glean marks a chat as not finished', { status: chat.status })
       return {
         ...ref,
         kind: 'chat',
         createdAt: chat.created_at ?? undefined,
         messages,
+        startMissing: first.role !== 'user',
+        unfinished,
         endUnsure:
           readTo > 0 &&
           ref.updatedAt !== undefined &&

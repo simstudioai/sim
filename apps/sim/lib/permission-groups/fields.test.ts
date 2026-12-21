@@ -3,9 +3,9 @@ import { permissionGroupFullConfigSchema } from '@/lib/api/contracts/permission-
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
+  parsePermissionGroupConfig,
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
-  parsePermissionGroupConfig,
   permissionGroupConfigSchema,
 } from '@/lib/permission-groups/fields'
 
@@ -170,6 +170,8 @@ const fixtures: readonly CoercionFixture[] = [
       allowedOAuthApps: [
         'claude',
         'command-line',
+        'claude-code',
+        'command-line-other',
         'https://partner.example',
         'https://partner.example/callback',
         'http://x.example',
@@ -182,6 +184,7 @@ const fixtures: readonly CoercionFixture[] = [
       invitationApproval: 'required',
       disableBrowserTelemetry: true,
       allowSearchApi: true,
+      disableBrowserSavedLogins: true,
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -230,12 +233,19 @@ const fixtures: readonly CoercionFixture[] = [
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
       defaultAgentModel: null,
-      allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
+      allowedOAuthApps: [
+        'claude',
+        'command-line',
+        'claude-code',
+        'command-line-other',
+        'https://partner.example',
+      ],
       disableMeetingRecording: true,
       deniedModelVendors: ['falai'],
       invitationApproval: 'required',
       disableBrowserTelemetry: true,
       allowSearchApi: true,
+      disableBrowserSavedLogins: true,
     },
   },
 ]

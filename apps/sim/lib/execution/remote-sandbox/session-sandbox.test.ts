@@ -65,15 +65,13 @@ import {
   SandboxExecutionTimeoutError,
 } from '@/lib/execution/remote-sandbox/timeout'
 
-remoteSandboxProviderMockFns.mockResolveProvider.mockImplementation(
-  (): SandboxProvider => ({
-    id: 'e2b',
-    dependencyStrategy: 'prebuilt',
-    resolveLifetimeMs: (ms: number) => ms,
-    create: mockCreate,
-    findSessionSandbox: mockFindSessionSandbox,
-  })
-)
+remoteSandboxProviderMockFns.mockResolveProvider.mockImplementation((): SandboxProvider => ({
+  id: 'e2b',
+  dependencyStrategy: 'prebuilt',
+  resolveLifetimeMs: (ms: number) => ms,
+  create: mockCreate,
+  findSessionSandbox: mockFindSessionSandbox,
+}))
 
 interface FakeSandboxCalls {
   runCode: Array<{ code: string; envs?: Record<string, string> }>

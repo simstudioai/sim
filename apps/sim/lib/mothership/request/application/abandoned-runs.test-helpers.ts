@@ -64,9 +64,12 @@ export const organizationId = generateId()
  * Chats teardown deletes with their messages and runs; tests push any chat they create themselves.
  */
 export const chatIds: string[] = []
-/** The Sim tool the abandoned run was executing. */
-export const TOOL_NAME = 'get_credentials'
-const TOOL_ARGS = {}
+/**
+ * The Sim tool the abandoned run was executing: a read that no feature flag gates, since these
+ * suites turn every flag off.
+ */
+export const TOOL_NAME = 'settings'
+const TOOL_ARGS = { action: 'list', scope: 'workspace' }
 
 /** Builds worker SSE frames for one stream: `(seq, type, payload) => frame`. */
 export function frameFor(streamId: string, chatId: string) {

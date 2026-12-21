@@ -7,13 +7,14 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owner-organization'
+import { countMemberSeats, invitationUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
@@ -241,6 +242,7 @@ export async function getIssuanceSeatRequirement({
             and(
               eq(invitation.status, 'pending'),
               eq(invitation.membershipIntent, 'internal'),
+              invitationUsesSeat,
               gt(invitation.expiresAt, new Date()),
               inArray(invitationWorkspaceGrant.workspaceId, workspaceIds),
               organizationId
@@ -263,13 +265,8 @@ export async function getIssuanceSeatRequirement({
   ]
   const inviteeEmails = [...new Set(invitationEmails.map(normalizeEmail))]
   const relevantEmails = [...new Set([...migratedInvitationEmails, ...inviteeEmails])]
-  const [memberCount, pendingSeats, existingMemberRows, pendingInvitationRows] = await Promise.all([
-    organizationId
-      ? executor
-          .select({ value: count() })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-      : Promise.resolve([{ value: 1 }]),
+  const [memberSeats, pendingSeats, existingMemberRows, pendingInvitationRows] = await Promise.all([
+    organizationId ? countMemberSeats(executor, organizationId) : Promise.resolve(1),
     organizationId ? countPendingSeatInvitations(organizationId, executor) : Promise.resolve(0),
     relevantEmails.length === 0
       ? Promise.resolve([])
@@ -288,6 +285,7 @@ export async function getIssuanceSeatRequirement({
               eq(invitation.organizationId, organizationId),
               eq(invitation.status, 'pending'),
               eq(invitation.membershipIntent, 'internal'),
+              invitationUsesSeat,
               gt(invitation.expiresAt, new Date()),
               inArray(foldedEmail(invitation.email), relevantEmails)
             )
@@ -310,7 +308,6 @@ export async function getIssuanceSeatRequirement({
       !existingMemberEmails.has(email) &&
       !pendingInvitationEmails.has(email)
   ).length
-  const memberSeats = memberCount[0]?.value ?? 0
   return {
     memberSeats,
     pendingSeats,

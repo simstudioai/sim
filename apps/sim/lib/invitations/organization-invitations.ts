@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { foldedEmail, member, user } from '@sim/db/schema'
+import { foldedEmail, member, type MemberSeatClass, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
@@ -24,6 +24,7 @@ import {
   type WorkspaceInvitationResult,
 } from '@/lib/invitations/workspace-invitations'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('OrganizationInvitations')
@@ -31,6 +32,8 @@ const logger = createLogger('OrganizationInvitations')
 export interface OrganizationInvitationContext {
   organizationId: string
   inviterId: string
+  /** The inviter is the person acting, so their access grants count. */
+  inviterHoldsGrants: boolean
   inviterName: string
   inviterEmail: string | null
 }
@@ -45,7 +48,9 @@ export async function prepareOrganizationInvitationContext(
       status: 403,
     })
   }
-  await validateInvitationsAllowed(context.inviterId, { organizationId: context.organizationId })
+  await validateInvitationsAllowed(context.inviterId, context.inviterHoldsGrants, {
+    organizationId: context.organizationId,
+  })
   if (
     isBillingEnabled &&
     !(await resolveOrganizationPlan(context.organizationId, { onError: 'throw' }))
@@ -64,20 +69,24 @@ export async function createOrganizationInvitation({
   context,
   email,
   role,
+  seatClass,
 }: {
   context: OrganizationInvitationContext
   email: string
   role: 'member' | 'admin'
+  seatClass: MemberSeatClass
 }): Promise<
   WorkspaceInvitationResult & {
     organizationId: string
     role: 'member' | 'admin'
+    seatClass: MemberSeatClass
     kind: 'organization'
     status: 'pending'
     createdAt: Date
     expiresAt: Date
   }
 > {
+  assertRoleFitsSeatClass(role, seatClass)
   const normalizedEmail = normalizeEmail(email)
   const validation = quickValidateEmail(normalizedEmail)
   if (!validation.isValid) {
@@ -111,6 +120,7 @@ export async function createOrganizationInvitation({
     email: normalizedEmail,
     membershipIntent: 'internal',
     role,
+    seatClass,
     grants: [],
     validateLockedContext: async ({ tx, organizationId: lockedOrganizationId }) => {
       if (lockedOrganizationId !== organizationId) {
@@ -153,6 +163,7 @@ export async function createOrganizationInvitation({
           email: normalizedEmail,
         })
       }
+      if (isSearchOnlySeat(seatClass)) return
       const capacity = await validateSeatAvailability(organizationId, 1, { executor: tx })
       if (!capacity.canInvite) {
         throw new WorkspaceInvitationError({
@@ -197,6 +208,7 @@ export async function createOrganizationInvitation({
     id: pending.invitationId,
     organizationId,
     role,
+    seatClass,
     kind: 'organization',
     status: 'pending',
     createdAt: pending.mutationUpdatedAt,

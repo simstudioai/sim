@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-21",
   "integrations": [
     {
       "type": "onepassword",
@@ -5768,11 +5768,11 @@
       "operationCount": 26,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "clickup",
@@ -21364,11 +21364,11 @@
       "operationCount": 6,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "cloud"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "mysql_v2",
@@ -21457,11 +21457,11 @@
       "operationCount": 7,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "neverbounce",
@@ -34465,11 +34465,11 @@
       "operationCount": 10,
       "triggers": [],
       "triggerCount": 0,
-      "authType": "none",
+      "authType": "credentials",
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2026-12-20"
     },
     {
       "type": "x",
@@ -35270,7 +35270,7 @@
       "slug": "zoominfo",
       "name": "ZoomInfo",
       "description": "Search and enrich B2B company and contact data with ZoomInfo.",
-      "longDescription": "Search companies and contacts, enrich company or contact records, retrieve intent signals, and search news through the ZoomInfo GTM API.",
+      "longDescription": "Search companies, contacts, intent signals, news, and scoops, and enrich records with firmographics, org charts, technologies, and corporate hierarchies. Find similar companies and contacts, read account insights, and look up the values ZoomInfo filters accept.",
       "bgColor": "#EA1B15",
       "iconName": "ZoomInfoIcon",
       "docsUrl": "https://docs.sim.ai/integrations/zoominfo",
@@ -35284,6 +35284,18 @@
           "description": "Search ZoomInfo for contacts (people) by name, job title, company, and other filters. Does not return emails or phone numbers — use Enrich Contacts for engagement data."
         },
         {
+          "name": "Search Intent",
+          "description": "Search for companies showing intent signals on specific topics."
+        },
+        {
+          "name": "Search News",
+          "description": "Search ZoomInfo news articles by category, URL, or date range."
+        },
+        {
+          "name": "Search Scoops",
+          "description": "Search scoops (company events such as projects, hires, and partnerships) across all companies."
+        },
+        {
           "name": "Enrich Companies",
           "description": "Enrich up to 25 companies in one request with detailed firmographics, industry, financials, and more."
         },
@@ -35292,15 +35304,75 @@
           "description": "Enrich up to 25 contacts in one request with verified emails, phone numbers, job details, and more."
         },
         {
-          "name": "Search Intent",
-          "description": "Search for companies showing intent signals on specific topics."
+          "name": "Enrich Corporate Hierarchy",
+          "description": "Get the parent companies, subsidiaries, and locations of up to 25 companies."
         },
         {
-          "name": "Search News",
-          "description": "Search ZoomInfo news articles by category, URL, or date range."
+          "name": "Enrich Intent",
+          "description": "Get intent signals for one company on specific topics."
+        },
+        {
+          "name": "Enrich News",
+          "description": "Get news articles about one company."
+        },
+        {
+          "name": "Enrich Org Chart",
+          "description": "Get a company’s contacts in the given departments, arranged by seniority tier."
+        },
+        {
+          "name": "Enrich Scoops",
+          "description": "Get scoops about one company."
+        },
+        {
+          "name": "Enrich Technologies",
+          "description": "List the technologies a company uses."
+        },
+        {
+          "name": "Enrich Hashtags",
+          "description": "List the ZoomInfo hashtags that classify a company."
+        },
+        {
+          "name": "Find Similar Companies",
+          "description": "Find companies that resemble a reference company."
+        },
+        {
+          "name": "Find Similar Contacts",
+          "description": "Find contacts that resemble a reference person."
+        },
+        {
+          "name": "Recommend Contacts",
+          "description": "Get recommended contacts at a company for a sales motion."
+        },
+        {
+          "name": "Get Company Insights",
+          "description": "Get sales insights for up to 50 companies, such as funding, leadership changes, and intent spikes."
+        },
+        {
+          "name": "Get Account Summary",
+          "description": "Get ZoomInfo’s AI summary of a target account. Needs ZoomInfo Copilot, and the company must be a target account."
+        },
+        {
+          "name": "Ask Account Question",
+          "description": "Ask ZoomInfo’s AI a question about a target account. Needs ZoomInfo Copilot, and the company must be a target account."
+        },
+        {
+          "name": "Lookup Data",
+          "description": "List the values ZoomInfo accepts for a search filter, such as industries or intent topics."
+        },
+        {
+          "name": "Lookup Search Fields",
+          "description": "List the input or output fields of a ZoomInfo search endpoint."
+        },
+        {
+          "name": "Lookup Enrich Fields",
+          "description": "List the input or output fields of a ZoomInfo enrich endpoint."
+        },
+        {
+          "name": "Get Usage",
+          "description": "Get the API usage and limits of the connected ZoomInfo user."
         }
       ],
-      "operationCount": 6,
+      "operationCount": 24,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -35308,7 +35380,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-21"
     }
   ]
 }

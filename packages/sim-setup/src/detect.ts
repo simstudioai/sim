@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import net from 'node:net'
 import os from 'node:os'
 import { LLM_KEY_POOLS } from '@sim/deployment-config/env-capabilities'
-import { ROOT, readEnvFile } from './env-files'
+import { readEnvFile, ROOT } from './env-files'
 import { executableExists } from './executables'
 
 const MANAGED_LABEL = 'managed-by=sim-setup'

@@ -265,10 +265,9 @@ describe('/api/v2/workflows/[workflowId]/operations', () => {
   })
 
   /**
-   * `baseGraph` is Copilot's alone: it substitutes the authoritative graph with
-   * one the caller supplies, which the use case honours only for a `delegated`
-   * principal. The v2 body is `.strict()`, so it must never reach the use case
-   * from an API key at all.
+   * The v2 body is `.strict()`: a field it does not declare, such as a
+   * caller-supplied `baseGraph` standing in for the stored graph, is refused
+   * rather than silently ignored.
    */
   it('rejects baseGraph in a v2 body', async () => {
     const response = await POST(

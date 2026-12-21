@@ -4,9 +4,10 @@ import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { AgiloftOperationError } from '@/lib/internal/agiloft/errors'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { parseRawFileInput, type RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('AgiloftFileInput')
@@ -21,7 +22,14 @@ async function bodyFromResponse(response: Response): Promise<unknown> {
 
 export async function resolveAgiloftAttachmentFile(
   file: RawFileInput | string | undefined,
-  context: { userId?: string; requestId: string; signal?: AbortSignal }
+  context: {
+    userId?: string
+    workspaceId: string | undefined
+    /** Who a file this one embeds is read as. */
+    fileReader: FileReader
+    requestId: string
+    signal?: AbortSignal
+  }
 ) {
   context.signal?.throwIfAborted()
   if (!context.userId) {
@@ -45,7 +53,12 @@ export async function resolveAgiloftAttachmentFile(
   }
 
   const userFile = userFiles[0]!
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   if (denied) {
     throw new AgiloftOperationError(denied.status, await bodyFromResponse(denied))
   }
@@ -53,6 +66,7 @@ export async function resolveAgiloftAttachmentFile(
   context.signal?.throwIfAborted()
   try {
     const servable = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal: context.signal,
     })

@@ -32,6 +32,7 @@ export type LocalPage =
   | 'credential-picker.html'
   | 'recorder.html'
   | 'meeting-pill.html'
+  | 'agent-cursor.html'
 
 const LOCAL_PAGES: ReadonlySet<string> = new Set<LocalPage>(['offline.html', 'server.html'])
 
@@ -61,6 +62,7 @@ const SERVABLE_FILES: ReadonlySet<string> = new Set([
   'meeting-pill.html',
   'meeting-pill.js',
   'meeting-pill.css',
+  'agent-cursor.html',
 ])
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {

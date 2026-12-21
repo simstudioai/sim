@@ -42,9 +42,7 @@ const logger = createLogger('ModelInputProvenance')
  * sidecar, and a cause a call site can spell freely cannot be aggregated or alerted on.
  */
 type PrivateSecretProvenanceBundleFailure =
-  | 'selection-key-invalid'
-  | 'registry-incomplete'
-  | 'bundle-oversized'
+  'selection-key-invalid' | 'registry-incomplete' | 'bundle-oversized'
 
 interface HeaderReader {
   get(name: string): string | null
@@ -55,15 +53,12 @@ interface HeaderWriter {
 }
 
 export type ModelInputProvenanceInspection =
-  | { status: 'verified'; value: unknown }
-  | { status: 'unsupported' }
-  | { status: 'invalid' }
+  { status: 'verified'; value: unknown } | { status: 'unsupported' } | { status: 'invalid' }
 
 export type ModelInputProjectionState = 'unmarked' | 'projected' | 'invalid'
 
 export type OpaqueModelInputProvenanceValidation =
-  | { success: true }
-  | { success: false; error: string; status: 400 }
+  { success: true } | { success: false; error: string; status: 400 }
 
 export interface ModelInputProvenanceRequestMetadata {
   provenance: ResolvedSecretTraceProvenanceV1

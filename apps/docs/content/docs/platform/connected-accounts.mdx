@@ -60,7 +60,7 @@ Use the invitation email for workflow lookups. For example, inviting `alex@examp
 
 On first use, the invitation email must match the signed-in user's verified Sim email. Sim binds the invitation to that user account. Opening the link as another person cannot take it over, and a later email change does not transfer it to another Sim user. The invitation email remains the workflow lookup key.
 
-A person whose Sim email is not verified cannot connect until they verify it. Where your deployment cannot send verification codes, they sign in again with Google or GitHub, if configured, to confirm the address.
+A person whose Sim email is not verified cannot connect until they verify it. Where your deployment cannot send verification codes, they sign in again with SSO, Google, or GitHub, if configured, to confirm the address.
 
 The verified Sim user who starts authorization must complete it. The provider account may have a different email; its contribution belongs to the bound Sim user. Managed MCP connections use that person's authorization too. Search separately checks current provider identity and source-specific access requirements.
 

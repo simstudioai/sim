@@ -15,7 +15,7 @@ export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
   return (
     <div className='flex flex-col gap-1.5'>
       <div className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
-        <span className='whitespace-nowrap text-[var(--text-body)] text-sm tabular-nums'>
+        <span className='text-sm whitespace-nowrap text-[var(--text-body)] tabular-nums'>
           {`${creditsUsed.toLocaleString()} of ${formatCreditsLabel(creditLimit)}`}
         </span>
         {reached && (
@@ -41,7 +41,7 @@ export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
             style={{ width: `${share * 100}%` }}
           />
         </div>
-        <span className='text-[var(--text-muted)] text-caption'>
+        <span className='text-caption text-[var(--text-muted)]'>
           {`Resets ${formatDate(new Date(budget.period.end))}`}
         </span>
       </div>

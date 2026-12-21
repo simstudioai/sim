@@ -951,8 +951,7 @@ export function formatMessagesForProvider(
     return retainConversationMessageSource(message, {
       ...rest,
       content: buildOpenAICompatibleChatContent(message.content, message.files, providerId) as
-        | string
-        | Array<Record<string, unknown>>,
+        string | Array<Record<string, unknown>>,
     })
   })
 }

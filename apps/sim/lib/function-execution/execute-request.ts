@@ -29,8 +29,8 @@ import {
   CodePlaceholderCompileError,
   type CodePlaceholderPrivateInput,
   type CodePlaceholderRuntimeBinding,
-  type CompiledCodePlaceholders,
   compileCodePlaceholders,
+  type CompiledCodePlaceholders,
 } from '@/lib/execution/code-placeholders'
 import { parseExecutionDeadlineHeader } from '@/lib/execution/deadline-header'
 import {
@@ -74,10 +74,10 @@ import { materializeLargeValueRef } from '@/lib/execution/payloads/store'
 import {
   MOUNTED_WORKSPACE_FILES_PROVENANCE_KEY,
   PRIVATE_TOOL_METADATA_RESPONSE_HEADER,
+  requestsPrivateToolMetadata,
   RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2,
   RESOLVED_SECRET_NAMES_FIELD,
   RESOLVED_SECRET_NAMES_METADATA_V1,
-  requestsPrivateToolMetadata,
 } from '@/lib/execution/private-tool-metadata'
 import { SecretProvenanceBudget } from '@/lib/execution/provenance-budget'
 import { PROVENANCE_MAX_SERIALIZED_BYTES } from '@/lib/execution/provenance-limits'
@@ -806,8 +806,9 @@ function resolveWorkflowVariables(
     if (!variable) {
       const availableVars = [...variablesByName.values()].map((value) => value.name).filter(Boolean)
       throw new Error(
-        `Variable "${variableName}" doesn't exist.` +
-          (availableVars.length > 0 ? ` Available: ${availableVars.join(', ')}` : '')
+        `Variable "${variableName}" doesn't exist.${
+          availableVars.length > 0 ? ` Available: ${availableVars.join(', ')}` : ''
+        }`
       )
     }
 
@@ -1134,8 +1135,7 @@ async function importRuntimeInputProvenance(
 }
 
 type ResolvedSecretNamesMetadataType =
-  | typeof RESOLVED_SECRET_NAMES_METADATA_V1
-  | typeof RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2
+  typeof RESOLVED_SECRET_NAMES_METADATA_V1 | typeof RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2
 
 function getRequestedResolvedSecretNamesMetadataType(
   headers: Headers
@@ -1554,12 +1554,11 @@ function formatExportReceipt(bytes: number, previousSize: number | undefined, sh
 }
 
 function exportUnchangedNote(sandboxPath?: string): string {
-  return (
-    'WARNING: content is byte-identical to the previous version — nothing changed.' +
-    (sandboxPath
+  return `WARNING: content is byte-identical to the previous version — nothing changed.${
+    sandboxPath
       ? ` If you expected new content, your code did not modify the sandbox file at "${sandboxPath}" (it still holds the mounted input); write the new content to exactly that path and export again.`
-      : ' If you expected new content, the code returned the same bytes as before.')
-  )
+      : ' If you expected new content, the code returned the same bytes as before.'
+  }`
 }
 
 function exportFailure(

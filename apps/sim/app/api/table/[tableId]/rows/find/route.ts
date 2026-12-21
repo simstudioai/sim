@@ -9,7 +9,12 @@ import type { Filter, Sort, SortSpec, TablePredicate } from '@/lib/table'
 import { TableQueryValidationError } from '@/lib/table/errors'
 import { toLegacyFilter, toLegacySort } from '@/lib/table/query-builder/converters'
 import { findRowMatches } from '@/lib/table/rows/service'
-import { accessError, checkAccess, tableFilterError } from '@/app/api/table/utils'
+import {
+  accessError,
+  checkAccess,
+  tableFilterError,
+  userTableAccessPrincipal,
+} from '@/app/api/table/utils'
 
 const logger = createLogger('TableRowsFindAPI')
 
@@ -49,7 +54,7 @@ export const GET = withRouteHandler(
 
       const accessResult = await checkAccess(
         tableId,
-        { kind: 'user', userId: authResult.userId },
+        userTableAccessPrincipal(authResult, authResult.userId),
         'read'
       )
       if (!accessResult.ok) return accessError(accessResult, requestId, tableId)

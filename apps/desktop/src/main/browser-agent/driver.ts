@@ -39,6 +39,7 @@ import type { BrowserWindow, MenuItemConstructorOptions, WebContents, WebFrameMa
 import { Menu } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import { steppedZoomFactor, zoomPercentOf } from '@/main/browser-agent/context-menu'
+import { AgentCursor } from '@/main/browser-agent/cursor'
 import { ToolError } from '@/main/browser-agent/errors'
 import {
   discardStagedUploads,
@@ -93,9 +94,11 @@ import {
   withFailedPostActionObservation,
   withPostActionObservation,
 } from '@/main/browser-agent/post-action-observation'
+import { describeSavedLoginResult, focusLoginField } from '@/main/browser-agent/saved-login'
 import * as session from '@/main/browser-agent/session'
 import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
 import { desktopFeatures } from '@/shared/platform-features'
@@ -302,6 +305,16 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
+const agentCursor = new AgentCursor({
+  visiblePage: () => {
+    const scopeId = session.getActiveBrowserScopeId()
+    const window = panelWindow()
+    if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+      return null
+    const view = session.withBrowserScope(scopeId, () => session.activeTab()?.view)
+    return view?.getVisible() ? { window, view } : null
+  },
+})
 /** The app origin and authenticated session file transfers use; absent in headless tests. */
 let driverAppSession: session.BrowserAppSession | undefined
 let driverLocalFiles: LocalFileSource | undefined
@@ -331,6 +344,11 @@ interface DriverScopeState {
   activeToolCallId: string | null
   /** Rejects the active queue entry while its underlying Chromium work winds down. */
   activeToolCancel: (() => void) | null
+  /**
+   * Whether the active tool is an action now driving this scope's automation tab: past its wait
+   * for the user, and never a read or a takeover, which leave the page to the user.
+   */
+  agentActing: boolean
   /** Invalidates every invocation already queued when a scope-level cancel establishes a boundary. */
   toolQueueCancellationEpoch: number
   lastTabsStateFingerprint: string | null
@@ -383,6 +401,7 @@ function createDriverScopeState(): DriverScopeState {
     toolInvocationEpoch: 0,
     activeToolCallId: null,
     activeToolCancel: null,
+    agentActing: false,
     toolQueueCancellationEpoch: 0,
     lastTabsStateFingerprint: null,
     toolQueue: Promise.resolve(),
@@ -500,6 +519,7 @@ function retireDriverScopeState(state: DriverScopeState): void {
   state.toolInvocationEpoch++
   state.toolExecutionEpoch++
   state.activeToolCancel?.()
+  state.agentActing = false
   state.takeoverActive = false
   state.takeoverDone = false
   state.takeoverResponse = null
@@ -645,13 +665,16 @@ function instrumentTab(contents: WebContents): void {
 
   const callbacks: cdp.CdpCallbacks = {
     onDialog: inScope((dialog: cdp.PageDialog) => {
-      recordNotice(
+      // Any tab of the chat can raise one, so it is struck of that tab's passwords here.
+      const notice = agentSecrets.redact(
         !dialog.handled
           ? `The page showed a ${dialog.type} dialog ("${dialog.message}") which could not be answered and may still be blocking the page.`
           : dialog.accepted
             ? `The page showed a ${dialog.type} dialog ("${dialog.message}") which was accepted as requested.`
-            : `The page showed a ${dialog.type} dialog ("${dialog.message}") which was dismissed. If the task needs it accepted, repeat the same action with dialog: {"accept": true}.`
+            : `The page showed a ${dialog.type} dialog ("${dialog.message}") which was dismissed. If the task needs it accepted, repeat the same action with dialog: {"accept": true}.`,
+        contents
       )
+      recordNotice(notice)
     }),
     dialogResponse: () =>
       session.withBrowserScope(scopeId, () => {
@@ -701,7 +724,7 @@ function instrumentTab(contents: WebContents): void {
         kind: 'load-error',
         code: errorCode,
         description: errorDescription,
-        url: validatedURL || contents.getURL(),
+        url: agentSecrets.redact(validatedURL || contents.getURL(), contents),
       })
     })
   )
@@ -734,6 +757,7 @@ function instrumentTab(contents: WebContents): void {
       })
     )
   }
+  contents.on('audio-state-changed', inScope(pushTabsState))
   contents.on(
     'did-start-loading',
     inScope(() => {
@@ -800,6 +824,43 @@ export function initDriver(
         }
       })
     },
+    promptHost: (requestedScopeId) => {
+      const scopeId = session.getActiveBrowserScopeId()
+      const window = panelWindow()
+      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+        return null
+      // A chat's request is asked over that chat's own panel, never over another chat's page.
+      if (requestedScopeId && session.resolveBrowserScopeId(requestedScopeId) !== scopeId)
+        return null
+      const tab = session.withBrowserScope(scopeId, () => session.activeTab())
+      if (!tab?.view.getVisible()) return null
+      const panel = tab.view.getBounds()
+      const content = window.getContentBounds()
+      return {
+        window,
+        anchor: { x: content.x + panel.x, y: content.y + panel.y, width: panel.width, height: 0 },
+      }
+    },
+    // A key the agent pressed is not the user choosing a login, even though Chromium trusts it.
+    // Only the tab an action drives counts: the user keeps their list in every other tab, and in
+    // this one while the agent reads, waits for them, or has handed them the page.
+    agentActing: (contents) => {
+      if (cdp.isDispatchingAgentInput(contents)) return true
+      const scopeId = session.browserScopeIdForContents(contents)
+      if (!scopeId || !driverScopeStates.get(resolveDriverScopeId(scopeId))?.agentActing) {
+        return false
+      }
+      return (
+        session.withBrowserScope(scopeId, () => session.automationTab())?.view.webContents ===
+        contents
+      )
+    },
+    openPasswordSettings: () => {
+      const scopeId = session.getActiveBrowserScopeId()
+      const window = panelWindow()
+      if (!scopeId || !window || window.isDestroyed()) return
+      window.webContents.send('browser-agent:toolbar-command', 'passwords', scopeId)
+    },
     getActiveContents: (scopeId) => {
       const activeScopeId = session.getActiveBrowserScopeId()
       if (!activeScopeId) return null
@@ -819,9 +880,16 @@ export function initDriver(
       if (scopeId) callbacks.onFillAvailability(available, scopeId)
     },
   })
+  cdp.observeAgentInput({
+    pointer: (contents, x, y, press) => agentCursor.show(contents, x, y, press),
+    typing: (contents) => agentCursor.typing(contents),
+  })
   session.initSession(
     {
-      onPanelGeometryChanged: () => fillCoordinator()?.dismissPicker(),
+      onPanelGeometryChanged: () => {
+        fillCoordinator()?.followPanel()
+        agentCursor.hide()
+      },
       onSessionClosed: () => {
         driverCallbacks?.onSessionStatus(false, session.getBrowserScopeId())
       },
@@ -1141,7 +1209,9 @@ export function browserToolWatchdogMs(
     tool === 'browser_switch_tab' ||
     tool === 'browser_upload_file' ||
     tool === 'browser_save_download' ||
-    tool === 'browser_batch'
+    tool === 'browser_batch' ||
+    // May wait on the user to allow signing in to the site.
+    tool === 'browser_fill_saved_login'
   ) {
     return BROWSER_NAVIGATION_NATIVE_WATCHDOG_MS
   }
@@ -1412,11 +1482,16 @@ async function execInPage<Args extends unknown[], Result>(
  */
 function sanitizeBrowserResult(
   value: unknown,
+  source: WebContents | undefined,
   seen = new WeakSet<object>(),
   depth = 0,
   fieldName = ''
 ): unknown {
   if (typeof value === 'string') {
+    const screenshot = fieldName === 'dataUrl' && value.startsWith('data:image/')
+    // Redacted before this cut, so it never leaves part of a password behind; a page read that
+    // cut a value earlier loses it whole. Pixels are beyond text redaction.
+    const text = screenshot ? value : agentSecrets.redact(value, source)
     const maxLength =
       fieldName === 'title'
         ? 500
@@ -1428,25 +1503,25 @@ function sanitizeBrowserResult(
               ? 500_000
               : fieldName === 'text'
                 ? 30_000
-                : fieldName === 'dataUrl' && value.startsWith('data:image/')
+                : screenshot
                   ? 8_000_000
                   : 100_000
     let clean = ''
-    for (let index = 0; index < value.length && clean.length < maxLength; index++) {
-      const code = value.charCodeAt(index)
+    for (let index = 0; index < text.length && clean.length < maxLength; index++) {
+      const code = text.charCodeAt(index)
       if (code === 0) {
         clean += '\uFFFD'
       } else if (code >= 0xd800 && code <= 0xdbff) {
-        const next = value.charCodeAt(index + 1)
+        const next = text.charCodeAt(index + 1)
         if (next >= 0xdc00 && next <= 0xdfff) {
           if (clean.length + 2 > maxLength) break
-          clean += value[index] + value[index + 1]
+          clean += text[index] + text[index + 1]
           index++
         } else {
           clean += '\uFFFD'
         }
       } else {
-        clean += code >= 0xdc00 && code <= 0xdfff ? '\uFFFD' : value[index]
+        clean += code >= 0xdc00 && code <= 0xdfff ? '\uFFFD' : text[index]
       }
     }
     return clean
@@ -1459,26 +1534,26 @@ function sanitizeBrowserResult(
   if (Array.isArray(value)) {
     const result = value
       .slice(0, 2000)
-      .map((entry) => sanitizeBrowserResult(entry, seen, depth + 1, fieldName))
+      .map((entry) => sanitizeBrowserResult(entry, source, seen, depth + 1, fieldName))
     seen.delete(value)
     return result
   }
   const result: Record<string, unknown> = Object.create(null)
   for (const [key, entry] of Object.entries(value).slice(0, 2000)) {
-    const safeKey = String(sanitizeBrowserResult(key, undefined, 0, 'title'))
-    result[safeKey] = sanitizeBrowserResult(entry, seen, depth + 1, safeKey)
+    const safeKey = String(sanitizeBrowserResult(key, source, undefined, 0, 'title'))
+    result[safeKey] = sanitizeBrowserResult(entry, source, seen, depth + 1, safeKey)
   }
   seen.delete(value)
   return result
 }
 
 /**
- * Covers focusing, clicking, and typing: the agent has no legitimate reason to
- * reach a credential field. The user can enter credentials directly in the
- * visible embedded browser before the agent resumes from a fresh snapshot.
+ * Covers focusing, clicking, and typing: the agent never types a password. It
+ * can fill a login the user saved, which it never sees, or the user can enter
+ * credentials in the visible embedded browser before the agent resumes.
  */
 const PASSWORD_REFUSAL =
-  'Refusing to act on a password field. Ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
+  'Refusing to act on a password field. If your tools include one that signs in with a login the user saved, use it on this field; otherwise ask the user to enter their credentials in the visible browser, then take a fresh browser_snapshot.'
 
 /** Maps sentinel `{ error: ... }` results from injected functions to ToolErrors. */
 const FILE_INPUT_REFUSAL =
@@ -1715,6 +1790,7 @@ const BROWSER_TOOL_USES_PAGE = {
   browser_hover: true,
   browser_drag: true,
   browser_zoom: false,
+  browser_fill_saved_login: true,
   browser_request_takeover: false,
 } as const satisfies Readonly<Record<BrowserToolName, boolean>>
 
@@ -2106,6 +2182,8 @@ const SETTLE_PROBE_INTERVAL_MS = 250
 /** Structural quiet that counts as settled, and the most an observation waits for it. */
 const DOM_QUIET_MS = 150
 const DOM_SETTLE_MAX_MS = 2_000
+/** How often browser_wait_for rechecks its conditions. */
+const WAIT_FOR_POLL_MS = 100
 
 /**
  * First-touch page probe with a short settle grace. A live view re-rendering
@@ -2154,12 +2232,14 @@ async function waitForDomQuiet(
     executionDeadline ?? Number.POSITIVE_INFINITY
   )
   while (!signal.aborted && Date.now() + 25 < until) {
+    if (target.isDestroyed()) return
     const probe = await execInPage(target, readDomQuiet, [], false, executionDeadline).catch(
       () => null
     )
     // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
     // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
-    if (probe === null && !('isLoading' in target && target.isLoading())) return
+    if (probe === null && (target.isDestroyed() || !('isLoading' in target && target.isLoading())))
+      return
     const state = toRecord(probe)
     const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0
     if (quietMs >= DOM_QUIET_MS && state.loading === false) return
@@ -2426,11 +2506,13 @@ async function readWholePageText(
   }
   const frames = await visibleFrameTargets(contents, notAfter)
   const maxCombinedChars = 30_000
-  const sections: string[] = [top.text.slice(0, 20_000)]
+  // Each read is redacted before it is cut, so a cut never leaves part of a password behind.
+  const topText = agentSecrets.redact(top.text, contents)
+  const sections: string[] = [topText.slice(0, 20_000)]
   let used = sections[0].length
   let framesRead = 0
   let unreadableFrames = frames.unreadable
-  let truncated = top.truncated === true || top.text.length > sections[0].length || frames.truncated
+  let truncated = top.truncated === true || topText.length > sections[0].length || frames.truncated
   for (const frame of frames.targets) {
     if (used >= maxCombinedChars) {
       truncated = true
@@ -2442,7 +2524,8 @@ async function readWholePageText(
         unreadableFrames++
         continue
       }
-      const label = String(result.title || frame.name || frame.url)
+      const label = agentSecrets
+        .redact(String(result.title || frame.name || frame.url), contents)
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -2452,11 +2535,12 @@ async function readWholePageText(
         truncated = true
         break
       }
-      const frameText = result.text.slice(0, Math.min(5_000, remaining))
+      const fullFrameText = agentSecrets.redact(result.text, contents)
+      const frameText = fullFrameText.slice(0, Math.min(5_000, remaining))
       sections.push(`${header}${frameText}`)
       used += header.length + frameText.length
       framesRead++
-      if (result.truncated === true || frameText.length < result.text.length) truncated = true
+      if (result.truncated === true || frameText.length < fullFrameText.length) truncated = true
     } catch {
       unreadableFrames++
     }
@@ -2687,7 +2771,8 @@ async function captureSnapshot(
       // Hidden tracking/auth frames commonly have no rendered structure but
       // used to consume the eight-frame budget ahead of Gmail's visible OGS UI.
       if (!outline) continue
-      const label = String(frameSnapshot.title || frame.origin || frame.url)
+      const label = agentSecrets
+        .redact(String(frameSnapshot.title || frame.origin || frame.url), contents)
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -2724,6 +2809,7 @@ async function captureSnapshot(
   const outlineLines = sections.join('\n').split('\n')
   if (outlineLines.length > COMBINED_SNAPSHOT_LINE_CAP) truncated = true
   const visibleOutlineLines = outlineLines.slice(0, COMBINED_SNAPSHOT_LINE_CAP)
+  const omittedFromY = num(mainSnapshot, 'omittedFromY')
   state.snapshotTargets = new Map(
     Array.from(targets).filter(
       ([elementId]) =>
@@ -2737,9 +2823,14 @@ async function captureSnapshot(
   }
   for (const [ref, target] of targets) rememberIssuedRef(state, ref, target)
   state.snapshotTabId = capturedTabId
+  const truncationNote = truncated
+    ? [
+        `- (outline incomplete: ${visibleOutlineLines.length} lines shown${omittedFromY === undefined ? '' : `; the first omitted content is near page y=${omittedFromY}`}. Use browser_find for a specific control, or browser_snapshot with elementId for one section.)`,
+      ]
+    : []
   return {
-    ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId']),
-    outline: visibleOutlineLines.join('\n'),
+    ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId', 'omittedFromY']),
+    outline: [...visibleOutlineLines, ...truncationNote].join('\n'),
     truncated,
     capturedCrossOriginFrames,
     unreadableCrossOriginFrames,
@@ -2932,6 +3023,15 @@ async function executeToolInner(
       invalidateSnapshot()
       const tabId = requireStr(params, 'tabId')
       session.closeAutomationTab(tabId)
+      // The tab the agent falls back to may be one that was never loaded or was unloaded while
+      // idle; the next action must find its page, not a placeholder that is still loading.
+      const adopted = session.automationTab()
+      if (adopted && !(await session.waitForPendingTabRestore(adopted))) {
+        return {
+          closed: tabId,
+          note: 'The tab now in use did not finish loading. Retry with browser_switch_tab, or navigate it to its saved URL from browser_list_tabs.',
+        }
+      }
       return { closed: tabId }
     }
 
@@ -3125,7 +3225,7 @@ async function executeToolInner(
             ...(foundInFrame ? { foundInFrame: true } : {}),
           }
         }
-        await sleep(300)
+        await interruptibleSleep(WAIT_FOR_POLL_MS, signal)
       }
       return {
         found: false,
@@ -3442,9 +3542,9 @@ async function executeToolInner(
             const checkedPoint = embedding.point
             stable = Boolean(
               embedding.nativePointReliable &&
-                checkedPoint &&
-                Math.abs(checkedPoint.x - topPoint.x) < 1 &&
-                Math.abs(checkedPoint.y - topPoint.y) < 1
+              checkedPoint &&
+              Math.abs(checkedPoint.x - topPoint.x) < 1 &&
+              Math.abs(checkedPoint.y - topPoint.y) < 1
             )
             prepared = checked
             preparedTopPoint = checkedPoint
@@ -4865,9 +4965,9 @@ async function executeToolInner(
             const checkedPoint = embedding.point
             stable = Boolean(
               embedding.nativePointReliable &&
-                checkedPoint &&
-                Math.abs(checkedPoint.x - topPoint.x) < 1 &&
-                Math.abs(checkedPoint.y - topPoint.y) < 1
+              checkedPoint &&
+              Math.abs(checkedPoint.x - topPoint.x) < 1 &&
+              Math.abs(checkedPoint.y - topPoint.y) < 1
             )
             surface = checked
             if (checkedPoint) topPoint = checkedPoint
@@ -5013,7 +5113,7 @@ async function executeToolInner(
       const notes: string[] = []
       if (pointTarget.secret === true) {
         notes.push(
-          'The point resolves to a password field. Focusing it is fine, but typing there is refused — ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
+          'The point resolves to a password field. Focusing it is fine, but typing there is refused. If your tools include one that signs in with a login the user saved, use it on this field; otherwise ask the user to enter credentials in the visible browser, then take a fresh browser_snapshot.'
         )
       }
       if (pointTarget.crossOriginFrame === true) {
@@ -5293,6 +5393,40 @@ async function executeToolInner(
       return { action, zoomPercent: zoomPercentOf(contents.getZoomFactor()) }
     }
 
+    case 'browser_fill_saved_login': {
+      const elementId = requireNum(params, 'elementId')
+      const target = pageTargetForElement(elementId)
+      const contents = session.requireAutomationTab().view.webContents
+      // The browser preload, which does the fill, runs only in the top document.
+      if (target !== contents) {
+        throw new ToolError(
+          'That field is inside an embedded frame, where saved logins cannot be filled. Ask the user to sign in in the visible browser, then take a fresh browser_snapshot.'
+        )
+      }
+      const coordinator = fillCoordinator()
+      if (!coordinator) throw new ToolError('Saved logins are unavailable in this browser.')
+      const focusField = async () => {
+        const focused = toRecord(
+          await execInPage(target, focusLoginField, [elementId], false, executionDeadline)
+        )
+        if (focused.error !== 'not-login-field') unwrapPageResult(focused)
+        if (focused.focused !== true) {
+          throw new ToolError(
+            'That element is not a username, email, or password field that can take focus. Target the sign-in form field itself.'
+          )
+        }
+        assertCurrentExecution()
+      }
+      return describeSavedLoginResult(
+        await coordinator.signInForAgent(contents, session.getBrowserScopeId(), {
+          focusField,
+          usernameHint: str(params, 'username'),
+          signal,
+          deadline: executionDeadline,
+        })
+      )
+    }
+
     case 'browser_request_takeover': {
       // The reason renders in the chat's tool row, not here — but require it
       // so the model always tells the user why control was handed over.
@@ -5328,9 +5462,9 @@ const USER_TAKEOVER_IDLE_MS = 4_000
 /** The longest an action waits for the user to finish; past it, the action does not run. */
 const USER_TAKEOVER_MAX_WAIT_MS = 30_000
 const USER_KEPT_WORKING =
-  'Not run: the user kept working in this page, so this browser action never started and nothing was sent to the page. Ask the user whether they are done before acting in this page again.'
+  'Not run: the user kept working in this page, so this browser action never started and nothing was sent to the page. Tell the user in chat that you stopped because they were using this page, and ask whether they are done or what they want next. When you continue, take a fresh look at the page first.'
 const USER_TOOK_OVER_MID_ACTION =
-  'Stopped: the user started working in this page, so this browser action stopped before sending its next input. Earlier steps may have taken effect; inspect the page before continuing.'
+  'Stopped: the user started working in this page, so this browser action stopped before sending its next input. Earlier steps may have taken effect. Tell the user in chat that you stopped because they started using this page, then take a fresh look at the page before continuing, or ask what they want if their change conflicts with the task.'
 
 function isUserWorkingInPage(): boolean {
   const since = session.msSinceUserIntervention()
@@ -5364,23 +5498,12 @@ async function yieldToUser(
   logger.info('Browser automation resumed after the user stopped', { toolCallId })
 }
 
-/** How a browser call reached the driver. */
-interface BrowserToolExecutionOptions {
-  /**
-   * Run by the background executor while the user may be working in the same page, so it yields
-   * the page to them. A call from the chat view the user is watching never does: there the user
-   * steers the agent directly, as they always have.
-   */
-  background?: boolean
-}
-
 export async function executeTool(
   scopeId: string,
   tool: BrowserToolName,
   params: Record<string, unknown>,
   toolCallId?: string,
-  authorizationBoundary?: BrowserToolQueueBoundary,
-  options: BrowserToolExecutionOptions = {}
+  authorizationBoundary?: BrowserToolQueueBoundary
 ): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   const resolvedScopeId = resolveDriverScopeId(scopeId)
   if (authorizationBoundary) {
@@ -5405,6 +5528,14 @@ export async function executeTool(
     }
   }
   const state = driverScopeState(resolvedScopeId)
+  /**
+   * The tab the agent drives: passwords the user entered there are struck from the result too.
+   * None once the scope is disposed, which must not be touched again.
+   */
+  const agentTab = () =>
+    state.disposed
+      ? undefined
+      : session.withBrowserScope(resolvedScopeId, () => session.automationTab())?.view.webContents
   if (state.toolAdmissions.size >= BROWSER_TOOL_ADMISSION_LIMITS.perScope) {
     return {
       ok: false,
@@ -5458,6 +5589,7 @@ export async function executeTool(
         }
       })
       state.activeToolCallId = toolCallId ?? null
+      state.agentActing = false
       const executionController = new AbortController()
       let cancelActiveExecution: () => void = () => {}
       const cancellation = new Promise<never>((_resolve, reject) => {
@@ -5466,6 +5598,8 @@ export async function executeTool(
           reject(new ToolError('This browser action was cancelled.'))
         }
       })
+      // A cancel while the action still waits for the user rejects this before anything races it.
+      cancellation.catch(() => {})
       state.activeToolCancel = cancelActiveExecution
       return await session.withBrowserScope(resolvedScopeId, async () => {
         logger.info('Executing browser tool', {
@@ -5479,11 +5613,9 @@ export async function executeTool(
           session.setAutomationActive(true)
         }
         try {
-          // Only a background call acting on the page yields; reading it cannot collide with the user.
+          // Only an action yields to the user working in the page; reading it cannot collide.
           const yieldsToUser =
-            options.background === true &&
-            tool !== 'browser_request_takeover' &&
-            !BROWSER_TOOL_OBSERVES_ONLY[tool]
+            tool !== 'browser_request_takeover' && !BROWSER_TOOL_OBSERVES_ONLY[tool]
           const watchdogMs = browserToolWatchdogMs(tool, params)
           // The waits for the user and for a first page spend the action's own budget: the client
           // times the call as queue plus watchdog, so time spent before acting cannot be extra.
@@ -5512,6 +5644,12 @@ export async function executeTool(
             if (executionController.signal.aborted) {
               throw new ToolError('This browser action was cancelled.')
             }
+          }
+          if (yieldsToUser) {
+            state.agentActing = true
+            // A list the user left open would take the agent's Enter for a login choice.
+            const automation = session.automationTab()
+            if (automation) fillCoordinator()?.dismissPickerIn(automation.view.webContents)
           }
           const response = dialogResponse(tool, params)
           state.dialogResponse = response
@@ -5634,6 +5772,7 @@ export async function executeTool(
           if (state.activeToolCancel === cancelActiveExecution) {
             state.activeToolCallId = null
             state.activeToolCancel = null
+            state.agentActing = false
           }
         }
       })
@@ -5645,7 +5784,7 @@ export async function executeTool(
     try {
       return {
         ok: true,
-        result: sanitizeBrowserResult(await Promise.race([settled, queueWaitTimeout])),
+        result: sanitizeBrowserResult(await Promise.race([settled, queueWaitTimeout]), agentTab()),
       }
     } catch (error) {
       // The watchdog cannot cancel an in-flight renderer promise. Invalidate its
@@ -5654,7 +5793,9 @@ export async function executeTool(
       if (tool === 'browser_snapshot' || tool === 'browser_open_url' || tool === 'browser_find') {
         invalidateSnapshot(state)
       }
-      const message = String(sanitizeBrowserResult(getErrorMessage(error), undefined, 0, 'error'))
+      const message = String(
+        sanitizeBrowserResult(getErrorMessage(error), agentTab(), undefined, 0, 'error')
+      )
       logger.warn('Browser tool failed', {
         tool,
         toolCallId,
@@ -5784,6 +5925,17 @@ export async function handlePanelAction(
       }
       return
     }
+    if (action.action === 'set-audio-muted') {
+      if (typeof action.tabId === 'string' && typeof action.muted === 'boolean') {
+        session.setTabAudioMuted(action.tabId, action.muted)
+      }
+      return
+    }
+    if (action.action === 'ask-about-page') {
+      const tab = session.activeTab()
+      if (tab) await session.addPageToChat(tab.view.webContents)
+      return
+    }
     session.claimActiveTabForUser()
     const tab = session.activeTab()
     if (!tab) return
@@ -5791,6 +5943,9 @@ export async function handlePanelAction(
     switch (action.action) {
       case 'reload':
         session.navigateForUser(contents, () => session.reloadPage(contents))
+        return
+      case 'stop':
+        contents.stop()
         return
       case 'back':
         session.navigateForUser(contents, () => session.goBack(contents))

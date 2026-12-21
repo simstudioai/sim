@@ -111,7 +111,8 @@ describe('Sim MCP tools', () => {
     expect(v2RouteMocks.authenticate).toHaveBeenCalledTimes(2)
     expect(v2RouteMocks.authenticate).toHaveBeenLastCalledWith(
       { apiKey: 'sk-sim-personal', bearer: null, malformedOAuthBearer: false },
-      audience
+      audience,
+      undefined
     )
   })
 

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ConversationProtocol } from '@/lib/memory/conversation-types'
 import type { UserFile } from '@/executor/types'
 import {
-  conversationAttachmentTokenSurcharge,
   conversationAttachmentTokensByReference,
+  conversationAttachmentTokenSurcharge,
 } from '@/providers/conversation-attachments'
 
 vi.mock('@/lib/tokenization/accurate', () => tokenizationAccurateMock)

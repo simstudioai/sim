@@ -3,8 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import {
   type Browser,
-  expect as browserExpect,
   chromium,
+  expect as browserExpect,
   type Page,
   type Response,
 } from '@playwright/test'
@@ -16,6 +16,12 @@ import { toRecord } from '@sim/utils/object'
 import { generateRandomHex } from '@sim/utils/random'
 import { truncate } from '@sim/utils/string'
 import postgres from 'postgres'
+import {
+  EARLY_INPUT_FORMS,
+  enterBeforeScripts,
+  fillBeforeFormScript,
+  trustDeviceBeforeScripts,
+} from '@/scripts/early-form-input'
 
 /**
  * The sign-in lockout as a person meets it: a real Chromium page on `/login` against a local app
@@ -24,6 +30,9 @@ import postgres from 'postgres'
  * `TOO_MANY_FAILED_SIGN_INS` and a Retry-After, and the form's alert must show the server's message
  * word for word. The report carries that response (status, Retry-After, JSON body) and the
  * artifacts folder a screenshot of the locked form; neither holds the address or a password.
+ *
+ * First, every page a person types on while signing in or up is filled before its script arrives,
+ * and must keep the text (`early-form-input.ts`).
  *
  *   SIGN_IN_LOCKOUT_E2E_BASE_URL=http://127.0.0.1:3030 \
  *   SIGN_IN_LOCKOUT_E2E_DATABASE_URL=postgres://…/sim_test \
@@ -80,8 +89,7 @@ const checks: {
 }[] = []
 const attempts: { attempt: number; status: number; code: unknown }[] = []
 let lockout:
-  | { attempt: number; retryAfter: string | null; body: Record<string, unknown> }
-  | undefined
+  { attempt: number; retryAfter: string | null; body: Record<string, unknown> } | undefined
 let renderedMessage: string | undefined
 let browser: Browser | undefined
 
@@ -155,10 +163,60 @@ async function submit(page: Page): Promise<{ response: Response; body: Record<st
   return { response, body: toRecord(await response.json()) }
 }
 
+/** Records every failure and fails the suite, but lets the lockout checks run either way. */
+async function checkEarlyInput(browser: Browser) {
+  const origin = baseUrl.origin
+  const scripts = new Map<string, { held: string[]; listed: string[] }>()
+  const results = await Promise.allSettled([
+    ...EARLY_INPUT_FORMS.map((form) =>
+      check(`${form.path} keeps what was typed before its script arrives`, undefined, async () => {
+        const result = await fillBeforeFormScript(browser, origin, form)
+        scripts.set(form.path, { held: result.heldScripts, listed: result.pageScripts })
+        assert(result.heldScripts.length > 0, 'No script holds the marker, so nothing was delayed')
+        assert(result.kept, 'The page lost the typed text')
+        assert(result.accepted, 'The fields show the text but the form does not have it')
+      })
+    ),
+    ...['/sso?callbackUrl=%2Fhome', '/sso?email=early%40example.test&callbackUrl=%2Fhome'].map(
+      (path) =>
+        check(`Enter on ${path} before scripts run stays on the page`, undefined, async () => {
+          assert.equal(await enterBeforeScripts(browser, origin, path), path)
+        })
+    ),
+    check('a device trusted before scripts run is sent as trusted', undefined, async () => {
+      assert.equal(await trustDeviceBeforeScripts(browser, origin), true)
+    }),
+  ])
+  results.push(
+    ...(await Promise.allSettled([
+      check('each form is held back by a script no other page loads', undefined, async () => {
+        for (const [path, { held }] of scripts) {
+          for (const [other, { listed }] of scripts) {
+            if (other === path) continue
+            const shared = held.filter((url) => listed.includes(url))
+            assert.deepEqual(shared, [], `${path} was held back by a script ${other} also loads`)
+          }
+        }
+      }),
+    ]))
+  )
+  for (const result of results) {
+    if (result.status === 'fulfilled') continue
+    logger.error(failureMessage(result.reason))
+    process.exitCode = 1
+  }
+}
+
 try {
   await mkdir(artifactDirectory, { recursive: true })
   browser = await chromium.launch()
-  await check('sign up a password account', undefined, signUp)
+  await check('sign up a password account', undefined, async () => {
+    await signUp()
+    /** The app runs with email verification on for `/verify`; the lockout is about a usable account. */
+    await sql`update "user" set email_verified = true where email = ${email}`
+  })
+
+  await checkEarlyInput(browser)
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   const page = await context.newPage()

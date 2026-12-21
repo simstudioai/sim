@@ -118,7 +118,7 @@ function SourcePreviewContent({ source }: Pick<SourcePreviewProps, 'source'>) {
     source.snippet?.trim() || (!source.connectorType && preview?.description?.trim())
   return (
     <div className='flex flex-col gap-2 p-2'>
-      <div className='flex min-w-0 items-center justify-between gap-2 text-[var(--text-muted)] text-caption'>
+      <div className='flex min-w-0 items-center justify-between gap-2 text-caption text-[var(--text-muted)]'>
         <span className='flex min-w-0 items-center gap-1.5'>
           <SourceIcon source={source} />
           <OverflowText label={siteName} tooltipEnabled={false} />
@@ -144,9 +144,9 @@ function SourcePreviewContent({ source }: Pick<SourcePreviewProps, 'source'>) {
         />
       )}
       <div className='flex flex-col gap-1'>
-        <p className='line-clamp-2 break-words text-[var(--text-body)] text-small'>{title}</p>
+        <p className='line-clamp-2 text-small break-words text-[var(--text-body)]'>{title}</p>
         {description && (
-          <p className='line-clamp-3 text-[var(--text-secondary)] text-caption'>{description}</p>
+          <p className='line-clamp-3 text-caption text-[var(--text-secondary)]'>{description}</p>
         )}
       </div>
     </div>

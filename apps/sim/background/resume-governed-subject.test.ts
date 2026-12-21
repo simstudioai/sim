@@ -137,7 +137,10 @@ describe('resuming a paused table cell', () => {
     mockGetTableById.mockResolvedValue(TABLE)
     mocks.getRowById.mockResolvedValue({ id: 'row-1', data: {}, executions: {} })
     mocks.pickNextEligibleGroupForRow.mockReturnValue(NEXT_GROUP)
-    mocks.readStampedCapabilitySubject.mockResolvedValue('other-dispatchers-member')
+    mocks.readStampedCapabilitySubject.mockResolvedValue({
+      capabilityGovernedUserId: 'other-dispatchers-member',
+      capabilityGovernedHoldsGrants: true,
+    })
     mocks.writeWorkflowGroupState.mockResolvedValue('wrote')
     mocks.createWorkflowCellProgressWriter.mockReturnValue({
       onBlockComplete: vi.fn(),

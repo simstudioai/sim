@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
 import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
@@ -669,6 +670,32 @@ export async function verifyProviderAuth(
 }
 
 /**
+ * Records a delivery whose signature, token, or address the webhook refused. Only for one that every
+ * webhook on the path refused: each is offered all of them, and refuses those meant for another.
+ */
+export function recordRejectedWebhookRequest(
+  { id, provider }: WebhookRecord,
+  { id: workflowId, workspaceId }: WorkflowRecord,
+  request: NextRequest
+): void {
+  if (!workspaceId) return
+  recordAccessDenied({
+    key: id,
+    params: {
+      workspaceId,
+      actorId: null,
+      action: AuditAction.WEBHOOK_REQUEST_REJECTED,
+      resourceType: AuditResourceType.WEBHOOK,
+      resourceId: id,
+      resourceName: provider ?? undefined,
+      description: `Rejected a request to the ${provider} webhook that failed its authentication`,
+      metadata: { provider, workflowId },
+      request,
+    },
+  })
+}
+
+/**
  * Run preprocessing checks for webhook execution
  */
 export async function checkWebhookPreprocessing(
@@ -876,7 +903,9 @@ async function queueWebhookExecutionWithResult(
     const maxDurationSeconds = toTriggerMaxDurationSeconds(options.executionTimeoutMs)
 
     if (shouldUseQueue && !shouldExecuteInline()) {
-      const jobId = await (await getJobQueue()).enqueue('webhook-execution', payload, {
+      const jobId = await (
+        await getJobQueue()
+      ).enqueue('webhook-execution', payload, {
         metadata: {
           workflowId: foundWorkflow.id,
           workspaceId,
@@ -1204,7 +1233,9 @@ export async function processPolledWebhookEvent(
     const isQueueRoutedProvider = shouldUseDurableQueue(provider, getProviderHandler(provider))
     const maxDurationSeconds = toTriggerMaxDurationSeconds(preprocessResult.executionTimeoutMs)
     if (isQueueRoutedProvider && !shouldExecuteInline()) {
-      const jobId = await (await getJobQueue()).enqueue('webhook-execution', payload, {
+      const jobId = await (
+        await getJobQueue()
+      ).enqueue('webhook-execution', payload, {
         metadata: {
           workflowId: foundWorkflow.id,
           workspaceId,

@@ -120,7 +120,9 @@ describe('curateBlockDetail', () => {
     }
     const result = await curateBlockDetail(ok(JSON.stringify(original)), viewer)
     const detail = mothershipBlockDetailSchema.parse(JSON.parse(result.stdout))
-    const types = (detail.inputSchema[0]?.valueSchema?.items as { anyOf: unknown[] }).anyOf.map(
+    const metrics = detail.inputSchema[0]?.valueSchema?.items
+    if (!metrics) throw new Error('the Evaluator metrics lost their value schema')
+    const types = (metrics as { anyOf: unknown[] }).anyOf.map(
       (metric) => (metric as { properties: { type?: { const: string } } }).properties.type?.const
     )
 
@@ -302,7 +304,7 @@ describe('curateBlockDetail', () => {
           id: 'model',
           type: 'combobox',
           defaultValue: 'sim-auto',
-          options: [{ id: 'sim-auto' }, { id: 'claude-sonnet-5-5' }, { id: 'gpt-6.2-sol' }],
+          options: [{ id: 'sim-auto' }, { id: 'claude-sonnet-5-6' }, { id: 'gpt-6.2-sol' }],
         },
       ],
     })
@@ -322,14 +324,14 @@ describe('curateBlockDetail', () => {
 
     it('drops to the declared default for a group that denies Auto', async () => {
       permissionConfig.current = { deniedModels: ['sim-auto'] }
-      expect(await defaultFor()).toBe('claude-sonnet-5-5')
+      expect(await defaultFor()).toBe('claude-sonnet-5-6')
     })
 
     it("publishes the deployment's DEFAULT_MODEL where the built-in default would start", async () => {
       setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
       try {
         const selfHosted = agentWithAutoDefault()
-        selfHosted.inputSchema[0].defaultValue = 'claude-sonnet-5-5'
+        selfHosted.inputSchema[0].defaultValue = 'claude-sonnet-5-6'
         const result = await curateBlockDetail(ok(JSON.stringify(selfHosted)), viewer)
         expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
           'bedrock/anthropic.claude-sonnet-5-5'

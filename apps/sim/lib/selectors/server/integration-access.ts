@@ -93,7 +93,7 @@ export async function assertSelectorIntegrationAllowed(input: {
   if (blockTypes.length === 0) return
 
   const allowlist = input.organizationId
-    ? await allowedOrganizationIntegrationTypes(input.organizationId)
+    ? await allowedOrganizationIntegrationTypes(input.principal, input.organizationId)
     : input.workspaceId
       ? await allowedIntegrationTypes(input.principal, input.workspaceId)
       : new Set<string>()

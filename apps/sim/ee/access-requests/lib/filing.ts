@@ -1,5 +1,5 @@
 import { permissionAccessRequest, user } from '@sim/db/schema'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
@@ -182,6 +182,15 @@ function appliedCreditLimit(decision: AccessRequestDecision | undefined): number
   return decision?.workspaceBudget?.appliedLimitCredits ?? null
 }
 
+/**
+ * How a fulfilled permission request was applied, as the `access_request.resolved` event names it.
+ * A permission approval stored before grants existed changed the group.
+ */
+function appliedOutcome(decision: AccessRequestDecision | undefined) {
+  if (decision?.resolutionKind !== 'permission') return null
+  return decision.outcome ?? 'policy'
+}
+
 /** The decider as the `access_request.resolved` event names them. */
 function webhookResolvedBy(decider: AccessRequestActor | undefined) {
   if (!decider) return null
@@ -242,6 +251,8 @@ async function decideAccessRequestsTx(
           resolvedBy: webhookResolvedBy(decider),
           appliedPermission: decision.decision?.membership?.appliedPermission ?? null,
           appliedCreditLimit: appliedCreditLimit(decision.decision),
+          outcome: appliedOutcome(decision.decision),
+          accessGrantId: decision.decision?.grant?.id ?? null,
           resolvedAt: now.toISOString(),
         },
       },

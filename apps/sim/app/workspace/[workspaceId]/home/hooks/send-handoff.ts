@@ -1,18 +1,17 @@
-import { isChatContext } from '@/lib/mothership/chat/context'
-import { MAX_CHAT_CONTEXTS } from '@/lib/mothership/chat/context-limits'
+import { generateId } from '@sim/utils/id'
+import { isRecordLike } from '@sim/utils/object'
 /**
  * Queued-send handoff (revamp M6 extraction, behavior-preserving): the sessionStorage
  * claim machinery that carries a queued outgoing message across a chat-scope handoff —
  * pure module-scope helpers moved verbatim out of use-chat.ts. State and claim rows are
  * TTL-bounded; every reader tolerates malformed or missing storage.
  */
-
-import { generateId } from '@sim/utils/id'
-import { isRecordLike } from '@sim/utils/object'
 import {
   type WorkspaceSearchFilters,
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/knowledge/search'
+import { isChatContext } from '@/lib/mothership/chat/context'
+import { MAX_CHAT_CONTEXTS } from '@/lib/mothership/chat/context-limits'
 import { STREAM_STORAGE_KEY } from '@/lib/mothership/constants'
 import { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 import type {

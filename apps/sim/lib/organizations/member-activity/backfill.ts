@@ -8,8 +8,8 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { type SQL, sql } from 'drizzle-orm'
-import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
+import { countedSearchMcpCall } from '@/ee/sim-search/lib/mcp/activity'
 
 const DAY_MS = 86_400_000
 

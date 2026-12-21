@@ -1,7 +1,7 @@
 import {
   DATABASE_CONNECTION_DESCRIPTORS,
-  type DatabaseConnectionProviderId,
   databaseConnectionFieldIds,
+  type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
 import type { OAuthService } from '@/lib/oauth'
 import {

@@ -1,14 +1,14 @@
 import { db } from '@sim/db'
 import {
   auditLog,
-  peopleDirectoryScimChange as change,
-  peopleDirectoryEntry as entry,
   member,
   organization,
+  peopleDirectoryEntry as entry,
+  peopleDirectoryScimChange as change,
+  peopleDirectorySync as sync,
   scimConnection,
   scimCredential,
   scimUser,
-  peopleDirectorySync as sync,
   user,
 } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'

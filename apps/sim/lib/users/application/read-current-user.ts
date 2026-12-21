@@ -16,7 +16,7 @@ const logger = createLogger('CurrentUserSettings')
 async function readTelemetryWithheld(userId: string): Promise<boolean | null> {
   try {
     // permission-group-enforced: telemetry.browser — the browser collects only when the settings read reports it on
-    return await isCapabilityWithheldForUser(userId, 'telemetry.browser')
+    return await isCapabilityWithheldForUser(userId, 'telemetry.browser', { grants: true })
   } catch (error) {
     logger.warn('Could not read the browser telemetry policy; reporting telemetry off', {
       userId,

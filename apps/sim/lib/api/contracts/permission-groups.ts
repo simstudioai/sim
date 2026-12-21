@@ -20,10 +20,6 @@ import {
  */
 export const permissionGroupFullConfigSchema = z.object(permissionGroupReadShape)
 
-export const addPermissionGroupMemberBodySchema = z.object({
-  userId: z.string().min(1, 'userId is required'),
-})
-
 /** Route params for organization-scoped permission-group collection routes (`id` = organizationId). */
 const permissionGroupParamsSchema = z.object({
   id: organizationIdSchema,
@@ -52,9 +48,7 @@ const permissionGroupSchema = z.object({
   updatedAt: z.string(),
   creatorName: z.string().nullable(),
   creatorEmail: z.string().nullable(),
-  memberCount: z.number(),
   isDefault: z.boolean(),
-  membershipMode: z.string().optional(),
   /**
    * Workspaces this group targets. Empty for the default group (which governs
    * every workspace) and for a non-default group scoped to nothing.
@@ -77,16 +71,6 @@ const permissionGroupWriteSchema = z.object({
   workspaceIds: z.array(z.string()),
 })
 
-const permissionGroupMemberSchema = z.object({
-  id: z.string(),
-  userId: z.string(),
-  assignedAt: z.string(),
-  userName: z.string().nullable(),
-  userEmail: z.string().nullable(),
-  userImage: z.string().nullable(),
-})
-export type PermissionGroupMember = z.output<typeof permissionGroupMemberSchema>
-
 const userPermissionConfigQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
@@ -100,7 +84,7 @@ export const userPermissionConfigSchema = z.object({
   config: permissionGroupFullConfigSchema
     .nullable()
     .describe(
-      'Effective group settings. True disables a boolean capability; null allowlists allow all values and empty allowlists allow none. `allowSearchApi` says only whether this group gives its people the Search API, not whether the caller has it: another group can give it too. Null config means no group applies.'
+      'Effective group settings. True disables a boolean capability; null allowlists allow all values and empty allowlists allow none. `allowSearchApi` says only whether this group turns on the Search API, not whether the caller has it: that comes from the organization default group and the caller’s grants. Null config means no group applies.'
     ),
   entitled: z.boolean().describe('Whether organization permission governance is active.'),
   organizationId: z
@@ -139,9 +123,9 @@ const workspaceIdsSchema = z.array(z.string().min(1)).max(MAX_PERMISSION_GROUP_W
  * assertion here.
  *
  * Other scope rules are enforced by the shared manager: a non-default group targets the
- * workspaces in `workspaceIds`, and creation requires the list. An empty one is allowed: the
- * group then restricts nothing, since the resolver inner-joins the workspace link table, but
- * still gives its members any grant it holds.
+ * workspaces in `workspaceIds`, a workspace listed by another non-default group is refused, and
+ * creation requires the list. An empty one is allowed: the group then restricts nothing until a
+ * workspace is added.
  */
 function refineWorkspaceScope(
   body: { workspaceIds?: string[]; isDefault?: boolean },
@@ -175,12 +159,12 @@ export const createPermissionGroupBodySchema = z
       .boolean()
       .optional()
       .describe(
-        'Whether the group is the organization default. Only one group can be the default.'
+        'Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.'
       ),
     workspaceIds: workspaceIdsSchema
       .optional()
       .describe(
-        'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.'
+        'Workspace identifiers for a non-default group. Required on creation. A workspace another non-default group lists is refused with a 409 naming that group. With an empty list the group restricts no one.'
       ),
   })
   .superRefine(refineWorkspaceScope)
@@ -209,31 +193,16 @@ export const updatePermissionGroupBodySchema = z
       .boolean()
       .optional()
       .describe(
-        'Whether the group is the organization default. Only one group can be the default.'
+        'Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.'
       ),
     workspaceIds: workspaceIdsSchema
       .optional()
       .describe(
-        'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.'
+        'Replaces every workspace the non-default group lists: send each one to keep. A workspace another non-default group lists is refused with a 409 naming that group. With an empty list the group restricts no one.'
       ),
   })
   .superRefine(refineWorkspaceScope)
 export type UpdatePermissionGroupBody = z.input<typeof updatePermissionGroupBodySchema>
-
-const removePermissionGroupMemberQuerySchema = z.object({
-  memberId: z.string().min(1),
-})
-export type RemovePermissionGroupMemberQuery = z.input<
-  typeof removePermissionGroupMemberQuerySchema
->
-
-const bulkAddPermissionGroupMembersBodySchema = z.object({
-  userIds: z.array(z.string()).optional(),
-  addAllOrganizationMembers: z.boolean().optional(),
-})
-export type BulkAddPermissionGroupMembersBody = z.input<
-  typeof bulkAddPermissionGroupMembersBodySchema
->
 
 const successResponseSchema = z.object({
   success: z.literal(true),
@@ -285,7 +254,6 @@ export const getPermissionGroupContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       permissionGroup: permissionGroupWriteSchema.omit({ workspaceIds: true }).extend({
-        membershipMode: z.string(),
         workspaces: z.array(permissionGroupWorkspaceRefSchema),
       }),
     }),
@@ -312,67 +280,6 @@ export const deletePermissionGroupContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: successResponseSchema,
-  },
-})
-
-export const listPermissionGroupMembersContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/organizations/[id]/permission-groups/[groupId]/members',
-  params: permissionGroupDetailParamsSchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      members: z.array(permissionGroupMemberSchema).optional(),
-    }),
-  },
-})
-
-export const removePermissionGroupMemberContract = defineRouteContract({
-  method: 'DELETE',
-  path: '/api/organizations/[id]/permission-groups/[groupId]/members',
-  params: permissionGroupDetailParamsSchema,
-  query: removePermissionGroupMemberQuerySchema,
-  response: {
-    mode: 'json',
-    schema: successResponseSchema,
-  },
-})
-
-export const addPermissionGroupMemberContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/organizations/[id]/permission-groups/[groupId]/members',
-  params: permissionGroupDetailParamsSchema,
-  body: addPermissionGroupMemberBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      member: z.object({
-        id: z.string(),
-        permissionGroupId: z.string(),
-        organizationId: z.string(),
-        userId: z.string(),
-        assignedBy: z.string(),
-        assignedAt: z.string(),
-      }),
-    }),
-    status: 201,
-  },
-})
-
-export const bulkAddPermissionGroupMembersContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/organizations/[id]/permission-groups/[groupId]/members/bulk',
-  params: permissionGroupDetailParamsSchema,
-  body: bulkAddPermissionGroupMembersBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      added: z.number(),
-      // Users not added because they were already in this group. A conflicting
-      // selection fails the whole request (409) rather than being skipped, so
-      // the add is all-or-nothing for conflicts.
-      skipped: z.number(),
-    }),
   },
 })
 

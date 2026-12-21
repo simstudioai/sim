@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
   type TableRowSecretProvenanceEntry,
-  userTableRowSecretProvenance,
   userTableRows,
+  userTableRowSecretProvenance,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
@@ -74,8 +74,7 @@ type MutateTableRowsWithSecretProvenanceOptions<T> = {
 } & ({ rowState: 'new'; mode: 'replace' } | { rowState: 'existing'; mode: 'replace' | 'merge' })
 
 type DerivedTableRowTransformation =
-  | { mode: 'preserve'; dataExpression: SQL }
-  | { mode: 'remove-columns'; columnIds: string[] }
+  { mode: 'preserve'; dataExpression: SQL } | { mode: 'remove-columns'; columnIds: string[] }
 
 const STORED_ENTRY_KEYS = new Set([
   'columnId',
@@ -389,8 +388,11 @@ export async function mutateTableRowsWithSecretProvenance<T>(
   const rowIds = mutations.map((mutation) => mutation.rowId)
   const lockedRowIds =
     options.rowState === 'existing' && rowIds.length > 0 ? await lockTableRows(trx, rowIds) : []
+  // Only a merge reads what a row already holds; a replace never looks at it.
   const existingRows =
-    lockedRowIds.length > 0 ? await selectRowsWithSidecars(trx, lockedRowIds) : []
+    options.mode === 'merge' && lockedRowIds.length > 0
+      ? await selectRowsWithSidecars(trx, lockedRowIds)
+      : []
   const rowsById = new Map(existingRows.map((row) => [row.id, row]))
   const pendingByRowId = new Map<
     string,

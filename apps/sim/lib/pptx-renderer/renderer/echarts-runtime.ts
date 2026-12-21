@@ -15,11 +15,11 @@ import {
   TitleComponent,
   TooltipComponent,
 } from 'echarts/components'
-import { format, graphic, init, use } from 'echarts/core'
+import { format, graphic, init, use as registerEchartsModules } from 'echarts/core'
 import { LabelLayout, LegacyGridContainLabel } from 'echarts/features'
 import { CanvasRenderer } from 'echarts/renderers'
 
-use([
+registerEchartsModules([
   BarChart,
   CandlestickChart,
   CustomChart,

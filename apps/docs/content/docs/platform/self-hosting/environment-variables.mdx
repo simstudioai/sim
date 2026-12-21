@@ -5,7 +5,7 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL` from `POSTGRES_PASSWORD` (required) and the other `POSTGRES_*` values, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
 
 ## Required
 
@@ -13,8 +13,8 @@ Set these in `.env` on Compose or through your [secret strategy](/platform/self-
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters. **Must be identical on the app and realtime** |
-| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it |
-| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters |
+| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it. **Must be identical on the app and realtime** |
+| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters. **Must be identical on the app and realtime** |
 | `NEXT_PUBLIC_APP_URL` | Your public app URL: the real origin users visit, not `localhost`. Auth and realtime use it too |
 | `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/storage#redis) |
 | `API_ENCRYPTION_KEY` | Exactly 64 hex characters. Encrypts stored Sim API keys; without it they are stored in plain text. Keys stored before you set it keep working |
@@ -38,10 +38,8 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` sets `INFO`, and so does the Helm chart unless you use `app.secrets.existingSecret` |
 | `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, such as `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
 | `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | `true` makes Sim identify itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default, and no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
-| `ENCRYPT_WORKFLOW_SECRETS` | `false` stops sealing secrets typed into workflow fields and webhook configs on write and during `migrate`. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing) |
-| `ENCRYPT_ACCOUNT_TOKENS` | `false` stops sealing connected-account OAuth tokens on write and during `migrate`. See [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
 | `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary |
-| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload: `WEB` (the app's main pool), `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for realtime. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
+| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload. `WEB` (the app's main pool) and `REALTIME` fall back to `DATABASE_URL`; the app's workload pools, `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, `AUTH`, and `SCIM`, fall back to `DATABASE_URL_WEB`, then `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
 
@@ -69,10 +67,10 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Defaults to `claude-sonnet-5-5` |
+| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Defaults to `claude-sonnet-5-6` |
 
 - `DEFAULT_MODEL` also runs workflow test checks, and AI field generation when the deployment has no OpenAI (or Azure OpenAI) key or does not allow it.
-- Meeting summaries use it when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or when the deployment holds a platform key for its provider. Otherwise summaries use `claude-sonnet-5-5`, or fail when the deployment does not allow `anthropic`.
+- Meeting summaries use it when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or when the deployment holds a platform key for its provider. Otherwise summaries use `claude-sonnet-5-6`, or fail when the deployment does not allow `anthropic`.
 - When `ALLOWED_MODEL_PROVIDERS` is set and Anthropic is not usable, the default is the default model of the first listed provider the deployment can run (`bedrock/anthropic.claude-sonnet-5-5` for `bedrock`).
 - Set it when the deployment cannot reach Anthropic directly, for example to `bedrock/anthropic.claude-sonnet-5-5` on Bedrock.
 - A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to the default with a warning in the app log. Blocks that already name a model keep it.
@@ -147,6 +145,8 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 ### Speech-to-text
 
 Voice input and meeting notes transcribe speech live. The browser or the desktop app streams audio straight to the provider, with a short-lived credential Sim issues for each session.
+
+With ElevenLabs and S3, Azure Blob or Google Cloud storage, the desktop app also uploads each meeting's audio when it ends, so ElevenLabs can transcribe it again for a more accurate transcript before the notes are written. Sim deletes its copy of the audio once that second transcription is done, and within six hours at most. ElevenLabs processes it through its batch API under its standard data handling; live transcription uses ElevenLabs' zero-retention mode. Organization admins can turn this off in meeting settings.
 
 | Variable | Description |
 |----------|-------------|
@@ -271,7 +271,7 @@ On billing-disabled self-hosted deployments, configuration enables enterprise fe
 | `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Sign-in and email](/platform/self-hosting/authentication#sso-saml-and-oidc) |
 | `SSO_SKIP_DOMAIN_VERIFICATION` | Skip the DNS challenge when an administrator clicks Verify on a domain. Self-hosted only; trusts administrator claims for SSO and SCIM across the instance. See [Verified domains](/platform/enterprise/verified-domains#skip-dns-verification) |
 | `SCIM_ENABLED` | Enable directory provisioning on its own. Needs SSO. See [Directory provisioning](/platform/enterprise/scim) |
-| `KNOWLEDGE_MEMBER_ACCESS` | `true` turns on Sim Search and permission-aware [connection methods](/knowledgebase/connectors#choose-a-connection-method) for knowledge bases. Search and **Member accounts** also need `CREDENTIAL_GROUPS`; with both set, knowledge base searches default to hybrid and favor recent documents. Not covered by `ENTERPRISE_ENABLED`. See [Sim Search](/platform/self-hosting/integrations-oauth#sim-search) |
+| `KNOWLEDGE_MEMBER_ACCESS` | `true` turns on Sim Search and permission-aware [connection methods](/knowledgebase/connectors#choose-a-connection-method) for knowledge bases. Search and **Member accounts** also need `CREDENTIAL_GROUPS`; with both set, knowledge base searches default to hybrid and favor recent documents. Sim Search is an Enterprise feature but is enabled separately from `ENTERPRISE_ENABLED`; production use needs an Enterprise subscription. See [Sim Search](/platform/self-hosting/integrations-oauth#sim-search) |
 | `INSTANCE_ORG_NAME` | Name of the organization every user joins automatically at signup |
 | `INSTANCE_ORG_SLUG` | Slug for that organization (derived from the name when omitted) |
 | `INSTANCE_ORG_OWNER_EMAIL` | Owner of that organization (defaults to the first user to sign up) |

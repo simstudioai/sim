@@ -7,11 +7,11 @@ import {
   filesAuthorizationMockFns,
 } from '@sim/testing/mocks/files-authorization.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsExecutionMock,
   uploadsExecutionMockFns,
 } from '@sim/testing/mocks/uploads-execution.mock'
+import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import {
   workspaceFileSecretProvenanceMock,
@@ -63,6 +63,7 @@ const context = {
   headers: new Headers(),
   requestId: 'request-1',
   userId: 'user-1',
+  workspaceId: undefined,
 }
 
 describe('ElevenLabs operations', () => {

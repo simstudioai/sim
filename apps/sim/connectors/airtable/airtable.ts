@@ -7,8 +7,8 @@ import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { airtableConnectorMeta } from '@/connectors/airtable/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
-  ConnectorListingScopeUnavailableError,
   computeContentHash,
+  ConnectorListingScopeUnavailableError,
   isListingScopeUnavailableError,
   parseTagDate,
 } from '@/connectors/utils'

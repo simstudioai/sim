@@ -60,7 +60,7 @@ function findCaseInsensitiveOriginalRange(
   let originalStart: number | undefined
   let originalEnd: number | undefined
 
-  for (let originalIndex = 0; originalIndex < label.length; ) {
+  for (let originalIndex = 0; originalIndex < label.length;) {
     const codePoint = label.codePointAt(originalIndex)
     if (codePoint === undefined) break
     const character = String.fromCodePoint(codePoint)

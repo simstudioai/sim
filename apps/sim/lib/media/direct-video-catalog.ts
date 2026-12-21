@@ -15,13 +15,7 @@ interface DirectVideoModel {
   label: string
   aliases?: readonly string[]
   protocol:
-    | 'runway'
-    | 'gemini'
-    | 'luma'
-    | 'luma-legacy'
-    | 'minimax-v1'
-    | 'minimax-v2'
-    | 'higgsfield'
+    'runway' | 'gemini' | 'luma' | 'luma-legacy' | 'minimax-v1' | 'minimax-v2' | 'higgsfield'
   /** Request field that carries the audio toggle, for models whose field differs by family. */
   audioField?: 'sound' | 'generate_audio'
   text?: VideoSettings
@@ -33,15 +27,13 @@ const ratios = ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16']
 
 /** Provider-native generation models; settings follow each provider's published API schema. */
 export const directVideoModels: readonly DirectVideoModel[] = [
-  ...Object.entries(runwayModels).map(
-    ([id, spec]): DirectVideoModel => ({
-      ...spec,
-      provider: 'runway',
-      protocol: 'runway',
-      id,
-      aliases: id === 'gen4_turbo' ? ['gen-4', 'gen-4-turbo'] : [],
-    })
-  ),
+  ...Object.entries(runwayModels).map(([id, spec]): DirectVideoModel => ({
+    ...spec,
+    provider: 'runway',
+    protocol: 'runway',
+    id,
+    aliases: id === 'gen4_turbo' ? ['gen-4', 'gen-4-turbo'] : [],
+  })),
   {
     provider: 'veo',
     id: 'gemini-omni-1.1-flash',
@@ -62,20 +54,18 @@ export const directVideoModels: readonly DirectVideoModel[] = [
       defaults: { duration: 5, resolution: '720p', aspect_ratio: '16:9' },
     },
   },
-  ...['ray-2', 'ray-flash-2'].map(
-    (id): DirectVideoModel => ({
-      provider: 'luma',
-      id,
-      label: id === 'ray-2' ? 'Ray 2 (legacy)' : 'Ray 2 Flash (legacy)',
-      protocol: 'luma-legacy',
-      text: {
-        durations: [5, 9],
-        aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '9:21'],
-        resolutions: ['540p', '720p', '1080p', '4k'],
-        defaults: { duration: 5, resolution: '1080p', aspect_ratio: '16:9' },
-      },
-    })
-  ),
+  ...['ray-2', 'ray-flash-2'].map((id): DirectVideoModel => ({
+    provider: 'luma',
+    id,
+    label: id === 'ray-2' ? 'Ray 2 (legacy)' : 'Ray 2 Flash (legacy)',
+    protocol: 'luma-legacy',
+    text: {
+      durations: [5, 9],
+      aspectRatios: ['1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '9:21'],
+      resolutions: ['540p', '720p', '1080p', '4k'],
+      defaults: { duration: 5, resolution: '1080p', aspect_ratio: '16:9' },
+    },
+  })),
   ...['MiniMax-H3', 'MiniMax-H3-Highspeed', 'MiniMax-H3-Lite', 'MiniMax-H3-Max'].map(
     (id): DirectVideoModel => ({
       provider: 'minimax',
@@ -91,67 +81,61 @@ export const directVideoModels: readonly DirectVideoModel[] = [
       },
     })
   ),
-  ...['hailuo-2.3', 'hailuo-02'].map(
-    (id): DirectVideoModel => ({
-      provider: 'minimax',
-      id,
-      label: id === 'hailuo-2.3' ? 'Hailuo 2.3' : 'Hailuo 02',
-      aliases: [id === 'hailuo-2.3' ? 'MiniMax-Hailuo-2.3' : 'MiniMax-Hailuo-02'],
-      protocol: 'minimax-v1',
-      text: {
-        durations: [6, 10],
-        resolutions: ['768P', '1080P'],
-        promptOptimizer: true,
-        defaults: { duration: 6, resolution: '768P' },
-      },
-    })
-  ),
-  ...['T2V-01', 'T2V-01-Director'].map(
-    (id): DirectVideoModel => ({
-      provider: 'minimax',
-      id,
-      label: id,
-      protocol: 'minimax-v1',
-      text: {
-        durations: [6],
-        resolutions: ['720P'],
-        promptOptimizer: true,
-        defaults: { duration: 6, resolution: '720P' },
-      },
-    })
-  ),
+  ...['hailuo-2.3', 'hailuo-02'].map((id): DirectVideoModel => ({
+    provider: 'minimax',
+    id,
+    label: id === 'hailuo-2.3' ? 'Hailuo 2.3' : 'Hailuo 02',
+    aliases: [id === 'hailuo-2.3' ? 'MiniMax-Hailuo-2.3' : 'MiniMax-Hailuo-02'],
+    protocol: 'minimax-v1',
+    text: {
+      durations: [6, 10],
+      resolutions: ['768P', '1080P'],
+      promptOptimizer: true,
+      defaults: { duration: 6, resolution: '768P' },
+    },
+  })),
+  ...['T2V-01', 'T2V-01-Director'].map((id): DirectVideoModel => ({
+    provider: 'minimax',
+    id,
+    label: id,
+    protocol: 'minimax-v1',
+    text: {
+      durations: [6],
+      resolutions: ['720P'],
+      promptOptimizer: true,
+      defaults: { duration: 6, resolution: '720P' },
+    },
+  })),
   ...(
     [
       ['kling-video/v3.0-turbo/text-to-video', 'Kling 3.0 Turbo'],
       ['kling-video/v3.0/pro/text-to-video', 'Kling 3.0 Pro'],
       ['kling-video/v3.0/std/text-to-video', 'Kling 3.0 Standard'],
     ] as const
-  ).map(
-    ([id, label]): DirectVideoModel => ({
-      provider: 'higgsfield',
-      id,
-      label,
-      protocol: 'higgsfield',
-      ...(id.includes('turbo')
-        ? {
-            text: {
-              maxPromptLength: 3072,
-              durations: range(3, 15),
-              aspectRatios: ['16:9', '9:16', '1:1'],
-              resolutions: ['720p', '1080p'],
-            },
-          }
-        : {
-            audioField: 'sound',
-            text: {
-              maxPromptLength: 2500,
-              durations: range(3, 15),
-              aspectRatios: ['16:9', '9:16', '1:1'],
-              audio: true,
-            },
-          }),
-    })
-  ),
+  ).map(([id, label]): DirectVideoModel => ({
+    provider: 'higgsfield',
+    id,
+    label,
+    protocol: 'higgsfield',
+    ...(id.includes('turbo')
+      ? {
+          text: {
+            maxPromptLength: 3072,
+            durations: range(3, 15),
+            aspectRatios: ['16:9', '9:16', '1:1'],
+            resolutions: ['720p', '1080p'],
+          },
+        }
+      : {
+          audioField: 'sound',
+          text: {
+            maxPromptLength: 2500,
+            durations: range(3, 15),
+            aspectRatios: ['16:9', '9:16', '1:1'],
+            audio: true,
+          },
+        }),
+  })),
   {
     provider: 'higgsfield',
     id: 'kling-video/v2.5-turbo/pro/text-to-video',

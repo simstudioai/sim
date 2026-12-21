@@ -10,11 +10,11 @@ import {
 } from '@/lib/api/contracts/copilot'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 import {
   authenticateCopilotRequestSessionOnly,
   createBadRequestResponse,

@@ -251,11 +251,11 @@ describe('rewriteConnectorAcls', () => {
         const whereIndex = dbChainMockFns.where.mock.invocationCallOrder.findIndex(
           (whereOrder) => whereOrder > order
         )
-        return (
-          flattenMockConditions(dbChainMockFns.where.mock.calls[whereIndex]?.[0]).find(
-            (node) => node.type === 'inArray' && node.column === schemaMock.document.id
-          )?.values as string[]
-        ).length
+        const idFilter = flattenMockConditions(
+          dbChainMockFns.where.mock.calls[whereIndex]?.[0]
+        ).find((node) => node.type === 'inArray' && node.column === schemaMock.document.id)
+        if (!idFilter) throw new Error('page update has no document id filter')
+        return (idFilter.values as string[]).length
       })
 
   it('clears evidence without assigning acl where only the evidence is stale', async () => {

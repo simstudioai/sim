@@ -1,3 +1,4 @@
+import type { MemberSeatClass } from '@sim/db/schema'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import type { KnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
@@ -13,17 +14,19 @@ export interface OrganizationChatAccess {
 /** Projects the same current chat policy for server rendering and authenticated refreshes. */
 export function projectOrganizationChatAccess({
   role,
+  seatClass,
   config,
   searchAccess,
 }: {
   role: OrganizationRole
+  seatClass: MemberSeatClass
   config: PermissionGroupConfig | null
   searchAccess: KnowledgeAccessAvailability
 }): OrganizationChatAccess {
   const mothershipAvailable = !capabilityDeniedBy('copilot.use', config)
   return {
     mothershipAvailable,
-    canBuild: mothershipAvailable && canCreateOrganizationWorkspace(role, config),
+    canBuild: mothershipAvailable && canCreateOrganizationWorkspace(role, seatClass, config),
     searchAccess,
   }
 }

@@ -10,9 +10,9 @@ import {
 import { resolveDatabase } from '../db'
 import { type Detection, exposedManagedContainers, LOOPBACK_HOST } from '../detect'
 import {
-  ROOT,
   readEnvFile,
   reconcileEnvValues,
+  ROOT,
   SECRET_KEYS,
   SHARED_KEYS,
   writeEnvValues,

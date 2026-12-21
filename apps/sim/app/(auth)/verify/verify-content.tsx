@@ -1,10 +1,8 @@
 'use client'
 
-import { Suspense } from 'react'
 import { AuthCodeEntry } from '@sim/auth-ui'
 import { POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthNavPrompt } from '@/app/(auth)/components'
-import VerifyLoading from '@/app/(auth)/verify/loading'
 import { useVerification } from '@/app/(auth)/verify/use-verification'
 
 interface VerifyContentProps {
@@ -13,15 +11,11 @@ interface VerifyContentProps {
   isEmailVerificationEnabled: boolean
 }
 
-function VerificationForm({
+export function VerifyContent({
   hasEmailService,
   isProduction,
   isEmailVerificationEnabled,
-}: {
-  hasEmailService: boolean
-  isProduction: boolean
-  isEmailVerificationEnabled: boolean
-}) {
+}: VerifyContentProps) {
   const {
     otp,
     email,
@@ -29,6 +23,7 @@ function VerificationForm({
     isResending,
     resendCountdown,
     errorMessage,
+    hasAccount,
     verifyCode,
     resendCode,
     handleOtpChange,
@@ -67,40 +62,28 @@ function VerificationForm({
             countdown={resendCountdown}
             error={errorMessage}
             help={
-              hasEmailService
-                ? 'Check your spam folder, or sign up with a different email address.'
-                : undefined
+              !hasEmailService
+                ? undefined
+                : hasAccount
+                  ? 'Check your spam folder.'
+                  : 'Check your spam folder, or sign up with a different email address.'
             }
           />
 
-          <AuthNavPrompt
-            href='/signup'
-            linkLabel='Back to sign up'
-            onNavigate={() => {
-              if (typeof window !== 'undefined') {
-                sessionStorage.removeItem('verificationEmail')
-                sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
-              }
-            }}
-          />
+          {!hasAccount && (
+            <AuthNavPrompt
+              href='/signup'
+              linkLabel='Back to sign up'
+              onNavigate={() => {
+                if (typeof window !== 'undefined') {
+                  sessionStorage.removeItem('verificationEmail')
+                  sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+                }
+              }}
+            />
+          )}
         </div>
       )}
     </div>
-  )
-}
-
-export function VerifyContent({
-  hasEmailService,
-  isProduction,
-  isEmailVerificationEnabled,
-}: VerifyContentProps) {
-  return (
-    <Suspense fallback={<VerifyLoading />}>
-      <VerificationForm
-        hasEmailService={hasEmailService}
-        isProduction={isProduction}
-        isEmailVerificationEnabled={isEmailVerificationEnabled}
-      />
-    </Suspense>
   )
 }

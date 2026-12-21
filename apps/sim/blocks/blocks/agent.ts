@@ -15,8 +15,8 @@ import {
   getModelCapabilityCondition,
   getProviderCredentialSubBlocks,
   normalizeFileInput,
-  RESPONSE_FORMAT_WAND_CONFIG,
   resolveModelProviderId,
+  RESPONSE_FORMAT_WAND_CONFIG,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { EVALUATION_QUESTIONS_FIELD } from '@/providers/evaluation/schema'

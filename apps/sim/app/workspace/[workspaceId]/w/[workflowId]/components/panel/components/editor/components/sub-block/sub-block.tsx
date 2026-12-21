@@ -1,4 +1,4 @@
-import { type JSX, type MouseEvent, memo, useCallback, useMemo, useRef, useState } from 'react'
+import { type JSX, memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
 import { Button, cn, Input, Label, Tooltip } from '@sim/emcn'
 import {
   ArrowLeftRight,
@@ -332,7 +332,7 @@ const renderLabel = (
                 Generate
               </Button>
             ) : (
-              <div className='-my-1 flex min-w-[120px] max-w-[280px] flex-1 items-center gap-1'>
+              <div className='-my-1 flex max-w-[280px] min-w-[120px] flex-1 items-center gap-1'>
                 <Input
                   ref={wandState.searchInputRef}
                   value={wandState.isStreaming ? 'Generating...' : wandState.searchQuery}
@@ -644,10 +644,7 @@ function SubBlockComponent({
   }
 
   const previewValue = getPreviewValue(config, isPreview, subBlockValues) as
-    | string
-    | string[]
-    | null
-    | undefined
+    string | string[] | null | undefined
 
   const requiredValues = getRequiredValues({ isPreview, subBlockValues, dependencyContext })
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
@@ -1226,7 +1223,7 @@ function SubBlockComponent({
         const ModalComponent = config.modalId ? MODAL_REGISTRY[config.modalId] : undefined
         if (!ModalComponent) {
           return (
-            <div className='text-[var(--text-error)] text-sm'>
+            <div className='text-sm text-[var(--text-error)]'>
               Unknown modal: {String(config.modalId)}
             </div>
           )

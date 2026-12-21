@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { defineAuthorizedWorkspaceUseCase, requireCurrentHumanRole } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -34,6 +35,7 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
       context.workspaceId,
       input.userId,
       actor,
+      resolvePrincipalAuditAttribution(principal),
       principal.kind === 'session' && input.userId === principal.userId
         ? principal.sessionId
         : undefined

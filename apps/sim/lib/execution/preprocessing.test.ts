@@ -16,8 +16,8 @@ import {
 } from '@sim/testing/mocks/billing-usage-reservation.mock'
 import { executionLimitsMock } from '@sim/testing/mocks/execution-limits.mock'
 import { loggingSessionMockFns } from '@sim/testing/mocks/logging-session.mock'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns, resetRedisConfigMock } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { utilsHelpersMock } from '@sim/testing/mocks/utils-helpers.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
@@ -39,7 +39,7 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/core/execution-limits', () => executionLimitsMock)
 vi.mock('@/lib/core/rate-limiter/rate-limiter', () => ({
-  RateLimiter: vi.fn(function (this: unknown) {
+  RateLimiter: vi.fn(function RateLimiter(this: unknown) {
     return { checkRateLimitWithSubscription: mockCheckRateLimit }
   }),
 }))

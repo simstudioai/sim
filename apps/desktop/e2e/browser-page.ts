@@ -13,9 +13,9 @@ import {
   type FixtureHandler,
   type FixtureServer,
   focusFirstWindow,
+  serve,
   SIM_DIR,
   type SimFixtureBundle,
-  serve,
   type ToolAuthorizer,
 } from './harness'
 

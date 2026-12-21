@@ -4,8 +4,8 @@ import { fingerprintOf } from '../fingerprint'
 import {
   CHAT_DEFAULT_CUSTOMIZATIONS,
   type ChatAuthDecl,
-  type DeploymentDecl,
   deploymentCodec,
+  type DeploymentDecl,
 } from './deployment'
 
 const text = fc

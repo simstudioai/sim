@@ -5,7 +5,7 @@ description: Install Sim on one host with Docker Compose and sim-setup
 
 import { Callout } from '@/components/ui/callout'
 
-The production Compose stack runs the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler on one host. This is the quickest way to run Sim.
+The production Compose stack runs the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler on one host.
 
 ## Prerequisites
 
@@ -17,12 +17,12 @@ The production Compose stack runs the app, realtime, PostgreSQL with pgvector, R
 ## Quick start
 
 ```bash
-npx sim-setup --url https://sim.yourdomain.com
+npx sim-setup
 ```
 
-The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, pins `SIM_VERSION` to the newest release, starts the published images, and waits until the app is healthy. Leave out `--url` to serve [http://localhost:3000](http://localhost:3000) only. `--dir <path>` picks another directory, and `bunx sim-setup` works too.
+The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, pins `SIM_VERSION` to the newest release, starts the published images, and waits until [http://localhost:3000](http://localhost:3000) is healthy. `--dir <path>` picks another directory, and `bunx sim-setup` works too.
 
-Without `--url`, Sim listens on this machine only. With a public URL, the wizard asks whether a reverse proxy on this host serves it: if so, Sim listens on `127.0.0.1` for the proxy; if not, on every interface. Either way, put a [TLS proxy](#serve-your-domain-over-tls) in front of a public URL.
+For a public domain, run `npx sim-setup --url https://sim.yourdomain.com`. Without `--url`, Sim listens on this machine only. With a public URL, the wizard asks whether a reverse proxy on this host serves it: if so, Sim listens on `127.0.0.1` for the proxy; if not, on every interface. Either way, put a [TLS proxy](#serve-your-domain-over-tls) in front of a public URL.
 
 Back up `.env` now. Its encryption keys cannot be recovered, and a database restored without them cannot read stored credentials. See [Secrets](/platform/self-hosting/security#secrets).
 
@@ -160,14 +160,7 @@ services:
       - '127.0.0.1:5432:5432'
 ```
 
-<Callout type="error">
-  Compose files before `POSTGRES_PASSWORD` was required published the database on every host interface (`5432:5432`), and an unset password fell back to `postgres`. A Docker `ports:` mapping writes its own iptables rules, so a host firewall that seems to block 5432 usually does not. Update the Compose file, then:
-
-  - **If you set `POSTGRES_PASSWORD` before the first start**, nothing else is needed.
-  - **If you never set it**, the database still uses `postgres`, because PostgreSQL applies the password only when it creates the volume. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `npx sim-setup restart` (or `docker compose up -d`). A new value in `.env` alone locks the app out.
-
-  `npx sim-setup start`, `restart`, and `update` write the right value and print these steps.
-</Callout>
+An install created before `POSTGRES_PASSWORD` was required published the database on every interface with the password `postgres`; see [Before `POSTGRES_PASSWORD` was required](/platform/self-hosting/upgrades#legacy-postgres-password).
 
 ## Local models [#ollama]
 

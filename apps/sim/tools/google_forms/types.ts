@@ -28,10 +28,7 @@ interface GoogleFormsSettings {
     isQuiz?: boolean
   }
   emailCollectionType?:
-    | 'EMAIL_COLLECTION_TYPE_UNSPECIFIED'
-    | 'DO_NOT_COLLECT'
-    | 'VERIFIED'
-    | 'RESPONDER_INPUT'
+    'EMAIL_COLLECTION_TYPE_UNSPECIFIED' | 'DO_NOT_COLLECT' | 'VERIFIED' | 'RESPONDER_INPUT'
   [key: string]: unknown
 }
 

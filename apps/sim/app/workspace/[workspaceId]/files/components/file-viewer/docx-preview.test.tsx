@@ -21,12 +21,12 @@ vi.mock('@/hooks/queries/workspace-files', () => ({
   }),
 }))
 
+import { DocxPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-preview'
 import {
   createDocx,
   IMAGE,
   PageStyleSheet,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx.test-helpers'
-import { DocxPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-preview'
 
 const SCRIPT_URL = 'javascript:void(0)'
 

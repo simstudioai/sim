@@ -18,8 +18,8 @@ import type {
 import { setOwn } from '../records'
 import {
   type BlockDecl,
-  type CompileContext,
   catalogBlockOf,
+  type CompileContext,
   containerKindOf,
   lookup,
   rangeOf,
@@ -28,7 +28,7 @@ import {
   type Scope,
   type WiringStatement,
 } from './context'
-import { HINTS, hintForNode, nodeLabel } from './hints'
+import { hintForNode, HINTS, nodeLabel } from './hints'
 
 /** A wiring source: a block and, when written explicitly, the port (`cond.key`, `p`). */
 interface Endpoint {

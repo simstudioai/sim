@@ -20,7 +20,7 @@ import {
   quoteString,
   verbatimTemplateParts,
 } from './strings'
-import { arrayExpr, callExpr, type Expr, objectExpr, type Property, pathDepth } from './syntax'
+import { arrayExpr, callExpr, type Expr, objectExpr, pathDepth, type Property } from './syntax'
 
 export interface FieldContext {
   /** The template tag the field prints with; `t` prints untagged when it holds no refs. */

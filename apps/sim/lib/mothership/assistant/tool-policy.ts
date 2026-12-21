@@ -27,14 +27,14 @@ export function isAssistantIntegrationTool(tool: ToolMetadata | undefined): bool
       (tool.oauth?.required &&
         tool.oauth.personalTokenSupported !== false &&
         tool.oauth.credentialKind !== 'service-account')) &&
-      !Object.entries(tool.params).some(
-        ([name, param]) =>
-          param.required &&
-          param.visibility === 'user-only' &&
-          !CREDENTIAL_PARAMS.has(name) &&
-          name !== tokenBinding?.tokenParam &&
-          name !== tokenBinding?.hostParam
-      )
+    !Object.entries(tool.params).some(
+      ([name, param]) =>
+        param.required &&
+        param.visibility === 'user-only' &&
+        !CREDENTIAL_PARAMS.has(name) &&
+        name !== tokenBinding?.tokenParam &&
+        name !== tokenBinding?.hostParam
+    )
   )
 }
 
@@ -46,10 +46,10 @@ export function isAssistantIntegrationParameter(tool: ToolMetadata, name: string
   const param = tool.params[name]
   return Boolean(
     param &&
-      param.visibility !== 'hidden' &&
-      param.visibility !== 'user-only' &&
-      name !== 'impersonateUserEmail' &&
-      !tool.oauth?.authoritativeParams?.some((key) => key === name)
+    param.visibility !== 'hidden' &&
+    param.visibility !== 'user-only' &&
+    name !== 'impersonateUserEmail' &&
+    !tool.oauth?.authoritativeParams?.some((key) => key === name)
   )
 }
 

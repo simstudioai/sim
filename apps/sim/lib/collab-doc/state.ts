@@ -238,9 +238,7 @@ export async function rotateCollabDocInTx(
 }
 
 export type CommitCollabDocStateResult =
-  | { status: 'committed'; version: number }
-  | { status: 'missing' }
-  | { status: 'conflict' }
+  { status: 'committed'; version: number } | { status: 'missing' } | { status: 'conflict' }
 
 /** Commit a cache-only refresh against the locked file version and the exact cached revision. */
 export async function commitCollabDocState(

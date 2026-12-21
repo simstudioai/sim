@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { flattenDiagnostic } from '../diagnostics'
-import { type SecretsDecl, secretCodec } from './secrets'
+import { secretCodec, type SecretsDecl } from './secrets'
 
 const description = fc
   .string({ maxLength: 40 })

@@ -20,8 +20,8 @@ import {
   CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH,
 } from '@/lib/credential-groups/limits'
 import {
-  ResourcePolicyRevisionConflictError,
   requireResourcePolicy,
+  ResourcePolicyRevisionConflictError,
   writeResourcePolicy,
 } from '@/lib/resource-policies/repository'
 

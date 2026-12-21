@@ -82,7 +82,7 @@ export function HexMcpConnectorModal({
       </ChipModalHeader>
       <ChipModalBody>
         {configured && setup.isPending && (
-          <p role='status' className='px-2 text-[var(--text-muted)] text-caption'>
+          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
             Loading Hex configuration...
           </p>
         )}

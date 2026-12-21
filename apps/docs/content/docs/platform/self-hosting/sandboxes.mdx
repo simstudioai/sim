@@ -71,13 +71,15 @@ SANDBOX_PARITY_MANIFEST_BASELINE=/tmp/function-sandbox-manifest.json \
   </Tab>
 </Tabs>
 
+<span id="promote-or-roll-back-a-build" />
+
 <Callout type="warn">
-  Function images must be immutable, and the credential alone does not enable a sandbox. `E2B_FUNCTION_TEMPLATE_ID` must be `<template>:<build-id>` with a UUID build ID (E2B tags can be reassigned), plus the positive `E2B_FUNCTION_TEMPLATE_GENERATION` printed by that build. `DAYTONA_FUNCTION_SNAPSHOT_ID` must be the snapshot UUID, not its name. Missing or invalid values fail with a configuration error; they never fall back to a shell image.
+  Function images must be immutable, and the credential alone does not enable a sandbox. `E2B_FUNCTION_TEMPLATE_ID` must be `<template>:<build-id>` with a UUID build ID (E2B tags can be reassigned), plus the positive `E2B_FUNCTION_TEMPLATE_GENERATION` printed by that build. `DAYTONA_FUNCTION_SNAPSHOT_ID` must be the snapshot UUID, not its name. Missing or invalid values fail with a configuration error; they never fall back to a shell image. Each promoted E2B build needs a higher generation than every earlier one, so a rollback promotes the older build under a new, higher generation.
 </Callout>
 
 ## Configure the deployment
 
-Set the verified values through the deployment's environment or secrets. For Kubernetes, see [Install with Helm](/platform/self-hosting/kubernetes-sandboxes#install-with-helm) instead.
+Set the verified values through the deployment's environment or secrets. On Compose, `npx sim-setup add sandbox` asks for them and writes them to `.env`; then run `npx sim-setup restart`. For Kubernetes, see [Install with Helm](/platform/self-hosting/kubernetes-sandboxes#install-with-helm) instead.
 
 ```dotenv
 # E2B
@@ -96,14 +98,6 @@ E2B_FUNCTION_TEMPLATE_GENERATION=<release-epoch-ms>
 ### Enable sandbox access and controls
 
 Shell appears in the Function block once the server has verified the provider credentials and Function base; it needs no entitlement. The **Sandbox** selector and **Settings → Sandboxes** also need the sandbox entitlement: `SANDBOXES_ENABLED=true` on a billing-disabled deployment, or `ENTERPRISE_ENABLED=true` when `SANDBOXES_ENABLED` is unset. Until then **Settings → Sandboxes** shows an upgrade notice. Python is always selectable but fails without a provider, with an error linking here. An incomplete or invalid provider is logged at startup.
-
-## Promote or roll back a build
-
-Use the accepted E2B manifest as the release baseline, and verify the exact E2B build and any Daytona reconstruction before changing the deployment.
-
-<Callout type="warn">
-  Every promoted E2B Function base needs a generation greater than every prior deployment. A rollback is a new promotion: give the older build a higher generation instead of reusing its old one.
-</Callout>
 
 ## Configure other code images
 
@@ -131,7 +125,7 @@ Each takes effect with its provider's API key: `E2B_API_KEY` or `DAYTONA_API_KEY
 
 Shell, Function, document, and Pi images have separate package contracts and release cadences. Pi runs on its own image, `E2B_PI_TEMPLATE_ID` or `DAYTONA_PI_SNAPSHOT_ID`. The Pi block's cloud modes appear when the selected provider is enabled and has its Pi image: on Daytona, `DAYTONA_API_KEY` and `DAYTONA_PI_SNAPSHOT_ID`. On E2B, `E2B_ENABLED` alone reveals them, but runs fail closed until `E2B_PI_TEMPLATE_ID` is set.
 
-Build the E2B Pi image with `E2B_API_KEY=<key> bun run apps/sim/scripts/build-pi-e2b-template.ts`, then set `E2B_PI_TEMPLATE_ID` to the template name it prints (default `sim-pi`). A Pi sandbox has 4 vCPUs and 8 GiB of memory, and providers bill for those allocated resources per second. Its sizing is fixed when the image is built, so rebuild to change it. A Pi sandbox lives no longer than the run's remaining time, and at most the provider's ceiling: 24 hours on E2B Pro, 1 hour on Hobby. `PI_SANDBOX_LIFETIME_MS` lowers that ceiling, to no less than 31 minutes. A sandbox keeps billing until its lifetime ends, even if the Sim process that started it stops.
+Build the E2B Pi image with `E2B_API_KEY=<key> bun run apps/sim/scripts/build-pi-e2b-template.ts`, then set `E2B_PI_TEMPLATE_ID` to the template name it prints (default `sim-pi`). A Pi sandbox has 4 vCPUs and 8 GiB of memory, fixed when the image is built, so rebuild to change it. A Pi sandbox lives no longer than the run's remaining time or the provider's maximum; `PI_SANDBOX_LIFETIME_MS` lowers it (minimum 31 minutes).
 
 ## Kubernetes (no third party) [#kubernetes-no-third-party]
 

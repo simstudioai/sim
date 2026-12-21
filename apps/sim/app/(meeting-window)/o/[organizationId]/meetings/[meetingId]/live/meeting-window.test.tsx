@@ -58,6 +58,7 @@ const MEETING = {
   title: 'Design review',
   status: 'recording',
   transcriptUnavailable: null,
+  transcriptRevision: 0,
 }
 const RECORDING = {
   organizationId: 'org-1',
@@ -197,5 +198,27 @@ describe("a meeting's window", () => {
     expect(drawn.chat).toBe(before)
     await press('Transcript')
     expect(transcript()?.dataset.heard).toBe('20')
+  })
+
+  it('lets go of the lines it heard once a second transcription replaces them', async () => {
+    await press('Transcript')
+    const said = {
+      meetingId: MEETING.id,
+      type: 'line',
+      capture: 1,
+      kind: 'speech',
+      track: 'me',
+      text: 'word',
+      startMs: 0,
+      endMs: 0,
+    } as const
+    await act(async () => say({ ...said, seq: 0 }))
+    expect(transcript()?.dataset.heard).toBe('1')
+
+    useMeeting.mockReturnValue({ data: { ...MEETING, transcriptRevision: 1 }, error: null })
+    await render()
+    expect(transcript()?.dataset.heard).toBe('0')
+    await act(async () => say({ ...said, capture: 2, seq: 9 }))
+    expect(transcript()?.dataset.heard).toBe('1')
   })
 })

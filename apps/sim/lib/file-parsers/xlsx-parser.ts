@@ -13,7 +13,7 @@ import {
   normalizeSheetDisplayText,
   SHEET_DISPLAY_READ_OPTIONS,
 } from '@/lib/file-parsers/sheet-display-text'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { sanitizeTextForUTF8, truncationNotice } from '@/lib/file-parsers/utils'
 import { assertOoxmlArchiveWithinLimits } from '@/lib/file-parsers/zip-guard'
 

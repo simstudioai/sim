@@ -1,5 +1,6 @@
 import { createServer } from 'http'
-import { reportWorkflowSecretSealing } from '@sim/db/sealed-json'
+import { flushAuditRollups } from '@sim/audit'
+import { reportSecretSealing } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import type { Server as SocketIOServer } from 'socket.io'
 import { startAccessRevalidationSweep } from '@/access-revalidation'
@@ -36,13 +37,13 @@ async function main() {
     hasDatabase: !!env.DATABASE_URL,
     hasAuth: !!env.BETTER_AUTH_SECRET,
   })
-  reportWorkflowSecretSealing()
+  reportSecretSealing()
 
   // Register the HTTP handler before Socket.IO attaches: engine.io captures
   // pre-existing `request` listeners and forwards only non-`/socket.io/`
   // requests to them, making it the single dispatcher for the shared port.
   // The handler itself is assigned after the room manager exists, before listen().
-  // biome-ignore lint/style/useConst: must be declared before the request listener closure; assigned only after the room manager exists
+  // eslint-disable-next-line prefer-const -- assigned after the listener that reads it
   let httpHandler: ReturnType<typeof createHttpHandler> | undefined
   httpServer.on('request', (req, res) => httpHandler?.(req, res))
 
@@ -138,6 +139,9 @@ async function main() {
       logger.error('Error draining socket connections on shutdown:', error)
     }
 
+    /** Started now, with the drained edits in it, and awaited last: a slow database holds up nothing else. */
+    void flushAuditRollups()
+
     try {
       await roomManager.shutdown()
       logger.info('RoomManager shutdown complete')
@@ -156,6 +160,9 @@ async function main() {
     } catch (error) {
       logger.error('Error during FileDocStore shutdown:', error)
     }
+
+    /** Waits for the entries above and any edit saved since, up to the forced exit. */
+    await flushAuditRollups()
 
     clearTimeout(shutdownTimer)
     logger.info('Socket.IO server closed')

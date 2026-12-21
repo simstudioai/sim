@@ -2,14 +2,14 @@ import { isDeepStrictEqual } from 'node:util'
 import { SpanKind, trace } from '@opentelemetry/api'
 import { db } from '@sim/db'
 import {
-  type CopilotAsyncToolStatus,
-  type CopilotRunStatus,
-  type CopilotToolPermissionDecision,
   copilotAsyncToolCalls,
+  type CopilotAsyncToolStatus,
   copilotChats,
   copilotOrganizationRequestStops,
   copilotRequestStops,
   copilotRuns,
+  type CopilotRunStatus,
+  type CopilotToolPermissionDecision,
   user,
   workflowExecutionLogs,
 } from '@sim/db/schema'
@@ -60,6 +60,7 @@ import {
   SUPPORTED_SIM_TOOL_EXECUTION_VERSIONS,
   supportsSimToolExecution,
 } from '@/lib/mothership/async-runs/lifecycle'
+import { lockChatOwnersTx, readChatOwnersTx } from '@/lib/mothership/chat/lock-owners'
 import { TOOL_WATCHDOG_RESUME_GRACE_MS } from '@/lib/mothership/constants'
 import {
   traceMothershipQuery,
@@ -67,18 +68,10 @@ import {
 } from '@/lib/mothership/observability/database'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
-import {
-  isDurableStreamRun,
-  parseRecordedSecretAuthority,
-} from '@/lib/mothership/request/lifecycle/durable-run'
+import { isDurableStreamRun } from '@/lib/mothership/request/lifecycle/durable-run'
 import type { BillingAdmission } from '@/lib/mothership/request/lifecycle/recovery-config'
 import { markSpanForError } from '@/lib/mothership/request/otel'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
-import {
-  DEFAULT_SECRET_MOUNT_POLICY,
-  NO_SECRET_AUTHORITY,
-  type TurnSecretAuthority,
-} from '@/lib/mothership/secret-mount-policy'
 import {
   isWorkflowToolName,
   WORKFLOW_TOOL_NAMES,
@@ -460,14 +453,22 @@ export async function createRunSegment(input: CreateRunSegmentInput) {
       [TraceAttr.CopilotRunProvider]: input.provider ?? undefined,
       [TraceAttr.CopilotRunStatus]: input.status ?? 'active',
     },
-    () => withRunAdmissionLock(input.userId, input.streamId, (tx) => insertRunSegment(tx, input))
+    () =>
+      withRunAdmissionLock(input.userId, input.streamId, async (tx) => {
+        /** The run references the owner it is given, and its chat's only when given none. */
+        const { workspaceId, organizationId } =
+          input.workspaceId || input.organizationId ? input : await readChatOwnersTx(tx, input)
+        await lockChatOwnersTx(tx, { workspaceId, organizationId })
+        return insertRunSegment(tx, input)
+      })
   )
 }
 
 /**
- * Caller holds the Stop/admission lock; its related chat writes commit with this run. The
- * chat row is read FOR SHARE, after that lock as chat admission takes it, so a soft delete
- * either commits first and this run starts stopped, or waits and then stops this run.
+ * Caller holds the Stop/admission lock and the chat's owners (`lockChatOwnersTx`); its related
+ * chat writes commit with this run. The chat row is read FOR SHARE, after those locks as chat
+ * admission takes it, so a soft delete either commits first and this run starts stopped, or waits
+ * and then stops this run.
  */
 export async function insertRunSegment(tx: RunAdmissionTransaction, input: CreateRunSegmentInput) {
   const [chat] = await tx
@@ -562,7 +563,11 @@ export async function updateRunStatus(
               : undefined
           )
         )
-        .returning({ id: copilotRuns.id, status: copilotRuns.status })
+        .returning({
+          id: copilotRuns.id,
+          status: copilotRuns.status,
+          streamId: copilotRuns.streamId,
+        })
       return run ?? null
     }
   )
@@ -598,42 +603,6 @@ export async function recordRunBillingAdmission(
       return run ?? null
     }
   )
-}
-
-/**
- * The secret authority a turn was admitted with, for a lane that rebuilds its tool context from
- * the worker's request instead of inheriting the turn's. Headless runs record it at admission; an
- * interactive chat narrows it only in assistant mode, so its saved request decides. Anything
- * else — no run, another user's or chat's run, an unrecorded headless run — mounts nothing.
- */
-export async function getRunSecretAuthority(input: {
-  streamId: string
-  userId: string
-  chatId: string
-}): Promise<TurnSecretAuthority> {
-  const [run] = await db
-    .select({
-      chatId: copilotRuns.chatId,
-      recorded: sql<unknown>`${copilotRuns.requestContext}->'secretAuthority'`,
-      recoveryKind: sql<string | null>`${copilotRuns.requestContext}->'recovery'->>'kind'`,
-      requestMode: sql<
-        string | null
-      >`COALESCE(${copilotRuns.requestContext}->'recovery'->>'requestMode', ${copilotRuns.requestContext}->'recovery'->'request'->>'mode')`,
-    })
-    .from(copilotRuns)
-    .where(and(eq(copilotRuns.streamId, input.streamId), eq(copilotRuns.userId, input.userId)))
-    .limit(1)
-  if (!run || run.chatId !== input.chatId) return NO_SECRET_AUTHORITY
-
-  if (run.recorded !== null)
-    return parseRecordedSecretAuthority(run.recorded) ?? NO_SECRET_AUTHORITY
-  if (run.recoveryKind === 'interactive_stream' && run.requestMode !== 'assistant') {
-    return {
-      secretMountPolicy: { ...DEFAULT_SECRET_MOUNT_POLICY },
-      secretActorUserId: input.userId,
-    }
-  }
-  return NO_SECRET_AUTHORITY
 }
 
 // Un-instrumented: called from a 4 Hz resume poll; per-call spans

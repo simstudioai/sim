@@ -24,7 +24,7 @@ import {
   requireListRequest,
 } from '@/lib/selectors/server/types'
 import type { SafeSelectorOption } from '@/lib/selectors/types'
-import { GRAPH_ID_PATTERN, getItemBasePath } from '@/tools/microsoft_excel/utils'
+import { getItemBasePath, GRAPH_ID_PATTERN } from '@/tools/microsoft_excel/utils'
 import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 
 type MicrosoftSelectorKey = Extract<

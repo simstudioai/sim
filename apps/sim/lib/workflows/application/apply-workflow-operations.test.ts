@@ -167,6 +167,7 @@ const sessionPrincipal = createSessionPrincipal()
 const copilotPrincipal = {
   kind: 'delegated' as const,
   serviceId: 'copilot' as const,
+  userIsActing: true,
   subjectUserId: 'user-1',
   workspaceId: 'workspace-1',
   delegationId: 'tool-call-1',
@@ -600,47 +601,6 @@ describe('applyWorkflowOperations', () => {
       'WORKSPACE_PLAN_CAPABILITY_REQUIRED'
     )
     expect(mocks.replace).not.toHaveBeenCalled()
-  })
-
-  it('honours a caller-supplied base graph only for a delegated principal', async () => {
-    const baseGraph = graph({ 'block-9': { ...BLOCK, id: 'block-9' } })
-
-    await applyWorkflowOperations.execute({
-      principal: copilotPrincipal,
-      input: { workflowId: 'workflow-1', operations, baseGraph },
-    })
-    expect(mockLoadNormalized).not.toHaveBeenCalled()
-    expect(mocks.applyOperations).toHaveBeenCalledWith(baseGraph, operations, null, true)
-
-    vi.clearAllMocks()
-    mocks.customBlocks.mockResolvedValue([])
-    mockResolveContext.mockResolvedValue(context)
-    mockResolvePermission.mockResolvedValue('write')
-    mockSandboxAccess.mockResolvedValue(true)
-    mocks.blockVisibility.mockResolvedValue({ revealed: [], disabled: [], previewTagged: [] })
-    mockPermissionConfig.mockResolvedValue(null)
-    mockLoadNormalized.mockResolvedValue(graph())
-    mocks.normalizeState.mockReturnValue({ state: graph(), warnings: [] })
-    mocks.preValidate.mockResolvedValue({ filteredOperations: operations, errors: [] })
-    mocks.applyOperations.mockReturnValue({
-      state: graph(),
-      validationErrors: [],
-      skippedItems: [],
-      declinedOperationCount: 0,
-      removedEdges: [],
-    })
-    mocks.collectReferences.mockResolvedValue([])
-    mocks.collectToolReferences.mockResolvedValue([])
-    mocks.validate.mockReturnValue({ valid: true, errors: [], warnings: [] })
-    mocks.replace.mockResolvedValue({ warnings: [], state: graph() })
-    mocks.needsRedeployment.mockResolvedValue(true)
-
-    await applyWorkflowOperations.execute({
-      principal: sessionPrincipal,
-      input: { workflowId: 'workflow-1', operations, baseGraph },
-    })
-    expect(mockLoadNormalized).toHaveBeenCalledWith('workflow-1', undefined)
-    expect(mocks.applyOperations).not.toHaveBeenCalledWith(baseGraph, operations, null, true)
   })
 
   it('applies the block enablement slice and declines a locked block as a skipped item', async () => {

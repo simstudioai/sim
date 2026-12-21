@@ -86,10 +86,10 @@ import {
 import { awsMarketplaceOutboxHandlers } from '@/lib/billing/aws-marketplace/notifications'
 import { reconcileAwsMarketplaceLicenses } from '@/lib/billing/aws-marketplace/reconcile'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
-import { POST as register, GET as revisit } from '@/app/api/marketplace/aws/register/route'
+import { GET as revisit, POST as register } from '@/app/api/marketplace/aws/register/route'
 import {
-  POST as adminLink,
   GET as adminList,
+  POST as adminLink,
 } from '@/app/api/v1/admin/dashboard/aws-marketplace-licenses/route'
 
 const NOTICE_EVENTS = [AWS_MARKETPLACE_TEAM_NOTICE_EVENT, AWS_MARKETPLACE_BUYER_NOTICE_EVENT]

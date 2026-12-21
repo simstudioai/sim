@@ -1,10 +1,11 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { Principal } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
 import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   withWorkspaceOperationReplay,
   workspaceOperationRequestHash,
@@ -19,7 +20,7 @@ import { previewForkSync, type SyncChoices } from '@/ee/workspace-forking/applic
 import { loadForkPreviewRevision } from '@/ee/workspace-forking/application/revision'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
 import { createFork, type ForkResourceSelection } from '@/ee/workspace-forking/lib/create-fork'
-import { type PromoteForkParams, promoteFork } from '@/ee/workspace-forking/lib/promote/promote'
+import { promoteFork, type PromoteForkParams } from '@/ee/workspace-forking/lib/promote/promote'
 
 export interface ForkInput {
   workspaceId: string
@@ -38,7 +39,10 @@ export interface SyncInput extends SyncChoices {
   previewFingerprint?: string
 }
 
-async function loadActorName(userId: string): Promise<string | undefined> {
+/** The name an Activity row shows, following who the audit entries of the same call name. */
+async function loadActorName(principal: Principal, userId: string): Promise<string | undefined> {
+  const { actorId, actorName } = resolvePrincipalAuditAttribution(principal)
+  if (!actorId) return actorName
   const [actor] = await db
     .select({ name: user.name })
     .from(user)
@@ -129,7 +133,7 @@ export const forkWorkspace = defineForkUseCase<
   Awaited<ReturnType<typeof createFork>>
 >({
   operation: forkOperations.create,
-  async execute({ input, context, request }) {
+  async execute({ principal, input, context, request }) {
     const choices = forkChoices(input)
     const admission =
       input.requestId && input.previewFingerprint
@@ -157,7 +161,7 @@ export const forkWorkspace = defineForkUseCase<
         source: context.workspace,
         policy,
         userId: context.userId,
-        actorName: await loadActorName(context.userId),
+        actorName: await loadActorName(principal, context.userId),
         name: input.name,
         selection: choices.copy,
         requestId: input.requestId ?? request?.headers.get('x-request-id') ?? generateShortId(),
@@ -258,7 +262,9 @@ export const syncWorkspace = defineForkUseCase<
         dependentValues: input.dependentValues,
         expectedSourceVersions: input.expectedSourceVersions,
         userId: context.userId,
-        actorName: await loadActorName(context.userId),
+        userHoldsGrants: principalHoldsGrants(principal, context.userId),
+        auditActor: resolvePrincipalAuditAttribution(principal),
+        actorName: await loadActorName(principal, context.userId),
         otherWorkspaceName: context.other!.name,
         requestId: input.requestId ?? request?.headers.get('x-request-id') ?? generateShortId(),
         admission,

@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { NextResponse } from 'next/server'
-import { RateLimitError, RateLimiter, type TokenBucketConfig } from '@/lib/core/rate-limiter'
+import { RateLimiter, RateLimitError, type TokenBucketConfig } from '@/lib/core/rate-limiter'
 import { getClientIp } from '@/lib/core/utils/request'
 
 const logger = createLogger('CredentialGroupRateLimit')
@@ -36,10 +36,7 @@ const PUBLIC_OAUTH_CALLBACK_RATE_LIMIT: TokenBucketConfig = {
 }
 
 type PublicCredentialGroupRateLimitScope =
-  | 'metadata'
-  | 'oauth-start'
-  | 'oauth-callback'
-  | 'complete'
+  'metadata' | 'oauth-start' | 'oauth-callback' | 'complete'
 
 function rateLimitResponse(retryAfterMs: number | undefined, fallbackMs: number): NextResponse {
   const retryAfterSeconds = Math.ceil((retryAfterMs ?? fallbackMs) / 1000)

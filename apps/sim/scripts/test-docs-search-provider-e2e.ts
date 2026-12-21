@@ -284,9 +284,8 @@ try {
       : 'Local embedding HTTP fixture exercises direct-table search, VFS reads, scopes and citations',
     async () => {
       const { searchDocs } = await import('@/lib/mothership/docs/search')
-      const { readDocsPage, globDocs, docsPathForSourceDocument } = await import(
-        '@/lib/mothership/docs/corpus'
-      )
+      const { readDocsPage, globDocs, docsPathForSourceDocument } =
+        await import('@/lib/mothership/docs/corpus')
       const { db } = await import('@sim/db')
       const { closeRedisConnection } = await import('@/lib/core/config/redis')
       closePlatform = async () => {

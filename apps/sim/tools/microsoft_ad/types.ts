@@ -181,8 +181,7 @@ export interface MicrosoftAdListServicePrincipalsParams extends MicrosoftAdBaseP
   nextLink?: string
 }
 
-export interface MicrosoftAdListServicePrincipalAppRoleAssignmentsParams
-  extends MicrosoftAdBaseParams {
+export interface MicrosoftAdListServicePrincipalAppRoleAssignmentsParams extends MicrosoftAdBaseParams {
   servicePrincipalId?: string
   filter?: string
   nextLink?: string

@@ -123,7 +123,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
                         description={service?.name ?? account.providerId}
                         badge={
                           statusLabel && (
-                            <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                               {statusLabel}
                             </span>
                           )

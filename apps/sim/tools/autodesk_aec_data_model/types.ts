@@ -28,26 +28,20 @@ interface AecElementFilterParams {
 }
 
 export interface AecQueryElementsParams
-  extends AecBaseParams,
-    AecPageParams,
-    AecElementFilterParams {
+  extends AecBaseParams, AecPageParams, AecElementFilterParams {
   elementGroupId: string
   versionNumber?: number | string
   propertyNames?: string
 }
 
 export interface AecQueryProjectElementsParams
-  extends AecBaseParams,
-    AecPageParams,
-    AecElementFilterParams {
+  extends AecBaseParams, AecPageParams, AecElementFilterParams {
   projectId: string
   propertyNames?: string
 }
 
 export interface AecListReferencingElementsParams
-  extends AecBaseParams,
-    AecPageParams,
-    AecElementFilterParams {
+  extends AecBaseParams, AecPageParams, AecElementFilterParams {
   elementId: string
   referenceName: string
   propertyNames?: string
@@ -63,17 +57,14 @@ export interface AecListPropertyDefinitionsParams extends AecBaseParams, AecPage
 }
 
 export interface AecGetDistinctPropertyValuesParams
-  extends AecBaseParams,
-    AecPageParams,
-    AecElementFilterParams {
+  extends AecBaseParams, AecPageParams, AecElementFilterParams {
   elementGroupId: string
   propertyName: string
   valuesLimit?: number
 }
 
 export interface AecGetDistinctPropertyValuesByIdParams
-  extends AecBaseParams,
-    AecElementFilterParams {
+  extends AecBaseParams, AecElementFilterParams {
   elementGroupId: string
   propertyDefinitionId: string
   valuesLimit?: number

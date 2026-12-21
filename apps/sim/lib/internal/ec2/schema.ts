@@ -39,10 +39,13 @@ function toIdList(value: unknown): string[] {
 }
 
 function idListSchema(label: string, max = 1000) {
-  return z.preprocess((value) => {
-    const ids = toIdList(value)
-    return ids.length > 0 ? ids : undefined
-  }, z.array(z.string()).max(max, `A maximum of ${max} ${label} can be provided`).optional())
+  return z.preprocess(
+    (value) => {
+      const ids = toIdList(value)
+      return ids.length > 0 ? ids : undefined
+    },
+    z.array(z.string()).max(max, `A maximum of ${max} ${label} can be provided`).optional()
+  )
 }
 
 function requiredIdListSchema(label: string, max = 1000) {

@@ -36,7 +36,7 @@ export async function fetchAuthorizedServableWorkspaceFileBuffer(
     logger,
     {
       ...options,
-      filePrincipal,
+      reader: () => filePrincipal,
       ownerKey: subjectUserId ? `user:${subjectUserId}` : `workspace:${fileRecord.workspaceId}`,
       recordUse: false,
     }

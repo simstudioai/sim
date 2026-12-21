@@ -1,3 +1,4 @@
+import type { ScimTargetKind } from '@sim/db/schema'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { permissionRank } from '@/lib/workspaces/access/workspace-access'
 
@@ -7,8 +8,6 @@ import { permissionRank } from '@/lib/workspaces/access/workspace-access'
  * rules that decide access can be tested exhaustively without one.
  */
 
-export type ProjectionTargetKind = 'permission_group' | 'workspace' | 'org_role'
-
 /**
  * How the directory came to hold a grant: it created the access, or it found the
  * person already holding it by hand and adopted the record so the mapping is
@@ -17,7 +16,7 @@ export type ProjectionTargetKind = 'permission_group' | 'workspace' | 'org_role'
 export type ProjectionGrantOrigin = 'directory' | 'adopted'
 
 export interface ProjectionGrant {
-  targetKind: ProjectionTargetKind
+  targetKind: ScimTargetKind
   targetId: string
   permissionType?: PermissionType
   /** Present on grants read back from provenance; a desired grant has no origin yet. */
@@ -28,8 +27,7 @@ export interface ProjectionGrant {
 
 /** One `scim_group_mapping` row the user reaches through a group they belong to. */
 export interface MappingRow {
-  targetKind: string
-  permissionGroupId: string | null
+  targetKind: ScimTargetKind
   workspaceId: string | null
   permissionType: PermissionType | null
   role: string | null
@@ -42,8 +40,9 @@ function grantKey(grant: ProjectionGrant): string {
 /**
  * Collapses mapping rows into one grant per target.
  *
- * Two groups granting the same workspace resolve to the stronger level. Rows
- * whose target column is missing describe nothing and are dropped.
+ * Two groups granting the same workspace resolve to the stronger level. Rows of
+ * any other target kind, or whose target column is missing, describe nothing and
+ * are dropped.
  */
 export function resolveDesiredGrants(rows: readonly MappingRow[]): ProjectionGrant[] {
   const byKey = new Map<string, ProjectionGrant>()
@@ -62,9 +61,7 @@ export function resolveDesiredGrants(rows: readonly MappingRow[]): ProjectionGra
   }
 
   for (const row of rows) {
-    if (row.targetKind === 'permission_group' && row.permissionGroupId) {
-      offer({ targetKind: 'permission_group', targetId: row.permissionGroupId })
-    } else if (row.targetKind === 'workspace' && row.workspaceId && row.permissionType) {
+    if (row.targetKind === 'workspace' && row.workspaceId && row.permissionType) {
       offer({
         targetKind: 'workspace',
         targetId: row.workspaceId,

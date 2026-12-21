@@ -35,7 +35,7 @@ export function InteractionCard({ children, title, actions, className }: Interac
     >
       {title !== undefined && (
         <div className='flex items-center justify-between gap-2 px-2 py-2'>
-          <p className='min-w-0 flex-1 break-words text-[var(--text-primary)] text-sm'>{title}</p>
+          <p className='min-w-0 flex-1 text-sm break-words text-[var(--text-primary)]'>{title}</p>
           {actions}
         </div>
       )}
@@ -54,8 +54,8 @@ export function InteractionCardRecap({ items }: InteractionCardRecapProps) {
     <InteractionCard>
       {items.map((item, index) => (
         <div key={`${item.label}-${index}`} className='px-2 py-2'>
-          <p className='text-[var(--text-primary)] text-sm'>{item.label}</p>
-          <div className='mt-1.5 flex flex-col gap-1 text-[var(--text-muted)] text-sm'>
+          <p className='text-sm text-[var(--text-primary)]'>{item.label}</p>
+          <div className='mt-1.5 flex flex-col gap-1 text-sm text-[var(--text-muted)]'>
             {item.values.map((value, valueIndex) => (
               <p key={`${value}-${valueIndex}`}>{value}</p>
             ))}
@@ -66,8 +66,10 @@ export function InteractionCardRecap({ items }: InteractionCardRecapProps) {
   )
 }
 
-export interface InteractionCardInputRowProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> {
+export interface InteractionCardInputRowProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'className'
+> {
   divided?: boolean
   leading?: ReactNode
   trailing?: ReactNode

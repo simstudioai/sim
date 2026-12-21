@@ -13,7 +13,7 @@ const { mockJwtConstructor, mockGetAccessToken } = vi.hoisted(() => {
     mockJwtConstructor: vi.fn().mockImplementation(
       class {
         constructor() {
-          // biome-ignore lint/correctness/noConstructorReturn: vitest constructs mocks via Reflect.construct; returning the object overrides the instance so `new JWT()` yields the shared mock the tests assert on
+          // eslint-disable-next-line no-constructor-return -- vitest constructs mocks via Reflect.construct; returning the object overrides the instance so `new JWT()` yields the shared mock the tests assert on
           return jwtInstance
         }
       }

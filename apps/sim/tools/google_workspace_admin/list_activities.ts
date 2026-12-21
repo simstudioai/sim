@@ -11,8 +11,8 @@ import {
   adminHeaders,
   GOOGLE_WORKSPACE_ADMIN_SCOPES,
   mapActivity,
-  REPORTS_API_BASE,
   readJson,
+  REPORTS_API_BASE,
   setQueryParams,
 } from '@/tools/google_workspace_admin/utils'
 import type { ToolConfig } from '@/tools/types'

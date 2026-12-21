@@ -8,7 +8,7 @@ import {
   SOURCE_LABELS_KEY,
   type SourceSelectionLabel,
   type SourceSelectionLabels,
-} from '@/lib/sim-search/source-identity'
+} from '@/lib/knowledge/connectors/source-identity'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 

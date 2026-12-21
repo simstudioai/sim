@@ -35,8 +35,9 @@ const teamSub = {
   stripeSubscriptionId: 'stripe_sub',
 }
 
-/** Queues the two in-transaction reads: locked subscription, then member count. */
+/** Queues the unlocked plan read, then the two in-transaction reads: locked subscription, then member count. */
 function queueReconcileReads(subscriptionRows: unknown[], memberCountRows: unknown[] = []) {
+  queueTableRows(schemaMock.subscription, subscriptionRows)
   queueTableRows(schemaMock.subscription, subscriptionRows)
   queueTableRows(schemaMock.member, memberCountRows)
 }
@@ -93,7 +94,7 @@ describe('reconcileOrganizationSeats', () => {
     const result = await reconcileOrganizationSeats({
       organizationId: 'org-1',
       reason: 'member-accepted-invite',
-      actorId: 'user-1',
+      actor: { userId: 'user-1', audit: { actorId: 'user-1' } },
     })
 
     expect(result.changed).toBe(true)
@@ -104,6 +105,20 @@ describe('reconcileOrganizationSeats', () => {
         action: auditMock.AuditAction.ORG_SEAT_PROVISIONED,
         resourceId: 'org-1',
       })
+    )
+  })
+
+  it('names no one in the seat audit when the acting user only stood in for someone', async () => {
+    queueReconcileReads([teamSub], [{ value: 2 }])
+
+    await reconcileOrganizationSeats({
+      organizationId: 'org-1',
+      reason: 'member-removed',
+      actor: { userId: 'user-1', audit: { actorId: null, actorName: 'Unattributed' } },
+    })
+
+    expect(auditMock.recordAudit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ actorId: null, actorName: 'Unattributed' })
     )
   })
 

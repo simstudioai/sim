@@ -12,7 +12,9 @@ import {
   permitsMcpOperation,
 } from '@/lib/mcp/operation-policy'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
+import { createMcpToolId } from '@/lib/mcp/utils'
 import { normalizeMcpToolAttachments, resolveMcpBlockConfig } from '@/lib/mcp/workflow-config'
+import { recordToolRefusal } from '@/lib/tool-execution/refusal-audit'
 
 function matchesTarget(value: unknown, targetId: string): boolean {
   return (
@@ -163,7 +165,19 @@ export async function loadMcpOperationAccess(
   }
 }
 
-export function requireMcpOperationAccess(access: McpOperationAccess, name: string): void {
-  if (!access.allows(name))
-    throw new OrchestrationError('forbidden', `MCP operation "${name}" is not permitted`)
+/**
+ * Refuses, and audits, an operation the saved block or agent does not let this caller run.
+ * `targetId` is what the call named: a shared server, or a managed connection to one.
+ */
+export function requireMcpOperationAccess(
+  access: McpOperationAccess,
+  call: { principal: Principal; workspaceId: string; targetId: string; name: string }
+): void {
+  if (access.allows(call.name)) return
+  recordToolRefusal({
+    toolId: createMcpToolId(call.targetId, call.name),
+    reason: 'MCP_OPERATION_NOT_ALLOWED',
+    context: { callerPrincipal: call.principal, workspaceId: call.workspaceId },
+  })
+  throw new OrchestrationError('forbidden', `MCP operation "${call.name}" is not permitted`)
 }

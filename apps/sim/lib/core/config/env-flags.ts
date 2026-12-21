@@ -30,7 +30,7 @@ import {
   readProjectedEnterpriseFeatures,
   readProjectedRegistrationMode,
 } from './deployment-projection'
-import { env, envBoolean, envNumber, getEnv } from './env'
+import { env, envBoolean, getEnv } from './env'
 
 /**
  * Is the application running in production mode
@@ -110,18 +110,15 @@ export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STAT
  * safety toggle. With it off nothing is stamped, gated, or persisted, and an
  * approval stamp arriving from the worker is cleared on the way to the client.
  *
- * The gate is a property of the lane, not only of the tool. Sim can hold a call
- * for a decision on the dispatch lane, where a streaming context and a decision
- * row exist. It cannot on the in-band route (`POST /api/copilot/tools/execute`),
- * which the mothership drives for background lanes, so that route refuses a
- * `requiresApproval` tool outright rather than running it ungated — see
- * `toolRequiresApprovalLane`. Any new execution lane has to answer the same
- * question before this flag is turned on.
+ * The gate is a property of the lane, not only of the tool: Sim holds a call for
+ * a decision on the dispatch lane, where a streaming context and a decision row
+ * exist. Any new execution lane has to answer the same question before this flag
+ * is turned on.
  */
 export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 
-/** Deployment-only opt-in; authenticated resource permissions still apply. */
-export const isMothershipBenchmarkEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
+/** Deployment opt-in for Mothership Plan mode and memory spaces; still limited to effective super-users. */
+export const isMothershipPlanEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
  * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers
@@ -779,7 +776,7 @@ export function getAllowedMcpDomainsFromEnv(): string[] | null {
  *
  * `COST_MULTIPLIER` is declared as a number but arrives as a string from
  * `process.env` because `createEnv` skips validation, so it is normalized
- * through {@link envNumber}. Unset, empty, non-numeric, and negative values
+ * through `envNumber`. Unset, empty, non-numeric, and negative values
  * fall back to 1.
  */
 export function getCostMultiplier(): number {

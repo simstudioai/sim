@@ -7,6 +7,7 @@ import { and, eq } from 'drizzle-orm'
 import { listAvailablePersonalKeyScopes } from '@/lib/api-key/application/personal-key-scopes'
 import { getApiKeyDisplayFormat } from '@/lib/api-key/auth'
 import { readPersonalKeyScopes } from '@/lib/api-key/principal'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { assertOperationCapability, type OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -102,11 +103,13 @@ export const revokePersonalApiKey: OperationUseCase<
       )
       .returning({ id: apiKey.id, name: apiKey.name })
     if (!deleted) throw new OrchestrationError('not_found', 'API key not found')
+    const organization = await memberOrganizationMetadata(userId)
+    const attribution = resolvePrincipalAuditAttribution(principal)
     recordAudit({
       workspaceId: null,
-      actorId: userId,
-      actorName: actor?.name,
-      actorEmail: actor?.email,
+      actorId: attribution.actorId,
+      actorName: attribution.actorId ? actor?.name : attribution.actorName,
+      actorEmail: attribution.actorId ? actor?.email : undefined,
       action: AuditAction.PERSONAL_API_KEY_REVOKED,
       resourceType: AuditResourceType.API_KEY,
       resourceId: deleted.id,
@@ -114,7 +117,8 @@ export const revokePersonalApiKey: OperationUseCase<
       description: `Revoked personal API key: ${deleted.name}`,
       metadata: {
         operation: personalApiKeyOperations.revoke.id,
-        actor: resolvePrincipalAuditAttribution(principal).actor,
+        actor: attribution.actor,
+        ...organization,
       },
       request,
     })

@@ -11,6 +11,7 @@ import { requireAdminWorkspace } from '@/lib/admin/workspaces/records'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { assertCanHoldWorkspaceAccess } from '@/lib/organizations/members/seat-class'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 
@@ -233,22 +234,25 @@ export const addAdminWorkspaceMember = defineAdminUseCase(
      * here. Conflicting on the uniqueness constraint settles it as the requested role instead of
      * failing the loser with a 500 for a request that did what it asked.
      */
-    const [written] = await db
-      .insert(permissions)
-      .values({
-        id: permissionId,
-        userId,
-        entityType: 'workspace',
-        entityId: workspaceId,
-        permissionType: permissionLevel,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [permissions.userId, permissions.entityType, permissions.entityId],
-        set: { permissionType: permissionLevel, updatedAt: now },
-      })
-      .returning({ id: permissions.id, createdAt: permissions.createdAt })
+    const [written] = await db.transaction(async (tx) => {
+      await assertCanHoldWorkspaceAccess(tx, workspaceId, userId)
+      return tx
+        .insert(permissions)
+        .values({
+          id: permissionId,
+          userId,
+          entityType: 'workspace',
+          entityId: workspaceId,
+          permissionType: permissionLevel,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [permissions.userId, permissions.entityType, permissions.entityId],
+          set: { permissionType: permissionLevel, updatedAt: now },
+        })
+        .returning({ id: permissions.id, createdAt: permissions.createdAt })
+    })
 
     /** A returned id we did not mint means the conflict branch amended an existing membership. */
     const wasCreated = written?.id === permissionId
