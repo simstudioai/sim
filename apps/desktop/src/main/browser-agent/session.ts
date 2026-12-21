@@ -2688,7 +2688,11 @@ export async function addPageToChat(contents: WebContents): Promise<void> {
 
 /** Hands selected page text to the exact app window and chat hosting its tab. */
 function addSelectionToChat(contents: WebContents, selection: string): void {
-  const text = truncateAtCodePoint(agentSecrets.redact(selection), MAX_CHAT_SELECTION_LENGTH, '')
+  const text = truncateAtCodePoint(
+    agentSecrets.redact(selection, contents),
+    MAX_CHAT_SELECTION_LENGTH,
+    ''
+  )
   const target = text.trim() ? chatTargetFor(contents) : null
   if (!target) return
   const payload: BrowserAddToChatPayload = { text, ...target.page }
@@ -2705,9 +2709,9 @@ function chatTargetFor(
   const win = panelWindow()
   if (!tab || !win || win.isDestroyed()) return null
   // What goes to the chat reaches the model, so it carries no password the agent filled.
-  const url = agentSecrets.redact(contents.getURL())
+  const url = agentSecrets.redact(contents.getURL(), contents)
   const title = truncateAtCodePoint(
-    agentSecrets.redact(contents.getTitle().trim()),
+    agentSecrets.redact(contents.getTitle().trim(), contents),
     MAX_CHAT_PAGE_TITLE_LENGTH,
     ''
   )
@@ -3190,7 +3194,7 @@ function initializeTabView(
       const agentOwned = agentOwnsPopupFrom(contents)
       const background = details.disposition === 'background-tab'
       // Its request would be refused too; denied here, the address never reaches the tab strip.
-      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
+      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url, contents))
         return { action: 'deny' }
       const adopt = canAdoptPopup(contents, details.url)
       // Only Chromium can carry a form POST with its initiator; never reissue one as a GET.
@@ -4750,12 +4754,25 @@ export function getTabsState(): BrowserTabsState {
   }
 }
 
-/** Tool-facing tab list whose active marker follows the agent cursor. */
+/**
+ * Tool-facing tab list whose active marker follows the agent cursor. Each tab's title and address
+ * are struck of the passwords that apply to that tab, since a password the user entered applies
+ * only where it was entered.
+ */
 export function getAutomationTabsState(): BrowserTabsState {
   const automationTabId = automationTab()?.id ?? null
+  const contentsById = new Map(tabs.map((tab) => [tab.id, tab.view.webContents]))
   return {
     scopeId: getBrowserScopeId(),
-    tabs: listTabs().map((tab) => ({ ...tab, active: tab.tabId === automationTabId })),
+    tabs: listTabs().map((tab) => {
+      const source = contentsById.get(tab.tabId)
+      return {
+        ...tab,
+        title: agentSecrets.redact(tab.title, source),
+        url: agentSecrets.redact(tab.url, source),
+        active: tab.tabId === automationTabId,
+      }
+    }),
     activeTabId: automationTabId,
     automationTabId,
     automationActive: currentScope.automationActive,
