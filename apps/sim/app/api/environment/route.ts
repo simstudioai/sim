@@ -9,7 +9,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { savePersonalEnvironmentContract } from '@/lib/api/contracts/environment'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
-import { getMemberOrganizationId } from '@/lib/auth/security-policy'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
@@ -104,7 +104,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       userId: session.user.id,
     })
 
-    const organizationId = await getMemberOrganizationId(session.user.id)
+    const organization = await memberOrganizationMetadata(session.user.id)
     recordAudit({
       actorId: session.user.id,
       actorName: session.user.name,
@@ -116,7 +116,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       metadata: {
         variableCount: Object.keys(variables).length,
         scope: 'personal',
-        ...(organizationId ? { organizationId } : {}),
+        ...organization,
       },
       request: req,
     })

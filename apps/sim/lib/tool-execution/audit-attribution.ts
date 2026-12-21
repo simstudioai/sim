@@ -40,3 +40,36 @@ export function resolveToolCallAuditAttribution(
     ? { actor, actorId: context.userId }
     : { actor, actorId: null, actorName: 'Unattributed chat turn' }
 }
+
+/** The trusted context of a call, as far as its audit entry names where it was made. */
+export type AuditedToolCallContext = ToolCallAuditContext &
+  Partial<
+    Pick<
+      InternalToolOperationContext,
+      'workspaceId' | 'organizationId' | 'workflowId' | 'executionId' | 'runId' | 'callerPrincipal'
+    >
+  >
+
+/** Who made a tool call and where, the same for a call that was sent and one that was refused. */
+export function describeToolCall(context: AuditedToolCallContext) {
+  const { workspaceId, organizationId, workflowId, executionId, chatId, runId } = context
+  const attribution = context.callerPrincipal
+    ? resolvePrincipalAuditAttribution(context.callerPrincipal)
+    : resolveToolCallAuditAttribution(context)
+  const inRun =
+    !context.callerPrincipal &&
+    (!context.copilotToolExecution || Boolean(context.executorDelegationOrigin?.principal))
+  return {
+    inRun,
+    workspaceId: workspaceId ?? null,
+    actorId: attribution?.actorId ?? null,
+    actorName: attribution ? attribution.actorName : 'Workflow execution',
+    metadata: {
+      ...(inRun ? { workflowId, executionId } : {}),
+      ...(chatId ? { chatId } : {}),
+      ...(runId ? { runId } : {}),
+      ...(!workspaceId && organizationId ? { organizationId } : {}),
+      ...(attribution ? { actor: attribution.actor } : {}),
+    },
+  }
+}

@@ -5,7 +5,7 @@ import { createLogger } from '@sim/logger'
 import { and, desc, eq, ne } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
-import { FAILING_RUN_THRESHOLD } from '@/ee/data-drains/lib/limits'
+import { FAILING_RUN_THRESHOLD, isFailingStreak } from '@/ee/data-drains/lib/limits'
 
 const logger = createLogger('DataDrainFailureState')
 
@@ -68,10 +68,7 @@ export async function recordDrainFailure(drainId: string): Promise<void> {
         .where(and(eq(dataDrainRuns.drainId, drainId), ne(dataDrainRuns.status, 'running')))
         .orderBy(desc(dataDrainRuns.startedAt))
         .limit(FAILING_RUN_THRESHOLD)
-      const failing =
-        recentRuns.length === FAILING_RUN_THRESHOLD &&
-        recentRuns.every((run) => run.status === 'failed')
-      if (!failing) return
+      if (!isFailingStreak(recentRuns)) return
       const entryId = failedEntryId(drain)
       if (await hasEntry(tx, entryId)) return
       await recordAuditOnce(

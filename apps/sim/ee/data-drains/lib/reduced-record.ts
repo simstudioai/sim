@@ -28,24 +28,38 @@ export function withoutFields(
   return { ...kept, truncatedFields: [...earlier, ...dropped] }
 }
 
+/** A record as a destination sends it. */
+interface SerializedRecord<T> {
+  record: T | Record<string, unknown>
+  json: string
+  bytes: number
+}
+
 /**
- * `record` without its largest fields when it is over `maxBytes`, so one oversized record is
- * delivered reduced instead of stopping its drain. `sizeOf` measures the record as the destination
- * sends it, envelope included.
+ * Serializes `record`, without its largest fields when it is over `maxBytes`, so one oversized
+ * record is delivered reduced instead of stopping its drain. `serialize` adds whatever envelope the
+ * destination wraps the record in. A record still over the limit is returned as it is, for the
+ * caller to refuse.
  */
-export function fitRecord<T>(
+export function serializeWithin<T>(
   record: T,
   maxBytes: number,
-  sizeOf: (record: T | Record<string, unknown>) => number = jsonBytes
-): T | Record<string, unknown> {
-  if (!isRecordLike(record) || sizeOf(record) <= maxBytes) return record
+  serialize: (record: T | Record<string, unknown>) => string = JSON.stringify
+): SerializedRecord<T> {
+  const measured = (candidate: T | Record<string, unknown>): SerializedRecord<T> => {
+    const json = serialize(candidate)
+    return { record: candidate, json, bytes: Buffer.byteLength(json, 'utf8') }
+  }
+  let result = measured(record)
+  if (result.bytes <= maxBytes || !isRecordLike(record)) return result
   const sizes = Object.fromEntries(
     Object.entries(record).map(([name, value]) => [name, jsonBytes(value)])
   )
   let reduced: Record<string, unknown> = record
   for (const name of droppableFields(sizes)) {
     reduced = withoutFields(reduced, [name])
-    if (sizeOf(reduced) <= maxBytes) break
+    result = measured(reduced)
+    if (result.bytes <= maxBytes) break
   }
-  return reduced
+  return result
 }

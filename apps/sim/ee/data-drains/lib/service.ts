@@ -11,7 +11,7 @@ import { decryptCredentials } from '@/ee/data-drains/lib/encryption'
 import { createCredentialErrorRedactor } from '@/ee/data-drains/lib/errors'
 import { recordDrainFailure, recordDrainRecovery } from '@/ee/data-drains/lib/failure-state'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
-import { fitRecord, withoutFields } from '@/ee/data-drains/lib/reduced-record'
+import { serializeWithin, withoutFields } from '@/ee/data-drains/lib/reduced-record'
 import { getSource } from '@/ee/data-drains/lib/sources/registry'
 import type { Cursor, RunTrigger } from '@/ee/data-drains/lib/types'
 
@@ -275,8 +275,8 @@ export async function runDrain(
           break pages
         }
         const record = withoutFields(source.serialize(row), row.truncatedFields ?? [])
-        const line = JSON.stringify(fitRecord(record, DATA_DRAIN_LIMITS.maxRowBytes))
-        const lineBytes = Buffer.byteLength(line, 'utf8') + 1
+        const { json: line, bytes } = serializeWithin(record, DATA_DRAIN_LIMITS.maxRowBytes)
+        const lineBytes = bytes + 1
         if (chunkBytes + lineBytes > DATA_DRAIN_LIMITS.maxChunkBytes) {
           await deliverChunk()
           if (runWindowFull()) {

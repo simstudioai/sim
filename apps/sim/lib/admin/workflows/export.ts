@@ -215,8 +215,9 @@ export const exportAdminWorkflows = defineAdminUseCase(
     /** One entry per source workspace, so each organization sees only its own workflows. */
     const idsByWorkspace = new Map<string | null, string[]>()
     for (const { workflow: exported } of workflowExports) {
-      const exportedIds = idsByWorkspace.get(exported.workspaceId) ?? []
-      idsByWorkspace.set(exported.workspaceId, [...exportedIds, exported.id])
+      const exportedIds = idsByWorkspace.get(exported.workspaceId)
+      if (exportedIds) exportedIds.push(exported.id)
+      else idsByWorkspace.set(exported.workspaceId, [exported.id])
     }
     audit(
       ...Array.from(idsByWorkspace, ([workspaceId, workflowIds]) => ({

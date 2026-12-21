@@ -107,6 +107,28 @@ export function ambientAuditContext(): AuditRequestContext {
 }
 
 /**
+ * What of the request being served an entry may keep, for a writer that stores the entry later:
+ * nothing when it is detached, and nothing of the person signed in when it names no actor.
+ */
+export function auditContextFor(params: AuditLogParams): AuditRequestContext {
+  if (params.detached) return {}
+  const served = ambientAuditContext()
+  return params.actorId ? served : withoutPerson(served)
+}
+
+/**
+ * The request being served, for an entry that names no actor and is about its caller, such as a
+ * refused outsider whose address the organization needs. Undefined when the request comes from
+ * Sim's own infrastructure or a provider acting for someone.
+ */
+export function servedRequest(): AuditLogParams['request'] {
+  const ambient = getRequestContext()
+  if (!ambient?.headers) return undefined
+  const { headers, auth } = ambient
+  return !auth || DIRECT_CALLER_AUTH_KINDS.has(auth.kind) ? { headers } : undefined
+}
+
+/**
  * Bytes of metadata an entry may hold. Kept under the smallest row limit of the SIEM destinations
  * audit entries are exported to (64,000 bytes), with room for the entry's other fields.
  */

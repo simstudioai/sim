@@ -397,6 +397,7 @@ export const auditMock = {
   recordAuditOnce: auditMockFns.mockRecordAuditOnce,
   recordAuditRollup: auditMockFns.mockRecordAuditRollup,
   recordAccessDenied: auditMockFns.mockRecordAccessDenied,
+  servedRequest: () => undefined,
   withAuditRollupScope: auditMockFns.mockWithAuditRollupScope,
   /**
    * Real implementation, not a stub: callers under test derive their audit

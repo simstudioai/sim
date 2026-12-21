@@ -1,5 +1,5 @@
 import { AuditAction, type AuditLogParams, AuditResourceType, recordAudit } from '@sim/audit'
-import { getMemberOrganizationId } from '@/lib/auth/security-policy'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { env } from '@/lib/core/config/env'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
@@ -123,7 +123,7 @@ export async function generateCopilotApiKey(
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
   }
 
-  const organizationId = await getMemberOrganizationId(userId)
+  const organization = await memberOrganizationMetadata(userId)
   recordAudit({
     workspaceId: null,
     actorId: userId,
@@ -136,7 +136,7 @@ export async function generateCopilotApiKey(
       keyName: name,
       keyType: 'copilot',
       source: audit.source ?? 'settings',
-      ...(organizationId ? { organizationId } : {}),
+      ...organization,
     },
     request: audit.request,
   })
@@ -158,7 +158,7 @@ export async function deleteCopilotApiKey(userId: string, apiKeyId: string): Pro
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
   }
 
-  const organizationId = await getMemberOrganizationId(userId)
+  const organization = await memberOrganizationMetadata(userId)
   recordAudit({
     workspaceId: null,
     actorId: userId,
@@ -166,6 +166,6 @@ export async function deleteCopilotApiKey(userId: string, apiKeyId: string): Pro
     resourceType: AuditResourceType.API_KEY,
     resourceId: apiKeyId,
     description: 'Revoked Copilot API key',
-    metadata: { keyType: 'copilot', ...(organizationId ? { organizationId } : {}) },
+    metadata: { keyType: 'copilot', ...organization },
   })
 }

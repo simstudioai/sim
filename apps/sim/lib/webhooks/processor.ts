@@ -606,7 +606,9 @@ export async function verifyProviderAuth(
   foundWorkflow: WorkflowRecord,
   request: NextRequest,
   rawBody: string,
-  requestId: string
+  requestId: string,
+  /** Whether other webhooks are offered this request too, so refusing it may only mean it is theirs. */
+  sharesPath = false
 ): Promise<NextResponse | null> {
   if (!foundWebhook.provider) {
     return NextResponse.json({ error: 'Webhook provider is missing' }, { status: 500 })
@@ -657,7 +659,7 @@ export async function verifyProviderAuth(
   })
   if (authResult) {
     if (authResult.status === 401 || authResult.status === 403) {
-      recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request, requestId)
+      if (!sharesPath) recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request)
     }
     return authResult
   }
@@ -668,50 +670,34 @@ export async function verifyProviderAuth(
       webhookId: foundWebhook.id,
       fields: [...unresolvedReads],
     })
-    recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request, requestId)
+    if (!sharesPath) recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   return null
 }
 
-/**
- * Records a request whose signature, token, or address the webhook's provider check refused. Where
- * several webhooks share the path, each is offered every request and refuses the ones meant for
- * another, so those are not recorded. Never throws, and settles after the sender is answered.
- */
+/** Records a request whose signature, token, or address the webhook's provider check refused. */
 function recordRejectedWebhookRequest(
-  { id, path, provider }: WebhookRecord,
+  { id, provider }: WebhookRecord,
   { id: workflowId, workspaceId }: WorkflowRecord,
-  request: NextRequest,
-  requestId: string
+  request: NextRequest
 ): void {
   if (!workspaceId) return
-  void findAllWebhooksForPath({ requestId, path: path ?? undefined })
-    .then((targets) => {
-      if (targets.length > 1) return
-      recordAccessDenied({
-        key: id,
-        params: {
-          workspaceId,
-          actorId: null,
-          action: AuditAction.WEBHOOK_REQUEST_REJECTED,
-          resourceType: AuditResourceType.WEBHOOK,
-          resourceId: id,
-          resourceName: provider ?? undefined,
-          description: `Rejected a request to the ${provider} webhook that failed its authentication`,
-          metadata: { provider, workflowId },
-          request,
-        },
-      })
-    })
-    .catch((error) => {
-      logger.error('Failed to record a rejected webhook request', {
-        requestId,
-        webhookId: id,
-        error,
-      })
-    })
+  recordAccessDenied({
+    key: id,
+    params: {
+      workspaceId,
+      actorId: null,
+      action: AuditAction.WEBHOOK_REQUEST_REJECTED,
+      resourceType: AuditResourceType.WEBHOOK,
+      resourceId: id,
+      resourceName: provider ?? undefined,
+      description: `Rejected a request to the ${provider} webhook that failed its authentication`,
+      metadata: { provider, workflowId },
+      request,
+    },
+  })
 }
 
 /**

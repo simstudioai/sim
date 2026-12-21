@@ -322,7 +322,8 @@ async function handleWebhookDelivery(
       foundWorkflow,
       request,
       rawBody,
-      requestId
+      requestId,
+      pathWebhooks.length > 1
     )
     if (authError) {
       if (dispatchTargetCount > 1) {

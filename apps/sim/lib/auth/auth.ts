@@ -276,6 +276,11 @@ function resolveStripeBilling() {
 
 const stripeBilling = resolveStripeBilling()
 
+/** The caller's request as an audit entry reads it; a direct library call may carry only headers. */
+function auditRequestOf(ctx: { request?: Request; headers?: Headers }) {
+  return ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined)
+}
+
 /**
  * Records an approval on the consent page, once the authorization went through: an approval that
  * still needs a fresh sign-in is answered with another page to visit instead of a code.
@@ -298,7 +303,7 @@ async function recordConsentAudit(
     userId: session.user.id,
     clientId,
     scopes: scope?.split(' ') ?? [],
-    request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+    request: auditRequestOf(ctx),
   })
 }
 
@@ -624,8 +629,7 @@ export const auth = betterAuth({
               path: context.path,
               userId: account.userId,
               providerId: account.providerId,
-              request:
-                context.request ?? (context.headers ? { headers: context.headers } : undefined),
+              request: auditRequestOf(context),
             })
           }
 
@@ -1324,7 +1328,7 @@ export const auth = betterAuth({
           email: ctx.body?.email,
           providerId: ctx.params?.providerId,
           returned: error,
-          request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+          request: auditRequestOf(ctx),
         })
         throw error
       }
@@ -1368,7 +1372,7 @@ export const auth = betterAuth({
         await recordAuthenticationSecurityAudit({
           snapshot: auditContext.authenticationSecurityAudit,
           returned: ctx.context.returned,
-          request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+          request: auditRequestOf(ctx),
         })
         /**
          * A sign-in that still owes a second factor has not happened yet: the guard plugin, which
@@ -1387,7 +1391,7 @@ export const auth = betterAuth({
           ssoAdmissionCompleted,
           returned: ctx.context.returned,
           redirectLocation: ctx.context.responseHeaders?.get('location'),
-          request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+          request: auditRequestOf(ctx),
         })
       }
       if (isBillingEnabled && ctx.path === '/subscription/upgrade') {
@@ -1486,7 +1490,7 @@ export const auth = betterAuth({
         userId: newSession.user.id,
         providerId,
         failureReason: 'sso_admission_denied',
-        request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
+        request: auditRequestOf(ctx),
       })
 
       try {

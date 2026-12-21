@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { redactExactSensitiveValues } from '@/lib/core/security/redaction'
 import { parseNdjsonObjects, rowEventTime } from '@/ee/data-drains/lib/destinations/utils'
-import { fitRecord, jsonBytes } from '@/ee/data-drains/lib/reduced-record'
+import { serializeWithin } from '@/ee/data-drains/lib/reduced-record'
 import type { DeliveryMetadata, DrainDestination } from '@/ee/data-drains/lib/types'
 
 const logger = createLogger('DataDrainDatadogDestination')
@@ -238,17 +238,15 @@ export const datadogDestination: DrainDestination<
         const rows = parseNdjsonObjects(body)
         const buildEntry = entryBuilder(config, metadata)
         const serializedEntries = rows.map((row, index) => {
-          const fitted = fitRecord(row, MAX_ENTRY_BYTES, (candidate) =>
-            jsonBytes(buildEntry(candidate))
+          const entry = serializeWithin(row, MAX_ENTRY_BYTES, (candidate) =>
+            JSON.stringify(buildEntry(candidate))
           )
-          const json = JSON.stringify(buildEntry(fitted))
-          const entryBytes = Buffer.byteLength(json, 'utf8')
-          if (entryBytes > MAX_ENTRY_BYTES) {
+          if (entry.bytes > MAX_ENTRY_BYTES) {
             throw new Error(
-              `Datadog entry at index ${index} is ${entryBytes} bytes, exceeds the ${MAX_ENTRY_BYTES}-byte per-entry limit`
+              `Datadog entry at index ${index} is ${entry.bytes} bytes, exceeds the ${MAX_ENTRY_BYTES}-byte per-entry limit`
             )
           }
-          return { json, bytes: entryBytes }
+          return entry
         })
         let batch: string[] = []
         let batchBytes = 2

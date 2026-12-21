@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import {
-  ambientAuditContext,
   ambientAuditCorrelation,
+  auditContextFor,
   type AuditLogParams,
   type AuditRequestContext,
   insertDeferredAuditEntry,
@@ -95,7 +95,7 @@ let nextScopeId = 0
  * ends naturally still writes it.
  */
 export function recordAuditRollup(recorded: AuditRollupEntry): void {
-  const ambient = rollupContext()
+  const ambient = rollupContext(recorded.params)
   const scope = scopeStorage.getStore()
   // The row is written after the correlated work ends, so it takes the id with it now, and only
   // occurrences of one correlation share a row.
@@ -186,8 +186,8 @@ export async function flushAuditRollups(): Promise<void> {
 }
 
 /** What every occurrence of a merged row shares: a row spanning requests names no single one. */
-function rollupContext(): AuditRequestContext {
-  const { surface, context } = ambientAuditContext()
+function rollupContext(params: AuditLogParams): AuditRequestContext {
+  const { surface, context } = auditContextFor(params)
   return {
     surface,
     ...(context?.impersonatedBy ? { context: { impersonatedBy: context.impersonatedBy } } : {}),

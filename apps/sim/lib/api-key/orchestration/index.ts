@@ -15,7 +15,7 @@ import { createApiKey, createWorkspaceApiKey } from '@/lib/api-key/auth'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
 import { DAY_MS } from '@/lib/api/contracts/api-keys'
-import { getMemberOrganizationId } from '@/lib/auth/security-policy'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { PlatformEvents } from '@/lib/core/telemetry'
 
 const logger = createLogger('ApiKeyOrchestration')
@@ -194,7 +194,7 @@ export async function performCreatePersonalApiKey(
         expiresAt: apiKey.expiresAt,
       })
 
-    const organizationId = await getMemberOrganizationId(params.userId)
+    const organization = await memberOrganizationMetadata(params.userId)
     recordAudit({
       workspaceId: null,
       actorId: params.userId,
@@ -212,7 +212,7 @@ export async function performCreatePersonalApiKey(
         scopes,
         expiresAt: expiresAt?.toISOString() ?? null,
         source: params.source ?? 'settings',
-        ...(organizationId ? { organizationId } : {}),
+        ...organization,
       },
       request: params.request,
     })

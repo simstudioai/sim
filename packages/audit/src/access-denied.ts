@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import { clientNetwork, createClientIpResolver } from '@sim/security/ip'
 import {
-  ambientAuditContext,
+  auditContextFor,
   type AuditLogParams,
   type AuditRequestContext,
   insertDeferredAuditEntry,
@@ -70,7 +70,7 @@ const trackedPerScope = new Map<string, number>()
  */
 export function recordAccessDenied({ key, params }: AccessDeniedEntry): void {
   try {
-    const ambient = refusalContext(params)
+    const ambient = auditContextFor(params)
     const request = params.request ?? ambient.request
     const ip = request ? clientIpResolver.resolve(request.headers) : null
     const scope = JSON.stringify([
@@ -105,13 +105,6 @@ export function recordAccessDenied({ key, params }: AccessDeniedEntry): void {
   } catch (error) {
     logger.error('Failed to record a refused access', { error, action: params.action })
   }
-}
-
-/** The request context of a refusal, without the session that would name an unnamed caller. */
-function refusalContext(params: AuditLogParams): AuditRequestContext {
-  const ambient = ambientAuditContext()
-  if (params.actorId !== null || !ambient.context) return ambient
-  return { ...ambient, context: { requestId: ambient.context.requestId } }
 }
 
 /** The row for refusals too varied to list, which keeps only what all of them have in common. */

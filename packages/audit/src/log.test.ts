@@ -17,6 +17,7 @@ import {
   recordAudit,
   recordAuditBatch,
   recordAuditOnce,
+  servedRequest,
 } from './index'
 
 idMockFns.mockGenerateId.mockReturnValue('test-uuid-123')
@@ -203,6 +204,19 @@ describe('request context', () => {
     expect(dbChainMockFns.values).toHaveBeenCalledWith(
       expect.objectContaining({ ipAddress: '203.0.113.7' })
     )
+  })
+
+  it.each([
+    [undefined, true],
+    ['personal_api_key', true],
+    ['internal_jwt', false],
+  ])('serves the address behind a refused %s caller: %s', (kind, served) => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      ...(kind ? { auth: { kind } } : {}),
+      headers,
+    })
+    expect(servedRequest()).toEqual(served ? { headers } : undefined)
   })
 
   it('stores nothing of the request with an entry its caller is not the subject of', async () => {

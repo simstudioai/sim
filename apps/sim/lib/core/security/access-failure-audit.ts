@@ -1,7 +1,7 @@
-import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
+import { AuditAction, AuditResourceType, recordAccessDenied, servedRequest } from '@sim/audit'
 import { db } from '@sim/db'
 import { chat, publicShare, workflow, workspaceFiles } from '@sim/db/schema'
-import { createLogger, getRequestContext } from '@sim/logger'
+import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import type { DeploymentAuthKind } from '@/lib/core/security/deployment'
 
@@ -82,9 +82,4 @@ async function recordFileShareAccessFailure(
       request: servedRequest(),
     },
   })
-}
-
-function servedRequest() {
-  const headers = getRequestContext()?.headers
-  return headers ? { headers } : undefined
 }

@@ -7,6 +7,7 @@ export {
   recordAudit,
   recordAuditBatch,
   recordAuditOnce,
+  servedRequest,
   withAuditCorrelation,
 } from './log'
 export type { AuditRollupSummary } from './rollup'

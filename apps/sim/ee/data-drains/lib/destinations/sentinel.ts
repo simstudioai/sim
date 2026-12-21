@@ -12,7 +12,7 @@ import {
   sentinelCredentialsSchema,
 } from '@/ee/data-drains/lib/destinations/sentinel-config'
 import { parseNdjsonObjects, rowEventTime } from '@/ee/data-drains/lib/destinations/utils'
-import { fitRecord } from '@/ee/data-drains/lib/reduced-record'
+import { serializeWithin } from '@/ee/data-drains/lib/reduced-record'
 import type { DrainDestination } from '@/ee/data-drains/lib/types'
 
 const MAX_REQUEST_BYTES = 1_000_000
@@ -207,7 +207,7 @@ export const sentinelDestination: DrainDestination<SentinelConfig, SentinelCrede
             RecordId: row.id,
             DrainId: metadata.drainId,
             RunId: metadata.runId,
-            Data: fitRecord(row, MAX_DATA_BYTES),
+            Data: serializeWithin(row, MAX_DATA_BYTES).record,
           }
           const json = JSON.stringify(event)
           const bytes = Buffer.byteLength(json, 'utf8')

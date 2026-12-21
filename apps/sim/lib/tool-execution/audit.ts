@@ -9,7 +9,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
-import { resolveToolCallAuditAttribution } from '@/lib/tool-execution/audit-attribution'
+import { describeToolCall } from '@/lib/tool-execution/audit-attribution'
 import { isCustomTool } from '@/executor/constants'
 
 const logger = createLogger('ToolExecutionAudit')
@@ -46,27 +46,17 @@ export function recordSentToolWrite(
 ): void {
   try {
     if (!actsOnIntegration(toolId)) return
-    const attribution = resolveToolCallAuditAttribution(context)
-    const inRun =
-      !context.copilotToolExecution || Boolean(context.executorDelegationOrigin?.principal)
+    const { inRun, metadata, ...call } = describeToolCall(context)
     const shared = {
       toolId,
       status,
       effect: 'write',
       ...(credentialId ? { credentialId } : {}),
-      ...(inRun ? { workflowId: context.workflowId, executionId: context.executionId } : {}),
-      ...(context.chatId ? { chatId: context.chatId } : {}),
-      ...(context.runId ? { runId: context.runId } : {}),
-      ...(!context.workspaceId && context.organizationId
-        ? { organizationId: context.organizationId }
-        : {}),
-      ...(attribution ? { actor: attribution.actor } : {}),
+      ...metadata,
     }
     const outcome = status === 'failed' ? ' (failed)' : ''
     const entry: AuditLogParams = {
-      workspaceId: context.workspaceId ?? null,
-      actorId: attribution?.actorId ?? null,
-      actorName: attribution ? attribution.actorName : 'Workflow execution',
+      ...call,
       action: AuditAction.TOOL_EXECUTED,
       resourceType: AuditResourceType.TOOL,
       resourceId: toolId,

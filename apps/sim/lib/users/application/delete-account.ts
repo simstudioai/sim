@@ -1,7 +1,7 @@
 import { AuditAction, AuditResourceType, recordAuditBatch } from '@sim/audit'
 import { normalizeEmail } from '@sim/utils/string'
 import type { AccountDeletionPlan } from '@/lib/api/contracts/user'
-import { getMemberOrganizationId } from '@/lib/auth/security-policy'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deleteUserAccount, getAccountDeletionPlan } from '@/lib/users/account-deletion'
@@ -57,7 +57,7 @@ export const deleteAccountUseCase: OperationUseCase<
     }
 
     /** Read before the deletion, which takes the membership with it. */
-    const organizationId = await getMemberOrganizationId(principal.userId)
+    const organization = await memberOrganizationMetadata(principal.userId)
     const plan = await deleteUserAccount(principal.userId, { recordIdentity: true })
 
     /**
@@ -79,7 +79,7 @@ export const deleteAccountUseCase: OperationUseCase<
           operation: userAccountOperations.delete.id,
           workspacesDeleted: plan.workspacesToDelete.length,
           workspacesTransferred: plan.workspacesToTransfer.length,
-          ...(organizationId ? { organizationId } : {}),
+          ...organization,
         },
       },
     ])

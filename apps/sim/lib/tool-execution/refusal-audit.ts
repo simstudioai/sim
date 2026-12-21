@@ -1,10 +1,8 @@
 import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
-import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import {
-  resolveToolCallAuditAttribution,
-  type ToolCallAuditContext,
+  type AuditedToolCallContext,
+  describeToolCall,
 } from '@/lib/tool-execution/audit-attribution'
 import {
   CustomToolsNotAllowedError,
@@ -29,49 +27,25 @@ export type ToolRefusalReason =
   /** The caller's role in the workspace is too low for the tool. */
   | 'INSUFFICIENT_WORKSPACE_ROLE'
 
-type RefusedCallContext = ToolCallAuditContext &
-  Partial<
-    Pick<
-      InternalToolOperationContext,
-      'workspaceId' | 'organizationId' | 'workflowId' | 'executionId' | 'runId' | 'callerPrincipal'
-    >
-  >
-
 interface ToolRefusal {
   toolId: string
   reason: ToolRefusalReason
-  context: RefusedCallContext
+  context: AuditedToolCallContext
 }
 
 /** Records a tool call Sim refused to run, against whoever the run, chat or request acts for. Never throws. */
 export function recordToolRefusal({ toolId, reason, context }: ToolRefusal): void {
   try {
-    const { workspaceId, organizationId, workflowId, executionId, chatId, runId } = context
-    const attribution = context.callerPrincipal
-      ? resolvePrincipalAuditAttribution(context.callerPrincipal)
-      : resolveToolCallAuditAttribution(context)
-    const inRun =
-      !context.callerPrincipal &&
-      (!context.copilotToolExecution || Boolean(context.executorDelegationOrigin?.principal))
+    const { inRun, metadata, ...call } = describeToolCall(context)
     recordAccessDenied({
-      key: JSON.stringify([toolId, reason, inRun ? workflowId : chatId]),
+      key: JSON.stringify([toolId, reason, inRun ? context.workflowId : context.chatId]),
       params: {
-        workspaceId: workspaceId ?? null,
-        actorId: attribution ? attribution.actorId : null,
-        actorName: attribution ? attribution.actorName : 'Workflow execution',
+        ...call,
         action: AuditAction.ACCESS_DENIED,
         resourceType: AuditResourceType.TOOL,
         resourceId: toolId,
         description: `Refused to run the tool ${toolId}`,
-        metadata: {
-          toolId,
-          reason,
-          ...(!workspaceId && organizationId ? { organizationId } : {}),
-          ...(inRun ? { workflowId, executionId } : {}),
-          ...(chatId ? { chatId } : {}),
-          ...(runId ? { runId } : {}),
-          ...(attribution ? { actor: attribution.actor } : {}),
-        },
+        metadata: { toolId, reason, ...metadata },
       },
     })
   } catch (error) {

@@ -1,5 +1,5 @@
-import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
-import { createLogger, getRequestContext } from '@sim/logger'
+import { AuditAction, AuditResourceType, recordAccessDenied, servedRequest } from '@sim/audit'
+import { createLogger } from '@sim/logger'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 
 const logger = createLogger('ApiKeyRejectionAudit')
@@ -33,7 +33,6 @@ async function writeRejection(key: RejectedApiKey, reason: ApiKeyRejectionReason
     ? null
     : (key.organizationId ?? (await getMemberOrganizationId(key.ownerId)))
   if (!key.workspaceId && !organizationId) return
-  const headers = getRequestContext()?.headers
   recordAccessDenied({
     key: `${key.id}:${reason}`,
     params: {
@@ -49,7 +48,7 @@ async function writeRejection(key: RejectedApiKey, reason: ApiKeyRejectionReason
         reason,
         ...(key.ownerId ? { ownerId: key.ownerId } : {}),
       },
-      ...(headers ? { request: { headers } } : {}),
+      request: servedRequest(),
     },
   })
 }

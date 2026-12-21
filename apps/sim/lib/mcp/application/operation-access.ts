@@ -174,7 +174,7 @@ export function requireMcpOperationAccess(
   recordToolRefusal({
     toolId: createMcpToolId(call.serverId, call.name),
     reason: 'MCP_OPERATION_NOT_ALLOWED',
-    context: { callerPrincipal: call.principal, workspaceId: call.workspaceId, workflowId: '' },
+    context: { callerPrincipal: call.principal, workspaceId: call.workspaceId },
   })
   throw new OrchestrationError('forbidden', `MCP operation "${call.name}" is not permitted`)
 }

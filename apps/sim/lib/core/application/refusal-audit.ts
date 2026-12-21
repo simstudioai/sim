@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
+import { AuditAction, AuditResourceType, recordAccessDenied, servedRequest } from '@sim/audit'
 import {
   type Principal,
   resolvePrincipalAuditAttribution,
@@ -153,6 +153,7 @@ async function writeRefusal(
         reason,
         actor: caller.actor,
       },
+      ...(isOutsider ? { request: servedRequest() } : {}),
     },
   })
 }

@@ -101,6 +101,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   )
     return NextResponse.json({ error: capabilityRefusal('browser.saved_logins') }, { status: 403 })
 
+  const recordClaim = () =>
+    recordChatViewDesktopClaim({
+      toolCallId: toolCall.toolCallId,
+      toolName: toolCall.toolName,
+      run,
+    })
+
   if (toolCall.toolName === 'import_local_files') {
     if (typeof args.targetWorkspaceId !== 'string')
       return NextResponse.json({ error: 'A target workspace is required' }, { status: 400 })
@@ -139,11 +146,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           : {}),
       })
       if (outcome !== 'claimed') return refusedClaimResponse(outcome, alreadyStarted)
-      recordChatViewDesktopClaim({
-        toolCallId: toolCall.toolCallId,
-        toolName: toolCall.toolName,
-        run,
-      })
+      recordClaim()
     } else if (
       toolCall.status !== 'running' ||
       toolCall.claimedBy !== DESKTOP_TOOL_CLAIM_OWNER.files
@@ -164,11 +167,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         claimedBy: DESKTOP_TOOL_CLAIM_OWNER.files,
       })
       if (outcome !== 'claimed') return refusedClaimResponse(outcome, notPending)
-      recordChatViewDesktopClaim({
-        toolCallId: toolCall.toolCallId,
-        toolName: toolCall.toolName,
-        run,
-      })
+      recordClaim()
     } else if (toolCall.claimedBy !== null && toolCall.claimedBy !== DESKTOP_TOOL_CLAIM_OWNER.files)
       return notPending()
   }
@@ -191,11 +190,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       claimedBy: actionClaimOwner,
     })
     if (outcome !== 'claimed') return refusedClaimResponse(outcome, notPending)
-    recordChatViewDesktopClaim({
-      toolCallId: toolCall.toolCallId,
-      toolName: toolCall.toolName,
-      run,
-    })
+    recordClaim()
   }
 
   return NextResponse.json({

@@ -22,7 +22,7 @@ import { DataDrainCreate } from '@/ee/data-drains/components/data-drain-create'
 import { DataDrainDetail } from '@/ee/data-drains/components/data-drain-detail'
 import { useDataDrainRuns, useDataDrains } from '@/ee/data-drains/hooks/data-drains'
 import { CADENCE_LABELS, DESTINATION_LABELS, SOURCE_LABELS } from '@/ee/data-drains/labels'
-import { FAILING_RUN_THRESHOLD } from '@/ee/data-drains/lib/limits'
+import { FAILING_RUN_THRESHOLD, isFailingStreak } from '@/ee/data-drains/lib/limits'
 
 interface DataDrainsSettingsProps {
   organizationId: string
@@ -49,12 +49,7 @@ function DrainBadge({ organizationId, drain }: DrainBadgeProps) {
   )
   if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
   if (lastRunSucceeded) return null
-  const finished = (runs ?? [])
-    .filter((run) => run.status !== 'running')
-    .slice(0, FAILING_RUN_THRESHOLD)
-  const failing =
-    finished.length === FAILING_RUN_THRESHOLD && finished.every((run) => run.status === 'failed')
-  return failing ? (
+  return isFailingStreak((runs ?? []).filter((run) => run.status !== 'running')) ? (
     <Badge variant='red' size='sm' dot>
       Failing
     </Badge>

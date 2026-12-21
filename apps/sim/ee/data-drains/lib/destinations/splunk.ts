@@ -16,7 +16,7 @@ import {
   splunkEventEndpoint,
 } from '@/ee/data-drains/lib/destinations/splunk-config'
 import { parseNdjsonObjects, rowEventTime } from '@/ee/data-drains/lib/destinations/utils'
-import { fitRecord, jsonBytes } from '@/ee/data-drains/lib/reduced-record'
+import { serializeWithin } from '@/ee/data-drains/lib/reduced-record'
 import type { DrainDestination } from '@/ee/data-drains/lib/types'
 
 const logger = createLogger('DataDrainSplunkDestination')
@@ -227,17 +227,17 @@ export const splunkDestination: DrainDestination<SplunkConfig, SplunkCredentials
           fields,
         })
         const events = parseNdjsonObjects(body, { requireObject: true }).map((row, index) => {
-          const event = fitRecord(row as Record<string, unknown>, MAX_REQUEST_BYTES, (candidate) =>
-            jsonBytes(toHecEvent(candidate))
+          const event = serializeWithin(
+            row as Record<string, unknown>,
+            MAX_REQUEST_BYTES,
+            (candidate) => JSON.stringify(toHecEvent(candidate))
           )
-          const json = JSON.stringify(toHecEvent(event))
-          const bytes = Buffer.byteLength(json, 'utf8')
-          if (bytes > MAX_REQUEST_BYTES) {
+          if (event.bytes > MAX_REQUEST_BYTES) {
             throw new Error(
-              `Splunk event at index ${index} is ${bytes} bytes, exceeding the ${MAX_REQUEST_BYTES}-byte HEC request limit`
+              `Splunk event at index ${index} is ${event.bytes} bytes, exceeding the ${MAX_REQUEST_BYTES}-byte HEC request limit`
             )
           }
-          return { json, bytes }
+          return event
         })
 
         let batch: string[] = []
