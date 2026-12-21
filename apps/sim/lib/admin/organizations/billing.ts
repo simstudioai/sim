@@ -1,13 +1,13 @@
 import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db, dbReplica } from '@sim/db'
-import { member, organization } from '@sim/db/schema'
-import { count, eq } from 'drizzle-orm'
+import { organization } from '@sim/db/schema'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { setOrganizationUsageLimitAsAdmin } from '@/lib/admin/organization-usage-limit'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
+import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { getOrganizationSeatAnalytics } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -19,9 +19,9 @@ interface OrganizationInput {
 
 /** With billing off an organization is unmetered: no plan, unlimited seats and usage. */
 async function getUnbilledOrganizationSummary(organizationId: string) {
-  const [orgData, [memberCount]] = await Promise.all([
+  const [orgData, usedSeats] = await Promise.all([
     requireAdminOrganization(organizationId, { id: organization.id, name: organization.name }),
-    db.select({ count: count() }).from(member).where(eq(member.organizationId, organizationId)),
+    countMemberSeats(db, organizationId),
   ])
 
   return {
@@ -30,7 +30,7 @@ async function getUnbilledOrganizationSummary(organizationId: string) {
     subscriptionPlan: 'none',
     subscriptionStatus: 'none',
     totalSeats: Number.MAX_SAFE_INTEGER,
-    usedSeats: memberCount?.count || 0,
+    usedSeats,
     availableSeats: Number.MAX_SAFE_INTEGER,
     totalCurrentUsage: 0,
     totalUsageLimit: Number.MAX_SAFE_INTEGER,

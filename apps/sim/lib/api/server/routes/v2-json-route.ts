@@ -84,20 +84,21 @@ export class V2RouteInfrastructureError extends Error {
   }
 }
 
+type RouteParams = Record<string, string | string[] | undefined>
+
 /**
  * The v2 credential policy: an API key in `x-api-key`, or a Sim OAuth access
  * token as `Authorization: Bearer`.
  */
 export const v2ApiKeyAuth = {
-  authenticate(request: NextRequest) {
+  authenticate(request: NextRequest, { organizationId }: RouteParams = {}) {
     return authenticateV2Credential(
       readV2CredentialHeaders(request.headers),
-      getOAuthAccessTokenAudience()
+      getOAuthAccessTokenAudience(),
+      typeof organizationId === 'string' ? organizationId : undefined
     )
   },
 } as const
-
-type RouteParams = Record<string, string | string[] | undefined>
 
 /** How a v2 JSON route authenticates; {@link v2ApiKeyAuth} unless the credential depends on the path. */
 interface V2AuthPolicy {

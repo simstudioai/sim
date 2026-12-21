@@ -257,6 +257,7 @@ export function useSendWorkspaceInvitations() {
       emails,
       permission,
       membership,
+      seatClass,
       organizationId,
     }: SendInvitationsParams): Promise<SendInvitationsResult> => {
       const result = await requestJson(batchWorkspaceInvitationsContract, {
@@ -265,6 +266,7 @@ export function useSendWorkspaceInvitations() {
           emails,
           permission,
           membership,
+          seatClass,
           organizationId: organizationId ?? undefined,
         },
       })

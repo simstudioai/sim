@@ -30,6 +30,7 @@ export const ROUTE_FAMILIES = [
   '/knowledge/github/setup',
   '/login',
   '/marketplace/aws',
+  '/marketplace/zoom',
   '/o',
   '/o/[organizationId]',
   '/o/[organizationId]/access-requests',

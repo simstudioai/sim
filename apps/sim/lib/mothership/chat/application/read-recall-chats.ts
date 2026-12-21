@@ -113,16 +113,12 @@ export const readRecallChats = defineAuthorizedChatUseCase({
     }
     const planEnabled = await isPlanModeEnabled(context.userId)
     if (context.organizationId) {
-      const { role } = await authorizeOrganizationOperation(
+      const membership = await authorizeOrganizationOperation(
         principal,
         readRecallChatsOrganizationOperation,
         { organizationId: context.organizationId }
       )
-      await requireOrganizationBuildPermission({
-        organizationId: context.organizationId,
-        userId: context.userId,
-        role,
-      })
+      await requireOrganizationBuildPermission(membership)
       if (context.mode === 'plan' && !planEnabled)
         throw new OrchestrationError('not_found', 'Plan mode is unavailable')
     } else {

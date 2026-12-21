@@ -38,6 +38,10 @@ import {
   sendInvitationEmail,
 } from '@/lib/invitations/send'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import {
+  assertRoleFitsSeatClass,
+  assertSeatClassAllowsWorkspaces,
+} from '@/lib/organizations/members/seat-class'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,
@@ -173,6 +177,7 @@ async function ensureExistingMemberOrganizationRole({
     }
     /** The directory owns a provisioned member's organization role. */
     if (needsPromotion) {
+      assertRoleFitsSeatClass('admin', targetMembership.seatClass)
       await assertMembershipNotScimManaged({ organizationId, userId, executor: tx })
     }
     for (const workspaceId of context.targets.map((target) => target.workspaceId).sort()) {
@@ -580,6 +585,7 @@ export async function createWorkspaceInvitation({
   const existingMembership = existingUser ? await getUserOrganization(existingUser.id) : null
   const isExistingMember =
     organizationId !== null && existingMembership?.organizationId === organizationId
+  if (isExistingMember) assertSeatClassAllowsWorkspaces(existingMembership?.seatClass)
 
   /**
    * When the organization has made its identity provider the source of truth for

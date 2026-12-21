@@ -3781,6 +3781,13 @@
       "when": 1797878763272,
       "tag": "0540_organization_search_request",
       "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1797880635395,
+      "tag": "0541_member_seat_class",
+      "breakpoints": true
     }
   ]
 }

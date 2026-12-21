@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import { agentFileWriter } from '@/lib/glean/import/files/agent-writer'
 import { artifactFileWriter } from '@/lib/glean/import/files/artifact-writer'
 import { chatFileWriter } from '@/lib/glean/import/files/chat'
@@ -11,6 +12,7 @@ import { memoryKind } from '@/lib/glean/import/memories/store'
 import { signedInGlean } from '@/lib/glean/import/signed-in-source'
 import type { GleanImportSource } from '@/lib/glean/import/source'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
+import { isSearchOnlyMember } from '@/lib/organizations/members/seat-class'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 
 /** The one place that says where Glean is read from and which kinds Sim can write. */
@@ -23,7 +25,11 @@ export const gleanImportWiring: {
 } = {
   source: signedInGlean,
   kinds: [
-    importWith(meetingWriter, { isAvailable: isMeetingsEnabled }),
+    importWith(meetingWriter, {
+      isAvailable: async (organizationId, userId) =>
+        (await isMeetingsEnabled(organizationId)) &&
+        !(await isSearchOnlyMember(db, organizationId, userId)),
+    }),
     importWith(artifactFileWriter),
     importWith(goLinkWriter, { isAvailable: isSimLinksEnabled }),
     importWith(projectFileWriter),

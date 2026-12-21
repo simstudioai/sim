@@ -3,8 +3,8 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { meetingParams } from '@/lib/api/contracts/meetings'
 import { getSession } from '@/lib/auth'
-import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import PageLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingPage } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-page'
@@ -26,7 +26,8 @@ export default async function MeetingRoute({ params }: MeetingRouteProps) {
         isInviteFlow: false,
       })
     )
-  if (!(await isMeetingsEnabled(organizationId))) notFound()
+  const context = await getOrganizationSurfaceContext(organizationId, session.user.id)
+  if (!context?.meetingsAvailable) notFound()
   return (
     <Suspense fallback={<PageLoading />}>
       <MeetingPage key={meetingId} organizationId={organizationId} meetingId={meetingId} />

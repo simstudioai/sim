@@ -120,11 +120,9 @@ describe("a chat's other chats", () => {
       expect(await readRecallChats.execute({ principal: organizationPrincipal(), input })).toEqual(
         expected
       )
-      expect(build).toHaveBeenCalledWith({
-        organizationId: 'org-1',
-        userId: 'actor',
-        role: 'member',
-      })
+      expect(build).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: 'org-1', userId: 'actor', role: 'member' })
+      )
     }
   )
 

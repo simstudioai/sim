@@ -2877,6 +2877,13 @@ export const organizationSearchHistory = pgTable(
   ]
 )
 
+/**
+ * What a membership includes. A `platform` member uses a seat; a `search` member has Sim Search
+ * only, uses no seat, and reaches no workspace of the organization. Owners and admins are always
+ * `platform`: the application refuses a promotion rather than a constraint failing it.
+ */
+export type MemberSeatClass = 'platform' | 'search'
+
 export const member = pgTable(
   'member',
   {
@@ -2889,11 +2896,16 @@ export const member = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     /** 'admin' or 'member' - team-level permissions only */
     role: text('role').notNull(),
+    seatClass: text('seat_class').$type<MemberSeatClass>().notNull().default('platform'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => ({
     userIdUnique: uniqueIndex('member_user_id_unique').on(table.userId), // Users can only belong to one org
     organizationIdIdx: index('member_organization_id_idx').on(table.organizationId),
+    seatClassCheck: check(
+      'member_seat_class_check',
+      sql`${table.seatClass} IN ('platform', 'search')`
+    ),
   })
 )
 
@@ -3405,6 +3417,8 @@ export const invitation = pgTable(
       .notNull()
       .default('internal'),
     role: text('role').notNull(),
+    /** The class the invitee joins with. A `search` invitation carries no workspace grants. */
+    seatClass: text('seat_class').$type<MemberSeatClass>().notNull().default('platform'),
     status: invitationStatusEnum('status').notNull().default('pending'),
     token: text('token').notNull().unique(),
     expiresAt: timestamp('expires_at').notNull(),
@@ -3418,6 +3432,10 @@ export const invitation = pgTable(
     pendingPerOrgEmailUnique: uniqueIndex('invitation_pending_email_org_unique')
       .on(table.email, table.organizationId)
       .where(sql`${table.status} = 'pending' AND ${table.organizationId} IS NOT NULL`),
+    seatClassCheck: check(
+      'invitation_seat_class_check',
+      sql`${table.seatClass} IN ('platform', 'search')`
+    ),
   })
 )
 
@@ -7049,8 +7067,14 @@ export const ssoProvider = pgTable(
      * Defaults to true to preserve existing providers during a rolling deploy.
      */
     jitProvisioningEnabled: boolean('jit_provisioning_enabled').notNull().default(true),
+    /** The class a member provisioned by a first sign-in through this provider joins with. */
+    jitSeatClass: text('jit_seat_class').$type<MemberSeatClass>().notNull().default('platform'),
   },
   (table) => ({
+    jitSeatClassCheck: check(
+      'sso_provider_jit_seat_class_check',
+      sql`${table.jitSeatClass} IN ('platform', 'search')`
+    ),
     // Better Auth resolves providers by `providerId` alone (no org scoping), so
     // a duplicate makes registration and updates ambiguous across tenants.
     providerIdUnique: uniqueIndex('sso_provider_provider_id_unique').on(table.providerId),
@@ -10570,6 +10594,8 @@ export interface ScimConnectionSettings {
    * the directory is the only way into the organization.
    */
   disableJit?: boolean
+  /** The class a member the directory provisions joins with; `platform` when unset. */
+  defaultSeatClass?: MemberSeatClass
 }
 
 /** One email address as the identity provider supplied it. */

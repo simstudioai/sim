@@ -1,7 +1,13 @@
 import { db } from '@sim/db'
-import { member, organization, workspace, type WorkspaceMode } from '@sim/db/schema'
+import {
+  member,
+  type MemberSeatClass,
+  organization,
+  workspace,
+  type WorkspaceMode,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import {
@@ -42,16 +48,22 @@ const logger = createLogger('WorkspacePolicy')
 /** Permission only: quotas and subscription availability are enforced when a workspace is created. */
 export function canCreateOrganizationWorkspace(
   role: OrganizationRole | null,
+  seatClass: MemberSeatClass,
   config: PermissionGroupConfig | null
 ): boolean {
   return (
-    organizationWorkspaceCreationRoleAllowed(role) &&
+    organizationWorkspaceCreationRoleAllowed(role, seatClass) &&
     !capabilityDeniedBy('workspace.create', config)
   )
 }
 
-function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
-  return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
+function organizationWorkspaceCreationRoleAllowed(
+  role: string | null | undefined,
+  seatClass: MemberSeatClass | undefined
+): boolean {
+  return (
+    Boolean(role) && !isSearchOnlySeat(seatClass) && (!isBillingEnabled || isOrgAdminRole(role))
+  )
 }
 
 /** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
@@ -298,10 +310,17 @@ export async function lockWorkspaceCreationContext(
 
   let billedAccountUserId = userId
   if (organizationId) {
+    if (isSearchOnlySeat(currentMembership?.seatClass)) {
+      throw new WorkspaceCreationContextChangedError()
+    }
     if (isBillingEnabled) {
       if (
         !currentMembership ||
-        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+        (!grant &&
+          !organizationWorkspaceCreationRoleAllowed(
+            currentMembership.role,
+            currentMembership.seatClass
+          ))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
@@ -572,11 +591,21 @@ export async function getWorkspaceCreationPolicy({
   pinOrganization = false,
 }: GetWorkspaceCreationPolicyParams): Promise<WorkspaceCreationPolicy> {
   const membership = await getUserOrganization(userId)
-  const organizationId = pinOrganization
+  const requestedOrganizationId = pinOrganization
     ? (activeOrganizationId ?? null)
     : (activeOrganizationId ?? membership?.organizationId ?? null)
+  /**
+   * A Search-only member creates nothing in the organization. What they create without naming it is
+   * a personal workspace on their own plan, as for someone in no organization.
+   */
+  const searchOnlyInOrganization =
+    requestedOrganizationId !== null &&
+    requestedOrganizationId === membership?.organizationId &&
+    isSearchOnlySeat(membership.seatClass)
+  const organizationId =
+    searchOnlyInOrganization && !pinOrganization ? null : requestedOrganizationId
   const orgRole =
-    organizationId == null
+    organizationId == null || searchOnlyInOrganization
       ? undefined
       : membership?.organizationId === organizationId
         ? membership.role
@@ -638,13 +667,13 @@ export async function getWorkspaceCreationPolicy({
     }
   }
 
-  if (activeOrganizationId && !orgRole) {
-    const billedAccountUserId = await requireOrganizationOwnerId(activeOrganizationId)
+  if (organizationId && !orgRole) {
+    const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
     return {
       canCreate: false,
       workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-      organizationId: activeOrganizationId,
+      organizationId,
       billedAccountUserId,
       maxWorkspaces: null,
       currentWorkspaceCount: 0,
@@ -712,7 +741,7 @@ export async function getWorkspaceCreationPolicy({
     ) {
       const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
-      if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+      if (!organizationWorkspaceCreationRoleAllowed(orgRole, membership?.seatClass)) {
         return {
           canCreate: false,
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
@@ -750,7 +779,7 @@ export async function getWorkspaceCreationPolicy({
      * of the hierarchy, so there is no purview to escape, and after a
      * downgrade they are usually back on a personal plan they still pay for.
      */
-    if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+    if (!organizationWorkspaceCreationRoleAllowed(orgRole, membership?.seatClass)) {
       return {
         canCreate: false,
         workspaceMode: WORKSPACE_MODE.ORGANIZATION,

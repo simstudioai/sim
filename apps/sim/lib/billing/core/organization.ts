@@ -13,6 +13,7 @@ import { readSoftMemberUsage } from '@/lib/billing/core/reporting-usage-cache'
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { memberSeatCount } from '@/lib/billing/organizations/seat-usage'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
@@ -39,6 +40,8 @@ interface OrganizationUsageData {
   subscriptionPlan: string
   subscriptionStatus: string
   totalSeats: number
+  /** Seats committed members use; `usedSeats` adds pending invitations. */
+  memberSeats: number
   usedSeats: number
   seatsCount: number
   totalCurrentUsage: number
@@ -218,7 +221,7 @@ export async function getOrganizationBillingData(
     const offset = Math.max(0, memberPage.offset ?? 0)
     const [memberAggregateRows, membersWithUsage] = await Promise.all([
       executor
-        .select({ total: count() })
+        .select({ total: count(), seats: memberSeatCount })
         .from(member)
         .where(eq(member.organizationId, organizationId)),
       executor
@@ -310,7 +313,8 @@ export async function getOrganizationBillingData(
 
     const averageUsagePerMember = membersTotal > 0 ? totalCurrentUsage / membersTotal : 0
 
-    const usedSeats = membersTotal + pendingSeats
+    const memberSeats = memberAggregate?.seats ?? 0
+    const usedSeats = memberSeats + pendingSeats
 
     return {
       organizationId,
@@ -318,6 +322,7 @@ export async function getOrganizationBillingData(
       subscriptionPlan: subscription.plan,
       subscriptionStatus: subscription.status || 'inactive',
       totalSeats: effectiveSeats,
+      memberSeats,
       usedSeats,
       seatsCount: licensedSeats,
       totalCurrentUsage: roundCurrency(totalCurrentUsage),

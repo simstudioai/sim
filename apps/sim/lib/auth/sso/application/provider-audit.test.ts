@@ -5,6 +5,7 @@ const provider = {
   issuer: 'https://idp.example.com',
   domain: 'example.com',
   jitProvisioningEnabled: true,
+  jitSeatClass: 'platform' as const,
   oidcConfig: null,
   samlConfig: null,
 }

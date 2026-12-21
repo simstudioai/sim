@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
+import { memberSeatClassSchema, organizationRoleSchema } from '@/lib/api/contracts/primitives'
 
 export const rosterWorkspaceAccessSchema = z.object({
   workspaceId: z.string(),
@@ -22,6 +22,8 @@ export const rosterMemberSchema = z.object({
   memberId: z.string(),
   userId: z.string(),
   role: z.enum(['owner', 'admin', 'member', 'external']),
+  /** Whether a member uses a seat or is Search-only. Absent for an outside collaborator. */
+  seatClass: memberSeatClassSchema.optional(),
   createdAt: z.string(),
   name: z.string(),
   email: z.string(),
@@ -43,6 +45,7 @@ export const rosterPendingInvitationSchema = z.object({
   id: z.string(),
   email: z.string(),
   role: z.string(),
+  seatClass: memberSeatClassSchema.optional(),
   kind: z.enum(['organization', 'workspace']),
   membershipIntent: z.enum(['internal', 'external']).optional(),
   createdAt: z.string(),

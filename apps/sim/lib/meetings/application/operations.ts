@@ -1,10 +1,14 @@
 import { defineOperation } from '@/lib/core/application/operation'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 
-const member = { minimumRole: 'member', principalKinds: ['session'] } as const
+/** Meetings are no part of Sim Search, so a Search-only member reaches none of these. */
+const member = { minimumRole: 'member', requiresSeat: true, principalKinds: ['session'] } as const
+/** Ending a recording stays open to someone who became Search-only while it ran. */
+const recorder = { minimumRole: 'member', principalKinds: ['session'] } as const
 /** Only the realtime relay, for the person whose socket it is. No request of theirs reaches these. */
 const relay = {
   minimumRole: 'member',
+  requiresSeat: true,
   principalKinds: ['organization_delegated'],
   delegationAudience: 'sim:meeting-documents',
   delegatedServices: ['realtime'],
@@ -13,6 +17,7 @@ const admin = { minimumRole: 'admin', principalKinds: ['session'] } as const
 /** What the public API also serves, to a personal API key or an OAuth app acting for a member. */
 const reader = {
   minimumRole: 'member',
+  requiresSeat: true,
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
   oauthScope: 'api:read',
 } as const
@@ -63,13 +68,13 @@ export const meetingOperations = {
   stop: defineOrganizationOperation({
     id: 'organization.meetings.stop',
     capability: 'none',
-    ...member,
+    ...recorder,
   }),
   // permission-group-exempt: audio of a recording already ended is reported, as its Stop is.
   reportAudio: defineOrganizationOperation({
     id: 'organization.meetings.audio.report',
     capability: 'none',
-    ...member,
+    ...recorder,
   }),
   // permission-group-exempt: people see only meetings they recorded or were given.
   list: defineOrganizationOperation({

@@ -1,5 +1,5 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
 import { canonicalJson } from '@sim/utils/object'
@@ -70,6 +70,7 @@ import {
 } from '@/lib/knowledge/live/dates'
 import {
   availableFirstParty,
+  type FirstPartyAsker,
   readFirstParty,
   searchFirstParty,
 } from '@/lib/knowledge/live/first-party'
@@ -542,7 +543,7 @@ function nothingSearchedGuidance(
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }): Promise<LiveKnowledgeSearchData> {
+  async execute({ principal, input, seatClass }): Promise<LiveKnowledgeSearchData> {
     /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
     const userId = requirePrincipalSubjectUserId(principal)
@@ -609,8 +610,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       queries || input.onContributions
         ? undefined
         : searchFirstParty(
-            principal,
-            input,
+            { principal, owner: input, seatClass },
             { query: input.query, limit: input.topK, filters, involving: input.involving },
             searchSignal
           )
@@ -1534,12 +1534,12 @@ async function readLinkedDocument(
 /** Reads a document Sim itself holds, such as a meeting. */
 async function readFirstPartyDocument(
   input: LiveReadInput,
-  principal: Principal,
+  asker: FirstPartyAsker,
   owner: string,
   signal: AbortSignal
 ) {
   const reference = readFirstPartyReference(input.documentId, owner)
-  const document = await waitWithAbort(readFirstParty(principal, input, reference), signal)
+  const document = await waitWithAbort(readFirstParty(asker, reference), signal)
   return {
     documentId: input.documentId,
     reference: { provider: reference.source, kind: reference.kind },
@@ -1551,7 +1551,7 @@ async function readFirstPartyDocument(
 const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.readDocument,
   resolveContext: ({ input }: { input: LiveReadInput }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }) {
+  async execute({ principal, input, seatClass }) {
     /** Live provider documents carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
     const userId = requirePrincipalSubjectUserId(principal)
@@ -1576,7 +1576,7 @@ const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
     const { documentId, reference, account, document } = links
       ? await readLinkedDocument(input, userId, links, owner, signal)
       : isFirstPartyReference(input.documentId)
-        ? await readFirstPartyDocument(input, principal, owner, signal)
+        ? await readFirstPartyDocument(input, { principal, owner: input, seatClass }, owner, signal)
         : await readReferencedDocument(input, userId, owner, signal)
     if (!matchesLiveFilters(document, documentId, reference.provider, input.filters))
       throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
@@ -1630,11 +1630,11 @@ export const readLiveDocument = instrumentReadUseCase(liveDocumentRead)
 export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.listPersonalSearchIntegrations,
   resolveContext: ({ input }: { input: ResourceOwner }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }) {
+  async execute({ principal, input, seatClass }) {
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     const [accounts, firstParty] = await Promise.all([
       listLiveAccounts(input, requirePrincipalSubjectUserId(principal)),
-      availableFirstParty(principal, input),
+      availableFirstParty({ principal, owner: input, seatClass }),
     ])
     return {
       backend: 'live' as const,

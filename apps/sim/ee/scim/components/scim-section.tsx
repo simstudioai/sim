@@ -11,6 +11,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSelect,
+  ChipSwitch,
   ChipTag,
   Expandable,
   ExpandableContent,
@@ -20,9 +21,11 @@ import {
 } from '@sim/emcn'
 import { Key } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type {
   ScimActivityEntry,
+  ScimConnectionSettingsInput,
   ScimConnectionView,
   ScimCredentialView,
 } from '@/lib/api/contracts/organization-scim'
@@ -166,6 +169,7 @@ interface ConnectionDetailsProps {
 }
 
 function ConnectionDetails({ organizationId, connection, active }: ConnectionDetailsProps) {
+  const { instanceOrganization } = useDeploymentShape()
   const configure = useConfigureScimConnection()
   const issueCredential = useIssueScimCredential()
   const revokeCredential = useRevokeScimCredential()
@@ -186,10 +190,10 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
   const pendingRevoke =
     connection.credentials.find((credential) => credential.id === pendingRevokeId) ?? null
 
-  async function handleToggleSetting(key: (typeof SETTING_TOGGLES)[number]['key'], value: boolean) {
+  /** Only the changed key is sent; the server merges it, so a concurrent edit elsewhere is not reverted. */
+  async function handleChangeSetting(settings: ScimConnectionSettingsInput) {
     try {
-      /** Only the changed key is sent; the server merges it, so a concurrent edit elsewhere is not reverted. */
-      await configure.mutateAsync({ organizationId, settings: { [key]: value } })
+      await configure.mutateAsync({ organizationId, settings })
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to update setting'))
     }
@@ -328,11 +332,30 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                   <Switch
                     id={`scim-${toggle.key}`}
                     checked={connection.settings[toggle.key] ?? false}
-                    onCheckedChange={(checked) => void handleToggleSetting(toggle.key, checked)}
+                    onCheckedChange={(checked) =>
+                      void handleChangeSetting({ [toggle.key]: checked })
+                    }
                     disabled={configure.isPending}
                   />
                 </div>
               ))}
+              {!instanceOrganization && (
+                <div className='flex items-center justify-between gap-4'>
+                  <div className='flex flex-col gap-1'>
+                    <Label>Access for new members</Label>
+                    <p className='text-caption text-[var(--text-muted)]'>
+                      Search-only members have Sim Search and use no seat.
+                    </p>
+                  </div>
+                  <ChipSwitch
+                    value={connection.settings.defaultSeatClass ?? 'platform'}
+                    onChange={(defaultSeatClass) => void handleChangeSetting({ defaultSeatClass })}
+                    aria-label='Access for new directory members'
+                    options={SEAT_CLASS_OPTIONS}
+                    disabled={configure.isPending}
+                  />
+                </div>
+              )}
             </div>
           </ExpandableContent>
         </Expandable>

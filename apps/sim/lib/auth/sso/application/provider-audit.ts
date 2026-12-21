@@ -1,3 +1,4 @@
+import type { MemberSeatClass } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
@@ -6,6 +7,7 @@ interface AuditableSsoProvider {
   issuer: string
   domain: string
   jitProvisioningEnabled: boolean
+  jitSeatClass: MemberSeatClass
   oidcConfig: string | null
   samlConfig: string | null
 }
@@ -57,6 +59,7 @@ export function auditedSsoProvider(provider: AuditableSsoProvider): Record<strin
     issuer: provider.issuer,
     domain: provider.domain,
     jitProvisioningEnabled: provider.jitProvisioningEnabled,
+    jitSeatClass: provider.jitSeatClass,
   }
   if (provider.oidcConfig) {
     const config = parseConfig(provider.oidcConfig)

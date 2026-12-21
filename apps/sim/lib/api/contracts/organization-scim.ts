@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { memberSeatClassSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 /**
@@ -15,6 +15,8 @@ const scimScopeSchema = z.enum(['users:read', 'users:write', 'groups:read', 'gro
 const scimConnectionSettingsSchema = z.object({
   lockManualMembership: z.boolean().optional(),
   disableJit: z.boolean().optional(),
+  /** What a member the directory provisions joins with; `platform` when unset. */
+  defaultSeatClass: memberSeatClassSchema.optional(),
 })
 export type ScimConnectionSettingsInput = z.input<typeof scimConnectionSettingsSchema>
 

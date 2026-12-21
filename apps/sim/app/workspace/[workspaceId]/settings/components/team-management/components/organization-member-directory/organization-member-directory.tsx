@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import { Avatar, ChipTag } from '@sim/emcn'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -90,7 +91,8 @@ export function OrganizationMemberDirectory({
       badge: (
         <span className='flex items-center gap-2'>
           {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
-          {canManage && (
+          {isSearchOnlySeat(member.seatClass) && <ChipTag variant='gray'>Search-only</ChipTag>}
+          {canManage && !isSearchOnlySeat(member.seatClass) && (
             <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
               {describeWorkspaces(member, hasTeamWorkspaces)}
             </span>
@@ -137,7 +139,9 @@ export function OrganizationMemberDirectory({
           <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
             {invitation.workspaces.length > 0
               ? `Invite pending · ${describeGrants(invitation.workspaces)}`
-              : 'Invite pending'}
+              : isSearchOnlySeat(invitation.seatClass)
+                ? 'Invite pending · Search-only'
+                : 'Invite pending'}
           </span>
         }
         trailing={

@@ -35,6 +35,7 @@ const MEMBERSHIP_OPTIONS = [
   { value: 'member', label: 'Member' },
   { value: 'admin', label: 'Admin' },
   { value: 'external', label: 'External' },
+  { value: 'search', label: 'Search-only' },
 ] as const
 
 type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']
@@ -42,6 +43,7 @@ type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']
 const MEMBERSHIP_HINTS: Partial<Record<Membership, string>> = {
   external:
     'Access to the selected workspaces only. Does not use a seat. Only for people already on a paid Sim plan.',
+  search: 'Sim Search only, no workspaces. Does not use a seat.',
 }
 
 const EMPTY_WORKSPACE_IDS: string[] = []
@@ -152,7 +154,8 @@ export function InviteModal({
   const membershipOptions = MEMBERSHIP_OPTIONS.filter(
     (option) =>
       (option.value !== 'admin' || canGrantOrganizationAdmin) &&
-      (option.value !== 'external' || !organizationOnly)
+      (option.value !== 'external' || !organizationOnly) &&
+      (option.value !== 'search' || organizationOnly)
   )
   const canViewOrganizationBilling = canGrantOrganizationAdmin
 
@@ -176,8 +179,8 @@ export function InviteModal({
    * hard block here refused batches the API would have accepted, so this warns
    * and lets the send proceed — per-email failures come back with reasons.
    */
-  const mayExceedSeatCapacity =
-    hasSeatData && membership !== 'external' && emails.length > availableSeats
+  const usesSeat = membership !== 'external' && membership !== 'search'
+  const mayExceedSeatCapacity = hasSeatData && usesSeat && emails.length > availableSeats
   const seatLimitReason = mayExceedSeatCapacity
     ? `Only ${availableSeats} seat${availableSeats === 1 ? '' : 's'} available. Invites beyond that may fail. External collaborators and existing members do not use seats.`
     : null
@@ -190,7 +193,7 @@ export function InviteModal({
     ? organizationBillingData?.data?.seatCapKind
     : 'on-demand'
   const seatChargeHint =
-    billingEnabled && canInvite && membership !== 'external'
+    billingEnabled && canInvite && usesSeat
       ? seatCapKind === 'baseline'
         ? 'New members past your contracted seats are billed at the next seat true-up.'
         : seatCapKind === 'on-demand'
@@ -226,7 +229,9 @@ export function InviteModal({
         workspaceIds: selectedWorkspaceIds,
         emails,
         permission: access,
-        membership: isOrganizationInvite ? membership : undefined,
+        ...(membership === 'search'
+          ? ({ membership: 'member', seatClass: 'search' } as const)
+          : { membership: isOrganizationInvite ? membership : undefined }),
         organizationId,
       },
       {
