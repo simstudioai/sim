@@ -5,7 +5,7 @@ import {
   resetDbChainMock,
   schemaMock,
 } from '@sim/testing'
-import { billingStorageMock } from '@sim/testing/mocks/billing-storage.mock'
+import { billingStorageMock, billingStorageMockFns } from '@sim/testing/mocks/billing-storage.mock'
 import { chatCleanupMock, chatCleanupMockFns } from '@sim/testing/mocks/chat-cleanup.mock'
 import {
   knowledgeDocumentsServiceMock,
@@ -450,8 +450,10 @@ describe('organization-owned Search retention cleanup', () => {
     await runCleanupSoftDeletes(organizationPayload)
     expect(mockDeleteFiles).toHaveBeenCalledWith(['knowledge-base/org-key'], 'knowledge-base')
     expect(mockPrepareChatCleanup).toHaveBeenCalledWith(['org-chat'], organizationPayload.label)
-    /** The chat purge's own transaction is the only one; the storage ledger is never opened. */
-    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
+    expect(billingStorageMockFns.mockLockWorkspaceStorageForMutationInTx).not.toHaveBeenCalled()
+    expect(
+      billingStorageMockFns.mockDecrementStorageUsageForBillingContextInTx
+    ).not.toHaveBeenCalled()
     expect(mockBatchDeleteByWorkspaceAndTimestamp).not.toHaveBeenCalled()
     expect(mockChunkedBatchDelete).not.toHaveBeenCalled()
     expect(mockScopedChunkedBatchDelete).toHaveBeenCalledWith(

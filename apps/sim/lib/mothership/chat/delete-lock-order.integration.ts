@@ -670,14 +670,14 @@ describe('writing a chat while its owner is deleted or changed', () => {
   /** A deletion that runs alongside the organization's, over the same chats. */
   it.each<[string, (userId: string, runs: SeededRun[]) => Promise<boolean>]>([
     [
-      'the sweep settles a former member’s runs in it',
+      'the sweep settles runs in its chats',
       async (_userId, runs) => {
         const { settledRunIds } = await sweepOrphanedRuns()
         return runs.every(({ runId }) => settledRunIds.includes(runId))
       },
     ],
     [
-      'a former member deletes their account',
+      'someone with live runs in its chats deletes their account',
       async (userId) => {
         await deleteUserAccount(userId, { recordIdentity: false })
         return true
@@ -686,6 +686,7 @@ describe('writing a chat while its owner is deleted or changed', () => {
   ])('deletes an organization while %s', async (_name, remove) => {
     const { organizationId } = await seedOrganizationChat()
     const userId = await seedUser()
+    /** Their own workspace, as every account has one. */
     await seedWorkspace(userId)
     const seeded = [
       await seedRun({ userId, organizationId }),

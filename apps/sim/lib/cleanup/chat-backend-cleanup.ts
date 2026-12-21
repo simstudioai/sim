@@ -1,7 +1,17 @@
 import { db } from '@sim/db'
 import { copilotChats, copilotRuns, organization, workflow, workspace } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, eq, inArray, isNull, or, type SQL, sql, type SQLWrapper } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+  type SQLWrapper,
+} from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import {
@@ -16,6 +26,7 @@ import {
 import { env } from '@/lib/core/config/env'
 import { enqueueOutboxEvents, MAX_BULK_ENQUEUE_EVENTS } from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { TERMINAL_RUN_STATUSES } from '@/lib/mothership/async-runs/repository'
 
 /** Most chat ids, or stored files, one cleanup event carries, so one handler run stays bounded. */
 const CHAT_BACKEND_CLEANUP_BATCH_SIZE = 100
@@ -208,22 +219,25 @@ export function deleteChatsForRemoval(
  * Locks every chat an account removal is about to cascade away ({@link lockChatsForRemovalTx}).
  * The caller already holds the account and the workspaces. Chats on the account's workflows in
  * workspaces that survive are left out: those workflows are handed over before the account goes.
- * The workspaces and organizations of the account's own chats are held first, as chat writers hold
- * them: stopping the account's runs writes Stops naming them.
+ * The workspaces and organizations of the account's live runs are held first, as chat writers hold
+ * them: stopping those runs writes Stops naming them. The held account admits no new run.
  */
 export async function lockAccountRemovalChatsTx(
   tx: DbTransaction,
   { userId, workspaceIds }: { userId: string; workspaceIds: string[] }
 ): Promise<void> {
-  const own = eq(copilotChats.userId, userId)
-  const ownChatOwners = (owner: AnyPgColumn) =>
-    tx.select({ id: owner }).from(copilotChats).where(own)
+  const liveRuns = and(
+    eq(copilotRuns.userId, userId),
+    notInArray(copilotRuns.status, TERMINAL_RUN_STATUSES)
+  )
+  const liveRunOwners = (owner: AnyPgColumn) =>
+    tx.select({ id: owner }).from(copilotRuns).where(liveRuns)
   await lockRowsTx(
     tx,
     tx
       .select({ id: workspace.id })
       .from(workspace)
-      .where(inArray(workspace.id, ownChatOwners(copilotChats.workspaceId)))
+      .where(inArray(workspace.id, liveRunOwners(copilotRuns.workspaceId)))
       .orderBy(workspace.id)
       .for('key share')
   )
@@ -232,7 +246,7 @@ export async function lockAccountRemovalChatsTx(
     tx
       .select({ id: organization.id })
       .from(organization)
-      .where(inArray(organization.id, ownChatOwners(copilotChats.organizationId)))
+      .where(inArray(organization.id, liveRunOwners(copilotRuns.organizationId)))
       .orderBy(organization.id)
       .for('key share')
   )
@@ -242,7 +256,7 @@ export async function lockAccountRemovalChatsTx(
   const removed = tx
     .select(chatId)
     .from(copilotChats)
-    .where(or(own, inArray(copilotChats.workspaceId, workspaceIds)))
+    .where(or(eq(copilotChats.userId, userId), inArray(copilotChats.workspaceId, workspaceIds)))
     .unionAll(
       tx
         .select(chatId)

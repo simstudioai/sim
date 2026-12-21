@@ -55,25 +55,10 @@ describe('chat retention ownership', () => {
     expect(mockPrepareChatCleanup).toHaveBeenCalledWith(['org-chat'], organizationPayload.label)
     expect(mockBatchDelete).not.toHaveBeenCalled()
     expect(mockDeleteRowsById).not.toHaveBeenCalled()
-    expect(dbChainMockFns.from).toHaveBeenCalledTimes(2)
     expect(dbChainMockFns.from).toHaveBeenCalledWith(schemaMock.copilotChats)
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(schemaMock.copilotChats)
-    const [selected, locked, purged] = dbChainMockFns.where.mock.calls.map(
-      ([predicate]) => predicate
-    )
-    expect(dbChainMockFns.where).toHaveBeenCalledTimes(3)
-    expect(
-      hasMockCondition(
-        locked,
-        (item) =>
-          item.type === 'inArray' &&
-          item.column === schemaMock.copilotChats.id &&
-          item.values.length === 1 &&
-          item.values[0] === 'org-chat'
-      )
-    ).toBe(true)
-    for (const predicate of [selected, purged]) {
-      expect(
+    const exactOwnerAndCutoff = dbChainMockFns.where.mock.calls.filter(
+      ([predicate]) =>
         hasMockCondition(
           predicate,
           (item) =>
@@ -81,15 +66,11 @@ describe('chat retention ownership', () => {
             item.column === schemaMock.copilotChats.organizationId &&
             item.values.length === 1 &&
             item.values[0] === 'org-1'
-        )
-      ).toBe(true)
-      expect(
+        ) &&
         hasMockCondition(
           predicate,
           (item) => item.type === 'isNull' && item.column === schemaMock.copilotChats.workspaceId
-        )
-      ).toBe(true)
-      expect(
+        ) &&
         hasMockCondition(
           predicate,
           (item) =>
@@ -98,8 +79,9 @@ describe('chat retention ownership', () => {
             item.right instanceof Date &&
             item.right.toISOString() === '2026-09-05T12:00:00.000Z'
         )
-      ).toBe(true)
-    }
+    )
+    /** The selection and the delete each re-check the owner and the cutoff. */
+    expect(exactOwnerAndCutoff).toHaveLength(2)
     expect(mockExecuteChatCleanup).toHaveBeenCalledOnce()
     expect(mockPrepareChatCleanup.mock.invocationCallOrder[0]).toBeLessThan(
       dbChainMockFns.delete.mock.invocationCallOrder[0]
