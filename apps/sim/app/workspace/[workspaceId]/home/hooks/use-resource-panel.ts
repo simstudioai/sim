@@ -264,6 +264,16 @@ export function useChatResourcePanel(
     [setActiveResourceId, clearResourceActivity]
   )
 
+  /** Shows a resource the user asked for by name, wherever the panel was. */
+  const showResourceFromUser = useCallback(
+    (resourceId: string) => {
+      setResourceCollapseOwnedByUser(false)
+      selectResourceFromUser(resourceId)
+      setResourceCollapsed(false)
+    },
+    [selectResourceFromUser, setResourceCollapsed, setResourceCollapseOwnedByUser]
+  )
+
   const desktopTabResourceOptions = {
     scopeId: desktopScopeId,
     resources,
@@ -272,18 +282,17 @@ export function useChatResourcePanel(
     addResource,
     removeResource,
     selectResource: selectResourceFromUser,
+    showResource: showResourceFromUser,
     onResourceEvent: onDesktopTabEvent,
   }
 
   const addResourceFromUser = useCallback(
     (resource: MothershipResource) => {
-      setResourceCollapseOwnedByUser(false)
       resourceSelectionOwnedByUserRef.current = true
       addResource(resource)
-      selectResourceFromUser(getChatResourceSelectionId(resource))
-      setResourceCollapsed(false)
+      showResourceFromUser(getChatResourceSelectionId(resource))
     },
-    [addResource, selectResourceFromUser, setResourceCollapsed, setResourceCollapseOwnedByUser]
+    [addResource, showResourceFromUser]
   )
 
   const handleResourceResizePointerDown = useCallback(
@@ -335,10 +344,20 @@ export function useChatResourcePanel(
       return
     }
     setResourceCollapsed(false)
+    if (effectiveActiveResourceIdRef.current) {
+      clearResourceActivity(effectiveActiveResourceIdRef.current)
+    }
     setSkipResourceTransition(true)
     const id = requestAnimationFrame(() => setSkipResourceTransition(false))
     return () => cancelAnimationFrame(id)
-  }, [isCompactLayout, panelFits, resources, resourceCollapseOwnedByUser, setResourceCollapsed])
+  }, [
+    isCompactLayout,
+    panelFits,
+    resources,
+    resourceCollapseOwnedByUser,
+    clearResourceActivity,
+    setResourceCollapsed,
+  ])
 
   useEffect(() => {
     if (resources.length === 0 && !isResourceCollapsedRef.current) {

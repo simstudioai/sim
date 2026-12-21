@@ -468,8 +468,10 @@ export function ResourceTabs({
       // once; the tab list then confirms the removal. A shell's close answers
       // with the tab list, so its resource follows that list instead — a
       // close the desktop app refuses must not leave a running shell with no
-      // tab.
-      for (const r of targets) {
+      // tab. The shown tab closes last, or the desktop app would move to another
+      // tab on its way out and that would read as the user's switch.
+      const closingOrder = active ? [...targets.filter((r) => r !== active), active] : targets
+      for (const r of closingOrder) {
         if (r.type === 'terminal') {
           void closeTerminal(terminalIdFromResourceId(r.id), desktopScopeId).catch(() =>
             toast.error('Failed to close the terminal. Try again.')
