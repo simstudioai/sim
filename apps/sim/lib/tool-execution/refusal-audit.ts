@@ -79,22 +79,20 @@ export function recordToolRefusal({ toolId, reason, context }: ToolRefusal): voi
   }
 }
 
-const PERMISSION_GROUP_REFUSALS = [
-  CustomToolsNotAllowedError,
-  IntegrationNotAllowedError,
-  McpToolsNotAllowedError,
-  ModelNotAllowedError,
-  ModelVendorNotAllowedError,
-  ProviderNotAllowedError,
-  SkillsNotAllowedError,
-  ToolNotAllowedError,
-]
-
 /** Records the call when `error` is a permission group's refusal of it, and nothing otherwise. */
 export function recordPermissionGroupRefusal(
   error: unknown,
   call: Omit<ToolRefusal, 'reason'>
 ): void {
-  if (!PERMISSION_GROUP_REFUSALS.some((refusal) => error instanceof refusal)) return
+  const isRefusal =
+    error instanceof ToolNotAllowedError ||
+    error instanceof IntegrationNotAllowedError ||
+    error instanceof McpToolsNotAllowedError ||
+    error instanceof CustomToolsNotAllowedError ||
+    error instanceof SkillsNotAllowedError ||
+    error instanceof ModelNotAllowedError ||
+    error instanceof ModelVendorNotAllowedError ||
+    error instanceof ProviderNotAllowedError
+  if (!isRefusal) return
   recordToolRefusal({ ...call, reason: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
 }

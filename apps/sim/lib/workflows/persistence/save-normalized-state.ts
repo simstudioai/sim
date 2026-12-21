@@ -131,7 +131,7 @@ export async function saveWorkflowNormalizedState(params: {
       resourceType: AuditResourceType.WORKFLOW,
       resourceId: workflowId,
       resourceName: workflowData.name,
-      description: `Replaced the draft graph of workflow "${workflowData.name}"`,
+      description: `Saved the whole draft of workflow "${workflowData.name}"`,
       metadata: {
         op: 'replace_state',
         blocksCount: Object.keys(saved.state.blocks).length,

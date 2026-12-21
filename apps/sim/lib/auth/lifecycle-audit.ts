@@ -262,7 +262,7 @@ export async function recordIdentityLinkedAudit(input: {
   try {
     const subject = await loadSubject({ userId: input.userId })
     if (!subject) return
-    let organizationId = subject.organizationId
+    let organizationId: string | undefined = subject.organizationId
     if (method === 'sso' && !organizationId) {
       const [provider] = await db
         .select({ organizationId: ssoProvider.organizationId })

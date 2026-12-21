@@ -70,6 +70,7 @@ export const deleteAccountUseCase: OperationUseCase<
       {
         workspaceId: null,
         actorId: null,
+        detached: true,
         action: AuditAction.ACCOUNT_DELETED,
         resourceType: AuditResourceType.ACCOUNT,
         resourceId: principal.userId,

@@ -21,9 +21,9 @@ import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import type { ExecutionContext } from '@/executor/types'
 import { executeTool } from '@/tools'
 import { tools } from '@/tools/registry'
-import type { ToolConfig } from '@/tools/types'
+import type { InternalToolConfig } from '@/tools/types'
 
-const tool = (id: string, extra: Partial<ToolConfig> = {}): ToolConfig => ({
+const tool = (id: string, extra: Partial<InternalToolConfig> = {}): InternalToolConfig => ({
   id,
   name: id,
   description: id,

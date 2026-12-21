@@ -172,6 +172,21 @@ describe('request context', () => {
     }
   )
 
+  it('stores nothing of the request with an entry its caller is not the subject of', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'session' },
+      session: { id: 'session-1' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', { ...entry, detached: true })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({ ipAddress: undefined, userAgent: undefined, metadata: {} })
+    )
+  })
+
   it('drops only the oversized fields of an entry too large for a SIEM to accept', async () => {
     loggerMock.getRequestContext.mockReturnValue(undefined)
 

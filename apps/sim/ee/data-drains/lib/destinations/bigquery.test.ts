@@ -18,7 +18,7 @@ vi.mock('google-auth-library', () => ({ JWT: JWTCtor }))
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 
 const fetchMock = vi.fn(
-  async () =>
+  async (_url: string, _init?: RequestInit) =>
     new Response(JSON.stringify({}), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -105,6 +105,25 @@ describe('bigqueryDestination', () => {
       outcome: 'success',
       unknown: 1,
     })
+    await session.close()
+  })
+
+  it('fails the run on a rate-limited schema read instead of dropping the newer fields', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { errors: [{ reason: 'rateLimitExceeded' }] } }), {
+        status: 403,
+      })
+    )
+    const session = bigqueryDestination.openSession({ config, credentials })
+    await expect(
+      session.deliver({
+        body: Buffer.from(`${JSON.stringify({ id: 'a', outcome: 'success' })}\n`),
+        contentType: 'application/x-ndjson',
+        metadata: { ...meta, source: 'audit_logs' },
+        signal: new AbortController().signal,
+      })
+    ).rejects.toThrow('BigQuery table schema read failed')
+    expect(fetchMock).toHaveBeenCalledOnce()
     await session.close()
   })
 

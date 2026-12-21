@@ -97,7 +97,7 @@ const MUTATING_VERBS = ['POST', 'PUT', 'PATCH', 'DELETE'] as const
 const USE_CASE_FACTORY = /^define[A-Za-z]*UseCase$/
 const AUTHORIZER = /^authorize[A-Za-z]*Operation$/
 const READING_ID =
-  /(?:^|[._-])(?:read|list|get|search|view|preview|validate|status|inspect|resolve|find|lookup|query|details|summary|roster|runs|names|usages|availability|workspaces)$/
+  /(?:^|[._-])(?:read|list|get|search|view|preview|validate|inspect|resolve|find|lookup|query|details|summary|roster|runs|names|usages|availability|workspaces)$/
 
 const HOW_TO_FIX = {
   operation:
@@ -286,7 +286,7 @@ function memberOf(base: Bound, name: string, depth = 0): Bound | undefined {
   const value = resolveValue(base, depth + 1)
   if (!value) return undefined
   if (ts.isCallExpression(value.node)) {
-    const operation = name === 'operation' ? useCaseOperation(value, value.node) : undefined
+    const operation = name === 'operation' ? operationOfUseCase(value, value.node) : undefined
     if (operation) return resolveValue(operation, depth + 1)
   }
   const object = objectOf(value, depth + 1)
@@ -475,7 +475,7 @@ function operationArgument(call: Bound): Bound | undefined {
 }
 
 /** The operation of the use case a call builds, through a factory or a function that wraps one. */
-function useCaseOperation(value: Bound, call: ts.CallExpression): Bound | undefined {
+function operationOfUseCase(value: Bound, call: ts.CallExpression): Bound | undefined {
   if (isNamedCall(call, USE_CASE_FACTORY)) return operationArgument(value)
   const callee = resolveValue({ ...value, node: call.expression })
   return callee && isFunction(callee.node)
@@ -639,7 +639,7 @@ function objectMember(node: ts.ObjectLiteralExpression, name: string): ts.Node |
 }
 
 /** Every use case a module defines: a factory call, a hand-written one, or an authorizing function. */
-function useCasesOf(file: string): UseCase[] {
+function listUseCasesOf(file: string): UseCase[] {
   const useCases: UseCase[] = []
   const { declarations } = loadModule(file)
   for (const [name, declaration] of declarations) {
@@ -723,7 +723,7 @@ export function auditUseCases(files: readonly string[]): {
   const findings = new Map<string, CoverageFinding>()
   let writes = 0
   for (const file of files) {
-    for (const useCase of useCasesOf(file)) {
+    for (const useCase of listUseCasesOf(file)) {
       const read = useCase.operation && readPolicy(useCase.operation)
       if (!read) {
         const key = `unreadable ${useCase.name}`

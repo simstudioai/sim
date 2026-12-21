@@ -1,7 +1,9 @@
 import { gunzipSync } from 'node:zlib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const fetchMock = vi.fn(async () => new Response(null, { status: 202 }))
+const fetchMock = vi.fn(
+  async (_url: string, _init?: RequestInit) => new Response(null, { status: 202 })
+)
 
 import { datadogDestination } from '@/ee/data-drains/lib/destinations/datadog'
 

@@ -126,11 +126,14 @@ Repeats of the same event in quick succession can share one entry. A merged entr
 | Credential use by a workflow run | One `credential.accessed` entry per credential. |
 | The same tool run repeatedly by a workflow run | One `tool.executed` entry per tool and result. |
 | One person's edits to a workflow on the canvas | One `workflow.updated` entry for about five minutes of edits, with counts of what changed. Moving blocks around the canvas is not recorded. |
+| One person's edits to a workflow variable on the canvas | One `workflow.variables_updated` entry per variable for about five minutes of edits. |
 | The same refusal, repeated | The first is recorded at once. Later ones are counted in one entry about every five minutes, with up to 10 of the resources in `metadata.resourceIds`. |
 
 The actor of an entry made by a workflow names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`).
 
 ### What entries leave out
+
+A download is recorded when Sim allows it, before the file is sent, so an entry does not prove that the whole file arrived. Previewing a file in Sim records nothing. Code that a customer writes, in a Function block or a custom tool, can call outside services; the run is in the workflow logs, but each call it makes is not an audit event. Actions taken by a workflow run or in Chat have no IP address.
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 

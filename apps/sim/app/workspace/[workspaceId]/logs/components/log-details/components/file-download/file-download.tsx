@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { contractUrl } from '@/lib/api/client/request'
 import { downloadWorkflowRunFileContract } from '@/lib/api/contracts/workflows'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
+import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import { extractWorkspaceIdFromExecutionKey, getViewerUrl } from '@/lib/uploads/utils/file'
 import { isRunOutputFileKey } from '@/lib/workflows/executor/run-file-scope'
 
@@ -69,7 +70,12 @@ function FileCard({ file, isExecutionFile = false, run, workspaceId }: FileCardP
         return
       }
 
-      if (run && file.id && isRunOutputFileKey(file.key, { workspaceId: null, ...run })) {
+      if (
+        run &&
+        file.id &&
+        isUserFileWithMetadata(file) &&
+        isRunOutputFileKey(file.key, { workspaceId: null, ...run })
+      ) {
         const downloadUrl = contractUrl(downloadWorkflowRunFileContract, {
           params: { id: run.workflowId, executionId: run.executionId, fileId: file.id },
         })

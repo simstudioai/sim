@@ -29,6 +29,12 @@ export interface AuditLogParams {
   description?: string
   metadata?: Record<string, unknown>
   request?: { headers: { get(name: string): string | null } }
+  /**
+   * Set when the entry is not about what the current request's caller did, such as a consequence
+   * that reaches other organizations, or an entry that must not identify them. Nothing of the
+   * request is then stored with it: no address, session, or operator.
+   */
+  detached?: true
 }
 
 const correlation = new AsyncLocalStorage<string>()
@@ -168,9 +174,10 @@ export function recordAuditBatch(entries: AuditLogParams[]): void {
 function buildAuditRow(
   params: AuditLogParams,
   actor: { actorId: string | null; actorName?: string | null; actorEmail?: string | null },
-  ambient: AuditRequestContext,
+  served: AuditRequestContext,
   id = generateShortId()
 ) {
+  const ambient = params.detached ? {} : served
   const request = params.request ?? ambient.request
   return {
     id,

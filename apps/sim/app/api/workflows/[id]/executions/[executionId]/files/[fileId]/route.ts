@@ -4,7 +4,7 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { encodeFilenameForHeader } from '@/lib/uploads/server/delivery'
+import { FILE_CACHE_CONTROL, presentFileDelivery } from '@/lib/uploads/server/delivery'
 import { internalWorkflowErrorPolicies } from '@/lib/workflows/api'
 import { downloadWorkflowRunFileStream } from '@/lib/workflows/application/download-workflow-run-file'
 
@@ -29,11 +29,12 @@ export const GET = defineInternalBinaryRoute({
     includeArchivedWorkflow: true,
   }),
   useCase: downloadWorkflowRunFileStream,
-  present: ({ file, stream, contentType, contentLength }) => ({
-    body: stream,
-    contentType,
-    contentDisposition: `attachment; ${encodeFilenameForHeader(file.name)}`,
-    contentLength,
-    headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
-  }),
+  present: ({ file, stream, contentType, contentLength }) =>
+    presentFileDelivery({
+      body: stream,
+      filename: file.name,
+      contentType,
+      contentLength,
+      cacheControl: FILE_CACHE_CONTROL.noStore,
+    }),
 })

@@ -181,12 +181,10 @@ async function loadMissingColumns(
   signal: AbortSignal
 ): Promise<string[]> {
   const response = await getTable(config, jwt, 'schema/fields/name', signal)
-  if (response.status === 403) {
-    await response.text().catch(() => '')
-    return OPTIONAL_COLUMNS
-  }
   if (!response.ok) {
     const text = await response.text().catch(() => '')
+    /** BigQuery also answers 403 over a rate limit, which must not drop the columns from the rows. */
+    if (response.status === 403 && text.includes('accessDenied')) return OPTIONAL_COLUMNS
     throw new Error(`BigQuery table schema read failed (HTTP ${response.status}): ${text}`)
   }
   const { schema } = tableSchema.parse(await response.json())

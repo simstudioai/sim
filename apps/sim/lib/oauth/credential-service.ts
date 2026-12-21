@@ -1366,6 +1366,7 @@ async function auditRefreshFailures(accountIds: string[]): Promise<void> {
         workspaceId: row.workspaceId,
         actorId: null,
         actorName: 'System',
+        detached: true,
         action: AuditAction.CREDENTIAL_REFRESH_FAILED,
         resourceType: AuditResourceType.CREDENTIAL,
         resourceId: row.id,

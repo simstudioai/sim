@@ -18,6 +18,7 @@ const hoisted = vi.hoisted(() => ({
   mappedImport: vi.fn(),
   buildExport: vi.fn(),
   folderLock: vi.fn(),
+  scope: { customBlocks: false },
 }))
 
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
@@ -39,6 +40,17 @@ vi.mock('@/lib/workflows/operations/import-workflow', () => ({
 }))
 vi.mock('@/lib/workflows/operations/export-workflow', () => ({
   buildWorkflowExportPayload: hoisted.buildExport,
+}))
+
+vi.mock('@/lib/workflows/application/block-scope', () => ({
+  withWorkflowBlockScope: async (_context: unknown, run: () => Promise<unknown>) => {
+    hoisted.scope.customBlocks = true
+    try {
+      return await run()
+    } finally {
+      hoisted.scope.customBlocks = false
+    }
+  },
 }))
 
 import { WorkflowImportError } from '@/lib/workflows/application/import-error'
@@ -205,5 +217,20 @@ describe('workflow import and export application operations', () => {
         metadata: expect.objectContaining({ includeWorkspaceBindings: true }),
       })
     )
+  })
+
+  it('builds the payload with the workspace custom blocks in scope, so their inputs survive', async () => {
+    let inScope = false
+    mocks.buildExport.mockImplementationOnce(async () => {
+      inScope = hoisted.scope.customBlocks
+      return null
+    })
+    await expect(
+      exportWorkflow.execute({
+        principal: createPersonalApiKeyPrincipal(),
+        input: { workflowId: 'workflow-1' },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect(inScope).toBe(true)
   })
 })

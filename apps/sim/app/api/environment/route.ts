@@ -115,7 +115,6 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       description: `Updated ${Object.keys(variables).length} personal environment variable(s)`,
       metadata: {
         variableCount: Object.keys(variables).length,
-        updatedKeys: Object.keys(variables),
         scope: 'personal',
         ...(organizationId ? { organizationId } : {}),
       },
