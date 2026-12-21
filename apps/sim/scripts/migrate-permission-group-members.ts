@@ -544,8 +544,12 @@ async function planOrganization(
     )
     if (people.length === 0) continue
     const existing = state.sharedGrants.get(name) ?? null
-    if (existing && !givesForGood(existing, items)) {
-      block(group, `the grant "${name}" no longer gives this access everywhere: rename it first.`)
+    /** An exact match: people who join get everything the grant holds, not only `items`. */
+    if (existing && !(givesForGood(existing, items) && existing.itemKeys.size === items.length)) {
+      block(
+        group,
+        `the grant "${name}" no longer gives exactly this access everywhere: rename it first.`
+      )
       continue
     }
     if (existing && people.some((userId) => existing.members.has(userId))) {

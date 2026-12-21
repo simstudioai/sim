@@ -329,6 +329,42 @@ describe('moving the people named on permission groups onto grants', () => {
     expect(history).toHaveLength(2)
   })
 
+  it('adds no one to a grant that has since gained other items', async () => {
+    const decided = options({
+      apply: true,
+      decisions: new Map([[groupIds.sandbox, 'workspaces']]),
+      acceptedGrants: new Set([groupIds.creators]),
+    })
+    await migrateOrganization(organizationId, decided)
+    const [grant] = await db
+      .select({ id: accessGrant.id })
+      .from(accessGrant)
+      .where(eq(accessGrant.organizationId, organizationId))
+    const [item] = await db
+      .select()
+      .from(accessGrantItem)
+      .where(eq(accessGrantItem.grantId, grant.id))
+      .limit(1)
+    await db
+      .insert(accessGrantItem)
+      .values({ ...item, id: generateId(), targetKey: 'feature:hideTablesTab' })
+    await db.insert(permissionGroupMember).values({
+      id: generateId(),
+      permissionGroupId: groupIds.creators,
+      organizationId,
+      userId: colleagueId,
+    })
+
+    const again = await migrateOrganization(organizationId, decided)
+    expect(again.applied).toBe(false)
+    expect(again.blockers.join(' ')).toContain('no longer gives exactly this access')
+    const onGrant = await db
+      .select({ userId: accessGrantMember.userId })
+      .from(accessGrantMember)
+      .where(eq(accessGrantMember.grantId, grant.id))
+    expect(onGrant).toEqual([{ userId: creatorId }])
+  })
+
   it('releases a group so its people get what everyone else in the workspace gets', async () => {
     const result = await migrateOrganization(
       organizationId,
