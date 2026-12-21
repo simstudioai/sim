@@ -106,11 +106,12 @@ describe('unprepared queries sent in one round trip', () => {
     await expect(read('later')).resolves.toBe('later')
   })
 
-  it('types an array or object parameter before sending it', async () => {
-    const [row] = await db.execute<{ ids: string[]; doc: { a: number[] } }>(
-      sql`SELECT ${sql.param(['a', 'b,c'])}::text[] AS ids, ${sql.param({ a: [1, 2] })}::jsonb AS doc`
-    )
+  it('types an array parameter before sending it', async () => {
+    // Sim's own pools skip loading array types (`fetch_types: false`), so this is the case for a
+    // client that loads them; without the type, the array would be sent as the text `a,b,c`.
+    const ids = ['a', 'b,c']
+    const [row] = await db.execute<{ ids: string[] }>(sql`SELECT ${sql.param(ids)}::text[] AS ids`)
 
-    expect(row).toEqual({ ids: ['a', 'b,c'], doc: { a: [1, 2] } })
+    expect(row.ids).toEqual(ids)
   })
 })

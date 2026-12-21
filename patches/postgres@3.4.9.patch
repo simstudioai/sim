@@ -1,13 +1,13 @@
 diff --git a/cf/src/connection.js b/cf/src/connection.js
-index 8e79170aeb..29fef8d5db 100644
+index 8e79170aeb..88a3b116d8 100644
 --- a/cf/src/connection.js
 +++ b/cf/src/connection.js
 @@ -51,6 +51,10 @@ const errorFields = {
    82  : 'routine'            // R
  }
  
-+function hasUntypedObject(parameters, types) {
-+  return parameters.some((x, i) => !types[i] && x !== null && typeof x === 'object')
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
 +}
 +
  function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
@@ -32,7 +32,7 @@ index 8e79170aeb..29fef8d5db 100644
      q.parameters = q.parameters || parameters
      q.prepared = q.prepare && q.signature in statements
 -    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
-+    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedObject(parameters, types)))
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
      q.statement = q.prepared
        ? statements[q.signature]
        : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
@@ -101,15 +101,15 @@ index ffbe7aef07..87e0125dbe 100644
      target_session_attrs: null
    }
 diff --git a/cjs/src/connection.js b/cjs/src/connection.js
-index 07f6716702..f5c2b545ca 100644
+index 07f6716702..4cac2bb5f9 100644
 --- a/cjs/src/connection.js
 +++ b/cjs/src/connection.js
 @@ -49,6 +49,10 @@ const errorFields = {
    82  : 'routine'            // R
  }
  
-+function hasUntypedObject(parameters, types) {
-+  return parameters.some((x, i) => !types[i] && x !== null && typeof x === 'object')
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
 +}
 +
  function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
@@ -134,7 +134,7 @@ index 07f6716702..f5c2b545ca 100644
      q.parameters = q.parameters || parameters
      q.prepared = q.prepare && q.signature in statements
 -    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
-+    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedObject(parameters, types)))
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
      q.statement = q.prepared
        ? statements[q.signature]
        : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
@@ -203,15 +203,15 @@ index f09c61c7e9..69b3377cc9 100644
      target_session_attrs: null
    }
 diff --git a/src/connection.js b/src/connection.js
-index 1b1cccde43..80f408f268 100644
+index 1b1cccde43..5672f1f313 100644
 --- a/src/connection.js
 +++ b/src/connection.js
 @@ -49,6 +49,10 @@ const errorFields = {
    82  : 'routine'            // R
  }
  
-+function hasUntypedObject(parameters, types) {
-+  return parameters.some((x, i) => !types[i] && x !== null && typeof x === 'object')
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
 +}
 +
  function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
@@ -236,7 +236,7 @@ index 1b1cccde43..80f408f268 100644
      q.parameters = q.parameters || parameters
      q.prepared = q.prepare && q.signature in statements
 -    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
-+    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedObject(parameters, types)))
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
      q.statement = q.prepared
        ? statements[q.signature]
        : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
@@ -305,7 +305,7 @@ index c7fba3dace..8d66c0e913 100644
      target_session_attrs: null
    }
 diff --git a/types/index.d.ts b/types/index.d.ts
-index 13c3432f76..9a6ee556d1 100644
+index 13c3432f76..db262d26ad 100644
 --- a/types/index.d.ts
 +++ b/types/index.d.ts
 @@ -113,6 +113,13 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
@@ -315,7 +315,7 @@ index 13c3432f76..9a6ee556d1 100644
 +    /**
 +     * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
 +     * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type; one
-+     * whose parameters include an array or object of no known type is still described.
++     * whose parameters include an array of no known element type is still described.
 +     * @default true
 +     */
 +    describe_unsafe: boolean;
