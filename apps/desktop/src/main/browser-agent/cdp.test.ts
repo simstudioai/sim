@@ -340,6 +340,30 @@ describe('browser-agent CDP instrumentation', () => {
       }
     })
 
+    it('rejects with the abort reason when the click is cancelled while waiting on a detached tab', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = new WebContentsView().webContents
+        failMouseEvent(
+          contents,
+          { type: 'mouseReleased', clickCount: 1 },
+          new Error('target closed while handling command'),
+          'detach-only'
+        )
+        const controller = new AbortController()
+        const reason = new Error('cancelled')
+
+        const rejection = expect(
+          clickAt(contents, 12, 24, true, PRIMARY_CLICK, controller.signal)
+        ).rejects.toBe(reason)
+        await vi.advanceTimersByTimeAsync(10)
+        controller.abort(reason)
+        await rejection
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('keeps the original error when the release fails on a tab that is still alive', async () => {
       const contents = new WebContentsView().webContents
       const failure = new Error('release rejected')
