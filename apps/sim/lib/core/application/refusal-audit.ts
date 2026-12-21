@@ -66,7 +66,8 @@ const recorded = new WeakSet<Error>()
  */
 export function recordOperationRefusal(refusal: OperationRefusal): void {
   const { error } = refusal
-  if (!isRefusal(error) || recorded.has(error) || isHiddenFeatureRead(refusal)) return
+  if (!isRefusal(error) || recorded.has(error)) return
+  if (isHiddenFeatureRead(refusal) || isUnsupportedForRun(refusal)) return
   recorded.add(error)
   void writeRefusal(refusal, error).catch((failure) => {
     logger.error('Failed to record a refused operation', {
@@ -89,6 +90,19 @@ function isHiddenFeatureRead({ error, principal, operation }: OperationRefusal):
     !('mutates' in operation && operation.mutates) &&
     (operation.oauthScope === 'api:read' ||
       ('minimumRole' in operation && operation.minimumRole === 'read'))
+  )
+}
+
+/**
+ * Whether Sim, running a schedule, webhook, or chat nobody signed in for, asked something no such
+ * run may ask. A block's file handling checks this way before it goes on without the file, so it
+ * states what Sim supports and not that anyone tried to get in.
+ */
+function isUnsupportedForRun({ error, principal }: OperationRefusal): boolean {
+  return (
+    principal.kind === 'system' &&
+    error instanceof ForbiddenOperationError &&
+    error.detailCode === 'PRINCIPAL_KIND_NOT_PERMITTED'
   )
 }
 
