@@ -70,6 +70,16 @@ it('refuses a file that was changed on disk', async () => {
   await expect(readAll()).rejects.toThrow()
 })
 
+it('refuses a record that claims more than the file holds, before making room for it', async () => {
+  hear()
+  await vault.seal(TARGET)
+  const path = join(dir, files()[0])
+  const bytes = readFileSync(path)
+  bytes.writeUInt32BE(0xffff_ffff, 0)
+  writeFileSync(path, bytes)
+  await expect(readAll()).rejects.toThrow('not as it was written')
+})
+
 it('cannot read what another run wrote, which deletes it at launch', async () => {
   hear()
   await vault.seal(TARGET)

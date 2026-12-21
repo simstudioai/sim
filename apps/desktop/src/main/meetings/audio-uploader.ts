@@ -30,8 +30,8 @@ interface AudioUploaderDeps {
   vault: Pick<AudioVault, 'sealed' | 'read' | 'discard'>
   report(meeting: MeetingTarget, body: AudioReport): Promise<void>
   put: PutAudio
-  /** Stops waiting between tries, as at sign-out. */
-  isDisposed(): boolean
+  /** Aborted at sign-out: stops an upload under way, and any more tries. */
+  disposal: AbortSignal
 }
 
 /** Whether trying again could go differently. */
@@ -77,7 +77,7 @@ export class AudioUploader {
   ): Promise<'uploaded' | 'unavailable'> {
     const audio = this.deps.vault.sealed(target, upload.track)
     if (!audio) return 'unavailable'
-    for (let attempt = 0; !this.deps.isDisposed(); attempt++) {
+    for (let attempt = 0; !this.deps.disposal.aborted; attempt++) {
       const remainingMs = deadline - Date.now()
       if (remainingMs <= 0) return 'unavailable'
       let unreadable = false
@@ -96,7 +96,7 @@ export class AudioUploader {
           headers: upload.headers,
           body,
           bytes: audio.bytes,
-          signal: AbortSignal.timeout(remainingMs),
+          signal: AbortSignal.any([AbortSignal.timeout(remainingMs), this.deps.disposal]),
         })
         if (status >= 200 && status < 300) return 'uploaded'
         // The URL only creates: already there means an earlier try stored it, its answer lost.
@@ -120,7 +120,7 @@ export class AudioUploader {
 
   /** Tells Sim, trying again while that could still help. */
   private async tell(meeting: MeetingTarget, body: AudioReport, until: number): Promise<void> {
-    for (let attempt = 0; !this.deps.isDisposed() && Date.now() < until; attempt++) {
+    for (let attempt = 0; !this.deps.disposal.aborted && Date.now() < until; attempt++) {
       let retryAfterMs: number | null = null
       try {
         await this.deps.report(meeting, body)

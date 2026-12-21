@@ -160,7 +160,8 @@ export class MeetingRecorder {
   /** Sim answered as it should, answered that it cannot, or did not answer. */
   private connection: 'online' | 'failing' | 'offline' = 'online'
   private asleepSince: number | null = null
-  private disposed = false
+  /** Aborted once the account is let go of; an upload under way stops with it. */
+  private readonly disposal = new AbortController()
   private beating: Promise<void> = Promise.resolve()
   /** The last recording being heard out, which must be over before another is heard. */
   private ending: Promise<void> = Promise.resolve()
@@ -181,7 +182,7 @@ export class MeetingRecorder {
       vault,
       report: (meeting, body) => deps.client.reportAudio(meeting, body),
       put,
-      isDisposed: () => this.disposed,
+      disposal: this.disposal.signal,
     })
     this.uploader = new MeetingUploader({
       client: deps.client,
@@ -376,7 +377,7 @@ export class MeetingRecorder {
 
   /** Lets go of the account at once. What the outbox holds is for the caller to keep or delete. */
   dispose(): void {
-    this.disposed = true
+    this.disposal.abort()
     this.stopTimers()
     this.uploader.dispose()
     this.deps.capture.abort()
@@ -392,11 +393,16 @@ export class MeetingRecorder {
     const meetingId = meeting.id
     const target = { meetingId, capture: meeting.capture }
     switch (event.type) {
+      // The last audio comes while saving; once that is over, nothing would seal a new file.
       case 'audio':
-        if (meeting.keepsAudio) this.deps.audio.vault.packet(target, event)
+        if (meeting.keepsAudio && meeting.phase !== 'stopped') {
+          this.deps.audio.vault.packet(target, event)
+        }
         break
       case 'audio-span':
-        if (meeting.keepsAudio) this.deps.audio.vault.span(target, event)
+        if (meeting.keepsAudio && meeting.phase !== 'stopped') {
+          this.deps.audio.vault.span(target, event)
+        }
         break
       case 'audio-failed':
         this.deps.audio.vault.fail(target, event.track, event.reason)
@@ -489,6 +495,10 @@ export class MeetingRecorder {
       else if (!error.transient) await this.handleRefusal(error, id, 'speech')
       return { retryAfterMs: error.detail.retryAfterMs ?? null }
     }
+  }
+
+  private get disposed(): boolean {
+    return this.disposal.signal.aborted
   }
 
   private live(): Meeting | null {

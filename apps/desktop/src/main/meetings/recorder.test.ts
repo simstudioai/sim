@@ -313,6 +313,8 @@ let stored: Map<string, Buffer>
 let storageStatus: number
 /** Answers storage gives a URL first, in turn, before {@link storageStatus}. */
 let storageAnswers: Map<string, number[]>
+/** Set to hold every PUT until its signal aborts, keeping their signals. */
+let heldPuts: AbortSignal[] | null = null
 /** Who the meeting app showed speaking, as the speaker watch gives them: at any take, or the final. */
 let appTurns: { pending: SpeakerTurn[]; final: SpeakerTurn[] }
 
@@ -335,11 +337,17 @@ async function launch(): Promise<void> {
   await outbox.load()
   capture = fakeCapture()
   vault = new AudioVault(audioDir)
-  const put: PutAudio = async ({ url, body, bytes }) => {
+  const put: PutAudio = async ({ url, body, bytes, signal }) => {
     const chunks: Buffer[] = []
     for await (const chunk of body) chunks.push(Buffer.from(chunk))
     const sent = Buffer.concat(chunks)
     expect(sent.length).toBe(bytes)
+    if (heldPuts) {
+      heldPuts.push(signal)
+      return new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason))
+      )
+    }
     stored.set(url, sent)
     return storageAnswers.get(url)?.shift() ?? storageStatus
   }
@@ -428,6 +436,7 @@ beforeEach(async () => {
   stored = new Map()
   storageStatus = 200
   storageAnswers = new Map()
+  heldPuts = null
   await launch()
 })
 
@@ -1627,16 +1636,36 @@ describe('audio kept for Sim to transcribe again', () => {
         ],
       },
     ])
+    // Sealed files are read, sent and deleted on the thread pool, which the fake clock doesn't drive.
+    await vi.waitFor(() => {
+      expect(sim.audioReports).toHaveLength(2)
+      expect(audioFiles()).toEqual([])
+    })
     const sentMe = stored.get('https://storage.test/me')
     expect(sentMe?.subarray(0, 4).toString()).toBe('OggS')
     expect(sentMe?.length).toBe(sim.stopAudio[0]?.tracks[0].bytes)
-    expect(sim.audioReports).toHaveLength(2)
     expect(sim.audioReports).toEqual(
       expect.arrayContaining([
         { track: 'me', outcome: 'uploaded', timeline: [{ fileMs: 0, meetingMs: SECOND }] },
         { track: 'others', outcome: 'uploaded', timeline: [{ fileMs: 0, meetingMs: SECOND }] },
       ])
     )
+  })
+
+  it('keeps no audio that comes once the recording is over, which nothing would seal', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+    await vi.waitFor(() => {
+      expect(audioFiles()).toEqual([])
+      expect(state?.phase).toBe('stopped')
+    })
+    // Packets the page still had queued.
+    hearAudio('me')
+    // Files are opened on the thread pool, which the fake clock doesn't drive.
+    vi.useRealTimers()
+    await new Promise((resolve) => setTimeout(resolve, 200))
     expect(audioFiles()).toEqual([])
   })
 
@@ -1646,10 +1675,10 @@ describe('audio kept for Sim to transcribe again', () => {
     await vi.waitFor(() => expect(audioFiles()).toHaveLength(2))
     await recorder.stop()
     await advance(MINUTE)
+    await vi.waitFor(() => expect(audioFiles()).toEqual([]))
     expect(sim.stopAudio).toHaveLength(1)
     expect(stored.size).toBe(0)
     expect(sim.audioReports).toEqual([])
-    expect(audioFiles()).toEqual([])
   })
 
   it('tells Sim the audio is unavailable once its URL has expired, and deletes it', async () => {
@@ -1657,15 +1686,28 @@ describe('audio kept for Sim to transcribe again', () => {
     await recordWithAudio()
     await recorder.stop()
     await advance(MINUTE)
+    await vi.waitFor(() => {
+      expect(sim.audioReports).toHaveLength(2)
+      expect(audioFiles()).toEqual([])
+    })
     expect(stored.size).toBe(0)
-    expect(sim.audioReports).toHaveLength(2)
     expect(sim.audioReports).toEqual(
       expect.arrayContaining([
         { track: 'me', outcome: 'unavailable' },
         { track: 'others', outcome: 'unavailable' },
       ])
     )
-    expect(audioFiles()).toEqual([])
+  })
+
+  it('stops an upload under way once the account is let go of', async () => {
+    sim.wantsAudio = { expiresAt: later() }
+    heldPuts = []
+    await recordWithAudio()
+    await recorder.stop()
+    await advance(MINUTE)
+    await vi.waitFor(() => expect(heldPuts).toHaveLength(2))
+    recorder.dispose()
+    expect(heldPuts.map(({ aborted }) => aborted)).toEqual([true, true])
   })
 
   it('takes storage refusing a retried PUT as already there for the upload it is', async () => {
@@ -1702,7 +1744,9 @@ describe('audio kept for Sim to transcribe again', () => {
     await recordWithAudio()
     await recorder.stop()
     await advance(MINUTE)
-    expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
+    await vi.waitFor(() =>
+      expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
+    )
     // Deleting the files runs on the thread pool, which the fake clock alone doesn't drive.
     await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
@@ -1728,7 +1772,7 @@ describe('audio kept for Sim to transcribe again', () => {
     hearAudio('me')
     await recorder.stop()
     await advance(MINUTE)
-    expect(audioFiles()).toEqual([])
+    await vi.waitFor(() => expect(audioFiles()).toEqual([]))
     expect(sim.stopAudio).toEqual([undefined])
   })
 

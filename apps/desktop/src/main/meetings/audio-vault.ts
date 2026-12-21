@@ -232,6 +232,10 @@ export class AudioVault {
         if (bytesRead === 0) break
         if (bytesRead < header.length) throw new Error('The audio file is cut short')
         const length = header.readUInt32BE(0)
+        // Checked before that much is allocated, as a file changed on disk could claim any length.
+        if (total + length > entry.bytes) {
+          throw new Error('The audio file is not as it was written')
+        }
         const nonce = header.subarray(LENGTH_BYTES)
         const body = Buffer.alloc(length + TAG_BYTES)
         const read = await handle.read(body, 0, body.length, position + header.length)
