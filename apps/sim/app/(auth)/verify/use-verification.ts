@@ -19,6 +19,10 @@ const logger = createLogger('useVerification')
 /** How long after a code is sent before another may be requested. */
 const RESEND_COOLDOWN_SECONDS = 30
 
+const TOO_MANY_REQUESTS_STATUS = 429
+/** The server says how long to wait, but a proxy in front of it may refuse without a reason. */
+const TOO_MANY_REQUESTS_MESSAGE = 'Too many requests. Try again in a few minutes.'
+
 /**
  * Resolves the post-auth destination at the moment of redirect rather than
  * caching it in state.
@@ -193,6 +197,10 @@ export function useVerification({
         setTimeout(() => {
           window.location.href = destination
         }, 1000)
+      } else if (response?.error?.status === TOO_MANY_REQUESTS_STATUS) {
+        /** Nothing was checked and the code may be right, so it stays in the field. */
+        setStatus('error')
+        setErrorMessage(response.error.message || TOO_MANY_REQUESTS_MESSAGE)
       } else {
         logger.info('Setting invalid OTP state - API error response')
         /**
@@ -249,7 +257,9 @@ export function useVerification({
         type: 'email-verification',
       })
       .then((response) => {
-        if (response.error) {
+        if (response.error?.status === TOO_MANY_REQUESTS_STATUS) {
+          setErrorMessage(response.error.message || TOO_MANY_REQUESTS_MESSAGE)
+        } else if (response.error) {
           setErrorMessage('Failed to resend verification code. Please try again later.')
         }
       })
@@ -274,14 +284,9 @@ export function useVerification({
     setOtp(value)
   }
 
+  /** Not after an error: a code left in the field waits for the person to send it again. */
   useEffect(() => {
-    if (
-      otp.length === 6 &&
-      email &&
-      status !== 'verifying' &&
-      status !== 'verified' &&
-      !isResending
-    ) {
+    if (otp.length === 6 && email && status === 'idle' && !isResending) {
       const timeoutId = setTimeout(() => {
         verifyCode()
       }, 300)
