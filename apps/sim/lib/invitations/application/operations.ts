@@ -28,7 +28,7 @@ export const invitationOperations = {
    * permission-group-exempt: an invitee reads what was sent to their own address, not a resource a group governs.
    */
   listMine: defineOperation({
-    id: 'invitations.list_mine',
+    id: 'invitations.mine.list',
     capability: 'none',
     principalKinds: ['session'],
   }),
