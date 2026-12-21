@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import { dbChainMockFns, resetDbChainMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import {
   organizationMembershipMock,
@@ -38,12 +39,17 @@ vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMo
 
 import {
   ensureInstanceOrganization,
+  finishPostponedInstanceOrganizationJoin,
   getInstanceOrganizationConfig,
   joinInstanceOrganization,
 } from '@/lib/organizations/instance-org'
 
 const { select: mockSelect, execute: mockExecute } = dbChainMockFns
-const { mockEnsureUserInOrganization } = organizationMembershipMockFns
+const {
+  mockAcquireOrganizationUserMutationLocks,
+  mockEnsureUserInOrganization,
+  mockEnsureUserInOrganizationTx,
+} = organizationMembershipMockFns
 
 const ORIGINAL_ENV = { ...process.env }
 
@@ -128,6 +134,20 @@ describe('instance organization', () => {
       mockEnsureUserInOrganization.mockRejectedValue(new Error('database unavailable'))
 
       await expect(joinInstanceOrganization('user-2')).resolves.toBeUndefined()
+    })
+
+    it('adds nobody when the postponed join is gone once the membership is locked', async () => {
+      mockEnsureUserInOrganization.mockClear()
+      queueRows([{ id: 'postponed' }])
+      queueRows([{ id: 'org_existing' }])
+      /** Another sign-in finishes the join, and the member is removed, while this one waits. */
+      mockAcquireOrganizationUserMutationLocks.mockImplementationOnce(async () => queueRows([]))
+
+      await finishPostponedInstanceOrganizationJoin('user-2', db)
+
+      expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledOnce()
+      expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
+      expect(mockEnsureUserInOrganization).not.toHaveBeenCalled()
     })
   })
 })

@@ -4,7 +4,7 @@
  * PostgreSQL, with only the providers' own HTTP endpoints and the mail provider faked.
  */
 
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   account,
   member,
@@ -519,13 +519,14 @@ describe('an allowlisted deployment whose accounts all join one organization', (
       await import('@/lib/organizations/instance-org')
 
     await db.transaction(
-      async (tx) => {
-        /** Fixes what this sign-in reads to the time before the other one. */
-        await tx.select().from(user).where(eq(user.id, userId))
-        expect(hasSession(await verify(removed))).toBe(true)
-        await remove(removed, organizationId)
-        await finishPostponedInstanceOrganizationJoin(userId, tx)
-      },
+      (tx) =>
+        runOutsideTransactionContext(async () => {
+          /** Fixes what this sign-in reads to the time before the other one. */
+          await tx.select().from(user).where(eq(user.id, userId))
+          expect(hasSession(await verify(removed))).toBe(true)
+          await remove(removed, organizationId)
+          await finishPostponedInstanceOrganizationJoin(userId, tx)
+        }),
       { isolationLevel: 'repeatable read' }
     )
     expect(await membershipOf(removed)).toBeUndefined()
