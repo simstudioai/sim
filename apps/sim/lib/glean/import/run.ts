@@ -210,7 +210,16 @@ class Slice {
       } catch (error) {
         if (this.signal.aborted) throw new SliceOverError()
         const { reason, refused, lasting } = gleanTrouble(error)
-        logger.warn('Glean could not be listed', { runId: this.held.runId, kind, reason })
+        logger.warn('Glean could not be listed', {
+          runId: this.held.runId,
+          kind,
+          reason,
+          trigger: this.held.trigger,
+          waits: this.progress.waits,
+          restarts: listing.restarts,
+          unopened: listing.unopened,
+          hasCursor: listing.cursor !== undefined,
+        })
         /**
          * Glean forgets a cursor in time, as a run that was paused for long finds out. It may not say
          * so: the page can come back empty, which is also how it looks while Glean is in trouble.
@@ -227,7 +236,12 @@ class Slice {
           this.progress = await restartListing(this.held, this.progress, listing)
           continue
         }
-        if (!refused && !lasting) this.waitAWhile()
+        // A personal scan can offer its partial results now. Respect throttling across all kinds.
+        const skipMeetingWait =
+          kind === 'meeting' &&
+          (this.held.trigger === 'preview' || this.held.trigger === 'manual') &&
+          reason !== 'rate_limited'
+        if (!refused && !lasting && !skipMeetingWait) this.waitAWhile()
         await this.save({
           listing: null,
           listed: kind,

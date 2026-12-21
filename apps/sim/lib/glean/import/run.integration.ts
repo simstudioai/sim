@@ -1727,6 +1727,59 @@ describe('what Glean did not open', () => {
     }
   }
 
+  it.each(['preview', 'manual'] as const)(
+    'continues a %s run past a failed second meeting page without a delayed worker',
+    async (trigger) => {
+      const person = await addPerson()
+      glean.items = [document('a')]
+      listMeetings([100, 1])
+      glean.beforeDiscover = (kind, { cursor }) => {
+        if (kind === 'meeting' && cursor) {
+          throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+        }
+      }
+      const { run: started } = await startRun(person, trigger)
+
+      expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+      expect(await runRow(started.id)).toMatchObject({
+        status: 'failed',
+        error: 'glean_unavailable',
+        progress: { unlisted: ['meeting'] },
+        counts: { artifact: { found: 1 } },
+      })
+      expect(named(await filesIn(person.workspaceId))).toEqual(
+        trigger === 'manual' ? ['Document a.md'] : []
+      )
+      expect(readDiscoveryState((await importOf(person)).discoveryState).meeting).toBeUndefined()
+    }
+  )
+
+  it.each(['manual', 'scheduled'] as const)(
+    'still retries meeting discovery for a %s run when appropriate',
+    async (trigger) => {
+      const person = await addPerson()
+      await run(person, 'manual')
+      let attempts = 0
+      glean.beforeDiscover = (kind) => {
+        if (kind !== 'meeting' || attempts++ > 0) return
+        if (trigger === 'manual') throw throttled()
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+      }
+      expect(await run(person, trigger)).toMatchObject({ status: 'completed' })
+      expect(attempts).toBe(2)
+    }
+  )
+
+  it('still stops the whole import when meeting discovery loses authorization', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    glean.beforeDiscover = (kind) => {
+      if (kind === 'meeting') throw new ConnectorSourceError('Signed out', 401, 'authorization')
+    }
+    expect(await run(person, 'manual')).toMatchObject({ status: 'failed', error: 'needs_reauth' })
+    expect(await filesIn(person.workspaceId)).toHaveLength(0)
+  })
+
   it('is in the report from the latest listing that ended, complete or not', async () => {
     const person = await addPerson()
     listMeetings([2, 1])

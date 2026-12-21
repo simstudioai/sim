@@ -122,6 +122,18 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
   return { email: person.email, name: person.name }
 }
 
+const LOGGABLE_DOCUMENT_PROBLEMS = new Set([
+  'DOC_ID_NOT_FOUND',
+  'DOC_FETCH_BY_ID_FAILED',
+  'PERMISSION_DENIED',
+  'UNKNOWN_ERROR_LINK',
+])
+
+/** Glean can return arbitrary text in problemType. Only known codes belong in diagnostics. */
+export function documentProblemForLog(problemType: string): string {
+  return LOGGABLE_DOCUMENT_PROBLEMS.has(problemType) ? problemType : 'filtered'
+}
+
 /**
  * Whether `read_document` says it no longer has the item, rather than that it failed. Glean cannot
  * fetch a chat or transcript that its retention settings deleted, though search still lists it.
@@ -156,7 +168,9 @@ export async function readGleanPage(mcp: GleanMcp, url: string | undefined) {
     if (isLastingProblem(document.problemType)) {
       throw new GleanUnreadableError('missing_scope', 'read_document: Glean refused this page')
     }
-    logger.warn('Glean gave a problem in place of a page', { problemType: document.problemType })
+    logger.warn('Glean gave a problem in place of a page', {
+      problemType: documentProblemForLog(document.problemType),
+    })
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
   return document
