@@ -93,6 +93,8 @@ interface UseVerificationReturn {
   hasEmailService: boolean
   isProduction: boolean
   isEmailVerificationEnabled: boolean
+  /** A signed-in person was sent here to verify the account they already have. */
+  hasAccount: boolean
   verifyCode: () => Promise<void>
   resendCode: () => void
   handleOtpChange: (value: string) => void
@@ -350,6 +352,7 @@ export function useVerification({
     hasEmailService,
     isProduction,
     isEmailVerificationEnabled,
+    hasAccount: sendCodeOnOpen && Boolean(sessionEmail),
     verifyCode,
     resendCode,
     handleOtpChange,

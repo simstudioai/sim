@@ -23,6 +23,7 @@ export function VerifyContent({
     isResending,
     resendCountdown,
     errorMessage,
+    hasAccount,
     verifyCode,
     resendCode,
     handleOtpChange,
@@ -61,22 +62,26 @@ export function VerifyContent({
             countdown={resendCountdown}
             error={errorMessage}
             help={
-              hasEmailService
-                ? 'Check your spam folder, or sign up with a different email address.'
-                : undefined
+              !hasEmailService
+                ? undefined
+                : hasAccount
+                  ? 'Check your spam folder.'
+                  : 'Check your spam folder, or sign up with a different email address.'
             }
           />
 
-          <AuthNavPrompt
-            href='/signup'
-            linkLabel='Back to sign up'
-            onNavigate={() => {
-              if (typeof window !== 'undefined') {
-                sessionStorage.removeItem('verificationEmail')
-                sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
-              }
-            }}
-          />
+          {!hasAccount && (
+            <AuthNavPrompt
+              href='/signup'
+              linkLabel='Back to sign up'
+              onNavigate={() => {
+                if (typeof window !== 'undefined') {
+                  sessionStorage.removeItem('verificationEmail')
+                  sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+                }
+              }}
+            />
+          )}
         </div>
       )}
     </div>
