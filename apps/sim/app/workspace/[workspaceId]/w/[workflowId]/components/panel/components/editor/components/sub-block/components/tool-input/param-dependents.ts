@@ -1,8 +1,13 @@
-import { getTransitiveSubBlockDependents } from '@/lib/workflows/subblocks/dependencies'
+import {
+  getDependentResets,
+  getTransitiveSubBlockDependents,
+} from '@/lib/workflows/subblocks/dependencies'
 import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
 import type { StoredTool } from '@/lib/workflows/tool-input/types'
 import { getBlock } from '@/blocks/registry'
+import type { SubBlockConfig } from '@/blocks/types'
 import type { ToolMetadata } from '@/tools/metadata'
+import { encodeToolParamValue } from '@/tools/param-shape'
 import { isUserFacingToolParam } from '@/tools/params'
 
 /**
@@ -70,5 +75,24 @@ export function getParamsForToolOperation(
     if (newParamIds.has(paramId) && value) preservedParams[paramId] = value
   })
   const visibleParams = omitConditionHiddenParams(subBlocks, preservedParams, operation)
-  return clearDependentToolParams(tool.type, visibleParams, 'operation')
+  const cleared = clearDependentToolParams(tool.type, visibleParams, 'operation')
+  return withOperationDefaults(subBlocks, cleared, operation)
+}
+
+/**
+ * Fills each emptied field that depends on the operation with its declared default for the new
+ * operation, by the rule a canvas operation change follows (`getDependentResets`).
+ */
+function withOperationDefaults(
+  subBlocks: SubBlockConfig[],
+  params: Record<string, string>,
+  operation: string
+): Record<string, string> {
+  let next: Record<string, string> | null = null
+  for (const reset of getDependentResets(subBlocks, 'operation', { ...params, operation })) {
+    if (reset.value === null || params[reset.subBlockId]) continue
+    next ??= { ...params }
+    next[reset.subBlockId] = encodeToolParamValue(reset.value)
+  }
+  return next ? omitConditionHiddenParams(subBlocks, next, operation) : params
 }

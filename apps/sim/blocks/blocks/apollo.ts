@@ -883,6 +883,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         { label: 'Active', id: 'active' },
         { label: 'Paused', id: 'paused' },
       ],
+      fillWhenShown: 'active',
       condition: { field: 'operation', value: 'sequence_add' },
       mode: 'advanced',
     },

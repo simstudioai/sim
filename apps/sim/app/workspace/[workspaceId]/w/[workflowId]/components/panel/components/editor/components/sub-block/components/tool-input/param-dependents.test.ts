@@ -1,7 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
-import { clearDependentToolParams } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  clearDependentToolParams,
+  getParamsForToolOperation,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
+import { SpotifyBlock } from '@/blocks/blocks/spotify'
 import { getBlock } from '@/blocks/registry'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
+import type { ToolMetadata } from '@/tools/metadata'
+import { spotifyCreatePlaylistTool } from '@/tools/spotify/create_playlist'
+import { spotifyUpdatePlaylistTool } from '@/tools/spotify/update_playlist'
 
 const blockWith = (subBlocks: SubBlockConfig[]): BlockConfig =>
   ({ name: 'Tool', description: '', subBlocks, outputs: {} }) as unknown as BlockConfig
@@ -51,5 +58,29 @@ describe('clearDependentToolParams', () => {
     )
     // The shared walk expands the canonical group, so an advanced-member change clears the dependent.
     expect(result.folder).toBe('')
+  })
+})
+
+describe('getParamsForToolOperation', () => {
+  beforeEach(() => {
+    vi.mocked(getBlock).mockReturnValue(SpotifyBlock)
+  })
+
+  it('leaves Update Playlist visibility unset after a row switches from Create Playlist', () => {
+    const params = getParamsForToolOperation(
+      { type: 'spotify', params: { name: 'Mix', public: 'true' } },
+      spotifyUpdatePlaylistTool as unknown as ToolMetadata,
+      'spotify_update_playlist'
+    )
+    expect(params.public ?? '').toBe('')
+  })
+
+  it('brings back Create Playlist visibility after a row switches from Update Playlist', () => {
+    const params = getParamsForToolOperation(
+      { type: 'spotify', params: { playlistId: 'playlist' } },
+      spotifyCreatePlaylistTool as unknown as ToolMetadata,
+      'spotify_create_playlist'
+    )
+    expect(params.public).toBe('true')
   })
 })

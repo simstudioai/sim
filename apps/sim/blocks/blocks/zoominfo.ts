@@ -457,6 +457,7 @@ export const ZoomInfoBlock: BlockConfig = {
         { label: 'D', id: 'D' },
         { label: 'E', id: 'E' },
       ],
+      fillWhenShown: 'A',
       condition: { field: 'operation', value: ['search_intent', 'enrich_intent'] },
       mode: 'advanced',
     },
@@ -471,6 +472,7 @@ export const ZoomInfoBlock: BlockConfig = {
         { label: 'D', id: 'D' },
         { label: 'E', id: 'E' },
       ],
+      fillWhenShown: 'A',
       condition: { field: 'operation', value: ['search_intent', 'enrich_intent'] },
       mode: 'advanced',
     },
@@ -982,6 +984,7 @@ export const ZoomInfoBlock: BlockConfig = {
         { label: 'Ascending', id: 'asc' },
         { label: 'Descending', id: 'desc' },
       ],
+      fillWhenShown: 'asc',
       condition: {
         field: 'operation',
         value: [

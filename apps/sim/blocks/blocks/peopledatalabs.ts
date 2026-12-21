@@ -207,6 +207,7 @@ export const PeopleDataLabsBlock: BlockConfig = {
         { label: 'consumer_social', id: 'consumer_social' },
         { label: 'developer', id: 'developer' },
       ],
+      fillWhenShown: 'all',
       condition: { field: 'operation', value: 'pdl_person_search' },
       mode: 'advanced',
     },

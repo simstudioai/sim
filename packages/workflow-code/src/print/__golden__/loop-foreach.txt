@@ -6,7 +6,6 @@ export default workflow('Fixture', {}, () => {
   const eachLead = loop.forEach('Each lead', { collection: start.leads }, (p) => {
     const lookup = api('Lookup', {
       url: t`https://crm.example.com/c/${p.currentItem.email}?i=${p.index}`,
-      method: 'GET',
     })
     p.to(lookup)
     const score = fn('Score', { code: js`return ${lookup.data}.score * 2` })

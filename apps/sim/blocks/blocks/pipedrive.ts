@@ -2,7 +2,7 @@ import { PipedriveIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { noChangeOptionsUnless } from '@/blocks/utils'
+import { defaultFor, noChangeOptionsUnless } from '@/blocks/utils'
 
 const PIPELINE_FIELD = ['pipelineSelector', 'pipeline_id'] as const
 
@@ -292,6 +292,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           { label: 'Lost', id: 'lost' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_deal'], 'open'),
       condition: { field: 'operation', value: ['create_deal', 'update_deal'] },
     },
     {

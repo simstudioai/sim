@@ -236,6 +236,7 @@ export const KnowledgeBlock: BlockConfig = {
         { label: 'Enabled', id: 'enabled' },
         { label: 'Disabled', id: 'disabled' },
       ],
+      fillWhenShown: 'all',
       condition: { field: 'operation', value: 'list_documents' },
     },
     {
@@ -396,6 +397,7 @@ export const KnowledgeBlock: BlockConfig = {
         { label: 'Enabled', id: 'true' },
         { label: 'Disabled', id: 'false' },
       ],
+      fillWhenShown: 'all',
       condition: { field: 'operation', value: 'list_chunks' },
     },
   ],

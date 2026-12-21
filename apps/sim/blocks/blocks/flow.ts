@@ -567,6 +567,7 @@ export const FlowBlock: BlockConfig = {
           id: 'false',
         },
       ],
+      fillWhenShown: 'true',
     },
     {
       id: 'query',
@@ -772,6 +773,7 @@ export const FlowBlock: BlockConfig = {
           id: 'false',
         },
       ],
+      fillWhenShown: 'true',
     },
     {
       id: 'commentId',

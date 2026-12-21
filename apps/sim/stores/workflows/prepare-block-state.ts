@@ -11,7 +11,7 @@
 
 import type { SeedValueGate } from '@/lib/permission-groups/operation-access'
 import { getEffectiveBlockOutputs } from '@/lib/workflows/blocks/outputs'
-import { createDefaultInputFormatField } from '@/lib/workflows/input-format'
+import { resolveNewBlockValue } from '@/lib/workflows/subblocks/defaults'
 import { buildDefaultCanonicalModes } from '@/lib/workflows/subblocks/visibility'
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getBlock } from '@/blocks'
@@ -93,21 +93,7 @@ export function prepareBlockState(options: PrepareBlockStateOptions): BlockState
 
   if (blockConfig.subBlocks) {
     blockConfig.subBlocks.forEach((subBlock) => {
-      let initialValue: unknown = null
-
-      if (typeof subBlock.value === 'function') {
-        try {
-          initialValue = subBlock.value({})
-        } catch {
-          initialValue = null
-        }
-      } else if (subBlock.defaultValue !== undefined) {
-        initialValue = subBlock.defaultValue
-      } else if (subBlock.type === 'input-format' || subBlock.type === 'response-format') {
-        initialValue = [createDefaultInputFormatField()]
-      } else if (subBlock.type === 'table') {
-        initialValue = []
-      }
+      let initialValue = resolveNewBlockValue(subBlock)
 
       if (type === 'agent' && subBlock.id === 'model' && agentDefaultModel) {
         initialValue = agentDefaultModel

@@ -2421,6 +2421,7 @@ export const SportmonksBlock: BlockConfig = {
         { label: 'Ascending', id: 'asc' },
         { label: 'Descending', id: 'desc' },
       ],
+      fillWhenShown: 'asc',
       mode: 'advanced',
       condition: { field: 'operation', value: PAGINATED_OPS },
     },

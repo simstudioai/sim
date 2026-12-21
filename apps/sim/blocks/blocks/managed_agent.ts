@@ -425,6 +425,7 @@ export const ManagedAgentBlock: BlockConfig = {
       type: 'combobox',
       selectorKey: 'managedAgent.memoryStores',
       required: false,
+      emptyIsValid: true,
       mode: 'advanced',
       placeholder: 'Optional — pick a memory store',
       commandSearchable: true,

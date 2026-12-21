@@ -56,7 +56,7 @@ by `MaterializeHooks.initBlock`), per subBlock id, first declaration wins
 
 - a visible editable field gets its `value()` thunk's result for a block with no values
   (`valueDefault.constant`, or `valueDefault.initial` for a computed thunk whose creation value is
-  stable);
+  stable), and a visible dropdown or switch without one gets its `defaultValue`;
 - a hidden field gets its `defaultValue`;
 - a read-only field, and a thunk that mints a fresh value per call (`mintsFreshValue`, such as the
   generic webhook's token), have none. A block created from source keeps the value `initBlock`
