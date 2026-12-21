@@ -1,7 +1,7 @@
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
-import { requestZoomInfo } from '@/lib/internal/zoominfo/client'
+import { requestZoomInfo, ZoomInfoOperationError } from '@/lib/internal/zoominfo/client'
 import type {
   ZoomInfoAuth,
   ZoomInfoProviderRequest,
@@ -14,6 +14,14 @@ type Query = NonNullable<ZoomInfoProviderRequest['query']>
 /** How a tool param is written into the request, following the type ZoomInfo documents for it. */
 type FieldKind = 'text' | 'csv' | 'list' | 'number' | 'numericText' | 'boolean' | 'id'
 type FieldKinds = Readonly<Record<string, FieldKind>>
+
+/** Refuses input the user has to correct, before any call to ZoomInfo. */
+class ZoomInfoInputError extends ZoomInfoOperationError {
+  constructor(message: string) {
+    super(message, 400)
+    this.name = 'ZoomInfoInputError'
+  }
+}
 
 const DEFAULT_CONTACT_OUTPUT_FIELDS = [
   'id',
@@ -178,11 +186,11 @@ function isBlank(value: unknown): boolean {
 
 function parseJsonField(value: unknown, fieldName: string): unknown {
   if (typeof value !== 'string') return value
-  if (!value.trim()) throw new Error(`${fieldName} is required`)
+  if (!value.trim()) throw new ZoomInfoInputError(`${fieldName} is required`)
   try {
     return JSON.parse(value)
   } catch (error) {
-    throw new Error(`${fieldName} must be valid JSON: ${getErrorMessage(error)}`)
+    throw new ZoomInfoInputError(`${fieldName} must be valid JSON: ${getErrorMessage(error)}`)
   }
 }
 
@@ -195,10 +203,11 @@ function parseCsvOrJson(value: unknown, fieldName: string): string[] | undefined
   if (trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed)
-      if (!Array.isArray(parsed)) throw new Error(`${fieldName} JSON must be an array of strings`)
+      if (!Array.isArray(parsed))
+        throw new ZoomInfoInputError(`${fieldName} JSON must be an array of strings`)
       return parsed.map(String)
     } catch (error) {
-      throw new Error(`${fieldName} must be valid JSON: ${getErrorMessage(error)}`)
+      throw new ZoomInfoInputError(`${fieldName} must be valid JSON: ${getErrorMessage(error)}`)
     }
   }
   return trimmed
@@ -209,7 +218,7 @@ function parseCsvOrJson(value: unknown, fieldName: string): string[] | undefined
 
 function toNumber(value: unknown, fieldName: string): number {
   const number = typeof value === 'boolean' ? Number.NaN : Number(value)
-  if (!Number.isFinite(number)) throw new Error(`${fieldName} must be a number`)
+  if (!Number.isFinite(number)) throw new ZoomInfoInputError(`${fieldName} must be a number`)
   return number
 }
 
@@ -217,19 +226,19 @@ function toNumber(value: unknown, fieldName: string): number {
 function toRecordId(value: unknown, fieldName: string): number {
   const id = /^\d+$/.test(String(value ?? '').trim()) ? Number(value) : Number.NaN
   if (!Number.isSafeInteger(id) || id <= 0) {
-    throw new Error(`${fieldName} must be a numeric ZoomInfo ID`)
+    throw new ZoomInfoInputError(`${fieldName} must be a numeric ZoomInfo ID`)
   }
   return id
 }
 
 function toText(value: unknown, fieldName: string): string {
-  if (isPlainRecord(value)) throw new Error(`${fieldName} must be text`)
+  if (isPlainRecord(value)) throw new ZoomInfoInputError(`${fieldName} must be text`)
   return String(value).trim()
 }
 
 function toBoolean(value: unknown, fieldName: string): boolean {
   const parsed = toBooleanFromInput(value)
-  if (parsed === undefined) throw new Error(`${fieldName} must be true or false`)
+  if (parsed === undefined) throw new ZoomInfoInputError(`${fieldName} must be true or false`)
   return parsed
 }
 
@@ -271,7 +280,8 @@ function readFields(input: ZoomInfoToolInput, kinds: FieldKinds): Record<string,
 function readAdditionalFilters(input: ZoomInfoToolInput): Record<string, unknown> {
   if (isBlank(input.additionalFilters)) return {}
   const filters = parseJsonField(input.additionalFilters, 'additionalFilters')
-  if (!isPlainRecord(filters)) throw new Error('additionalFilters must be a JSON object')
+  if (!isPlainRecord(filters))
+    throw new ZoomInfoInputError('additionalFilters must be a JSON object')
   return filters
 }
 
@@ -285,31 +295,33 @@ function readScoopFilters(input: ZoomInfoToolInput): Record<string, unknown> {
 function readCompanyMatch(input: ZoomInfoToolInput): Record<string, unknown> {
   const match = readFields(input, COMPANY_MATCH)
   if (Object.keys(match).length === 0) {
-    throw new Error('Provide companyId, companyName, or companyWebsite')
+    throw new ZoomInfoInputError('Provide companyId, companyName, or companyWebsite')
   }
   return match
 }
 
 function readTopics(input: ZoomInfoToolInput): string[] {
   const topics = toList(input.topics, 'topics')
-  if (!topics) throw new Error('topics is required')
-  if (topics.length > 50) throw new Error('topics supports a maximum of 50 entries per request')
+  if (!topics) throw new ZoomInfoInputError('topics is required')
+  if (topics.length > 50)
+    throw new ZoomInfoInputError('topics supports a maximum of 50 entries per request')
   return topics
 }
 
 function readChoice(input: ZoomInfoToolInput, name: string, choices: readonly string[]): string {
   const value = String(input[name] ?? '').trim()
-  if (!choices.includes(value)) throw new Error(`${name} must be one of: ${choices.join(', ')}`)
+  if (!choices.includes(value))
+    throw new ZoomInfoInputError(`${name} must be one of: ${choices.join(', ')}`)
   return value
 }
 
 function readMatchInput(input: ZoomInfoToolInput, name: string): unknown[] {
   const entries = parseJsonField(input[name], name)
   if (!Array.isArray(entries) || entries.length === 0) {
-    throw new Error(`${name} must be a non-empty JSON array`)
+    throw new ZoomInfoInputError(`${name} must be a non-empty JSON array`)
   }
   if (entries.length > 25) {
-    throw new Error(`${name} supports a maximum of 25 entries per request`)
+    throw new ZoomInfoInputError(`${name} supports a maximum of 25 entries per request`)
   }
   return entries
 }
@@ -318,7 +330,7 @@ function pageSizeQuery(input: ZoomInfoToolInput): Query {
   if (isBlank(input.rpp)) return {}
   const pageSize = toNumber(input.rpp, 'rpp')
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
-    throw new Error('rpp must be an integer between 1 and 100')
+    throw new ZoomInfoInputError('rpp must be an integer between 1 and 100')
   }
   return { 'page[size]': pageSize }
 }
@@ -400,7 +412,9 @@ const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => Zo
   zoominfo_search_news: (input) => {
     const attributes = readFields(input, NEWS)
     if (Object.keys(attributes).length === 0) {
-      throw new Error('Provide at least one of: categories, url, pageDateMin, pageDateMax')
+      throw new ZoomInfoInputError(
+        'Provide at least one of: categories, url, pageDateMin, pageDateMax'
+      )
     }
     return post('/data/v1/news/search', 'NewsSearch', attributes, pageQuery(input))
   },
@@ -456,8 +470,8 @@ const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => Zo
     ),
   zoominfo_enrich_org_chart: (input) => {
     const attributes = readFields(input, ORG_CHART)
-    if (!attributes.companyId) throw new Error('companyId is required')
-    if (!attributes.department) throw new Error('department is required')
+    if (!attributes.companyId) throw new ZoomInfoInputError('companyId is required')
+    if (!attributes.department) throw new ZoomInfoInputError('department is required')
     return post(
       '/data/v1/companies/org-chart/enrich',
       'OrgChartEnrich',
@@ -523,7 +537,7 @@ const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => Zo
   zoominfo_get_account_summary: (input) =>
     get(`/copilot/v1/companies/${toRecordId(input.companyId, 'companyId')}/account-summary`),
   zoominfo_ask_account_question: (input) => {
-    if (isBlank(input.question)) throw new Error('question is required')
+    if (isBlank(input.question)) throw new ZoomInfoInputError('question is required')
     return post(
       `/copilot/v1/companies/${toRecordId(input.companyId, 'companyId')}/account-summary/actions/ask`,
       'AccountSummaryQuestionRequest',
@@ -532,9 +546,9 @@ const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => Zo
   },
   zoominfo_get_company_insights: (input) => {
     const companyIds = toList(input.companyIds, 'companyIds')
-    if (!companyIds) throw new Error('companyIds is required')
+    if (!companyIds) throw new ZoomInfoInputError('companyIds is required')
     if (companyIds.length > 50) {
-      throw new Error('companyIds supports a maximum of 50 entries per request')
+      throw new ZoomInfoInputError('companyIds supports a maximum of 50 entries per request')
     }
     return post('/copilot/v1/companies/insights', 'CompanyInsightsSearch', {
       ...readFields(input, { signalTypes: 'list' }),
@@ -543,7 +557,7 @@ const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => Zo
   },
   zoominfo_find_similar_companies: (input) => {
     if (isBlank(input.companyId) && isBlank(input.companyName)) {
-      throw new Error('Provide companyId or companyName')
+      throw new ZoomInfoInputError('Provide companyId or companyName')
     }
     return get('/copilot/v1/companies/lookalikes', {
       ...filterQuery(input, {

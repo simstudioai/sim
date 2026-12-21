@@ -106,7 +106,10 @@ describe('ZoomInfo operations', () => {
       /companyName/,
     ],
   ])('refuses %s before calling ZoomInfo', async (_case, operation, input, message) => {
-    await expect(run(`zoominfo_${operation}`, input)).rejects.toThrow(message)
+    await expect(run(`zoominfo_${operation}`, input)).rejects.toMatchObject({
+      message: expect.stringMatching(message),
+      status: 400,
+    })
     expect(mockSecureFetchWithValidation).not.toHaveBeenCalled()
   })
 })
