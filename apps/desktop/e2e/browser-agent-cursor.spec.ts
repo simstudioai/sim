@@ -105,15 +105,24 @@ test('the agent cursor shows where the agent acts without touching the page', as
     await test.step('a click lands, and the cursor settles on the button', async () => {
       await execute('browser_click', { elementId: await elementId('Add') })
       await expect.poll(title).toMatch(/^\d+,\d+$/)
+      // The page reports CSS pixels, which its zoom scales on screen.
+      const zoom = await app.evaluate(
+        ({ webContents }, url) =>
+          webContents
+            .getAllWebContents()
+            .find((contents) => contents.getURL() === url)
+            ?.getZoomFactor(),
+        pageUrl
+      )
       const [x, y] = String(await title())
         .split(',')
-        .map(Number)
+        .map((value) => Number(value) * Number(zoom))
       await expect.poll(cursor).toEqual({
         visible: true,
         focused: false,
         offset: [0, 0],
-        x,
-        y,
+        x: expect.closeTo(x, -1),
+        y: expect.closeTo(y, -1),
         opacity: 1,
       })
     })
