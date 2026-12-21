@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipCombobox, type ChipModalFieldAria, cn, type ComboboxOption } from '@sim/emcn'
+import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim/emcn'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   type PermissionGroupWorkspaceRef,
@@ -69,8 +69,6 @@ interface WorkspaceSelectProps extends ChipModalFieldAria {
   selected: PermissionGroupWorkspaceRef[]
   onChange: (workspaces: PermissionGroupWorkspaceRef[]) => void
   disabled?: boolean
-  fullWidth?: boolean
-  className?: string
   /**
    * When false, the "All workspaces" reset option is hidden and an empty
    * selection reads as a prompt. Non-default groups must target ≥1 workspace.
@@ -91,8 +89,6 @@ export function WorkspaceSelect({
   selected,
   onChange,
   disabled = false,
-  fullWidth = false,
-  className,
   allowAllWorkspaces = true,
   claimedBy,
   ...fieldAria
@@ -115,9 +111,8 @@ export function WorkspaceSelect({
       showAllOption={allowAllWorkspaces}
       allOptionLabel='All workspaces'
       disabled={disabled}
-      align={fullWidth ? 'start' : 'end'}
-      dropdownWidth={fullWidth ? 'trigger' : 256}
-      className={cn(!fullWidth && 'w-auto max-w-[256px]', className)}
+      align='start'
+      dropdownWidth='trigger'
     />
   )
 }

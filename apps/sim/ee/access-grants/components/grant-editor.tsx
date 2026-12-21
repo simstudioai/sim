@@ -600,7 +600,6 @@ function GrantForm({
                 selected={draft.workspaces}
                 onChange={(workspaces) => update({ workspaces })}
                 allowAllWorkspaces={false}
-                fullWidth
               />
               {everywhereOnly.length > 0 && (
                 <p role='alert' className='text-caption text-[var(--text-error)]'>
