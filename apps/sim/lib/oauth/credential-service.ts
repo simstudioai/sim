@@ -1,9 +1,10 @@
 import { createHash, createHmac, createSign } from 'crypto'
-import { AuditAction, AuditResourceType, recordAuditBatch } from '@sim/audit'
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { withLeaderLock } from '@/lib/concurrency/leader-lock'
@@ -1344,7 +1345,8 @@ async function recordRefreshRevocation(
     return revoked.flatMap((row) => (row.recordedHash === revokedTokenHash ? [] : [row.id]))
   })
   if (!newlyRevoked) return false
-  if (newlyRevoked.length > 0) void auditRefreshFailures(newlyRevoked)
+  /** Awaited: the revocation is recorded once, and a background run may end right after this fails. */
+  if (newlyRevoked.length > 0) await auditRefreshFailures(newlyRevoked)
   return true
 }
 
@@ -1361,22 +1363,24 @@ async function auditRefreshFailures(accountIds: string[]): Promise<void> {
       })
       .from(credential)
       .where(inArray(credential.accountId, accountIds))
-    recordAuditBatch(
-      affected.map((row) => ({
-        workspaceId: row.workspaceId,
-        actorId: null,
-        actorName: 'System',
-        detached: true,
-        action: AuditAction.CREDENTIAL_REFRESH_FAILED,
-        resourceType: AuditResourceType.CREDENTIAL,
-        resourceId: row.id,
-        resourceName: row.displayName,
-        description: `The provider refused to renew credential "${row.displayName}"`,
-        metadata: {
-          providerId: row.providerId,
-          ...(row.organizationId ? { organizationId: row.organizationId } : {}),
-        },
-      }))
+    await Promise.all(
+      affected.map((row) =>
+        recordAuditOnce(generateId(), {
+          workspaceId: row.workspaceId,
+          actorId: null,
+          actorName: 'System',
+          detached: true,
+          action: AuditAction.CREDENTIAL_REFRESH_FAILED,
+          resourceType: AuditResourceType.CREDENTIAL,
+          resourceId: row.id,
+          resourceName: row.displayName,
+          description: `The provider refused to renew credential "${row.displayName}"`,
+          metadata: {
+            providerId: row.providerId,
+            ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+          },
+        })
+      )
     )
   } catch (error) {
     logger.error('Failed to record credential refresh failures', { error: toError(error).message })

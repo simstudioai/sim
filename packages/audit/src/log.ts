@@ -75,11 +75,16 @@ const DIRECT_CALLER_AUTH_KINDS = new Set([
   'admin',
 ])
 
+/** The {@link DIRECT_CALLER_AUTH_KINDS} behind which there is one person. */
+const PERSONAL_AUTH_KINDS = new Set(['session', 'personal_api_key', 'oauth_access_token'])
+
 /** What the request being served says about every entry recorded while serving it. */
 export interface AuditRequestContext {
   surface?: string
   /** The request itself, when its client is the actor's own. */
   request?: AuditLogParams['request']
+  /** Whether one person made the request, whom an entry that names no actor must not reveal. */
+  isPersonal?: boolean
   /** Stored as `metadata.context`: what ties the entry to its request, session, and operator. */
   context?: { requestId?: string; sessionId?: string; impersonatedBy?: string }
 }
@@ -90,6 +95,7 @@ export function ambientAuditContext(): AuditRequestContext {
   if (!ambient) return {}
   const { requestId, session, headers, auth } = ambient
   return {
+    isPersonal: session !== undefined || (auth !== undefined && PERSONAL_AUTH_KINDS.has(auth.kind)),
     surface: ambient.client?.surface,
     ...(headers && auth && DIRECT_CALLER_AUTH_KINDS.has(auth.kind) ? { request: { headers } } : {}),
     context: {
@@ -163,6 +169,16 @@ export function recordAuditBatch(entries: AuditLogParams[]): void {
 }
 
 /**
+ * `served` for an entry that names no actor. The person signed in may be someone else entirely, such
+ * as a visitor from another organization to a shared file, so their address and session stay out.
+ */
+function withoutPerson(served: AuditRequestContext): AuditRequestContext {
+  if (!served.isPersonal) return served
+  const requestId = served.context?.requestId
+  return { surface: served.surface, ...(requestId ? { context: { requestId } } : {}) }
+}
+
+/**
  * Build the `audit_log` row for an entry. Shared by the single and batch
  * insert paths so the write shape cannot drift between them. Actor fields
  * are taken as-is — lazy actor resolution is layered on top by
@@ -177,7 +193,7 @@ function buildAuditRow(
   served: AuditRequestContext,
   id = generateShortId()
 ) {
-  const ambient = params.detached ? {} : served
+  const ambient = params.detached ? {} : actor.actorId ? served : withoutPerson(served)
   const request = params.request ?? ambient.request
   return {
     id,

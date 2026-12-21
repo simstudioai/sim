@@ -66,7 +66,7 @@ const recorded = new WeakSet<Error>()
  */
 export function recordOperationRefusal(refusal: OperationRefusal): void {
   const { error } = refusal
-  if (!isRefusal(error) || recorded.has(error)) return
+  if (!isRefusal(error) || recorded.has(error) || isHiddenFeatureRead(refusal)) return
   recorded.add(error)
   void writeRefusal(refusal, error).catch((failure) => {
     logger.error('Failed to record a refused operation', {
@@ -74,6 +74,22 @@ export function recordOperationRefusal(refusal: OperationRefusal): void {
       operation: refusal.operation.id,
     })
   })
+}
+
+/**
+ * Whether the app read something a permission group hides from the person using it. Pages ask for
+ * tables, skills, and connections as they load, so opening one is not an attempt to reach them. A
+ * write, and any read by a key or a connected app, is.
+ */
+function isHiddenFeatureRead({ error, principal, operation }: OperationRefusal): boolean {
+  return (
+    principal.kind === 'session' &&
+    error instanceof ForbiddenOperationError &&
+    error.detailCode === 'PERMISSION_GROUP_CAPABILITY_BLOCKED' &&
+    !('mutates' in operation && operation.mutates) &&
+    (operation.oauthScope === 'api:read' ||
+      ('minimumRole' in operation && operation.minimumRole === 'read'))
+  )
 }
 
 /** Refused for having no reach into the target at all, which most surfaces answer as a 404. */

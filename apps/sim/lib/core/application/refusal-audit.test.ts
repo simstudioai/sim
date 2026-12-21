@@ -167,6 +167,38 @@ describe('refusal audit', () => {
     expect(mockRecordAccessDenied).not.toHaveBeenCalled()
   })
 
+  it('records a hidden feature read by a key, not one a page asked for as it loaded', async () => {
+    const operation = defineWorkspaceOperation({
+      id: 'widgets.list',
+      minimumRole: 'read',
+      workspaceApiKey: 'allow',
+      principalKinds: ['session', 'personal_api_key', 'workspace_api_key'],
+      capability: 'none',
+    })
+    const read = (principal: Principal) =>
+      expect(
+        withRefusalAudit(
+          {
+            principal,
+            operation,
+            target: { workspaceId: 'ws-target', organizationId: 'org-target' },
+          },
+          () =>
+            Promise.reject(
+              new ForbiddenOperationError('PERMISSION_GROUP_CAPABILITY_BLOCKED', 'Hidden')
+            )
+        )
+      ).rejects.toThrow('Hidden')
+
+    await read(createSessionPrincipal({ userId: 'member-4' }))
+    await flushMacrotask()
+    expect(mockRecordAccessDenied).not.toHaveBeenCalled()
+
+    await read(createPersonalApiKeyPrincipal({ userId: 'member-5' }))
+    await flushMacrotask()
+    expect(recordedParams()).toMatchObject({ metadata: { operation: 'widgets.list' } })
+  })
+
   it('records a refusal crossing nested use cases once', async () => {
     mockPermission.mockResolvedValue('write')
     const error = new ForbiddenOperationError('SECRET_ADMIN_ACCESS_REQUIRED', 'Not an admin')

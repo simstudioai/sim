@@ -172,6 +172,39 @@ describe('request context', () => {
     }
   )
 
+  it('keeps the address and session of a signed-in visitor out of an entry that names no one', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'session' },
+      session: { id: 'visitor-session', impersonatedBy: 'operator-1' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', { ...entry, actorId: null })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ipAddress: undefined,
+        userAgent: undefined,
+        metadata: { context: { requestId: 'request-1' } },
+      })
+    )
+  })
+
+  it('keeps the address behind a shared key, which names no person', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'workspace_api_key' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', { ...entry, actorId: null })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({ ipAddress: '203.0.113.7' })
+    )
+  })
+
   it('stores nothing of the request with an entry its caller is not the subject of', async () => {
     loggerMock.getRequestContext.mockReturnValue({
       requestId: 'request-1',
