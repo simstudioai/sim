@@ -808,23 +808,25 @@ test.describe('saved password autofill', () => {
     expect(read).not.toContain('typed-secret')
   })
 
-  test('a password field the page reuses for the email step is read as an email', async () => {
-    const url = `${fixture.site}/login?echo=1`
-    await navigate(url)
-    await userInput(app, url, '#pass', 'typed-secret-42')
-    await inPage(
-      app,
-      url,
-      '(() => { const field = document.getElementById("pass"); field.value = ""; field.type = "email"; field.autocomplete = "username" })()'
-    )
-    await userInput(app, url, '#pass', 'someone@example.test')
-    await expect
-      .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
-      .toBe('Your password is someone@example.test')
+  for (const type of ['email', 'text']) {
+    test(`a password field the page reuses for a ${type} username is read as one`, async () => {
+      const url = `${fixture.site}/login?echo=1`
+      await navigate(url)
+      await userInput(app, url, '#pass', 'typed-secret-42')
+      await inPage(
+        app,
+        url,
+        `(() => { const field = document.getElementById("pass"); field.value = ""; field.type = "${type}"; field.autocomplete = "username" })()`
+      )
+      await userInput(app, url, '#pass', 'someone@example.test')
+      await expect
+        .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+        .toBe('Your password is someone@example.test')
 
-    const read = JSON.stringify(await authorizer.execute(host, SCOPE, 'browser_snapshot', {}))
-    expect(read).toContain('Your password is someone@example.test')
-  })
+      const read = JSON.stringify(await authorizer.execute(host, SCOPE, 'browser_snapshot', {}))
+      expect(read).toContain('Your password is someone@example.test')
+    })
+  }
 
   test('the agent never fills a form that would put the password in the address', async () => {
     await navigate(`${fixture.site}/login?get=1`)

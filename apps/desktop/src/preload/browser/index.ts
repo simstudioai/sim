@@ -535,7 +535,10 @@ window.addEventListener(
     if (!(field instanceof HTMLInputElement)) return
     // A password field the page's reveal toggle turned into a text field is still one; one the page
     // reuses for something else, such as the email step of the same sign-in, is not.
-    const revealed = field.type === 'text' && passwordFields.has(field)
+    const revealed =
+      field.type === 'text' &&
+      passwordFields.has(field) &&
+      !autocompleteTokens(field).some((token) => token === 'username' || token === 'email')
     const captured = capture?.passwords.includes(field) === true
     if (revealed || isPasswordInput(field)) {
       passwordFields.add(field)

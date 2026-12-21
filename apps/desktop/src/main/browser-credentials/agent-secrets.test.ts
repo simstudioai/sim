@@ -282,6 +282,15 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(url, contents)).toBe(url)
   })
 
+  it('stay struck when the address already carried them as they were typed', () => {
+    const secrets = new AgentSecrets()
+    const url = `https://example.com/login?p=${encodeURIComponent(SECRET)}`
+    const { contents, fire } = page(1, url)
+    secrets.remember(SECRET, contents, 'https://example.com', { field: '1' })
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.redact(url, contents)).toBe('https://example.com/login?p=[redacted]')
+  })
+
   it('are forgotten with their site when filled, so they never refuse what another site sends', () => {
     const secrets = new AgentSecrets()
     const { contents, fire } = page()

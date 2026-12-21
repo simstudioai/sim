@@ -200,7 +200,7 @@ export class AgentSecrets {
       const onPage = [...list.rkeys()].filter((oldest) => list.peek(oldest)?.contents === contents)
       if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) list.delete(onPage[0])
     }
-    list.set(entryKey, {
+    const entry: Entry = {
       // The password itself is always matched; derived forms only when long enough to be its own.
       matchers: [...forms]
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
@@ -225,7 +225,9 @@ export class AgentSecrets {
       guardsRequests: typed ? NEVER : (agentReaches ?? ALWAYS),
       typed,
       inAddress: false,
-    })
+    }
+    list.set(entryKey, entry)
+    this.noteAddress([entry], contents.getURL())
     this.derived = null
     this.watch(contents)
   }
@@ -244,18 +246,9 @@ export class AgentSecrets {
         }
       }
     }
-    const noteAddress = (url: string) => {
-      const typed = [...this.userEntries.values()].filter(
-        (entry) => entry.typed && entry.contents === contents
-      )
-      if (!typed.length) return
-      const addresses = [url, ...decodings(url)]
-      for (const entry of typed)
-        entry.inAddress ||= addresses.some((address) => this.readMatches(address, entry))
-    }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {
-      noteAddress(url)
+      this.noteAddress(this.enteredIn(contents), url)
       const origin = normalizeOrigin(url)
       forgetUnless((entry) => entry.inAddress || entry.origin === origin)
     })
@@ -271,7 +264,7 @@ export class AgentSecrets {
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return
-      noteAddress(url)
+      this.noteAddress(this.enteredIn(contents), url)
       if (!this.watches(contents) || !this.contains(url, contents)) return
       const clean = new URL(url)
       clean.search = ''
@@ -283,6 +276,19 @@ export class AgentSecrets {
         .executeJavaScriptInIsolatedWorld(ADDRESS_CLEANUP_WORLD_ID, [{ code }])
         .catch(() => {})
     })
+  }
+
+  private enteredIn(contents: WebContents): Entry[] {
+    return [...this.userEntries.values()].filter((entry) => entry.contents === contents)
+  }
+
+  /** Marks the typed passwords among `entries` that their tab's address `url` carries. */
+  private noteAddress(entries: Entry[], url: string): void {
+    const typed = entries.filter((entry) => entry.typed)
+    if (!typed.length) return
+    const addresses = [url, ...decodings(url)]
+    for (const entry of typed)
+      entry.inAddress ||= addresses.some((address) => this.readMatches(address, entry))
   }
 
   /** Forgets what the user typed into a field they cleared. */
