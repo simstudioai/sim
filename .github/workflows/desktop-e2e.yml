@@ -441,10 +441,10 @@ jobs:
             echo "::error::Packaged app executable was not found."
             exit 1
           fi
-          SIM_DESKTOP_EXECUTABLE="$EXECUTABLE" bunx playwright test e2e/packaged-smoke.spec.ts
+          SIM_DESKTOP_EXECUTABLE="$EXECUTABLE" bunx playwright test e2e/zz-windows-cursor.spec.ts
 
       - name: Upload test results
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-package-smoke-windows-results
