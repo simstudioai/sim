@@ -7857,10 +7857,10 @@ export const usageLog = pgTable(
 
 /**
  * Append-only log of changes to attributed `usage_log` cost, not yet folded into
- * {@link usageLogDailyCost}. Statement triggers on `usage_log` (migration 0530) write one row per
- * bucket a statement changes: `+cost` for an insert, `-cost` for a delete, and the difference for
- * an update, so cascades, top-ups and restamps are logged in the writer's own transaction. Writers
- * only insert here, so no ledger write waits on a shared row. A bucket's cost is its folded
+ * {@link usageLogDailyCost}. Statement triggers on `usage_log` (migrations 0530 and 0538) write one row
+ * per bucket a statement changes: `+cost` for an insert, `-cost` for a delete, and the difference
+ * for an update, so cascades, top-ups and restamps are logged in the writer's own transaction.
+ * Writers only insert here, so no ledger write waits on a shared row. A bucket's cost is its folded
  * {@link usageLogDailyCost} row plus its rows here, read in one statement (see
  * `lib/billing/usage-rollup`).
  *
@@ -7878,7 +7878,11 @@ export const usageLogCostChanges = pgTable(
     billingEntityId: text('billing_entity_id').notNull(),
     billingPeriodStart: timestamp('billing_period_start').notNull(),
     billingPeriodEnd: timestamp('billing_period_end').notNull(),
-    /** The UTC day of the rows' `created_at`, in the same `timestamp` domain. */
+    /**
+     * Where the rows' bucket starts, in the `timestamp` domain of `created_at`: their UTC midnight,
+     * or the later 7-day boundary counted from the period start (`usage_log_cost_bucket`). A bucket
+     * lies in one day and one week, so a day holds two of them when a week starts inside it.
+     */
     day: timestamp('day').notNull(),
     cost: decimal('cost').notNull(),
   },
@@ -7892,8 +7896,9 @@ export const usageLogCostChanges = pgTable(
 )
 
 /**
- * Attributed `usage_log` cost per payer, period stamp and UTC day of `created_at`, as folded from
- * {@link usageLogCostChanges}. Only the fold writes here.
+ * Attributed `usage_log` cost per payer, period stamp and bucket (a UTC day, split where a week of
+ * the period starts inside it), as folded from {@link usageLogCostChanges}. Only the fold writes
+ * here.
  */
 export const usageLogDailyCost = pgTable(
   'usage_log_daily_cost',
@@ -7928,17 +7933,20 @@ export const usageLogDailyCost = pgTable(
 )
 
 /**
- * The usage cost rollup's state, one row (`'usage_log'`). The triggers log every change made after
- * they were installed; the backfill adds, per payer and period stamp, what the rows already there
- * held, walking the keys in order from `cursor_*`, and sets `backfill_completed_at` once it has
- * passed every key. Reads use the rollup only while the backfill is complete AND `reads_enabled`
- * is set. Only an operator sets `reads_enabled`, after `scripts/verify-usage-rollup.ts` reports no
- * mismatch; clearing it sends every read back to the ledger at once, and nothing sets it again.
+ * The usage cost rollup's state: `'usage_log'` for sums by period or day, and `'usage_log_weeks'`
+ * for sums by week, whose backfill moves cost rolled up before buckets were split at week starts.
+ * Each row has its own backfill and its own switch. The triggers log every change made after they
+ * were installed; the backfill adds, per payer and period stamp, what the rows already there held,
+ * walking the keys in order from `cursor_*`, and sets `backfill_completed_at` once it has passed
+ * every key. Reads use the rollup only while the backfill is complete AND `reads_enabled` is set.
+ * Only an operator sets `reads_enabled`, after `scripts/verify-usage-rollup.ts` reports no
+ * mismatch; clearing it on `'usage_log'` sends every read back to the ledger at once, sums by week
+ * included, and nothing sets it again.
  *
  * To re-reconcile (after the triggers were skipped, or drift was reported): clear
- * `backfill_completed_at` AND every `cursor_*` column. The next passes walk every key again and add
- * only the difference between the ledger and the rollup, so rows already counted are not added
- * twice.
+ * `backfill_completed_at` AND every `cursor_*` column on BOTH rows. The next passes walk every key
+ * again and add only the difference between the ledger and the rollup, so rows already counted are
+ * not added twice.
  */
 export const usageLogCostRollupState = pgTable('usage_log_cost_rollup_state', {
   id: text('id').primaryKey(),

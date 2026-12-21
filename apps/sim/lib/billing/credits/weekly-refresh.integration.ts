@@ -1,10 +1,11 @@
 /**
- * The single ledger scan behind the usage gate and the organization billing summary, against real
+ * The single read behind the usage gate and the organization billing summary, against real
  * PostgreSQL: it must report the same ledger total and weekly refresh as the two separate reads
  * cycle close bills from, or the usage an admin sees drifts from the usage they are billed for.
+ * Every case runs on the ledger and then on the usage cost rollup, which must give the same answer.
  */
 import { db } from '@sim/db'
-import { usageLog, user } from '@sim/db/schema'
+import { usageLog, usageLogCostRollupState, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -13,6 +14,11 @@ import {
   computeBillingPeriodUsageWithWeeklyRefresh,
   computeWeeklyRefreshConsumed,
 } from '@/lib/billing/credits/weekly-refresh'
+import {
+  readRolledUpWeeks,
+  refreshWeeks,
+  USAGE_ROLLUP_STATE_IDS,
+} from '@/lib/billing/usage-rollup/read'
 
 const DAY_MS = 86_400_000
 const userId = `weekly-refresh-${generateId()}`
@@ -74,7 +80,28 @@ afterAll(async () => {
   await db.delete(user).where(eq(user.id, userId))
 })
 
-describe('billing period usage with weekly refresh in one scan', () => {
+async function setRollupReads(readsEnabled: boolean) {
+  for (const id of USAGE_ROLLUP_STATE_IDS) {
+    const values = { backfillCompletedAt: new Date(), readsEnabled }
+    await db
+      .insert(usageLogCostRollupState)
+      .values({ id, ...values })
+      .onConflictDoUpdate({ target: usageLogCostRollupState.id, set: values })
+  }
+}
+
+describe.each([
+  { source: 'the ledger', readsEnabled: false },
+  { source: 'the rollup', readsEnabled: true },
+])('billing period usage with weekly refresh in one read of $source', ({ readsEnabled }) => {
+  beforeAll(async () => {
+    await setRollupReads(readsEnabled)
+    const served = await db.transaction((tx) =>
+      readRolledUpWeeks(tx, payer, refreshWeeks(periodStart, periodEnd))
+    )
+    expect(served !== null).toBe(readsEnabled)
+  })
+
   it.each([
     {
       name: 'a Stripe period',
