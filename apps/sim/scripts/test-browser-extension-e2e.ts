@@ -436,7 +436,45 @@ try {
   context.setDefaultNavigationTimeout(120_000)
   let worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
   const extensionId = worker.url().split('/')[2]
+  /**
+   * Whether a mouse move at the far corner of `page`'s app frame reaches that frame. Chrome routes
+   * input to a cross-origin frame by the area it last drew, which trails the layout both documents
+   * report. An event outside that area goes to the embedding page, and Playwright reports a click
+   * the target's document never saw as done.
+   */
+  const appFrameReceivesInput = async (page: Page) => {
+    const app = page
+      .frames()
+      .find((frame) => frame.parentFrame() && frame.url().startsWith(base.origin))
+    if (!app) return true
+    const corner = await app.evaluate(() => ({ x: innerWidth - 1, y: innerHeight - 1 }))
+    const element = await app.frameElement()
+    const box = await element.boundingBox().finally(() => element.dispose())
+    assert(box, 'Hosted app frame is not visible')
+    if (corner.x !== box.width - 1 || corner.y !== box.height - 1) return false
+    const move = await app.evaluateHandle(({ x, y }) => {
+      const state = { received: false }
+      const receive = (event: MouseEvent) => {
+        if (event.clientX === x && event.clientY === y) state.received = true
+      }
+      document.addEventListener('mousemove', receive, { capture: true })
+      return {
+        finish: () => {
+          document.removeEventListener('mousemove', receive, { capture: true })
+          return state.received
+        },
+      }
+    }, corner)
+    try {
+      await page.mouse.move(box.x + corner.x, box.y + corner.y)
+      return await move.evaluate(({ finish }) => finish())
+    } finally {
+      await move.dispose()
+    }
+  }
+  /** Resizes `page` in front of its window, as Chrome stops drawing a tab behind another. */
   const setPageViewport = async (page: Page, width: number, height: number) => {
+    await page.bringToFront()
     await page.setViewportSize({ width, height })
     const session = await browserContext.newCDPSession(page)
     try {
@@ -446,6 +484,12 @@ try {
     } finally {
       await session.detach()
     }
+    await expect
+      .poll(() => appFrameReceivesInput(page), {
+        message: 'The resized app frame receives input across its whole area',
+        intervals: [20],
+      })
+      .toBe(true)
   }
   const openPage = async () => {
     const page = await browserContext.newPage()
