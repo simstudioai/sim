@@ -844,14 +844,6 @@ export function initDriver(
         contents
       )
     },
-    // Any tab of a chat whose agent has run a browser tool: it can switch to that tab, adopt it
-    // when its own tab closes, or reach a popup it opened. A chat that never asked the agent for
-    // the browser keeps a plain browser.
-    agentReaches: (contents) => {
-      const scopeId = session.browserScopeIdForContents(contents)
-      if (!scopeId) return false
-      return (driverScopeStates.get(resolveDriverScopeId(scopeId))?.toolInvocationEpoch ?? 0) > 0
-    },
     openPasswordSettings: () => {
       const scopeId = session.getActiveBrowserScopeId()
       const window = panelWindow()
