@@ -6,7 +6,14 @@ import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { type BrowserContext, chromium, expect, type Frame, type Page } from '@playwright/test'
+import {
+  type BrowserContext,
+  chromium,
+  expect,
+  type Frame,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import {
   type AppToExtensionMessage,
   extensionToAppMessageSchema,
@@ -116,6 +123,7 @@ async function check(name: string, run: () => Promise<void>) {
       durationMs: Math.round(performance.now() - started),
       error: getErrorMessage(error),
     })
+    logger.error('Check failed', { name, error: getErrorMessage(error) })
     throw error
   }
 }
@@ -324,6 +332,41 @@ try {
       { origin, barrierId }
     )
     await app.waitForFunction((id) => document.body.dataset.barrierId === id, barrierId)
+  }
+
+  /**
+   * Chromium routes a press by the frame it last drew, so a control that has just appeared over the
+   * hosted out-of-process frame can lose the press to that frame, and the click does nothing. Moving
+   * the pointer until the target itself receives a move proves the next press reaches it.
+   */
+  const pointAt = async (target: Locator, point?: { x: number; y: number }) => {
+    const box = await target.boundingBox()
+    assert(box, 'The pointer target is not rendered')
+    const x = point?.x ?? box.x + box.width / 2
+    const y = point?.y ?? box.y + box.height / 2
+    await target.evaluate((element) => {
+      delete document.body.dataset.pointerReached
+      const reached = (event: Event) => {
+        if (!event.isTrusted || !(event.target instanceof Node) || !element.contains(event.target))
+          return
+        document.body.dataset.pointerReached = 'true'
+        element.removeEventListener('pointermove', reached)
+      }
+      element.addEventListener('pointermove', reached)
+    })
+    let nudge = 0
+    await expect
+      .poll(
+        async () => {
+          // Alternate by a pixel so every probe is a real move.
+          nudge = 1 - nudge
+          await panel.mouse.move(x + nudge, y)
+          return panel.locator('body').getAttribute('data-pointer-reached')
+        },
+        { message: 'Pointer input reaches the target' }
+      )
+      .toBe('true')
+    return { x, y }
   }
 
   await check(
@@ -1064,12 +1107,15 @@ try {
       await expect(dialog, 'Escape closes the modal').toBeHidden()
       await openAccess()
       await expect(dialog).toBeVisible()
-      await dialog.getByRole('button', { name: 'Close' }).click()
+      const close = dialog.getByRole('button', { name: 'Close' })
+      await pointAt(close)
+      await close.click()
       await expect(dialog, 'The Close button dismisses the modal').toBeHidden()
       await openAccess()
       await expect(dialog).toBeVisible()
       await dialog.click({ trial: true })
-      await panel.mouse.click(1, 1)
+      const backdrop = await pointAt(dialog, { x: 1, y: 1 })
+      await panel.mouse.click(backdrop.x, backdrop.y)
       await expect(dialog, 'The backdrop dismisses the modal').toBeHidden()
       assert(policyErrors.length === 0, `Site access violated CSP: ${policyErrors.join('\n')}`)
     }
@@ -1357,6 +1403,7 @@ try {
       const grantedSites = () =>
         worker.evaluate(async () => ((await chrome.permissions.getAll()).origins ?? []).sort())
       const previousAccess = await grantedSites()
+      await pointAt(allow)
       await allow.click()
       await expect(panel.locator('body')).toHaveAttribute('data-request-gesture', 'true')
       const requested = await panel.locator('body').getAttribute('data-requested-access')
@@ -1377,13 +1424,15 @@ try {
   await mkdir(dirname(output), { recursive: true })
   await panel.screenshot({ path: output.replace(/\.json$/, '.png'), fullPage: true })
 } catch (error) {
-  if (!checks.some((entry) => entry.status === 'failed'))
+  if (!checks.some((entry) => entry.status === 'failed')) {
     checks.push({
       name: 'Suite setup',
       status: 'failed',
       durationMs: 0,
       error: getErrorMessage(error),
     })
+    logger.error('Suite setup failed', { error: getErrorMessage(error) })
+  }
   process.exitCode = 1
 } finally {
   await context?.close()

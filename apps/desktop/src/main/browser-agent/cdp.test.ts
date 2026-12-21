@@ -256,20 +256,35 @@ describe('browser-agent CDP instrumentation', () => {
      * Rejects the mouse event matching `type` and `clickCount` with `failure`, first marking the
      * tab destroyed when `destroy` is `'at-rejection'`. `'before-release'` instead marks it
      * destroyed as the press resolves, so the release is sent to an already-dead tab.
+     * `'after-detach'` detaches the debugger at the rejection and destroys the tab just after,
+     * the order Chromium uses when a page closes itself; `'detach-only'` detaches it and keeps
+     * the tab alive. The debugger stays attached for as long as the tab is otherwise alive.
      */
     function failMouseEvent(
       contents: WebContents,
       fail: { type: string; clickCount: number },
       failure: Error,
-      destroy: 'at-rejection' | 'before-release' | 'never'
+      destroy: 'at-rejection' | 'before-release' | 'after-detach' | 'detach-only' | 'never'
     ) {
       let destroyed = false
+      let attached = true
       vi.mocked(contents.isDestroyed).mockImplementation(() => destroyed)
+      vi.mocked(contents.debugger.isAttached).mockImplementation(() => attached && !destroyed)
+      const closeTab = () => {
+        destroyed = true
+        const listener = vi
+          .mocked(contents.once)
+          .mock.calls.find(([event]) => String(event) === 'destroyed')?.[1] as unknown as
+          (() => void) | undefined
+        listener?.()
+      }
       vi.mocked(contents.debugger.sendCommand).mockImplementation(async (_method, params) => {
         const { type, clickCount } = toRecord(params)
         if (destroy === 'before-release' && type === 'mousePressed') destroyed = true
         if (type === fail.type && clickCount === fail.clickCount) {
           if (destroy === 'at-rejection') destroyed = true
+          if (destroy === 'after-detach' || destroy === 'detach-only') attached = false
+          if (destroy === 'after-detach') setTimeout(closeTab, 2)
           throw failure
         }
         return {}
@@ -286,6 +301,43 @@ describe('browser-agent CDP instrumentation', () => {
       )
 
       await expect(clickAt(contents, 12, 24)).rejects.toBeInstanceOf(TabClosedOnReleaseError)
+    })
+
+    it('waits for a tab whose debugger detached during the final release to finish closing', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = new WebContentsView().webContents
+        failMouseEvent(
+          contents,
+          { type: 'mouseReleased', clickCount: 1 },
+          new Error('target closed while handling command'),
+          'after-detach'
+        )
+
+        const rejection = expect(clickAt(contents, 12, 24)).rejects.toBeInstanceOf(
+          TabClosedOnReleaseError
+        )
+        // Far short of the input deadline: the tab's destroyed event, not the timeout, settles it.
+        await vi.advanceTimersByTimeAsync(10)
+        await rejection
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('keeps the original error when the debugger detaches but the tab stays open', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = new WebContentsView().webContents
+        const failure = new Error('target closed while handling command')
+        failMouseEvent(contents, { type: 'mouseReleased', clickCount: 1 }, failure, 'detach-only')
+
+        const rejection = expect(clickAt(contents, 12, 24)).rejects.toBe(failure)
+        await vi.advanceTimersByTimeAsync(5_000)
+        await rejection
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('keeps the original error when the release fails on a tab that is still alive', async () => {
