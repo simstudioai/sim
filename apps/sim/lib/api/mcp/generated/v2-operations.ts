@@ -1709,7 +1709,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationUsageBreakdownContract,
     summary: 'Get organization usage breakdown',
     description:
-      'Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/breakdown/route').then(
@@ -1720,7 +1720,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationUsageSummaryContract,
     summary: 'Get organization usage summary',
     description:
-      'Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/summary/route').then(

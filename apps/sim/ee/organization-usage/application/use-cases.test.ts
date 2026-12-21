@@ -13,16 +13,14 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
-  readUsageTotals: vi.fn(),
-  readUsageTimeSeries: vi.fn(),
+  readUsageDays: vi.fn(),
 }))
 
 vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/billing/core/usage-analytics-queries', () => ({
-  readUsageTotals: hoisted.readUsageTotals,
-  readUsageTimeSeries: hoisted.readUsageTimeSeries,
+  readUsageDays: hoisted.readUsageDays,
   readUsageBreakdown: vi.fn(),
   readUsageEntities: vi.fn(),
 }))
@@ -71,8 +69,7 @@ describe('organization usage authorization', () => {
       periodStart: new Date('2026-08-01T00:00:00.000Z'),
       periodEnd: new Date('2026-09-01T00:00:00.000Z'),
     })
-    mocks.readUsageTotals.mockResolvedValue({ cost: 1 })
-    mocks.readUsageTimeSeries.mockResolvedValue([])
+    mocks.readUsageDays.mockResolvedValue([])
   })
 
   afterAll(() => {
@@ -122,10 +119,8 @@ describe('organization usage authorization', () => {
     // The current window and the previous one, both narrowed. Narrowing only the
     // current window measures one workspace against the whole organization and
     // renders the difference as that workspace's own trend.
-    expect(mocks.readUsageTotals).toHaveBeenCalledTimes(2)
-    for (const [scope] of mocks.readUsageTotals.mock.calls) {
-      expect(JSON.stringify(scope)).toContain('ws-1')
-    }
-    expect(JSON.stringify(mocks.readUsageTimeSeries.mock.calls[0][0])).toContain('ws-1')
+    const [current, previous] = mocks.readUsageDays.mock.calls.map(([read]) => read)
+    expect([current.workspaceId, previous.workspaceId]).toEqual(['ws-1', 'ws-1'])
+    expect(previous.window.period.end).toEqual(current.window.period.start)
   })
 })

@@ -342,7 +342,7 @@ describe('densifyUsageSeries', () => {
   it('fills empty buckets with zero rather than omitting them', () => {
     // A period with no usage must draw a flat zero line; "No data" reads as a failure.
     const points = densifyUsageSeries(
-      [{ bucketStart: '2026-08-02T00:00:00', cost: '1.50', events: 3 }],
+      [['2026-08-02', [{ key: 'workflow', cost: 1.5, events: 3 }]]],
       window,
       'day',
       'UTC'
@@ -358,12 +358,12 @@ describe('densifyUsageSeries', () => {
     ).toEqual([])
   })
 
-  it('keys days by the viewer calendar the query grouped by, not UTC', () => {
+  it('keys days by the viewer calendar, not UTC', () => {
     // Auckland is UTC+12, so the window's final instant is already the next local
     // day. Walking UTC dates dropped that bucket: its cost stayed in the headline
     // while its bar was never drawn.
     const points = densifyUsageSeries(
-      [{ bucketStart: '2026-08-04T00:00:00', cost: '5.00', events: 1 }],
+      [['2026-08-04', [{ key: 'workflow', cost: 5, events: 1 }]]],
       window,
       'day',
       'Pacific/Auckland'
@@ -373,12 +373,14 @@ describe('densifyUsageSeries', () => {
     expect(points.at(-1)?.cost).toBe(5)
   })
 
-  it('aligns week buckets to Monday, as `date_trunc` does', () => {
-    // A period starting mid-week previously produced keys Postgres never emits, so
-    // every bar read zero while the total was correct. Reachable through an annual
-    // enterprise period, which resolves to `week`.
+  it('sums days into weeks that start on Monday', () => {
+    // Reachable through an annual enterprise period, which resolves to `week` and can
+    // start mid-week.
     const points = densifyUsageSeries(
-      [{ bucketStart: '2026-08-10T00:00:00', cost: '9.00', events: 4 }],
+      [
+        ['2026-08-15', [{ key: 'workflow', cost: 4, events: 1 }]],
+        ['2026-08-16', [{ key: 'copilot', cost: 5, events: 3 }]],
+      ],
       // 2026-08-15 is a Saturday; its ISO week starts Monday 2026-08-10.
       {
         kind: 'range',
@@ -396,9 +398,9 @@ describe('densifyUsageSeries', () => {
     expect(points[0].cost).toBe(9)
   })
 
-  it('aligns month buckets to the first, as `date_trunc` does', () => {
+  it('sums days into months that start on the first', () => {
     const points = densifyUsageSeries(
-      [{ bucketStart: '2026-09-01T00:00:00', cost: '3.00', events: 2 }],
+      [['2026-09-20', [{ key: 'workflow', cost: 3, events: 2 }]]],
       {
         kind: 'range',
         from: new Date('2026-08-15T00:00:00.000Z'),
@@ -554,6 +556,17 @@ describe('usageWindowSegments', () => {
     for (let index = 1; index < segments.length; index++) {
       expect(segments[index]?.from).toEqual(segments[index - 1]?.to)
     }
+  })
+
+  it('stops a period still running at now instead of cutting its future into hours', () => {
+    const now = new Date('2026-01-03T10:30:00.000Z')
+    const segments = usageWindowSegments(
+      range('2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z'),
+      'UTC',
+      { now }
+    )
+    expect(segments.at(-1)).toMatchObject({ key: '2026-01-03T10', to: now, settled: false })
+    expect(segments).toHaveLength(2 + 11)
   })
 
   it('settles an hour only once the lag after it has passed', () => {
