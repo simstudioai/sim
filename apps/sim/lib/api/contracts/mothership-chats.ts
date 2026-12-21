@@ -4,7 +4,7 @@ import {
   mothershipResourceRemovalSchema,
   mothershipResourceSchema,
 } from '@/lib/api/contracts/mothership-resources'
-import { requiredFieldSchema } from '@/lib/api/contracts/primitives'
+import { organizationIdSchema, requiredFieldSchema } from '@/lib/api/contracts/primitives'
 import { scheduleContextSchema } from '@/lib/api/contracts/schedules'
 import {
   mountedSecretNamesSchema,
@@ -335,6 +335,52 @@ const mothershipChatSchema = z.object({
   lastSeenAt: dateStringSchema.nullable(),
   pinned: z.boolean(),
   deletedAt: dateStringSchema.nullable(),
+})
+
+/** Maximum search length in characters. */
+export const CHAT_SEARCH_QUERY_MAX_LENGTH = 200
+
+const chatSearchMatchSchema = z.object({
+  id: z.string(),
+  mode: z.enum(['agent', 'assistant', 'plan']),
+  title: z.string().nullable(),
+  updatedAt: dateStringSchema,
+  /**
+   * Text around the first match in the chat's messages, as plain text. Absent when only the title
+   * matched. `highlights` are `[start, end)` offsets of the matched words in `text`.
+   */
+  snippet: z
+    .object({
+      text: z.string(),
+      highlights: z.array(z.tuple([z.number().int().min(0), z.number().int().min(0)])),
+    })
+    .optional(),
+})
+export type ChatSearchMatch = z.output<typeof chatSearchMatchSchema>
+
+export const searchOrganizationChatsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/chats/search',
+  params: z.object({ id: organizationIdSchema }),
+  query: z.object({
+    q: z
+      .string()
+      .trim()
+      .min(1, 'Search query is required')
+      .max(
+        CHAT_SEARCH_QUERY_MAX_LENGTH,
+        `Search query is at most ${CHAT_SEARCH_QUERY_MAX_LENGTH} characters`
+      ),
+    cursor: z.string().min(1).max(512).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      chats: z.array(chatSearchMatchSchema),
+      /** Continues the search past this page; null on the last page. */
+      nextCursor: z.string().nullable(),
+    }),
+  },
 })
 
 export const listMothershipChatsContract = defineRouteContract({

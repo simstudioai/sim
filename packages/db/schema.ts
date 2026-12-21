@@ -6220,6 +6220,20 @@ export const copilotMessages = pgTable(
     userCreatedAtIdx: index('copilot_messages_user_created_at_idx')
       .on(table.createdAt, table.chatId, table.messageId)
       .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
+    /**
+     * A person's search of their own chats: `chat_id` leads (btree_gin), so matching terms meet
+     * the searcher's chats inside the index rather than across every chat. The text is capped
+     * because Postgres refuses a tsvector over 1 MB, which would fail the message write; reads
+     * prefer `display_content` so neither the build nor a recheck detoasts full tool params.
+     * Readers repeat this expression verbatim (`lib/mothership/chat/search.ts`).
+     */
+    textSearchIdx: index('copilot_messages_text_search_idx')
+      .using(
+        'gin',
+        table.chatId,
+        sql`to_tsvector('simple'::regconfig, left(coalesce(${table.displayContent}, ${table.content}) ->> 'content', 100000))`
+      )
+      .where(sql`${table.deletedAt} IS NULL`),
   })
 )
 

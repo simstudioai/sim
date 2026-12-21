@@ -11,6 +11,7 @@ import {
   type QueryClient,
   queryOptions,
   skipToken,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -29,6 +30,7 @@ import {
   type MothershipChat,
   type MothershipChatScope,
   restoreMothershipChatContract,
+  searchOrganizationChatsContract,
   type SetMothershipChatEffortBody,
   setMothershipChatEffortContract,
   updateMothershipChatContract,
@@ -122,6 +124,12 @@ export const mothershipChatKeys = {
     [...mothershipChatKeys.lists(), 'organization', organizationId ?? ''] as const,
   organizationList: (organizationId: string | undefined, scope: MothershipChatScope = 'active') =>
     [...mothershipChatKeys.organizationLists(organizationId), scope] as const,
+  /**
+   * Under the organization's list prefix, so whatever refreshes its chat list (a rename, a delete,
+   * a new reply) also refreshes open search results.
+   */
+  organizationSearch: (organizationId: string | undefined, query: string) =>
+    [...mothershipChatKeys.organizationLists(organizationId), 'search', query] as const,
   ownerLists: (owner?: MothershipChatOwner): readonly unknown[] =>
     typeof owner === 'object'
       ? mothershipChatKeys.organizationLists(owner.organizationId)
@@ -420,6 +428,26 @@ export function useOrganizationMothershipChats(
   })
 }
 
+const ORGANIZATION_CHAT_SEARCH_STALE_TIME = 30 * 1000
+
+/** The member's organization chats matching `query`, one page at a time; idle while it is blank. */
+export function useOrganizationChatSearch(organizationId: string, query: string) {
+  const q = query.trim()
+  return useInfiniteQuery({
+    queryKey: mothershipChatKeys.organizationSearch(organizationId, q),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(searchOrganizationChatsContract, {
+        params: { id: organizationId },
+        query: { q, cursor: pageParam },
+        signal,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: q.length > 0,
+    staleTime: ORGANIZATION_CHAT_SEARCH_STALE_TIME,
+  })
+}
+
 async function readMothershipChatHistory(
   chatId: string,
   windowStartCursor: string | null | undefined,
@@ -678,7 +706,7 @@ export function useRenameMothershipChat(owner?: MothershipChatOwner) {
       }
     },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerList(owner) })
+      queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
       queryClient.invalidateQueries({ queryKey: mothershipChatKeys.detail(variables.chatId) })
     },
   })
