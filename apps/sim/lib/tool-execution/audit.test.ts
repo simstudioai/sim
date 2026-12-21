@@ -17,45 +17,36 @@ vi.mock('@/lib/internal/tool-operations/registry.server', () => ({
     async () => async () => Response.json({ success: true, output: {} })
   ),
 }))
-vi.mock('@/tools/registry', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/tools/registry')>()
-  const tool = (id: string, extra: Record<string, unknown> = {}) => ({
-    id,
-    name: id,
-    description: id,
-    version: '1.0.0',
-    effect: 'write',
-    params: {},
-    operation: { input: (params: Record<string, unknown>) => params },
-    transformResponse: async () => ({ success: true, output: {} }),
-    ...extra,
-  })
-  return {
-    ...original,
-    tools: {
-      ...original.tools,
-      crm_create: tool('crm_create'),
-      crm_list: tool('crm_list', { effect: 'read' }),
-      crm_reject: tool('crm_reject', {
-        transformResponse: async () => ({ success: false, output: {}, error: 'secret detail' }),
-      }),
-      crm_create_with_followup: tool('crm_create_with_followup', {
-        postProcess: async (
-          result: unknown,
-          params: Record<string, unknown>,
-          execute: (id: string, params: Record<string, unknown>) => Promise<unknown>
-        ) => {
-          await execute('crm_create', params)
-          return result
-        },
-      }),
-    },
-  }
-})
-
 import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import type { ExecutionContext } from '@/executor/types'
 import { executeTool } from '@/tools'
+import { tools } from '@/tools/registry'
+import type { ToolConfig } from '@/tools/types'
+
+const tool = (id: string, extra: Partial<ToolConfig> = {}): ToolConfig => ({
+  id,
+  name: id,
+  description: id,
+  version: '1.0.0',
+  effect: 'write',
+  params: {},
+  operation: { input: (params) => params },
+  transformResponse: async () => ({ success: true, output: {} }),
+  ...extra,
+})
+Object.assign(tools, {
+  crm_create: tool('crm_create'),
+  crm_list: tool('crm_list', { effect: 'read' }),
+  crm_reject: tool('crm_reject', {
+    transformResponse: async () => ({ success: false, output: {}, error: 'secret detail' }),
+  }),
+  crm_create_with_followup: tool('crm_create_with_followup', {
+    postProcess: async (result, params, execute) => {
+      await execute('crm_create', params)
+      return result
+    },
+  }),
+})
 
 const scheduledRun = (overrides: Partial<ExecutionContext> = {}): ExecutionContext =>
   ({

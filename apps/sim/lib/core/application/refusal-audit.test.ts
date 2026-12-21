@@ -1,6 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { member, organization } from '@sim/db/schema'
-import { queueTableRows, resetDbChainMock } from '@sim/testing'
+import { flushMacrotask, queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
@@ -8,7 +8,6 @@ import {
 } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import { sleep } from '@sim/utils/helpers'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/audit', () => auditMock)
@@ -55,7 +54,7 @@ async function refuse(principal: Principal) {
   await expect(renameWidget.execute({ principal, input: {} })).rejects.toBeInstanceOf(
     OrchestrationError
   )
-  await sleep(5)
+  await flushMacrotask()
 }
 
 function recordedParams() {
@@ -118,12 +117,12 @@ describe('refusal audit', () => {
         input: { organizationId: 'org-target' },
       })
     await expect(read('stranger-2')).rejects.toMatchObject({ code: 'not_found' })
-    await sleep(5)
+    await flushMacrotask()
     expect(mockRecordAccessDenied).not.toHaveBeenCalled()
 
     queueTableRows(organization, [{ id: 'org-target' }])
     await expect(read('stranger-3')).rejects.toMatchObject({ code: 'not_found' })
-    await sleep(5)
+    await flushMacrotask()
     expect(recordedParams()).toMatchObject({
       workspaceId: null,
       actorId: null,
@@ -145,7 +144,7 @@ describe('refusal audit', () => {
         () => Promise.reject(refusal)
       )
     ).rejects.toBe(refusal)
-    await sleep(5)
+    await flushMacrotask()
     expect(recordedParams()).toMatchObject({
       actorId: null,
       metadata: { organizationId: 'org-target', actor: { kind: 'session' } },
@@ -185,7 +184,7 @@ describe('refusal audit', () => {
     await expect(
       outer.execute({ principal: createSessionPrincipal({ userId: 'member-3' }), input: {} })
     ).rejects.toBe(error)
-    await sleep(5)
+    await flushMacrotask()
     expect(recordedParams()).toMatchObject({ actorId: 'member-3' })
   })
 })

@@ -1,4 +1,3 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
@@ -25,6 +24,7 @@ import {
   addAutoAllowedTool,
   addChatAutoAllowedTool,
 } from '@/lib/mothership/persistence/tool-permission/auto-allow'
+import { recordToolPermissionDecisionAudit } from '@/lib/mothership/persistence/tool-permission/decision-audit'
 import {
   authenticateCopilotRequestSessionOnly,
   createInternalServerErrorResponse,
@@ -146,24 +146,7 @@ async function applyDecision(
     }
   }
 
-  recordAudit({
-    workspaceId,
-    actorId: userId,
-    action: AuditAction.TOOL_PERMISSION_DECIDED,
-    resourceType: AuditResourceType.TOOL,
-    resourceId: claimed.executableName ?? claimed.toolName,
-    resourceName: claimed.toolName,
-    description: `${decision === TOOL_PERMISSION_DECISION.skip ? 'Refused' : 'Allowed'} ${claimed.toolName} for a chat`,
-    metadata: {
-      decision,
-      remembered,
-      toolName: claimed.toolName,
-      toolCallId,
-      chatId: run.chatId,
-      runId: run.id,
-      ...(!workspaceId && run.organizationId ? { organizationId: run.organizationId } : {}),
-    },
-  })
+  recordToolPermissionDecisionAudit({ run, call: claimed, decision, remembered })
 
   publishToolPermissionDecision({
     toolCallId,

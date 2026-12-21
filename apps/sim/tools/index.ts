@@ -1864,7 +1864,7 @@ async function assertToolCallPermitted(
 
 async function runToolCall(
   toolId: string,
-  params: Record<string, any>,
+  params: Parameters<typeof executeTool>[1],
   options: ToolCallOptions = {}
 ): Promise<ToolResponse> {
   const parentRegistry =

@@ -1,6 +1,6 @@
 import { auditLog } from '@sim/db/schema'
 import { toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { and, inArray } from 'drizzle-orm'
 import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
 import { auditOutcome } from '@/ee/audit-logs/lib/outcome'
@@ -62,8 +62,7 @@ export const auditLogsSource: DrainSource<AuditLogRow> = {
   displayName: 'Audit logs',
   pages,
   serialize(row) {
-    const context =
-      isRecordLike(row.metadata) && isRecordLike(row.metadata.context) ? row.metadata.context : {}
+    const context = toRecord(toRecord(row.metadata).context)
     return {
       id: row.id,
       organizationId: row.organizationId,

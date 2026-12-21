@@ -9,7 +9,7 @@ import {
 import { db } from '@sim/db'
 import { foldedEmail, member, oauthClient, session, ssoProvider, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { isAPIError } from 'better-auth/api'
 import { and, count, eq, gt, ne } from 'drizzle-orm'
 import { isSignInProviderAllowed } from '@/lib/auth/constants'
@@ -584,8 +584,7 @@ export async function recordAuthenticationSecurityAudit(input: {
   if (isAPIError(input.returned) && input.returned.statusCode >= 400) return
   const snapshot = input.snapshot
   /** The admin endpoints answer with the account as they left it. */
-  const returnedUser =
-    isRecordLike(input.returned) && isRecordLike(input.returned.user) ? input.returned.user : {}
+  const returnedUser = toRecord(toRecord(input.returned).user)
   const targetUserId =
     snapshot.targetUserId ?? (typeof returnedUser.id === 'string' ? returnedUser.id : undefined)
   if (!targetUserId) return

@@ -2,7 +2,7 @@ import { gzipSync } from 'node:zlib'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
@@ -96,7 +96,7 @@ function entryBuilder(config: DatadogDestinationConfig, metadata: DeliveryMetada
   const service = config.service ?? 'sim'
   const oldestEventTime = Date.now() - MAX_EVENT_AGE_MS
   return (row: unknown): DatadogLogEntry => {
-    const attrs = isRecordLike(row) ? row : {}
+    const attrs = toRecord(row)
     const eventTime = rowEventTime(attrs, metadata.source)
     let message: string
     if (typeof row === 'string') {

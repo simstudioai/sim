@@ -1,10 +1,10 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { copilotChats, workflow, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
+import { recordSuperuserWorkflowCopy } from '@/lib/admin/workflows/superuser-copy-audit'
 import { importWorkflowAsSuperuserContract } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
@@ -157,25 +157,14 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    recordAudit({
-      workspaceId: sourceWorkflow.workspaceId,
+    recordSuperuserWorkflowCopy({
       actorId: session.user.id,
-      action: AuditAction.WORKFLOW_EXPORTED,
-      resourceType: AuditResourceType.WORKFLOW,
-      resourceId: sourceWorkflow.id,
-      resourceName: sourceWorkflow.name,
-      description: `A platform admin copied workflow "${sourceWorkflow.name}" with any chats it has`,
-      metadata: { source: 'superuser_import' },
-    })
-    recordAudit({
-      workspaceId: targetWorkspaceId,
-      actorId: session.user.id,
-      action: AuditAction.WORKFLOW_CREATED,
-      resourceType: AuditResourceType.WORKFLOW,
-      resourceId: newWorkflowId,
-      resourceName: created.workflow.name,
-      description: `Imported workflow "${created.workflow.name}"`,
-      metadata: { source: 'superuser_import', sourceWorkflowId: sourceWorkflow.id },
+      source: sourceWorkflow,
+      target: {
+        workspaceId: targetWorkspaceId,
+        workflowId: newWorkflowId,
+        name: created.workflow.name,
+      },
     })
 
     // Copy copilot chats associated with the source workflow
