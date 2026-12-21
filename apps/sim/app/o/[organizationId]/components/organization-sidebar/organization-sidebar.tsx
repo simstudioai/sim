@@ -64,9 +64,16 @@ interface OrganizationSidebarProps {
 }
 
 function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps) {
-  const { chats, isLoading } = useOrganizationChats(organizationId)
+  const { chats, isLoading, isFailed, refetch } = useOrganizationChats(organizationId)
   return (
-    <ChatsSection {...props} organizationId={organizationId} chats={chats} isLoading={isLoading} />
+    <ChatsSection
+      {...props}
+      organizationId={organizationId}
+      chats={chats}
+      isLoading={isLoading}
+      isFailed={isFailed}
+      onRetry={refetch}
+    />
   )
 }
 

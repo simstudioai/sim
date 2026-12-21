@@ -27,6 +27,7 @@ import {
   humanizeToolName,
   normalizeToolActivityDescription,
 } from '@/lib/mothership/tools/display'
+import { MessageTime } from '@/app/workspace/[workspaceId]/components/message-actions'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import {
   hasAgentGroupItemContent,
@@ -35,10 +36,13 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group-content'
 import {
   getTurnLiveIndicators,
+  hasPendingInteraction,
   ownsTurnWait,
+  splitMainLane,
   type TurnLiveIndicators,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/lane-activity'
 import { THINKING_LABEL } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-activity-group'
+import { RunSummary } from '@/app/workspace/[workspaceId]/home/components/message-content/components/run-summary'
 import type { CredentialSubmissionPayload } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import { WatchActivity } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
 import { collectMessageSources } from '@/app/workspace/[workspaceId]/home/components/message-content/message-sources'
@@ -889,6 +893,54 @@ export function assistantMessageHasRenderableContent(
   )
 }
 
+interface TurnLayout {
+  /** The steps the run header expands, in stream order. */
+  activity: AgentGroupSegment[]
+  /** What stays under the rule: prose, options, watches and every card that needs a person. */
+  visible: Array<Exclude<MessageSegment, StoppedSegment> & { streamIndex: number }>
+  /** A subagent lane is waiting on the user, so the header must stay open. */
+  isLaneAwaitingUser: boolean
+}
+
+/**
+ * Splits a turn between its run header and the transcript below it. Main-lane interaction and
+ * action cards leave the header, so collapsing it never hides one; a subagent's stay in their
+ * lane, which holds the header open while they wait.
+ */
+function layoutTurn(
+  segments: MessageSegment[],
+  { standaloneToolIds, reviewedToolIds }: Partial<ReturnType<typeof useAssistantActionLayout>> = {}
+): TurnLayout {
+  const layout: TurnLayout = { activity: [], visible: [], isLaneAwaitingUser: false }
+  for (const [streamIndex, segment] of segments.entries()) {
+    if (segment.type === 'stopped') continue
+    if (segment.type !== 'agent_group') {
+      layout.visible.push({ ...segment, streamIndex })
+      continue
+    }
+    if (!segment.error && !segment.items.some(hasAgentGroupItemContent)) continue
+    if (segment.agentName !== 'mothership') {
+      layout.activity.push(segment)
+      layout.isLaneAwaitingUser ||= hasPendingInteraction(segment.items, true, reviewedToolIds)
+      continue
+    }
+    const entries = splitMainLane(segment.items, standaloneToolIds)
+    const cards = entries.flatMap((entry) => (entry.type === 'item' ? [entry.item] : []))
+    if (cards.length === 0) {
+      layout.activity.push(segment)
+      continue
+    }
+    const steps = entries.flatMap((entry) =>
+      entry.type === 'run'
+        ? entry.run.tools.map((data): AgentGroupItem => ({ type: 'tool', data }))
+        : []
+    )
+    if (steps.length > 0) layout.activity.push({ ...segment, items: steps })
+    layout.visible.push({ ...segment, id: `${segment.id}-cards`, items: cards, streamIndex })
+  }
+  return layout
+}
+
 /** The turn's live indicators, decided once by {@link getTurnLiveIndicators} for every lane. */
 function getMessageLiveIndicators(
   segments: MessageSegment[],
@@ -952,6 +1004,10 @@ interface MessageContentProps {
    * place without ever changing height.
    */
   isLast?: boolean
+  /** Epoch ms of the message this turn answers, which its run is timed from. */
+  startedAt?: number
+  /** Epoch ms the reply was stored, which is when it finished. */
+  endedAt?: number
   /** Pending review controls own the tail until the user decides. */
   awaitingInteraction?: boolean
   /** Transcript-derived answers for this message's question card (renders the recap). */
@@ -981,6 +1037,8 @@ function MessageContentInner({
   requestMode,
   isStreaming = false,
   isLast = false,
+  startedAt,
+  endedAt,
   awaitingInteraction = false,
   questionAnswers,
   credentialSubmission,
@@ -1016,6 +1074,7 @@ function MessageContentInner({
     setTrailingPendingTag(pending)
   }, [])
   const [isStreamIdle, setIsStreamIdle] = useState(false)
+  const [manualExpanded, setManualExpanded] = useState<boolean | null>(null)
 
   const segments = useMemo<MessageSegment[]>(
     () =>
@@ -1046,6 +1105,7 @@ function MessageContentInner({
     () => getMessageLiveIndicators(segments, isStreaming, actionLayout),
     [segments, isStreaming, actionLayout]
   )
+  const turnLayout = useMemo(() => layoutTurn(segments, actionLayout), [segments, actionLayout])
 
   // Every visible stream update restarts the quiet-period clock. A layout
   // effect clears an already-visible shimmer before paint, so a chunk from any
@@ -1090,10 +1150,16 @@ function MessageContentInner({
 
   if (segments.length === 0 && !isLast) return null
 
+  const running = phase !== 'settled'
+  const activityExpanded = turnLayout.isLaneAwaitingUser || (manualExpanded ?? running)
+
   // A mid-stream special tag renders nothing until complete, so its bytes are a
   // wait, not output — the shimmer bridges it without the quiet-period delay.
   const thinkingLabel = deriveThinkingLabel(blocks)
-  const hasActivityIndicator = ownsTurnWait(liveIndicators)
+  /** A live step speaks for the wait only while it is open and the last thing on screen. */
+  const hasActivityIndicator =
+    liveIndicators.isAwaitingUser ||
+    (ownsTurnWait(liveIndicators) && activityExpanded && turnLayout.visible.length === 0)
   const hasPendingAgents =
     isStreaming &&
     segments.some((segment) => segment.type === 'agent_group' && hasPendingAgentGroup(segment))
@@ -1104,6 +1170,27 @@ function MessageContentInner({
       (((hasPendingAgents && revealTailIndex < 0) || isStreamIdle) &&
         !trailingStreamActivity &&
         !hasActivityIndicator))
+
+  const renderAgentGroup = (segment: AgentGroupSegment) => (
+    <div
+      key={segment.id}
+      data-agent-group
+      data-chat-activity
+      className={isStreaming ? 'animate-stream-fade-in' : undefined}
+    >
+      <AgentGroup
+        activity={segment.activity}
+        liveIndicator={liveIndicators.byLane.get(segment.id) ?? null}
+        agentName={segment.agentName}
+        agentLabel={segment.agentLabel}
+        items={segment.items}
+        isDelegating={segment.isDelegating}
+        isStreaming={isStreaming}
+        isLaneOpen={segment.isOpen}
+        error={segment.error}
+      />
+    </div>
+  )
 
   const actionsRow = (
     <div className='flex items-center gap-0.5'>
@@ -1116,11 +1203,25 @@ function MessageContentInner({
           }
         />
       )}
+      {endedAt !== undefined && <MessageTime sentAt={endedAt} className='ml-1' />}
     </div>
   )
 
   return (
     <div>
+      {(running || segments.length > 0) && (
+        <div className={cn(turnLayout.visible.length > 0 && 'mb-4')}>
+          <RunSummary
+            running={running}
+            startedAt={startedAt}
+            endedAt={endedAt}
+            expanded={activityExpanded}
+            onToggle={() => setManualExpanded(!activityExpanded)}
+          >
+            {turnLayout.activity.length > 0 && turnLayout.activity.map(renderAgentGroup)}
+          </RunSummary>
+        </div>
+      )}
       <div
         className={cn(
           '[&>:empty]:hidden [&>:has(~:not(:empty))]:mb-4',
@@ -1128,7 +1229,8 @@ function MessageContentInner({
           '[&>[data-agent-group]:has(>div:last-child>div:last-child>[data-interaction-card]:last-child):has(~:not(:empty))]:mb-4'
         )}
       >
-        {segments.map((segment, i) => {
+        {turnLayout.visible.map((segment) => {
+          const i = segment.streamIndex
           switch (segment.type) {
             case 'text':
               return (
@@ -1161,30 +1263,8 @@ function MessageContentInner({
                   }
                 />
               )
-            case 'agent_group': {
-              if (!segment.error && !segment.items.some(hasAgentGroupItemContent)) return null
-              return (
-                <div
-                  key={segment.id}
-                  data-agent-group
-                  data-chat-activity
-                  className={isStreaming ? 'animate-stream-fade-in' : undefined}
-                >
-                  <AgentGroup
-                    activity={segment.activity}
-                    liveIndicator={liveIndicators.byLane.get(segment.id) ?? null}
-                    key={segment.id}
-                    agentName={segment.agentName}
-                    agentLabel={segment.agentLabel}
-                    items={segment.items}
-                    isDelegating={segment.isDelegating}
-                    isStreaming={isStreaming}
-                    isLaneOpen={segment.isOpen}
-                    error={segment.error}
-                  />
-                </div>
-              )
-            }
+            case 'agent_group':
+              return renderAgentGroup(segment)
             case 'options':
               return (
                 <div
@@ -1196,12 +1276,6 @@ function MessageContentInner({
               )
             case 'task':
               return <WatchActivity key={`task-${segment.task.taskId}`} task={segment.task} />
-            // The stopped row renders in the tail region below, in the
-            // shimmer's place — a stop while the shimmer is visible must read
-            // as an in-place replacement, not the shimmer vanishing from the
-            // tail while a row mounts up here.
-            case 'stopped':
-              return null
           }
         })}
       </div>

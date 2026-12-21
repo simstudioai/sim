@@ -1,0 +1,89 @@
+'use client'
+
+import { type ReactNode, useEffect, useState } from 'react'
+import { formatDuration } from '@sim/utils/formatting'
+import { ACTIVITY_LABEL_CLASS } from '@/components/ui/activity-status'
+import { ActivityDisclosure } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-disclosure'
+
+/** The current instant, ticking each second while `active`, and taken once more as it stops. */
+function useClock(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    setNow(Date.now())
+    const tick = setInterval(() => setNow(Date.now()), 1_000)
+    return () => {
+      clearInterval(tick)
+      setNow(Date.now())
+    }
+  }, [active])
+  return now
+}
+
+function getRunLabel(running: boolean, startedAt: number | undefined, end: number | undefined) {
+  const elapsed =
+    startedAt !== undefined && end !== undefined
+      ? formatDuration(Math.max(1_000, end - startedAt))
+      : null
+  if (running) return elapsed ? `Working for ${elapsed}` : 'Working…'
+  return elapsed ? `Worked for ${elapsed}` : 'Worked'
+}
+
+interface RunSummaryProps {
+  running: boolean
+  /** Epoch ms of the message this turn answers. */
+  startedAt?: number
+  /** Epoch ms the reply was stored, which is when it finished. */
+  endedAt?: number
+  expanded: boolean
+  onToggle: () => void
+  /** The turn's activity, which the header expands; absent when it has none. */
+  children?: ReactNode
+}
+
+/**
+ * The line every reply opens with, above the turn's rule: "Working for …" while it runs, then
+ * "Worked for 2m 42s". With activity it is a disclosure over the turn's steps.
+ */
+export function RunSummary({
+  running,
+  startedAt,
+  endedAt,
+  expanded,
+  onToggle,
+  children,
+}: RunSummaryProps) {
+  const now = useClock(running)
+  /**
+   * A turn seen running here ends when this clock stopped, so the figure holds still when the
+   * stored reply replaces the live one; a turn loaded finished ends when it was stored.
+   */
+  const [watched, setWatched] = useState(running)
+  if (running && !watched) setWatched(true)
+  const header = (
+    <span className={ACTIVITY_LABEL_CLASS}>
+      <span className='tabular-nums'>
+        {getRunLabel(running, startedAt, running || watched ? now : endedAt)}
+      </span>
+    </span>
+  )
+
+  return (
+    <div data-chat-activity data-run-summary className='flex min-w-0 flex-col gap-2'>
+      {children ? (
+        <ActivityDisclosure
+          header={header}
+          expanded={expanded}
+          onToggle={onToggle}
+          isStreaming={running}
+          unbounded
+        >
+          <div className='flex min-w-0 flex-col gap-2'>{children}</div>
+        </ActivityDisclosure>
+      ) : (
+        header
+      )}
+      <hr className='border-t border-[var(--border)]' />
+    </div>
+  )
+}

@@ -3816,6 +3816,7 @@ export function useChat(
         role: 'user',
         requestMode: options?.requestMode ?? 'agent',
         content: message,
+        timestamp: cachedUserMsg.timestamp,
         attachments: userAttachments,
         fileAttachments,
         ...(messageContexts && messageContexts.length > 0 ? { contexts: messageContexts } : {}),

@@ -3,16 +3,17 @@
 import {
   chipVariants,
   cn,
-  DropdownMenuItem,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
+  Spinner,
 } from '@sim/emcn'
 import { MoreHorizontal, Pin, Task } from '@sim/emcn/icons'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationChatActions } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chat-actions'
 import {
   ChatNavigationLink,
+  ChatsPlaceholder,
   CollapsedChatFlyoutItem,
   CollapsedSidebarMenu,
   SidebarSection,
@@ -48,11 +49,10 @@ function ChatRow({
   onMoreClick,
 }: ChatRowProps) {
   /**
-   * The trailing slot fits one glyph, and the dot wins over the pin: it reports
-   * transient state (a run in progress, or an unread reply elsewhere), while pinning
-   * is persistent and already conveyed by the row sorting to the top of the list.
+   * The trailing slot fits one glyph: a run in progress, then an unread reply elsewhere, then
+   * the pin, which is persistent and already conveyed by the row sorting to the top of the list.
    */
-  const showStatusDot = Boolean(chat.isActive) || (!isCurrentRoute && Boolean(chat.isUnread))
+  const isUnreadElsewhere = !isCurrentRoute && Boolean(chat.isUnread)
 
   return (
     <ChatNavigationLink
@@ -70,12 +70,10 @@ function ChatRow({
       <RowActions
         open={isMenuOpen}
         indicator={
-          showStatusDot ? (
-            <span
-              aria-hidden='true'
-              className='size-[6px] rounded-full'
-              style={{ backgroundColor: chat.isActive ? '#EAB308' : 'var(--brand-accent)' }}
-            />
+          chat.isActive ? (
+            <Spinner />
+          ) : isUnreadElsewhere ? (
+            <span aria-hidden='true' className='size-[6px] rounded-full bg-[var(--brand-accent)]' />
           ) : chat.isPinned ? (
             <Pin aria-hidden='true' className='size-[12px] text-[var(--text-icon)]' />
           ) : undefined
@@ -101,6 +99,8 @@ interface ChatsSectionProps {
   organizationId: string
   chats: OrganizationChat[]
   isLoading: boolean
+  isFailed: boolean
+  onRetry: () => void
   isCollapsed: boolean
   pathname: string | null
 }
@@ -109,6 +109,8 @@ export function ChatsSection({
   organizationId,
   chats,
   isLoading,
+  isFailed,
+  onRetry,
   isCollapsed,
   pathname,
 }: ChatsSectionProps) {
@@ -134,7 +136,7 @@ export function ChatsSection({
               isEditing={rename.editingId !== null}
             >
               {isLoading ? null : chats.length === 0 ? (
-                <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
+                <ChatsPlaceholder failed={isFailed} onRetry={onRetry} inMenu />
               ) : (
                 chats.map((chat) => (
                   <CollapsedChatFlyoutItem
@@ -163,11 +165,7 @@ export function ChatsSection({
           <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
             {!isLoading && (
               <>
-                {chats.length === 0 && (
-                  <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
-                    No chats yet
-                  </div>
-                )}
+                {chats.length === 0 && <ChatsPlaceholder failed={isFailed} onRetry={onRetry} />}
                 {chats.map((chat) =>
                   rename.editingId === chat.id ? (
                     <SidebarRenameRow

@@ -35,7 +35,11 @@ import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
-import { MessageActions } from '@/app/workspace/[workspaceId]/components/message-actions'
+import {
+  CopyMessageButton,
+  MessageActions,
+  MessageTime,
+} from '@/app/workspace/[workspaceId]/components/message-actions'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
@@ -210,8 +214,15 @@ const LAYOUT_STYLES = {
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
+/** Epoch ms of a message's stored instant, if it has a readable one. */
+function getMessageTime(message: ChatMessage | undefined): number | undefined {
+  const at = message?.timestamp ? Date.parse(message.timestamp) : Number.NaN
+  return Number.isNaN(at) ? undefined : at
+}
+
 interface UserMessageRowProps {
   content: string
+  sentAt?: number
   contexts?: ChatMessageContext[]
   attachments?: ChatMessageAttachment[]
   rowClassName: string
@@ -291,6 +302,7 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
 
 const UserMessageRow = memo(function UserMessageRow({
   content,
+  sentAt,
   contexts,
   attachments,
   rowClassName,
@@ -332,6 +344,15 @@ const UserMessageRow = memo(function UserMessageRow({
       <div className={bubbleClassName} data-chat-find-content>
         <UserMessageContent content={content} contexts={contexts} />
       </div>
+      <div className='flex h-[26px] items-center'>
+        {sentAt !== undefined && <MessageTime sentAt={sentAt} />}
+        {content.trim() && (
+          <CopyMessageButton
+            getContent={() => content}
+            className='transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/msg:opacity-100 [@media(hover:hover)]:group-hover/msg:opacity-100'
+          />
+        )}
+      </div>
     </div>
   )
 })
@@ -341,6 +362,8 @@ interface AssistantMessageRowProps {
   prepareContentForCopy: (content: string) => ClipboardContent
   isStreaming: boolean
   isLast: boolean
+  /** Epoch ms of the message this reply answers; absent when automation opened the turn. */
+  startedAt?: number
   precedingUserContent: string | undefined
   requestMode?: ChatMessage['requestMode']
   /** Transcript-derived answers for this message's question card (renders the recap). */
@@ -359,6 +382,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   prepareContentForCopy,
   isStreaming,
   isLast,
+  startedAt,
   precedingUserContent,
   requestMode,
   questionAnswers,
@@ -436,6 +460,8 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
         fallbackContent={message.content}
         isStreaming={isStreaming}
         isLast={isLast}
+        startedAt={startedAt}
+        endedAt={getMessageTime(message)}
         awaitingInteraction={hasActionReview}
         questionAnswers={questionAnswers}
         credentialSubmission={credentialSubmission}
@@ -844,10 +870,21 @@ export function MothershipChat({
    * option. Skips scroll compensation for the streaming last row: it starts
    * above the viewport but grows at its bottom edge, so the default dragged
    * the viewport down in lockstep with growth even after the user scrolled
-   * away. Other rows keep the library default.
+   * away. The exception is its run header folding its steps away at settle: when the header is
+   * already above the viewport, the shrink is too, and what the user is reading must hold still.
+   * Other rows keep the library default.
    */
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
-    item.index !== lastIndex && item.start < (instance.scrollElement?.scrollTop ?? 0)
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, delta, instance) => {
+    const scroller = instance.scrollElement
+    if (!scroller) return false
+    if (item.index !== lastIndex) return item.start < scroller.scrollTop
+    if (delta >= 0 || floorActive) return false
+    const header = scroller.querySelector(`[data-index="${item.index}"] [data-run-summary]`)
+    return (
+      header !== null &&
+      header.getBoundingClientRect().bottom < scroller.getBoundingClientRect().top
+    )
+  }
 
   /**
    * Older messages load in above the newest window while the chat is open, pushing every row
@@ -1130,9 +1167,10 @@ export function MothershipChat({
                         ) : (
                           <UserMessageRow
                             content={msg.content}
+                            sentAt={getMessageTime(msg)}
                             contexts={msg.contexts}
                             attachments={msg.attachments}
-                            rowClassName={cn(styles.userRow, styles.rowGap)}
+                            rowClassName={cn('group/msg', styles.userRow)}
                             bubbleClassName={styles.userBubble}
                             attachmentWidthClassName={styles.attachmentWidth}
                             messageIndexById={messageIndexById}
@@ -1145,6 +1183,11 @@ export function MothershipChat({
                           prepareContentForCopy={prepareContentForCopy}
                           isStreaming={isLast && msg.id === streamingMessageId}
                           isLast={isLast}
+                          startedAt={
+                            messages[index - 1]?.origin
+                              ? undefined
+                              : getMessageTime(messages[index - 1])
+                          }
                           precedingUserContent={precedingUserByIndex[index]?.content}
                           requestMode={precedingUserByIndex[index]?.requestMode}
                           questionAnswers={interactionPairing.answersByIndex[index]}

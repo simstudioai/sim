@@ -1,3 +1,4 @@
+export { ChatsPlaceholder } from './chats-placeholder'
 export { ChatNavigationLink } from './chat-navigation-link/chat-navigation-link'
 export {
   CollapsedChatFlyoutItem,
