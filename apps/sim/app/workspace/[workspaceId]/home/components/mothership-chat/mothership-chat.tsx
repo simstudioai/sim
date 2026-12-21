@@ -111,7 +111,6 @@ interface MothershipChatProps {
   composerModelSelectorOptions?: ModelSelectorOptions
   messages: ChatMessage[]
   isSending: boolean
-  isReconnecting?: boolean
   isLoading?: boolean
   /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
   onRetryLoad?: () => void
@@ -502,7 +501,6 @@ export function MothershipChat({
   composerModelSelectorOptions,
   messages: messagesProp,
   isSending,
-  isReconnecting = false,
   isLoading = false,
   onRetryLoad,
   onSubmit,
@@ -535,9 +533,8 @@ export function MothershipChat({
 }: MothershipChatProps) {
   const queryClient = useQueryClient()
   const styles = LAYOUT_STYLES[layout]
-  const isStreamActive = isSending || isReconnecting
   /** The deferred list may still end in the previous turn when a new send starts. */
-  const streamingMessageId = isStreamActive ? messagesProp.at(-1)?.id : undefined
+  const streamingMessageId = isSending ? messagesProp.at(-1)?.id : undefined
   /**
    * Defer the streamed message list so its re-render (virtualizer + rows) is
    * low-priority: React yields it to urgent interactions (dragging/panning the
@@ -595,7 +592,7 @@ export function MothershipChat({
    * the rest of the stream. Instant-clears when the debt is sub-pixel or the
    * user isn't pinned (shrinking below-viewport space is invisible then).
    */
-  const floorActive = isStreamActive || lastRowAnimating
+  const floorActive = isSending || lastRowAnimating
   useLayoutEffect(() => {
     const sizer = sizerRef.current
     const el = scrollElementRef.current
@@ -884,7 +881,7 @@ export function MothershipChat({
     release: releaseAutoScroll,
     follow: followAutoScroll,
     isAtLatest,
-  } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
+  } = useAutoScroll(isSending || lastRowAnimating, find.isOpen)
   const setScrollElement = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElementRef.current = el
@@ -1276,7 +1273,7 @@ export function MothershipChat({
                   resourceActions={composerResourceActions}
                   toolbarActions={composerToolbarActions}
                   modelSelectorOptions={composerModelSelectorOptions}
-                  isSending={isStreamActive}
+                  isSending={isSending}
                   onStopGeneration={onStopGeneration}
                   isInitialView={false}
                   onSendQueuedHead={handleSendQueuedHead}

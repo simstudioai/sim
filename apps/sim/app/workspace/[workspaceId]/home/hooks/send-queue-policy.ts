@@ -12,7 +12,7 @@ import type { QueuedMothershipMessage, SendRetry } from '@/stores/mothership-que
  * - `busy`: the server refused it because another turn held the chat;
  * - `stop-failed`: the Stop it waited on did not settle, so it was not sent.
  */
-export type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
+type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
 
 /** A withdrawal, or `failed`: the send failed outright and the user decides what next. */
 export type RequeueReason = WithdrawalReason | 'failed'
@@ -73,6 +73,15 @@ export function requeuedFields(
 export function withoutRequeueFields(entry: QueuedMothershipMessage): QueuedMothershipMessage {
   const { hold: _hold, retry: _retry, heldSurface: _heldSurface, ...rest } = entry
   return rest
+}
+
+/**
+ * Whether a message holds back what was written after it. One the server refused waits for the user
+ * without blocking the chat; a correction that still needs a Stop keeps its place, since it answers
+ * the response being stopped.
+ */
+export function holdsPlace(message: QueuedMothershipMessage): boolean {
+  return message.hold !== 'user' || message.queuedSendHandoff?.stopRequired === true
 }
 
 /** The payload of a send, without fields it does not set. */
