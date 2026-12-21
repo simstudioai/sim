@@ -14,6 +14,7 @@ import { task } from '@trigger.dev/sdk'
 import { and, asc, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import { markWorkflowActivityDirty } from '@/lib/billing/activity-rollup/marks'
 import { type CleanupJobPayload, runCleanupWithLimits } from '@/lib/billing/cleanup-dispatcher'
+import { type RetentionTally, withRetentionAudit } from '@/lib/cleanup/audit'
 import {
   batchDeleteByWorkspaceAndTimestamp,
   chunkedBatchDelete,
@@ -467,14 +468,23 @@ async function cleanupFreePlanOrphanedSnapshots(
   }
 }
 
-export async function runCleanupLogs(
+export function runCleanupLogs(
   payload: CleanupJobPayload,
+  budgets?: CleanupBudgets
+): Promise<void> {
+  return withRetentionAudit(payload, (tally, cutoff) =>
+    cleanupExpiredLogs(payload, cutoff, tally, budgets)
+  )
+}
+
+async function cleanupExpiredLogs(
+  payload: CleanupJobPayload,
+  retentionDate: Date,
+  tally: RetentionTally,
   budgets?: CleanupBudgets
 ): Promise<void> {
   const startTime = Date.now()
   const { workspaceIds, retentionHours, label, plan, runGlobalHousekeeping } = payload
-
-  const retentionDate = new Date(Date.now() - retentionHours * 60 * 60 * 1000)
 
   if (workspaceIds.length === 0) {
     logger.info('No workspaces to process', { label })
@@ -495,6 +505,7 @@ export async function runCleanupLogs(
     label,
     budgets?.workflowLogs
   )
+  tally('workflowRuns', workflowResults.deleted)
   logger.info(
     `workflow_execution_logs files: ${workflowResults.filesDeleted}/${workflowResults.filesTotal} deleted, ${workflowResults.filesDeleteFailed} failed`,
     { label }
@@ -505,6 +516,7 @@ export async function runCleanupLogs(
     label,
     budgets?.largeValues
   )
+  tally('largeValues', largeValueResults.largeValuesDeleted)
   logger.info(
     `execution_large_values: ${largeValueResults.largeValuesDeleted}/${largeValueResults.largeValuesTotal} deleted, ${largeValueResults.largeValuesDeleteFailed} failed`,
     { label }
@@ -515,13 +527,14 @@ export async function runCleanupLogs(
     label,
     budgets?.legacyLargeValues
   )
+  tally('largeValues', legacyLargeValueResults.largeValuesDeleted)
   logger.info(
     `legacy_execution_large_values: ${legacyLargeValueResults.largeValuesDeleted}/${legacyLargeValueResults.largeValuesTotal} deleted, ${legacyLargeValueResults.largeValuesDeleteFailed} failed`,
     { label }
   )
   await cleanupLargeValueMetadata(workspaceIds, label, budgets)
 
-  await batchDeleteByWorkspaceAndTimestamp({
+  const jobResults = await batchDeleteByWorkspaceAndTimestamp({
     budget: budgets?.jobLogs,
     tableDef: jobExecutionLogs,
     workspaceIdCol: jobExecutionLogs.workspaceId,
@@ -531,6 +544,7 @@ export async function runCleanupLogs(
     tableName: `${label}/job_execution_logs`,
     dbClient: cleanupDb,
   })
+  tally('jobRuns', jobResults.deleted)
 
   if (runGlobalHousekeeping && plan === 'free') {
     await cleanupFreePlanOrphanedSnapshots(retentionHours, budgets?.orphanSnapshots)

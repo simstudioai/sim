@@ -23,9 +23,10 @@ const {
     mockSelfCheckReport: vi.fn(
       async (_secret: string): Promise<{ status: number; body: unknown } | null> => null
     ),
-    mockPgProbe: vi.fn(
-      async (_dsn: string): Promise<PgProbeResult> => ({ ok: false, error: 'refused' })
-    ),
+    mockPgProbe: vi.fn(async (_dsn: string): Promise<PgProbeResult> => ({
+      ok: false,
+      error: 'refused',
+    })),
     mockRedisPing: vi.fn(async (_url: string) => ({ ok: false, error: 'refused' })),
   }
 })

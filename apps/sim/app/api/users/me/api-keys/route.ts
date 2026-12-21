@@ -1,5 +1,11 @@
 import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
+import {
+  listPersonalApiKeys,
+  personalApiKeyOperations,
+} from '@/lib/api-key/application/personal-api-keys'
+import { personalKeyScopesRefusal } from '@/lib/api-key/application/personal-key-scopes'
+import { apiKeyCreationErrorStatus, performCreatePersonalApiKey } from '@/lib/api-key/orchestration'
 import { createPersonalApiKeyContract } from '@/lib/api/contracts'
 import { listPersonalApiKeysContract } from '@/lib/api/contracts/api-keys'
 import { parseRequest } from '@/lib/api/server'
@@ -10,12 +16,6 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  listPersonalApiKeys,
-  personalApiKeyOperations,
-} from '@/lib/api-key/application/personal-api-keys'
-import { personalKeyScopesRefusal } from '@/lib/api-key/application/personal-key-scopes'
-import { apiKeyCreationErrorStatus, performCreatePersonalApiKey } from '@/lib/api-key/orchestration'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { captureServerEvent } from '@/lib/posthog/server'

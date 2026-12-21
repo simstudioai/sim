@@ -15,6 +15,7 @@ const trustedContext = {
   executionId: 'execution-1',
   toolCallId: 'tool-call-1',
   copilotToolExecution: true,
+  userIsActing: true,
 }
 
 describe('Copilot file delegation', () => {
@@ -24,6 +25,7 @@ describe('Copilot file delegation', () => {
     expect(principal).toMatchObject({
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'copilot-tool:tool-call-1',
@@ -66,6 +68,7 @@ describe('Copilot file delegation', () => {
   it('normalizes chat and workspace-index identities without caller-built delegation fields', () => {
     expect(
       createCopilotChatFilePrincipal({
+        userIsActing: true,
         userId: 'user-1',
         workspaceId: 'workspace-1',
         chatId: 'chat-1',
@@ -76,6 +79,7 @@ describe('Copilot file delegation', () => {
     })
     expect(
       createCopilotWorkspaceContextFilePrincipal({
+        userIsActing: true,
         userId: 'user-1',
         workspaceId: 'workspace-1',
         executionId: 'execution-1',

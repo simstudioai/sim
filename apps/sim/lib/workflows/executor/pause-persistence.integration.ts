@@ -468,7 +468,7 @@ describe('readPausedRunPoints', () => {
         includeOutput: false,
         selectedOutputs: [],
         workspaceId: ids.workspace,
-        viewerUserId: ids.owner,
+        viewer: { userId: ids.owner, grants: true },
       })
       expect(status).toMatchObject({ status: 'queued', deploymentVersion: 2 })
     }

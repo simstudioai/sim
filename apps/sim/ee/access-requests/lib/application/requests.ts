@@ -8,6 +8,7 @@ import {
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq, isNull, or } from 'drizzle-orm'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -157,7 +158,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
     /** Only a budget is asked about: it reads no group policy, so none is loaded. */
     const policy =
       input.targetKind === 'workspace_usage_limit'
-        ? { entitled: false, group: null, limit: null }
+        ? { entitled: false, group: null, grantItems: [], limit: null }
         : await loadAccessRequestPolicy(executor, context, subjectUserId)
     const pending = await executor
       .select({
@@ -548,14 +549,30 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
      * inviter withdraws a membership request as an admin of its workspace, and anyone else with
      * the organization's.
      */
-    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && row.workspaceId)
-      await assertWorkspaceAdmin(executor, callerUserId, row.workspaceId, row.organizationId)
+    const { workspaceId, organizationId } = row
+    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && workspaceId)
+      await withRefusalAudit(
+        {
+          principal,
+          operation: accessRequestOperations.cancel,
+          target: { workspaceId, organizationId },
+        },
+        () => assertWorkspaceAdmin(executor, callerUserId, workspaceId, organizationId)
+      )
     else if (filedForAnother)
-      await authorizeOrganizationAuthority(
-        principal,
-        fileForMemberOperation,
-        { organizationId: row.organizationId },
-        { executor, forUpdate: true }
+      await withRefusalAudit(
+        {
+          principal,
+          operation: accessRequestOperations.cancel,
+          target: { workspaceId: null, organizationId },
+        },
+        () =>
+          authorizeOrganizationAuthority(
+            principal,
+            fileForMemberOperation,
+            { organizationId },
+            { executor, forUpdate: true }
+          )
       )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }

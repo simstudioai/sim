@@ -266,8 +266,7 @@ export interface OneDriveToolParams {
   exportMimeType?: string
   // Optional Excel write parameters (used when creating an .xlsx without file content)
   values?:
-    | (string | number | boolean | null)[][]
-    | Array<Record<string, string | number | boolean | null>>
+    (string | number | boolean | null)[][] | Array<Record<string, string | number | boolean | null>>
   // Move/rename parameters
   destinationFolderId?: string
   newName?: string

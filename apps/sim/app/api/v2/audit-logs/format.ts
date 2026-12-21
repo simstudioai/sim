@@ -1,11 +1,13 @@
 import type { auditLog } from '@sim/db/schema'
 import { isRecordLike } from '@sim/utils/object'
 import type { InferSelectModel } from 'drizzle-orm'
+import { auditOutcome } from '@/ee/audit-logs/lib/outcome'
 
 type DbAuditLog = Pick<
   InferSelectModel<typeof auditLog>,
   | 'id'
   | 'workspaceId'
+  | 'actorId'
   | 'actorName'
   | 'actorEmail'
   | 'action'
@@ -14,6 +16,9 @@ type DbAuditLog = Pick<
   | 'resourceName'
   | 'description'
   | 'metadata'
+  | 'ipAddress'
+  | 'userAgent'
+  | 'surface'
   | 'createdAt'
 >
 
@@ -42,14 +47,19 @@ export function formatV2AuditLogEntry(log: DbAuditLog) {
   return {
     id: log.id,
     workspaceId: log.workspaceId,
+    actorId: log.actorId,
     actorName: log.actorName,
     actorEmail: log.actorEmail,
     action: log.action,
+    outcome: auditOutcome(log),
     resourceType: log.resourceType,
     resourceId: log.resourceType === 'folder' ? null : log.resourceId,
     resourceName: log.resourceName,
     description: log.description,
     metadata: sanitizeMetadata(log.metadata),
+    ipAddress: log.ipAddress,
+    userAgent: log.userAgent,
+    surface: log.surface,
     createdAt: log.createdAt.toISOString(),
   }
 }

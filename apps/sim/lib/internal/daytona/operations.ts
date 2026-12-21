@@ -5,8 +5,8 @@ import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/u
 import { DaytonaOperationError } from '@/lib/internal/daytona/errors'
 import { isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { DaytonaUploadFileParams, DaytonaUploadFileResponse } from '@/tools/daytona/types'
 import { daytonaToolboxUrl } from '@/tools/daytona/utils'
@@ -17,6 +17,7 @@ const MAX_DAYTONA_ERROR_BYTES = 256 * 1024
 
 export interface DaytonaOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -48,12 +49,7 @@ export async function uploadDaytonaFile(
   if (input.file) {
     const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
     if (!userFile) throw new DaytonaOperationError('Invalid file input', 400)
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     if (denied) throw new DaytonaOperationError('File not found', denied.status)
     if (userFile.size > MAX_UPLOAD_SIZE_BYTES) {
       const sizeMB = (userFile.size / (1024 * 1024)).toFixed(2)

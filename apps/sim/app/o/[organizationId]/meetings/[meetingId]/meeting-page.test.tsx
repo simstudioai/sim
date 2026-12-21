@@ -26,7 +26,7 @@ vi.mock('@/hooks/queries/meetings', () => ({
       endedAt: '2026-12-11T10:30:00.000Z',
       owner: { id: 'user-1', name: 'Grace' },
       isOwner: false,
-      summary: { gist: '', body: '' },
+      summary: { gist: '', body: '', edited: false },
       calendarEvent: null,
       attendees: [],
     },
@@ -49,8 +49,9 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => 
 }))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary', () => ({
   MeetingSummary: () => null,
+  useSummarizeAgain: () => ({ start: () => {}, isPending: false, modal: null }),
 }))
-vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal', () => ({
+vi.mock('@/app/o/[organizationId]/meetings/share-meeting-modal', () => ({
   ShareMeetingModal: () => null,
 }))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel', () => ({

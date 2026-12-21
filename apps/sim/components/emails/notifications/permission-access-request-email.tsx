@@ -4,10 +4,7 @@ import { EmailButton, EmailLayout } from '@/components/emails/components'
 
 /** `invitation-decided` goes to a workspace admin whose invitation needed an organization admin's approval. */
 export type PermissionAccessRequestEmailKind =
-  | 'created'
-  | 'decided'
-  | 'filed-decided'
-  | 'invitation-decided'
+  'created' | 'decided' | 'filed-decided' | 'invitation-decided'
 
 interface PermissionAccessRequestEmailProps {
   kind: PermissionAccessRequestEmailKind

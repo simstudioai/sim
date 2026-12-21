@@ -10,10 +10,10 @@ vi.mock('@/lib/knowledge/documents/secure-fetch.server', () => knowledgeSecureFe
 vi.mock('@/lib/knowledge/documents/utils', () => knowledgeDocumentsUtilsMock)
 
 import {
-  type GitLabPermissionProject,
-  type GitLabPermissionUser,
   getGitLabDocumentAcls,
   gitLabFeatureAudience,
+  type GitLabPermissionProject,
+  type GitLabPermissionUser,
   openGitLabDirectory,
   validateGitLabPermissionToken,
 } from '@/connectors/gitlab/permissions'

@@ -47,6 +47,7 @@ interface VantaFileOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
 }
 
 function downloadSizeError(bytes?: number): VantaOperationError {

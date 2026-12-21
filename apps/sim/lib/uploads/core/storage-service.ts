@@ -103,9 +103,8 @@ async function insertFileMetadataHelper(
   cleanupOnMetadataFailure = false,
   metadataId?: string
 ): Promise<void> {
-  const { insertFileMetadata, insertImmutableFileMetadata } = await import(
-    '@/lib/uploads/server/metadata'
-  )
+  const { insertFileMetadata, insertImmutableFileMetadata } =
+    await import('@/lib/uploads/server/metadata')
   const insertMetadata =
     context === 'knowledge-base' ? insertImmutableFileMetadata : insertFileMetadata
   try {
@@ -124,9 +123,8 @@ async function insertFileMetadataHelper(
   } catch (error) {
     if (uploadId) {
       try {
-        const { cleanupUnboundKnowledgeUpload } = await import(
-          '@/lib/uploads/core/knowledge-upload-cleanup'
-        )
+        const { cleanupUnboundKnowledgeUpload } =
+          await import('@/lib/uploads/core/knowledge-upload-cleanup')
         await cleanupUnboundKnowledgeUpload(key, uploadId)
       } catch (cleanupError) {
         logger.error('Failed to clean up an unbound knowledge upload', {
@@ -620,9 +618,8 @@ export async function downloadFile(options: DownloadFileOptions): Promise<Buffer
     }
 
     if (USE_GCS_STORAGE) {
-      const { downloadFromGcs } = await import(
-        '@/lib/uploads/providers/google-cloud-storage/client'
-      )
+      const { downloadFromGcs } =
+        await import('@/lib/uploads/providers/google-cloud-storage/client')
       const gcsConfig = createGcsConfig(config)
       return downloadFromGcs(key, gcsConfig, maxBytes, signal)
     }
@@ -685,9 +682,8 @@ export async function downloadFileStream(options: {
   }
 
   if (USE_GCS_STORAGE) {
-    const { downloadFromGcsStream } = await import(
-      '@/lib/uploads/providers/google-cloud-storage/client'
-    )
+    const { downloadFromGcsStream } =
+      await import('@/lib/uploads/providers/google-cloud-storage/client')
     return downloadFromGcsStream(key, createGcsConfig(config), range)
   }
 
@@ -874,9 +870,8 @@ export async function generatePresignedDownloadUrl(
   }
 
   if (USE_GCS_STORAGE) {
-    const { getPresignedUrlWithConfig } = await import(
-      '@/lib/uploads/providers/google-cloud-storage/client'
-    )
+    const { getPresignedUrlWithConfig } =
+      await import('@/lib/uploads/providers/google-cloud-storage/client')
     return getPresignedUrlWithConfig(key, createGcsConfig(config), expirationSeconds)
   }
 

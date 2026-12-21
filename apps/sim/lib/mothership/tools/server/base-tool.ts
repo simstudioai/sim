@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
 import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
@@ -14,6 +15,8 @@ export interface ServerToolContext {
   requestMode?: string
   assistantSearch?: WorkspaceSearchFilters
   userId: string
+  /** Trusted: see `TurnSecretAuthority.userIsActing`. Absent counts no grants. */
+  userIsActing?: boolean
   workspaceId?: string
   organizationId?: string
   /** Original organization chat owner when this invocation selected a workspace target. */
@@ -54,7 +57,7 @@ export function assertServerToolNotAborted(
     const reason = context.userStopSignal.reason
       ? ` (reason: ${String(context.userStopSignal.reason)})`
       : ''
-    throw new Error(`${message}${reason}`)
+    throw new OrchestrationError('conflict', `${message}${reason}`)
   }
 }
 

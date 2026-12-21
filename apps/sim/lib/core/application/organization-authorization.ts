@@ -29,10 +29,11 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getUserPermissionConfigForOrganization,
-  resolveSearchApiAccess,
+  resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
@@ -66,6 +67,8 @@ export interface OrganizationAuthorizationContext {
 export interface OrganizationMembershipContext extends OrganizationAuthorizationContext {
   userId: string
   role: OrganizationRole
+  /** Whether `userId` is the person acting, so their access grants count. */
+  grants: boolean
 }
 
 /**
@@ -107,17 +110,22 @@ export async function requireOrganizationMembership(
     organizationId,
     minimumRole,
     capability,
+    true,
     isUserCredentialPrincipal(principal) ? principal : undefined,
     options
   )
 }
 
-/** Rechecks membership for a subject whose principal and delegation were already validated. */
+/**
+ * Rechecks membership for a subject whose principal and delegation were already validated.
+ * `grants` says whether the subject is the person acting, so their access grants count.
+ */
 export async function requireOrganizationSubjectMembership(
   userId: string,
   organizationId: string,
   minimumRole: 'member' | 'admin',
   capability: OperationDeclarableCapability | 'none',
+  grants: boolean,
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
@@ -129,18 +137,20 @@ export async function requireOrganizationSubjectMembership(
   if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
   const searchApi =
     options.searchApi && userCredential?.kind === 'personal_api_key'
-      ? await resolveSearchApiAccess(userId, organizationId, options.executor)
+      ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
       : null
   const config = searchApi
     ? searchApi.config
     : capability === 'none' && !userCredential
       ? null
-      : options.executor
-        ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
-        : await getUserPermissionConfigForOrganization(organizationId)
+      : await getUserPermissionConfigForOrganization(
+          organizationId,
+          grants ? userId : null,
+          options.executor
+        )
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
-      if (!searchApi.granted) throw new SearchApiNotGrantedError()
+      if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
     } else if (capabilityDeniedBy('personal_api_key.use', config)) {
       refuseCapability('personal_api_key.use')
     }
@@ -154,7 +164,7 @@ export async function requireOrganizationSubjectMembership(
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role }
+  return { organizationId, userId, role, grants }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */
@@ -260,6 +270,7 @@ async function authorizeOrganizationMember(
       context.organizationId,
       operation.minimumRole,
       operation.capability,
+      principalHoldsGrants(principal, principal.subjectUserId),
       undefined,
       options
     )

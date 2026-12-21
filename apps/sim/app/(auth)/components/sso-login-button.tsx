@@ -1,5 +1,5 @@
 'use client'
-import { AuthIcon, AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthIcon } from '@sim/auth-ui'
 import { useRouter } from 'next/navigation'
 
 interface SSOLoginButtonProps {

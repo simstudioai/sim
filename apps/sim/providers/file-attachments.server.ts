@@ -15,8 +15,8 @@ import {
   formatAttachmentSizes,
   getProviderAttachmentMaxBytes,
   getProviderFileStrategy,
-  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
+  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   shouldUseLargeFilePath,
 } from '@/providers/attachments'

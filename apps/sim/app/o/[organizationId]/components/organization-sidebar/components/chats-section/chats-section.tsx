@@ -164,7 +164,7 @@ export function ChatsSection({
             {!isLoading && (
               <>
                 {chats.length === 0 && (
-                  <div className='flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'>
+                  <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
                     No chats yet
                   </div>
                 )}

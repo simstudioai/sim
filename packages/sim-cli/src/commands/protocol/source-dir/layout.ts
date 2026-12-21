@@ -7,8 +7,8 @@ import { posix } from 'node:path'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import {
   isCodeFilePath,
-  SOURCE_ENTRY_FILE,
   SOURCE_CODE_DIR as SOURCE_FUNCTIONS_DIR,
+  SOURCE_ENTRY_FILE,
 } from '@sim/workflow-code/limits'
 import { printError } from '#sim-cli/output/io'
 import { SourceDirError } from '../local-errors'

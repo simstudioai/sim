@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -6,6 +7,7 @@ import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { adminSubscriptionOperations } from '@/lib/admin/subscriptions/operations'
 import { toAdminSubscription } from '@/lib/admin/subscriptions/views'
+import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { getAdminCancellableSubscription } from '@/lib/billing/core/billing-policy'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { enqueueCancelAtPeriodEndSync } from '@/lib/billing/webhooks/subscription-sync'
@@ -65,7 +67,7 @@ interface CancelSubscriptionInput {
  */
 export const cancelAdminSubscription = defineAdminUseCase(
   adminSubscriptionOperations.cancel,
-  async ({ input }: AdminUseCaseArgs<CancelSubscriptionInput>) => {
+  async ({ input, audit }: AdminUseCaseArgs<CancelSubscriptionInput>) => {
     const { subscriptionId, atPeriodEnd } = input
     const reason = input.reason || 'Admin cancellation (no reason provided)'
 
@@ -78,6 +80,21 @@ export const cancelAdminSubscription = defineAdminUseCase(
         ? new OrchestrationError('not_found', 'Subscription not found')
         : new OrchestrationError('validation', error.message)
     }
+
+    const organizationId = (await isSubscriptionOrgScoped(existing)) ? existing.referenceId : null
+    const recordRequest = (timing: 'period_end' | 'immediate') =>
+      audit({
+        action: AuditAction.SUBSCRIPTION_CANCELLED,
+        resourceType: AuditResourceType.SUBSCRIPTION,
+        resourceId: existing.id,
+        description: `Admin requested ${timing === 'period_end' ? 'period-end' : 'immediate'} subscription cancellation`,
+        metadata: {
+          ...(organizationId ? { organizationId } : { targetUserId: existing.referenceId }),
+          plan: existing.plan,
+          timing,
+          reason: input.reason ?? null,
+        },
+      })
 
     if (atPeriodEnd) {
       await db.transaction(async (tx) => {
@@ -93,6 +110,7 @@ export const cancelAdminSubscription = defineAdminUseCase(
         })
       })
 
+      recordRequest('period_end')
       logger.info('Scheduled subscription cancellation at period end', {
         subscriptionId,
         stripeSubscriptionId: existing.stripeSubscriptionId,
@@ -121,6 +139,7 @@ export const cancelAdminSubscription = defineAdminUseCase(
       { idempotencyKey: `admin-cancel:${existing.stripeSubscriptionId}` }
     )
 
+    recordRequest('immediate')
     logger.info('Triggered immediate subscription cancellation on Stripe', {
       subscriptionId,
       stripeSubscriptionId: existing.stripeSubscriptionId,

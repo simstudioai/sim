@@ -32,7 +32,12 @@ export const executePalantirFoundryTool: InternalToolOperationHandler = async (r
   ) {
     return failure('Upload input is too large; pass a stored file instead of inline content', 413)
   }
-  const context = { userId, requestId: request.requestId, signal: request.signal }
+  const context = {
+    userId,
+    workspaceId: request.context.workspaceId,
+    requestId: request.requestId,
+    signal: request.signal,
+  }
 
   try {
     switch (request.toolId) {

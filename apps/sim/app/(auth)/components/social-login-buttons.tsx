@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import {
+  AuthButton as Chip,
   AuthFormMessage,
   AuthGithubIcon,
   AuthGoogleIcon,
   AuthMicrosoftIcon,
   AuthProviderGroup,
-  AuthButton as Chip,
 } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'

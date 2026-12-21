@@ -251,7 +251,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           </SettingRow>
 
           <SettingRow label='Status'>
-            <p className='text-[var(--text-muted)] text-small'>
+            <p className='text-small text-[var(--text-muted)]'>
               {connection.userCount} provisioned member{connection.userCount === 1 ? '' : 's'},{' '}
               {connection.groupCount} group{connection.groupCount === 1 ? '' : 's'}. Last request{' '}
               {formatRelative(connection.lastRequestAt)}; last reconciled{' '}
@@ -313,8 +313,8 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           </Chip>
         }
       >
-        <p className='text-[var(--text-muted)] text-caption'>
-          Control managed membership, first sign-in, and automatic group matching.
+        <p className='text-caption text-[var(--text-muted)]'>
+          Control managed membership and first sign-in.
         </p>
         <Expandable expanded={showRules}>
           <ExpandableContent id='scim-rules'>
@@ -323,7 +323,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                 <div key={toggle.key} className='flex items-center justify-between gap-4'>
                   <div className='flex flex-col gap-1'>
                     <Label htmlFor={`scim-${toggle.key}`}>{toggle.label}</Label>
-                    <p className='text-[var(--text-muted)] text-caption'>{toggle.description}</p>
+                    <p className='text-caption text-[var(--text-muted)]'>{toggle.description}</p>
                   </div>
                   <Switch
                     id={`scim-${toggle.key}`}
@@ -341,15 +341,9 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       <SettingsSection label='Group mappings'>
         <SettingRow
           label='Directory groups'
-          description='Map directory groups to permission groups, workspaces, or the organization admin role.'
+          description='Map directory groups to workspaces or the organization admin role. Use Grants to give a directory group extra capabilities.'
         >
-          <GroupMappings
-            organizationId={organizationId}
-            active={active}
-            autoMapByName={connection.settings.autoMapPermissionGroupsByName === true}
-            onReconcile={handleReconcile}
-            reconciling={reconcile.isPending}
-          />
+          <GroupMappings organizationId={organizationId} active={active} />
         </SettingRow>
       </SettingsSection>
 
@@ -460,7 +454,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
           <div className='flex items-center justify-between gap-4'>
             <div className='flex flex-col gap-1'>
               <Label htmlFor='scim-enabled'>Enable directory provisioning</Label>
-              <p className='text-[var(--text-muted)] text-caption'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 Create, update, and deactivate members from your identity provider with SCIM 2.0.
               </p>
             </div>
@@ -476,7 +470,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
 
           {!enabled && (
             <div className='flex flex-wrap items-center justify-between gap-2'>
-              <p className='text-[var(--text-muted)] text-caption'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 Verify an email domain, then enable provisioning to connect your directory.
               </p>
               <Chip onClick={onOpenDomains}>Manage domains</Chip>

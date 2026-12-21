@@ -1,9 +1,9 @@
 import {
   type GuardrailsPiiValidateBody,
-  type GuardrailsPiiValidateResult,
   guardrailsPiiValidateBodySchema,
   guardrailsPiiValidateContract,
   guardrailsPiiValidateResponseSchema,
+  type GuardrailsPiiValidateResult,
 } from '@/lib/api/contracts/hotspots'
 import { generateInternalToken } from '@/lib/auth/internal'
 import {

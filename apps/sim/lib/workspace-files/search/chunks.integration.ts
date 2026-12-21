@@ -57,8 +57,8 @@ import {
   beginFileSearchBuild,
   cleanupFileSearchBuilds,
   endFileSearchBuildClaim,
-  type FileSearchRevision,
   failFileSearchRevision,
+  type FileSearchRevision,
   publishFileSearchBuild,
 } from '@/lib/workspace-files/search/index-state'
 import { compileFileSearchPattern } from '@/lib/workspace-files/search/pattern'
@@ -711,7 +711,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
     for (const plan of lineReads) expect(plan.settings).not.toHaveProperty('enable_indexscan')
   })
   it('continues after a full page of fragment false positives', async () => {
-    await index(`${(`alpha${'x'.repeat(17000)}\n`).repeat(130)}alpha omega`)
+    await index(`${`alpha${'x'.repeat(17000)}\n`.repeat(130)}alpha omega`)
     expect((await search('alpha.*omega', 'regex')).results.map((r) => r.lineNumber)).toEqual([131])
   })
   it('rejects publication after a concurrent revision change', async () => {

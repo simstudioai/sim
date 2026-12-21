@@ -58,7 +58,7 @@ export function McpOperationPolicyEditor({
       />
       {policy.mode !== 'all' && (
         <div className='flex flex-col gap-[9px]'>
-          <label htmlFor={inputId} className='text-[var(--text-muted)] text-small'>
+          <label htmlFor={inputId} className='text-small text-[var(--text-muted)]'>
             Tool IDs
           </label>
           <TagInput
@@ -76,13 +76,13 @@ export function McpOperationPolicyEditor({
             onInputChange={() => setError(null)}
           />
           {error && (
-            <p role='alert' className='text-[var(--text-error)] text-caption'>
+            <p role='alert' className='text-caption text-[var(--text-error)]'>
               {error}
             </p>
           )}
         </div>
       )}
-      <p className='text-[var(--text-tertiary)] text-caption'>
+      <p className='text-caption text-[var(--text-tertiary)]'>
         {policy.mode === 'all'
           ? 'All tools available to this connection can run.'
           : policy.mode === 'allow'

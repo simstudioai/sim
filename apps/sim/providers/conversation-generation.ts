@@ -9,8 +9,8 @@ import {
 import { getConversationTokenCount } from '@/lib/memory/context-tokens'
 import type { ConversationProtocol } from '@/lib/memory/conversation-types'
 import {
-  conversationAttachmentTokenSurcharge,
   conversationAttachmentTokensByReference,
+  conversationAttachmentTokenSurcharge,
 } from '@/providers/conversation-attachments'
 import {
   bindConversationRequestContext,
@@ -393,9 +393,9 @@ export async function prepareConversationGeneration<T>(
   const policyGroups: ConversationContextGroup<unknown[]>[] = groups.map((group, index) => {
     const summary = Boolean(
       context.summary?.content &&
-        group.role === 'user' &&
-        !group.toolExchange &&
-        group.texts.includes(context.summary.content)
+      group.role === 'user' &&
+      !group.toolExchange &&
+      group.texts.includes(context.summary.content)
     )
     return {
       value: group.items,

@@ -1,4 +1,5 @@
 import type JSZip from 'jszip'
+import { FileDisplayError } from '@/lib/file-parsers/display-error'
 
 /** The first bytes of every OLE2 file: encrypted Office files and the formats before 2007. */
 const OLE2_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
@@ -16,13 +17,13 @@ export function isOle2Container(data: Uint8Array): boolean {
  */
 export async function openOfficeArchive(data: ArrayBuffer | Uint8Array): Promise<JSZip> {
   if (isOle2Container(data instanceof Uint8Array ? data : new Uint8Array(data))) {
-    throw new Error('This file is password-protected or in an older Office format.')
+    throw new FileDisplayError('This file is password-protected or in an older Office format.')
   }
   // Dynamic, so a page that can only sometimes open an Office file does not carry jszip.
   const { default: JSZip } = await import('jszip')
   const archive = await JSZip.loadAsync(data).catch(() => null)
   if (!archive?.file(CONTENT_TYPES).length) {
-    throw new Error('This file is damaged or is not an Office file.')
+    throw new FileDisplayError('This file is damaged or is not an Office file.')
   }
   return archive
 }

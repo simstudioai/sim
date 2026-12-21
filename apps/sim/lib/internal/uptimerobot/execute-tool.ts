@@ -44,6 +44,7 @@ export const executeUptimeRobotTool: InternalToolOperationHandler = async (reque
   try {
     const context = {
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
       requestId: request.requestId,
       signal: request.signal,
     }

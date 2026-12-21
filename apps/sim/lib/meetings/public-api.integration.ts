@@ -24,12 +24,12 @@ import { call, type RouteCall } from '@/lib/api-key/__integration__/route-call'
 import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
-import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
 import { encodeCursor } from '@/app/api/v2/lib/response'
 import { GET as getRoute } from '@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/route'
 import { GET as transcriptRoute } from '@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript/route'
 import { GET as listRoute } from '@/app/api/v2/organizations/[organizationId]/meetings/route'
+import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'
 
 const { flags } = vi.hoisted(() => ({ flags: { meetings: true as boolean | null } }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
@@ -233,6 +233,7 @@ describe('what each caller reads', () => {
         kind: 'speech',
         source: 'others',
         speakerLabel: null,
+        speakerName: null,
         text: 'second',
         startMs: 1_000,
         endMs: 1_500,

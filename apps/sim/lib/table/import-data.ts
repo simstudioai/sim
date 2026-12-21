@@ -288,6 +288,8 @@ export async function importAppendRows(
     /** Gate subject for cells the appended rows auto-fire — the subject the
      *  importing surface resolved from its principal, or `null` for none. */
     capabilityGovernedUserId: string | null
+    /** Whether that person's access grants count: their own write, never a stand-in's. */
+    capabilityGovernedHoldsGrants: boolean
   }
 ): Promise<{ inserted: TableRow[]; table: TableDefinition }> {
   // Gate capacity before opening the tx — the lookup is a separate pool read.
@@ -315,6 +317,7 @@ export async function importAppendRows(
           workspaceId: ctx.workspaceId,
           userId: ctx.userId,
           capabilityGovernedUserId: ctx.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: ctx.capabilityGovernedHoldsGrants,
           secretProvenance: batch.map(createExactEmptyTableRowSecretProvenance),
         },
         working,

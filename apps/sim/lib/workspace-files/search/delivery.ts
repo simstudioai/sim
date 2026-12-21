@@ -1,5 +1,5 @@
 import type { WorkspaceFileRow } from '@sim/db/schema'
-import { workspaceFileSearchRevision, workspaceFiles } from '@sim/db/schema'
+import { workspaceFiles, workspaceFileSearchRevision } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
 import { and, asc, inArray, isNull, or } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'

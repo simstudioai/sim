@@ -6,11 +6,7 @@ import type { Message, ProviderId } from '@/providers/types'
 import type { ToolResponse } from '@/tools/types'
 
 export type ConversationProtocol =
-  | 'responses'
-  | 'chat-completions'
-  | 'anthropic'
-  | 'gemini'
-  | 'bedrock'
+  'responses' | 'chat-completions' | 'anthropic' | 'gemini' | 'bedrock'
 
 /** A provider's private continuation is meaningful only for its original request binding. */
 export interface NativeConversationMessage {

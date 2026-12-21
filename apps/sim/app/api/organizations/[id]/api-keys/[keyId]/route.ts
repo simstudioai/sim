@@ -1,3 +1,5 @@
+import { organizationApiKeyOperations } from '@/lib/api-key/application/operations'
+import { revokeOrganizationApiKey } from '@/lib/api-key/application/organization-api-keys'
 import { deleteOrganizationApiKeyContract } from '@/lib/api/contracts/api-keys'
 import {
   defineInternalJsonRoute,
@@ -5,8 +7,6 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { organizationApiKeyOperations } from '@/lib/api-key/application/operations'
-import { revokeOrganizationApiKey } from '@/lib/api-key/application/organization-api-keys'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'

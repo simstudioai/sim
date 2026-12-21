@@ -16,8 +16,8 @@ import {
   Expandable,
   ExpandableContent,
   SecretReveal,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import {
   ArrowRight,
@@ -148,9 +148,9 @@ interface UsageUpgradeTagData {
  * account.
  */
 const ConnectServiceAccountModal = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/connect-service-account-modal'
-  ).then((m) => ({ default: m.ConnectServiceAccountModal }))
+  import('@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/connect-service-account-modal').then(
+    (m) => ({ default: m.ConnectServiceAccountModal })
+  )
 )
 
 const ConnectPersonalTokenModal = lazy(() =>
@@ -1846,7 +1846,7 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           aria-expanded={expanded}
           className='flex items-center gap-2'
         >
-          <span className='text-[var(--text-body)] text-sm'>Suggested follow-ups</span>
+          <span className='text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
           <ChevronDown
             className={cn(
               'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
@@ -1855,7 +1855,7 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           />
         </button>
       ) : (
-        <span className='block text-[var(--text-body)] text-sm'>Suggested follow-ups</span>
+        <span className='block text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
       )}
       <Expandable expanded={expanded}>
         <ExpandableContent className='mt-1.5'>
@@ -1876,9 +1876,9 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
                   )}
                 >
                   <div className='flex size-[16px] shrink-0 items-center justify-center'>
-                    <span className='text-[var(--text-icon)] text-sm'>{i + 1}</span>
+                    <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
                   </div>
-                  <span className='flex-1 text-[var(--text-body)] text-sm'>{title}</span>
+                  <span className='flex-1 text-sm text-[var(--text-body)]'>{title}</span>
                   <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
                 </button>
               )
@@ -2358,7 +2358,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
       )}
     >
       <FolderGrantIcon className='size-[16px] shrink-0' />
-      <span className='flex-1 text-[var(--text-body)] text-sm'>
+      <span className='flex-1 text-sm text-[var(--text-body)]'>
         {picking ? 'Choose a folder' : label}
       </span>
       {grantedName === null && (
@@ -2495,7 +2495,7 @@ function ServiceAccountConnectDisplay({
         )}
       >
         <BrandIcon icon={target.serviceIcon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-[var(--text-body)] text-sm'>{displayLabel}</span>
+        <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
         {connected ? (
           <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
         ) : (
@@ -2594,7 +2594,7 @@ function CredentialLinkDisplay({
       )}
     >
       <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-      <span className='flex-1 text-[var(--text-body)] text-sm'>{displayLabel}</span>
+      <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
       {connected ? (
         <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
       ) : (
@@ -2666,7 +2666,7 @@ function PersonalCredentialLinkDisplay({
         )}
       >
         <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-[var(--text-body)] text-sm'>{label}</span>
+        <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
         {connected ? (
           <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
         ) : (
@@ -2674,7 +2674,7 @@ function PersonalCredentialLinkDisplay({
         )}
       </button>
       {connection.error && (
-        <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+        <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
           {connection.error}
         </p>
       )}
@@ -2730,7 +2730,7 @@ function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
       )}
     >
       <TerminalWindow className='size-[16px] shrink-0' />
-      <span className='flex-1 text-[var(--text-body)] text-sm'>{label}</span>
+      <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
       {!handedBack && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
@@ -3105,7 +3105,7 @@ function CredentialInputCard({
             )}
           >
             <span className='flex-1 text-sm'>{item.name}</span>
-            <span className='text-[var(--text-muted)] text-sm'>Added</span>
+            <span className='text-sm text-[var(--text-muted)]'>Added</span>
           </div>
         )
       return (
@@ -3428,7 +3428,7 @@ function CredentialDisplayContent({
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
   return (
-    <p className='text-[var(--text-secondary)] text-small italic leading-[20px]'>{data.message}</p>
+    <p className='text-small leading-[20px] text-[var(--text-secondary)] italic'>{data.message}</p>
   )
 }
 
@@ -3462,7 +3462,7 @@ function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
       }
     >
       <div className='px-2 pb-2'>
-        <p className='text-[var(--text-body)] text-small leading-5'>{message}</p>
+        <p className='text-small leading-5 text-[var(--text-body)]'>{message}</p>
       </div>
     </InteractionCard>
   )
@@ -3499,7 +3499,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
       }
     >
       <div className='px-2 pb-2'>
-        <p className='text-[var(--text-body)] text-small leading-5'>{data.message}</p>
+        <p className='text-small leading-5 text-[var(--text-body)]'>{data.message}</p>
         {canManageBilling ? (
           <ChipLink
             href={href}
@@ -3515,7 +3515,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
           </ChipLink>
         ) : (
           <div className='mt-2 flex flex-col items-start gap-2'>
-            <p className='text-[var(--text-secondary)] text-small'>{unavailableMessage}</p>
+            <p className='text-small text-[var(--text-secondary)]'>{unavailableMessage}</p>
             {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
               <CreditLimitRequestAction
                 scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}

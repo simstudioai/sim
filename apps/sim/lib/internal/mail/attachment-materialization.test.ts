@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -20,7 +20,12 @@ const { mockDownloadServableFilesWithinBudget } = fileUtilsServerMockFns
 import { materializeAuthorizedMailAttachments } from '@/lib/internal/mail/attachment-materialization'
 
 const file = { key: 'workspace/ws-1/a.txt', name: 'a.txt', size: 3, type: 'text/plain' }
-const context = { requestId: 'request-1', userId: 'user-1', signal: new AbortController().signal }
+const context = {
+  requestId: 'request-1',
+  userId: 'user-1',
+  workspaceId: 'workspace-1',
+  signal: new AbortController().signal,
+}
 
 describe('mail attachment materialization', () => {
   beforeEach(() => {

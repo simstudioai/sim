@@ -25,6 +25,7 @@ import {
 import { allocateCursor, appendEvents, clearBuffer } from '@/lib/mothership/request/session/buffer'
 import type { SessionStreamEvent } from '@/lib/mothership/request/session/contract'
 import { createEvent } from '@/lib/mothership/request/session/event'
+import { CLOSE_CONNECTION, requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /**
  * Runs against a local app and disposable PostgreSQL with member Search, Connected Accounts, and Access Control enabled.
@@ -135,6 +136,9 @@ const serverErrors: { path: string; status: number }[] = []
 const httpResponses: { method: string; path: string; status: number }[] = []
 const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+function getApi(url: string, options: { params?: Record<string, string> } = {}) {
+  return requestOnOwnConnection(context.request, url, { ...options, method: 'GET' })
+}
 const page = await context.newPage()
 const reviewCards = page.getByRole('region', { name: 'Review Create Jira issue', exact: true })
 page.on('console', (message) => {
@@ -385,7 +389,7 @@ try {
     'Receipts restore actions before the transcript arrives and conceal foreign turns',
     async () => {
       const url = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${assistantId}/actions/receipts`
-      const response = await context.request.get(url, { params: { streamId } })
+      const response = await getApi(url, { params: { streamId } })
       assert.equal(response.status(), 200, await response.text())
       const result = listAssistantActionReceiptsContract.response.schema.parse(
         await response.json()
@@ -400,7 +404,7 @@ try {
           receipt.fields.every((field) => field.name !== 'credential')
         )
       )
-      const foreign = await context.request.get(url, { params: { streamId: lagStreamId } })
+      const foreign = await getApi(url, { params: { streamId: lagStreamId } })
       assert.equal(foreign.status(), 200)
       assert.deepEqual(
         listAssistantActionReceiptsContract.response.schema.parse(await foreign.json()).receipts,
@@ -408,7 +412,7 @@ try {
       )
       const overflow = new URL(url)
       for (let i = 0; i < 33; i++) overflow.searchParams.append('toolCallIds', `call-${i}`)
-      assert.equal((await context.request.get(overflow.toString())).status(), 400)
+      assert.equal((await getApi(overflow.toString())).status(), 400)
     }
   )
   await check(
@@ -417,7 +421,7 @@ try {
       await insertProposal(previousRunId, previousCallId, 'Original historical title')
       await sql`update copilot_async_tool_calls set status = 'completed', permission_decision = 'allow', permission_decided_at = now(), approved_args = ${sql.json(proposalArguments('Approved historical title'))}, execution_started_at = now(), execution_settled_at = now(), completed_at = now(), result = ${sql.json({ output: { warning: 'Issue created; assignment needs attention. Do not recreate the issue.', privatePayload: 'not-for-the-receipt'.repeat(20_000) } })} where tool_call_id = ${previousCallId}`
       const url = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${assistantId}/actions/receipts`
-      const response = await context.request.get(url, { params: { toolCallIds: previousCallId } })
+      const response = await getApi(url, { params: { toolCallIds: previousCallId } })
       assert.equal(response.status(), 200, await response.text())
       const result = listAssistantActionReceiptsContract.response.schema.parse(
         await response.json()
@@ -496,7 +500,7 @@ try {
         const id = generateId()
         await insertProposal(previousRunId, id, 'Historical outcome fixture')
         await sql`update copilot_async_tool_calls set status = ${fixture.status}, permission_decision = ${fixture.decision}, execution_started_at = ${fixture.started ? new Date() : null}, execution_settled_at = ${fixture.started ? new Date() : null}, execution_revoked_at = ${fixture.revoked ? new Date() : null}, result = ${sql.json({ outcomeUnknown: fixture.unknown, notStarted: !fixture.started })} where tool_call_id = ${id}`
-        const stateResponse = await context.request.get(url, { params: { toolCallIds: id } })
+        const stateResponse = await getApi(url, { params: { toolCallIds: id } })
         assert.equal(stateResponse.status(), 200)
         const state = listAssistantActionReceiptsContract.response.schema.parse(
           await stateResponse.json()
@@ -506,7 +510,7 @@ try {
         await sql`delete from copilot_async_tool_calls where tool_call_id = ${id}`
       }
       await sql`update copilot_async_tool_calls set result = ${sql.json({ output: { warning: '😀'.repeat(1400) } })} where tool_call_id = ${previousCallId}`
-      const unicodeResponse = await context.request.get(url, {
+      const unicodeResponse = await getApi(url, {
         params: { toolCallIds: previousCallId },
       })
       assert.equal(unicodeResponse.status(), 200)
@@ -516,7 +520,7 @@ try {
         '😀'.repeat(1024)
       )
       await sql`update copilot_async_tool_calls set result = ${sql.json({ output: { warning: receipt.warning } })} where tool_call_id = ${previousCallId}`
-      const scoped = await context.request.get(
+      const scoped = await getApi(
         `${baseUrl.origin}/api/organizations/${organizationId}/chats/${lagChatId}/actions/receipts`,
         { params: { toolCallIds: previousCallId } }
       )
@@ -531,7 +535,7 @@ try {
     'Display history carries the canonical turn identity and clears copied identities',
     async () => {
       for (const suffix of ['', '?window=latest']) {
-        const response = await context.request.get(
+        const response = await getApi(
           `${baseUrl.origin}/api/mothership/chats/${assistantId}${suffix}`
         )
         assert.equal(response.status(), 200)
@@ -546,9 +550,7 @@ try {
       const copiedId = generateId()
       await sql`insert into copilot_messages (id, chat_id, message_id, role, content, seq) values (${copiedId}, ${lagChatId}, ${copiedId}, 'assistant', ${sql.json({ id: copiedId, role: 'assistant', content: 'Copied history', timestamp: new Date().toISOString(), streamId: previousStreamId })}, 2)`
       try {
-        const response = await context.request.get(
-          `${baseUrl.origin}/api/mothership/chats/${lagChatId}`
-        )
+        const response = await getApi(`${baseUrl.origin}/api/mothership/chats/${lagChatId}`)
         assert.equal(response.status(), 200)
         const messages = toArray(toRecord(toRecord(await response.json()).chat).messages).map(
           toRecord
@@ -582,7 +584,7 @@ try {
   await check('Integration details agree with the real Assistant tool catalog', async () => {
     for (const account of catalogAccounts) {
       await page.goto(`${baseUrl.origin}${root}/integrations`, { waitUntil: 'domcontentloaded' })
-      const response = await context.request.get(
+      const response = await getApi(
         `${baseUrl.origin}/api/organizations/${organizationId}/connected-accounts/personal/${account.credentialId}/tool-permissions`
       )
       assert.equal(response.status(), 200, await response.text())
@@ -664,7 +666,7 @@ try {
         [credentialId, 'ask'],
         [secondCredentialId, 'block'],
       ] as const) {
-        const response = await context.request.get(
+        const response = await getApi(
           `${baseUrl.origin}/api/organizations/${organizationId}/connected-accounts/personal/${id}/tool-permissions`
         )
         assert.equal(response.status(), 200)
@@ -724,7 +726,7 @@ try {
   await check(
     'Enabled, disabled and paused empty integrations preserve MCP account isolation',
     async () => {
-      const inventoryResponse = await context.request.get(
+      const inventoryResponse = await getApi(
         `${baseUrl.origin}/api/organizations/${organizationId}/connected-accounts`
       )
       assert.equal(inventoryResponse.status(), 200)
@@ -755,21 +757,26 @@ try {
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
       await sql`update organization_search_integration set approved = false where organization_id = ${organizationId} and connector_type = 'coda'`
       try {
-        await page.goto(`${baseUrl.origin}${root}/integrations`)
+        await page.goto(detailUrl)
+        await expect(
+          page.getByText('This integration is no longer available.', { exact: true })
+        ).toBeVisible()
+        await expect(connect).toHaveCount(0)
+        await page.getByRole('link', { name: 'Integrations', exact: true }).first().click()
+        await expect(page).toHaveURL((url) => !url.searchParams.has('integration'))
+        await expect(
+          page.getByRole('link', { name: 'Open Fireflies integration', exact: true })
+        ).toBeVisible()
         await expect(
           page.getByRole('link', { name: 'Open Coda integration', exact: true })
-        ).toBeVisible()
-        await page.getByRole('link', { name: 'Open Coda integration', exact: true }).click()
-        await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:coda')
-        await expect(page.getByText('Disabled by your organization', { exact: true })).toBeVisible()
-        await expect(connect).toBeDisabled()
+        ).toHaveCount(0)
         await capture('integration-disabled-empty')
       } finally {
         await sql`update organization_search_integration set approved = true where organization_id = ${organizationId} and connector_type = 'coda'`
       }
       await sql`update credential_group set status = 'disabled' where id = ${groupId}`
       try {
-        await page.reload()
+        await page.goto(detailUrl)
         await expect(
           page.getByText('Connections are paused by your organization', { exact: true })
         ).toBeVisible()
@@ -934,7 +941,7 @@ try {
           .click()
       }
       await capture('email-receipts-mobile')
-      const response = await context.request.get(
+      const response = await getApi(
         `${baseUrl.origin}/api/organizations/${organizationId}/chats/${emailChatId}/actions/receipts`,
         { params: { streamId: emailStreamId } }
       )
@@ -999,7 +1006,9 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 })
       const reviewUrl = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${assistantId}/actions`
       await page.route(reviewUrl, async (route) => {
-        const response = await route.fetch()
+        const response = await route.fetch({
+          headers: { ...route.request().headers(), ...CLOSE_CONNECTION },
+        })
         const review = listAssistantActionsContract.response.schema.parse(await response.json())
         await route.fulfill({
           response,
@@ -1017,7 +1026,7 @@ try {
         timeout: 180_000,
       })
       assert.equal((await streamResponse).status(), 200)
-      const reviewResponse = await context.request.get(
+      const reviewResponse = await getApi(
         `${baseUrl.origin}/api/organizations/${organizationId}/chats/${assistantId}/actions`
       )
       assert.equal(reviewResponse.status(), 200, await reviewResponse.text())
@@ -1065,7 +1074,7 @@ try {
       ).toBeVisible()
       await expect(page.getByRole('dialog', { name: 'Review Assistant actions' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Review', exact: true })).toHaveCount(0)
-      const response = await context.request.get(
+      const response = await getApi(
         `${baseUrl.origin}/api/organizations/${organizationId}/chats/${assistantId}/actions`
       )
       assert.equal(response.status(), 200, await response.text())
@@ -1496,7 +1505,9 @@ try {
       let responseReleased = false
       const actionUrl = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${reviewChatId}/actions/${navigationCallId}`
       await page.route(actionUrl, async (route) => {
-        const response = await route.fetch()
+        const response = await route.fetch({
+          headers: { ...route.request().headers(), ...CLOSE_CONNECTION },
+        })
         assert.equal(response.status(), 200)
         decisionPersisted = true
         await releaseResponse.promise
@@ -1596,7 +1607,7 @@ try {
     )
   })
   await check('An organization URL cannot expose a different organization’s review', async () => {
-    const response = await context.request.get(
+    const response = await getApi(
       `${baseUrl.origin}/api/organizations/${otherOrganizationId}/chats/${assistantId}/actions`
     )
     assert.equal(response.status(), 404)
@@ -1757,7 +1768,7 @@ try {
       await insertProposal(runId, autoCallId, 'Automatically allowed issue')
       await sql`update copilot_async_tool_calls set permission_requested_at = null where run_id = ${runId} and tool_call_id = ${autoCallId}`
       try {
-        const response = await context.request.get(
+        const response = await getApi(
           `${baseUrl.origin}/api/organizations/${organizationId}/chats/${assistantId}/actions/receipts`,
           { params: { toolCallIds: autoCallId } }
         )

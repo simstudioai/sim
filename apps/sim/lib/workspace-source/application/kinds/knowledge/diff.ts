@@ -29,11 +29,11 @@ import { HASH_CONCURRENCY, takeHashBudget } from '@/lib/workspace-source/applica
 import {
   baseHashes,
   replacementName,
-  type StoredDoc,
-  type StoredKnowledgeBase,
   sameChunking,
   sourceDocs,
   storedChunking,
+  type StoredDoc,
+  type StoredKnowledgeBase,
 } from '@/lib/workspace-source/application/kinds/knowledge/stored'
 import type {
   PlanContext,

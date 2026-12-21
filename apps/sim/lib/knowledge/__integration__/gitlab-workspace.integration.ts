@@ -134,6 +134,7 @@ it.each([
         : {
             kind: 'delegated' as const,
             serviceId: 'copilot' as const,
+            userIsActing: true,
             subjectUserId: ids.aliceId,
             workspaceId: ids.workspaceId,
             delegationId: generateId(),

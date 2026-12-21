@@ -10,8 +10,8 @@ import {
   restoreFolder,
 } from '@/lib/folders/orchestration'
 import {
-  type FolderSortBy,
   findArchivedFolderIdByPath,
+  type FolderSortBy,
   listActiveFolderRows,
   loadActiveFolderPathIndex,
   resolveFolderPathFilter,

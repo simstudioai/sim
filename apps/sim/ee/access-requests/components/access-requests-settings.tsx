@@ -117,13 +117,13 @@ export function AccessRequestsSettings({
           }
         >
           {requestsPaused && (
-            <p className='text-[var(--text-muted)] text-sm'>
+            <p className='text-sm text-[var(--text-muted)]'>
               Your organization has paused new requests.
             </p>
           )}
           {view === 'catalog' && kind && (
             <div className='flex items-center justify-between gap-2'>
-              <p className='text-[var(--text-muted)] text-sm'>
+              <p className='text-sm text-[var(--text-muted)]'>
                 Showing {ACCESS_REQUEST_CATALOG_KINDS[kind]}
               </p>
               <Chip onClick={() => void setParams({ kind: null, page: 0 })}>Show all</Chip>
@@ -219,7 +219,7 @@ export function AccessRequestsSettings({
               >
                 Previous
               </Chip>
-              <span className='text-[var(--text-muted)] text-sm'>Page {page + 1}</span>
+              <span className='text-sm text-[var(--text-muted)]'>Page {page + 1}</span>
               <Chip
                 disabled={!currentQuery.data?.hasMore || currentQuery.isFetching || searchPending}
                 onClick={() => void setParams({ page: page + 1 })}

@@ -38,6 +38,7 @@ import { readInboxSettings, updateInboxSettings } from '@/lib/workspaces/applica
 
 const base = {
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   delegationId: 'call',
   audience: 'sim:settings',
@@ -130,7 +131,7 @@ describe('settings management adapter boundaries', () => {
       target('organization')
       const update = vi
         .spyOn(updateOrganizationMemberUsageLimit, 'execute')
-        .mockResolvedValue({ creditLimit })
+        .mockResolvedValue({ creditLimit, previousCreditLimit: null })
       await execute('organization', 'billing', 'set_member_limit', {
         userId: 'external-member',
         creditLimit,

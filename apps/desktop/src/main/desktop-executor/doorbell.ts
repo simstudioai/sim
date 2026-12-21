@@ -65,13 +65,14 @@ export class InboxDoorbell {
   private reconnectNow = false
   private connection: AbortController | null = null
   private sleeper: AbortController | null = null
-  private open = false
+  /** The connection whose stream is open; a replaced one's late end must not report a disconnect. */
+  private openConnection: AbortController | null = null
 
   constructor(private readonly options: DoorbellOptions) {}
 
   /** Whether a stream is open now, so Sim's rings reach this device as they happen. */
   get connected(): boolean {
-    return this.open
+    return this.openConnection !== null
   }
 
   start(): void {
@@ -166,7 +167,7 @@ export class InboxDoorbell {
         .openInboxStream(connection.signal)
         .finally(() => clearTimeout(handshake))
       touch()
-      this.open = true
+      this.openConnection = connection
       this.options.onRing()
       const reader = stream.getReader()
       const decoder = new TextDecoder()
@@ -188,8 +189,8 @@ export class InboxDoorbell {
       }
     } finally {
       if (staleTimer) clearTimeout(staleTimer)
-      if (this.open) {
-        this.open = false
+      if (this.openConnection === connection) {
+        this.openConnection = null
         this.options.onDisconnect?.()
       }
       connection.abort()

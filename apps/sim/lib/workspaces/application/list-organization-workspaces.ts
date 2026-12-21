@@ -1,13 +1,14 @@
 import type { Principal } from '@sim/auth/principal'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import {
   CAPABILITY_RULES,
   type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
 import { listOrganizationWorkspacePageForUser } from '@/lib/workspaces/utils'
 
@@ -27,7 +28,7 @@ export const listOrganizationWorkspaces = {
       cursor?: string
     }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationWorkspaceOperations.list,
       input
@@ -47,7 +48,8 @@ export const listOrganizationWorkspaces = {
       const config = await resolvePermissionGroupConfig(
         context.userId,
         workspace.id,
-        context.organizationId
+        context.organizationId,
+        { grants: principalHoldsGrants(principal, context.userId) }
       )
       const capabilities: Record<string, boolean> = {}
       for (const [id, rule] of Object.entries(CAPABILITY_RULES)) {

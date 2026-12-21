@@ -20,8 +20,12 @@ import {
 } from '@/lib/api/contracts/v2/organization-usage'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
-import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
 import { workspaceBudgetOperations } from '@/lib/billing/application/workspace-budgets/operations'
+import { organizationUsageOperations } from '@/ee/organization-usage/application/operations'
+
+/** Settled usage comes from the usage segment cache; see `readUsageDays`. */
+const SETTLED_USAGE_CACHED =
+  'Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear.'
 
 export const organizationUsageOpenApiRoutes = [
   defineOpenApiRoute(
@@ -393,7 +397,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readSummary,
       operationId: 'getOrganizationUsageSummary',
       summary: 'Get organization usage summary',
-      description: `Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. ${SETTLED_USAGE_CACHED} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -443,7 +447,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readBreakdown,
       operationId: 'getOrganizationUsageBreakdown',
       summary: 'Get organization usage breakdown',
-      description: `Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. \`other\` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns \`413\`; narrow the window or workspace. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. \`other\` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns \`413\`; narrow the window or workspace. ${SETTLED_USAGE_CACHED} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: [...RESOURCE_ERRORS, 'PayloadTooLarge'],
       success: {

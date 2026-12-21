@@ -6,7 +6,7 @@
  * source.
  */
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
-import { type SkillDecl, skillCodec } from '@sim/workspace-code/kinds/skills'
+import { skillCodec, type SkillDecl } from '@sim/workspace-code/kinds/skills'
 import {
   createSkillUseCase,
   deleteSkillUseCase,

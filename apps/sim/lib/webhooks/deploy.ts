@@ -89,8 +89,7 @@ interface ResolvedWebhookConfig {
 }
 
 type ResolveWebhookConfigResult =
-  | { success: true; config: ResolvedWebhookConfig }
-  | { success: false; error: TriggerSaveError }
+  { success: true; config: ResolvedWebhookConfig } | { success: false; error: TriggerSaveError }
 
 export async function validateTriggerWebhookConfigForDeploy(
   blocks: Record<string, BlockState>

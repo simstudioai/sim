@@ -68,8 +68,7 @@ interface WaitingRunTool {
  * whose run tool lost its stream while the server kept running it.
  */
 type RunSlotOwner =
-  | { kind: 'runTool'; run: ActiveRunTool }
-  | { kind: 'interrupted'; executionId: string }
+  { kind: 'runTool'; run: ActiveRunTool } | { kind: 'interrupted'; executionId: string }
 
 interface WorkflowRunSlot {
   owner: RunSlotOwner | null

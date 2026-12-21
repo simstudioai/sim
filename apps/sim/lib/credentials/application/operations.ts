@@ -341,8 +341,9 @@ export const credentialOperations = {
  * builder's definition-time guard nor `check:permission-group-enforcement`,
  * which parses `defineWorkspaceOperation` call sites out of the source text.
  */
-export interface CredentialUserOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface CredentialUserOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly principalKinds: readonly ['session']
   readonly capability: OperationDeclarableCapability | 'none'
 }

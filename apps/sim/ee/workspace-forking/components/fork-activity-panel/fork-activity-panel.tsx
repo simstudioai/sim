@@ -315,7 +315,7 @@ function toActivityEntry(job: BackgroundWorkItem, view: ActivityView): ActivityL
       <Tooltip.Root>
         <Tooltip.Trigger asChild>{badge}</Tooltip.Trigger>
         <Tooltip.Content>
-          <span className='block whitespace-normal break-words text-left'>{tooltip}</span>
+          <span className='block text-left break-words whitespace-normal'>{tooltip}</span>
         </Tooltip.Content>
       </Tooltip.Root>
     ) : (

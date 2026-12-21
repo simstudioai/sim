@@ -7,7 +7,7 @@ import {
   WORKFLOW_ERROR_HANDLE_ID,
   type WorkflowState,
 } from '@sim/workflow-types/workflow'
-import { type CanonicalizeResult, canonicalize } from '../canonicalize'
+import { canonicalize, type CanonicalizeResult } from '../canonicalize'
 import type { BlockCatalog } from '../catalog/types'
 import { catalogBlock } from '../catalog/view'
 import type { MaterializeDiagnosticCode } from '../diagnostics/codes'
@@ -22,7 +22,7 @@ import type {
   VarKey,
 } from '../model'
 import { deepEqual, getOwn, invertRecord, setOwn } from '../records'
-import { type BuiltBlock, buildBlock } from './block'
+import { buildBlock, type BuiltBlock } from './block'
 import type { MaterializeContext, MaterializeHooks } from './context'
 import { type BranchHandles, writeEdges } from './edges'
 import {

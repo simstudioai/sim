@@ -1,9 +1,9 @@
-import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { Edge } from '@xyflow/react'
-import { eq, type InferSelectModel, inArray } from 'drizzle-orm'
+import { eq, inArray, type InferSelectModel } from 'drizzle-orm'
 import JSZip from 'jszip'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminWorkflowOperations } from '@/lib/admin/workflows/operations'
@@ -140,13 +140,22 @@ function toExportPayload(row: WorkflowRow, state: WorkflowExportState): Workflow
 
 export const exportAdminWorkflow = defineAdminUseCase(
   adminWorkflowOperations.export,
-  async ({ input }: AdminUseCaseArgs<{ workflowId: string }>) => {
+  async ({ input, audit }: AdminUseCaseArgs<{ workflowId: string }>) => {
     const [row] = await db.select().from(workflow).where(eq(workflow.id, input.workflowId)).limit(1)
     if (!row) throw new OrchestrationError('not_found', 'Workflow not found')
 
     const state = await loadWorkflowExportState(row)
     if (!state) throw new OrchestrationError('not_found', 'Workflow state not found')
 
+    audit({
+      workspaceId: row.workspaceId,
+      action: AuditAction.WORKFLOW_EXPORTED,
+      resourceType: AuditResourceType.WORKFLOW,
+      resourceId: row.id,
+      resourceName: row.name,
+      description: `Admin API exported workflow "${row.name}"`,
+      metadata: { format: 'json' },
+    })
     return { data: toExportPayload(row, state) }
   },
   {
@@ -170,7 +179,7 @@ export const exportAdminWorkflows = defineAdminUseCase(
   adminWorkflowOperations.exportMany,
   async ({
     input,
-    request,
+    audit,
   }: AdminUseCaseArgs<{
     ids: string[]
     format: 'zip' | 'json'
@@ -203,21 +212,22 @@ export const exportAdminWorkflows = defineAdminUseCase(
       }
     }
 
-    if (workflowExports.length > 0) {
-      recordAudit({
-        actorId: ADMIN_API_ACTOR_ID,
+    /** One entry per source workspace, so each organization sees only its own workflows. */
+    const idsByWorkspace = new Map<string | null, string[]>()
+    for (const { workflow: exported } of workflowExports) {
+      const exportedIds = idsByWorkspace.get(exported.workspaceId)
+      if (exportedIds) exportedIds.push(exported.id)
+      else idsByWorkspace.set(exported.workspaceId, [exported.id])
+    }
+    audit(
+      ...Array.from(idsByWorkspace, ([workspaceId, workflowIds]) => ({
+        workspaceId,
         action: AuditAction.WORKFLOW_EXPORTED,
         resourceType: AuditResourceType.WORKFLOW,
-        description: `Admin API exported ${workflowExports.length} workflow(s)`,
-        metadata: {
-          format,
-          requestedCount: ids.length,
-          exportedCount: workflowExports.length,
-          requestedIds: ids,
-        },
-        request,
-      })
-    }
+        description: `Admin API exported ${workflowIds.length} workflow(s)`,
+        metadata: { format, exportedCount: workflowIds.length, workflowIds },
+      }))
+    )
     return result
   }
 )

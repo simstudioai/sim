@@ -89,7 +89,7 @@ beforeAll(async () => {
     'utf8'
   )
   await connection.unsafe(`CREATE TABLE audit_log (
-    id text PRIMARY KEY, workspace_id text, actor_id text, action text NOT NULL,
+    id text PRIMARY KEY, workspace_id text, organization_id text, actor_id text, action text NOT NULL,
     resource_type text NOT NULL, resource_id text, actor_name text, actor_email text,
     resource_name text, description text, metadata jsonb DEFAULT '{}',
     ip_address text, user_agent text, surface text, created_at timestamp DEFAULT now()

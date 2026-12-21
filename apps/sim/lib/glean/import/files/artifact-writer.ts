@@ -7,20 +7,27 @@ import { folderFor } from '@/lib/glean/import/folders'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanItemWriter, GleanWriteInput, GleanWriteResult } from '@/lib/glean/import/writer'
 
-const COMMENTS_KEY = 'comments'
+/**
+ * The files that can be beside a document, by the key each is recorded under. One that Glean no
+ * longer gives stays as it was: the import takes none of the person's files away.
+ */
+const EXTRA_KEYS = ['comments', 'otherFiles'] as const
 
-interface StagedArtifact extends StagedFiles<'document' | typeof COMMENTS_KEY> {
+type ExtraKey = (typeof EXTRA_KEYS)[number]
+
+interface StagedArtifact extends StagedFiles<'document' | ExtraKey> {
   notes: GleanImportNote[]
 }
 
-/** The comments file beside the document, recorded as the item's other object. */
+/** A file beside the document, recorded as one of the item's other objects. */
 function asExtra(
+  key: ExtraKey,
   outcome: FileOutcome,
   before: SourceImportExtraObject | undefined
 ): SourceImportExtraObject {
   const deleted = outcome.outcome === 'deleted_in_sim'
   return {
-    key: COMMENTS_KEY,
+    key,
     object: 'object' in outcome ? outcome.object : deleted ? null : (before?.object ?? null),
     conflictCopy: 'copy' in outcome ? outcome.copy : (before?.conflictCopy ?? null),
   }
@@ -36,15 +43,18 @@ async function writeArtifact(
   if (!files) return { outcome: 'waiting', reason: 'no_personal_workspace' }
   const main = await files.write(staged.files.document, prior, folderId)
 
-  const before = prior?.extraObjects.find(({ key }) => key === COMMENTS_KEY)
-  const commentsDeleted = before !== undefined && before.object === null
   let extraObjects: SourceImportExtraObject[] | undefined
-  if (staged.files.comments && main.outcome !== 'deleted_in_sim' && !commentsDeleted) {
+  for (const key of EXTRA_KEYS) {
+    const file = staged.files[key]
+    const recorded = extraObjects ?? prior?.extraObjects ?? []
+    const before = recorded.find((extra) => extra.key === key)
+    const wasDeleted = before !== undefined && before.object === null
+    if (!file || main.outcome === 'deleted_in_sim' || wasDeleted) continue
     const known = before?.object
       ? { object: before.object, conflictCopy: before.conflictCopy }
       : null
-    const comments = await files.write(staged.files.comments, known, folderId)
-    extraObjects = [asExtra(comments, before)]
+    const outcome = await files.write(file, known, folderId)
+    extraObjects = [...recorded.filter((extra) => extra !== before), asExtra(key, outcome, before)]
   }
   await files.finish()
 
@@ -72,8 +82,8 @@ async function writeArtifact(
 export const artifactFileWriter: GleanItemWriter<'artifact', StagedArtifact | null> = {
   kind: 'artifact',
   async stage({ person, item }) {
-    const { file, comments, notes } = renderArtifact(item)
-    const staged = await stageFiles(person, { document: file, comments })
+    const { file, comments, otherFiles, notes } = renderArtifact(item)
+    const staged = await stageFiles(person, { document: file, comments, otherFiles })
     return staged && { ...staged, notes }
   },
   write: writeArtifact,

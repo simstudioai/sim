@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 
 export const liveSearchProviderSchema = z.enum(LIVE_SEARCH_PROVIDER_IDS)
 export type LiveSearchProvider = z.output<typeof liveSearchProviderSchema>
@@ -273,11 +273,11 @@ export function refineSearchWorkspaceInput(
 ) {
   const bounded = Boolean(
     input.startDate ||
-      input.endDate ||
-      input.modifiedAfter ||
-      input.modifiedBefore ||
-      input.sortBy === 'newest' ||
-      input.sortBy === 'oldest'
+    input.endDate ||
+    input.modifiedAfter ||
+    input.modifiedBefore ||
+    input.sortBy === 'newest' ||
+    input.sortBy === 'oldest'
   )
   if (
     !input.query &&

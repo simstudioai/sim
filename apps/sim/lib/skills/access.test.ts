@@ -24,11 +24,10 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 import {
   getEditableSkillIds,
   getSkillActorContext,
-  listSkillEditors,
   removeWorkspaceSkillMembershipsTx,
 } from '@/lib/skills/access'
 
-const { mockCheckWorkspaceAccess, mockGetUsersWithPermissions } = permissionsMockFns
+const { mockCheckWorkspaceAccess } = permissionsMockFns
 const dbMock = { select: dbChainMockFns.select, update: dbChainMockFns.update }
 dbMock.select.mockImplementation(() => makeChain())
 dbMock.update.mockImplementation(() => makeChain())
@@ -40,7 +39,6 @@ const wsNone = { hasAccess: false, canWrite: false, canAdmin: false, workspace: 
 
 beforeEach(() => {
   dbState.results = []
-  mockGetUsersWithPermissions.mockResolvedValue([])
 })
 
 describe('getSkillActorContext', () => {
@@ -123,65 +121,6 @@ describe('getEditableSkillIds', () => {
 
     expect(access.canAdminWorkspace).toBe(false)
     expect(access.editorSkillIds.size).toBe(0)
-  })
-})
-
-describe('listSkillEditors', () => {
-  const roster = (users: Array<{ userId: string; permissionType: string }>) =>
-    users.map((u) => ({
-      userId: u.userId,
-      permissionType: u.permissionType,
-      name: `${u.userId}-name`,
-      email: `${u.userId}@x.com`,
-      image: null,
-    }))
-
-  it('lists derived workspace admins plus explicit editors still in the roster', async () => {
-    dbState.results = [
-      [
-        { id: 'row-1', userId: 'writer' },
-        { id: 'row-2', userId: 'ghost' },
-      ],
-    ]
-    mockGetUsersWithPermissions.mockResolvedValue(
-      roster([
-        { userId: 'boss', permissionType: 'admin' },
-        { userId: 'writer', permissionType: 'write' },
-        { userId: 'reader', permissionType: 'read' },
-      ])
-    )
-
-    const editors = await listSkillEditors(
-      { id: 's1', workspaceId: 'ws' },
-      { includeInheritedAdmins: true }
-    )
-    const byUser = new Map(editors.map((e) => [e.userId, e]))
-
-    expect(byUser.get('boss')).toMatchObject({
-      id: 'workspace-admin-boss',
-      isWorkspaceAdmin: true,
-      userEmail: 'boss@x.com',
-    })
-    expect(byUser.get('writer')).toMatchObject({ id: 'row-1', isWorkspaceAdmin: false })
-    // Workspace members without a row are not editors.
-    expect(byUser.has('reader')).toBe(false)
-    // Rows for users no longer in the workspace never render.
-    expect(byUser.has('ghost')).toBe(false)
-  })
-
-  it('keeps a workspace admin flagged as derived even when they hold an explicit row', async () => {
-    dbState.results = [[{ id: 'row-1', userId: 'boss' }]]
-    mockGetUsersWithPermissions.mockResolvedValue(
-      roster([{ userId: 'boss', permissionType: 'admin' }])
-    )
-
-    const editors = await listSkillEditors(
-      { id: 's1', workspaceId: 'ws' },
-      { includeInheritedAdmins: true }
-    )
-
-    expect(editors).toHaveLength(1)
-    expect(editors[0]).toMatchObject({ id: 'row-1', userId: 'boss', isWorkspaceAdmin: true })
   })
 })
 

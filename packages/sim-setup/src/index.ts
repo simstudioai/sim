@@ -13,7 +13,7 @@ const USAGE = `Usage:
   sim-setup desktop [--url <url>] [--no-open]  find this deployment's desktop app installer
   sim-setup doctor [--fix] [--json]        check your setup
   sim-setup start | stop | restart [--yes] start, stop, or apply .env changes
-  sim-setup update [--yes]                 move to the newest release, or the pinned SIM_VERSION
+  sim-setup update [--yes]                 upgrade to the SIM_VERSION in .env (pins the newest if unset)
   sim-setup status                         show what's installed and healthy
   sim-setup logs                           follow logs
   sim-setup down [--yes]                   remove containers (data kept)

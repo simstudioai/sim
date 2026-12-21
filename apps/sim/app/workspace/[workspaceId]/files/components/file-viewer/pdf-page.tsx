@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { type PageProps, Page as ReactPdfPage } from 'react-pdf'
+import { Page as ReactPdfPage, type PageProps } from 'react-pdf'
 
 /** Every page is laid out at this width and scaled as a whole, so zooming never rebuilds its layers. */
 export const PDF_PAGE_WIDTH = 800
@@ -119,7 +119,7 @@ export const PdfPage = memo(function PdfPage({
     >
       {/* First, so a find that matched here goes on to the same words in the text layer. */}
       {!hasTextLayer && text && (
-        <div className='absolute inset-0 overflow-clip whitespace-pre-wrap text-micro text-transparent leading-none [content-visibility:auto]'>
+        <div className='absolute inset-0 overflow-clip text-micro leading-none whitespace-pre-wrap text-transparent [content-visibility:auto]'>
           {text}
         </div>
       )}
@@ -128,7 +128,7 @@ export const PdfPage = memo(function PdfPage({
           pageNumber={number}
           width={PDF_PAGE_WIDTH}
           /* Without its canvas a page has no height of its own, and would clip its text away. */
-          className='overflow-clip! [&_.textLayer]:overflow-clip! h-full'
+          className='h-full overflow-clip! [&_.textLayer]:overflow-clip!'
           renderMode={isNear ? 'canvas' : 'none'}
           devicePixelRatio={pixelRatio}
           canvasRef={canvasRef}

@@ -1,0 +1,84 @@
+name: apt-snapshots
+
+# Saves the Ubuntu packages CI installs, so a slow or failing mirror fails this workflow and not the
+# jobs that need them (.github/actions/apt-snapshot). It runs on main because a merge-queue run can
+# restore only its own caches and the default branch's.
+on:
+  schedule:
+    # Every six hours: new package versions, and new runner images as they roll out.
+    - cron: '41 */6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/apt-snapshots.yml'
+      - '.github/actions/apt-snapshot/**'
+      - 'apps/sim/package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apt-snapshots-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  save:
+    name: ${{ matrix.set }} (${{ matrix.runner }})
+    # A snapshot saved on another branch would shadow main's there.
+    if: github.repository == 'simstudioai/sim' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each provider keeps its own caches. WebKit runs from a container on Blacksmith.
+        runner: ${{ fromJSON((vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && '["ubuntu-24.04","blacksmith-2vcpu-ubuntu-2404"]' || '["ubuntu-24.04"]') }}
+        set: [chromium, webkit]
+        exclude:
+          - runner: blacksmith-2vcpu-ubuntu-2404
+            set: webkit
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/
+            /package.json
+            /apps/sim/package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Download the package archives
+        run: bash .github/actions/apt-snapshot/download.sh "${{ matrix.set }}"
+
+      # Always one run's complete download, never merged with an earlier snapshot: versions that were
+      # never published together do not install together. The digest makes an unchanged set a no-op.
+      - name: Name the snapshot
+        id: snapshot
+        run: |
+          count=$(find ~/apt-snapshot -name '*.deb' | wc -l)
+          digest=$(find ~/apt-snapshot -name '*.deb' -printf '%f\n' | LC_ALL=C sort | sha256sum | cut -c1-16)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "key=apt-${{ matrix.set }}-$ImageOS-$ImageVersion-$digest" >> "$GITHUB_OUTPUT"
+
+      # The same install every consumer runs, and then the check that decides whether it needs the
+      # mirror, so a set that does not install on its own is never saved.
+      - name: Verify the snapshot installs without a mirror
+        run: |
+          bash .github/actions/apt-snapshot/install.sh
+          sudo rm -r /etc/apt/sources.list.d
+          bunx "playwright@$(jq -er '.devDependencies["@playwright/test"]' apps/sim/package.json)" \
+            install-deps --dry-run "${{ matrix.set }}"
+
+      - name: Save the snapshot
+        if: steps.snapshot.outputs.count != '0'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: ~/apt-snapshot
+          key: ${{ steps.snapshot.outputs.key }}

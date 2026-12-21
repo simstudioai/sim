@@ -12,16 +12,17 @@ import {
   type CursorKey,
   keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
 import { markSignInProviders } from '@/lib/auth/sso/primary-provider'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
@@ -57,7 +58,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
     ? eq(
         ssoProvider.organizationId,
         (
-          await authorizeOrganizationOperation(principal, ssoProviderOperations.list, {
+          await authorizeOrganizationAttempt(principal, ssoProviderOperations.list, {
             organizationId: input.organizationId,
           })
         ).organizationId
@@ -170,7 +171,7 @@ async function executeDeleteProvider(
   if (!provider || (input.organizationId && provider.organizationId !== input.organizationId))
     throw new OrchestrationError('not_found', 'Provider not found')
   if (provider.organizationId) {
-    await authorizeOrganizationOperation(principal, ssoProviderOperations.delete, {
+    await authorizeOrganizationAttempt(principal, ssoProviderOperations.delete, {
       organizationId: provider.organizationId,
     })
   } else if (principal.kind !== 'session' || provider.userId !== principal.userId) {

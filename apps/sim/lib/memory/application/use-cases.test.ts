@@ -133,12 +133,10 @@ describe('Memory application use cases', () => {
       secretProvenanceVersion: null,
     }
     queueTableRows(schemaMock.memory, [record])
-    const resolveBillingAttribution = vi.fn(
-      async (): Promise<BillingAttributionSnapshot> => ({
-        ...BILLING_ATTRIBUTION,
-        workspaceId: 'workspace-other',
-      })
-    )
+    const resolveBillingAttribution = vi.fn(async (): Promise<BillingAttributionSnapshot> => ({
+      ...BILLING_ATTRIBUTION,
+      workspaceId: 'workspace-other',
+    }))
 
     await expect(
       listMemoriesUseCase.execute({

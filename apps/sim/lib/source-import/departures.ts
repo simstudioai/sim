@@ -3,7 +3,10 @@ import { member, sourceImport } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, eq, lt, sql } from 'drizzle-orm'
-import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrgMembershipLock,
+  acquireSharedOrganizationMutationLock,
+} from '@/lib/billing/organizations/membership'
 import { departedCutoff } from '@/lib/meetings/retention'
 
 const logger = createLogger('ImportDepartures')
@@ -34,6 +37,8 @@ export async function deleteDepartedImports(now: Date): Promise<number> {
     try {
       const gone = await db.transaction(async (tx) => {
         await acquireSharedOrganizationMutationLock(tx, organizationId)
+        /** Directory and SSO admissions hold the organization lock shared too; this orders them. */
+        await acquireOrgMembershipLock(tx, userId, organizationId)
         const [returned] = await tx
           .select({ id: member.id })
           .from(member)

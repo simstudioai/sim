@@ -25,6 +25,7 @@ import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { OrganizationSettingsSection } from '@/components/settings/navigation'
+import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { isSubscriptionBackedEntitlement } from '@/lib/billing/core/subscription'
 import {
   isOrganizationOwner,
@@ -74,6 +75,7 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   billing: null,
   usage: 'organization usage monitoring',
   'access-control': 'permission groups',
+  grants: 'access grants',
   requests: null,
   'audit-logs': 'audit logs',
   sso: 'SSO settings and domains',
@@ -719,7 +721,8 @@ function stripRetentionRulesForWorkspace(
  * filters by the workspace's *current* organization — but `getGroupWorkspaces`
  * joins `workspace` with no organization filter, so leaving the rows would leak
  * the departed workspace's name into the source org's group UI and permanently
- * desync the denormalized `organization_id` column.
+ * desync the denormalized `organization_id` column. The source org's access grants
+ * drop the workspace from their scope for the same reason.
  */
 export async function cleanupSourceOrganizationArtifactsTx(
   tx: DbOrTx,
@@ -729,6 +732,7 @@ export async function cleanupSourceOrganizationArtifactsTx(
     .delete(permissionGroupWorkspace)
     .where(eq(permissionGroupWorkspace.workspaceId, params.workspaceId))
     .returning({ permissionGroupId: permissionGroupWorkspace.permissionGroupId })
+  await removeWorkspaceFromAccessGrants(tx, params.sourceOrganizationId, params.workspaceId)
 
   const [sourceOrg] = await tx
     .select({ dataRetentionSettings: organization.dataRetentionSettings })

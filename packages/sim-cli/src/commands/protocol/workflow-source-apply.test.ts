@@ -156,6 +156,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  Object.defineProperty(process.stdin, 'isTTY', { value: stdinTty, configurable: true })
+  Object.defineProperty(process.stderr, 'isTTY', { value: stderrTty, configurable: true })
+  process.exitCode = undefined
+  rmSync(dir, { recursive: true, force: true })
   // A printed `next.command` is run as printed: a `{…}` placeholder belongs in its reason.
   for (const [line] of vi.mocked(console.log).mock.calls) {
     let printed: { next?: { command?: unknown } } | undefined
@@ -166,13 +170,6 @@ afterEach(() => {
     }
     expect(String(printed?.next?.command ?? '')).not.toContain('…')
   }
-})
-
-afterEach(() => {
-  Object.defineProperty(process.stdin, 'isTTY', { value: stdinTty, configurable: true })
-  Object.defineProperty(process.stderr, 'isTTY', { value: stderrTty, configurable: true })
-  process.exitCode = undefined
-  rmSync(dir, { recursive: true, force: true })
 })
 
 /** Stdout as the one JSON document `--output json` promises. */

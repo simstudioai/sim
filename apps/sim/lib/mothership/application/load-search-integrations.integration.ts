@@ -62,6 +62,7 @@ describe('organization account workspace access in the chat inventory', () => {
     toRecord(
       JSON.parse(
         await loadCopilotSearchIntegrations({
+          userIsActing: true,
           organizationId,
           userId: ownerId,
           chatId,

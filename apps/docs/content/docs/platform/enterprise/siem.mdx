@@ -28,7 +28,7 @@ Create one drain per source. Most security teams start with audit logs.
 | **Chats** | Chat conversation snapshots. |
 | **Chat runs** | Finished Chat runs, with agent, model, provider, status, and error. |
 
-Workflow logs and Chats can contain large payloads. Sentinel rejects a row whose `Data` exceeds 64,000 bytes, and Sim rejects a Splunk event over 1,000,000 bytes (Splunk Cloud Platform's HEC limit), so send those sources to object storage if rows are large.
+Workflow logs and Chats can contain large payloads. Sim leaves the largest fields out of a row that is over the destination's limit: 64,000 bytes of `Data` for Sentinel, and 1,000,000 bytes per event for Datadog and Splunk. Send those sources to object storage to keep full rows up to 1 MiB. See [Oversized rows](/platform/enterprise/data-drains#oversized-rows).
 
 ## Set up a drain
 
@@ -38,7 +38,7 @@ Create, test, and run each drain as described in [Create and verify a drain](/pl
 
 Create a custom table, a data collection rule, and a Microsoft Entra application with **Monitoring Metrics Publisher** on the rule. Then choose **Microsoft Sentinel** and enter **Logs ingestion endpoint**, **DCR immutable ID**, **Stream name**, **Tenant ID**, **Client ID**, and **Client secret**.
 
-Each row arrives with `TimeGenerated`, `Source`, `RecordId`, `DrainId`, `RunId`, and `Data`. `Data` holds the full source row. `TimeGenerated` is the drain run start, not the event time. Use `Data.createdAt` or the source's own timestamp for correlation.
+Each row arrives with `TimeGenerated`, `EventTime`, `Source`, `RecordId`, `DrainId`, `RunId`, and `Data`. `Data` holds the source row. `TimeGenerated` is the drain run start, not the event time. Correlate on `EventTime`, or on `Data.createdAt` if your data collection rule does not declare the `EventTime` column.
 
 See [Microsoft Sentinel](/platform/enterprise/data-drains#microsoft-sentinel) for the stream declaration, a sample row, and a KQL query.
 
@@ -46,7 +46,7 @@ See [Microsoft Sentinel](/platform/enterprise/data-drains#microsoft-sentinel) fo
 
 Choose **Datadog**, select your **Site**, and enter a Logs **API key**. **Service** defaults to `sim`. **Tags** are optional `key:value` pairs, separated by commas.
 
-Each source row becomes one log. Top-level row fields become log attributes. Sim sets `ddsource` to `sim`, sets `service`, and adds the tags `sim_drain_id`, `sim_run_id`, and `sim_source`. Sim does not set a date attribute, so Datadog uses intake time. To use the event time, add a date remapper for `createdAt` in your log pipeline. Build Cloud SIEM detection rules on the `source:sim` logs.
+Each source row becomes one log. Top-level row fields become log attributes. Sim sets `ddsource` to `sim`, sets `service`, and adds the tags `sim_drain_id`, `sim_run_id`, and `sim_source`. Sim sets `timestamp` to the event time, so Datadog dates the log by when the event happened. Datadog rejects logs dated more than 18 hours ago, so Sim sends an event older than 17 hours, as in a backfill, without `timestamp`: Datadog dates it by intake time, and `createdAt` keeps the event time. Build Cloud SIEM detection rules on the `source:sim` logs.
 
 ### Splunk
 
@@ -68,11 +68,11 @@ The **HTTPS webhook** destination posts each chunk as `application/x-ndjson`, si
 
 ## Record shape
 
-Every destination receives the same source rows. Each row is one JSON object with an `id`. Timestamps are ISO 8601 strings.
+Every destination receives the same source rows, apart from fields left out of [oversized rows](/platform/enterprise/data-drains#oversized-rows) and the [optional audit log columns](/platform/enterprise/data-drains#google-bigquery) a BigQuery table does not define. Each row is one JSON object with an `id`. Timestamps are ISO 8601 strings.
 
 | Source | Fields |
 | --- | --- |
-| Audit logs | `id`, `workspaceId`, `actorId`, `actorName`, `actorEmail`, `action`, `resourceType`, `resourceId`, `resourceName`, `description`, `metadata`, `ipAddress`, `userAgent`, `surface`, `createdAt` |
+| Audit logs | `id`, `organizationId`, `workspaceId`, `actorId`, `actorName`, `actorEmail`, `action`, `outcome`, `resourceType`, `resourceId`, `resourceName`, `description`, `metadata`, `ipAddress`, `userAgent`, `surface`, `impersonatedBy`, `requestId`, `createdAt` |
 | Workflow logs | `id`, `executionId`, `workflowId`, `workspaceId`, `stateSnapshotId`, `deploymentVersionId`, `level`, `status`, `trigger`, `startedAt`, `endedAt`, `totalDurationMs`, `executionData`, `cost`, `files`, `createdAt` |
 | Job logs | `id`, `executionId`, `scheduleId`, `workspaceId`, `level`, `status`, `trigger`, `startedAt`, `endedAt`, `totalDurationMs`, `executionData`, `cost`, `createdAt` |
 | Chats | `id`, `userId`, `workflowId`, `workspaceId`, `type`, `title`, `messages`, `model`, `conversationId`, `previewYaml`, `config`, `resources`, `lastSeenAt`, `deletedAt`, `createdAt`, `updatedAt` |
@@ -83,11 +83,13 @@ An audit-log row:
 ```json
 {
   "id": "audit-event-123",
+  "organizationId": "organization-123",
   "workspaceId": "workspace-123",
   "actorId": "user-123",
   "actorName": "Ada Lovelace",
   "actorEmail": "ada@example.com",
   "action": "workflow.updated",
+  "outcome": "success",
   "resourceType": "workflow",
   "resourceId": "workflow-123",
   "resourceName": "Invoice triage",
@@ -96,15 +98,27 @@ An audit-log row:
   "ipAddress": "203.0.113.10",
   "userAgent": "Mozilla/5.0",
   "surface": null,
+  "impersonatedBy": null,
+  "requestId": "request-123",
   "createdAt": "2026-10-15T09:00:00.000Z"
 }
 ```
 
-Inspect real rows before building parsers or detection rules. See [audit logs](/platform/enterprise/audit-logs) for the action names.
+In an audit-log row:
+
+- `outcome` is `success`, `failure`, or `denied`. `denied` means Sim refused the request.
+- `impersonatedBy` is the user ID of the Sim operator who was acting as `actorId`, or null.
+- `requestId` groups the entries one request wrote. It is null when no single request did, as for background work, and in entries recorded before this field existed.
+
+Inspect real rows before building parsers or detection rules. See [Audit events](/platform/enterprise/audit-events) for the `action` names and what each one means. Repeats of one event can arrive as one row that counts them, so read `metadata.rollup.entries` before counting rows in a rule. See [Merged entries](/platform/enterprise/audit-logs#merged-entries).
 
 ## Cadence and latency
 
 Drains are scheduled batch export, not real-time streaming; see [Cadence and latency](/platform/enterprise/data-drains#cadence-and-latency) for when each cadence runs and how soon rows arrive.
+
+## Completeness
+
+Most audit entries are written on a best-effort basis: during an outage, an action can succeed without its entry being saved, and a drain cannot export an entry that was never saved. See [Recorded events and limits](/platform/enterprise/audit-logs#recorded-events-and-limits).
 
 ## Deduplicate on `id`
 
@@ -112,7 +126,9 @@ Delivery is at least once. A retry, a partial acceptance, or a crash after deliv
 
 ## Retries and checkpoints
 
-A failed run resumes after the last accepted chunk and never skips a row; see [Progress, limits, and failures](/platform/enterprise/data-drains#checkpoints-bounds-and-failures) for retry rules and limits.
+A failed run does not move the drain past rows the destination has not accepted; the next run resumes after the last accepted rows. Rows deleted by retention before they are exported, or saved more than five minutes late, can still be missed. See [Progress, limits, and failures](/platform/enterprise/data-drains#checkpoints-bounds-and-failures) for retry rules and limits.
+
+When three runs in a row fail, Sim emails organization owners and admins and records `data_drain.failed`. See [Failure notices](/platform/enterprise/data-drains#failure-notices).
 
 ## Network requirements
 
@@ -128,4 +144,5 @@ Self-hosted deployments also apply their [outbound-network policy](/platform/sel
 
 - [Data drains](/platform/enterprise/data-drains)
 - [Audit logs](/platform/enterprise/audit-logs)
+- [Audit events](/platform/enterprise/audit-events)
 - [Data retention](/platform/enterprise/data-retention)

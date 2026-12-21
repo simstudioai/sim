@@ -255,7 +255,7 @@ describe('hydrateUserFilesWithBase64', () => {
         'user-1',
         undefined,
         'knowledge-base',
-        { knowledgeAccess: access }
+        { knowledgeAccess: access, workspaceId: 'workspace' }
       )
     }
   )

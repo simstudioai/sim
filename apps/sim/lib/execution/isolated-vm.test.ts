@@ -7,7 +7,6 @@ import {
   redisConfigMockFns,
   setEnv,
 } from '@sim/testing'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { sleep } from '@sim/utils/helpers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -218,7 +217,6 @@ networkConfigMockFns.mockIsOutboundRoutingEnabled.mockReturnValue(true)
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
-vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 // A small frame limit, so a frame past it is cheap to build; the e2e covers the real 128 MiB.
 vi.mock('@/lib/execution/isolated-vm-limits', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/execution/isolated-vm-limits')>()),
@@ -512,8 +510,7 @@ describe('isolated-vm scheduler', () => {
 
       expect(spawnMock).toHaveBeenCalledTimes(1)
       const spawnOptions = spawnMock.mock.calls[0]?.[2] as
-        | { env?: Record<string, string> }
-        | undefined
+        { env?: Record<string, string> } | undefined
       expect(spawnOptions?.env).toBeDefined()
       const workerEnv = spawnOptions?.env ?? {}
 
@@ -566,68 +563,6 @@ describe('isolated-vm scheduler', () => {
       expect(spawnMock).not.toHaveBeenCalled()
     } finally {
       vi.unstubAllGlobals()
-    }
-  })
-
-  it('runs local workers while the kill switch is on, even with a worker host configured', async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-      async (flag) => flag === 'isolated-vm-local-workers'
-    )
-    vi.stubGlobal('WebSocket', UnreachableWebSocket)
-    try {
-      const { executeInIsolatedVM, spawnMock } = await loadExecutionModule({
-        envOverrides: {
-          IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
-          IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',
-        },
-        spawns: [() => createReadyProc('ran locally')],
-      })
-
-      const result = await executeInIsolatedVM({
-        code: 'return "ran locally"',
-        params: {},
-        envVars: {},
-        contextVariables: {},
-        timeoutMs: 100,
-        requestId: 'req-kill-switch',
-      })
-
-      expect(result.result).toBe('ran locally')
-      expect(spawnMock).toHaveBeenCalledTimes(1)
-    } finally {
-      vi.unstubAllGlobals()
-      featureFlagsMockFns.mockIsFeatureEnabled.mockReset().mockResolvedValue(false)
-    }
-  })
-
-  it('returns a cancelled call without waiting on the worker target flag', async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(() => new Promise(() => {}))
-    try {
-      const { executeInIsolatedVM } = await loadExecutionModule({
-        envOverrides: {
-          IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
-          IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',
-        },
-        spawns: [],
-      })
-      const controller = new AbortController()
-      controller.abort()
-
-      const result = await executeInIsolatedVM(
-        {
-          code: 'return 1',
-          params: {},
-          envVars: {},
-          contextVariables: {},
-          timeoutMs: 100,
-          requestId: 'req-pre-aborted',
-        },
-        { signal: controller.signal }
-      )
-
-      expect(result.termination).toBe('cancelled')
-    } finally {
-      featureFlagsMockFns.mockIsFeatureEnabled.mockReset().mockResolvedValue(false)
     }
   })
 
@@ -1454,38 +1389,6 @@ describe('isolated-vm remote worker host', () => {
 
     expect(results.map((result) => result.result)).toEqual(Array(4).fill('ran remotely'))
     expect(ReachableWebSocket.instances).toHaveLength(5)
-  })
-
-  it('fails fast when the switch to the host leaves a local worker still opening', async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-      async (flag) => flag === 'isolated-vm-local-workers'
-    )
-    try {
-      const local = createBaseProc()
-      vi.stubGlobal('WebSocket', UnreachableWebSocket)
-      const { executeInIsolatedVM, spawnMock } = await loadRemote(
-        { IVM_POOL_SIZE: '2' },
-        { spawns: [() => local] }
-      )
-      const onLocal = executeInIsolatedVM({ ...request, requestId: 'req-local-opening' })
-      await advanceUntil(() => spawnMock.mock.calls.length === 1)
-
-      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(false)
-      const onHost = await settle(executeInIsolatedVM({ ...request, requestId: 'req-on-host' }))
-      local.emit('message', { type: 'ready' })
-      const localResult = await settle(onLocal)
-
-      expect(onHost.error?.message).toContain(unavailable)
-      expect(localResult.error?.message).toContain(unavailable)
-
-      ReachableWebSocket.instances.length = 0
-      vi.stubGlobal('WebSocket', ReachableWebSocket)
-      vi.setSystemTime(Date.now() + 5001)
-      const recovered = await settle(executeInIsolatedVM({ ...request, requestId: 'req-back' }))
-      expect(recovered.result).toBe('ran remotely')
-    } finally {
-      featureFlagsMockFns.mockIsFeatureEnabled.mockReset().mockResolvedValue(false)
-    }
   })
 
   it('starts a new run of failures once the last one has gone stale', async () => {

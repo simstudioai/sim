@@ -44,7 +44,13 @@ const context: ServerToolContext = {
   requestMode: 'agent',
 }
 const principal = createTrustedOrganizationCopilotPrincipal(
-  { userId: 'actor', organizationId: 'org', chatId: 'chat', delegationId: 'call' },
+  {
+    userIsActing: true,
+    userId: 'actor',
+    organizationId: 'org',
+    chatId: 'chat',
+    delegationId: 'call',
+  },
   { audience: 'sim:workspaces', ttlMs: 60_000 }
 )
 const creationPolicy: Awaited<ReturnType<typeof policy.getWorkspaceCreationPolicy>> = {
@@ -70,9 +76,6 @@ let readPolicy: MockInstance<typeof policy.getWorkspaceCreationPolicy>
 beforeEach(() => {
   readPolicy = vi.spyOn(policy, 'getWorkspaceCreationPolicy')
   vi.spyOn(applicationAudit, 'recordProjectedUseCaseAuditEntries').mockImplementation(mocks.audit)
-})
-
-beforeEach(() => {
   mocks.create.mockResolvedValue(workspace)
   mocks.chat.mockResolvedValue({ organizationId: 'org' })
   mocks.membership.mockResolvedValue([{ role: 'member' }])

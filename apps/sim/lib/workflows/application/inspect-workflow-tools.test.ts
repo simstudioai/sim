@@ -117,6 +117,7 @@ describe('configured workflow tool inspection', () => {
     principal = {
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'reader',
       workspaceId: 'workspace',
       audience: 'sim:workflows',
@@ -265,7 +266,7 @@ describe('configured workflow tool inspection', () => {
     })
     expect(mocks.ambient).toHaveBeenCalledExactlyOnceWith(
       'reader',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace'
     )
     expect(JSON.stringify(result)).not.toContain('privateMarker')

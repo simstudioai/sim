@@ -64,6 +64,8 @@ The connection applies to the organization whose URL you copied. It does not add
 
 If sign-in expires, reconnect in your app. To revoke its Sim authorization, open **Settings → General → Authorized apps**, find the app, and revoke it. This blocks future requests but does not remove content already returned to the app.
 
+Organization admins see every app members connected to Sim Search under **Connected apps** on the organization's Search MCP settings page, one row per app however many devices it is installed on, with how many members used it in the last 90 days, how many are still connected, and when it was last used. When members have more than 2,000 connections, the list shows apps from the 2,000 most recently used and says some apps or members may be missing. Revoking an app there signs every member of the organization out of every install of it, everywhere in Sim, not only in Sim Search. Members can connect it again unless **OAuth App Access** in the organization's default permission group refuses it and none of their grants allows it; see [Access control](/platform/enterprise/access-control). An app's name is the one it reported when it registered.
+
 If MCP is unavailable, ask an admin to check Search availability and MCP policy. For missing results, check the same query in Sim Search, your provider connection, and source settings.
 
 ## Related docs

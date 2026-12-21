@@ -16,7 +16,9 @@ import {
   END_UNSURE,
   type ImportedSection,
   ITEMS_MISSING,
+  MESSAGES_MISSING,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
@@ -51,6 +53,15 @@ const UNSURE = {
   reason: END_UNSURE,
 } as const
 
+/** It came over without its opening question, or Glean does not show it as finished. */
+const UNFINISHED = {
+  filter: 'messages_missing',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'May be missing messages',
+  reason: MESSAGES_MISSING,
+} as const
+
 /** It came over, and Glean counts more in it than it gave. */
 const PARTIAL = {
   filter: 'items_missing',
@@ -63,7 +74,8 @@ const PARTIAL = {
 interface ProblemItemsProps {
   organizationId: string
   section: ImportedSection
-  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof PARTIAL
+  problem:
+    (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof UNFINISHED | typeof PARTIAL
   asOf: string
   /** Null where trying again makes no sense. */
   onRetry: ((id: string) => void) | null
@@ -110,7 +122,7 @@ function ProblemItems({
           </Badge>
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
-            <span className='text-pretty text-[var(--text-muted)] text-caption'>
+            <span className='text-caption text-pretty text-[var(--text-muted)]'>
               {'reason' in problem ? problem.reason : describeOutcome(item, filter === KEPT.filter)}
             </span>
           </div>
@@ -191,7 +203,7 @@ export function ReportView({
     )
   const toLookAt = [
     { problem: KEPT, rows: rowsWith(({ keptSimEdit }) => keptSimEdit > 0) },
-    ...[UNSURE, PARTIAL].map((problem) => ({
+    ...[UNSURE, UNFINISHED, PARTIAL].map((problem) => ({
       problem,
       rows: rowsWith(({ notes }) => notes.some(({ note }) => note === problem.filter)),
     })),
@@ -205,11 +217,12 @@ export function ReportView({
 
   return (
     <>
+      <DestinationCard state={state} report={report} stage='after' />
       <SettingsSection
         label='Contents'
         action={
           <span
-            className='flex items-center gap-2 text-[var(--text-muted)] text-small'
+            className='flex items-center gap-2 text-small text-[var(--text-muted)]'
             role='status'
           >
             {activity ? (
@@ -226,7 +239,7 @@ export function ReportView({
         <div className='flex flex-col gap-2'>
           <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
           {notSynced > 0 && !activity && state.enabled && (
-            <p className='text-pretty text-[var(--text-body)] text-caption' role='status'>
+            <p className='text-caption text-pretty text-[var(--text-body)]' role='status'>
               {notSynced === 1
                 ? "1 selected item hasn't come over yet. Sync to bring it in."
                 : `${notSynced.toLocaleString()} selected items haven't come over yet. Sync to bring them in.`}
@@ -252,7 +265,8 @@ export function ReportView({
                 section={section}
                 problem={problem}
                 asOf={asOf}
-                onRetry={null}
+                onRetry={problem === UNFINISHED && onRetry ? (id) => onRetry([id]) : null}
+                canRetry={canRetry}
               />
             ))}
           </ul>
@@ -289,7 +303,7 @@ export function ReportView({
 
       <KeepImporting organizationId={organizationId} state={state} />
       <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
-        <p className='min-w-0 flex-1 basis-[220px] text-pretty text-[var(--text-muted)] text-caption'>
+        <p className='min-w-0 flex-1 basis-[220px] text-caption text-pretty text-[var(--text-muted)]'>
           {report.whatsLeft.some(({ action }) => action === 'share_again') &&
             `Share again anything others need. ${describePrivacy(shown)}`}
         </p>

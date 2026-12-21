@@ -8,17 +8,18 @@ import { ResponseAborted } from 'next/dist/server/web/spec-extension/adapters/ne
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   describeSearchRequest,
   documentKindLabel,
   measureSearchStage,
   recordSearchProviderResult,
   withSearchDiagnostics,
+  withSearchDiagnosticScope,
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
-import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 
@@ -205,6 +206,7 @@ describe('search pipeline diagnostics', () => {
     })
     expect(shape).toEqual({
       queryTermCount: 3,
+      nativeQueryTermCount: 2,
       sortBy: 'newest',
       dateWindowDays: 14.5,
       nativeQueries: [
@@ -232,6 +234,29 @@ describe('search pipeline diagnostics', () => {
       ],
     })
     expect(JSON.stringify(shape)).not.toContain('private')
+  })
+
+  it('counts the words of native queries sent without a plain query', () => {
+    expect(
+      describeSearchRequest({
+        query: '',
+        nativeQueries: [
+          { provider: 'gitlab', query: 'retry backoff jitter' },
+          { provider: 'slack', query: 'incident' },
+        ],
+      })
+    ).toMatchObject({ queryTermCount: 0, nativeQueryTermCount: 4 })
+  })
+
+  it('stamps the IDs of the run a search serves on its summary', async () => {
+    const run = { organizationId: 'org', workspaceId: 'ws', workflowId: 'wf', executionId: 'ex' }
+    await withSearchDiagnosticScope(run, () =>
+      withSearchDiagnostics({ surface: 'workflow' }, async () => {})
+    )
+    expect(logs.info).toHaveBeenLastCalledWith(
+      'Knowledge search completed',
+      expect.objectContaining({ ...run, surface: 'workflow', outcome: 'success' })
+    )
   })
 
   it('keeps a document kind only when it is a bounded token', () => {

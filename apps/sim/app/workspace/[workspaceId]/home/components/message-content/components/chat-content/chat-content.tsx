@@ -23,13 +23,13 @@ import 'prismjs/components/prism-bash'
 import '@sim/emcn/components/code/code.css'
 import {
   Checkbox,
-  CopyCodeButton,
   chipFilledFillTokens,
   cn,
-  Lightbox,
-  languages,
-  overflowFadeSizeClass,
+  CopyCodeButton,
   highlight as prismHighlight,
+  languages,
+  Lightbox,
+  overflowFadeSizeClass,
   scrollFadeAttributes,
   scrollFadeXClass,
   useScrollEdges,
@@ -88,17 +88,17 @@ const MARKDOWN_REMARK_PLUGINS = [
 ] as const satisfies NonNullable<ComponentPropsWithoutRef<typeof Streamdown>['remarkPlugins']>
 
 const PROSE_CLASSES = cn(
-  'prose prose-base dark:prose-invert max-w-none',
-  'antialiased break-words tracking-[0]',
+  'prose prose-base max-w-none dark:prose-invert',
+  'tracking-[0] break-words antialiased',
   'prose-headings:font-semibold prose-headings:tracking-[0] prose-headings:text-[var(--text-primary)]',
-  'prose-headings:mb-3 prose-headings:mt-6 prose-headings:first:mt-0',
+  'prose-headings:mt-6 prose-headings:mb-3 prose-headings:first:mt-0',
   'prose-p:text-base prose-p:leading-[25px] prose-p:text-[var(--text-primary)]',
   'prose-li:text-base prose-li:leading-[25px] prose-li:text-[var(--text-primary)]',
   'prose-li:my-1',
-  'prose-ul:my-4 prose-ol:my-4 [&_li>ul]:my-1 [&_li>ol]:my-1',
+  'prose-ol:my-4 prose-ul:my-4 [&_li>ol]:my-1 [&_li>ul]:my-1',
   'prose-strong:font-semibold prose-strong:text-[var(--text-primary)]',
   'prose-a:text-[var(--text-primary)] prose-a:no-underline',
-  'prose-hr:border-[var(--border)] prose-hr:my-6',
+  'prose-hr:my-6 prose-hr:border-[var(--border)]',
   'prose-table:my-0'
 )
 
@@ -323,7 +323,7 @@ const MARKDOWN_COMPONENTS = {
     return (
       <th
         style={{ textAlign: style?.textAlign }}
-        className='whitespace-nowrap border-[var(--border)] border-b px-3 py-2 text-left font-semibold text-[var(--text-primary)] text-sm leading-6'
+        className='border-b border-[var(--border)] px-3 py-2 text-left text-sm leading-6 font-semibold whitespace-nowrap text-[var(--text-primary)]'
       >
         {children}
       </th>
@@ -333,7 +333,7 @@ const MARKDOWN_COMPONENTS = {
     return (
       <td
         style={{ textAlign: style?.textAlign }}
-        className='whitespace-nowrap border-[var(--border)] border-b px-3 py-2 text-[var(--text-primary)] text-sm leading-6'
+        className='border-b border-[var(--border)] px-3 py-2 text-sm leading-6 whitespace-nowrap text-[var(--text-primary)]'
       >
         {children}
       </td>
@@ -346,7 +346,7 @@ const MARKDOWN_COMPONENTS = {
 
     if (!codeString) {
       return (
-        <pre className='not-prose my-6 overflow-x-auto rounded-lg bg-[var(--surface-5)] p-4 font-mono text-[var(--text-primary)] text-small leading-[21px] dark:bg-[var(--code-bg)]'>
+        <pre className='not-prose my-6 overflow-x-auto rounded-lg bg-[var(--surface-5)] p-4 font-mono text-small leading-[21px] text-[var(--text-primary)] dark:bg-[var(--code-bg)]'>
           <code>{children}</code>
         </pre>
       )
@@ -358,16 +358,16 @@ const MARKDOWN_COMPONENTS = {
       <div className='not-prose my-6 overflow-hidden rounded-lg border border-[var(--border)]'>
         <div
           data-chat-find-ignore
-          className='flex items-center justify-between border-[var(--border)] border-b bg-[var(--surface-4)] px-4 py-2 dark:bg-[var(--surface-4)]'
+          className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-4)] px-4 py-2 dark:bg-[var(--surface-4)]'
         >
-          <span className='text-[var(--text-tertiary)] text-xs'>{language || 'code'}</span>
+          <span className='text-xs text-[var(--text-tertiary)]'>{language || 'code'}</span>
           <CopyCodeButton
             code={codeString}
             className='-mr-2 text-[var(--text-tertiary)] hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-secondary)]'
           />
         </div>
         <div className='code-editor-theme bg-[var(--surface-5)] dark:bg-[var(--code-bg)]'>
-          <pre className='m-0 overflow-x-auto whitespace-pre p-4 font-mono text-[var(--text-primary)] text-small leading-[21px]'>
+          <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[21px] whitespace-pre text-[var(--text-primary)]'>
             <HighlightedLines html={html} />
           </pre>
         </div>
@@ -444,7 +444,7 @@ const MARKDOWN_COMPONENTS = {
       return (
         <li
           className={cn(
-            'list-none ps-6 text-[var(--text-primary)] text-base leading-[25px] [&>p:only-child]:inline [&>p]:my-0',
+            'list-none ps-6 text-base leading-[25px] text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline',
             className
           )}
         >
@@ -453,7 +453,7 @@ const MARKDOWN_COMPONENTS = {
       )
     }
     return (
-      <li className='my-1 text-[var(--text-primary)] text-base leading-[25px] marker:text-[var(--text-primary)] [&>p:only-child]:inline [&>p]:my-0'>
+      <li className='my-1 text-base leading-[25px] text-[var(--text-primary)] marker:text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline'>
         {children}
       </li>
     )
@@ -462,7 +462,7 @@ const MARKDOWN_COMPONENTS = {
     return (
       <code
         className={cn(
-          'whitespace-normal rounded px-1 py-[1px] font-mono font-normal text-[var(--text-primary)] not-italic before:content-none after:content-none',
+          'rounded px-1 py-[1px] font-mono font-normal whitespace-normal text-[var(--text-primary)] not-italic before:content-none after:content-none',
           chipFilledFillTokens
         )}
       >
@@ -472,7 +472,7 @@ const MARKDOWN_COMPONENTS = {
   },
   blockquote({ children }: { children?: React.ReactNode }) {
     return (
-      <blockquote className='my-4 break-words border-[var(--border)] border-l-2 pl-4 text-[var(--text-primary)] italic [&>p:first-child]:mt-0 [&>p:last-child]:mb-0 [&>p]:my-2'>
+      <blockquote className='my-4 border-l-2 border-[var(--border)] pl-4 break-words text-[var(--text-primary)] italic [&>p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0'>
         {children}
       </blockquote>
     )
@@ -709,8 +709,7 @@ function ChatContentInner({
     { type: 'text' } | { type: 'thinking' } | { type: 'workspace_resource' } | { type: 'source' }
   >
   type RenderGroup =
-    | { kind: 'inline'; markdown: string }
-    | { kind: 'block'; segment: BlockSegment; index: number }
+    { kind: 'inline'; markdown: string } | { kind: 'block'; segment: BlockSegment; index: number }
 
   const sourceRefs = useMemo(
     () => parsed.segments.flatMap((segment) => (segment.type === 'source' ? [segment.data] : [])),

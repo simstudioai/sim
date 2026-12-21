@@ -173,7 +173,7 @@ Sim workspaces; explicit header removal, cookie handling, other headers, router
 selection, cache lifetimes, and authentication are unchanged. Edge SSR and direct
 handlers outside Next's Node server are outside this patch's scope.
 
-The `docs content negotiation` CI workflow builds and serves the actual docs,
+The `docs-negotiation` CI workflow builds and serves the actual docs,
 then runs `apps/docs/scripts/test-negotiation-e2e.ts`. Its HTTP checks verify
 HTML → Markdown → HTML at one URL, `Vary: Accept` on both representations, and
 preservation of Next's router dimensions. It uploads a JSON report and server

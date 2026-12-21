@@ -9,11 +9,7 @@ import { logDelegationAuthorization } from '@/lib/logs/application/authorization
 import { logOperations } from '@/lib/logs/application/operations'
 import { buildCostLedger } from '@/lib/logs/cost-ledger'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
-import {
-  logProjectionSubjectUserId,
-  projectExecutionData,
-  resolveLogFieldProjection,
-} from '@/lib/logs/projection'
+import { projectExecutionData, resolvePrincipalLogFieldProjection } from '@/lib/logs/projection'
 import { getPublicWorkflowLog, getPublicWorkflowLogScope } from '@/lib/logs/public-queries'
 import { sanitizeExecutionSnapshotState } from '@/lib/logs/snapshot-sanitizer'
 import {
@@ -97,9 +93,9 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: logDelegationAuthorization<PublicLogContext>(),
   execute: async ({ principal, input, context }): Promise<GetPublicLogResult> => {
     /**
-     * Attribution and the projection subject in one value; a workspace API key
-     * represents no user and therefore reads the run whole. See
-     * `list-public-logs.ts` for why the key's creator is never substituted.
+     * The person the run is materialized for; a workspace API key represents no
+     * user, never the key's creator. The projection below holds the key to its
+     * workspace's group.
      */
     const viewerUserId = resolvePrincipalSubjectUserId(principal)
 
@@ -111,11 +107,7 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
      * it this route published the whole trace and the itemized ledger to a
      * member whose group withholds both everywhere else.
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     const log = await getPublicWorkflowLog(
       { column: 'executionId', value: context.executionId },

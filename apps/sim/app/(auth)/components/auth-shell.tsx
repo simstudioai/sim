@@ -1,8 +1,8 @@
 import { type ReactNode, Suspense } from 'react'
 import { AuthRoot, AuthShellView } from '@sim/auth-ui'
-import { DesktopTitleBarController } from '@/app/_shell/desktop-title-bar'
 import { AuthNavigation } from '@/app/(auth)/components/auth-navigation'
 import { SupportFooter } from '@/app/(auth)/components/support-footer'
+import { DesktopTitleBarController } from '@/app/_shell/desktop-title-bar'
 
 interface AuthShellProps {
   children: ReactNode

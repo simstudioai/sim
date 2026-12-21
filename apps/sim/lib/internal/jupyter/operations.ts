@@ -34,6 +34,7 @@ export interface JupyterOperationContext {
 
 export interface JupyterUploadOperationContext extends JupyterOperationContext {
   userId: string
+  workspaceId: string | undefined
 }
 
 function validationErrorResponse(error: UnsafeJupyterPathError | InvalidJupyterTargetError) {
@@ -180,6 +181,7 @@ export async function executeJupyterUpload(
 
   const file = await resolveJupyterUploadFile(input, {
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId,
     logger: uploadLogger,
     signal,

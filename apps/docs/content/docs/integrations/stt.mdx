@@ -34,7 +34,6 @@ Transcribe audio to text using OpenAI Whisper
 | `translateToEnglish` | boolean | No | Translate audio to English |
 | `prompt` | string | No | Optional text to guide the model's style or continue a previous audio segment. Helps with proper nouns and context. |
 | `temperature` | number | No | Sampling temperature between 0 and 1. Higher values make output more random, lower values more focused and deterministic. |
-| `responseFormat` | string | No | Output format for the transcription \(e.g., "json", "text", "srt", "verbose_json", "vtt"\) |
 
 #### Output
 
@@ -114,7 +113,6 @@ Transcribe audio to text using ElevenLabs
 | `segments` | array | Timestamped segments |
 | `language` | string | Detected or specified language |
 | `duration` | number | Audio duration in seconds |
-| `confidence` | number | Overall confidence score |
 
 </ReferenceDetails>
 
@@ -193,10 +191,7 @@ Transcribe audio to text using Google Gemini with multimodal capabilities
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `transcript` | string | Full transcribed text |
-| `segments` | array | Timestamped segments |
 | `language` | string | Detected or specified language |
-| `duration` | number | Audio duration in seconds |
-| `confidence` | number | Overall confidence score |
 
 </ReferenceDetails>
 

@@ -20,8 +20,8 @@ import {
   duplicateWorkflowContract,
   type GetWorkflowResponseData,
   type ImportWorkflowAsSuperuserBody,
-  type ImportWorkflowAsSuperuserResponse,
   importWorkflowAsSuperuserContract,
+  type ImportWorkflowAsSuperuserResponse,
   reorderWorkflowsContract,
   restoreWorkflowContract,
   updateWorkflowContract,
@@ -34,7 +34,7 @@ import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workfl
 import { recentlyDeletedKeys } from '@/hooks/queries/utils/recently-deleted-keys'
 import { getTopInsertionSortOrder } from '@/hooks/queries/utils/top-insertion-sort-order'
 import { getWorkflows, removeWorkflowFromActiveCache } from '@/hooks/queries/utils/workflow-cache'
-import { type WorkflowQueryScope, workflowKeys } from '@/hooks/queries/utils/workflow-keys'
+import { workflowKeys, type WorkflowQueryScope } from '@/hooks/queries/utils/workflow-keys'
 import {
   getWorkflowListQueryOptions,
   mapWorkflow,

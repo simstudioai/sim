@@ -5,7 +5,7 @@ import { FileParserError, isFileParserError } from '@/lib/file-parsers/errors'
 import { isOle2Container } from '@/lib/file-parsers/office-archive'
 import { isEncryptedOoxmlContainer } from '@/lib/file-parsers/ooxml-encryption'
 import { extractPresentationText } from '@/lib/file-parsers/ooxml-presentation'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
 import { assertOoxmlArchiveWithinLimits, isZipShaped } from '@/lib/file-parsers/zip-guard'
 

@@ -188,8 +188,7 @@ async function formatTeamsGraphNotification(
   if (!chatId || !messageId) {
     const collectionMatch = resource.match(/chats\/([^/]+)\/messages$/)
     const rdId = ((body?.value as unknown[])?.[0] as Record<string, unknown>)?.resourceData as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
     const rdIdValue = rdId?.id as string | undefined
     if (collectionMatch && rdIdValue) {
       chatId = collectionMatch[1]
@@ -431,8 +430,7 @@ async function formatTeamsGraphNotification(
                         { maxBytes: MAX_TEAMS_MESSAGE_BYTES, label: 'Teams attachment metadata' }
                       )
                       const downloadUrl = metadata['@microsoft.graph.downloadUrl'] as
-                        | string
-                        | undefined
+                        string | undefined
 
                       if (downloadUrl) {
                         const downloadRes = await fetchWithDNSPinning(

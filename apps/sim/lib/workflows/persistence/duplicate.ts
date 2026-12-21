@@ -32,8 +32,8 @@ import {
   remapConditionIdsInSubBlocks,
   remapVariableIdsInSubBlocks,
   remapWorkflowReferencesInSubBlocks,
-  type SubBlockRecord,
   sanitizeSubBlocksForDuplicate,
+  type SubBlockRecord,
 } from '@/lib/workflows/persistence/remap-internal-ids'
 import { nextWorkflowSortOrder } from '@/lib/workflows/sort-order'
 import { deduplicateWorkflowName } from '@/lib/workflows/utils'
@@ -407,8 +407,7 @@ export async function duplicateWorkflow(
 
           // Update block references in subflow config
           let updatedConfig: LoopConfig | ParallelConfig = subflow.config as
-            | LoopConfig
-            | ParallelConfig
+            LoopConfig | ParallelConfig
           if (subflow.config && typeof subflow.config === 'object') {
             updatedConfig = structuredClone(subflow.config) as LoopConfig | ParallelConfig
 

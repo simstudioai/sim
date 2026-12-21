@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 
@@ -33,6 +33,25 @@ FILES = {
 
 class UploadError(Exception):
     """The client could not confirm that the complete import succeeded."""
+
+
+def gitlab_host(url):
+    """Normalize an instance URL the way Sim normalizes a source's GitLab host."""
+    host = url.strip()
+    if host[:8].lower() == "https://":
+        host = host[8:]
+    elif host[:7].lower() == "http://":
+        host = host[7:]
+    return host.rstrip("/").strip().lower() or "gitlab.com"
+
+
+def gitlab_group(value):
+    """Compare group paths and numeric IDs as Sim does: trimmed and percent-decoded."""
+    raw = value.strip()
+    try:
+        return unquote(raw, errors="strict")
+    except UnicodeError:
+        return raw
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -191,21 +210,56 @@ def stage_files(directory, sources):
 
 
 class Sim:
-    def __init__(self, base_url, organization_id, source_id, api_key):
+    def __init__(self, base_url, organization_id, api_key):
         parsed = urlsplit(base_url)
         if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
                 or parsed.path not in ("", "/") or parsed.query or parsed.fragment
                 or any(ord(char) < 33 for char in base_url)):
             raise UploadError("SIM_BASE_URL must be an HTTPS origin without credentials, path, query, or fragment.")
-        if not organization_id or not source_id:
-            raise UploadError("Set SIM_ORG_ID and SIM_SOURCE_ID to the existing source's identifiers.")
+        if not organization_id:
+            raise UploadError("Set SIM_ORG_ID to the organization's identifier.")
         if not api_key or any(char.isspace() for char in api_key):
             raise UploadError("Set SIM_API_KEY to an organization admin's personal API key with Full access.")
         self.url = base_url.rstrip("/") + "/api/v2/organizations/" + quote(organization_id, safe="") + "/search/sources"
-        self.source_id = source_id
-        self.imports = "/" + quote(source_id, safe="") + "/permissions/imports"
         self.api_key = api_key
         self.opener = build_opener(NoRedirects(), HTTPSHandler(context=ssl.create_default_context()))
+
+    def use_source(self, source_id):
+        self.source_id = source_id
+        self.imports = "/" + quote(source_id, safe="") + "/permissions/imports"
+
+    def find_group_source(self, group, gitlab_url):
+        """Return the only GitLab group source configured for this host and group value."""
+        host, wanted = gitlab_host(gitlab_url), gitlab_group(group)
+        if not wanted or wanted in (".", ".."):
+            raise UploadError("Use the group's full path or numeric ID with --group.")
+        matches, cursor = {}, None
+        for _ in range(1000):
+            query = "?limit=100&sortBy=createdAt&sortOrder=asc"
+            if cursor:
+                query += "&cursor=" + quote(cursor, safe="")
+            page = self.request("GET", query, None, retry=True, listing=True)
+            for source in page["data"]:
+                config = source.get("sourceConfig") if isinstance(source, dict) else None
+                if (isinstance(config, dict) and source.get("connectorType") == "gitlab"
+                        and isinstance(source.get("id"), str) and source["id"]
+                        and config.get("scope") == "group" and config.get("project") in (None, "")
+                        and isinstance(config.get("group"), str) and gitlab_group(config["group"]) == wanted
+                        and gitlab_host(config["host"] if isinstance(config.get("host"), str) else "") == host):
+                    matches[source["id"]] = None
+            cursor = page["nextCursor"]
+            if cursor is None:
+                break
+        else:
+            raise UploadError("Sim returned too many source pages.")
+        label = self.error_message(f"{host} group {group.strip()}")
+        if not matches:
+            raise UploadError(f"No GitLab source is configured for {label}. Use the same group path or "
+                              "numeric ID and host as the source's settings, or set SIM_SOURCE_ID.")
+        if len(matches) > 1:
+            raise UploadError(f"{len(matches)} GitLab sources are configured for {label} "
+                              f"({', '.join(self.error_message(match) for match in matches)}). Set SIM_SOURCE_ID.")
+        return next(iter(matches))
 
     def error_message(self, message):
         redacted = message.replace(self.api_key, "[redacted]")
@@ -249,7 +303,7 @@ class Sim:
             print(f"GitLab discovery complete — {result['projects']:,} projects listed", file=sys.stderr)
         return {"discoveryId": discovery_id}
 
-    def request(self, method, suffix, payload, *, retry=False, retry_rate_limited=False):
+    def request(self, method, suffix, payload, *, retry=False, retry_rate_limited=False, listing=False):
         body = None if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         for attempt in range(5):
             request = Request(self.url + suffix, data=body, method=method, headers={
@@ -257,11 +311,18 @@ class Sim:
             })
             delay = min(2 ** attempt, 30)
             try:
+                limit = 4 * 1024 * 1024 if listing else 65536
                 with self.opener.open(request, timeout=360) as response:
-                    raw = response.read(65537)
-                if len(raw) > 65536:
+                    raw = response.read(limit + 1)
+                if len(raw) > limit:
                     raise UploadError("Sim returned an oversized response.")
                 result = json.loads(raw)
+                if listing:
+                    cursor = result.get("nextCursor") if isinstance(result, dict) else None
+                    if (not isinstance(result, dict) or not isinstance(result.get("data"), list)
+                            or not (cursor is None or isinstance(cursor, str) and 0 < len(cursor) <= 4096)):
+                        raise UploadError("Sim returned an invalid response.")
+                    return result
                 if not isinstance(result, dict) or not isinstance(result.get("data"), dict):
                     raise UploadError("Sim returned an invalid response.")
                 return result["data"]
@@ -303,18 +364,42 @@ class Sim:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", required=True, choices=["gitlab"])
-    parser.add_argument("--expected-revision", required=True, type=int,
+    parser.add_argument("--expected-revision", type=int,
                         help="Source revision read before exporting these CSVs")
-    parser.add_argument("--user-mapping", required=True, type=Path)
-    parser.add_argument("--project-permissions", required=True, type=Path)
+    parser.add_argument("--user-mapping", type=Path)
+    parser.add_argument("--project-permissions", type=Path)
     parser.add_argument("--compact", action="store_true",
                         help="Pack existing project_path,user_id rows ordered by project for a group source")
+    parser.add_argument("--group", help="Find the group source by its configured path or numeric ID "
+                                        "instead of SIM_SOURCE_ID (requires --gitlab-url)")
+    parser.add_argument("--gitlab-url", help="HTTPS instance URL configured as the source's host")
+    parser.add_argument("--find-source", action="store_true",
+                        help="Print the --group source's ID and permission revision, then exit")
     args = parser.parse_args()
-    if args.expected_revision < 1:
+    upload_args = (args.expected_revision, args.user_mapping, args.project_permissions)
+    if args.find_source:
+        if not args.group or any(value is not None for value in upload_args) or args.compact:
+            parser.error("--find-source requires --group and takes no upload arguments.")
+    elif any(value is None for value in upload_args):
+        parser.error("--expected-revision, --user-mapping and --project-permissions are required.")
+    if (args.group is None) != (args.gitlab_url is None):
+        parser.error("--group and --gitlab-url must be used together.")
+    source_id = os.environ.get("SIM_SOURCE_ID")
+    if args.group is not None and source_id:
+        parser.error("Use either SIM_SOURCE_ID or --group, not both.")
+    if not args.find_source and args.expected_revision < 1:
         raise UploadError("Use the positive source revision read before the export.")
+    if args.group is None and not source_id:
+        raise UploadError("Set SIM_SOURCE_ID to the existing source's identifier, or pass --group and --gitlab-url.")
     client = Sim(os.environ.get("SIM_BASE_URL", "https://www.sim.ai"),
-                 os.environ.get("SIM_ORG_ID"), os.environ.get("SIM_SOURCE_ID"),
-                 os.environ.get("SIM_API_KEY"))
+                 os.environ.get("SIM_ORG_ID"), os.environ.get("SIM_API_KEY"))
+    client.use_source(source_id or client.find_group_source(args.group, args.gitlab_url))
+    if args.find_source:
+        result = client.request("GET", "/" + quote(client.source_id, safe="") + "/permissions", None, retry=True)
+        if type(result.get("revision")) is not int:
+            raise UploadError("Sim returned an invalid permission revision.")
+        print(json.dumps({"sourceId": client.source_id, "revision": result["revision"]}))
+        return
     with tempfile.TemporaryDirectory(prefix="sim-permission-import-") as temporary:
         directory = Path(temporary)
         projects = args.project_permissions

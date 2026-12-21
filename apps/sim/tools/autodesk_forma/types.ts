@@ -24,8 +24,7 @@ interface AutodeskFormaPageParams {
 }
 
 export interface AutodeskFormaListIssuesParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   status?: string
   issueTypeId?: string
   issueSubtypeId?: string
@@ -81,42 +80,36 @@ export interface AutodeskFormaUpdateIssueParams extends AutodeskFormaIssueWriteP
 }
 
 export interface AutodeskFormaListIssueTypesParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   includeSubtypes?: boolean
   isActive?: boolean
 }
 
 export interface AutodeskFormaListAttributeDefinitionsParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   dataType?: string
 }
 
 export interface AutodeskFormaListAttributeMappingsParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   attributeDefinitionId?: string
   mappedItemId?: string
 }
 
 export interface AutodeskFormaListRfiTypesParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   rfiTypeStatus?: string
 }
 
 export interface AutodeskFormaListSubmittalPackagesParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   search?: string
   sort?: string
   specId?: string
 }
 
 export interface AutodeskFormaListSubmittalSpecsParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   search?: string
   sort?: string
 }
@@ -125,12 +118,10 @@ export interface AutodeskFormaListSubmittalSpecsParams
 export type AutodeskFormaProjectUserParams = AutodeskFormaProjectParams
 
 export interface AutodeskFormaListRootCausesParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {}
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {}
 
 export interface AutodeskFormaListIssueCommentsParams
-  extends AutodeskFormaIssueParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaIssueParams, AutodeskFormaPageParams {
   sortBy?: string
 }
 
@@ -139,8 +130,7 @@ export interface AutodeskFormaAddIssueCommentParams extends AutodeskFormaIssuePa
 }
 
 export interface AutodeskFormaSearchRfisParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   search?: string
   status?: string
   assignedTo?: string
@@ -188,8 +178,7 @@ export interface AutodeskFormaUpdateRfiParams extends AutodeskFormaRfiWriteParam
 }
 
 export interface AutodeskFormaListSubmittalItemsParams
-  extends AutodeskFormaProjectParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaProjectParams, AutodeskFormaPageParams {
   search?: string
   sort?: string
   statusId?: string
@@ -211,8 +200,7 @@ interface AutodeskFormaSheetsParams extends AutodeskFormaAppParams {
 }
 
 export interface AutodeskFormaListSheetsParams
-  extends AutodeskFormaSheetsParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaSheetsParams, AutodeskFormaPageParams {
   versionSetId?: string
   currentOnly?: boolean
   searchText?: string
@@ -223,8 +211,7 @@ export interface AutodeskFormaListSheetsParams
 }
 
 export interface AutodeskFormaListVersionSetsParams
-  extends AutodeskFormaSheetsParams,
-    AutodeskFormaPageParams {
+  extends AutodeskFormaSheetsParams, AutodeskFormaPageParams {
   sort?: string
   collectionId?: string
 }

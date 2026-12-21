@@ -37,6 +37,8 @@ async function refusalCode(promise: Promise<unknown>) {
   }
 }
 
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
+
 describe('organization billing summary authorization', () => {
   beforeEach(() => {
     mocks.membership.mockResolvedValue([{ role: 'owner' }])

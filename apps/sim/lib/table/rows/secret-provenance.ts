@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import {
   type TableRowSecretProvenanceEntry,
-  userTableRowSecretProvenance,
   userTableRows,
+  userTableRowSecretProvenance,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
@@ -74,8 +74,7 @@ type MutateTableRowsWithSecretProvenanceOptions<T> = {
 } & ({ rowState: 'new'; mode: 'replace' } | { rowState: 'existing'; mode: 'replace' | 'merge' })
 
 type DerivedTableRowTransformation =
-  | { mode: 'preserve'; dataExpression: SQL }
-  | { mode: 'remove-columns'; columnIds: string[] }
+  { mode: 'preserve'; dataExpression: SQL } | { mode: 'remove-columns'; columnIds: string[] }
 
 const STORED_ENTRY_KEYS = new Set([
   'columnId',

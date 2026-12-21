@@ -411,9 +411,8 @@ export async function disableUserResources(userId: string): Promise<void> {
     .where(eq(workspace.ownerId, userId))
   const ownedWorkspaces = owned.filter((row) => !row.archivedAt)
 
-  const { recordExecutionStops, signalExecutionStops } = await import(
-    '@/lib/execution/removal-stop-records'
-  )
+  const { recordExecutionStops, signalExecutionStops } =
+    await import('@/lib/execution/removal-stop-records')
   /**
    * Records the workspaces' stops and signals their in-flight runs; the recorded stop's queue
    * sweep and retries run in the outbox worker, since this module sits in page graphs that must

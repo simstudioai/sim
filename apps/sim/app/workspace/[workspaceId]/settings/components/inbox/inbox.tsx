@@ -72,7 +72,7 @@ export function Inbox() {
           {canAdmin && <InboxSettingsTab />}
 
           <SettingsSection label='Inbox'>
-            <p className='mb-3 text-[var(--text-muted)] text-caption'>
+            <p className='mb-3 text-caption text-[var(--text-muted)]'>
               Email tasks received by this workspace.
             </p>
             <InboxTaskList />

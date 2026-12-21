@@ -161,7 +161,6 @@ const organizationUsageExportQuerySchema = organizationUsageEventsQuerySchema.om
   cursor: true,
 })
 
-/** Only the headline figure — see `readUsageTotals` for why nothing else lives here. */
 const usageTotalsSchema = z.object({
   credits: z.number().describe('Whole credits attributed to this total or group.'),
 })

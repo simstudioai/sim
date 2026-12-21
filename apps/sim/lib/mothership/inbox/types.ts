@@ -2,10 +2,7 @@ import type { mothershipInboxTask } from '@sim/db'
 
 export type InboxTask = typeof mothershipInboxTask.$inferSelect
 export type RejectionReason =
-  | 'sender_not_allowed'
-  | 'automated_sender'
-  | 'rate_limit_exceeded'
-  | 'not_entitled'
+  'sender_not_allowed' | 'automated_sender' | 'rate_limit_exceeded' | 'not_entitled'
 
 export interface InboxConfig {
   enabled: boolean

@@ -67,8 +67,8 @@ import {
   PUT as saveRetention,
 } from '@/app/api/organizations/[id]/data-retention/route'
 import {
-  PATCH as patchSettings,
   GET as readSettings,
+  PATCH as patchSettings,
 } from '@/app/api/organizations/[id]/meeting-settings/route'
 import { POST as heartbeatRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/heartbeat/route'
 import { POST as resumeRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/resume/route'
@@ -416,7 +416,8 @@ describe('meeting settings', () => {
     await patch({ consentReminder: false })
     expect(await call(readRecordingPolicy, recorder)).toEqual({
       status: 200,
-      body: { policy: { consentReminder: false } },
+      // This deployment stores files locally, which ElevenLabs cannot read, so no audio is kept.
+      body: { policy: { consentReminder: false, keepsAudio: false } },
     })
   })
 
@@ -429,9 +430,12 @@ describe('meeting settings', () => {
 
   it('change one at a time, the other keeping its value or default', async () => {
     expect((await patch({ consentReminder: false })).body).toEqual({
-      settings: { transcriptSharing: true, consentReminder: false },
+      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: true },
     })
     expect((await stored()).meetingSettings).toEqual({ consentReminder: false })
+    expect((await patch({ transcriptRefinement: false })).body).toEqual({
+      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: false },
+    })
     expect((await patch({})).status).toBe(400)
   })
 

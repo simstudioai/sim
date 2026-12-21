@@ -12,8 +12,8 @@ import type { WebhookProviderHandler } from '@/lib/webhooks/providers/types'
 import { fingerprintDesiredWebhookRegistration } from '@/lib/webhooks/registration-identity'
 import {
   checkpointWebhookCandidate,
-  type DesiredWebhookRegistrationIntent,
   deleteWebhookRegistrationAfterCleanup,
+  type DesiredWebhookRegistrationIntent,
   getPendingWebhookSubscriptionActivation,
   getWebhookCleanupSnapshotIfCurrent,
   listPendingWebhookSubscriptionActivations,

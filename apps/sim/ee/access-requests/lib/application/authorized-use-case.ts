@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
@@ -73,21 +74,31 @@ interface AccessRequestTransactionHooks<I, R, L> {
   afterCommit?(args: AccessRequestCall<I> & { result: R }): Promise<void>
 }
 
-interface PreparedAccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L>
-  extends AccessRequestUseCaseDefinition<I, R, A> {
+interface PreparedAccessRequestUseCase<
+  I,
+  R,
+  P,
+  E extends DbOrTx,
+  A extends Authorization,
+  L,
+> extends AccessRequestUseCaseDefinition<I, R, A> {
   prepare(args: A & AccessRequestCall<I>): Promise<P>
   execute(args: A & AccessRequestExecution<I, E, P, L>): Promise<R>
 }
 
-interface UnpreparedAccessRequestUseCase<I, R, E extends DbOrTx, A extends Authorization, L>
-  extends AccessRequestUseCaseDefinition<I, R, A> {
+interface UnpreparedAccessRequestUseCase<
+  I,
+  R,
+  E extends DbOrTx,
+  A extends Authorization,
+  L,
+> extends AccessRequestUseCaseDefinition<I, R, A> {
   prepare?: never
   execute(args: A & AccessRequestExecution<I, E, undefined, L>): Promise<R>
 }
 
 type AccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L> =
-  | PreparedAccessRequestUseCase<I, R, P, E, A, L>
-  | UnpreparedAccessRequestUseCase<I, R, E, A, L>
+  PreparedAccessRequestUseCase<I, R, P, E, A, L> | UnpreparedAccessRequestUseCase<I, R, E, A, L>
 
 type PreparedDefinition<I, R, P, A extends Authorization, L = undefined> =
   | (PreparedAccessRequestUseCase<I, R, P, DbTransaction, A, L> &
@@ -100,8 +111,7 @@ type UnpreparedDefinition<I, R, A extends Authorization, L = undefined> =
   | (UnpreparedAccessRequestUseCase<I, R, DbClient, A, undefined> & { mutation?: false })
 
 type AnyAccessRequestUseCase<I, R, P, A extends Authorization, L> =
-  | PreparedDefinition<I, R, P, A, L>
-  | UnpreparedDefinition<I, R, A, L>
+  PreparedDefinition<I, R, P, A, L> | UnpreparedDefinition<I, R, A, L>
 
 /** The member a member use case's input names, for one that lets a caller name another. */
 interface MemberSubjectDeclaration<I> {
@@ -160,8 +170,18 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
       requireAccessRequestPrincipal(caller, definition.operation)
       const principal: AccessRequestPrincipal = caller
       const call: AccessRequestCall<I> = { principal, input, request }
-      const initial = await authorize(principal, input)
-      const { organizationId } = initial.context
+      const scope = definition.scope(input)
+      const initial = await withRefusalAudit(
+        {
+          principal,
+          operation: definition.operation,
+          ...(scope.kind === 'organization'
+            ? { target: { workspaceId: null, organizationId: scope.organizationId } }
+            : {}),
+        },
+        () => authorize(principal, input)
+      )
+      const { workspaceId, organizationId } = initial.context
       return runWithOutboundOrganization(organizationId, async () => {
         const recordAudit = (authorization: A, result: R) => {
           if (!definition.projectAudit) return
@@ -190,7 +210,14 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
                 ? await definition.lock({ ...call, executor })
                 : undefined
               if (organizationId) await acquireOrganizationMutationLock(executor, organizationId)
-              authorization = await authorize(principal, input, executor, initial)
+              authorization = await withRefusalAudit(
+                {
+                  principal,
+                  operation: definition.operation,
+                  target: { workspaceId, organizationId },
+                },
+                () => authorize(principal, input, executor, initial)
+              )
               return execute(authorization, executor, locked)
             },
             { label: definition.operation.id }

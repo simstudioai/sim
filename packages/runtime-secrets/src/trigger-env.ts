@@ -21,15 +21,14 @@ export const TRIGGER_CONSTANT_VARS = [
  * in the Trigger.dev environment (if any) stays as it is.
  */
 const TRIGGER_OWNED_KEYS: ReadonlySet<string> = new Set([
-  // Workers run outside the VPC and reach Redis through their own endpoint.
+  // Workers may reach Redis through a different endpoint than the app.
   'REDIS_URL',
   'REDIS_TLS_SERVERNAME',
-  // A VPC-internal base URL is unreachable from Trigger.dev's cloud.
+  // A private-network base URL may be unreachable from Trigger.dev's cloud.
   'INTERNAL_API_BASE_URL',
-  // The app dials an egress gateway through the VPC load balancer; workers dial it through their
-  // own endpoint, so each gateway's `url` differs. The credentials and routing source are shared.
+  // Workers may dial each egress gateway through a different `url` than the app.
   'OUTBOUND_GATEWAYS',
-  // The isolated-vm worker host is internal to the VPC, so runs execute code in local workers.
+  // A private isolated-vm worker host may be unreachable, so runs execute code in local workers.
   'IVM_REMOTE_WORKER_URL',
   'IVM_REMOTE_WORKER_TOKEN',
   'IVM_REMOTE_WORKER_MAX_AGE_MS',

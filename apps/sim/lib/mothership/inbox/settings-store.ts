@@ -62,6 +62,7 @@ export async function readInboxSettingsRecord(workspaceId: string) {
   }
 }
 
+/** Applies the patch and returns the new settings with the ones they replaced. */
 export async function updateInboxSettingsRecord(workspaceId: string, body: InboxSettingsPatch) {
   const [current] = await db
     .select({
@@ -78,6 +79,14 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
     throw new OrchestrationError('not_found', 'Workspace not found')
   }
 
+  const previous = {
+    enabled: current.inboxEnabled,
+    address: current.inboxAddress,
+    ...normalizeSecretMountPolicy({
+      secretScope: current.inboxSecretScope,
+      mountedSecrets: current.inboxMountedSecrets,
+    }),
+  }
   const hasPolicyUpdate = body.secretScope !== undefined || body.mountedSecrets !== undefined
   const secretMountPolicy = normalizeSecretMountPolicy({
     secretScope: body.secretScope ?? current.inboxSecretScope,
@@ -99,20 +108,21 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
     await disableInbox(workspaceId)
     await persistPolicy()
     return {
-      enabled: false,
-      address: null,
-      providerId: null,
-      ...secretMountPolicy,
+      previous,
+      settings: { enabled: false, address: null, providerId: null, ...secretMountPolicy },
     }
   }
 
   if (body.enabled === undefined && body.username === undefined && hasPolicyUpdate) {
     await persistPolicy()
     return {
-      enabled: current.inboxEnabled,
-      address: current.inboxAddress,
-      providerId: current.inboxProviderId,
-      ...secretMountPolicy,
+      previous,
+      settings: {
+        enabled: current.inboxEnabled,
+        address: current.inboxAddress,
+        providerId: current.inboxProviderId,
+        ...secretMountPolicy,
+      },
     }
   }
 
@@ -130,13 +140,13 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
     }
     const config = await enableInbox(workspaceId, { username: body.username })
     await persistPolicy()
-    return { ...config, ...secretMountPolicy }
+    return { previous, settings: { ...config, ...secretMountPolicy } }
   }
 
   if (body.username) {
     const config = await updateInboxAddress(workspaceId, body.username)
     await persistPolicy()
-    return { ...config, ...secretMountPolicy }
+    return { previous, settings: { ...config, ...secretMountPolicy } }
   }
 
   throw new OrchestrationError('validation', 'No valid update provided')

@@ -54,6 +54,7 @@ export const executeSailPointTool: InternalToolOperationHandler = async (request
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return response

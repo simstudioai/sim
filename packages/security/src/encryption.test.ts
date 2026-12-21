@@ -4,11 +4,11 @@ import {
   decrypt,
   encrypt,
   isSealed,
-  SecretDecryptionError,
-  type SecretDecryptionFailure,
   seal,
   sealedKeyId,
   sealingKeyId,
+  SecretDecryptionError,
+  type SecretDecryptionFailure,
   unseal,
 } from './encryption'
 

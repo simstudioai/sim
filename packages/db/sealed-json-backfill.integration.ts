@@ -113,7 +113,6 @@ describe('backfilling sealed JSON columns', () => {
 
   const sealBlocks = (overrides = {}) =>
     backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
       ...overrides,
@@ -153,18 +152,22 @@ describe('backfilling sealed JSON columns', () => {
   it('does not overwrite a row a concurrent writer changed after the pass read it', async () => {
     const id = await insertLegacyBlock('agent', agentDraft())
     const edited = { ...agentDraft(), systemPrompt: { id: 'systemPrompt', value: 'Edited.' } }
+    // A batch opens one transaction to read and a second to write; the edit lands between them.
+    let transactions = 0
     const racing = new Proxy(sql, {
       get(target, property, receiver) {
         if (property !== 'begin') return Reflect.get(target, property, receiver)
         return async (...args: Parameters<Sql['begin']>) => {
-          await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          transactions += 1
+          if (transactions === 2) {
+            await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          }
           return Reflect.apply(target.begin, target, args)
         }
       },
     })
 
     const result = await backfillSealedJsonColumn(racing, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -203,22 +206,6 @@ describe('backfilling sealed JSON columns', () => {
     expect(await storedBlock(ids[1])).not.toContain(OPENAI_KEY)
   })
 
-  it('unseals back to what readers see, and seals again from there', async () => {
-    const id = await insertLegacyBlock('agent', agentDraft())
-    await sealBlocks()
-
-    const unsealed = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
-      mode: 'unseal',
-      key: KEY,
-      pauseMs: 0,
-    })
-
-    expect(unsealed).toMatchObject({ updated: 1 })
-    expect(JSON.parse(await storedBlock(id))).toEqual(agentDraft())
-    expect((await sealBlocks()).updated).toBe(1)
-    expect(await readBlock(id)).toEqual(agentDraft())
-  })
-
   it('seals a deployment version state (json) by each block type', async () => {
     const id = generateId()
     const state = {
@@ -232,7 +219,6 @@ describe('backfilling sealed JSON columns', () => {
       VALUES (${id}, 'wf', 1, ${JSON.stringify(state)}::text::json)`
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.deployment_versions, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -272,7 +258,6 @@ describe('backfilling sealed JSON columns', () => {
       )[0].text as string
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.live_paused_executions, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -280,7 +265,6 @@ describe('backfilling sealed JSON columns', () => {
     expect(await stored(done)).toContain('done-key-456')
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.paused_executions, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })
@@ -300,7 +284,6 @@ describe('backfilling sealed JSON columns', () => {
     }
 
     const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.checkpoints, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
       batchSize: 2,
@@ -366,6 +349,41 @@ describe('backfilling sealed JSON columns', () => {
     expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
   })
 
+  it('stops at a read that outlasts the statement timeout, and resumes from it', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`LOCK TABLE workflow_blocks IN ACCESS EXCLUSIVE MODE`
+      locked.resolve()
+      await released.promise
+    })
+    let stopped: Awaited<ReturnType<typeof sealBlocks>>
+    try {
+      await locked.promise
+      stopped = await sealBlocks({ statementTimeout: '200ms', stopOnTimeout: true })
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+
+    expect(stopped).toMatchObject({
+      done: false,
+      stoppedBy: 'statement_timeout',
+      scanned: 0,
+      lastId: '',
+    })
+    const resumed = await sealBlocks({ afterId: stopped.lastId })
+    expect(resumed).toMatchObject({ updated: 1, done: true })
+    expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
+  })
+
   it('seals an execution snapshot state by each block type', async () => {
     const id = generateId()
     const state = { blocks: { r: { id: 'r', type: 'redis', subBlocks: redisDraft() } } }
@@ -373,7 +391,6 @@ describe('backfilling sealed JSON columns', () => {
       VALUES (${id}, 'wf', 'h', ${JSON.stringify(state)}::text::jsonb)`
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.execution_snapshots, {
-      mode: 'seal',
       key: KEY,
       pauseMs: 0,
     })

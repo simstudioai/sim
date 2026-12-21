@@ -15,6 +15,7 @@ import SignupForm from '@/app/(auth)/signup/signup-form'
 
 export const metadata: Metadata = {
   title: 'Sign Up',
+  referrer: 'no-referrer',
 }
 
 export const dynamic = 'force-dynamic'

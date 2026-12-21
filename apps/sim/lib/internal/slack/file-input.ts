@@ -2,8 +2,8 @@ import type { Logger } from '@sim/logger'
 import { SlackOperationError } from '@/lib/internal/slack/errors'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 export interface SlackResolvedFile {
@@ -18,6 +18,7 @@ export interface SlackFileInputContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 /** Resolves and consumes one Slack attachment at a time under one aggregate byte cap. */
@@ -38,7 +39,7 @@ export async function forEachSlackAttachmentFile(
     context.signal?.throwIfAborted()
     const denied = await assertToolFileAccess(
       file.key,
-      context.userId,
+      { userId: context.userId, workspaceId: context.workspaceId },
       context.requestId,
       context.logger
     )

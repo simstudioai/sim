@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import type {
   Sandbox as E2BSandbox,
-  Template as E2BTemplate,
   SandboxInfo,
   SandboxPaginator,
+  Template as E2BTemplate,
 } from '@e2b/code-interpreter'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -66,8 +66,8 @@ import {
 } from '@/lib/execution/remote-sandbox/session-cli'
 import { withSandboxSessionLock } from '@/lib/execution/remote-sandbox/session-lock'
 import {
-  type SessionProcessIdentity,
   sessionProcessCommand,
+  type SessionProcessIdentity,
   sessionProcessStopCommand,
 } from '@/lib/execution/remote-sandbox/session-process'
 import {
@@ -1055,9 +1055,8 @@ const e2bImages: SandboxImageBuilder = {
    * would turn a provider outage into a build storm.
    */
   async isMissingImage(error: unknown): Promise<boolean> {
-    const { FileNotFoundError, NotFoundError, SandboxNotFoundError } = await import(
-      '@e2b/code-interpreter'
-    )
+    const { FileNotFoundError, NotFoundError, SandboxNotFoundError } =
+      await import('@e2b/code-interpreter')
     return (
       error instanceof NotFoundError &&
       !(error instanceof SandboxNotFoundError) &&

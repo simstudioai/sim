@@ -22,8 +22,8 @@ import {
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import {
@@ -49,6 +49,7 @@ export interface AutodeskDocsOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 function tooLarge(bytes: number): AutodeskOperationError {
@@ -86,7 +87,12 @@ async function resolveSourceFile(
   } catch (error) {
     throw new AutodeskOperationError(getErrorMessage(error, 'Invalid file input'), 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId: context.userId, workspaceId: context.workspaceId },
+    context.requestId,
+    logger
+  )
   context.signal?.throwIfAborted()
   if (denied) throw new AutodeskOperationError('File not found', denied.status)
   if (userFile.size > MAX_FILE_BYTES) throw tooLarge(userFile.size)

@@ -35,6 +35,7 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
 import { RESOURCE_TYPE_OPTIONS } from '@/ee/audit-logs/constants'
 import {
+  AUDIT_LOG_INCLUDE_DEPARTED,
   type AuditLogFilters,
   resolveAuditLogWindow,
   useAuditLogs,
@@ -112,7 +113,7 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-all text-[var(--text-secondary)] text-xs'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
@@ -141,14 +142,14 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-all text-[var(--text-secondary)] text-xs'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
   }
 
   return (
-    <pre className='min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-all text-[var(--text-secondary)] text-xs'>
+    <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
       {JSON.stringify(value, null, 2)}
     </pre>
   )
@@ -439,6 +440,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     try {
       const params = new URLSearchParams()
       params.set('organizationId', organizationId)
+      params.set('includeDeparted', AUDIT_LOG_INCLUDE_DEPARTED)
       if (filters.search) params.set('search', filters.search)
       if (filters.resourceType) params.set('resourceType', filters.resourceType)
       if (filters.workspaceId) params.set('workspaceId', filters.workspaceId)

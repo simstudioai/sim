@@ -41,9 +41,7 @@ export interface ConfigurationSourceDiscoveryOptions {
 type KubernetesResourceKind = 'secret' | 'configmap'
 
 type KubernetesResourceLookupResult =
-  | { state: 'found'; resource: unknown }
-  | { state: 'missing' }
-  | { state: 'inaccessible' }
+  { state: 'found'; resource: unknown } | { state: 'missing' } | { state: 'inaccessible' }
 
 export type KubernetesResourceLookup = (
   kind: KubernetesResourceKind,

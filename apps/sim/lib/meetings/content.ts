@@ -1,5 +1,13 @@
 import { db } from '@sim/db'
-import { meeting, meetingNote, meetingSegment, meetingSummary, user } from '@sim/db/schema'
+import {
+  meeting,
+  meetingNote,
+  meetingSegment,
+  meetingSpeaker,
+  meetingSummary,
+  user,
+} from '@sim/db/schema'
+import { formatElapsed } from '@sim/utils/formatting'
 import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
@@ -11,8 +19,7 @@ import {
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { lineColumns } from '@/lib/meetings/lines'
-import { formatOffset } from '@/lib/meetings/offset'
+import { lineColumns, namesLine, speakerNameColumn } from '@/lib/meetings/lines'
 
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000
@@ -27,7 +34,7 @@ const LINES_PER_PART = 100
 export type MeetingLine = Pick<
   typeof meetingSegment.$inferSelect,
   'seq' | 'capture' | 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'
->
+> & { speakerName: string | null }
 
 /**
  * As many lines of a transcript as fit in one read, in order: those that follow line `from`, or the
@@ -40,12 +47,13 @@ function transcriptLines(where: SQL | undefined, from: number | undefined) {
       ...lineColumns,
       total: sql<number>`count(*) OVER ()`.mapWith(Number).as('total'),
       bytes:
-        sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
+        sql<number>`sum(octet_length(${meetingSegment.text}) + coalesce(octet_length(${speakerNameColumn}), 0) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
           .mapWith(Number)
           .as('bytes'),
     })
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .leftJoin(meetingSpeaker, namesLine)
     .where(and(where, from === undefined ? undefined : gte(meetingSegment.seq, from)))
     .as('measured')
   return db
@@ -109,10 +117,10 @@ export async function readMeetingContent(
 export type MeetingContent = Awaited<ReturnType<typeof readMeetingContent>>
 
 export function formatMeetingLine(line: Omit<MeetingLine, 'seq' | 'capture'>): string {
-  const time = formatOffset(line.startMs)
-  if (line.kind === 'gap') return `[${time} to ${formatOffset(line.endMs)}: audio lost]`
-  const voice =
-    line.track === 'me' ? 'Me' : line.speakerLabel ? `Others (${line.speakerLabel})` : 'Others'
+  const time = formatElapsed(line.startMs)
+  if (line.kind === 'gap') return `[${time} to ${formatElapsed(line.endMs)}: audio lost]`
+  const speaker = line.speakerName ?? line.speakerLabel
+  const voice = line.track === 'me' ? 'Me' : speaker ? `Others (${speaker})` : 'Others'
   return `[${time}] ${voice}: ${line.text}`
 }
 
@@ -137,7 +145,7 @@ export function formatTranscript({
       ? LATER_LEFT_OUT
       : transcriptFullAtMs === null
         ? undefined
-        : `[The transcript is full and ends at ${formatOffset(transcriptFullAtMs)}. What was said after that is not known.]`
+        : `[The transcript is full and ends at ${formatElapsed(transcriptFullAtMs)}. What was said after that is not known.]`
   if (ending && parts.length) parts.push(`${parts.pop()}\n${ending}`)
   return parts
 }

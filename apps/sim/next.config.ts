@@ -5,11 +5,7 @@ import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
 import { env } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
-import {
-  FILE_DELIVERY_CSP_PATH_PATTERN,
-  getChatEmbedCSPPolicy,
-  getMainCSPPolicy,
-} from './lib/core/security/csp'
+import { FILE_DELIVERY_CSP_PATH_PATTERN, getMainCSPPolicy } from './lib/core/security/csp'
 
 const skipSourceMaps = isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS)
 
@@ -238,11 +234,6 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        /** Content-hashed artwork that delivered newsletters still load, so its URLs are immutable. */
-        source: '/landing/hero-artwork/:path*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
-      },
-      {
         source: '/.well-known/:path*',
         headers: [
           { key: 'Access-Control-Allow-Origin', value: '*' },
@@ -349,11 +340,7 @@ const nextConfig: NextConfig = {
             key: 'X-Content-Type-Options',
             value: 'nosniff',
           },
-          // No X-Frame-Options to allow iframe embedding
-          {
-            key: 'Content-Security-Policy',
-            value: getChatEmbedCSPPolicy(),
-          },
+          // No X-Frame-Options to allow iframe embedding; the proxy sets the embed CSP
           // Permissive CORS for chat requests from embedded chats
           { key: 'Cross-Origin-Embedder-Policy', value: 'unsafe-none' },
           { key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' },

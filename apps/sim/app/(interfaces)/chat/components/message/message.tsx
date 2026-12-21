@@ -68,11 +68,11 @@ function hasMessageContent({ content }: ChatMessage): boolean {
 export function isMessageVisible(message: ChatMessage): boolean {
   return Boolean(
     message.type === 'user' ||
-      hasMessageContent(message) ||
-      message.files?.length ||
-      message.thinking ||
-      message.toolCalls?.length ||
-      message.notice
+    hasMessageContent(message) ||
+    message.files?.length ||
+    message.thinking ||
+    message.toolCalls?.length ||
+    message.notice
   )
 }
 
@@ -184,7 +184,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                         isInteractive && 'cursor-pointer',
                         isImage
                           ? 'size-16 md:size-20'
-                          : 'flex h-16 min-w-[140px] max-w-[220px] items-center gap-2 px-3 md:h-20 md:min-w-[160px] md:max-w-[240px]'
+                          : 'flex h-16 max-w-[220px] min-w-[140px] items-center gap-2 px-3 md:h-20 md:max-w-[240px] md:min-w-[160px]'
                       )}
                       onClick={(e) => {
                         if (!isInteractive) return
@@ -211,11 +211,11 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                             {getFileIcon(attachment.type)}
                           </div>
                           <div className='min-w-0 flex-1'>
-                            <div className='truncate text-[var(--text-primary)] text-xs md:text-sm'>
+                            <div className='truncate text-xs text-[var(--text-primary)] md:text-sm'>
                               {attachment.name}
                             </div>
                             {attachment.size && (
-                              <div className='text-[var(--text-muted)] text-micro md:text-xs'>
+                              <div className='text-micro text-[var(--text-muted)] md:text-xs'>
                                 {formatFileSize(attachment.size)}
                               </div>
                             )}
@@ -231,8 +231,8 @@ export const ClientChatMessage = memo(function ClientChatMessage({
 
           {hasContent && (
             <div className='flex justify-end'>
-              <div className='min-w-0 max-w-[90%] rounded-3xl bg-[var(--surface-3)] px-4 py-3 md:max-w-[80%]'>
-                <div className='whitespace-pre-wrap text-[var(--text-primary)] text-base leading-relaxed [overflow-wrap:anywhere]'>
+              <div className='max-w-[90%] min-w-0 rounded-3xl bg-[var(--surface-3)] px-4 py-3 md:max-w-[80%]'>
+                <div className='text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-[var(--text-primary)]'>
                   {isJsonObject ? (
                     <pre className='overflow-x-auto'>
                       {JSON.stringify(message.content, null, 2)}
@@ -277,7 +277,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
               {message.notice && (
                 <p
                   role='alert'
-                  className={cn('text-[var(--text-muted)] text-sm', hasContent && 'mt-3')}
+                  className={cn('text-sm text-[var(--text-muted)]', hasContent && 'mt-3')}
                 >
                   {message.notice}
                 </p>

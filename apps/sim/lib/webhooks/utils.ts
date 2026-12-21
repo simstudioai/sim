@@ -18,19 +18,3 @@ export function convertSquareBracketsToTwiML(twiml: string | undefined): string 
   // Replace [Tag] with <Tag> and [/Tag] with </Tag>
   return twiml.replace(/\[(\/?[^\]]+)\]/g, '<$1>')
 }
-
-/**
- * Merges fields from source into target, but only if they don't exist in the base config.
- * Used to preserve system-managed fields while respecting user-provided values.
- */
-export function mergeNonUserFields(
-  target: Record<string, unknown>,
-  source: Record<string, unknown>,
-  userProvided: Record<string, unknown>
-): void {
-  for (const [key, value] of Object.entries(source)) {
-    if (!(key in userProvided)) {
-      target[key] = value
-    }
-  }
-}

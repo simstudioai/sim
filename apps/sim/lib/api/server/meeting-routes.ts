@@ -89,7 +89,16 @@ export const meetingRecorderRoutePolicy = {
   }),
 }
 
-export function presentRecording(row: Recording) {
+/** The browser extension sends who Meet showed speaking every few seconds, apart from the recorder. */
+export const meetSpeakersRoutePolicy = {
+  ...meetingRecorderRoutePolicy,
+  rateLimit: internalRateLimits.user({
+    bucketName: 'meetings-meet-speakers',
+    config: BUSY_BUCKET,
+  }),
+}
+
+export function presentRecording(row: Recording & { keyterms?: string[] }) {
   return {
     meeting: {
       id: row.id,
@@ -98,6 +107,7 @@ export function presentRecording(row: Recording) {
       capture: row.capture,
       startedAt: row.startedAt.toISOString(),
       endedAt: row.endedAt?.toISOString() ?? null,
+      ...(row.keyterms && { keyterms: row.keyterms }),
     },
   }
 }
@@ -127,15 +137,20 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       timeZone: row.timeZone,
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
-      summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
+      summary:
+        row.gist !== null && row.body !== null
+          ? { gist: row.gist, body: row.body, edited: row.editedByOwnerAt !== null }
+          : null,
       summaryFailure,
       outOfUsage: summaryFailure === 'out_of_usage',
       importSource: row.importSource,
       notes: row.notes,
       calendarEvent: row.calendarEvent,
       attendees: row.attendees,
+      speakers: row.speakers,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
+      transcriptRevision: row.transcriptRevision,
       recorder:
         row.isOwner && row.recorderDeviceId !== null
           ? { deviceId: row.recorderDeviceId, capture: row.capture }

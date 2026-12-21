@@ -10,18 +10,19 @@ import type { DbTransaction } from '@/lib/db/types'
 import { resolveTurnDesktopDevice } from '@/lib/desktop/application/executor'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { insertRunSegment, withRunAdmissionLock } from '@/lib/mothership/async-runs/repository'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { withChatEffortChoice } from '@/lib/mothership/chat/intent'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
+import { lockChatOwnersTx } from '@/lib/mothership/chat/lock-owners'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import {
   buildPersistedUserMessage,
   type UserMessageParams,
 } from '@/lib/mothership/chat/persisted-message'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
 import {
   persistedStreamRecoveryConfig,
@@ -82,6 +83,11 @@ export async function moveChatToTurn(
   effortChoice?: MothershipEffort
 ): Promise<{ model: string | null }> {
   const turnConfig = sql`COALESCE(${copilotChats.config}, '{}'::jsonb) || jsonb_build_object('conversationMode', ${turn.mode ?? 'agent'}::text)`
+  /** The admission already holds the account; the update below checks these are the chat's owners. */
+  await lockChatOwnersTx(tx, {
+    workspaceId: chat.workspaceId,
+    organizationId: chat.organizationId,
+  })
   const [updated] = await tx
     .update(copilotChats)
     .set({

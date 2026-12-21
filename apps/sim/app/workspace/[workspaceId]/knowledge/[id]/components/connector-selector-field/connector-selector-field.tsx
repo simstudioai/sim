@@ -5,10 +5,10 @@ import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim
 import { isEqual } from 'es-toolkit'
 import { useParams } from 'next/navigation'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import type { SourceSelectionLabel } from '@/lib/knowledge/connectors/source-identity'
 import { projectSelectorContext } from '@/lib/selectors/context'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import type { SelectorContext } from '@/lib/selectors/types'
-import type { SourceSelectionLabel } from '@/lib/sim-search/source-identity'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import type {
@@ -299,7 +299,7 @@ export function ConnectorSelectorField({
           error={error?.message}
         />
         {bulkError && isEqual(bulkError.context, context) && (
-          <p role='alert' className='text-[var(--text-error)] text-caption'>
+          <p role='alert' className='text-caption text-[var(--text-error)]'>
             {bulkError.message}
           </p>
         )}

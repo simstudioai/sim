@@ -6,6 +6,7 @@ export {
   listChatDeployments,
   readChatDeployment,
 } from '@/lib/chat-deployments/application/read-chat-deployments'
+export { revealChatDeploymentPassword } from '@/lib/chat-deployments/application/reveal-chat-deployment-password'
 export { updateChatDeployment } from '@/lib/chat-deployments/application/update-chat-deployment'
 export {
   deleteWorkflowChatDeployment,

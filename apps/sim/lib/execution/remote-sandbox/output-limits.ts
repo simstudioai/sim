@@ -257,9 +257,7 @@ export class SandboxOutputDirectoryMissingError extends Error {
 export function isSandboxOutputNotExportableError(
   error: unknown
 ): error is
-  | SandboxOutputFileCountError
-  | SandboxOutputDepthError
-  | SandboxOutputDirectoryMissingError {
+  SandboxOutputFileCountError | SandboxOutputDepthError | SandboxOutputDirectoryMissingError {
   return (
     typeof error === 'object' &&
     error !== null &&

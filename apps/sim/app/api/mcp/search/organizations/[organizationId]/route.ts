@@ -1,4 +1,4 @@
-import { createKnowledgeMcpHandlers } from '@/lib/knowledge/mcp/route-handler'
+import { createKnowledgeMcpHandlers } from '@/ee/sim-search/lib/mcp/route-handler'
 
 export const dynamic = 'force-dynamic'
 

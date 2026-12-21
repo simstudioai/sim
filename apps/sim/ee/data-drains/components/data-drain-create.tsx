@@ -7,8 +7,6 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
-import type { CADENCE_TYPES, SOURCE_TYPES } from '@/lib/data-drains/types'
-import { DESTINATION_TYPES } from '@/lib/data-drains/types'
 import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { ResourceTile } from '@/app/workspace/[workspaceId]/components/resource-tile'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
@@ -23,6 +21,8 @@ import {
   DESTINATION_OPTIONS,
   SOURCE_OPTIONS,
 } from '@/ee/data-drains/labels'
+import type { CADENCE_TYPES, SOURCE_TYPES } from '@/ee/data-drains/lib/types'
+import { DESTINATION_TYPES } from '@/ee/data-drains/lib/types'
 
 const logger = createLogger('DataDrainCreate')
 
@@ -176,7 +176,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
                   }}
                 />
                 {submitError && (
-                  <p role='alert' className='text-[var(--text-error)] text-caption'>
+                  <p role='alert' className='text-caption text-[var(--text-error)]'>
                     {submitError}
                   </p>
                 )}

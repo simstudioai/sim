@@ -381,7 +381,10 @@ export function resolveSelectionConflicts(
   const preferredContextId =
     preferredNodeId !== undefined
       ? afterParentChild.find((n) => n.id === preferredNodeId && n.selected)
-        ? getNodeSelectionContextId(afterParentChild.find((n) => n.id === preferredNodeId)!, blocks)
+        ? getNodeSelectionContextId(
+            afterParentChild.find((n) => n.id === preferredNodeId)!,
+            blocks
+          )
         : undefined
       : undefined
 

@@ -2,10 +2,19 @@
  * All auditable actions in the platform, grouped by resource type.
  */
 export const AuditAction = {
+  /** A signed-in person or a key was refused something. Repeats are merged: see `recordAccessDenied`. */
+  ACCESS_DENIED: 'access.denied',
+
   ACCOUNT_DELETED: 'account.deleted',
   AUTH_LOGIN_SUCCEEDED: 'auth.login_succeeded',
   AUTH_LOGIN_FAILED: 'auth.login_failed',
   AUTH_LOGOUT: 'auth.logout',
+  /** A sign-in identity (Google, GitHub, SSO) was attached to an existing account. */
+  AUTH_IDENTITY_LINKED: 'auth.identity_linked',
+  /** A refresh token that was already used was presented again, a sign that it was stolen. */
+  AUTH_REFRESH_TOKEN_REUSED: 'auth.refresh_token_reused',
+  /** A correct password that still needs a second factor; without a login after it, it went no further. */
+  AUTH_SECOND_FACTOR_REQUIRED: 'auth.second_factor_required',
   AUTH_IMPERSONATION_STARTED: 'auth.impersonation_started',
   AUTH_IMPERSONATION_ENDED: 'auth.impersonation_ended',
   AUTH_SESSIONS_REVOKED: 'auth.sessions_revoked',
@@ -23,6 +32,8 @@ export const AuditAction = {
   API_KEY_CREATED: 'api_key.created',
   API_KEY_UPDATED: 'api_key.updated',
   API_KEY_REVOKED: 'api_key.revoked',
+  /** A known key was refused because it expired or its owner may no longer use it. */
+  API_KEY_REJECTED: 'api_key.rejected',
   PERSONAL_API_KEY_CREATED: 'personal_api_key.created',
   PERSONAL_API_KEY_REVOKED: 'personal_api_key.revoked',
   ORGANIZATION_API_KEY_CREATED: 'organization_api_key.created',
@@ -30,10 +41,13 @@ export const AuditAction = {
   ORGANIZATION_WEBHOOK_CREATED: 'organization_webhook.created',
   ORGANIZATION_WEBHOOK_UPDATED: 'organization_webhook.updated',
   ORGANIZATION_WEBHOOK_DELETED: 'organization_webhook.deleted',
+  /** Sim turned the webhook off after repeated delivery failures. */
+  ORGANIZATION_WEBHOOK_DISABLED: 'organization_webhook.disabled',
   ORGANIZATION_WEBHOOK_SECRET_ROTATED: 'organization_webhook.secret_rotated',
   ORGANIZATION_WEBHOOK_REDELIVERY_REQUESTED: 'organization_webhook.redelivery_requested',
 
   // OAuth apps (Sim as the authorization server)
+  OAUTH_APP_AUTHORIZED: 'oauth_app.authorized',
   OAUTH_APP_REVOKED: 'oauth_app.revoked',
 
   BYOK_KEY_CREATED: 'byok_key.created',
@@ -45,6 +59,8 @@ export const AuditAction = {
   ASSISTANT_ACTION_REVIEWED: 'assistant_action.reviewed',
   CHAT_DELETED: 'chat.deleted',
   CHAT_PASSWORD_VIEWED: 'chat.password_viewed',
+  /** Someone failed the password, email code, or sign-in a deployed chat asks for. */
+  CHAT_ACCESS_FAILED: 'chat.access_failed',
 
   CHANGELOG_RELEASE_PUBLISHED: 'changelog_release.published',
   CHANGELOG_RELEASE_UPDATED: 'changelog_release.updated',
@@ -66,6 +82,12 @@ export const AuditAction = {
   DATA_DRAIN_DELETED: 'data_drain.deleted',
   DATA_DRAIN_RAN: 'data_drain.ran',
   DATA_DRAIN_TESTED: 'data_drain.tested',
+  /** A drain started failing; the runs that keep failing after it record nothing. */
+  DATA_DRAIN_FAILED: 'data_drain.failed',
+  DATA_DRAIN_RECOVERED: 'data_drain.recovered',
+
+  /** Data was permanently deleted because the organization's retention period ended. */
+  DATA_RETENTION_APPLIED: 'data_retention.applied',
 
   CREDIT_PURCHASED: 'credit.purchased',
   CREDIT_ISSUED: 'credit.issued',
@@ -101,10 +123,13 @@ export const AuditAction = {
    * server, outside any workflow or chat. Recorded for reads and writes alike.
    */
   TOOL_EXECUTED: 'tool.executed',
+  /** A person allowed or refused a tool call the Assistant asked to make. */
+  TOOL_PERMISSION_DECIDED: 'tool.permission_decided',
   /** Organization Search or the Assistant called with a personal API key. */
   SEARCH_API_CALLED: 'search_api.called',
 
   DOCUMENT_UPLOADED: 'document.uploaded',
+  DOCUMENT_DOWNLOADED: 'document.downloaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
   DOCUMENT_KEPT: 'document.kept',
@@ -136,6 +161,8 @@ export const AuditAction = {
   FILE_MOVED: 'file.moved',
   FILE_SHARED: 'file.shared',
   FILE_SHARE_DISABLED: 'file.share_disabled',
+  /** Someone failed the password, email code, or sign-in a shared link asks for. */
+  FILE_SHARE_ACCESS_FAILED: 'file.share_access_failed',
   FILE_DOWNLOADED: 'file.downloaded',
   /** A file's content was set back to one of its previous versions. */
   FILE_REVERTED: 'file.reverted',
@@ -154,6 +181,11 @@ export const AuditAction = {
   INVITATION_RESENT: 'invitation.resent',
   INVITATION_REVOKED: 'invitation.revoked',
   INVITATION_UPDATED: 'invitation.updated',
+
+  /** The workspace's email inbox: its address, whether it is on, and what an emailed task may use. */
+  INBOX_UPDATED: 'inbox.updated',
+  INBOX_SENDER_ADDED: 'inbox.sender_added',
+  INBOX_SENDER_REMOVED: 'inbox.sender_removed',
 
   CONNECTOR_CREATED: 'connector.created',
   CONNECTOR_UPDATED: 'connector.updated',
@@ -193,6 +225,8 @@ export const AuditAction = {
   CREDENTIAL_RECONNECTED: 'credential.reconnected',
   CREDENTIAL_DELETED: 'credential.deleted',
   CREDENTIAL_ACCESSED: 'credential.accessed',
+  /** The provider refused to renew the credential, so it needs reconnecting. */
+  CREDENTIAL_REFRESH_FAILED: 'credential.refresh_failed',
   CREDENTIAL_MEMBER_ADDED: 'credential_member.added',
   CREDENTIAL_MEMBER_REMOVED: 'credential_member.removed',
   CREDENTIAL_MEMBER_ROLE_CHANGED: 'credential_member.role_changed',
@@ -206,6 +240,8 @@ export const AuditAction = {
   ORGANIZATION_CREATED: 'organization.created',
   ORGANIZATION_UPDATED: 'organization.updated',
   ORGANIZATION_DELETED: 'organization.deleted',
+  /** Usage or member activity was downloaded as a file. */
+  ORGANIZATION_USAGE_EXPORTED: 'organization.usage_exported',
   ORGANIZATION_SESSION_POLICY_UPDATED: 'organization.session_policy.updated',
   ORGANIZATION_SSO_POLICY_UPDATED: 'organization.sso_policy.updated',
   ORGANIZATION_TWO_FACTOR_POLICY_UPDATED: 'organization.two_factor_policy.updated',
@@ -239,11 +275,16 @@ export const AuditAction = {
   ORG_SEAT_DEPROVISIONED: 'org_seat.deprovisioned',
   ORG_PLAN_CONVERTED: 'org_plan.converted',
 
+  ACCESS_GRANT_CREATED: 'access_grant.created',
+  ACCESS_GRANT_UPDATED: 'access_grant.updated',
+  ACCESS_GRANT_DELETED: 'access_grant.deleted',
+  ACCESS_GRANT_MEMBER_ADDED: 'access_grant_member.added',
+  ACCESS_GRANT_MEMBER_REMOVED: 'access_grant_member.removed',
+  ACCESS_GRANT_MEMBER_UPDATED: 'access_grant_member.updated',
+
   PERMISSION_GROUP_CREATED: 'permission_group.created',
   PERMISSION_GROUP_UPDATED: 'permission_group.updated',
   PERMISSION_GROUP_DELETED: 'permission_group.deleted',
-  PERMISSION_GROUP_MEMBER_ADDED: 'permission_group_member.added',
-  PERMISSION_GROUP_MEMBER_REMOVED: 'permission_group_member.removed',
   PERMISSION_ACCESS_REQUEST_CREATED: 'permission_access_request.created',
   PERMISSION_ACCESS_REQUEST_FULFILLED: 'permission_access_request.fulfilled',
   PERMISSION_ACCESS_REQUEST_DECLINED: 'permission_access_request.declined',
@@ -281,6 +322,8 @@ export const AuditAction = {
   WEBHOOK_CREATED: 'webhook.created',
   WEBHOOK_DELETED: 'webhook.deleted',
   WEBHOOK_UPDATED: 'webhook.updated',
+  /** An incoming request failed the webhook's signature, token, or IP allowlist. */
+  WEBHOOK_REQUEST_REJECTED: 'webhook.request_rejected',
 
   WORKFLOW_CREATED: 'workflow.created',
   WORKFLOW_UPDATED: 'workflow.updated',
@@ -298,6 +341,15 @@ export const AuditAction = {
   WORKFLOW_VARIABLES_UPDATED: 'workflow.variables_updated',
   WORKFLOW_PUBLIC_API_TOGGLED: 'workflow.public_api_toggled',
   WORKFLOW_EXPORTED: 'workflow.exported',
+  WORKFLOW_RUN_LOGS_EXPORTED: 'workflow.run_logs_exported',
+  /** Someone answered a step that paused a run for a person's decision. */
+  WORKFLOW_RUN_RESUMED: 'workflow.run_resumed',
+
+  /** A platform admin changed an account. */
+  USER_BANNED: 'user.banned',
+  USER_UNBANNED: 'user.unbanned',
+  USER_CREATED: 'user.created',
+  USER_PLATFORM_ROLE_CHANGED: 'user.platform_role_changed',
 
   WORKSPACE_CREATED: 'workspace.created',
   WORKSPACE_UPDATED: 'workspace.updated',
@@ -308,6 +360,7 @@ export const AuditAction = {
   WORKSPACE_FORK_ROLLED_BACK: 'workspace.fork_rolled_back',
   WORKSPACE_FORK_UNLINKED: 'workspace.fork_unlinked',
   WORKSPACE_FORK_SYNC_DEFAULT_CHANGED: 'workspace.fork_sync_default_changed',
+  WORKSPACE_FORK_MAPPINGS_UPDATED: 'workspace.fork_mappings_updated',
   WORKSPACE_EXPORTED: 'workspace.exported',
   WORKSPACE_USAGE_BUDGET_CHANGED: 'workspace.usage_budget_changed',
   SCIM_CONNECTION_ENABLED: 'scim_connection.enabled',
@@ -315,6 +368,9 @@ export const AuditAction = {
   SCIM_CONNECTION_SETTINGS_UPDATED: 'scim_connection.settings_updated',
   SCIM_CREDENTIAL_ISSUED: 'scim_credential.issued',
   SCIM_CREDENTIAL_REVOKED: 'scim_credential.revoked',
+  SCIM_CREDENTIAL_REJECTED: 'scim_credential.rejected',
+  /** A reconciliation corrected access that had drifted from the directory. */
+  SCIM_RECONCILED: 'scim_connection.reconciled',
   SCIM_USER_PROVISIONED: 'scim_user.provisioned',
   SCIM_USER_UPDATED: 'scim_user.updated',
   SCIM_USER_DEACTIVATED: 'scim_user.deactivated',
@@ -334,6 +390,7 @@ export type AuditActionType = (typeof AuditAction)[keyof typeof AuditAction]
  * All resource types that can appear in audit log entries.
  */
 export const AuditResourceType = {
+  ACCESS_GRANT: 'access_grant',
   ACCOUNT: 'account',
   API_KEY: 'api_key',
   AWS_MARKETPLACE_LICENSE: 'aws_marketplace_license',

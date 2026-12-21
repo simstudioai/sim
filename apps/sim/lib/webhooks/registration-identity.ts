@@ -92,9 +92,9 @@ function canonicalIdentityText(identity: DesiredWebhookRegistrationIdentity): st
 
 /**
  * Returns a deterministic fingerprint for a desired webhook registration, in the form to store
- * (`storedDigest`: keyed while workflow secrets are sealed, since the config it covers holds the
- * trigger's secrets) and the other form, which reconciliation also accepts as a match so changing
- * the form never re-registers an unchanged trigger.
+ * (`storedDigest`: keyed under a usable `ENCRYPTION_KEY`, since the config it covers holds the
+ * trigger's secrets) and the unkeyed form older rows store, which reconciliation also accepts as a
+ * match so an unchanged trigger is never re-registered.
  *
  * The caller must pass the explicit user-controlled config projection built from the trigger,
  * never a persisted providerConfig row that may contain mutable provider or polling state.

@@ -6,6 +6,7 @@ const params = z.object({ id: organizationIdSchema })
 
 const transcriptSharing = z.boolean()
 const consentReminder = z.boolean()
+const transcriptRefinement = z.boolean()
 
 /** An organization's meeting settings, as stored and as read. A key never saved has its default. */
 export const meetingSettingsSchema = z.object({
@@ -13,10 +14,12 @@ export const meetingSettingsSchema = z.object({
   transcriptSharing: transcriptSharing.default(true),
   /** Whether the recorder asks people to tell the others before it starts. */
   consentReminder: consentReminder.default(true),
+  /** Whether a meeting is transcribed again from its audio once it ends, for a more accurate transcript. */
+  transcriptRefinement: transcriptRefinement.default(true),
 })
 
 const updateMeetingSettingsBodySchema = z
-  .strictObject({ transcriptSharing, consentReminder })
+  .strictObject({ transcriptSharing, consentReminder, transcriptRefinement })
   .partial()
   .refine((patch) => Object.keys(patch).length > 0, 'Provide at least one setting')
 export type UpdateMeetingSettingsBody = z.output<typeof updateMeetingSettingsBodySchema>
@@ -48,6 +51,12 @@ export const getMeetingRecordingPolicyContract = defineRouteContract({
   params,
   response: {
     mode: 'json',
-    schema: z.object({ policy: z.object({ consentReminder }) }),
+    schema: z.object({
+      policy: z.object({
+        consentReminder,
+        /** Whether the recorder keeps the meeting's audio until it is transcribed again. */
+        keepsAudio: z.boolean(),
+      }),
+    }),
   },
 })

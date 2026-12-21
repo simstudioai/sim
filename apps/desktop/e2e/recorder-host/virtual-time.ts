@@ -83,7 +83,7 @@ const DISK_WORK = /^(FSReq|CloseReq)/
 
 /** Finishes once nothing is being asked of the network or the disk. */
 export async function settle(isBusy: () => boolean): Promise<void> {
-  for (let quiet = 0; quiet < 5; ) {
+  for (let quiet = 0; quiet < 5;) {
     await new Promise((resolve) => setRealImmediate(resolve))
     const onDisk = process.getActiveResourcesInfo().some((name) => DISK_WORK.test(name))
     quiet = isBusy() || onDisk ? 0 : quiet + 1

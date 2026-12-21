@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
+import { type DesktopMeetingRecording, isLivePhase } from '@sim/desktop-bridge'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 
 const SECOND_MS = 1_000
@@ -48,7 +48,7 @@ export function useRecording(): DesktopMeetingRecording | null | undefined {
 
 /** How far into the meeting it is, which goes on counting through a pause. */
 export function useElapsed({ phase, elapsedMs }: DesktopMeetingRecording): number {
-  const counting = phase === 'recording' || phase === 'paused'
+  const counting = isLivePhase(phase)
   const [anchor, setAnchor] = useState({ elapsedMs, at: 0 })
   const [now, setNow] = useState(0)
 

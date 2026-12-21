@@ -19,8 +19,8 @@ import { openDirectoryReader } from '@/lib/people/sync/snapshot'
 import {
   discardStage,
   pendingManagers,
-  type StageRun,
   stageRelationships,
+  type StageRun,
   stageUsers,
 } from '@/lib/people/sync/stage'
 import type { DirectoryReader } from '@/lib/people/sync/types'

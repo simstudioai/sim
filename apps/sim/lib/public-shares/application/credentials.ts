@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { getOtpSubject, renderOTPEmail } from '@/components/emails'
 import { RateLimiter, type TokenBucketConfig } from '@/lib/core/rate-limiter'
+import { recordDeploymentAccessFailure } from '@/lib/core/security/access-failure-audit'
 import { createDeploymentAuthCookie, isEmailAllowed } from '@/lib/core/security/deployment'
 import {
   generateOTP,
@@ -112,7 +113,10 @@ export async function verifyPublicFileShareOtp({
   const allowed = await challenge.withCurrentPolicy(({ share }) =>
     isEmailAllowed(normalizedEmail, share.allowedEmails)
   )
-  if (!allowed || verification !== 'valid') return OTP_FAILURE
+  if (!allowed || verification !== 'valid') {
+    recordDeploymentAccessFailure('file', challenge.shareId, 'email_code')
+    return OTP_FAILURE
+  }
   const resource = await challenge.withCurrentPolicy(({ share }) => share)
   const cookie = await createDeploymentAuthCookie({
     cookiePrefix: 'file',

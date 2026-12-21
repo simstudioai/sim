@@ -71,16 +71,11 @@ timeout.
   name drift repair, stable retries, optional display-name removal, and group
   member labels falling back to the formatted name.
 - Group membership idempotency and membership-only replacement timestamps.
-- Workspace, organization-role, and permission-group mappings, reconciliation,
-  drift repair, withdrawal, and preservation of pre-existing manual workspace access.
-- Automatic group renames through PATCH and PUT, including a destination already
-  mapped manually; the old policy is withdrawn immediately.
-- Mapping status when overlapping workspace policies prevent assignment, followed
-  by conflict recovery and reconciliation.
+- Workspace and organization-role mappings, reconciliation, drift repair,
+  withdrawal, and preservation of pre-existing manual workspace access; a
+  permission-group target is refused.
 - A concurrent membership-lock change while a group removal waits on the
   organization lock; withdrawal uses the committed setting.
-- Concurrent name-matching changes while POST, PUT, and PATCH wait on the
-  organization lock; mapping uses the committed setting in both toggle directions.
 - Managed-membership enforcement through the actual batch invitation and
   workspace permission APIs, including successful edits to unmanaged members.
 - Session revocation on deactivation and permanent OAuth grant revocation on

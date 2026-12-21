@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { dispatchSlackSearch } from '@/lib/slack-search/dispatcher'
+import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import { parseWebhookBody } from '@/lib/webhooks/processor'
 import { handleSlackChallenge } from '@/lib/webhooks/providers/slack'
 import {
@@ -11,6 +11,7 @@ import {
   handleSlackAgentSessionStopped,
 } from '@/lib/webhooks/slack-custom-ingress'
 import { getSlackDispatchResponse } from '@/lib/webhooks/slack-dispatch'
+import { dispatchSlackSearch } from '@/ee/slack-search/lib/dispatcher'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -79,12 +80,16 @@ async function handleSlackCustomBotWebhook(
       requestId,
       receivedAt,
     }),
-    dispatchSlackSearch({
-      credentialId,
-      credentialVersion: authentication.credentialVersion,
-      body,
-      receivedAt,
-    }),
+    findSlackSearchInstallation(credentialId).then(
+      (installation) =>
+        installation &&
+        dispatchSlackSearch({
+          credentialId,
+          credentialVersion: authentication.credentialVersion,
+          body,
+          receivedAt,
+        })
+    ),
   ])
   return getSlackDispatchResponse(dispatchResults)
 }

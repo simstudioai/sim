@@ -38,8 +38,7 @@ export interface FreshserviceTicketFields {
 type FreshserviceRecord = Record<string, unknown>
 
 export interface FreshserviceCreateTicketParams
-  extends FreshserviceAuthParams,
-    FreshserviceTicketFields {
+  extends FreshserviceAuthParams, FreshserviceTicketFields {
   subject: string
   description: string
   workspaceId?: number
@@ -53,8 +52,7 @@ export interface FreshserviceGetTicketParams extends FreshserviceAuthParams {
 }
 
 export interface FreshserviceListTicketsParams
-  extends FreshserviceAuthParams,
-    FreshservicePageParams {
+  extends FreshserviceAuthParams, FreshservicePageParams {
   filter?: string
   email?: string
   requesterId?: number
@@ -72,8 +70,7 @@ export interface FreshserviceSearchTicketsParams extends FreshserviceAuthParams 
 }
 
 export interface FreshserviceUpdateTicketParams
-  extends FreshserviceAuthParams,
-    FreshserviceTicketFields {
+  extends FreshserviceAuthParams, FreshserviceTicketFields {
   ticketId: string
   bypassMandatory?: boolean
 }
@@ -94,8 +91,7 @@ export interface FreshserviceRestoreTicketParams extends FreshserviceAuthParams 
 }
 
 export interface FreshserviceCreateChildTicketParams
-  extends FreshserviceAuthParams,
-    FreshserviceTicketFields {
+  extends FreshserviceAuthParams, FreshserviceTicketFields {
   ticketId: string
   subject: string
   description: string
@@ -112,8 +108,7 @@ export interface FreshserviceListTicketActivitiesParams extends FreshserviceAuth
 }
 
 export interface FreshserviceListConversationsParams
-  extends FreshserviceAuthParams,
-    FreshservicePageParams {
+  extends FreshserviceAuthParams, FreshservicePageParams {
   ticketId: string
 }
 
@@ -155,8 +150,7 @@ export interface FreshserviceCreateTaskParams extends FreshserviceAuthParams {
 }
 
 export interface FreshserviceListTasksParams
-  extends FreshserviceAuthParams,
-    FreshservicePageParams {
+  extends FreshserviceAuthParams, FreshservicePageParams {
   recordType?: string
   recordId: string
 }
@@ -181,8 +175,7 @@ export interface FreshserviceDownloadAttachmentParams extends FreshserviceAuthPa
 }
 
 export interface FreshserviceListServiceItemsParams
-  extends FreshserviceAuthParams,
-    FreshservicePageParams {
+  extends FreshserviceAuthParams, FreshservicePageParams {
   categoryId?: number
   workspaceId?: number
 }

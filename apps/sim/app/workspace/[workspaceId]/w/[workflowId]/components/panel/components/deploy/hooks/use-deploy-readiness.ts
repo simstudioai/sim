@@ -4,12 +4,7 @@ import { useOperationQueueStore } from '@/stores/operation-queue/store'
 import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
 
 type DeployReadinessStatus =
-  | 'ready'
-  | 'missing-workflow'
-  | 'saving'
-  | 'reviewing-diff'
-  | 'syncing'
-  | 'error'
+  'ready' | 'missing-workflow' | 'saving' | 'reviewing-diff' | 'syncing' | 'error'
 
 interface DeployReadinessInput {
   workflowId: string | null

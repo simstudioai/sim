@@ -234,6 +234,7 @@ describe('access request credential policy', () => {
   it.each([key, oauth])(
     'admits $kind in a workspace only through the current human grant',
     async (caller) => {
+      mocks.config.mockResolvedValue(null)
       queueTableRows(workspace, [{ ...canonicalWorkspace, allowPersonalApiKeys: true }])
       queueMembership(null)
       await expect(
@@ -297,7 +298,7 @@ describe('access request credential policy', () => {
           organizationScope
         )
       ).rejects.toMatchObject({ code: 'forbidden' })
-      expect(mocks.config).toHaveBeenCalledWith('org', db)
+      expect(mocks.config).toHaveBeenCalledWith('org', 'person', db)
     }
   )
 })

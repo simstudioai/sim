@@ -506,8 +506,7 @@ function PreviewWorkflowContent({
       }
 
       const sourceOutput = blockExecutionMap.get(edge.source)?.output as
-        | Record<string, any>
-        | undefined
+        Record<string, any> | undefined
 
       if (handle.startsWith('condition-')) {
         const conditionValue = handle.substring('condition-'.length)

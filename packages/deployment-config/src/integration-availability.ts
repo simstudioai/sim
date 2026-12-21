@@ -113,8 +113,8 @@ function resolveOAuthIntegrationAvailability(
   const oauth = inspectOAuthClientCapability(oauthServiceId, values)
   const serviceAccountAvailable = Boolean(
     serviceAccount &&
-      serviceAccount.deploymentRequirement !== 'preview-gated' &&
-      (serviceAccount.deploymentRequirement !== 'oauth-client' || oauth.state === 'ready')
+    serviceAccount.deploymentRequirement !== 'preview-gated' &&
+    (serviceAccount.deploymentRequirement !== 'oauth-client' || oauth.state === 'ready')
   )
   const state: IntegrationAvailabilityState =
     oauth.state === 'ready'

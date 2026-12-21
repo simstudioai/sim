@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Chip, cn, Tooltip, toast } from '@sim/emcn'
+import { Chip, cn, toast, Tooltip } from '@sim/emcn'
 import { Paperclip, Plus, Slash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
@@ -340,7 +340,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   const canSubmit =
     (editor.value.trim().length > 0 || hasFiles || hasAdditionalAttachments) &&
     !isSending &&
-    !hasUploadingFiles
+    !hasUploadingFiles &&
+    !editor.skillsResolving
 
   /**
    * Sync the editor when the `defaultValue` prop changes post-mount — e.g.
@@ -358,7 +359,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   useEffect(() => {
     if (defaultValue === prevDefaultValueRef.current) return
     prevDefaultValueRef.current = defaultValue
-    if (defaultValue) editorRef.current.setValue(defaultValue)
+    if (defaultValue) editorRef.current.setValue(defaultValue, { seed: true })
   }, [defaultValue])
 
   function handleUsageLimitExceeded(message?: string, adminMustRaise?: boolean) {

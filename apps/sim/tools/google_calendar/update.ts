@@ -9,9 +9,9 @@ import {
   type GoogleCalendarUpdateResponse,
 } from '@/tools/google_calendar/types'
 import {
-  ATTACHMENTS_PARAM,
   applyEventOptions,
   assertRecurringTimeZone,
+  ATTACHMENTS_PARAM,
   buildEventDateTime,
   buildEventDetails,
   buildGoogleMeetConferenceData,

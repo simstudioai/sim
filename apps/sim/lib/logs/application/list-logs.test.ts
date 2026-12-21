@@ -86,18 +86,17 @@ describe('listLogsUseCase', () => {
     expect(mocks.readLogs).not.toHaveBeenCalled()
   })
 
-  /**
-   * An actorless run has no user, so there is no group to resolve — it reads its
-   * own workspace's logs whole rather than being handed a stand-in viewer.
-   */
-  it('does not resolve a group for a principal with no subject', async () => {
+  /** A workspace key has no person: its workspace's group applies alone, never a stand-in's grants. */
+  it("holds a workspace key to the workspace's group alone", async () => {
+    resolveGroupConfigMock.mockResolvedValue({ hideCostInfo: true })
+
     await listLogsUseCase.execute({
       principal: createWorkspaceApiKeyPrincipal({ workspaceId: WORKSPACE_ID }) as Principal,
       input: INPUT,
     })
 
-    expect(resolveGroupConfigMock).not.toHaveBeenCalled()
-    expect(mocks.readLogs).toHaveBeenCalledWith(expect.objectContaining({ hideCostInfo: false }))
+    expect(resolveGroupConfigMock).toHaveBeenCalledWith(null, WORKSPACE_ID, null, { grants: false })
+    expect(mocks.readLogs).toHaveBeenCalledWith(expect.objectContaining({ hideCostInfo: true }))
   })
 
   /**

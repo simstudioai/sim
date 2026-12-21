@@ -465,6 +465,7 @@ describe('the integration picker Mothership reads', () => {
     const principal = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       workspaceId: inWorkspaceId,
       subjectUserId: userId,
       delegationId: generateId(),

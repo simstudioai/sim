@@ -39,6 +39,7 @@ type TextractAnalyzeIdInput = ContractBody<typeof textractAnalyzeIdContract>
 export interface TextractOperationContext {
   headers: Headers
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -115,7 +116,7 @@ export async function executeTextractParse(
   input: TextractParseInput,
   context: TextractOperationContext
 ): Promise<Response> {
-  const { headers, userId, requestId, signal } = context
+  const { headers, userId, workspaceId, requestId, signal } = context
   try {
     const provenanceError = validateModelInputProvenance(input, headers)
     if (provenanceError) return provenanceError
@@ -221,6 +222,7 @@ export async function executeTextractParse(
     const resolved = await resolveDocumentInput(
       { file: input.file, filePath: input.filePath },
       userId,
+      workspaceId,
       requestId,
       parseLogger,
       signal
@@ -275,7 +277,7 @@ export async function executeTextractAnalyzeExpense(
   input: TextractAnalyzeExpenseInput,
   context: TextractOperationContext
 ): Promise<Response> {
-  const { headers, userId, requestId, signal } = context
+  const { headers, userId, workspaceId, requestId, signal } = context
   try {
     const provenanceError = validateModelInputProvenance(input, headers)
     if (provenanceError) return provenanceError
@@ -354,6 +356,7 @@ export async function executeTextractAnalyzeExpense(
     const resolved = await resolveDocumentInput(
       { file: input.file, filePath: input.filePath },
       userId,
+      workspaceId,
       requestId,
       expenseLogger,
       signal
@@ -398,7 +401,7 @@ export async function executeTextractAnalyzeId(
   input: TextractAnalyzeIdInput,
   context: TextractOperationContext
 ): Promise<Response> {
-  const { headers, userId, requestId, signal } = context
+  const { headers, userId, workspaceId, requestId, signal } = context
   try {
     const provenanceError = validateModelInputProvenance(input, headers)
     if (provenanceError) return provenanceError
@@ -413,6 +416,7 @@ export async function executeTextractAnalyzeId(
     const front = await resolveDocumentInput(
       { file: input.file, filePath: input.filePath },
       userId,
+      workspaceId,
       requestId,
       identityLogger,
       signal
@@ -425,6 +429,7 @@ export async function executeTextractAnalyzeId(
       const back = await resolveDocumentInput(
         { file: input.fileBack, filePath: input.filePathBack },
         userId,
+        workspaceId,
         requestId,
         identityLogger,
         signal

@@ -20,8 +20,7 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 type FileLiveDocPayload = { fileId: string; version: number } & (
-  | { workspaceId: string; owner?: never }
-  | { owner: EditableFileOwner; workspaceId?: never }
+  { workspaceId: string; owner?: never } | { owner: EditableFileOwner; workspaceId?: never }
 )
 
 interface ParsedLiveDocPayload {

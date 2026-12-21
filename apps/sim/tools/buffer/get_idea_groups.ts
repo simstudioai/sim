@@ -2,8 +2,8 @@ import { toArray } from '@sim/utils/object'
 import {
   BUFFER_API_URL,
   type BufferGetIdeaGroupsParams,
-  type BufferIdeaGroupsResponse,
   bufferHeaders,
+  type BufferIdeaGroupsResponse,
   IDEA_GROUP_OUTPUT_PROPERTIES,
   mapBufferIdeaGroup,
   parseBufferGraphQLResponse,

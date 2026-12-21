@@ -36,6 +36,11 @@ export const executeAshbyTool: InternalToolOperationHandler<InternalToolOperatio
   return executeAshbyUpload(
     parsed.data,
     request.toolId === 'ashby_upload_resume' ? 'resume' : 'file',
-    { userId: request.context.userId, requestId: request.requestId, signal: request.signal }
+    {
+      userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      requestId: request.requestId,
+      signal: request.signal,
+    }
   )
 }

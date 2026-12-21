@@ -191,6 +191,7 @@ export async function waitForHiggsfieldRequest(
 ): Promise<HiggsfieldRequestResponse> {
   if (!result.success || params.waitForCompletion === false) return result
 
+  /* eslint-disable oxc/no-accumulating-spread -- early exits return result.output as-is; keys fixed, polling time-bounded */
   let output = result.output
   try {
     const startedAt = Date.now()
@@ -224,6 +225,7 @@ export async function waitForHiggsfieldRequest(
         }
       }
       output = { ...output, ...polled.output }
+      /* eslint-enable oxc/no-accumulating-spread */
     }
   } catch (error) {
     return {

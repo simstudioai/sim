@@ -11,8 +11,8 @@ import {
   getSplunkEntries,
   getSplunkPaging,
   mapSavedSearchEntry,
-  SPLUNK_CONNECTION_PARAMS,
   savedSearchFieldQuery,
+  SPLUNK_CONNECTION_PARAMS,
 } from '@/tools/splunk/utils'
 import type { ToolConfig } from '@/tools/types'
 

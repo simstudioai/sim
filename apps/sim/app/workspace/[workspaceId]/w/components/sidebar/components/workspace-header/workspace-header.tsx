@@ -5,9 +5,9 @@ import {
   Chip,
   ChipChevronDown,
   ChipConfirmModal,
-  ChipInput,
   chipContentLabelClass,
   chipGeometryClass,
+  ChipInput,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -17,11 +17,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   OverflowText,
-  Skeleton,
   scrollFadeAttributes,
   scrollFadeClass,
-  Tooltip,
+  Skeleton,
   toast,
+  Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
 import {
@@ -54,8 +54,8 @@ import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/compone
 import { invitationKeys } from '@/hooks/queries/invitations'
 import {
   type WorkspaceCreationPolicy,
-  type WorkspaceSummary,
   workspaceKeys,
+  type WorkspaceSummary,
 } from '@/hooks/queries/workspace'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
@@ -509,7 +509,7 @@ function WorkspaceHeaderImpl({
           <DropdownMenuTrigger asChild>
             <Chip
               aria-label='Switch workspace'
-              className='min-w-0 max-w-full'
+              className='max-w-full min-w-0'
               onContextMenu={(e) => {
                 if (activeWorkspaceFull) {
                   handleContextMenu(e, activeWorkspaceFull)
@@ -607,7 +607,7 @@ function WorkspaceHeaderImpl({
                   {...scrollFadeAttributes(listEdges)}
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
-                    <div className='px-2 py-[5px] text-[var(--text-muted)] text-caption'>
+                    <div className='px-2 py-[5px] text-caption text-[var(--text-muted)]'>
                       No workspaces found
                     </div>
                   )}
@@ -811,7 +811,7 @@ function WorkspaceHeaderImpl({
           /* Geometry must match the live trigger it stands in for, or the switcher
              shifts when the workspace resolves. Chips carry no margin, so neither
              does this. */
-          className={cn(chipGeometryClass, isCollapsed ? 'flex' : 'inline-flex min-w-0 max-w-full')}
+          className={cn(chipGeometryClass, isCollapsed ? 'flex' : 'inline-flex max-w-full min-w-0')}
           disabled
         >
           {activeWorkspace ? (
