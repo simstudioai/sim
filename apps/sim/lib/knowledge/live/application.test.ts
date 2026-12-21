@@ -1094,6 +1094,26 @@ describe('authorized live retrieval', () => {
         expect(result.live?.guidance).not.toContain('Nothing was searched')
       }
     )
+
+    it('offers no link when approvals could not be read, and still answers', async () => {
+      mocks.accounts.mockResolvedValue([slackAccount])
+      mocks.approvals.mockRejectedValue(new Error('database unavailable'))
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          query: '',
+          nativeQueries: [
+            { provider: 'slack', query: 'launch' },
+            { provider: 'jira', query: 'launch' },
+          ],
+        },
+      })
+      expect(result.results).toHaveLength(1)
+      const jira = result.live?.accounts.find(({ provider }) => provider === 'jira')
+      expect(jira).toMatchObject({ status: 'unavailable' })
+      expect(jira?.connect).toBeUndefined()
+    })
   })
   describe('a caller with no connected source', () => {
     const summaries = () =>

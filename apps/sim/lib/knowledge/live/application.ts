@@ -544,13 +544,14 @@ function nothingSearchedGuidance(
 
 /**
  * Why a native query reached no account. Only a source the caller can connect themselves is a
- * `reconnect`, the status that carries where to connect it.
+ * `reconnect`, the status that carries where to connect it. `approvals` is null when no organization
+ * decides, and undefined when they could not be read.
  */
 function unreachedQueryStatus(
   { provider, accountId }: NativeSearchQuery,
   source: string | undefined,
   connected: readonly LiveAccount[],
-  approvals: ReadonlyMap<string, boolean> | null
+  approvals: ReadonlyMap<string, boolean> | null | undefined
 ): Pick<LiveSearchAccountStatus, 'status' | 'message'> {
   if (source && source !== provider)
     return { status: 'unavailable', message: `The source filter leaves ${provider} out.` }
@@ -559,6 +560,11 @@ function unreachedQueryStatus(
     return {
       status: 'unavailable',
       message: `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`,
+    }
+  if (approvals === undefined)
+    return {
+      status: 'unavailable',
+      message: `Not searched: no ${provider} account could be found for you. Try again.`,
     }
   if (approvals && approvals.get(provider) !== true)
     return {
@@ -693,7 +699,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       ([, query]) => !reachable.some((account) => targetsAccount(query, account))
     )
     /** Read beside the search so results never wait on it; it only words the unreached statuses. */
-    const approvals = unreached.length ? loadSearchApprovals(input).catch(() => null) : null
+    const approvals = unreached.length ? loadSearchApprovals(input).catch(() => undefined) : null
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
     const eligible = reachable.filter(
       (account) =>
