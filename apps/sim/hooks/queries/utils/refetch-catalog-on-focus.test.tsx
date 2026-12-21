@@ -88,9 +88,15 @@ describe('catalog refetch on window focus', () => {
   })
 
   it('never refetches on focus in a browser tab', async () => {
-    await open(false)
+    await open(
+      false,
+      <>
+        <Catalogs />
+        <BlockVisibility />
+      </>
+    )
     await returnAfter(120)
-    expect(requests).toHaveBeenCalledTimes(2)
+    expect(requests).toHaveBeenCalledTimes(3)
   })
 
   it('refreshes block visibility on desktop focus once it is a minute old', async () => {
