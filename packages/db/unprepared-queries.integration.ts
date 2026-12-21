@@ -105,4 +105,12 @@ describe('unprepared queries sent in one round trip', () => {
     await expect(transaction).rejects.toThrow()
     await expect(read('later')).resolves.toBe('later')
   })
+
+  it('types an array or object parameter before sending it', async () => {
+    const [row] = await db.execute<{ ids: string[]; doc: { a: number[] } }>(
+      sql`SELECT ${sql.param(['a', 'b,c'])}::text[] AS ids, ${sql.param({ a: [1, 2] })}::jsonb AS doc`
+    )
+
+    expect(row).toEqual({ ids: ['a', 'b,c'], doc: { a: [1, 2] } })
+  })
 })
