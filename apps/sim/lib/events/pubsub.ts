@@ -49,6 +49,8 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
   private subscribed: Promise<void> = Promise.resolve()
   private markSubscribed: () => void = noop
   private readyListeners = new Set<() => void>()
+  /** Settles with the latest publication, and so after every earlier one on the connection. */
+  private lastPublish: Promise<unknown> = Promise.resolve()
 
   constructor(
     redisUrl: string,
@@ -127,7 +129,7 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
   }
 
   publish(event: T): void {
-    this.pub.publish(this.config.channel, JSON.stringify(event)).catch((err) => {
+    this.lastPublish = this.pub.publish(this.config.channel, JSON.stringify(event)).catch((err) => {
       logger.error(`Failed to publish to ${this.config.label}:`, err)
     })
   }
@@ -174,7 +176,8 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
     this.sub.on('error', noop)
 
     this.sub.unsubscribe().catch(noop)
-    this.pub.quit().catch(noop)
+    // On a connection still starting, ioredis sends QUIT at once and drops what it has queued.
+    this.lastPublish.then(() => this.pub.quit()).catch(noop)
     this.sub.quit().catch(noop)
     logger.info(`${this.config.label} Redis pub/sub disposed`)
   }
