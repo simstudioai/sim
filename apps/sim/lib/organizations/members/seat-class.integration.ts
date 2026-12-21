@@ -94,7 +94,7 @@ import {
 } from '@/lib/invitations/core'
 import { createPendingInvitation } from '@/lib/invitations/send'
 import { availableFirstParty } from '@/lib/knowledge/live/first-party'
-import { loadMeetingReader } from '@/lib/meetings/access'
+import { holdMembership, loadMeetingReader } from '@/lib/meetings/access'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { openMeetingChat } from '@/lib/meetings/chat'
 import { isMeetingChatReadable } from '@/lib/meetings/chat-access'
@@ -742,6 +742,10 @@ describe('Search-only members in PostgreSQL', () => {
     expect(await isMeetingChatReadable(actor, chatId)).toBe(false)
     expect(await sources('search')).toEqual([])
     expect(await importsMeetings()).toBe(false)
+    /** A recording rechecks the seat under the membership lock it holds while it starts. */
+    await expect(db.transaction((tx) => holdMembership(tx, actor))).rejects.toMatchObject({
+      detailCode: 'PLATFORM_SEAT_REQUIRED',
+    })
   })
 
   it('limits a Search-only member’s key by the organization’s plan there and nowhere else', async () => {

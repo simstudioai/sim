@@ -27,6 +27,7 @@ const hoisted = vi.hoisted(() => ({
   rateLimit: vi.fn(),
   afterResponse: vi.fn<(task: () => Promise<void>) => void>(),
   recordActivity: vi.fn(),
+  recordSearchRequest: vi.fn(),
   listPeople: vi.fn(),
   getPerson: vi.fn(),
   searchExperts: vi.fn(),
@@ -46,6 +47,9 @@ vi.mock('@/lib/knowledge/application/api-key-audit', () => ({
   withApiKeyCallAudit: (_call: unknown, run: () => Promise<unknown>) => run(),
 }))
 vi.mock('@/lib/core/utils/after-response', () => ({ afterResponse: hoisted.afterResponse }))
+vi.mock('@/lib/billing/search-requests/record', () => ({
+  recordSearchRequest: hoisted.recordSearchRequest,
+}))
 vi.mock('@/ee/sim-search/lib/mcp/activity', () => ({
   recordOrganizationSearchMcpActivity: hoisted.recordActivity,
 }))
@@ -587,6 +591,44 @@ describe('MCP tool completion records', () => {
         durationMs: expect.any(Number),
       }
     )
+  })
+})
+
+describe('Search request records', () => {
+  const recorded = () => mocks.recordSearchRequest.mock.calls.map(([request]) => request.outcome)
+
+  it('records a call Sim declined as refused, keeping it an error in the activity record', async () => {
+    create()
+    mocks.liveSearch.mockRejectedValueOnce(new OrchestrationError('forbidden', 'Denied'))
+    await call('search', { query: 'launch' })
+    expect(recorded()).toEqual(['refused'])
+    expect(getMockLogger('KnowledgeMcp').info).toHaveBeenCalledWith(
+      'Knowledge MCP tool completed',
+      expect.objectContaining({ outcome: 'error' })
+    )
+  })
+
+  it('records no request for a call the rate limit turned away before it started', async () => {
+    create()
+    mocks.rateLimit.mockResolvedValueOnce(new Response(null, { status: 429 }))
+    await call('search', { query: 'launch' })
+    expect(mocks.liveSearch).not.toHaveBeenCalled()
+    expect(recorded()).toEqual([])
+  })
+
+  it('records a call that reached the rate limit partway through', async () => {
+    create()
+    mocks.rateLimit
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    mocks.searchExperts.mockImplementation(
+      async ({ input }: { input: { admitReads: (accounts: number) => Promise<void> } }) => {
+        await input.admitReads(3)
+        return { experts: [], sources: [], coverage: 'complete' }
+      }
+    )
+    await call('search_experts', { query: 'billing' })
+    expect(recorded()).toEqual(['rate_limited'])
   })
 })
 

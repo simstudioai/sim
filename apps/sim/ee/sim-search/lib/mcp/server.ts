@@ -8,7 +8,7 @@ import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
 import { recordSearchRequest } from '@/lib/billing/search-requests/record'
-import { searchRequester } from '@/lib/billing/search-requests/track'
+import { searchFailureResult, searchRequester } from '@/lib/billing/search-requests/track'
 import { SEARCH_TOOL_REQUEST_TYPES } from '@/lib/billing/search-requests/types'
 import { admitsPersonalApiKey, type ApplicationOperation } from '@/lib/core/application'
 import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
@@ -107,6 +107,10 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
     const requestId = generateId()
     const signal = AbortSignal.any([request.signal, toolSignal])
     let outcome: SearchMcpActivityInput['outcome'] = 'error'
+    /** A call the rate limit turned away before it started is not a Search request. */
+    let turnedAway = false
+    /** A Search request that Sim declined; the activity record has no such outcome and keeps `error`. */
+    let refused = false
     let resultChars: number | undefined
     try {
       signal.throwIfAborted()
@@ -114,6 +118,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       signal.throwIfAborted()
       if (limited) {
         outcome = 'rate_limited'
+        turnedAway = true
         return toolError(rateLimitMessage(limited))
       }
       const charge = async (more: number) => {
@@ -131,6 +136,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       return result
     } catch (error) {
       if (signal.aborted) outcome = 'cancelled'
+      else if (outcome !== 'rate_limited') refused = searchFailureResult(error) === 'refused'
       const message = callerErrorMessage(error)
       if (message) return toolError(message)
       logger.error('Knowledge MCP operation failed', { operation: operation.id, error })
@@ -157,15 +163,16 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         resultChars,
       })
       afterResponse(() => recordOrganizationSearchMcpActivity(activity))
-      await recordSearchRequest({
-        id: requestId,
-        ...searchRequester(principal),
-        organizationId,
-        type: SEARCH_TOOL_REQUEST_TYPES[toolName],
-        surface: 'mcp',
-        startedAt: requestedAt,
-        outcome,
-      })
+      if (!turnedAway)
+        await recordSearchRequest({
+          id: requestId,
+          ...searchRequester(principal),
+          organizationId,
+          type: SEARCH_TOOL_REQUEST_TYPES[toolName],
+          surface: 'mcp',
+          startedAt: requestedAt,
+          outcome: refused ? 'refused' : outcome,
+        })
     }
   }
 
