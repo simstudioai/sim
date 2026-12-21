@@ -150,6 +150,49 @@ describe('an Outlook poll whose process dies while handing over an email', () =>
   }, 15_000)
 })
 
+describe('an Outlook poll still running when its trigger is turned back on', () => {
+  it('keeps the position the switch set, so mail from the pause does not run', async () => {
+    mailbox = [
+      {
+        id: 'before',
+        internetMessageId: '<before@example.com>',
+        receivedDateTime: '2026-12-18T08:59:30Z',
+      },
+      {
+        id: 'paused',
+        internetMessageId: '<paused@example.com>',
+        receivedDateTime: '2026-12-18T09:30:00Z',
+      },
+    ]
+    const ran: string[] = []
+    const handover = createDeferred<{ success: boolean }>()
+    mockProcessEvent.mockImplementation((_webhook, _workflow, { email }) => {
+      ran.push(email.id)
+      return handover.promise
+    })
+    const poll = pollAt(STARTED_AT)
+    await vi.waitFor(() => expect(ran).toEqual(['before']))
+
+    const enabledAt = STARTED_AT + 60 * MINUTE
+    vi.setSystemTime(enabledAt)
+    await db
+      .update(webhook)
+      .set({ providerConfig: { lastCheckedTimestamp: new Date(enabledAt).toISOString() } })
+      .where(eq(webhook.id, webhookId))
+    handover.resolve({ success: true })
+    await poll
+
+    const [saved] = await db
+      .select({ providerConfig: webhook.providerConfig })
+      .from(webhook)
+      .where(eq(webhook.id, webhookId))
+    const position = (saved.providerConfig as { lastCheckedTimestamp: string }).lastCheckedTimestamp
+    expect(Date.parse(position)).toBe(enabledAt)
+    await pollAt(enabledAt + 2 * MINUTE)
+    expect(ran).toEqual(['before'])
+  }, 15_000)
+})
+
 describe('two Outlook polls of one trigger that finish together', () => {
   it('both keep what they handled, so emails the workflow moved do not run again', async () => {
     mailbox = [

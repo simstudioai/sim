@@ -427,10 +427,12 @@ export async function setLiveTriggersEnabled(input: {
       if (input.webhookIds.length > 0) {
         /**
          * Only a poller records backoff, and only an object config can hold it. An Outlook trigger
-         * also forgets where it read to, so it starts from now instead of running the mail that
-         * arrived while it was off.
+         * also reads on from now instead of running the mail that arrived while it was off. The
+         * position is set rather than cleared, since a poll still running from before saves a
+         * position that never moves back.
          */
-        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN (${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text - (CASE WHEN ${webhook.provider} = 'outlook' THEN ARRAY['lastCheckedTimestamp', 'handledEmails'] ELSE ARRAY[]::text[] END))::json ELSE ${webhook.providerConfig} END`
+        const isOutlook = sql`${webhook.provider} = 'outlook'`
+        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN ((${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text - (CASE WHEN ${isOutlook} THEN ARRAY['handledEmails'] ELSE ARRAY[]::text[] END)) || (CASE WHEN ${isOutlook} THEN jsonb_build_object('lastCheckedTimestamp', ${now.toISOString()}::text) ELSE '{}'::jsonb END))::json ELSE ${webhook.providerConfig} END`
         const rows = await tx
           .update(webhook)
           .set(

@@ -777,8 +777,11 @@ check('enabling a poller clears its failures and backoff but keeps its config', 
   expect(row.providerConfig).toEqual({ labelIds: ['INBOX'] })
 
   /** Mail that arrived while an Outlook trigger was off is not run when it is turned back on. */
+  const enabledAt = Date.now()
   await setBlock('outlook', true)
-  expect((await webhookRow(outlookWebhookId)).providerConfig).toEqual({ folderIds: ['inbox'] })
+  const outlook = (await webhookRow(outlookWebhookId)).providerConfig as Record<string, unknown>
+  expect(outlook).toEqual({ folderIds: ['inbox'], lastCheckedTimestamp: expect.any(String) })
+  expect(Date.parse(String(outlook.lastCheckedTimestamp))).toBeGreaterThanOrEqual(enabledAt - 1000)
 
   const scalar = await setBlock('scalar', true)
   expect(scalar.changes).toHaveLength(1)
