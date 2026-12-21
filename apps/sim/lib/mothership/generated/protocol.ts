@@ -105,7 +105,10 @@ export const ModelSelectionSchema = z
   );
 export type ModelSelection = z.infer<typeof ModelSelectionSchema>;
 
-/** Desktop capabilities and bounded session hints, supplied by Sim for this turn. */
+/**
+ * Desktop capabilities and bounded session hints, supplied by Sim for this turn. Unknown keys are
+ * stripped, not rejected, so a retired key an older Sim still sends (`waitForUser`) parses.
+ */
 export const DesktopContextSchema = z.object({
   /** The desktop host OS; absent from builds that predate Windows support, which means macOS. */
   platform: z.enum(["darwin", "win32", "linux"]).optional(),
@@ -115,12 +118,6 @@ export const DesktopContextSchema = z.object({
   /** The desktop runs browser_fill_saved_login; absent from builds that predate it. */
   browserSavedLogins: z.boolean().optional(),
   browser: z.boolean().default(false),
-  /**
-   * Sim shows a `wait_for_user` call as its reason with a Done button and settles it on Done, a
-   * chat message or its timeout. Absent from Sims that cannot, which keep the agent ending its
-   * turn to wait instead.
-   */
-  waitForUser: z.boolean().default(false),
   terminal: z.boolean().default(false),
   terminals: z
     .array(
@@ -356,7 +353,7 @@ export const TOOL_DEADLINE_SETTLE_MARGIN_MS = 90_000;
 /**
  * The tool the agent calls when it is truly blocked on the user in the desktop browser (signing
  * in, a second factor, a captcha). The run parks until Sim settles it: Done, a chat message or
- * the call's timeout. Offered only when {@link DesktopContext.waitForUser} is set.
+ * the call's timeout. Offered whenever {@link DesktopContext.browser} is set.
  */
 export const WAIT_FOR_USER_TOOL = "wait_for_user";
 /** How long a `wait_for_user` call waits for the user before Sim settles it as unanswered. */

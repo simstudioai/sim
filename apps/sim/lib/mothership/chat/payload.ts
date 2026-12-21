@@ -105,8 +105,6 @@ interface BuildPayloadParams {
   computerUseAppCommands?: boolean
   /** The desktop shell runs `browser_fill_saved_login`. */
   browserSavedLogins?: boolean
-  /** The renderer shows a wait for the user with its Done button and answers it. */
-  waitForUser?: boolean
   terminals?: Array<{
     id: string
     cwd?: string
@@ -566,9 +564,6 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
           desktop: {
             ...(params.desktopLocalFiles ? { localFiles: true } : {}),
             browser: params.browser === true,
-            // Only a renderer that shows the Done button may be offered the wait: a tab still on an
-            // older bundle would leave the run parked until the wait runs out.
-            waitForUser: params.browser === true && params.waitForUser === true,
             terminal: params.terminalCapable === true,
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),

@@ -175,8 +175,6 @@ const ChatMessageSchema = z
         platform: z.enum(DESKTOP_PLATFORMS).optional(),
         computerUseAppCommands: z.boolean().optional(),
         browserSavedLogins: z.boolean().optional(),
-        /** This renderer shows a wait for the user with its Done button. */
-        waitForUser: z.boolean().optional(),
         terminals: z
           .array(
             z.object({
@@ -305,7 +303,6 @@ type UnifiedChatBranch =
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
         browserSavedLogins?: boolean
-        waitForUser?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -351,7 +348,6 @@ type UnifiedChatBranch =
         desktopPlatform?: DesktopPlatform
         computerUseAppCommands?: boolean
         browserSavedLogins?: boolean
-        waitForUser?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -656,7 +652,6 @@ async function resolveBranch(params: {
           desktopPlatform: payloadParams.desktopPlatform,
           computerUseAppCommands: payloadParams.computerUseAppCommands,
           browserSavedLogins: payloadParams.browserSavedLogins,
-          waitForUser: payloadParams.waitForUser,
           terminals: payloadParams.terminals,
           browserSessions: payloadParams.browserSessions,
         }),
@@ -724,7 +719,6 @@ async function resolveBranch(params: {
         desktopPlatform: payloadParams.desktopPlatform,
         computerUseAppCommands: payloadParams.computerUseAppCommands,
         browserSavedLogins: payloadParams.browserSavedLogins,
-        waitForUser: payloadParams.waitForUser,
         terminals: payloadParams.terminals,
         browserSessions: payloadParams.browserSessions,
       }),
@@ -1266,7 +1260,6 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
                 browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
-                waitForUser: body.desktopCapabilities?.waitForUser === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1298,7 +1291,6 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 desktopPlatform: body.desktopCapabilities?.platform,
                 computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
                 browserSavedLogins: body.desktopCapabilities?.browserSavedLogins === true,
-                waitForUser: body.desktopCapabilities?.waitForUser === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
