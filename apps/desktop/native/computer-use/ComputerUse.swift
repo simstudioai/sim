@@ -899,11 +899,14 @@ func axRect(position rawPosition: CFTypeRef?, size rawSize: CFTypeRef?) -> CGRec
           [position.x, position.y, size.width, size.height].allSatisfy(\.isFinite) else { return nil }
     return CGRect(origin: position, size: size)
 }
+/// The processes that show macOS permission, downloaded-software and administrator-password prompts, lowercased.
+/// Their prompts stay above every app, so activating another app does not uncover it.
+let SYSTEM_PROMPT_APPS: Set<String> = ["com.apple.usernotificationcenter", "com.apple.coreservices.uiagent", "com.apple.securityagent"]
 /// Apps computer use never operates, lowercased: macOS security settings, password managers, apps whose
 /// primary purpose is running shell commands or scripts (terminals, Script Editor, Automator, Shortcuts),
 /// since shell access goes through the Terminal tool's own opt-in, disk, process and installer utilities,
-/// and the system prompts below. Apps that merely embed a terminal, such as editors, stay usable.
-let PROTECTED_APPS: Set<String> = [
+/// and `SYSTEM_PROMPT_APPS`. Apps that merely embed a terminal, such as editors, stay usable.
+let PROTECTED_APPS: Set<String> = SYSTEM_PROMPT_APPS.union([
     "com.apple.systempreferences", "com.apple.keychainaccess", "com.apple.passwords",
     "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop",
     "org.keepassxc.keepassxc", "com.lastpass.lastpass", "in.sinew.enpass-desktop", "me.proton.pass.electron",
@@ -911,12 +914,10 @@ let PROTECTED_APPS: Set<String> = [
     "com.apple.terminal", "com.googlecode.iterm2", "dev.warp.warp-stable", "com.mitchellh.ghostty",
     "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby",
     "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
-    // Erasing disks, ending any process, installing system software, and the prompts that grant an app
-    // permissions, run downloaded software or take an administrator password.
+    // Erasing disks, ending any process and installing system software.
     "com.apple.diskutility", "com.apple.activitymonitor", "com.apple.installer", "com.apple.migrateassistant",
     "com.apple.bootcampassistant", "com.apple.directoryutility",
-    "com.apple.usernotificationcenter", "com.apple.coreservices.uiagent", "com.apple.securityagent",
-]
+])
 /// Whether computer use refuses an app: Sim's own apps and `PROTECTED_APPS`. Bundle identifiers match
 /// case-insensitively in Launch Services.
 func isProtectedApp(_ bundle: String) -> Bool {
@@ -1581,9 +1582,8 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
         // Naming the app on top tells the agent whether to bring its target forward or dismiss something.
         let app = owner > 0 ? NSRunningApplication(processIdentifier: owner) : nil
         let cover = app.map { " (" + [bounded($0.localizedName ?? "unknown app", 80), $0.bundleIdentifier.map { bounded($0, 120) }].compactMap { $0 }.joined(separator: ", ") + ")" } ?? ""
-        // A macOS prompt stays above the activated app, so activateFirst cannot clear it.
-        if app?.bundleIdentifier.map(isProtectedApp) == true {
-            throw ComputerError("window_occluded", "The target point is covered by a window that computer use does not operate\(cover), such as a macOS permission prompt, and it stays in front. Leave it for the user and keep going without that point: act on the target's elementId with set_value, perform_action or keys, reach it from another part of the window or another app, and mention the waiting prompt when you finish.")
+        if let bundle = app?.bundleIdentifier, SYSTEM_PROMPT_APPS.contains(bundle.lowercased()) {
+            throw ComputerError("window_occluded", "The target point is covered by a macOS prompt\(cover) that computer use does not operate, and it stays in front. Leave it for the user and keep going without that point: act on the target's elementId with set_value, perform_action or keys, reach it from another part of the window or another app, and mention the waiting prompt when you finish.")
         }
         throw ComputerError("window_occluded", "The target point is covered by another app's window\(cover). To bring this app forward, retry this action with the same snapshot and activateFirst: true; otherwise dismiss what covers it and observe again.")
     }
