@@ -1012,8 +1012,11 @@ describe('VariableResolver function block inputs', () => {
     ).rejects.toThrow('This execution value is too large to inline')
   })
 
-  it('fails nested large value refs for JavaScript instead of leaking ref markers', async () => {
-    const { block, ctx } = createResolver('javascript')
+  it.each([
+    { language: 'python', code: 'return len(<Producer.result>["rows"])' },
+    { language: 'javascript', code: "import _ from 'lodash'\nreturn _.size(<Producer.result>)" },
+  ])('fails nested large value refs where $language has no lazy helpers', async (runtime) => {
+    const { block, ctx } = createResolver(runtime.language)
     const state = new ExecutionState()
     state.setBlockOutput('producer', {
       result: {
@@ -1045,7 +1048,7 @@ describe('VariableResolver function block inputs', () => {
       largeResolver.resolveInputsForFunctionBlock(
         largeCtx,
         'function',
-        { code: 'return <Producer.result>.rows.length' },
+        { code: runtime.code },
         block
       )
     ).rejects.toThrow('This execution value contains nested large values')
