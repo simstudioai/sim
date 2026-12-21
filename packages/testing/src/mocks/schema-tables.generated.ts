@@ -1843,6 +1843,7 @@ export const GENERATED_SCHEMA_TABLES = {
   auditLog: [
     'id',
     'workspaceId',
+    'organizationId',
     'actorId',
     'action',
     'resourceType',

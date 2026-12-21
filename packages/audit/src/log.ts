@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { auditLog, db, user } from '@sim/db'
+import { auditLog, db, user, workspace } from '@sim/db'
 import { createLogger, getRequestContext } from '@sim/logger'
 import { createClientIpResolver } from '@sim/security/ip'
 import { generateShortId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
-import type { AuditActionType, AuditResourceTypeValue } from './types'
+import { eq, type SQL, sql } from 'drizzle-orm'
+import { type AuditActionType, AuditResourceType, type AuditResourceTypeValue } from './types'
 
 /** The audit actor id every Admin API action records; it has no user row and reads as "Admin API". */
 export const ADMIN_API_ACTOR_ID = 'admin-api'
@@ -201,6 +201,19 @@ function withoutPerson(served: AuditRequestContext): AuditRequestContext {
 }
 
 /**
+ * The organization an entry belongs to: its workspace's, read by the insert itself so no write waits
+ * for another query, or the one an organization-level entry names.
+ */
+function owningOrganization(params: AuditLogParams): string | SQL | null {
+  if (params.workspaceId) {
+    return sql`(select ${workspace.organizationId} from ${workspace} where ${workspace.id} = ${params.workspaceId})`
+  }
+  const named = params.metadata?.organizationId
+  if (typeof named === 'string' && named) return named
+  return params.resourceType === AuditResourceType.ORGANIZATION ? (params.resourceId ?? null) : null
+}
+
+/**
  * Build the `audit_log` row for an entry. Shared by the single and batch
  * insert paths so the write shape cannot drift between them. Actor fields
  * are taken as-is — lazy actor resolution is layered on top by
@@ -220,6 +233,7 @@ function buildAuditRow(
   return {
     id,
     workspaceId: params.workspaceId || null,
+    organizationId: owningOrganization(params),
     actorId: actor.actorId,
     action: params.action,
     resourceType: params.resourceType,
