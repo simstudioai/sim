@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipTag } from '@sim/emcn'
+import { Badge, ChipTag } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
 import {
   dataDrainIdParam,
   dataDrainIdUrlKeys,
@@ -24,6 +25,20 @@ import { CADENCE_LABELS, DESTINATION_LABELS, SOURCE_LABELS } from '@/ee/data-dra
 
 interface DataDrainsSettingsProps {
   organizationId: string
+}
+
+interface DrainBadgeProps {
+  drain: ListedDataDrain
+}
+
+/** Marks a drain that is off or keeps failing. */
+function DrainBadge({ drain }: DrainBadgeProps) {
+  if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
+  return drain.failing ? (
+    <Badge variant='red' size='sm' dot>
+      Failing
+    </Badge>
+  ) : null
 }
 
 export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) {
@@ -132,7 +147,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
               onClick={() => void setSelectedDrainId(drain.id)}
               clickLabel={`Open ${drain.name}`}
               navigable
-              badge={!drain.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined}
+              badge={<DrainBadge drain={drain} />}
             />
           ))}
           {filteredDrains.length === 0 && (

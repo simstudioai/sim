@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Chip, ChipConfirmModal, ChipTag, Label, Switch, Tooltip, toast } from '@sim/emcn'
+import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
+import { Chip, ChipConfirmModal, ChipTag, Label, Switch, toast, Tooltip } from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -12,7 +13,10 @@ import { useSession } from '@/lib/auth/client'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { formatApiKeyCaption } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
+import {
+  apiKeyTags,
+  formatApiKeyCaption,
+} from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
@@ -37,6 +41,7 @@ const logger = createLogger('ApiKeys')
 /** Stable empty references so memoized derivations don't re-run while data loads. */
 const EMPTY_KEYS: ApiKey[] = []
 const EMPTY_KEY_NAMES: string[] = []
+const EMPTY_SCOPES: PersonalApiKeyScope[] = []
 
 /** Copies an API key's name and confirms with a toast. */
 function copyKeyName(name: string) {
@@ -48,12 +53,16 @@ interface ApiKeyRowBadgeProps {
   apiKey: ApiKey
 }
 
-/** The row caption: last use and expiry, after a tag when the key is read-only. */
+/** The row caption: last use and expiry, after tags for what the key may do. */
 function ApiKeyRowBadge({ apiKey }: ApiKeyRowBadgeProps) {
   return (
     <span className='flex items-center gap-2'>
-      {apiKey.access === 'read' && <ChipTag variant='gray'>Read only</ChipTag>}
-      <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+      {apiKeyTags(apiKey).map((tag) => (
+        <ChipTag key={tag} variant='gray'>
+          {tag}
+        </ChipTag>
+      ))}
+      <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
         {formatApiKeyCaption(apiKey)}
       </span>
     </span>
@@ -89,13 +98,26 @@ interface ApiKeysProps {
   scope?: ApiKeyScope
 }
 
-export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
+export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
   const { data: session } = useSession()
   const userId = session?.user?.id
   const params = useParams<{ workspaceId?: string }>()
   const workspaceId = (params?.workspaceId as string) || ''
   const hostContext = useOptionalWorkspaceHostContext()
   const workspacePermissions = useUserPermissionsContext()
+  /**
+   * The raw group config, not `usePermissionConfig` — that hook also projects
+   * block and model availability, which would pull the block registry into this
+   * settings page's module graph for one boolean.
+   */
+  const permissionConfigQuery = useUserPermissionConfig(workspaceId)
+
+  /** A group that withholds API keys leaves only the viewer's own: the workspace's are refused. */
+  const scope: ApiKeyScope =
+    requestedScope === 'combined' &&
+    capabilityDeniedBy('api_keys.manage', permissionConfigQuery.data?.config ?? null)
+      ? 'personal'
+      : requestedScope
   const isWorkspaceScope = scope === 'workspace'
   const isPersonalScope = scope === 'personal'
   const isCombinedScope = scope === 'combined'
@@ -108,7 +130,9 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
     isLoading: isLoadingKeys,
     error: apiKeysError,
     refetch: refetchApiKeys,
-  } = useApiKeys(workspaceId, scope)
+  } = useApiKeys(workspaceId, scope, {
+    enabled: requestedScope !== 'combined' || !permissionConfigQuery.isLoading,
+  })
   const deleteApiKeyMutation = useDeleteApiKey()
   const updateSettingsMutation = useUpdateWorkspaceApiKeySettings()
 
@@ -116,14 +140,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
   const personalKeys = apiKeysData?.personalKeys ?? EMPTY_KEYS
   const conflicts = apiKeysData?.conflicts ?? EMPTY_KEY_NAMES
   const conflictNames = useMemo(() => new Set(conflicts), [conflicts])
-  const isLoading = isLoadingKeys
-
-  /**
-   * The raw group config, not `usePermissionConfig` — that hook also projects
-   * block and model availability, which would pull the block registry into this
-   * settings page's module graph for one boolean.
-   */
-  const permissionConfigQuery = useUserPermissionConfig(workspaceId)
+  const isLoading = isLoadingKeys || permissionConfigQuery.isLoading
 
   /**
    * Both layers have to agree. The workspace column is the coarse switch every
@@ -167,21 +184,25 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
     permissionPolicyReady &&
     !capabilityDeniedBy('personal_api_key.use', permissionConfigQuery.data?.config ?? null)
 
+  /**
+   * A workspace that refuses personal keys refuses only the General API: Search and the Assistant
+   * belong to the organization.
+   */
+  const offeredScopes = (apiKeysData?.availableScopes ?? EMPTY_SCOPES).filter(
+    (keyScope) => allowPersonalApiKeys || !isGeneralApiScope(keyScope)
+  )
+  const canCreatePersonalKeys = showsPersonalKeys && offeredScopes.length > 0
+
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [deleteKey, setDeleteKey] = useState<ApiKey | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
-  const defaultKeyType = isPersonalScope
-    ? 'personal'
-    : isCombinedScope && allowPersonalApiKeys
-      ? 'personal'
-      : 'workspace'
+  const defaultKeyType = isPersonalScope || canCreatePersonalKeys ? 'personal' : 'workspace'
   const createButtonDisabled =
     isLoading ||
     (Boolean(apiKeysError) && apiKeysData === undefined) ||
-    (isWorkspaceScope && !canManageWorkspaceKeys) ||
-    (isCombinedScope && !allowPersonalApiKeys && !canManageWorkspaceKeys)
+    (!canCreatePersonalKeys && !(showsWorkspaceKeys && canManageWorkspaceKeys))
 
   const filteredWorkspaceKeys = useMemo(() => {
     const term = searchTerm.trim().toLowerCase()
@@ -339,7 +360,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
                           }
                         />
                         {isConflict && (
-                          <p className='text-[var(--text-error)] text-caption leading-tight'>
+                          <p className='text-caption leading-tight text-[var(--text-error)]'>
                             Workspace API key with the same name overrides this. Rename your
                             personal key to use it.
                           </p>
@@ -404,8 +425,9 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
         onOpenChange={setIsCreateDialogOpen}
         workspaceId={workspaceId}
         existingKeyNames={[...workspaceKeys, ...personalKeys].map((k) => k.name)}
-        allowPersonalApiKeys={isPersonalScope || (isCombinedScope && allowPersonalApiKeys)}
-        canManageWorkspaceKeys={canManageWorkspaceKeys}
+        allowPersonalApiKeys={canCreatePersonalKeys}
+        personalScopes={offeredScopes}
+        canManageWorkspaceKeys={showsWorkspaceKeys && canManageWorkspaceKeys}
         defaultKeyType={defaultKeyType}
       />
 

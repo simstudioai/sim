@@ -6,20 +6,27 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { canonicalJson } from '@sim/utils/object'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type {
   V2CreatedOrganizationWorkspace,
   V2CreateOrganizationWorkspaceBody,
 } from '@/lib/api/contracts/v2/organizations'
+import { workspaceBudgetOperations } from '@/lib/billing/application/workspace-budgets/operations'
+import { creditsToDollars } from '@/lib/billing/credits/conversion'
+import { setWorkspaceBudget } from '@/lib/billing/organizations/workspace-budgets'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import { requireOrganizationApiKeyScope } from '@/lib/core/application/organization-api-key-authorization'
+import type { OrganizationContextFor } from '@/lib/core/application/organization-authorization'
+import { isHosted } from '@/lib/core/config/env-flags'
 import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { organizationOperations } from '@/lib/organizations/application/operations'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
 import { linkNewWorkspaceToPermissionGroup } from '@/lib/permission-groups/group-manager'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -50,8 +57,9 @@ interface CreateManagedWorkspaceResult {
  * apart from a different request that reuses it.
  */
 function fingerprintRequest(input: CreateManagedWorkspaceInput): string {
-  const { name, ownerUserId, permissionGroupId, context } = input
-  return sha256Hex(canonicalJson({ name, ownerUserId, permissionGroupId, context }))
+  const { name, ownerUserId, permissionGroupId, creditLimit, context } = input
+  /** An omitted field drops out of the JSON, so requests from before `creditLimit` keep their fingerprint. */
+  return sha256Hex(canonicalJson({ name, ownerUserId, permissionGroupId, creditLimit, context }))
 }
 
 /**
@@ -96,7 +104,6 @@ async function findRequestedWorkspace(
     .select({ id: permissionGroupWorkspace.permissionGroupId })
     .from(permissionGroupWorkspace)
     .where(eq(permissionGroupWorkspace.workspaceId, existing.id))
-    .orderBy(asc(permissionGroupWorkspace.createdAt))
     .limit(1)
   return {
     id: existing.id,
@@ -114,19 +121,34 @@ async function findRequestedWorkspace(
  * that governs it. The workspace, the owner's admin access, the group's target and the audit
  * record commit together. It is not subject to the default group's `workspace.create`, which
  * governs members creating their own, and only the organization's owners and admins can delete it.
+ * A `creditLimit` sets the workspace's monthly credit budget in the same transaction; an
+ * organization key sending one also needs the budget write's `usage-limits:write` scope.
  */
 export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.createWorkspace,
   async execute({
     principal,
     input,
+    context: authority,
     request,
   }: {
     principal: Principal
     input: CreateManagedWorkspaceInput
+    context: OrganizationContextFor<typeof organizationOperations.createWorkspace>
     request?: OrchestrationRequestContext
   }): Promise<CreateManagedWorkspaceResult> {
-    const { organizationId, name, ownerUserId, permissionGroupId, context } = input
+    const { organizationId, name, ownerUserId, permissionGroupId, creditLimit, context } = input
+    if (creditLimit !== undefined) {
+      if (!isHosted) {
+        throw new OrchestrationError(
+          'validation',
+          'creditLimit is not available on this deployment: workspace credit budgets apply only on Sim-hosted plans'
+        )
+      }
+      if (principal.kind === 'organization_api_key') {
+        requireOrganizationApiKeyScope(principal, workspaceBudgetOperations.update)
+      }
+    }
     const externalRef = context?.externalRef ?? null
     const requestFingerprint = externalRef ? fingerprintRequest(input) : null
 
@@ -142,7 +164,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     const [planActive, [ownerMembership]] = await Promise.all([
       isOrganizationWorkspacePlanActive(organizationId),
       db
-        .select({ id: member.id })
+        .select({ seatClass: member.seatClass })
         .from(member)
         .where(and(eq(member.organizationId, organizationId), eq(member.userId, ownerUserId)))
         .limit(1),
@@ -156,6 +178,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     if (!ownerMembership) {
       throw new OrchestrationError('validation', 'ownerUserId is not a member of this organization')
     }
+    assertSeatClassAllowsWorkspaces(ownerMembership.seatClass)
 
     let created: V2CreatedOrganizationWorkspace
     try {
@@ -180,6 +203,33 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
           })
         }
 
+        if (creditLimit !== undefined) {
+          await setWorkspaceBudget(tx, {
+            organizationId,
+            workspaceId: createdWorkspace.id,
+            limitDollars: creditsToDollars(creditLimit),
+            setBy: 'userId' in authority ? authority.userId : null,
+          })
+          await recordUseCaseAuditTx(
+            tx,
+            {
+              operation: organizationOperations.createWorkspace,
+              workspaceId: createdWorkspace.id,
+              organizationId,
+              principal,
+              request,
+            },
+            {
+              action: AuditAction.WORKSPACE_USAGE_BUDGET_CHANGED,
+              resourceType: AuditResourceType.WORKSPACE,
+              resourceId: createdWorkspace.id,
+              resourceName: name,
+              description: `Set the workspace credit budget to ${creditLimit} credits per month`,
+              metadata: { creditLimit, previousCreditLimit: null },
+            }
+          )
+        }
+
         await recordUseCaseAuditTx(
           tx,
           {
@@ -201,6 +251,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
               managedByOrganization: true,
               ownerUserId,
               permissionGroupId: permissionGroupId ?? null,
+              creditLimit: creditLimit ?? null,
               requestContext: context ?? null,
             },
           }

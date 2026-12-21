@@ -223,8 +223,7 @@ export interface JumpCloudApplicationIdParams extends JumpCloudAuthParams {
 }
 
 export interface JumpCloudApplicationIdPageParams
-  extends JumpCloudApplicationIdParams,
-    JumpCloudPageParams {}
+  extends JumpCloudApplicationIdParams, JumpCloudPageParams {}
 
 export interface JumpCloudApplicationGroupParams extends JumpCloudApplicationIdParams {
   groupId: string

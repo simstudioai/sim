@@ -9,7 +9,6 @@ import {
 } from '@/hooks/queries/environment'
 import { pendingInvitationsQueryOptions } from '@/hooks/queries/invitations'
 import { mcpServersQueryOptions } from '@/hooks/queries/mcp'
-import { organizationBillingSummaryOptions } from '@/hooks/queries/organization-billing-summary'
 import { subscriptionDataQueryOptions } from '@/hooks/queries/subscription-data'
 import { workspaceCredentialListQueryOptions } from '@/hooks/queries/utils/fetch-workspace-credentials'
 import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
@@ -45,9 +44,7 @@ export const SECTION_MODULES = {
   organization: () =>
     import('@/app/workspace/[workspaceId]/settings/components/team-management/team-management'),
   'workflow-mcp-servers': () =>
-    import(
-      '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'
-    ),
+    import('@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'),
   'access-control': () => import('@/ee/access-control/components/access-control'),
   requests: () => import('@/ee/access-requests/components/access-requests-settings'),
   'custom-blocks': () => import('@/ee/custom-blocks/components/custom-blocks'),
@@ -86,18 +83,11 @@ const SETTINGS_QUERY_WARMERS: Partial<
     prefetchQueryOnIntent(queryClient, mcpServersQueryOptions(workspaceId)),
   'workflow-mcp-servers': (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, workflowMcpServersQueryOptions(workspaceId)),
-  billing: (queryClient, { billingOrganizationId }) => {
-    if (billingOrganizationId) {
-      prefetchQueryOnIntent(queryClient, organizationBillingSummaryOptions(billingOrganizationId))
-      return
-    }
-    prefetchQueryOnIntent(queryClient, subscriptionDataQueryOptions(false))
-  },
+  billing: (queryClient) => prefetchQueryOnIntent(queryClient, subscriptionDataQueryOptions(false)),
 }
 
 export interface SettingsQueryWarmContext {
   workspaceId: string
-  billingOrganizationId: string | null
 }
 
 /**

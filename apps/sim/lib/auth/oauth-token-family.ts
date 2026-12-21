@@ -1,3 +1,4 @@
+import type { AuditLogParams } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   oauthAccessToken,
@@ -15,6 +16,7 @@ import { generateId } from '@sim/utils/id'
 import { symmetricDecrypt } from 'better-auth/crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
+import { recordOAuthGrantAudit } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
@@ -54,14 +56,12 @@ export interface RotateOAuthRefreshTokenInput {
   refreshToken: string
   requestedScopes?: string[]
   resource?: string
+  /** The client's request, for the audit entry a reused token leaves. */
+  request?: AuditLogParams['request']
 }
 
 export type OAuthProtocolErrorCode =
-  | 'invalid_client'
-  | 'invalid_grant'
-  | 'invalid_scope'
-  | 'unauthorized_client'
-  | 'invalid_target'
+  'invalid_client' | 'invalid_grant' | 'invalid_scope' | 'unauthorized_client' | 'invalid_target'
 
 export type OAuthProtocolResult<T> =
   | { success: true; value: T }
@@ -297,8 +297,9 @@ export async function rotateOAuthRefreshToken(
   const nextAccessBody = generateSecureToken(32)
   const nextRefreshId = generateId()
   const nextAccessId = generateId()
+  const replay: { token?: RefreshTokenRow } = {}
 
-  return database.transaction(async (tx) => {
+  const result = await database.transaction<OAuthProtocolResult<OAuthTokenPair>>(async (tx) => {
     await acquireOrganizationUserMutationLocks(tx, {
       userId: provisionalToken.userId,
       organizationIds: organizationId ? [organizationId] : [],
@@ -405,6 +406,14 @@ export async function rotateOAuthRefreshToken(
       family.expiresAt <= rotationTime ||
       currentToken.generation !== family.currentGeneration
     ) {
+      if (
+        currentToken &&
+        currentToken.expiresAt > rotationTime &&
+        family.expiresAt > rotationTime &&
+        (currentToken.revoked || currentToken.generation !== family.currentGeneration)
+      ) {
+        replay.token = currentToken
+      }
       await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
       return protocolError('invalid_grant', 'Refresh token is invalid or has already been used.')
     }
@@ -428,7 +437,11 @@ export async function rotateOAuthRefreshToken(
     /** permission-group-enforced: oauth_apps.use, oauth_apps.client — serialize the current policy with admin updates before consuming the token. */
     if (organizationId && permissionRegimeActive) {
       await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
-      const config = await getEntitledOrganizationPermissionConfig(organizationId, tx)
+      const config = await getEntitledOrganizationPermissionConfig(
+        organizationId,
+        provisionalToken.userId,
+        tx
+      )
       if (capabilityDeniedBy('oauth_apps.use', config)) {
         return protocolError('invalid_grant', capabilityRefusal('oauth_apps.use'))
       }
@@ -499,11 +512,27 @@ export async function rotateOAuthRefreshToken(
       },
     }
   })
+
+  if (replay.token) {
+    await recordOAuthGrantAudit({
+      event: 'refresh_token_reused',
+      userId: replay.token.userId,
+      clientId: replay.token.clientId,
+      scopes: replay.token.scopes,
+      request: input.request,
+    })
+  }
+  return result
 }
 
 /** Revokes one refresh family or one opaque access token. Unknown tokens are a successful no-op. */
 export async function revokeOAuthToken(
-  input: { credentials: OAuthClientCredentials; token: string },
+  input: {
+    credentials: OAuthClientCredentials
+    token: string
+    /** The client's request, for the audit entry of a grant it gives up. */
+    request?: AuditLogParams['request']
+  },
   database: OAuthDatabase = db
 ): Promise<OAuthProtocolResult<undefined>> {
   const clientAuthentication = await authenticateClient(
@@ -519,7 +548,8 @@ export async function revokeOAuthToken(
       return { success: true, value: undefined }
     }
 
-    return database.transaction(async (tx) => {
+    const grant = { ended: false }
+    const result = await database.transaction<OAuthProtocolResult<undefined>>(async (tx) => {
       await tx
         .select({ id: user.id })
         .from(user)
@@ -573,9 +603,23 @@ export async function revokeOAuthToken(
         .where(eq(oauthTokenFamily.id, family.id))
         .for('update')
         .limit(1)
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
+      const deleted = await tx
+        .delete(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.id, family.id))
+        .returning({ id: oauthTokenFamily.id })
+      grant.ended = deleted.length > 0
       return { success: true, value: undefined }
     })
+    if (grant.ended) {
+      await recordOAuthGrantAudit({
+        event: 'revoked_by_client',
+        userId: provisionalToken.userId,
+        clientId: provisionalToken.clientId,
+        scopes: provisionalToken.scopes,
+        request: input.request,
+      })
+    }
+    return result
   }
 
   const rawAccessToken = stripTokenPrefix(input.token, OAUTH_ACCESS_TOKEN_PREFIX)

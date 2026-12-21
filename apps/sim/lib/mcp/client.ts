@@ -8,6 +8,7 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -19,6 +20,7 @@ import {
   createCoordinatedMcpOauthFetch,
   createMcpEndpointFetch,
 } from '@/lib/mcp/oauth/coordinated-fetch'
+import { guardPinnedTokenResponses } from '@/lib/mcp/oauth/origin-pin'
 import { readMcpToolOutputSchema } from '@/lib/mcp/output-schema'
 import { createGuardedMcpFetch, createPinnedPrivateMcpFetch } from '@/lib/mcp/pinned-fetch'
 import {
@@ -123,6 +125,10 @@ export class McpClient {
     if (!this.config.url) {
       throw new McpError('URL required for Streamable HTTP transport')
     }
+    // A header still sealed did not open under this deployment's key; never send it upstream.
+    if (Object.values(this.config.headers ?? {}).some(isSealed)) {
+      throw new McpError('An MCP server header could not be decrypted')
+    }
 
     if (
       this.config.authType === 'oauth' &&
@@ -157,7 +163,7 @@ export class McpClient {
             serverUrl: this.config.url,
             fetch: oauthFetch,
           })
-        : (oauthFetch ?? guarded.fetch)
+        : guardPinnedTokenResponses(this.authProvider, oauthFetch ?? guarded.fetch)
     // The SDK sends some requests (e.g. `notifications/cancelled` from an abort listener)
     // from whatever context fired the callback, which may carry no outbound scope.
     const runInOutboundScope = captureOutboundScopeFallback()

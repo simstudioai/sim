@@ -15,6 +15,7 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import { MoreHorizontal } from '@sim/emcn/icons'
+import { addHours, format } from 'date-fns'
 import { orderHeaderActions, type SettingsAction } from '@/components/settings/settings-header'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 
@@ -104,7 +105,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
   return (
     <>
       {state.error && (
-        <p role='alert' className='py-4 text-center text-[var(--text-error)] text-sm'>
+        <p role='alert' className='py-4 text-center text-sm text-[var(--text-error)]'>
           {state.error.message}
         </p>
       )}
@@ -113,9 +114,11 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
         onOpenChange={removal.onOpenChange}
         title='Remove connection'
         text={
-          removal.requiresDocumentDeletion
+          removal.requiresDocumentDeletion || removal.deleteDocuments
             ? 'Syncing will stop and its synced documents will be deleted from Sim.'
-            : 'Syncing will stop. Synced documents remain unless you delete them below.'
+            : removal.keptDocumentRetentionHours !== null
+              ? `Syncing will stop. Its documents will be hidden. You can restore them until ${format(addHours(new Date(), removal.keptDocumentRetentionHours), 'MMM d, yyyy')}.`
+              : 'Syncing will stop. Synced documents remain unless you delete them below.'
         }
         confirm={{
           label: 'Remove',

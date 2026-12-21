@@ -9,8 +9,6 @@ import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export interface ToolExecutionContext {
-  /** Trusted server-selected benchmark policy; never populated from model tool arguments. */
-  benchmark?: 'plan' | 'tool-free' | 'distill' | 'reconstruct' | 'resolve'
   /** What the turn's chat may do, read from the chat as the turn starts; null for an ordinary chat. */
   chatPolicy?: ChatPolicy | null
   /** Worker endpoint chosen at turn admission; retained for cost delivery. */
@@ -68,6 +66,11 @@ export interface ToolExecutionContext {
   secretMountPolicy?: SecretMountPolicy
   /** Undefined uses the execution actor; null explicitly disables raw secret mounting. */
   secretActorUserId?: string | null
+  /**
+   * See `TurnSecretAuthority.userIsActing`; the lifecycle always sets it. Read through
+   * `runHoldsGrants`, which counts no grants when it is unset.
+   */
+  userIsActing?: boolean
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
 }
 

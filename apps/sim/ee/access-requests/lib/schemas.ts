@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
+import { creditLimitSchema } from '@/lib/billing/application/usage-limit-validation'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   FILE_SHARE_AUTH_TYPES,
@@ -19,6 +20,10 @@ const targetIdSchema = z
   .max(512)
   .describe('Identifier returned by access discovery.')
 const fingerprintSchema = z.string().min(1, 'A current preview is required').max(128)
+
+/** How an approved permission request is applied. */
+export const ACCESS_REQUEST_OUTCOMES = ['grant', 'policy'] as const
+export type AccessRequestApplyOutcome = (typeof ACCESS_REQUEST_OUTCOMES)[number]
 
 export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
 
@@ -86,6 +91,16 @@ export const requestableAccessRequestTargetSchema = z.discriminatedUnion('kind',
         .describe('Request an increase to the acting user’s member credit cap.'),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal('workspace_usage_limit').describe('Kind of access being requested.'),
+      id: z
+        .literal('workspace')
+        .describe(
+          'Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget.'
+        ),
+    })
+    .strict(),
 ]) satisfies z.ZodType<DomainAccessRequestTarget>
 
 const workspaceMembershipTargetSchema = z
@@ -150,11 +165,33 @@ export const workspaceMembershipChangeSchema = z.object({
 })
 export type WorkspaceMembershipChange = z.output<typeof workspaceMembershipChangeSchema>
 
+/** A workspace's monthly credit budget, as a budget request asks to raise it or approval set it. */
+export const workspaceBudgetChangeSchema = z.object({
+  workspace: z
+    .object({
+      id: z.string().min(1).max(128).describe('Workspace identifier.'),
+      name: z.string().describe('Workspace name.'),
+    })
+    .describe('Workspace whose budget the request raises.'),
+  currentLimitCredits: creditLimitSchema
+    .nullable()
+    .describe(
+      'The workspace’s monthly credit budget before approval; null once it has none. Approval requires a higher newWorkspaceLimitCredits.'
+    ),
+  creditsUsed: creditLimitSchema.describe(
+    'Credits counted against the budget this budget month, when the preview was read or the request applied.'
+  ),
+  appliedLimitCredits: creditLimitSchema
+    .nullable()
+    .describe('The monthly credit budget approval set; null before approval.'),
+})
+export type WorkspaceBudgetChange = z.output<typeof workspaceBudgetChangeSchema>
+
 export const storedAccessRequestDecisionSchema = z.object({
   resolutionKind: z
-    .enum(['permission', 'usage_limit', 'workspace_membership'])
+    .enum(['permission', 'usage_limit', 'workspace_membership', 'workspace_usage_limit'])
     .describe(
-      'Whether approval changes group permissions, a member credit cap, or one person’s workspace access.'
+      'Whether approval changes group permissions, a member credit cap, one person’s workspace access, or a workspace’s credit budget.'
     ),
   changes: z
     .array(storedAccessRequestPolicyChangeSchema)
@@ -199,6 +236,41 @@ export const storedAccessRequestDecisionSchema = z.object({
     .nullable()
     .default(null)
     .describe('The workspace access a membership approval set; null for other requests.'),
+  workspaceBudget: workspaceBudgetChangeSchema
+    .nullable()
+    .default(null)
+    .describe('The workspace credit budget a budget approval set; null for other requests.'),
+  outcome: z
+    .enum(ACCESS_REQUEST_OUTCOMES)
+    .nullable()
+    .default(null)
+    .describe(
+      'How a permission request is applied: `grant` gives the requester an access grant, `policy` changes the governing group for everyone it governs. Null for other requests and for permission requests approved before grants existed, which changed the group.'
+    ),
+  grant: z
+    .object({
+      id: z.string().min(1).max(128).describe('Access grant identifier.'),
+      name: z.string().describe('Access grant name.'),
+      /** A value no approval writes any more reads as absent, so its stored decision stays readable. */
+      change: z
+        .enum(['created', 'items_added'])
+        .optional()
+        .catch(undefined)
+        .describe(
+          'What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.'
+        ),
+      items: z
+        .array(z.string())
+        .optional()
+        .describe(
+          'The item keys this approval added to the grant: the requested item and each prerequisite it needs that the grant did not already hold. Absent for approvals recorded before this was kept.'
+        ),
+    })
+    .nullable()
+    .default(null)
+    .describe(
+      'The access grant a `grant` outcome used: the requester’s personal grant, or a shared grant they were added to. Null otherwise, and in a preview.'
+    ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
 

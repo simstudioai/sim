@@ -167,6 +167,7 @@ export function registerChatFixture(worker: ReplayWorker) {
     worker.reply = { status: 200, frames: [] }
   })
 
+  // eslint-disable-next-line vitest/no-duplicate-hooks -- registerChatFixture and registerWorkerTeardown are separate exports; each registers its own teardown
   afterAll(async () => {
     await db.delete(copilotRuns).where(eq(copilotRuns.chatId, chatId))
     await db.delete(copilotChats).where(eq(copilotChats.id, chatId))

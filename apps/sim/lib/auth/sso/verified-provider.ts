@@ -21,3 +21,13 @@ export async function hasSignInCapableSsoProvider(
     .limit(1)
   return row !== undefined
 }
+
+/** Whether the deployment has any identity provider that can sign someone in. */
+export async function hasAnySignInCapableSsoProvider(): Promise<boolean> {
+  const [row] = await db
+    .select({ id: ssoProvider.id })
+    .from(ssoProvider)
+    .where(eq(ssoProvider.domainVerified, true))
+    .limit(1)
+  return row !== undefined
+}

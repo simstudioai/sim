@@ -146,8 +146,10 @@ export async function chunkedBatchDelete<TRow extends { id: string }>(
   })
 }
 
-export interface ScopedChunkedBatchDeleteOptions<TRow extends { id: string }>
-  extends Omit<ChunkedBatchDeleteOptions<TRow>, 'workspaceIds' | 'workspaceChunkSize'> {
+export interface ScopedChunkedBatchDeleteOptions<TRow extends { id: string }> extends Omit<
+  ChunkedBatchDeleteOptions<TRow>,
+  'workspaceIds' | 'workspaceChunkSize'
+> {
   scopeIds: string[]
   scopeChunkSize?: number
 }

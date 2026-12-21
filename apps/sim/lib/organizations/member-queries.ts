@@ -7,8 +7,8 @@ import {
   listOrganizationMemberRecords,
   memberSearch,
   type OrganizationListOptions,
-  type OrganizationMemberSortBy,
   organizationMemberSelection,
+  type OrganizationMemberSortBy,
 } from '@/lib/organizations/queries'
 
 export type OrganizationMemberPageInput = OrganizationListOptions<OrganizationMemberSortBy> & {

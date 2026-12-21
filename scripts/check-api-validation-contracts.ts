@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -7,6 +8,9 @@ const API_DIR = path.join(ROOT, 'apps/sim/app/api')
 const CONTRACTS_DIR = path.join(ROOT, 'apps/sim/lib/api/contracts')
 const QUERY_HOOKS_DIR = path.join(ROOT, 'apps/sim/hooks/queries')
 const SELECTOR_HOOKS_DIR = path.join(ROOT, 'apps/sim/hooks/selectors')
+/** Each enterprise feature keeps its client hooks in `ee/<feature>/hooks`, held to the same rules. */
+const ENTERPRISE_DIR = path.join(ROOT, 'apps/sim/ee')
+const ENTERPRISE_HOOKS_PATH = /^apps\/sim\/ee\/[^/]+\/hooks\//
 
 /**
  * `totalRoutes` is reported, never gated.
@@ -107,6 +111,7 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/cleanup-tasks/route.ts',
   'apps/sim/app/api/cron/cleanup-file-versions/route.ts',
   'apps/sim/app/api/cron/unused-document-review/route.ts',
+  'apps/sim/app/api/cron/cleanup-detached-connectors/route.ts',
   'apps/sim/app/api/cron/cleanup-soft-deletes/route.ts',
   'apps/sim/app/api/cron/cleanup-table-row-ttl/route.ts',
   'apps/sim/app/api/cron/cleanup-stale-executions/route.ts',
@@ -133,6 +138,7 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/knowledge-projection/route.ts',
   'apps/sim/app/api/cron/activity-rollup/route.ts',
   'apps/sim/app/api/cron/fold-table-row-changes/route.ts',
+  'apps/sim/app/api/cron/usage-rollup/route.ts',
   'apps/sim/app/api/logs/cleanup/route.ts',
   'apps/sim/app/api/knowledge/connectors/sync/route.ts',
   'apps/sim/app/api/knowledge/connectors/member-sync/route.ts',
@@ -206,7 +212,7 @@ const DOUBLE_CAST_PATTERN = /\bas unknown as\b/g
  * the request body without going through `parseRequest(...)` / a contract
  * and count toward the `rawJsonReads` ratchet.
  *
- * `\s` is multi-line (handles common Prettier/Biome formatting where the
+ * `\s` is multi-line (handles `bun fmt` formatting where the
  * `.clone()` and `.json()` calls land on separate lines).
  */
 const RAW_JSON_READ_PATTERN =
@@ -651,7 +657,9 @@ function findUntypedResponseFindings(
 function isClientHookFile(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/')
   return (
-    normalized.startsWith(`${QUERY_HOOKS_DIR}/`) || normalized.startsWith(`${SELECTOR_HOOKS_DIR}/`)
+    normalized.startsWith(`${QUERY_HOOKS_DIR}/`) ||
+    normalized.startsWith(`${SELECTOR_HOOKS_DIR}/`) ||
+    ENTERPRISE_HOOKS_PATH.test(path.relative(ROOT, filePath).replace(/\\/g, '/'))
   )
 }
 
@@ -1247,10 +1255,15 @@ function boundaryPolicyFailures(metrics: BoundaryPolicyMetric[]): string[] {
 }
 
 async function auditQueryHooks(): Promise<QueryHookAudit[]> {
-  const queryHookFiles = await walk(
-    QUERY_HOOKS_DIR,
-    (fileName) => /\.(ts|tsx)$/.test(fileName) && !/\.test\.(ts|tsx)$/.test(fileName)
-  )
+  const isHookSource = (fileName: string) =>
+    /\.(ts|tsx)$/.test(fileName) && !/\.test\.(ts|tsx)$/.test(fileName)
+  const enterpriseHookDirs = (await readdir(ENTERPRISE_DIR, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(ENTERPRISE_DIR, entry.name, 'hooks'))
+  const queryHookFiles = await walk(QUERY_HOOKS_DIR, isHookSource)
+  for (const dir of enterpriseHookDirs) {
+    if (existsSync(dir)) await walk(dir, isHookSource, queryHookFiles)
+  }
   const audits: QueryHookAudit[] = []
 
   for (const filePath of queryHookFiles) {

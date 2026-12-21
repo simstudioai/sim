@@ -46,7 +46,7 @@ function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
         placeholder='No limit'
         className='w-[220px]'
       />
-      <p className='text-[var(--text-muted)] text-caption'>{hint}</p>
+      <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
     </div>
   )
 }

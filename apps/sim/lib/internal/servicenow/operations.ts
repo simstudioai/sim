@@ -9,6 +9,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('ServiceNowOperations')
@@ -17,6 +18,9 @@ export interface ServiceNowOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -36,7 +40,7 @@ export async function executeServiceNowUploadAttachment(
   } catch (error) {
     throw new ServiceNowOperationError(getErrorMessage(error, 'Failed to process file'), 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) {
     throw new ServiceNowOperationError('File not found', denied.status, await deniedBody(denied))
@@ -46,6 +50,7 @@ export async function executeServiceNowUploadAttachment(
   let resolvedContentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal: context.signal,
     })

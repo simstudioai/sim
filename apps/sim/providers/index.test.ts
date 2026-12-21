@@ -926,8 +926,11 @@ describe('executeProviderRequest — stored BYOK endpoint', () => {
     model: 'litellm/llama-3',
     tokens: { input: 1, output: 1, total: 2 },
   })
-  const forwardedEndpoint = () =>
-    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+  const forwardedEndpoint = () => {
+    const call = mockExecuteRequest.mock.calls.at(-1)
+    if (!call) throw new Error('no provider request was sent')
+    return (call[0] as ProviderRequest).byokBaseUrl
+  }
 
   beforeEach(() => {
     mockExecuteRequest.mockReset()
@@ -2179,6 +2182,30 @@ describe('native evaluation provider boundary', () => {
     }
   )
 
+  it('refuses a decision whose file holds a secret, instead of answering without it', async () => {
+    const photo = {
+      id: 'wf-photo',
+      name: 'photo.png',
+      url: '/photo',
+      size: 8,
+      type: 'image/png',
+      key: 'workspace/ws-1/photo.png',
+      base64: 'iVBORw0KGgo=',
+    }
+    mockFilterModelSafeWorkspaceFileAttachments.mockResolvedValueOnce([])
+    await expect(
+      executeProviderRequest('google', {
+        model: 'gemini-decision-2',
+        workspaceId: 'ws-1',
+        evaluation: { state: 'Delivered', questions: {}, files: [photo] },
+      })
+    ).rejects.toThrow('File "photo.png" could not be verified for model use')
+    expect(mockFilterModelSafeWorkspaceFileAttachments).toHaveBeenCalledWith([photo], {
+      workspaceId: 'ws-1',
+    })
+    expect(mockExecuteRequest).not.toHaveBeenCalled()
+  })
+
   it('resolves BYOK credentials and keeps evaluation answers without charging Sim credits', async () => {
     const evaluation = {
       state: 'Task complete',
@@ -2200,8 +2227,8 @@ describe('native evaluation provider boundary', () => {
     })
   })
 
-  it.each(['jev-latest', 'jev-1.13.0', 'jev-preview'])(
-    'bills hosted %s using the resolved model price and shared multiplier once',
+  it.each(['jev-latest', 'jev-1.13.0'])(
+    'bills hosted %s using the registered model price and shared multiplier once',
     async (model) => {
       mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'hosted-typesafe-key', isBYOK: false })
       const result = await executeProviderRequest('typesafe', {
@@ -2221,6 +2248,48 @@ describe('native evaluation provider boundary', () => {
       })
     }
   )
+
+  it.each([
+    ['jev-latest', 'jev-1.14.0'],
+    ['jev-preview', 'jev-1.16.0'],
+    ['jev-latest', 'jev-99.0.0'],
+  ])('bills hosted %s when TypeSafe answers with %s', async (alias, version) => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'hosted-typesafe-key', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: '{}',
+      model: version,
+      tokens: { input: 100, output: 10, total: 110 },
+      cost: { input: 0.0000042, output: 0, total: 0.0000042 },
+    })
+    const result = await executeProviderRequest('typesafe', {
+      model: alias,
+      workspaceId: 'test-workspace',
+      evaluation: {
+        state: 'Task complete',
+        questions: { passed: { type: 'noul', instructions: 'Passed?' } },
+      },
+    })
+    expect(result).toMatchObject({
+      model: version,
+      cost: { input: 0.0000084, output: 0, total: 0.0000084 },
+    })
+  })
+
+  it('does not bill a Vertex run that returns the hosted Gemini id', async () => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'caller-access-token', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: 'Done',
+      model: 'gemini-3.8-flash',
+      tokens: { input: 100, output: 10, total: 110 },
+      cost: { input: 0.000075, output: 0.0000375, total: 0.0001125 },
+    })
+    const result = await executeProviderRequest('vertex', {
+      model: 'vertex/gemini-3.8-flash',
+      workspaceId: 'test-workspace',
+      messages: [{ role: 'user', content: 'Chat' }],
+    })
+    expect(result).toMatchObject({ cost: { input: 0, output: 0, total: 0 } })
+  })
 
   it.each([false, true])('applies Jev streaming billing consistently, BYOK=%s', async (isBYOK) => {
     mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'resolved-typesafe-key', isBYOK })

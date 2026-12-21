@@ -41,6 +41,32 @@ describe('rewriteForkContentRefs - sim: links', () => {
     )
   })
 
+  it('points a file link at the fork, whichever workspace it names', () => {
+    const input = '[F](sim:file/file-src?workspace=SRC) [G](sim:file/file-src?workspace=OTHER)'
+    expect(rewriteForkContentRefs(input, maps())).toBe(
+      '[F](sim:file/file-dst?workspace=DST) [G](sim:file/file-dst?workspace=DST)'
+    )
+  })
+
+  it('points a mapped link of another kind at the fork only when it names the source', () => {
+    const input = [
+      '[W](sim:workflow/wf-src?workspace=SRC)',
+      '[K](sim:knowledge/kb-src?workspace=SRC)',
+      '[T](sim:table/tbl-src?workspace=SRC)',
+      '[O](sim:workflow/wf-src?workspace=OTHER)',
+      '[U](sim:workflow/wf-unknown?workspace=SRC)',
+    ].join(' ')
+    expect(rewriteForkContentRefs(input, maps())).toBe(
+      [
+        '[W](sim:workflow/wf-dst?workspace=DST)',
+        '[K](sim:knowledge/kb-dst?workspace=DST)',
+        '[T](sim:table/tbl-dst?workspace=DST)',
+        '[O](sim:workflow/wf-dst?workspace=OTHER)',
+        '[U](sim:workflow/wf-unknown?workspace=SRC)',
+      ].join(' ')
+    )
+  })
+
   it('leaves an unmapped id unchanged (graceful broken link)', () => {
     const input = '[F](sim:file/unknown-file) and [I](sim:integration/gmail_v2)'
     expect(rewriteForkContentRefs(input, maps())).toBe(input)
@@ -74,10 +100,10 @@ describe('rewriteForkContentRefs - embedded urls', () => {
     expect(rewriteForkContentRefs(input, maps())).toBe('![a](/workspace/DST/files/file-dst)')
   })
 
-  it('leaves a foreign-workspace in-app file path unchanged (both-or-nothing)', () => {
-    // The ws id is not the mapped source, so emitting the child file id under OTHER would 404.
-    const input = '![a](/workspace/OTHER/files/file-src)'
-    expect(rewriteForkContentRefs(input, maps())).toBe(input)
+  it('rewrites an in-app file path naming the workspace a source file moved in from', () => {
+    expect(rewriteForkContentRefs('![a](/workspace/OTHER/files/file-src)', maps())).toBe(
+      '![a](/workspace/DST/files/file-dst)'
+    )
   })
 
   it('leaves an in-app file path unchanged when the file id is unmapped (both-or-nothing)', () => {
@@ -126,6 +152,12 @@ describe('rewriteForkResourceUrls - table cell resource chip urls', () => {
   it('leaves an unmapped resource id unchanged (both-or-nothing -> graceful plain link)', () => {
     expect(rewriteForkResourceUrls('/workspace/SRC/w/wf-unknown', maps())).toBe(
       '/workspace/SRC/w/wf-unknown'
+    )
+  })
+
+  it('rewrites a file link naming the workspace its file moved in from', () => {
+    expect(rewriteForkResourceUrls('/workspace/OTHER/files/file-src', maps())).toBe(
+      '/workspace/DST/files/file-dst'
     )
   })
 

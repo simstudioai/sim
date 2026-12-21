@@ -42,13 +42,15 @@ import {
   type OutboxHandlerRegistry,
 } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { readDatabaseTime } from '@/lib/db/clock'
 import type { DbTransaction } from '@/lib/db/types'
 import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 import { wasEmailDelivered } from '@/lib/messaging/email/results'
 import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { findWorkspaceMembers } from '@/lib/workspaces/permissions/utils'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('UnusedDocumentReview')
 
@@ -114,6 +116,8 @@ async function listUnusedDocumentReviewPolicies(
       and(
         inArray(workspace.organizationId, [...settingsByOrganization.keys()]),
         isNull(workspace.archivedAt),
+        // A retired workspace is read-only, so nobody could answer.
+        isNull(workspace.retiredAt),
         workspaceId ? eq(workspace.id, workspaceId) : undefined
       )
     )
@@ -131,6 +135,13 @@ async function listUnusedDocumentReviewPolicies(
 /** The document's knowledge base is not deleted, for statements that do not join it. */
 export function knowledgeBaseIsLive() {
   return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId} AND ${knowledgeBase.deletedAt} IS NULL)`
+}
+
+/** The document's workspace is not retired, read now rather than from the run's policies. */
+function documentWorkspaceNotRetired() {
+  return workspaceNotRetired(
+    sql`(SELECT ${knowledgeBase.workspaceId} FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId})`
+  )
 }
 
 /** A live, uploaded document of a live base: what the review may ask about. */
@@ -256,7 +267,9 @@ interface RecipientDigest {
 /** Of `userIds`, those whose permission group withholds the Knowledge Base in the workspace. */
 async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) {
   const withheld = await Promise.all(
-    userIds.map((userId) => isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use'))
+    userIds.map((userId) =>
+      isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use', { grants: true })
+    )
   )
   return userIds.filter((_, index) => withheld[index])
 }
@@ -268,11 +281,9 @@ async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) 
  * block list, and take notification emails.
  */
 async function loadReachableMembers(workspaceId: string): Promise<Map<string, DigestRecipient>> {
-  const members = (await getUsersWithPermissions(workspaceId)).filter(
-    (member) =>
-      Boolean(member.email) &&
-      (member.permissionType === 'admin' || member.permissionType === 'write')
-  )
+  const members = (
+    await findWorkspaceMembers(workspaceId, { permissionTypes: ['admin', 'write'] })
+  ).filter((member) => Boolean(member.email))
   const reachable = new Map<string, DigestRecipient>()
   if (members.length === 0) return reachable
   const memberIds = members.map((member) => member.userId)
@@ -384,14 +395,6 @@ function reviewInWorkspaces(workspaceIds: string[]) {
   return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${documentReview.knowledgeBaseId} AND ${inArray(knowledgeBase.workspaceId, workspaceIds)})`
 }
 
-/** The database's current time, to the millisecond. */
-async function readDatabaseTime(): Promise<Date> {
-  const [row] = await db.execute<{ ms: string }>(
-    sql`SELECT floor(extract(epoch FROM statement_timestamp()) * 1000)::text AS ms`
-  )
-  return new Date(Number(row?.ms))
-}
-
 /**
  * Clears the review's archive marker on documents that are no longer archived, which a restore
  * outside the review (an older release restoring their knowledge base) can leave behind. Without
@@ -447,7 +450,8 @@ async function dropRequestsOutside(enabledWorkspaceIds: string[]): Promise<numbe
  * {@link UNUSED_DOCUMENT_ANSWER_DAYS} days ago and not used since; `removed` archives any awaiting
  * document. Locks the review rows before the documents, the order every review write takes, so a
  * concurrent Keep either lands first and wins or waits and finds nothing awaiting. A locked
- * document that is not archived (used since, gone, or in a deleted base) stops awaiting an answer.
+ * document that is not archived (used since, gone, in a deleted base, or expired in a workspace
+ * retired meanwhile) stops awaiting an answer.
  * Returns the ids archived.
  */
 export async function archiveAwaitingDocumentsTx(
@@ -482,6 +486,7 @@ export async function archiveAwaitingDocumentsTx(
         isNull(document.archivedAt),
         isNull(document.deletedAt),
         knowledgeBaseIsLive(),
+        mode === 'expired' ? documentWorkspaceNotRetired() : undefined,
         mode === 'expired'
           ? sql`NOT EXISTS (
               SELECT 1 FROM ${documentLastUsed}

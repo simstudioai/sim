@@ -25,9 +25,13 @@ export const GET = withRouteHandler(
 
     const access = await validateWorkflowAccess(request, workflowId)
     if (access.error) {
-      return NextResponse.json({ error: access.error.message }, { status: access.error.status })
+      return NextResponse.json(
+        { error: access.error.message, details: access.error.details },
+        { status: access.error.status }
+      )
     }
 
+    const viewerUserId = capabilityGovernedAuthUserId(access.auth)
     let status
     try {
       status = await getWorkflowExecutionStatus({
@@ -36,7 +40,15 @@ export const GET = withRouteHandler(
         includeOutput,
         selectedOutputs,
         workspaceId: access.workflow.workspaceId,
-        viewerUserId: capabilityGovernedAuthUserId(access.auth),
+        /**
+         * A session or personal key reads as its person, whose grants count; a workspace key is
+         * held to the workspace's group alone; an internal executor call reads whole.
+         */
+        viewer: viewerUserId
+          ? { userId: viewerUserId, grants: true }
+          : access.auth?.apiKeyType === 'workspace'
+            ? { userId: null, grants: false }
+            : null,
       })
     } catch (error) {
       if (error instanceof FunctionalOutputsUnavailableError) {

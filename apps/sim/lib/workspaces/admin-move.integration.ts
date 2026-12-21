@@ -600,7 +600,7 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(rows.map((row) => row.actorEmail)).not.toContain('spoofed-cfo@sim.test')
   })
 
-  it('reports the source default as the cap that stops applying, unless a collaborator has their own', async () => {
+  it('reports the source default as the cap that stops applying, unless a collaborator owns the source or has their own', async () => {
     const source = await createOrganization()
     await db
       .update(organization)
@@ -625,11 +625,68 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     const caps = await findRetainedCollaboratorCaps(workspaceId, source.id)
     const capOf = (userId: string) =>
       caps.find((cap) => cap.userId === userId)?.sourceOrgLimitDollars
-    expect(capOf(source.ownerId)).toBe(1)
+    expect(capOf(source.ownerId)).toBeNull()
     expect(capOf(onDefault)).toBe(1)
     expect(capOf(ownCap)).toBe(3)
     expect(capOf(noCap)).toBeNull()
-    expect(caps.at(-1)?.userId).toBe(noCap)
+    expect(
+      caps
+        .slice(0, 2)
+        .map((cap) => cap.userId)
+        .sort()
+    ).toEqual([onDefault, ownCap].sort())
+  })
+
+  it('ends the source’s unlimited setting for people the move leaves without access there', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const siblingId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const [leaving, staying, capped] = [await createUser(), await createUser(), await createUser()]
+    await db.insert(permissions).values(
+      [
+        [workspaceId, leaving],
+        [workspaceId, staying],
+        [siblingId, staying],
+        [workspaceId, capped],
+      ].map(([entityId, userId]) => ({
+        id: generateId(),
+        userId,
+        entityType: 'workspace' as const,
+        entityId,
+        permissionType: 'write' as const,
+      }))
+    )
+    await db.insert(organizationMemberUsageLimit).values(
+      [
+        [source.ownerId, null],
+        [leaving, null],
+        [staying, null],
+        [capped, '3'],
+      ].map(([userId, usageLimit]) => ({
+        id: generateId(),
+        organizationId: source.id,
+        userId: String(userId),
+        usageLimit,
+      }))
+    )
+
+    const operationId = generateId()
+    operationIds.push(operationId)
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@sim.test',
+      durableOperationId: operationId,
+    })
+
+    const kept = await db
+      .select({ userId: organizationMemberUsageLimit.userId })
+      .from(organizationMemberUsageLimit)
+      .where(eq(organizationMemberUsageLimit.organizationId, source.id))
+    expect(kept.map(({ userId }) => userId).sort()).toEqual(
+      [source.ownerId, staying, capped].sort()
+    )
   })
 
   it('drops the moving workspace’s credit budget, so its usage after the move is unstamped', async () => {

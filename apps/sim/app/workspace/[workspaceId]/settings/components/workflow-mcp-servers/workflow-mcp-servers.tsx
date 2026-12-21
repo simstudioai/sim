@@ -142,8 +142,7 @@ function ServerDetailView({
     setToolToView(tool)
     setEditingDescription(tool.toolDescription || '')
     const schema = tool.parameterSchema as
-      | { properties?: Record<string, { type?: string; description?: string }> }
-      | undefined
+      { properties?: Record<string, { type?: string; description?: string }> } | undefined
     const properties = schema?.properties
     if (properties) {
       const descriptions: Record<string, string> = {}
@@ -230,8 +229,7 @@ function ServerDetailView({
     const descriptionChanged = editingDescription.trim() !== (toolToView.toolDescription || '')
 
     const schema = toolToView.parameterSchema as
-      | { properties?: Record<string, { type?: string; description?: string }> }
-      | undefined
+      { properties?: Record<string, { type?: string; description?: string }> } | undefined
     const properties = schema?.properties || {}
     const paramDescriptionsChanged = Object.keys(properties).some((name) => {
       const original = properties[name]?.description || ''
@@ -443,7 +441,7 @@ function ServerDetailView({
             {activeServerTab === 'workflows' && (
               <div className='flex flex-col gap-4.5'>
                 {tools.length === 0 ? (
-                  <p className='text-[var(--text-muted)] text-sm'>
+                  <p className='text-sm text-[var(--text-muted)]'>
                     No workflows added yet. Click &quot;Add Workflow&quot; to add a deployed
                     workflow.
                   </p>
@@ -476,7 +474,7 @@ function ServerDetailView({
                 )}
 
                 {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
-                  <p className='mt-1 text-[var(--text-muted)] text-caption'>
+                  <p className='mt-1 text-caption text-[var(--text-muted)]'>
                     Deploy a workflow first to add it to this server.
                   </p>
                 )}
@@ -503,7 +501,7 @@ function ServerDetailView({
 
                 <div>
                   <div className='mb-[6.5px] flex items-center justify-between'>
-                    <span className='block pl-0.5 text-[var(--text-muted)] text-small'>
+                    <span className='block pl-0.5 text-small text-[var(--text-muted)]'>
                       MCP Client
                     </span>
                   </div>
@@ -523,7 +521,7 @@ function ServerDetailView({
                 {activeConfigTab === 'sim' ? (
                   <div className='rounded-lg border border-[var(--border-1)] p-4'>
                     <div className='flex flex-col gap-3'>
-                      <p className='text-[var(--text-secondary)] text-small'>
+                      <p className='text-small text-[var(--text-secondary)]'>
                         Add this MCP server to your workspace so you can use its tools in other
                         workflows via the MCP block.
                       </p>
@@ -572,7 +570,7 @@ function ServerDetailView({
                         )}
                       </Button>
                       {addToWorkspaceMutation.isError && (
-                        <p className='text-[var(--text-error)] text-caption'>
+                        <p className='text-caption text-[var(--text-error)]'>
                           {addToWorkspaceMutation.error?.message || 'Failed to add server'}
                         </p>
                       )}
@@ -581,7 +579,7 @@ function ServerDetailView({
                 ) : (
                   <div>
                     <div className='mb-[6.5px] flex items-center justify-between'>
-                      <span className='block pl-0.5 text-[var(--text-primary)] text-sm'>
+                      <span className='block pl-0.5 text-sm text-[var(--text-primary)]'>
                         Configuration
                       </span>
                       <Button
@@ -614,7 +612,7 @@ function ServerDetailView({
                       {activeConfigTab === 'cursor' && (
                         <a
                           href={getCursorInstallUrl(server.isPublic, server.name)}
-                          className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)]'
+                          className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden'
                         >
                           <img
                             src='https://cursor.com/deeplink/mcp-install-dark.svg'
@@ -625,12 +623,12 @@ function ServerDetailView({
                       )}
                     </div>
                     {activeConfigTab === 'codex' && server.isPublic && (
-                      <p className='mt-2 text-[var(--text-muted)] text-caption'>
+                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
                         Add this to <span className='font-mono'>~/.codex/config.toml</span>.
                       </p>
                     )}
                     {!server.isPublic && (
-                      <p className='mt-2 text-[var(--text-muted)] text-caption'>
+                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
                         {activeConfigTab === 'codex' ? (
                           <>
                             Add this to <span className='font-mono'>~/.codex/config.toml</span> and
@@ -721,7 +719,7 @@ function ServerDetailView({
                       >
                         <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                           <div className='flex min-w-0 flex-1 items-center gap-2'>
-                            <span className='block truncate text-[var(--text-tertiary)] text-base'>
+                            <span className='block truncate text-base text-[var(--text-tertiary)]'>
                               {name}
                             </span>
                             <Badge variant='type' size='sm'>
@@ -729,7 +727,7 @@ function ServerDetailView({
                             </Badge>
                           </div>
                         </div>
-                        <div className='rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                        <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                           <div className='flex flex-col gap-1.5'>
                             <Label>Description</Label>
                             <ChipInput
@@ -748,7 +746,7 @@ function ServerDetailView({
                     ))}
                   </div>
                 ) : (
-                  <p className='text-[var(--text-muted)] text-sm'>
+                  <p className='text-sm text-[var(--text-muted)]'>
                     No inputs configured for this workflow.
                   </p>
                 )
@@ -785,7 +783,7 @@ function ServerDetailView({
             Add Workflow
           </ChipModalHeader>
           <ChipModalBody>
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-secondary)]'>
               Select a deployed workflow to add to this MCP server. The workflow will be available
               as a tool.
             </p>
@@ -861,7 +859,7 @@ function ServerDetailView({
                   <ChipButtonGroupItem value='private'>Private</ChipButtonGroupItem>
                   <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
                 </ChipButtonGroup>
-                <p className='text-[var(--text-muted)] text-caption'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   {editServerIsPublic
                     ? 'Anyone with the URL can call this server without authentication'
                     : 'Clients sign in with OAuth, or send a Sim API key in the X-API-Key header'}

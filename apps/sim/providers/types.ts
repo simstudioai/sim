@@ -207,6 +207,8 @@ export interface Message {
 interface EvaluationInput {
   state: unknown
   questions: unknown
+  /** Files read from Sim storage, carrying `base64`, for a model whose `inputs` take them. */
+  files?: UserFile[]
 }
 
 /**

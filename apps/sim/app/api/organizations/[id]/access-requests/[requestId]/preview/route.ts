@@ -17,6 +17,10 @@ export const GET = defineInternalJsonRoute({
     config: { maxTokens: 120, refillRate: 60, refillIntervalMs: 60000 },
   }),
   errorPolicy: internalOrchestrationErrorPolicy,
-  mapInput: ({ params }) => ({ organizationId: params.id, requestId: params.requestId }),
+  mapInput: ({ params, query }) => ({
+    organizationId: params.id,
+    requestId: params.requestId,
+    ...query,
+  }),
   useCase: previewAccessRequest,
 })

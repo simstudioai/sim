@@ -18,14 +18,20 @@ const mothershipBlockFieldSchema = v2BlockFieldSchema.extend({
       v2BlockFieldSchema.shape.options.unwrap().element.extend({
         recommended: z.literal(true).optional(),
         speedOptimized: z.literal(true).optional(),
+        decision: z.literal(true).optional(),
         sunset: z.object({ status: z.enum(['legacy', 'deprecated']) }).optional(),
       })
     )
     .optional(),
 })
 
+const mothershipBlockOutputSchema = v2BlockDetailSchema.shape.outputs.valueType.extend({
+  condition: v2BlockFieldSchema.shape.condition,
+})
+
 export const mothershipBlockDetailSchema = v2BlockDetailSchema.extend({
   inputSchema: z.array(mothershipBlockFieldSchema),
+  outputs: z.record(z.string(), mothershipBlockOutputSchema),
   operationAvailability: z
     .record(z.string(), z.object({ enabled: z.boolean(), reason: z.string().optional() }))
     .optional(),

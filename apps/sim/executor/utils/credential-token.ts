@@ -11,6 +11,10 @@ import {
   type CredentialTokenPayload,
   resolveCredentialAccessToken,
 } from '@/lib/oauth/token-resolution'
+import {
+  resolveToolCallAuditAttribution,
+  type ToolCallAuditContext,
+} from '@/lib/tool-execution/audit-attribution'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -37,6 +41,8 @@ export interface ResolveExecutorCredentialTokenParams {
    * run: it proves the signed-in user's own Credential Group credential.
    */
   copilotExecutionContext?: CopilotExecutionContext
+  /** The run or chat turn the token is for, which the audit trail names over `userId`. */
+  auditContext?: ToolCallAuditContext
 }
 
 /**
@@ -118,6 +124,7 @@ export async function resolveExecutorCredentialToken(
     impersonateEmail: params.impersonateEmail,
     callerUserId: userId && params.enforceCredentialAccess ? userId : undefined,
     userId,
+    auditAttribution: params.auditContext && resolveToolCallAuditAttribution(params.auditContext),
     resolveManagedPrincipal,
   })
 

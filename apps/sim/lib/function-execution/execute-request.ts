@@ -29,8 +29,8 @@ import {
   CodePlaceholderCompileError,
   type CodePlaceholderPrivateInput,
   type CodePlaceholderRuntimeBinding,
-  type CompiledCodePlaceholders,
   compileCodePlaceholders,
+  type CompiledCodePlaceholders,
 } from '@/lib/execution/code-placeholders'
 import { parseExecutionDeadlineHeader } from '@/lib/execution/deadline-header'
 import {
@@ -74,10 +74,10 @@ import { materializeLargeValueRef } from '@/lib/execution/payloads/store'
 import {
   MOUNTED_WORKSPACE_FILES_PROVENANCE_KEY,
   PRIVATE_TOOL_METADATA_RESPONSE_HEADER,
+  requestsPrivateToolMetadata,
   RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2,
   RESOLVED_SECRET_NAMES_FIELD,
   RESOLVED_SECRET_NAMES_METADATA_V1,
-  requestsPrivateToolMetadata,
 } from '@/lib/execution/private-tool-metadata'
 import { SecretProvenanceBudget } from '@/lib/execution/provenance-budget'
 import { PROVENANCE_MAX_SERIALIZED_BYTES } from '@/lib/execution/provenance-limits'
@@ -135,6 +135,7 @@ import {
   type WorkspaceFileSecretProvenanceIdentity,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { deleteFiles } from '@/lib/uploads/core/storage-service'
+import { withCalculatedFormulas } from '@/lib/uploads/documents/xlsx-recalc'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
 import { getWorkflowById } from '@/lib/workflows/utils'
 import { rebindWorkspaceFileDelegatedPrincipal } from '@/lib/workspace-files/application/delegated-principal'
@@ -805,8 +806,9 @@ function resolveWorkflowVariables(
     if (!variable) {
       const availableVars = [...variablesByName.values()].map((value) => value.name).filter(Boolean)
       throw new Error(
-        `Variable "${variableName}" doesn't exist.` +
-          (availableVars.length > 0 ? ` Available: ${availableVars.join(', ')}` : '')
+        `Variable "${variableName}" doesn't exist.${
+          availableVars.length > 0 ? ` Available: ${availableVars.join(', ')}` : ''
+        }`
       )
     }
 
@@ -1133,8 +1135,7 @@ async function importRuntimeInputProvenance(
 }
 
 type ResolvedSecretNamesMetadataType =
-  | typeof RESOLVED_SECRET_NAMES_METADATA_V1
-  | typeof RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2
+  typeof RESOLVED_SECRET_NAMES_METADATA_V1 | typeof RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2
 
 function getRequestedResolvedSecretNamesMetadataType(
   headers: Headers
@@ -1553,12 +1554,11 @@ function formatExportReceipt(bytes: number, previousSize: number | undefined, sh
 }
 
 function exportUnchangedNote(sandboxPath?: string): string {
-  return (
-    'WARNING: content is byte-identical to the previous version — nothing changed.' +
-    (sandboxPath
+  return `WARNING: content is byte-identical to the previous version — nothing changed.${
+    sandboxPath
       ? ` If you expected new content, your code did not modify the sandbox file at "${sandboxPath}" (it still holds the mounted input); write the new content to exactly that path and export again.`
-      : ' If you expected new content, the code returned the same bytes as before.')
-  )
+      : ' If you expected new content, the code returned the same bytes as before.'
+  }`
 }
 
 function exportFailure(
@@ -1643,6 +1643,8 @@ async function maybeExportSandboxFileToWorkspace(args: {
   overwriteFileId?: string
   outputMode?: 'create' | 'overwrite'
   exportedFileContent?: string | Buffer
+  sandboxProfile?: 'mothership'
+  signal?: AbortSignal
   result: unknown
   stdout: string
   executionTime: number
@@ -1660,6 +1662,8 @@ async function maybeExportSandboxFileToWorkspace(args: {
     overwriteFileId,
     outputMode,
     exportedFileContent,
+    sandboxProfile,
+    signal,
     result,
     stdout,
     executionTime,
@@ -1716,8 +1720,14 @@ async function maybeExportSandboxFileToWorkspace(args: {
       ? getMimeTypeFromExtension(getFileExtension(fileName))
       : FORMAT_TO_CONTENT_TYPE[resolveOutputFormat(fileName, outputFormat)]) ||
     'application/octet-stream'
-  const outputBytes = Buffer.byteLength(exportedFileContent, isBinary ? 'base64' : 'utf-8')
-  if (outputBytes > MAX_SANDBOX_OUTPUT_BYTES) {
+  const exportedBuffer = Buffer.isBuffer(exportedFileContent)
+    ? exportedFileContent
+    : Buffer.from(exportedFileContent, isBinary ? 'base64' : 'utf-8')
+  const fileBuffer =
+    sandboxProfile === 'mothership' && isBinary
+      ? await withCalculatedFormulas(exportedBuffer, fileName, signal)
+      : exportedBuffer
+  if (fileBuffer.length > MAX_SANDBOX_OUTPUT_BYTES) {
     return exportFailure(
       routeContext,
       `Sandbox output files exceed ${MAX_SANDBOX_OUTPUT_BYTES} bytes total`,
@@ -1727,9 +1737,6 @@ async function maybeExportSandboxFileToWorkspace(args: {
       cost
     )
   }
-  const fileBuffer = Buffer.isBuffer(exportedFileContent)
-    ? exportedFileContent
-    : Buffer.from(exportedFileContent, isBinary ? 'base64' : 'utf-8')
   const secretProvenance = await getOutputFileSecretProvenance(fileBuffer, isBinary, routeContext, {
     userId: authUserId,
     workspaceId: resolvedWorkspaceId,
@@ -1822,6 +1829,8 @@ async function maybeExportSandboxFilesToWorkspace(args: {
   outputFiles: OutputFileDeclaration[]
   exportedFiles?: Record<string, string | Buffer>
   exportedFileContent?: string | Buffer
+  sandboxProfile?: 'mothership'
+  signal?: AbortSignal
   result: unknown
   stdout: string
   executionTime: number
@@ -1855,6 +1864,8 @@ async function maybeExportSandboxFilesToWorkspace(args: {
       exportedFileContent:
         (file.sandboxPath ? args.exportedFiles?.[file.sandboxPath] : undefined) ??
         args.exportedFileContent,
+      sandboxProfile: args.sandboxProfile,
+      signal: args.signal,
       result: args.result,
       stdout: args.stdout,
       executionTime: args.executionTime,
@@ -1901,8 +1912,14 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         ? getMimeTypeFromExtension(getFileExtension(fileName))
         : FORMAT_TO_CONTENT_TYPE[resolveOutputFormat(fileName, file.format)]) ||
       'application/octet-stream'
-    const size = Buffer.byteLength(content, isBinary ? 'base64' : 'utf-8')
-    totalOutputBytes += size
+    const exportedBuffer = Buffer.isBuffer(content)
+      ? content
+      : Buffer.from(content, isBinary ? 'base64' : 'utf-8')
+    const buffer =
+      args.sandboxProfile === 'mothership' && isBinary
+        ? await withCalculatedFormulas(exportedBuffer, fileName, args.signal)
+        : exportedBuffer
+    totalOutputBytes += buffer.length
     if (totalOutputBytes > MAX_SANDBOX_OUTPUT_BYTES) {
       return exportFailure(
         args.routeContext,
@@ -1913,11 +1930,8 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         args.cost
       )
     }
-    const scanBuffer = Buffer.isBuffer(content)
-      ? content
-      : Buffer.from(content, isBinary ? 'base64' : 'utf-8')
     const secretProvenance = await getOutputFileSecretProvenance(
-      scanBuffer,
+      buffer,
       isBinary,
       args.routeContext,
       { userId: args.authUserId, workspaceId: resolvedWorkspaceId }
@@ -1925,10 +1939,8 @@ async function maybeExportSandboxFilesToWorkspace(args: {
     preparedFiles.push({
       file,
       sandboxPath,
-      content,
+      buffer,
       resolvedMimeType,
-      isBinary,
-      size,
       secretProvenance,
       target: {
         path: (file.mode ?? 'create') === 'create' ? outputPath : file.path,
@@ -1983,9 +1995,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
   const writtenFiles = []
   try {
     for (const prepared of preparedFiles) {
-      const buffer = Buffer.isBuffer(prepared.content)
-        ? prepared.content
-        : Buffer.from(prepared.content, prepared.isBinary ? 'base64' : 'utf-8')
+      const { buffer } = prepared
       let previousSize: number | undefined
       let unchanged = false
       if (prepared.target.mode === 'overwrite') {
@@ -2013,7 +2023,7 @@ async function maybeExportSandboxFilesToWorkspace(args: {
         sandboxPath: prepared.sandboxPath,
         mode: prepared.file.mode ?? 'create',
         mimeType: prepared.resolvedMimeType,
-        size: prepared.size,
+        size: buffer.length,
         previousSize,
         sha256,
         unchanged,
@@ -2144,6 +2154,7 @@ async function collectSandboxOutputFiles(args: {
   executionId?: string
   collectedFiles: SandboxCollectedFile[]
   sandboxProfile?: 'mothership'
+  signal?: AbortSignal
   result: unknown
   stdout: string
   executionTime: number
@@ -2917,6 +2928,8 @@ export async function executeFunctionRequest(
           outputFiles,
           exportedFiles,
           exportedFileContent,
+          sandboxProfile: auth.sandboxProfile,
+          signal: executionSignal,
           result: shellResult,
           stdout: shellStdout,
           executionTime,
@@ -2935,6 +2948,7 @@ export async function executeFunctionRequest(
         executionId,
         collectedFiles: shellCollectedFiles ?? [],
         sandboxProfile: auth.sandboxProfile,
+        signal: executionSignal,
         result: shellResult,
         stdout: shellStdout,
         executionTime,
@@ -3090,6 +3104,8 @@ export async function executeFunctionRequest(
             outputFiles,
             exportedFiles,
             exportedFileContent,
+            sandboxProfile: auth.sandboxProfile,
+            signal: executionSignal,
             result: e2bResult,
             stdout,
             executionTime,
@@ -3108,6 +3124,7 @@ export async function executeFunctionRequest(
           executionId,
           collectedFiles: jsCollectedFiles ?? [],
           sandboxProfile: auth.sandboxProfile,
+          signal: executionSignal,
           result: e2bResult,
           stdout,
           executionTime,
@@ -3224,6 +3241,8 @@ export async function executeFunctionRequest(
           outputFiles,
           exportedFiles,
           exportedFileContent,
+          sandboxProfile: auth.sandboxProfile,
+          signal: executionSignal,
           result: e2bResult,
           stdout,
           executionTime,
@@ -3242,6 +3261,7 @@ export async function executeFunctionRequest(
         executionId,
         collectedFiles: pythonCollectedFiles ?? [],
         sandboxProfile: auth.sandboxProfile,
+        signal: executionSignal,
         result: e2bResult,
         stdout,
         executionTime,

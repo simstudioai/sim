@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { bambooHRUploadEmployeeFileInputSchema } from '@/lib/internal/bamboohr/schema'
+import * as bamboohrTools from '@/tools/bamboohr'
 import {
   bamboohrGetDirectoryTool,
   bamboohrGetEmployeeTool,
@@ -7,8 +9,44 @@ import {
   bamboohrListEmployeesTool,
   bamboohrUpdateEmployeeTool,
 } from '@/tools/bamboohr'
+import { bambooHRHeaders } from '@/tools/bamboohr/utils'
 
 const AUTH = { accessToken: 'token', domain: 'acme' }
+
+describe('BambooHR credentials', () => {
+  const requestTools = Object.values(bamboohrTools).flatMap((tool) =>
+    tool.request ? [{ id: tool.id, headers: tool.request.headers }] : []
+  )
+  const authorization = (tool: (typeof requestTools)[number], credentialType?: string) =>
+    tool.headers({ ...AUTH, credentialType } as never).Authorization
+
+  it('signs in with HTTP Basic, the key as the username, for an API key on every request', () => {
+    const basic = `Basic ${Buffer.from('token:x').toString('base64')}`
+    for (const tool of requestTools) {
+      expect([tool.id, authorization(tool, 'service_account')]).toEqual([tool.id, basic])
+    }
+  })
+
+  it('keeps sending an OAuth token as a bearer token on every request', () => {
+    for (const tool of requestTools) {
+      expect([tool.id, authorization(tool, 'oauth')]).toEqual([tool.id, 'Bearer token'])
+      expect([tool.id, authorization(tool)]).toEqual([tool.id, 'Bearer token'])
+    }
+  })
+
+  it('hands the upload operation the credential type, so it does not send an API key as a bearer token', () => {
+    const params = {
+      ...AUTH,
+      credentialType: 'service_account',
+      employeeId: '1',
+      fileCategoryId: '2',
+      file: { key: 'k', name: 'a.txt', size: 1, type: 'text/plain' },
+    }
+    const input = bamboohrTools.bamboohrUploadEmployeeFileTool.operation?.input(params as never)
+    const parsed = bambooHRUploadEmployeeFileInputSchema.parse(input)
+    expect(bambooHRHeaders(parsed).Authorization).toMatch(/^Basic /)
+  })
+})
 
 describe('BambooHR requests', () => {
   it.each(['all', '1/../2', '12 34', ''])('refuses %j as an employee', (employeeId) => {

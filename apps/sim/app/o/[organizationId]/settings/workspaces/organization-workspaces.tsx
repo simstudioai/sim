@@ -11,15 +11,18 @@ import {
   type OrganizationWorkspaceDirectoryEntry,
   type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
+import { countLabel } from '@/lib/core/utils/count-label'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { deletionText } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { InactiveReportToggle } from '@/app/o/[organizationId]/settings/workspaces/inactive-report-toggle'
+import { RetiredWorkspaceReport } from '@/app/o/[organizationId]/settings/workspaces/retired-workspace-report'
 import {
   organizationWorkspacesParsers,
   organizationWorkspacesUrlKeys,
 } from '@/app/o/[organizationId]/settings/workspaces/search-params'
-import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
@@ -29,9 +32,9 @@ import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import {
   useArchiveOrganizationWorkspace,
-  useDeleteRetiredWorkspace,
   useOrganizationWorkspaceDirectory,
 } from '@/hooks/queries/organization-workspaces'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -42,26 +45,19 @@ const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
   { value: 'member', label: 'Member' },
   { value: 'retired', label: 'Retired' },
+  { value: 'deleted', label: 'Deleted' },
   { value: 'inactive', label: 'Inactive' },
 ] as const
 
 /** Groups that list member workspaces, offered only to an organization that has them. */
-const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired']
+const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired', 'deleted']
 
 const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   team: 'No team workspaces',
   member: 'No member workspaces',
   retired: 'No retired workspaces',
+  deleted: 'No deleted member workspaces',
   inactive: 'No inactive workspaces',
-}
-
-type WorkspaceAction = {
-  kind: 'transfer' | 'delete' | 'archive'
-  workspace: OrganizationWorkspaceDirectoryEntry
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
 /** Who owns an inactive workspace, when it was last used, and what it still holds. */
@@ -72,9 +68,9 @@ function activityDescription(
     activity.owner?.name,
     activity.lastVisitAt ? `Last visit ${formatDate(new Date(activity.lastVisitAt))}` : 'No visits',
     activity.lastRunAt ? `Last run ${formatDate(new Date(activity.lastRunAt))}` : 'Never run',
-    plural(activity.memberCount, 'member'),
+    countLabel(activity.memberCount, 'member'),
     formatFileSize(activity.storageBytes),
-    plural(activity.deployedWorkflowCount, 'deployed workflow'),
+    countLabel(activity.deployedWorkflowCount, 'deployed workflow'),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -83,8 +79,11 @@ function activityDescription(
 function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): string | undefined {
   if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
-  if (workspace.deletesAt) {
-    const deletes = `Deletes ${formatDate(new Date(workspace.deletesAt))}`
+  if (workspace.retiredAt) {
+    const deletes = deletionText({
+      deletesAt: workspace.deletesAt,
+      deletedAt: workspace.deletedAt,
+    })
     return member ? `${member} · ${deletes}` : deletes
   }
   return member ?? undefined
@@ -96,12 +95,32 @@ interface OrganizationWorkspacesProps {
 
 /**
  * The organization's workspaces for its administrators, one group at a time and searched on the
- * server, so it stays usable when every member has a member workspace. Retired member workspaces
- * can be handed to another member or deleted before their retention window ends, and inactive
- * ones archived.
+ * server, so it stays usable when every member has a member workspace. A team or member workspace
+ * opens the people who can use it; a retired member workspace opens its report, where it can be
+ * handed to another member or deleted before its retention window ends; inactive ones can be
+ * archived from the list.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
-  const { organization } = useOrganizationContext()
+  const [params, setParams] = useQueryStates(
+    organizationWorkspacesParsers,
+    organizationWorkspacesUrlKeys
+  )
+  if (params.report) {
+    return (
+      <RetiredWorkspaceReport
+        organizationId={organizationId}
+        workspaceId={params.report}
+        kind={params.kind}
+        onKindChange={(kind) => void setParams({ kind })}
+        onClose={() => void setParams({ report: null, kind: null })}
+      />
+    )
+  }
+  return <WorkspaceDirectory organizationId={organizationId} />
+}
+
+function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
+  const { organization, settingsFeatures } = useOrganizationContext()
   const [params, setParams] = useQueryStates(
     organizationWorkspacesParsers,
     organizationWorkspacesUrlKeys
@@ -110,7 +129,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
     setParams({ search: value }, options)
   )
   const search = useSearchFilterValue(params.search, SEARCH_DEBOUNCE_MS).trim()
-  /** Member and Retired list nothing for an organization that never had member workspaces. */
+  /** Member, Retired and Deleted list nothing for an organization that never had member workspaces. */
   const group =
     organization.hasMemberWorkspaces || !MEMBER_GROUPS.includes(params.group)
       ? params.group
@@ -136,9 +155,11 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
     enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData,
   })
 
-  const [action, setAction] = useState<WorkspaceAction | null>(null)
-  const deleteWorkspace = useDeleteRetiredWorkspace()
+  const [archiving, setArchiving] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
   const archiveWorkspace = useArchiveOrganizationWorkspace()
+  const [budgeting, setBudgeting] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
+  /** Budgets exist only on Sim-hosted plans, and their settings only where Insights is offered. */
+  const canManageBudgets = settingsFeatures.hosted && settingsFeatures.hasEnterprisePlan
 
   return (
     <>
@@ -203,8 +224,19 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                 key={workspace.id}
                 title={workspace.name}
                 description={workspaceDescription(workspace)}
-                href={`/workspace/${workspace.id}`}
-                clickLabel={`Open ${workspace.name}`}
+                {...(workspace.retiredAt
+                  ? {
+                      onClick: () => void setParams({ report: workspace.id }, { history: 'push' }),
+                      clickLabel: `Open the report for ${workspace.name}`,
+                    }
+                  : {
+                      href:
+                        group === 'team' || group === 'member'
+                          ? organizationRoutes(organizationId).workspacePeople(workspace.id)
+                          : `/workspace/${workspace.id}`,
+                      prefetch: false,
+                      clickLabel: `Open ${workspace.name}`,
+                    })}
                 badge={
                   group === 'inactive' || workspace.kind === 'managed' ? (
                     <ChipTag variant='gray'>
@@ -212,7 +244,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                     </ChipTag>
                   ) : undefined
                 }
-                navigable={!workspace.retiredAt && group !== 'inactive'}
+                navigable={group !== 'inactive'}
                 trailing={
                   group === 'inactive' ? (
                     <RowActionsMenu
@@ -221,23 +253,15 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                         {
                           label: 'Delete',
                           destructive: true,
-                          onSelect: () => setAction({ kind: 'archive', workspace }),
+                          onSelect: () => setArchiving(workspace),
                         },
                       ]}
                     />
-                  ) : workspace.retiredAt ? (
+                  ) : group === 'team' && canManageBudgets ? (
                     <RowActionsMenu
                       label={`${workspace.name} actions`}
                       actions={[
-                        {
-                          label: 'Transfer',
-                          onSelect: () => setAction({ kind: 'transfer', workspace }),
-                        },
-                        {
-                          label: 'Delete',
-                          destructive: true,
-                          onSelect: () => setAction({ kind: 'delete', workspace }),
-                        },
+                        { label: 'Manage budget', onSelect: () => setBudgeting(workspace) },
                       ]}
                     />
                   ) : undefined
@@ -259,61 +283,19 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
         )}
       </SettingsPanel>
 
-      {action?.kind === 'transfer' && (
-        <TransferWorkspaceModal
-          organizationId={organizationId}
-          workspace={action.workspace}
-          onClose={() => setAction(null)}
-        />
-      )}
       <ChipConfirmModal
-        open={action?.kind === 'delete'}
-        onOpenChange={(open) => {
-          if (open || deleteWorkspace.isPending) return
-          setAction(null)
-          deleteWorkspace.reset()
-        }}
-        title='Delete workspace'
-        text={
-          action?.kind === 'delete'
-            ? [
-                'Delete ',
-                { text: action.workspace.name, bold: true },
-                action.workspace.deletesAt
-                  ? ` now instead of on ${formatDate(new Date(action.workspace.deletesAt))}? Its workflows, files and history are deleted with it.`
-                  : '? Its workflows, files and history are deleted with it.',
-              ]
-            : undefined
-        }
-        confirm={{
-          label: 'Delete',
-          pendingLabel: 'Deleting...',
-          pending: deleteWorkspace.isPending,
-          disabled: deleteWorkspace.isPending,
-          onClick: () => {
-            if (action?.kind !== 'delete') return
-            deleteWorkspace.mutate(
-              { organizationId, workspaceId: action.workspace.id },
-              { onSuccess: () => setAction(null) }
-            )
-          },
-        }}
-      >
-        <ChipModalError>{deleteWorkspace.error?.message}</ChipModalError>
-      </ChipConfirmModal>
-      <ChipConfirmModal
-        open={action?.kind === 'archive'}
+        open={archiving !== null}
         onOpenChange={(open) => {
           if (open || archiveWorkspace.isPending) return
-          setAction(null)
+          setArchiving(null)
           archiveWorkspace.reset()
         }}
         title='Delete workspace'
         text={
-          action?.kind === 'archive'
+          archiving
             ? [
                 'Delete ',
-                { text: action.workspace.name, bold: true },
+                { text: archiving.name, bold: true },
                 '? Its workflows, files and history are deleted with it.',
               ]
             : undefined
@@ -324,16 +306,26 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
           pending: archiveWorkspace.isPending,
           disabled: archiveWorkspace.isPending,
           onClick: () => {
-            if (action?.kind !== 'archive') return
+            if (!archiving) return
             archiveWorkspace.mutate(
-              { organizationId, workspaceId: action.workspace.id },
-              { onSuccess: () => setAction(null) }
+              { organizationId, workspaceId: archiving.id },
+              { onSuccess: () => setArchiving(null) }
             )
           },
         }}
       >
         <ChipModalError>{archiveWorkspace.error?.message}</ChipModalError>
       </ChipConfirmModal>
+      {budgeting && (
+        <WorkspaceBudgetModal
+          open
+          onOpenChange={() => setBudgeting(null)}
+          organizationId={organizationId}
+          workspaceId={budgeting.id}
+          workspaceName={budgeting.name}
+          teamWorkspace
+        />
+      )}
     </>
   )
 }

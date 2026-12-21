@@ -7,6 +7,7 @@ import {
   BAMBOOHR_ERROR_EXTRACTOR,
   BAMBOOHR_OAUTH,
   BAMBOOHR_READ_RETRY,
+  bambooHRAuthorization,
   bambooHRId,
   bambooHRUrl,
 } from '@/tools/bamboohr/utils'
@@ -54,7 +55,7 @@ export const bamboohrGetEmployeeFileTool: ToolConfig<
         `/api/v1/employees/${bambooHRId(params.employeeId, 'Employee ID')}/files/${bambooHRId(params.fileId, 'File ID')}`
       ),
     method: 'GET',
-    headers: (params) => ({ Authorization: `Bearer ${params.accessToken}` }),
+    headers: (params) => ({ Authorization: bambooHRAuthorization(params) }),
     responseType: 'binary',
     retry: BAMBOOHR_READ_RETRY,
   },

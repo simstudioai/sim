@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { folder as folderTable, workflow } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
@@ -69,7 +70,7 @@ async function requireExportableFolder(folderId: string) {
  */
 export const exportAdminFolder = defineAdminUseCase(
   adminFolderOperations.export,
-  async ({ input }: AdminUseCaseArgs<{ folderId: string; format: 'zip' | 'json' }>) => {
+  async ({ input, audit }: AdminUseCaseArgs<{ folderId: string; format: 'zip' | 'json' }>) => {
     const { folderId, format } = input
     const folderData = await requireExportableFolder(folderId)
 
@@ -113,7 +114,20 @@ export const exportAdminFolder = defineAdminUseCase(
       })
     )
 
+    const workflowIds = workflowExports.map((exported) => exported.workflow.id)
+    const auditExport = (exportedIds: string[]) =>
+      audit({
+        workspaceId: folderData.workspaceId,
+        action: AuditAction.WORKFLOW_EXPORTED,
+        resourceType: AuditResourceType.FOLDER,
+        resourceId: folderId,
+        resourceName: folderData.name,
+        description: `Admin API exported folder "${folderData.name}"`,
+        metadata: { format, exportedCount: exportedIds.length, workflowIds: exportedIds },
+      })
+
     if (format === 'json') {
+      auditExport(workflowIds)
       return {
         format,
         payload: {
@@ -126,14 +140,18 @@ export const exportAdminFolder = defineAdminUseCase(
       }
     }
 
+    const omittedIds = new Set<string>()
     const zipBlob = await exportFolderToZip(
       folderData.name,
       toZipWorkflowEntries(workflowExports),
-      subfolders
+      subfolders,
+      (_failure, workflowId) => omittedIds.add(workflowId)
     )
+    const archive = await zipBlob.arrayBuffer()
+    auditExport(workflowIds.filter((id) => !omittedIds.has(id)))
     return {
       format,
-      archive: await zipBlob.arrayBuffer(),
+      archive,
       filename: exportArchiveFilename(folderData.name),
     }
   },

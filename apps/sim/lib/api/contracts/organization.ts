@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  memberSeatClassSchema,
   organizationRoleSchema,
   piiRedactionSettingsSchema,
   retentionOverridesSchema,
@@ -13,6 +14,7 @@ import {
 } from '@/lib/billing/application/usage-limit-validation'
 import {
   organizationRosterSchema as domainOrganizationRosterSchema,
+  rosterMemberDetailSchema,
   rosterMemberSchema as domainRosterMemberSchema,
   rosterPendingInvitationSchema as domainRosterPendingInvitationSchema,
   rosterWorkspaceAccessSchema as domainRosterWorkspaceAccessSchema,
@@ -65,9 +67,16 @@ export const updateOrganizationBodySchema = z.object({
   logo: z.string().nullable().optional(),
 })
 
-export const updateOrganizationMemberRoleBodySchema = z.object({
-  role: organizationRoleSchema,
+/** What an admin can change about a member. At least one is sent; both change together or not at all. */
+const organizationMemberChangeSchema = z.object({
+  role: organizationRoleSchema.optional(),
+  seatClass: memberSeatClassSchema.optional(),
 })
+
+const updateOrganizationMemberBodySchema = organizationMemberChangeSchema.refine(
+  (body) => body.role !== undefined || body.seatClass !== undefined,
+  'Send a role or a seat class'
+)
 
 const organizationDataRetentionHoursSchema = z
   .number()
@@ -85,6 +94,7 @@ export const updateOrganizationDataRetentionBodySchema = z.object({
   meetingTranscriptRetentionHours: organizationDataRetentionHoursSchema,
   deletedMeetingRetentionHours: organizationDataRetentionHoursSchema,
   unusedDocumentReviewHours: organizationDataRetentionHoursSchema,
+  detachedConnectorDocumentRetentionHours: organizationDataRetentionHoursSchema,
   piiRedaction: piiRedactionSettingsSchema.optional(),
   retentionOverrides: retentionOverridesSchema.optional(),
 })
@@ -104,6 +114,8 @@ const organizationRetentionValuesSchema = z.object({
   deletedMeetingRetentionHours: z.number().int().nullable().optional(),
   /** Null turns the unused document review off. */
   unusedDocumentReviewHours: z.number().int().nullable(),
+  /** Null keeps a disconnected source's documents as standalone entries. */
+  detachedConnectorDocumentRetentionHours: z.number().int().nullable(),
   piiRedaction: piiRedactionSettingsSchema.nullable(),
   retentionOverrides: retentionOverridesSchema.nullable(),
 })
@@ -318,16 +330,42 @@ const successResponseSchema = z
   })
   .passthrough()
 
+/**
+ * The organization roster. With `limit` it is one email-ordered page of people, resumed with
+ * `cursor`; invitations, workspaces and `memberTotal` come on the first page. Without `limit`, the
+ * whole roster.
+ */
 export const getOrganizationRosterContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/roster',
   params: organizationParamsSchema,
+  query: z.object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    /** Unbounded like other keyset cursors: it carries the last email on the page. */
+    cursor: z.string().min(1).optional(),
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    /** Only the people who can open this workspace; organization admins only. */
+    workspaceId: workspaceIdSchema.optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       success: z.boolean(),
       data: organizationRosterSchema,
+      /** The next page, or null on the last one. Absent on an unpaged read. */
+      nextCursor: z.string().nullable().optional(),
     }),
+  },
+})
+
+/** One person of the roster, with every workspace they can open. */
+export const getOrganizationRosterMemberContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/roster/[userId]',
+  params: z.object({ id: z.string().min(1), userId: z.string().min(1) }),
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: rosterMemberDetailSchema }),
   },
 })
 
@@ -374,11 +412,11 @@ export const listOrganizationMembersContract = defineRouteContract({
   },
 })
 
-export const updateOrganizationMemberRoleContract = defineRouteContract({
+export const updateOrganizationMemberContract = defineRouteContract({
   method: 'PUT',
   path: '/api/organizations/[id]/members/[memberId]',
   params: organizationMemberParamsSchema,
-  body: updateOrganizationMemberRoleBodySchema,
+  body: updateOrganizationMemberBodySchema,
   response: {
     mode: 'json',
     schema: successResponseSchema.extend({
@@ -387,6 +425,7 @@ export const updateOrganizationMemberRoleContract = defineRouteContract({
           id: z.string(),
           userId: z.string(),
           role: organizationRoleSchema,
+          seatClass: memberSeatClassSchema.optional(),
           updatedBy: z.string(),
         })
         .passthrough()
@@ -410,15 +449,17 @@ export const removeOrganizationMemberContract = defineRouteContract({
 /** Per-member credit usage + cap for the Manage Credits modal (values in credits). */
 export const organizationMemberUsageLimitDataSchema = z.object({
   creditsUsed: z.number(),
-  /** The cap that applies: the member's own, else the organization default; null for none. */
+  /** The cap that applies: their own, else the organization default except for its owner; null for none. */
   creditLimit: z.number().nullable(),
   limitSource: z.enum(['member', 'organization_default', 'none']),
   /**
-   * The member's own cap in credits; null when they follow the default. With
+   * The member's own cap in credits; null when they have none. With
    * `limitSource: 'member'` a null here (and in `creditLimit`) means no cap applies to them.
    */
   memberCreditLimit: z.number().nullable(),
   defaultCreditLimit: z.number().nullable(),
+  /** Whether they own the organization: the default never covers the owner. */
+  isOrganizationOwner: z.boolean(),
   /** Billing cadence of the org's subscription, so the UI can label the usage window. */
   billingInterval: z.enum(['month', 'year']),
 })
@@ -446,11 +487,7 @@ export const updateOrganizationMemberUsageLimitContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: successResponseSchema.extend({
-      data: z
-        .object({
-          creditLimit: z.number().nullable(),
-        })
-        .optional(),
+      data: updateOrganizationMemberUsageLimitBodySchema.optional(),
     }),
   },
 })
@@ -701,20 +738,6 @@ export const removeOrganizationDomainContract = defineRouteContract({
   },
 })
 
-export const createOrganizationContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/organizations',
-  body: createOrganizationBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      success: z.boolean(),
-      organizationId: z.string(),
-      created: z.boolean(),
-    }),
-  },
-})
-
 const organizationPlanSeatsResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -722,6 +745,11 @@ const organizationPlanSeatsResponseSchema = z.object({
     subscriptionPlan: z.string().min(1).nullable(),
     subscriptionStatus: z.string().nullable(),
     totalSeats: z.number().int().nonnegative(),
+    /**
+     * Seats committed members use, without Search-only members; `usedSeats` adds pending
+     * invitations. Optional while older instances serve the API.
+     */
+    memberSeats: z.number().int().nonnegative().optional(),
     usedSeats: z.number().int().nonnegative(),
     membersTotal: z.number().int().nonnegative(),
     hasEnterprisePlan: z.boolean(),
@@ -856,6 +884,7 @@ export const updateOrganizationUsageLimitContract = defineRouteContract({
 export type OrganizationRoster = z.infer<typeof organizationRosterSchema>
 export type RosterWorkspaceAccess = z.infer<typeof rosterWorkspaceAccessSchema>
 export type RosterMember = z.infer<typeof rosterMemberSchema>
+export type RosterMemberDetail = z.infer<typeof rosterMemberDetailSchema>
 export type RosterPendingInvitation = z.infer<typeof rosterPendingInvitationSchema>
 export type OrganizationMemberUsageLimitData = z.infer<
   typeof organizationMemberUsageLimitDataSchema

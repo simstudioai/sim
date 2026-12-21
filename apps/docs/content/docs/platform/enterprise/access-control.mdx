@@ -5,24 +5,24 @@ description: Limit models, blocks, tools, and platform actions for people in you
 
 import { Callout } from '@/components/ui/callout'
 
-Permission groups restrict what people can use in an organization's workspaces. Set a provider or block allowlist, deny individual models or tool operations, or limit platform actions such as exports and deployments. Workspace membership and roles still determine which resources a person can access; a group does not grant access.
+Permission groups restrict what people can use in an organization's workspaces. Set a provider or block allowlist, deny individual models or tool operations, or limit platform actions such as exports and deployments. Workspace membership and roles still determine which resources a person can access; apart from [Search API](#search-api), a group does not grant access.
 
 Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise. Billing-disabled deployments use the feature configuration described under [Self-hosted setup](#self-hosted-setup). Workspaces without an organization have no permission groups.
 
 ## Create and configure a group
 
 1. Open **Settings → Organization → Permission groups** and click **Create group**.
-2. Enter a name and optional description. Select at least one workspace, or make the group the **Default group** for the organization.
+2. Enter a name and optional description. Select its workspaces, or make the group the **Default group** for the organization. A group without workspaces restricts no one until you add one.
 3. Open the group's row. Configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
 4. Click **Save** to save its name, description, and permission configuration.
 
 <Callout type="warn">
-Changes to workspace scope, the default-group switch, and membership take effect immediately. **Discard** only discards the buffered name, description, and permission changes.
+Changes to workspace scope and the default-group switch take effect immediately. **Discard** only discards the buffered name, description, and permission changes.
 </Callout>
 
 Choose an access state in the provider, block, and platform permission lists:
 
-| State | What members can do |
+| State | What people can do |
 | --- | --- |
 | **Allowed** | Use the item, subject to their workspace role and deployment settings. |
 | **Can request** | Discover the item and ask an administrator for access when their role and deployment settings permit it. Use stays blocked until approved. |
@@ -40,26 +40,23 @@ These choices configure the group's policy, independently of the deployment's cu
 
 ### General
 
-The **General** tab sets the name, description, workspaces, members, and default-group status. Sim selects a single governing group for each person and workspace:
+The **General** tab sets the name, description, the workspaces the group applies to, and default-group status. Groups govern workspaces, not people. Sim selects one governing group for each workspace:
 
-1. A non-default group targeting that workspace with the person as an explicit member.
-2. Otherwise, a non-default group targeting that workspace in inheritance membership mode with no named members. It governs all workspace members, including external members.
-3. Otherwise, the organization's default group, if configured.
-4. Otherwise, no permission-group restrictions.
+1. The non-default group that lists the workspace. It governs everyone in it, including organization owners, Admins and external members.
+2. Otherwise, the organization's default group, if configured.
+3. Otherwise, no permission-group restrictions.
 
-The default is a fallback. Its restrictions are not combined with a selected workspace group. Only one group can be the organization default; it applies across the organization's workspaces and ignores a named-member list.
+The default is a fallback. Its restrictions are not combined with a workspace group. Only one group can be the organization default; making another group the default turns the previous one into an ordinary group with no workspaces.
 
-An ordinary workspace group starts by governing all members of its selected workspaces. Adding named members narrows it to those people. Removing its last member can make it govern everyone again. **SCIM explicit-membership groups behave differently:** an empty explicit group governs nobody. See [SCIM provisioning](/platform/enterprise/scim).
+A workspace can belong to only one non-default group. Adding a workspace that another group already lists is rejected with the name of that group; remove it from that group first.
 
-Assignment checks allow at most one all-members group per workspace and at most one explicit group per person on a shared workspace. Conflicting individual assignments are rejected; conflicting people in bulk additions are skipped. Scope changes or removing the last inheritance-mode member can also be rejected if they would create a conflict. Sim does not silently move memberships between groups.
-
-A non-default group needs a workspace when created, but you can later remove all its workspaces. It then governs nobody until you add a workspace. External workspace members cannot be selected as named organization members; the workspace's all-members group or organization default can still govern them.
+To give specific people more than their workspace's group allows, use a [grant](#grants). A person's grants apply on top of the group that governs the workspace.
 
 ### Model Providers
 
 All providers are allowed by default. Select a subset to allow only those providers. A workspace's **BYOK** page then lists only those model providers, Cohere and Fal.ai unless you restrict them, plus any that already have a key so you can remove it. If members can request a restricted provider, the list ends with **Request access**. Expand a provider to deny individual models while leaving its other models available.
 
-The list also has Cohere (embeddings and reranking) and Fal.ai (image, video, and audio generation). Both stay allowed until you restrict them, even in a group that allows only some providers. In the API, they are the `cohere` and `falai` values of `deniedModelVendors`. If Cohere is restricted, knowledge base search still works but results are not reranked. For every other provider, the setting covers chat models only: a restricted OpenAI can still create knowledge base embeddings, and a restricted Mistral can still read scanned documents.
+The list also has Cohere (embeddings and reranking) and Fal.ai (image, video, and audio generation). Both stay allowed until you restrict them, even in a group that allows only some providers. In the API, they are the `cohere` and `falai` values of `deniedModelVendors`. If Cohere is restricted, knowledge base search still works but results are not reranked. For every other provider, the setting covers chat models only: a restricted OpenAI can still create knowledge base embeddings, and a restricted Mistral can still read scanned documents. AI text generation in the editor and meeting summaries always use Sim's own model, so these settings don't apply to them.
 
 The **Agent default** chooses the initial model for new Agent blocks. Choose an allowed model, or **Platform default** to use Sim's default. This setting does not itself restrict models or rewrite existing blocks.
 
@@ -92,7 +89,7 @@ Most platform restrictions refuse the protected operation at the server and leav
 | Deployment | API Deployment | Prevents deploying workflows as API endpoints. |
 | Deployment | MCP Server | Prevents exposing workflows through MCP servers. |
 | Deployment | Chat Deployment | Prevents deploying workflows as chats. |
-| Deployment | Webhook Triggers | Prevents exposing workflows through inbound webhooks. |
+| Deployment | Generic Webhook Triggers | Prevents exposing workflows through generic webhook triggers. Provider, polling, and internal triggers are not affected. |
 | Tools | MCP Tools | Prevents agents from calling MCP tools. |
 | Tools | Custom Tools | Prevents agents from calling custom tools. |
 | Tools | Skills | Prevents agents from loading skills. |
@@ -106,8 +103,8 @@ Most platform restrictions refuse the protected operation at the server and leav
 | Collaboration | Member Directory | Withholds the organization roster's names and emails; organization owners and **Admins** retain access. |
 | Credentials & Access | Integrations | Prevents viewing, adding, or removing integration connections. |
 | Credentials & Access | Secrets | Prevents reading, adding, or changing workspace environment variables. |
-| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys. |
-| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead. |
+| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys, and in the organization default, creating personal keys for the General API unless a grant that applies everywhere gives it to them (see [Organization-level permissions](#organization-level-permissions)). People still see and delete their own. |
+| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead, and organization Search follows [Search API](#search-api). |
 | Credentials & Access | Personal Credentials | Prevents connecting personal credentials, leaving workspace-shared credentials available. |
 | Credentials & Access | CLI Access | Prevents CLI sign-in approval and use of CLI OAuth tokens for the public API. API keys retain their separate policies. |
 | Credentials & Access | OAuth App Access | Prevents OAuth apps from accessing governed workspaces. |
@@ -125,44 +122,102 @@ Restricting **Tool Auto-Approval** prevents remembering approval for future call
 
 #### OAuth app allowlist
 
-Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Command-line apps, Cursor, VS Code, and Grok. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address.
+Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Cursor, VS Code, Grok, and Command-line apps. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address.
 
-Sim recognizes each app by where it receives its sign-in code, not by the name it registers. An app is allowed only when every callback it registered is allowed. Removing an app ends its existing grants on their next request.
+Sim recognizes each app by where it receives its sign-in code. An app that receives it on the member's own device is recognized by the name it registered instead, since nothing else tells those apps apart. An app is allowed only when every callback it registered is allowed. Removing an app ends its existing grants on their next request. Sim itself is allowed whenever the list allows at least one app, so a workspace can still add Sim Search or the Sim MCP server as an MCP server.
 
 | Choice | What it allows |
 | --- | --- |
-| **Command-line apps** | Apps that sign in on the member's own device, such as the Sim CLI, Claude Code, Codex CLI, and Devin CLI. These can't be told apart, so they are allowed together; the Sim CLI also needs **CLI Access**. |
-| **Cursor** | Cursor's `cursor://` app link and its cloud agents. Cursor also registers a callback on the member's device, so choosing it also allows **Command-line apps**. |
-| **VS Code**, **Grok** | The app, plus **Command-line apps**, for the same reason as Cursor. |
+| **Command-line apps** | Every app that signs in on the member's own device. Choose it to allow them all, or choose some of them: Claude Code, Codex, the Sim CLI, Gemini CLI, GitHub Copilot CLI, OpenCode, Kiro CLI, and Devin CLI. **Other command-line apps** covers any app on the device that no app here claims; a device app named Cursor, VS Code or Grok counts as that app, not as another command-line app. The Sim CLI also needs **CLI Access**. |
+| **Cursor** | Cursor's `cursor://` app link, its cloud agents, and its sign-in on the member's device. |
+| **VS Code**, **Grok** | The app, including its sign-in on the member's device. |
+
+A command-line app is identified by the name it reports when it registers. That name is not verified, so an app could copy another's name to pass as it. Choose individual command-line apps to keep honest apps apart, not to stop one that impersonates another.
 
 Where the list applies:
 
 - Signing in to an app and the Sim Search setup page follow the organization's default group. Set the list there to limit which apps members can connect; with no default group, any app can sign in.
 - A workspace group's list still refuses other apps in its workspaces.
+- A member's calls into the organization's workspaces are also checked against what they can sign in with: the default group, plus their [grants](#grants). An app a member can't sign in with can't call either. People from outside the organization keep only the workspace group's check.
 - The setup page shows only the apps that list allows.
 - The list doesn't cover API keys: a member can still connect any app with a personal API key unless you also restrict **Personal API Keys**. Use that restriction rather than a workspace's **Allow personal API keys** switch, which also blocks OAuth apps in that workspace.
 
+#### Search API
+
+**Search API** gives access instead of restricting it. It lets people use organization Search and the Assistant with their own API keys, through the [Search API](/search/api) and [Search MCP](/search/mcp). It is off until you turn it on, including for owners and **Admins**.
+
+A person has it when the organization's default group turns it on, or a [grant](#grants) that applies everywhere gives it to them. Workspace groups don't show it, since a personal key belongs to no workspace.
+
+It replaces the **API Keys** and **Personal API Keys** checks for these keys only, so you can withhold both from everyone and approve a few people here. The default group's other restrictions still apply: without **Knowledge Base** a person can't use Search, and without **Chat** they can't use the Assistant. Apps that sign in with OAuth follow **OAuth App Access** instead. Members can't request this permission in Sim.
+
 #### Organization-level permissions
 
-**Workspace Creation**, **Member Directory**, and **Browser Telemetry** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and **Admins** who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
+**Workspace Creation**, **Member Directory**, and **Browser Telemetry** read only the organization default, because those actions have no workspace scope. Other groups don't show them; set them in the default group. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and **Admins** who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
 
-**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI sign-in, authorizing or refreshing OAuth, and account-level billing or audit reads.
+**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: sending organization invitations, approving CLI sign-in, authorizing or refreshing OAuth, and account-level billing or audit reads.
+
+Creating a personal key for the General API, in **Settings → Account → Personal API keys** or with `sim login`, is allowed when the organization default allows **API Keys**, or the organization has no default group. To let a few people create personal keys without letting everyone, withhold **API Keys** in the default group and give those people a [grant](#grants) for it that applies everywhere. Each request with the key is still checked against the group of the workspace it reaches, under **Personal API Keys**.
 
 ## How enforcement applies
 
-A person's governing group applies to session, personal API-key, OAuth, and delegated operations. Workflow restrictions are checked during execution, including deployments invoked by API, schedule, or webhook, using the operation's authorized identity. They do not replace workspace roles, credential access, or OAuth scopes.
+The workspace's governing group applies to everything done in that workspace: sessions, personal and workspace API keys, organization API keys, OAuth apps, and delegated operations. Workflow restrictions are checked during execution, including deployments invoked by API, schedule, or webhook, using the operation's authorized identity. They do not replace workspace roles, credential access, or OAuth scopes.
 
-A **workspace API key** acts as the workspace. It has workspace-role and operation policies but no person's permission group; Sim does not apply the key creator's group as a substitute. A person's permission to create or manage that key is still governed.
+A **workspace API key** acts as the workspace, not as a person, and an **organization API key** acts as the organization. In a workspace, both follow that workspace's group like everything else done there, on top of their own scopes and endpoint policies. Neither holds anyone's grants; Sim never uses the key creator's grants in their place. A person's permission to create or manage a key is still governed.
 
 Chat filters restricted blocks from its available block catalog. Generated steps can still reference a restricted MCP tool, custom tool, or skill; execution rejects the restricted operation when reached. After changing a group, verify both the person's available UI and a representative authorized run. For an existing workflow that fails, remove the restricted item or change the governing policy.
 
+## Grants
+
+A grant gives named people items on top of the group that governs the workspace, without changing the group. Give a few people API keys and Search API, or one person a model, while everyone else keeps the group's settings.
+
+Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and its people: organization members added by hand, and optionally one [SCIM](/platform/enterprise/scim) group, whose members follow the directory. It applies everywhere, or only in the workspaces you choose, until an optional end date for the whole grant or for each person. An end date is the last day of access, a whole day in UTC. A personal grant takes no directory group.
+
+In the API, send `appliesEverywhere: true` or a non-empty `workspaceIds`, not both. Adding someone already on a grant leaves them as they are; change one person's end date with `PATCH …/access-grants/{grantId}/members/{userId}`.
+
+- A grant lifts only items the workspace's group marks **Can request**. Items marked **Unavailable**, directly or through a parent, stay unavailable.
+- Each item's parents are added to the grant as items of their own, so a grant for a model also holds its provider.
+- Search API, OAuth apps, and other settings that only apply outside a workspace need a grant that applies everywhere.
+- Grants apply only to organization members. Someone who leaves the organization is taken off every grant.
+- A grant limited to workspaces applies nowhere once its workspaces are all gone; it never widens to everywhere.
+- A grant applies only when the person it names is the one acting: running a workflow in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls with a personal API key or OAuth app, such as running a tool or an MCP server. It applies to tools, models, and features alike.
+- Everything else uses the group alone, even when it runs under the person's name:
+  - workflow runs a schedule, webhook, workspace API key, or public chat starts, including any **Sim Chat** block in them and everything that block's turn does
+  - inbox tasks from a sender Sim can't match to a member
+  - shared project memory notes Chat writes
+
+To see what decided each of a member's settings, use **Check access** in **Settings → Grants**, or **View access** on a member. On an item of a grant, **Who has this** lists the groups and grants that give it.
+
+Manage grants with the [API](/api-reference) under `/api/v2/organizations/{organizationId}/access-grants`, or with `sim grants`. A member's effective access is at `/api/v2/organizations/{organizationId}/members/{userId}/effective-access`.
+
 ## Access requests
 
-Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval updates the governing permission group, so it affects everyone governed by that group; it is not a personal exception.
+Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval applies it one of two ways:
+
+- **Policy** updates the governing permission group, so it affects everyone governed by that group.
+- **Grant** gives only the requester the item through a [grant](#grants) and changes no group. It goes on the requester's personal grant for the workspace they asked from, which later approvals for them there reuse and which names no one else. A request made outside any workspace is granted everywhere: in every workspace whose group lets the item be requested, and outside workspaces. It can end on a day you choose, in UTC. When the requester can already use the item there, through the workspace's group or another grant, the preview says so (`alreadyAvailable`) and approving only marks the request fulfilled. The grants list shows shared grants; pass a member to it to see their personal grants.
+
+Choose with **Approve as** in the review, which starts on **Grant to this person**. In the API, pass `outcome` to the preview and resolve calls; it defaults to `policy`.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Requestable features remain discoverable, but new requests and approvals are disabled. The group's saved choices, request history, and cancellation remain available. Changing an item to **Unavailable** also prevents approval of an older pending request for that item or a dependent child. Administrators can still decline those requests.
 
 In the API, the optional `deniedAccessRequests` list holds the target keys, such as `integration:salesforce`, whose restricted items are **Unavailable** rather than **Can request**. An absent or empty list leaves every restricted item requestable. Partial configuration updates retain unspecified choices. Request approval never changes this list. Member credit-limit requests remain separate from permission-group access settings.
+
+## Upgrading from member-based groups
+
+Earlier versions applied a group to the people named on it. Groups now govern workspaces only. On upgrade, people whose group let them create personal API keys or use Search API beyond the default group keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other exceptions a group gave the people it named, such as models or integrations, are not carried over: a group that named people and listed workspaces now governs everyone in those workspaces, or lets go of them, and the audit log records which under **Permission group migration**. Review those workspaces afterwards and add grants where someone needs more.
+
+<Callout type="warn">
+Self-hosted: if you are on a release earlier than v0.9.87, stop at v0.9.87 first. Later releases delete the old member lists for good and no longer include the migration.
+</Callout>
+
+From `apps/sim` in a checkout of v0.9.87, with `DATABASE_URL` set to your database, run the migration first as a dry run and then with `--apply`:
+
+```bash
+bun run scripts/migrate-permission-group-members.ts
+bun run scripts/migrate-permission-group-members.ts --apply
+```
+
+The dry run lists each organization, who moves where, and anything it needs you to decide; nothing is written until `--apply`. Upgrade past v0.9.87 only once a dry run reports `0 organizations to migrate`. If two groups still list the same workspace, the upgrade stops with an error on `permission_group_workspace_workspace_unique` before it deletes any member lists.
 
 ## Self-hosted setup
 

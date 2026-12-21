@@ -32,6 +32,9 @@ const oauthApp = z.union([
  *   skips the UI still reaches the API.
  * - `request`: controls access-request admission and approval, without granting use.
  * - `default`: a preference used when initializing a resource, without restricting access.
+ * - `grant`: gives access that is withheld until a group gives it, where every other key withholds
+ *   access that is given until then. A person holds it when any one group gives it to them, so no
+ *   capability rule, which decides from one group's config, can read it.
  *
  * Declared rather than inferred, because `ui-only` is the value an admin is
  * most likely to mistake for a control — twelve keys shipped that way.
@@ -45,7 +48,8 @@ const oauthApp = z.union([
  * they share, and `check:permission-group-enforcement` is what keeps it honest
  * in both directions.
  */
-type PermissionGroupEnforcement = 'capability' | 'executor' | 'ui-only' | 'default' | 'request'
+type PermissionGroupEnforcement =
+  'capability' | 'executor' | 'ui-only' | 'default' | 'request' | 'grant'
 
 /**
  * Which group a key's capability is actually read from when it is enforced.
@@ -57,8 +61,9 @@ type PermissionGroupEnforcement = 'capability' | 'executor' | 'ui-only' | 'defau
  *   Setting it on any other group changes nothing at all.
  * - `workspace-or-organization`: both, on different paths — a workspace-scoped
  *   act reads this group, and the same capability's account-level path
- *   (minting a key, an organization-wide invitation) falls back to the default
- *   group.
+ *   (approving a CLI sign-in, an organization-wide invitation) falls back to
+ *   the default group. API Keys' account-level path, creating a personal key,
+ *   reads the default group plus grants that apply everywhere (`resolvePersonalKeyAccess`).
  *
  * Declared because the editor renders every key on every group, and two of them
  * are read from one group no matter which is open. That was disclosed only in a
@@ -68,9 +73,7 @@ type PermissionGroupEnforcement = 'capability' | 'executor' | 'ui-only' | 'defau
  * ships marked instead of inheriting the majority answer by omission.
  */
 export type PermissionGroupCapabilityScope =
-  | 'workspace'
-  | 'organization'
-  | 'workspace-or-organization'
+  'workspace' | 'organization' | 'workspace-or-organization'
 
 /** The admin-editor descriptor for a boolean key, rendered from the registry. */
 export interface PlatformFeatureMeta {
@@ -160,7 +163,7 @@ interface DenylistField<TItem extends z.ZodType = z.ZodType> {
  * exists for `satisfies`, never as an annotation.
  */
 type PermissionGroupField = {
-  readonly kind: 'boolean-restriction' | 'allowlist' | 'denylist' | 'preference'
+  readonly kind: 'boolean-restriction' | 'allowlist' | 'denylist' | 'preference' | 'grant'
   readonly writeSchema: z.ZodType
   readonly readSchema: z.ZodType
   readonly tolerantSchema: z.ZodType
@@ -227,6 +230,12 @@ const invitationApprovalSchema = z
   .enum(['none', 'required'])
   .describe(
     'Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue.'
+  )
+
+const searchApiGrantSchema = z
+  .boolean()
+  .describe(
+    'Whether people can use organization Search and the Assistant with their own API keys. Read only from the default group, where it covers every organization member; a grant gives it to named people. Off on the default group and in every grant, no one can.'
   )
 
 const agentDefaultModelSchema = z
@@ -316,7 +325,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from viewing, creating, or revoking workspace API keys.',
+    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',
@@ -501,9 +510,9 @@ export const PERMISSION_GROUP_FIELDS = {
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-webhook-triggers',
-    label: 'Webhook Triggers',
+    label: 'Generic Webhook Triggers',
     category: 'Deployment',
-    hint: 'Prevent members from exposing workflows through inbound webhooks.',
+    hint: 'Prevent members from exposing workflows through generic webhook triggers.',
   }),
   disableToolAutoApproval: booleanRestriction('capability', {
     scope: 'workspace',
@@ -560,7 +569,7 @@ export const PERMISSION_GROUP_FIELDS = {
   }),
   allowedOAuthApps: allowlist(oauthApp, 'capability', {
     limited:
-      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps.',
+      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps. A loopback callback matches a command-line app by the name the client registered, and the Sim CLI by its client ID.',
     empty: 'No OAuth apps are allowed.',
   }),
   disableMeetingRecording: booleanRestriction('capability', {
@@ -600,6 +609,26 @@ export const PERMISSION_GROUP_FIELDS = {
     category: 'Privacy',
     hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
   }),
+  /**
+   * A grant rather than a restriction: off unless a group turns it on. Read by
+   * `resolvePersonalKeyAccess` from the account-level config, so only the default group's
+   * value and grants that apply everywhere count.
+   */
+  allowSearchApi: {
+    kind: 'grant',
+    writeSchema: searchApiGrantSchema.optional(),
+    readSchema: searchApiGrantSchema.default(false),
+    tolerantSchema: searchApiGrantSchema.catch(false),
+    default: false as boolean,
+    enforcement: 'grant',
+  },
+  disableBrowserSavedLogins: booleanRestriction('capability', {
+    scope: 'workspace-or-organization',
+    id: 'disable-browser-saved-logins',
+    label: 'Agent Sign-In',
+    category: 'Credentials & Access',
+    hint: "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser.",
+  }),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
@@ -607,8 +636,7 @@ export type PermissionGroupConfigKey = keyof PermissionGroupFields
 
 export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends
-    | 'default'
-    | 'request'
+    'default' | 'request' | 'grant'
     ? never
     : K
 }[PermissionGroupConfigKey]
@@ -619,7 +647,8 @@ export const PERMISSION_GROUP_RESTRICTION_KEYS = (
 ).filter(
   (key): key is PermissionGroupRestrictionKey =>
     PERMISSION_GROUP_FIELDS[key].enforcement !== 'default' &&
-    PERMISSION_GROUP_FIELDS[key].enforcement !== 'request'
+    PERMISSION_GROUP_FIELDS[key].enforcement !== 'request' &&
+    PERMISSION_GROUP_FIELDS[key].enforcement !== 'grant'
 )
 
 type DerivedPermissionGroupConfig = {

@@ -14,10 +14,10 @@ export function isConnectorFieldRequired(
 ): boolean {
   return Boolean(
     field.required ||
-      (accessMode === 'admin' &&
-        (field.requiredInAdminMode ||
-          (connectorConfig.auth.mode === 'oauth' &&
-            connectorConfig.auth.serviceAccountSubjectFieldId === field.id)))
+    (accessMode === 'admin' &&
+      (field.requiredInAdminMode ||
+        (connectorConfig.auth.mode === 'oauth' &&
+          connectorConfig.auth.serviceAccountSubjectFieldId === field.id)))
   )
 }
 

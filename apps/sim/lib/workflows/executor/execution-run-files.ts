@@ -54,6 +54,7 @@ export async function getWorkflowRunFiles(
       executionId: workflowExecutionLogs.executionId,
       status: workflowExecutionLogs.status,
       executionData: workflowExecutionLogs.executionData,
+      files: workflowExecutionLogs.files,
     })
     .from(workflowExecutionLogs)
     .where(
@@ -86,7 +87,8 @@ export async function getWorkflowRunFiles(
     executionId: logRow.executionId,
   }
   const filesById = new Map<string, UserFile>()
-  for (const [id, file] of collectUserFilesById(materialized)) {
+  /** An oversized run's data is stored summarized, and only the `files` column still names them all. */
+  for (const [id, file] of collectUserFilesById([materialized, logRow.files])) {
     if (isRunOutputFileKey(file.key, scope)) {
       filesById.set(id, file)
     }

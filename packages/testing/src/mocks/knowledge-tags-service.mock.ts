@@ -38,9 +38,10 @@ export const knowledgeTagsServiceMockFns = {
     async (knowledgeBaseIds: readonly string[]): Promise<Map<string, unknown>> =>
       new Map(
         await Promise.all(
-          knowledgeBaseIds.map(
-            async (id): Promise<[string, unknown]> => [id, await mockGetDocumentTagDefinitions(id)]
-          )
+          knowledgeBaseIds.map(async (id): Promise<[string, unknown]> => [
+            id,
+            await mockGetDocumentTagDefinitions(id),
+          ])
         )
       )
   ),

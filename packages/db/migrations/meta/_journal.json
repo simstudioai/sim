@@ -3634,6 +3634,160 @@
       "when": 1797441465439,
       "tag": "0519_unused_document_review",
       "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1797451131479,
+      "tag": "0520_retired_workspace_item_outcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1797467772986,
+      "tag": "0521_personal_api_key_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1797475110763,
+      "tag": "0522_source_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797522417924,
+      "tag": "0523_meeting_doc_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797527611080,
+      "tag": "0524_meeting_title_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
+      "when": 1797538230089,
+      "tag": "0525_workflow_log_list_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797540151892,
+      "tag": "0526_retained_file_version_owner_move",
+      "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
+      "when": 1797542873525,
+      "tag": "0527_people_directory_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 528,
+      "version": "7",
+      "when": 1797620178439,
+      "tag": "0528_usage_log_legacy_user_created_at_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1797629911819,
+      "tag": "0529_file_search_owner_cover_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797637221102,
+      "tag": "0530_usage_log_cost_rollup",
+      "breakpoints": true
+    },
+    {
+      "idx": 531,
+      "version": "7",
+      "when": 1797650096922,
+      "tag": "0531_access_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 532,
+      "version": "7",
+      "when": 1797735789849,
+      "tag": "0532_table_run_governed_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 533,
+      "version": "7",
+      "when": 1797804448043,
+      "tag": "0533_drop_mothership_benchmarks",
+      "breakpoints": true
+    },
+    {
+      "idx": 534,
+      "version": "7",
+      "when": 1797810000000,
+      "tag": "0534_meeting_speaker",
+      "breakpoints": true
+    },
+    {
+      "idx": 535,
+      "version": "7",
+      "when": 1797810000001,
+      "tag": "0535_meeting_audio",
+      "breakpoints": true
+    },
+    {
+      "idx": 536,
+      "version": "7",
+      "when": 1797810000002,
+      "tag": "0536_meeting_speaker_app_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797828237430,
+      "tag": "0537_audit_log_organization",
+      "breakpoints": true
+    },
+    {
+      "idx": 538,
+      "version": "7",
+      "when": 1797832000000,
+      "tag": "0538_usage_log_cost_week_buckets",
+      "breakpoints": true
+    },
+    {
+      "idx": 539,
+      "version": "7",
+      "when": 1797872765603,
+      "tag": "0539_permission_group_contract",
+      "breakpoints": true
+    },
+    {
+      "idx": 540,
+      "version": "7",
+      "when": 1797878763272,
+      "tag": "0540_organization_search_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1797880635395,
+      "tag": "0541_member_seat_class",
+      "breakpoints": true
     }
   ]
 }

@@ -33,7 +33,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
         <div className='flex flex-col gap-1'>
           {account && (
             <dl className='grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3 text-small'>
-              <dt className='text-[var(--text-muted)] text-caption'>Account</dt>
+              <dt className='text-caption text-[var(--text-muted)]'>Account</dt>
               <dd className='min-w-0 break-all text-[var(--text-body)]'>{account}</dd>
             </dl>
           )}
@@ -43,7 +43,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
         </div>
       )}
       {primary.length > 0 && (
-        <div className='flex min-w-0 flex-col gap-1 border-[var(--border)] border-t pt-2'>
+        <div className='flex min-w-0 flex-col gap-1 border-t border-[var(--border)] pt-2'>
           {primary.map((field, index) => (
             <PreviewField
               key={field.name}
@@ -106,15 +106,16 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
           : 'flex flex-col gap-1'
       )}
     >
-      <dt className='break-words text-[var(--text-muted)] text-caption'>{display.label}</dt>
+      <dt className='text-caption break-words text-[var(--text-muted)]'>{display.label}</dt>
       <dd className='min-w-0'>
         <div
           ref={scroll}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take keyboard focus so it can be scrolled without a mouse
           tabIndex={edges.top || edges.bottom ? 0 : undefined}
           role='region'
           aria-label={`${display.label} preview`}
           className={cn(
-            'max-h-32 overflow-auto whitespace-pre-wrap break-words text-[var(--text-body)] text-small',
+            'max-h-32 overflow-auto text-small break-words whitespace-pre-wrap text-[var(--text-body)]',
             scrollFadeClass,
             overflowFadeSizeClass,
             prominent && 'font-medium'

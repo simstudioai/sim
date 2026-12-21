@@ -4,7 +4,7 @@
  * `src/codegen/*.generated.ts`: `src/core.d.ts` as `CORE_DTS` (the authoring declarations),
  * `cookbook/examples/*.ts` as `COOKBOOK_EXAMPLES` (the example workflows), the workspace declaration SDK
  * `src/workspace/*.d.ts` as `WORKSPACE_SDK_DTS`, and the example workspace directory
- * `cookbook/workspace/**` as `WORKSPACE_COOKBOOK`. The output is written as generated (biome
+ * `cookbook/workspace/**` as `WORKSPACE_COOKBOOK`. The output is written as generated (`bun fmt`
  * skips these files), so `--check` (run by `check:audits`) compares it byte for byte.
  *
  *   bun run generate:workflow-sdk-embedded-text

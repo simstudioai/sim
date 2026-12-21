@@ -47,7 +47,10 @@ export interface SpeechSegment {
   text: string
   /** Null when the session gives no times. */
   words: SpokenWord[] | null
-  /** Names the segment to a later `onSpeaker`; null when the session tells no speakers apart. */
+  /**
+   * Names the segment to the one `onSpeaker` that follows it unless the session ends first, so a
+   * caller can wait for who spoke it; null when the session tells no speakers apart.
+   */
   index: number | null
   /** Where it lies in the session's sound, in milliseconds, when the session says without words. */
   startMs?: number
@@ -66,12 +69,38 @@ export interface SpeechSessionEvents {
   onPartial(text: string): void
   /** A stretch of speech is settled; its text may be empty. */
   onSegment(segment: SpeechSegment): void
-  /** Who spoke a segment, by this session's own name for them. */
-  onSpeaker?(index: number, speaker: string): void
+  /**
+   * Who spoke a segment, by this session's own name for them; null when nobody was recognized. Each
+   * segment with an index has one, told after the segment itself.
+   */
+  onSpeaker?(index: number, speaker: string | null): void
   /** Two of those names turned out to be one person's. */
   onSpeakersMerged?(from: string, to: string): void
+  /**
+   * What the speakers named so far are called, as the session made out from what was said, by its
+   * own names for them. Given whole each time it changes; speakers never named are not in it.
+   */
+  onSpeakerNames?(names: ReadonlyMap<string, string>): void
+  /** The provider kept the key terms it had, refusing new ones for this reason. */
+  onKeytermsRejected?(reason: string): void
   /** Over, for any reason but being closed or ended by its owner. */
   onClosed(): void
+}
+
+/** How speakers were told apart over a session, to see how well that went. */
+export interface SpeakerStats {
+  /** Lines reported with an index, each of which is owed a speaker. */
+  segments: number
+  /** Segments the session said who spoke, recognized or not. */
+  told: number
+  /** Of those, the ones it recognized nobody in. */
+  unrecognized: number
+  /** Of those, the ones it told of before the segment itself had settled. */
+  early: number
+  /** Segments split into several lines, where the speaker changed. */
+  split: number
+  /** Segments reported whole, before who spoke them came. */
+  late: number
 }
 
 /** An open session from `connectSpeech`: send sound in, `flush` or `end` to settle it, `close` to drop it. */
@@ -80,8 +109,16 @@ export interface SpeechConnection {
   readonly backlog: number
   /** How long sound owed an answer has gone without one; 0 where the session promises none. */
   readonly unansweredMs: number
+  /** Present where speakers are told after their segments, to log how that went; nothing more. */
+  readonly speakerStats?: SpeakerStats
   /** Mono PCM16 at {@link SPEECH_INPUT_SAMPLE_RATE}. */
   sendAudio(samples: Int16Array): void
+  /**
+   * Has the session listen for these words from its next segment on, in place of those it opened
+   * with or was last given; nothing is sent when they are the same. Absent where the provider
+   * cannot change them mid-session.
+   */
+  updateKeyterms?(terms: readonly string[]): void
   /** Settles what has been said so far, and goes on; does nothing where the provider cannot. */
   flush(): void
   /**

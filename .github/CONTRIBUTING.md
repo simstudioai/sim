@@ -138,80 +138,11 @@ Using clear and consistent commit messages makes it easier for everyone to under
 
 ## Local Development Setup
 
-To set up your local development environment:
+To run a published build of Sim, follow [Self-hosting](https://docs.sim.ai/platform/self-hosting). To develop locally, run `bun run sim-setup --mode dev` from the repository root, or follow Manual Setup below.
 
-### Option 1: Using the Setup Wizard (Simplest)
+### Manual Setup
 
-The easiest way to run Sim locally is the interactive setup wizard:
-
-```bash
-npx sim-setup
-```
-
-When it finishes, open [http://localhost:3000/](http://localhost:3000/) in your browser. Inside a cloned Sim repository, run `bun run sim-setup --mode dev` for the local development mode.
-
-#### Requirements
-
-- Node.js 20+
-- Docker must be installed and running on your machine
-
-### Option 2: Using Docker Compose
-
-```bash
-# Clone the repository
-git clone https://github.com/<your-username>/sim.git
-cd sim
-
-# Generate the required secrets. The stack refuses to start without them
-# rather than booting with empty values.
-cat > .env << EOF
-BETTER_AUTH_SECRET=$(openssl rand -hex 32)
-ENCRYPTION_KEY=$(openssl rand -hex 32)
-INTERNAL_API_SECRET=$(openssl rand -hex 32)
-CRON_SECRET=$(openssl rand -hex 32)
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-EOF
-
-# Start Sim
-docker compose -f docker-compose.prod.yml up -d
-```
-
-Access the application at [http://localhost:3000/](http://localhost:3000/)
-
-#### Using Local Models
-
-To use local models with Sim, either point it at an Ollama server you already run or start one alongside the stack.
-
-- **Ollama on your machine**: install it, pull a model, and point the app at the host:
-
-  ```bash
-  curl -fsSL https://ollama.ai/install.sh | sh
-  ollama pull gemma3:4b
-
-  echo 'OLLAMA_URL=http://host.docker.internal:11434' >> .env
-  docker compose -f docker-compose.prod.yml up -d
-  ```
-
-  Ollama must listen on an interface the container can reach (`OLLAMA_HOST=0.0.0.0:11434`). For an Ollama server elsewhere, set `OLLAMA_URL` to its address instead.
-
-- **Bundled Ollama**: layer `docker-compose.ollama.yml` on the production file, with exactly one of the `gpu` or `cpu` profiles, then pull the starter model once:
-
-  ```bash
-  echo 'OLLAMA_URL=http://ollama:11434' >> .env
-
-  # With NVIDIA GPU support
-  docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu up -d
-
-  # Without GPU (CPU only)
-  docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile cpu up -d
-
-  # Pull gemma3:4b into the running server
-  docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile setup run --rm model-setup
-  ```
-
-### Option 3: Manual Setup
-
-If you prefer not to use Docker. **All commands run from the repository root unless explicitly noted.**
+To run the app from source against your own PostgreSQL and Redis: **all commands run from the repository root unless explicitly noted.**
 
 1. **Clone and Install:**
 
@@ -238,12 +169,12 @@ If you prefer not to use Docker. **All commands run from the repository root unl
    cp packages/db/.env.example packages/db/.env
    ```
 
-   At minimum, each `.env` needs `DATABASE_URL`. `apps/sim/.env` and `apps/realtime/.env` additionally need matching values for `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `NEXT_PUBLIC_APP_URL`, and `REDIS_URL`: both services refuse to start without Redis (for a local one, run `docker run -d -p 127.0.0.1:6379:6379 redis:7-alpine` and set `REDIS_URL=redis://localhost:6379`). `apps/sim/.env` also needs `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY`. Generate any 32-char secrets with `openssl rand -hex 32`.
+   At minimum, each `.env` needs `DATABASE_URL`. `apps/sim/.env` and `apps/realtime/.env` additionally need matching values for `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `ENCRYPTION_KEY`, `NEXT_PUBLIC_APP_URL`, and `REDIS_URL`: both services refuse to start without Redis (for a local one, run `docker run -d -p 127.0.0.1:6379:6379 redis:7-alpine` and set `REDIS_URL=redis://localhost:6379`). `apps/sim/.env` also needs `API_ENCRYPTION_KEY`. Generate each secret and encryption key with `openssl rand -hex 32`.
 
-   The same `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, and `DATABASE_URL` must appear in both `apps/sim/.env` and `apps/realtime/.env` so the two services share auth and DB. After editing `apps/sim/.env`, you can mirror the shared subset into the realtime env in one shot:
+   The same `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `ENCRYPTION_KEY`, and `DATABASE_URL` must appear in both `apps/sim/.env` and `apps/realtime/.env` so the two services share auth, encrypted values, and DB. After editing `apps/sim/.env`, you can mirror the shared subset into the realtime env in one shot:
 
    ```bash
-   grep -E '^(DATABASE_URL|BETTER_AUTH_SECRET|INTERNAL_API_SECRET|NEXT_PUBLIC_APP_URL|REDIS_URL|TRUSTED_ORIGINS)=' apps/sim/.env > apps/realtime/.env
+   grep -E '^(DATABASE_URL|BETTER_AUTH_SECRET|INTERNAL_API_SECRET|ENCRYPTION_KEY|NEXT_PUBLIC_APP_URL|REDIS_URL|TRUSTED_ORIGINS)=' apps/sim/.env > apps/realtime/.env
    grep -E '^DATABASE_URL=' apps/sim/.env > packages/db/.env
    ```
 
@@ -283,7 +214,7 @@ If you prefer not to use Docker. **All commands run from the repository root unl
 
    ```bash
    bun run type-check   # TypeScript across every workspace
-   bun run lint:check   # Biome lint across every workspace
+   bun run lint:check   # bun lint + bun fmt --check across the repo
    bun run test         # Setup CLI Bun tests, then Vitest across every workspace
    ```
 
@@ -586,7 +517,7 @@ This visibility system ensures clean user interfaces while maintaining full flex
 
 ### Guidelines & Best Practices
 
-- **Code Style:** Follow the project's Biome configurations. Use meaningful variable names and small, focused functions.
+- **Code Style:** Follow the `[lint]` and `[fmt]` configuration in `bunfig.toml`. Use meaningful variable names and small, focused functions.
 - **Documentation:** Clearly document the purpose, inputs, outputs, and any special behavior for your block/tool.
 - **Error Handling:** Implement robust error handling and provide user-friendly error messages.
 - **Parameter Visibility:** Always specify the appropriate visibility level for each parameter to ensure proper UI behavior and LLM integration.

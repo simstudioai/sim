@@ -7,8 +7,8 @@ import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import {
   authenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser,
-  CredentialGroupEnrollmentError,
   createCredentialGroupSelfEnrollmentLink,
+  CredentialGroupEnrollmentError,
 } from '@/lib/credential-groups/enrollments'
 
 /** Enrolls a verified workspace member without reviving access revoked by an administrator. */

@@ -1,6 +1,10 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
+import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import {
   isOrganizationPermissionRegimeActive,
   resolveWorkspaceGroup,
@@ -27,20 +31,30 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
           isOrganizationPermissionRegimeActive(organizationId),
         ])
       : [false, false]
-    const resolved =
-      organizationId && entitled
-        ? await resolveWorkspaceGroup(userId, organizationId, context.workspaceId)
-        : null
+    const [resolved, grantItems] = !(organizationId && entitled)
+      ? [null, []]
+      : principalHoldsGrants(principal, userId)
+        ? await loadGroupAndGrants(userId, organizationId, context.workspaceId)
+        : [await resolveWorkspaceGroup(organizationId, context.workspaceId), []]
+    const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 
-    return {
-      invitationApproval: await readViewerInvitationApproval(
+    const [managesPersonalApiKeys, invitationApproval] = await Promise.all([
+      organizationId && config?.hideApiKeysTab
+        ? managesOwnPersonalKeys(userId, organizationId)
+        : true,
+      readViewerInvitationApproval(
         userId,
         context.workspaceId,
-        resolved?.config?.invitationApproval === 'required'
+        config?.invitationApproval === 'required'
       ),
+    ])
+
+    return {
+      managesPersonalApiKeys,
+      invitationApproval,
       permissionGroupId: resolved?.permissionGroupId ?? null,
       groupName: resolved?.groupName ?? null,
-      config: resolved?.config ?? null,
+      config,
       entitled,
       organizationId,
       isOrgAdmin,

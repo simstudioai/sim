@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { parseSecretJson } from '@/lib/core/security/encryption'
 import type { ServiceAccountPrincipal } from '@/lib/credentials/principal'
 import {
   AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -14,6 +15,7 @@ import {
   ASHBY_SERVICE_ACCOUNT_PROVIDER_ID,
   ATTIO_SERVICE_ACCOUNT_PROVIDER_ID,
   AZURE_DEVOPS_SERVICE_ACCOUNT_PROVIDER_ID,
+  BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID,
   BITBUCKET_SERVICE_ACCOUNT_PROVIDER_ID,
   BREX_SERVICE_ACCOUNT_PROVIDER_ID,
   BRIGHTDATA_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -169,6 +171,7 @@ import {
   validateApolloServiceAccount,
   validateAshbyServiceAccount,
   validateAzureDevOpsServiceAccount,
+  validateBambooHRServiceAccount,
   validateBitbucketServiceAccount,
   validateBrexServiceAccount,
   validateBrightDataServiceAccount,
@@ -360,6 +363,7 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [PULSE_SERVICE_ACCOUNT_PROVIDER_ID]: validatePulseServiceAccount,
   [INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID]: validateIntercomServiceAccount,
   [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: validateFreshserviceServiceAccount,
+  [BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID]: validateBambooHRServiceAccount,
   [FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID]: validateFirefliesServiceAccount,
   [EXTEND_SERVICE_ACCOUNT_PROVIDER_ID]: validateExtendServiceAccount,
   [DUB_SERVICE_ACCOUNT_PROVIDER_ID]: validateDubServiceAccount,
@@ -559,7 +563,7 @@ export function parseTokenServiceAccountSecret(
   expectedProviderId: string
 ): TokenServiceAccountSecretBlob | TokenServiceAccountClientCredentialBlob {
   const malformed = new Error('Stored token service-account secret is malformed')
-  const parsed: unknown = JSON.parse(decrypted)
+  const parsed = parseSecretJson(decrypted)
   if (
     !isRecordLike(parsed) ||
     parsed.type !== TOKEN_SERVICE_ACCOUNT_SECRET_TYPE ||

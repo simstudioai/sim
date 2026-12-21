@@ -2,8 +2,10 @@ import {
   type DocumentSourceLanguage,
   iterateDocumentFileReferences,
 } from '@/lib/uploads/documents/references'
+import { mayNameFileOwner } from '@/lib/uploads/utils/file-reference'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 
+/** The maps hold only files that `sourceOwner` owns, so a mapped file needs no further check. */
 interface CopiedFileReferenceMaps {
   sourceOwner: EditableFileOwner
   destinationOwner: EditableFileOwner
@@ -56,7 +58,7 @@ function destinationPage(owner: EditableFileOwner, fileId: string): string {
 }
 
 function matchesOwner(owner: EditableFileOwner, entityType: string, entityId: string): boolean {
-  return owner.entityType === entityType && owner.entityId === decodedIdentity(entityId)
+  return mayNameFileOwner(owner, { entityType, entityId: decodedIdentity(entityId) })
 }
 
 function rewriteFileReference(reference: string, maps: CopiedFileReferenceMaps): string | null {
@@ -78,12 +80,7 @@ function rewriteFileReference(reference: string, maps: CopiedFileReferenceMaps):
     if (query === null) return `sim:file/${encodeURIComponent(fileId)}${fragment}`
     const entries = [...query]
     const entry = entries[0]
-    if (
-      entries.length !== 1 ||
-      !entry ||
-      entry[0] !== maps.sourceOwner.entityType ||
-      entry[1] !== maps.sourceOwner.entityId
-    ) {
+    if (entries.length !== 1 || !entry || !matchesOwner(maps.sourceOwner, entry[0], entry[1])) {
       return null
     }
     return `sim:file/${encodeURIComponent(fileId)}?${maps.destinationOwner.entityType}=${encodeURIComponent(maps.destinationOwner.entityId)}${fragment}`
@@ -109,7 +106,6 @@ function rewriteFileReference(reference: string, maps: CopiedFileReferenceMaps):
     } catch {
       return null
     }
-    if (!key.startsWith(`${maps.sourceOwner.entityType}/${maps.sourceOwner.entityId}/`)) return null
     const fileId = maps.fileKeys.get(key)
     return fileId ? destinationBytes(maps.destinationOwner, fileId) + fragment : null
   }

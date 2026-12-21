@@ -1,7 +1,7 @@
 import { dbFor } from '@sim/db'
-import { fileSearchDependency, workspaceFileSearchRevision, workspaceFiles } from '@sim/db/schema'
+import { fileSearchDependency, workspaceFiles, workspaceFileSearchRevision } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
-import { and, eq, inArray, isNull, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql, type SQLWrapper } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import type { FolderIdScope } from '@/lib/folders/scope'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -9,9 +9,9 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { workspaceFileFolderScopeCondition } from '@/lib/workspace-files/query-scope'
 import { fileSearchAdmission } from '@/lib/workspace-files/search/admission'
 import {
+  type FileSearchCandidate as SearchCandidate,
   probeFileSearchCandidates,
   readOrderedFileSearchCandidates,
-  type FileSearchCandidate as SearchCandidate,
 } from '@/lib/workspace-files/search/candidates'
 import {
   FILE_SEARCH_CANDIDATE_PAGE_SIZE,

@@ -219,19 +219,43 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     models: [
       {
         id: 'jev-latest',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
       {
+        id: 'jev-1.16.0',
+        pricing: {
+          input: 0.021,
+          output: 0,
+          scheduled: { effectiveFrom: '2027-01-01T00:00:00Z', input: 0.042, output: 0 },
+          updatedAt: '2026-12-17',
+        },
+        capabilities: { evaluation: true, memory: false },
+        contextWindow: 64000,
+        releaseDate: '2026-12-16',
+      },
+      {
+        id: 'jev-1.14.0',
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
+        capabilities: { evaluation: true, memory: false },
+        contextWindow: 64000,
+        releaseDate: '2026-10-14',
+      },
+      {
         id: 'jev-1.13.0',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
       {
         id: 'jev-preview',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: {
+          input: 0.021,
+          output: 0,
+          scheduled: { effectiveFrom: '2027-01-01T00:00:00Z', input: 0.042, output: 0 },
+          updatedAt: '2026-12-17',
+        },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
@@ -1248,6 +1272,24 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         releaseDate: '2026-09-22',
         speedOptimized: true,
       },
+      {
+        id: 'gpt-6-luna-decisions',
+        pricing: {
+          input: 0.1,
+          cachedInput: 0.01,
+          output: 0,
+          tiers: [{ aboveInputTokens: 272000, input: 0.2, cachedInput: 0.02, output: 0 }],
+          updatedAt: '2026-12-17',
+        },
+        capabilities: {
+          evaluation: true,
+          memory: false,
+          inputs: ['image'],
+          toolUsageControl: false,
+        },
+        contextWindow: 1050000,
+        releaseDate: '2026-10-06',
+      },
       // GPT-4.1 family
       {
         id: 'gpt-4.1',
@@ -1828,7 +1870,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     fileAttachment: { maxBytes: 50 * 1024 * 1024, strategy: 'remote-url' },
     name: 'Anthropic',
     description: "Anthropic's Claude models",
-    defaultModel: 'claude-sonnet-5-5',
+    defaultModel: 'claude-sonnet-5-6',
     modelPatterns: [/^claude/],
     icon: AnthropicIcon,
     color: '#D97757',
@@ -1908,6 +1950,29 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        id: 'claude-sonnet-5-6',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.1,
+          output: 10.0,
+          updatedAt: '2026-12-21',
+        },
+        capabilities: {
+          forcedToolUse: false,
+          nativeStructuredOutputs: true,
+          maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-21',
+        recommended: true,
+      },
+      {
         id: 'claude-sonnet-5-5',
         pricing: {
           input: 2.0,
@@ -1929,7 +1994,6 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-28',
-        recommended: true,
       },
       {
         id: 'claude-sonnet-5',
@@ -1953,6 +2017,29 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        id: 'claude-opus-5-6',
+        pricing: {
+          input: 4.0,
+          cachedInput: 0.2,
+          output: 20.0,
+          updatedAt: '2026-12-21',
+        },
+        capabilities: {
+          forcedToolUse: false,
+          nativeStructuredOutputs: true,
+          maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-21',
+        recommended: true,
+      },
+      {
         id: 'claude-opus-5-5',
         pricing: {
           input: 4.0,
@@ -1973,7 +2060,6 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-22',
-        recommended: true,
       },
       {
         id: 'claude-opus-5',
@@ -2127,7 +2213,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-08-05',
-        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-6' },
       },
       {
         id: 'claude-opus-4-0',
@@ -2148,7 +2234,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-6' },
       },
       {
         id: 'claude-sonnet-4-5',
@@ -2191,7 +2277,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-5-5' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-5-6' },
       },
       {
         id: 'claude-haiku-5-5',
@@ -2449,7 +2535,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     id: 'azure-anthropic',
     name: 'Azure Anthropic',
     description: 'Anthropic Claude models via Azure AI Foundry',
-    defaultModel: 'azure-anthropic/claude-sonnet-5-5',
+    defaultModel: 'azure-anthropic/claude-sonnet-5-6',
     modelPatterns: [/^azure-anthropic\//],
     icon: AzureIcon,
     isReseller: true,
@@ -2476,6 +2562,16 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         id: 'azure-anthropic/claude-fable-5',
         pricing: { updatedAt: '2026-11-20' },
         sunset: { status: 'legacy' },
+      },
+      {
+        mirrorOf: 'claude-opus-5-6',
+        id: 'azure-anthropic/claude-opus-5-6',
+        pricing: { updatedAt: '2026-12-21' },
+      },
+      {
+        mirrorOf: 'claude-sonnet-5-6',
+        id: 'azure-anthropic/claude-sonnet-5-6',
+        pricing: { updatedAt: '2026-12-21' },
       },
       {
         mirrorOf: 'claude-opus-5-5',
@@ -2948,6 +3044,18 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         releaseDate: '2025-12-11',
         sunset: { status: 'deprecated', replacedBy: null },
       },
+      {
+        id: 'gemini-decision-2',
+        pricing: { input: 0.1, output: 0, updatedAt: '2026-12-17' },
+        capabilities: {
+          evaluation: true,
+          memory: false,
+          inputs: ['image', 'document'],
+          toolUsageControl: false,
+        },
+        contextWindow: 262144,
+        releaseDate: '2026-12-15',
+      },
     ],
   },
   vertex: {
@@ -3116,6 +3224,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         id: 'vertex/deep-research-pro-preview-12-2025',
         pricing: { updatedAt: '2026-06-11' },
         sunset: { status: 'deprecated', replacedBy: null },
+      },
+      {
+        mirrorOf: 'gemini-decision-2',
+        id: 'vertex/gemini-decision-2',
+        pricing: { updatedAt: '2026-12-17' },
       },
     ],
   },
@@ -7154,7 +7267,7 @@ export function getThinkingStreamVisibility(modelId: string): ThinkingStreamVisi
   return null
 }
 
-/** Models that consume native evaluation inputs in the Agent block. */
+/** Models that answer typed questions about a state in the Agent block, rather than chat. */
 export function getEvaluationModels(): string[] {
   return Object.values(PROVIDER_DEFINITIONS).flatMap((provider) =>
     provider.models.filter((model) => model.capabilities.evaluation).map((model) => model.id)
@@ -7163,6 +7276,11 @@ export function getEvaluationModels(): string[] {
 
 export function isEvaluationModel(modelId: string): boolean {
   return getModelCapabilities(modelId)?.evaluation === true
+}
+
+/** Decision models that read files beside their state: those whose `inputs` name a kind. */
+export function getFileReadingEvaluationModels(): string[] {
+  return getEvaluationModels().filter((modelId) => getModelInputs(modelId).length > 0)
 }
 
 /**

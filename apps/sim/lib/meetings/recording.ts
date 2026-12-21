@@ -1,11 +1,17 @@
 import { db } from '@sim/db'
-import { meeting, meetingPassage, meetingSegment, meetingShare } from '@sim/db/schema'
+import {
+  meeting,
+  meetingPassage,
+  meetingSegment,
+  meetingShare,
+  meetingSpeaker,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, lt, max, ne, sql } from 'drizzle-orm'
 import { isEqual, partition } from 'es-toolkit'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -14,6 +20,7 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import {
+  MEETING_BILLING_INTERVAL_MS,
   MEETING_HEARTBEAT_MAX_MS,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
@@ -23,8 +30,19 @@ import {
   MEETING_TRANSCRIPT_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
+import { REFINE_BACKSTOP_MS } from '@/lib/meetings/refine/constants'
+import {
+  type DeclaredAudio,
+  holdSummaryForAudio,
+  type PendingUpload,
+  pendingUploads,
+} from '@/lib/meetings/refine/schedule'
+import { assignAppNames, holdNaming, storeSpeakerTurns } from '@/lib/meetings/speaker-turns'
+import { type SpeakerName, storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
+import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
+import type { SpeakerTurn } from '@/lib/meetings/voice-names'
 import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingRecording')
@@ -32,6 +50,11 @@ const logger = createLogger('MeetingRecording')
 const ACTIVE_STATUSES = ['recording', 'paused'] as const
 /** Far more recordings than go silent in the minute between sweeps. */
 const WATCHDOG_BATCH_SIZE = 100
+/**
+ * Just over the realtime relay's 5 s save debounce, so notes typed right before Stop reach the
+ * first summary rather than throwing it away.
+ */
+export const NOTES_SAVED_AFTER_MS = 6_000
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number]
 
 const recordingColumns = {
@@ -105,8 +128,20 @@ export function isActive(row: Pick<Recording, 'status'>): boolean {
   return ACTIVE_STATUSES.some((status) => status === row.status)
 }
 
+/** When a recording's recorder was last heard from. */
+function lastHeartbeatMs(row: Recording): number {
+  if (row.lastHeartbeatAt === null) throw new Error('A recorded meeting always has a heartbeat')
+  return row.lastHeartbeatAt.getTime()
+}
+
+/** The model a recording is transcribed with. */
+function speechModel(row: Recording): string {
+  if (row.sttModel === null) throw new Error('A recorded meeting always has a speech model')
+  return row.sttModel
+}
+
 function isStale(row: Recording, now: Date): boolean {
-  return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
+  return now.getTime() - lastHeartbeatMs(row) > MEETING_STALE_AFTER_MS
 }
 
 /** When a meeting reaches the longest one may be. */
@@ -138,7 +173,8 @@ function recordingElsewhere(active?: MeetingConflictError['activeMeeting']): Mee
 
 /**
  * The owner's meeting, locked until commit: `share` for uploads, which may overlap each other,
- * and `update` for anything that changes whether the meeting is recording.
+ * and `update` for anything that changes whether the meeting is recording. An imported meeting was
+ * never a recording, so the recorder does not find it.
  */
 async function lockOwnMeeting(
   tx: DbTransaction,
@@ -149,7 +185,7 @@ async function lockOwnMeeting(
   const [row] = await tx
     .select(recordingColumns)
     .from(meeting)
-    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
+    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor), isNull(meeting.importSource)))
     .for(strength)
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()
@@ -167,9 +203,8 @@ function requireCurrentCapture(row: Recording, capture: number): void {
 /**
  * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
  * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
- * still bring back is refused for now rather than for good. The time recorded so far is billed, so
- * that a long meeting counts towards the organization's usage as it goes, at the price of the model
- * that heard it.
+ * still bring back is refused for now rather than for good. The time recorded so far is billed at
+ * the price of the model that heard it, which the new session may not be.
  */
 export async function admitSpeech(
   reader: MeetingReader,
@@ -186,9 +221,8 @@ export async function admitSpeech(
         ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
         : ended(row)
     }
-    await billUpTo(tx, row, row.recordedMs)
-    await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
-    return { remainingMs, sttModel: row.sttModel }
+    await billSoFar(tx, row)
+    return { remainingMs, sttModel: speechModel(row) }
   })
 }
 
@@ -253,9 +287,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
     .select({ endMs: max(meetingSegment.endMs) })
     .from(meetingSegment)
     .where(eq(meetingSegment.meetingId, row.id))
-  return new Date(
-    Math.max(row.lastHeartbeatAt.getTime(), row.startedAt.getTime() + (last?.endMs ?? 0))
-  )
+  return new Date(Math.max(lastHeartbeatMs(row), row.startedAt.getTime() + (last?.endMs ?? 0)))
 }
 
 /**
@@ -265,7 +297,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
 function recordedMsBy(row: Recording, now: Date): number {
   if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
   const until = Math.min(now.getTime(), latestEnd(row))
-  const sinceHeartbeat = Math.max(until - row.lastHeartbeatAt.getTime(), 0)
+  const sinceHeartbeat = Math.max(until - lastHeartbeatMs(row), 0)
   return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
 }
 
@@ -278,8 +310,13 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
     organizationId: row.organizationId,
     fromMs: row.billedMs,
     toMs: recordedMs,
-    sttModel: row.sttModel,
+    sttModel: speechModel(row),
   })
+}
+
+async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
+  await billUpTo(tx, row, row.recordedMs)
+  await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
 }
 
 /**
@@ -291,7 +328,8 @@ async function endCapture(
   tx: DbTransaction,
   row: Recording,
   endedBy: EndedBy,
-  now: Date
+  now: Date,
+  audio: DeclaredAudio[] = []
 ): Promise<Recording> {
   const recordedMs = recordedMsBy(row, now)
   await billUpTo(tx, row, recordedMs)
@@ -308,7 +346,13 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  await requestSummary(tx, closed)
+  await assignAppNames(tx, row.id)
+  // Only the owner's Stop takes no later lines, so only then can the capture's lines be replaced.
+  const refines = endedBy === 'owner' && audio.length > 0 && row.transcriptFullAtMs === null
+  const summaryRequestId = await requestSummary(tx, closed, {
+    delayMs: refines ? REFINE_BACKSTOP_MS : NOTES_SAVED_AFTER_MS,
+  })
+  if (refines) await holdSummaryForAudio(tx, closed, summaryRequestId, audio)
   return closed
 }
 
@@ -346,13 +390,19 @@ async function releaseActiveRecording(
 interface StartInput {
   /** Chosen by the recorder, so a start whose reply was lost can be sent again. */
   id: string
-  title: string
+  title?: string
   timeZone: string
   deviceId: string
   takeover: boolean
 }
 
-async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recording> {
+interface Started {
+  recording: Recording
+  /** This start made it, rather than one sent before. */
+  isNew: boolean
+}
+
+async function tryStart(actor: MeetingActor, input: StartInput): Promise<Started> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select(recordingColumns)
@@ -365,7 +415,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         existing.recorderDeviceId === input.deviceId
       if (!same) throw new MeetingNotFoundError()
       if (existing.deletedAt) throw new MeetingGoneError()
-      return existing
+      return { recording: existing, isNew: false }
     }
     await holdMembership(tx, actor)
     const now = new Date()
@@ -376,7 +426,9 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         id: input.id,
         ownerUserId: actor.userId,
         organizationId: actor.organizationId,
-        title: input.title,
+        ...(input.title
+          ? { title: input.title, titleSource: 'owner' }
+          : automaticTitle({ startedAt: now, timeZone: input.timeZone })),
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
         sttModel: currentRealtimeSpeechModel('meeting'),
@@ -385,7 +437,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         lastHeartbeatAt: now,
       })
       .returning(recordingColumns)
-    return started
+    return { recording: started, isNew: true }
   })
 }
 
@@ -399,7 +451,7 @@ function lostRace(error: unknown): boolean {
  * Starts a recording. Membership is checked again under a lock, so one that ends meanwhile leaves
  * no meeting behind. Sending the same start again returns the meeting it made.
  */
-export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Recording> {
+export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Started> {
   try {
     return await tryStart(actor, input)
   } catch (error) {
@@ -410,6 +462,63 @@ export async function startRecording(actor: MeetingActor, input: StartInput): Pr
   } catch (error) {
     throw lostRace(error) ? recordingElsewhere() : error
   }
+}
+
+/** Recording now: not paused, its Mac still heard from, and not past the longest a meeting may be. */
+function isLive(row: Recording, now: Date): boolean {
+  return row.status === 'recording' && !isStale(row, now) && !isSpent(row, now)
+}
+
+/** The meeting this person is recording now: one at most. */
+export async function findLiveRecording(userId: string): Promise<Recording | null> {
+  const [row] = await db
+    .select(recordingColumns)
+    .from(meeting)
+    .where(
+      and(
+        eq(meeting.ownerUserId, userId),
+        eq(meeting.status, 'recording'),
+        isNull(meeting.deletedAt)
+      )
+    )
+  return row && isLive(row, new Date()) ? row : null
+}
+
+/** Someone a meeting app showed speaking, from `startAt` to `endAt` on Sim's clock. */
+export interface ShownSpeaker {
+  name: string
+  startAt: number
+  endAt: number
+}
+
+/**
+ * Keeps who a meeting app showed speaking, seen apart from the recorder, while the meeting records.
+ * A meeting's time runs on from its start through every pause and resume, as its Mac's clock does,
+ * so wall time alone places a turn, and one sent again lands where it did before and is kept once.
+ * Under the meeting's lock, so that a pause or Stop committed first turns them away: false, with
+ * nothing kept, once it no longer records.
+ */
+export async function appendShownSpeakers(
+  actor: MeetingActor,
+  input: { meetingId: string; turns: ShownSpeaker[] }
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const row = await lockOwnMeeting(tx, actor, input.meetingId, 'share')
+    if (!isLive(row, new Date())) return false
+    const startedAt = row.startedAt.getTime()
+    const meetingMs = (at: number) => Math.min(Math.max(at - startedAt, 0), MEETING_MAX_DURATION_MS)
+    const turns = input.turns.flatMap(({ name, startAt, endAt }) => {
+      const startMs = meetingMs(startAt)
+      const endMs = meetingMs(endAt)
+      return endMs > startMs ? [{ kind: 'speaking' as const, name, startMs, endMs }] : []
+    })
+    if (turns.length > 0) {
+      await holdNaming(tx, row.id)
+      await storeSpeakerTurns(tx, row.id, turns)
+      await assignAppNames(tx, row.id)
+    }
+    return true
+  })
 }
 
 /**
@@ -529,9 +638,19 @@ async function markTranscriptFull(
 async function indexPassages(
   tx: DbTransaction,
   meetingId: string,
-  lines: TranscriptLine[]
+  lines: Pick<TranscriptLine, 'seq'>[]
 ): Promise<void> {
-  const passages = [...new Set(lines.map(({ seq }) => Math.floor(seq / MEETING_PASSAGE_LINES)))]
+  await indexPassageNumbers(tx, meetingId, [
+    ...new Set(lines.map(({ seq }) => Math.floor(seq / MEETING_PASSAGE_LINES))),
+  ])
+}
+
+/** Rebuilds these search passages from the lines they hold now. */
+export async function indexPassageNumbers(
+  tx: DbTransaction,
+  meetingId: string,
+  passages: number[]
+): Promise<void> {
   for (const passage of passages) {
     const first = passage * MEETING_PASSAGE_LINES
     const search = sql<string>`(
@@ -579,6 +698,8 @@ interface AppendInput {
   meetingId: string
   lines: TranscriptLine[]
   speakers?: LineSpeaker[]
+  speakerNames?: SpeakerName[]
+  speakerTurns?: SpeakerTurn[]
 }
 
 /**
@@ -606,7 +727,18 @@ async function tryAppend(
     const { accepted, reused, added } =
       kept.length > 0 ? await storeLines(tx, row.id, kept) : { accepted: [], reused: [], added: 0 }
     await indexPassages(tx, row.id, kept)
+    if (input.speakers?.length || input.speakerNames?.length || input.speakerTurns?.length) {
+      await holdNaming(tx, row.id)
+    }
     if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
+    if (input.speakerNames?.length) await storeInferredNames(tx, row.id, input.speakerNames)
+    const turns = input.speakerTurns ?? []
+    await storeSpeakerTurns(tx, row.id, turns)
+    // While it records, each batch of turns names its voices; once it has ended, each change of
+    // labels too, as no Stop is left to come and name them.
+    if (turns.length > 0 || (!isActive(row) && input.speakers?.length)) {
+      await assignAppNames(tx, row.id)
+    }
     if ((added > 0 || fills) && !isActive(row)) await summarizeLateLines(tx, row.id)
     /** A line that does not fit is accepted too, so the recorder is never left holding it. */
     return { accepted: [...accepted, ...dropped.map((line) => line.seq)], reused }
@@ -688,25 +820,61 @@ export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Pro
   return alive
 }
 
+/** Whether so much of a recording is unbilled that its organization's usage must be checked. */
+export function isBillingDue(row: Recording): boolean {
+  return row.recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
+}
+
+/** Bills a recording still under way, so that a long one counts towards usage as it goes. */
+export async function billRecordedTime(meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(eq(meeting.id, meetingId))
+      .for('update')
+    if (row) await billSoFar(tx, row)
+  })
+}
+
 /**
  * Ends a recording at its owner's request, sent once every line is stored. A Stop left over from
  * before a resume changes nothing.
  */
 export async function stopRecording(
   actor: MeetingActor,
-  input: { meetingId: string; capture: number }
-): Promise<Recording & { resumable: boolean }> {
+  input: {
+    meetingId: string
+    capture: number
+    /** The audio the recorder holds of this capture, when it may be transcribed again. */
+    audio?: DeclaredAudio[]
+  }
+): Promise<
+  Recording & {
+    resumable: boolean
+    refinement: { summaryRequestId: string; uploads: PendingUpload[] } | null
+  }
+> {
   return db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
-    if (row.capture !== input.capture) return { ...row, resumable: false }
+    if (row.capture !== input.capture) return { ...row, resumable: false, refinement: null }
     const now = new Date()
-    const stopped = await endByOwner(tx, row, now)
-    return { ...stopped, resumable: await mayResume(tx, stopped, now) }
+    const stopped = await endByOwner(tx, row, now, input.audio)
+    return {
+      ...stopped,
+      resumable: await mayResume(tx, stopped, now),
+      refinement: await pendingUploads(tx, stopped),
+    }
   })
 }
 
-async function endByOwner(tx: DbTransaction, row: Recording, now: Date): Promise<Recording> {
-  if (isActive(row)) return endCapture(tx, row, 'owner', now)
+async function endByOwner(
+  tx: DbTransaction,
+  row: Recording,
+  now: Date,
+  audio?: DeclaredAudio[]
+): Promise<Recording> {
+  if (isActive(row)) return endCapture(tx, row, 'owner', now, audio)
   if (row.endedBy !== 'watchdog') return row
   const [confirmed] = await tx
     .update(meeting)
@@ -778,6 +946,40 @@ export async function endRecordingOnLeaving(
     )
     .for('update')
   if (active) await endCapture(tx, active, 'access_lost', now)
+}
+
+/** The highest line number and `Speaker N` a meeting's lines and names hold. */
+export async function highestNumbers(
+  executor: DbOrTx,
+  meetingId: string
+): Promise<{ seq: number | null; speaker: number }> {
+  const numbered = (label: typeof meetingSegment.speakerLabel | typeof meetingSpeaker.label) =>
+    sql<
+      number | null
+    >`max(CASE WHEN ${label} ~ '^Speaker [0-9]{1,3}$' THEN substring(${label} from 9)::int END)`
+  const [lines] = await executor
+    .select({ seq: max(meetingSegment.seq), speaker: numbered(meetingSegment.speakerLabel) })
+    .from(meetingSegment)
+    .where(eq(meetingSegment.meetingId, meetingId))
+  const [names] = await executor
+    .select({ speaker: numbered(meetingSpeaker.label) })
+    .from(meetingSpeaker)
+    .where(eq(meetingSpeaker.meetingId, meetingId))
+  return {
+    seq: lines?.seq ?? null,
+    speaker: Math.max(lines?.speaker ?? 0, names?.speaker ?? 0),
+  }
+}
+
+/**
+ * The lowest line number and speaker number nothing in a meeting holds. A capture transcribed
+ * again was numbered after every line it had, past what its recorder counted to.
+ */
+export async function freeNumbers(
+  meetingId: string
+): Promise<{ nextSeq: number; nextSpeaker: number }> {
+  const highest = await highestNumbers(db, meetingId)
+  return { nextSeq: (highest.seq ?? -1) + 1, nextSpeaker: highest.speaker + 1 }
 }
 
 /** Continues a meeting just ended, on the Mac that recorded it, as its next capture. */

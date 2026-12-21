@@ -1,5 +1,5 @@
 import { permissionAccessRequest, user } from '@sim/db/schema'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
@@ -13,6 +13,7 @@ import {
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 import {
   ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS,
@@ -31,6 +32,7 @@ import {
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import {
   type AccessRequestScope,
+  WORKSPACE_BUDGET_TARGET_KEY,
   WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestParty } from '@/ee/access-requests/lib/types'
@@ -60,10 +62,13 @@ export function accessRequestScopeKey(scope: AccessRequestScope): string {
     : `organization:${scope.organizationId}`
 }
 
-/** The requester's pending request for this target in this scope; at most one exists. */
+/**
+ * The pending request for this target in this scope: the requester's, of which at most one
+ * exists, or without `requesterId` the oldest from anyone.
+ */
 export async function findPendingAccessRequest(
   executor: DbOrTx,
-  key: { organizationId: string; requesterId: string; scopeKey: string; targetKey: string }
+  key: { organizationId: string; requesterId?: string; scopeKey: string; targetKey: string }
 ): Promise<StoredAccessRequest | undefined> {
   const [pending] = await executor
     .select()
@@ -71,14 +76,64 @@ export async function findPendingAccessRequest(
     .where(
       and(
         eq(permissionAccessRequest.organizationId, key.organizationId),
-        eq(permissionAccessRequest.requesterId, key.requesterId),
+        key.requesterId ? eq(permissionAccessRequest.requesterId, key.requesterId) : undefined,
         eq(permissionAccessRequest.scopeKey, key.scopeKey),
         eq(permissionAccessRequest.targetKey, key.targetKey),
         eq(permissionAccessRequest.status, 'pending')
       )
     )
+    .orderBy(permissionAccessRequest.createdAt)
     .limit(1)
   return pending
+}
+
+/**
+ * The workspace's pending request for a higher credit budget, whoever filed it: a workspace has
+ * at most one, which filing serializes under the organization's filing lock.
+ */
+function findPendingWorkspaceBudgetRequest(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string
+): Promise<StoredAccessRequest | undefined> {
+  return findPendingAccessRequest(executor, {
+    organizationId,
+    scopeKey: accessRequestScopeKey({ kind: 'workspace', workspaceId }),
+    targetKey: WORKSPACE_BUDGET_TARGET_KEY,
+  })
+}
+
+/**
+ * Whether a workspace budget request's requester, whoever they are, is still the admin of its
+ * workspace who filed it, so the request can still be approved and later filers share it.
+ */
+export async function isStillWorkspaceAdminWhoFiled(
+  executor: DbOrTx,
+  pending: Pick<StoredAccessRequest, 'requesterId' | 'organizationId' | 'membershipId'>,
+  workspaceId: string
+): Promise<boolean> {
+  const membership = await loadAccessRequestMembership(
+    executor,
+    pending.requesterId,
+    { kind: 'workspace', workspaceId },
+    pending.organizationId
+  )
+  return membership?.membershipId === pending.membershipId && membership.role === 'admin'
+}
+
+/**
+ * The workspace's pending budget request while it can still be approved; one whose requester is
+ * no longer the admin who filed it is not pending in effect, since the next filing replaces it.
+ */
+export async function findLivePendingWorkspaceBudgetRequest(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string
+): Promise<StoredAccessRequest | undefined> {
+  const pending = await findPendingWorkspaceBudgetRequest(executor, organizationId, workspaceId)
+  return pending && (await isStillWorkspaceAdminWhoFiled(executor, pending, workspaceId))
+    ? pending
+    : undefined
 }
 
 export function isAccessRequestExpired(
@@ -119,6 +174,21 @@ async function accessRequestDecisionColumns(
     decidedBy: decider.userId,
     decidedByName: person ? person.name || person.email : null,
   }
+}
+
+/** The credit limit a fulfilled credit request set, as the `access_request.resolved` event names it. */
+function appliedCreditLimit(decision: AccessRequestDecision | undefined): number | null {
+  if (decision?.resolutionKind === 'usage_limit') return decision.newLimitCredits
+  return decision?.workspaceBudget?.appliedLimitCredits ?? null
+}
+
+/**
+ * How a fulfilled permission request was applied, as the `access_request.resolved` event names it.
+ * A permission approval stored before grants existed changed the group.
+ */
+function appliedOutcome(decision: AccessRequestDecision | undefined) {
+  if (decision?.resolutionKind !== 'permission') return null
+  return decision.outcome ?? 'policy'
 }
 
 /** The decider as the `access_request.resolved` event names them. */
@@ -180,6 +250,9 @@ async function decideAccessRequestsTx(
           status: decision.status,
           resolvedBy: webhookResolvedBy(decider),
           appliedPermission: decision.decision?.membership?.appliedPermission ?? null,
+          appliedCreditLimit: appliedCreditLimit(decision.decision),
+          outcome: appliedOutcome(decision.decision),
+          accessGrantId: decision.decision?.grant?.id ?? null,
           resolvedAt: now.toISOString(),
         },
       },

@@ -429,7 +429,7 @@ const ARRAY_WITH_ID_SUBBLOCK_TYPES = new Set([
   'variables', // table or variables-input: Rows/assignments with id
   'tagFilters', // knowledge-tag-filters: Filters with id, tagName, etc.
   'documentTags', // document-tag-entry: Tags with id, tagName, etc.
-  'metrics', // eval-input: Metrics with id, name, description, range
+  'metrics', // eval-input: Metrics with id, name, description, type and its fields
   'conditions', // condition-input: Condition branches with id, title, value
   'routes', // router-input: Router routes with id, title, value
 ])
@@ -713,7 +713,7 @@ export function createValidatedEdge(
 ): boolean {
   if (!modifiedState.blocks[targetBlockId]) {
     // The target doesn't exist yet. It may be created by a later operation in
-    // this batch or by a future edit_workflow call. Record the connection as
+    // this batch or by a later batch. Record the connection as
     // pending on the source block (persisted in block.data) so it is resolved
     // automatically once the target appears, instead of being silently dropped.
     const pendingSource = modifiedState.blocks[sourceBlockId]

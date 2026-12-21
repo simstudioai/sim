@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { createLogger } from '@sim/logger'
-import { type BuildOptions, build } from 'esbuild'
+import { build, type BuildOptions } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
 import { identityForOrigin } from './channels'
@@ -54,11 +54,12 @@ const common = {
   },
 }
 
-/** The preloads of the windows that record and show meetings. */
-const meetingPreloads: BuildOptions = {
+/** The preloads of the small windows beside the main one. */
+const windowPreloads: BuildOptions = {
   ...common,
   entryPoints: {
     'recorder-preload': 'src/preload/recorder.ts',
+    'agent-cursor-preload': 'src/preload/agent-cursor.ts',
     'meeting-pill-preload': 'src/preload/meeting-pill.ts',
     'meeting-window-preload': 'src/preload/meeting-window.ts',
   },
@@ -134,7 +135,7 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     })
-    const meetingPreloadsCtx = await context(meetingPreloads)
+    const windowPreloadsCtx = await context(windowPreloads)
     const mainCtx = await context({
       ...common,
       entryPoints: ['src/main/index.ts'],
@@ -159,7 +160,7 @@ async function run(): Promise<void> {
       rendererCtx.watch(),
       shellPreloadCtx.watch(),
       credentialPickerPreloadCtx.watch(),
-      meetingPreloadsCtx.watch(),
+      windowPreloadsCtx.watch(),
     ])
     return
   }
@@ -170,7 +171,7 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     }),
-    build(meetingPreloads),
+    build(windowPreloads),
     build({ ...common, entryPoints: ['src/preload/shell.ts'], outfile: 'dist/shell-preload.cjs' }),
     build({ ...common, entryPoints: ['src/main/index.ts'], outfile: 'dist/main.cjs' }),
     build({ ...common, entryPoints: ['src/preload/index.ts'], outfile: 'dist/preload.cjs' }),

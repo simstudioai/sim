@@ -42,15 +42,16 @@ import {
   toFileDocBytes,
 } from '@sim/realtime-protocol/file-doc'
 import {
-  type FileDocOwner,
-  type FileDocTarget,
+  FILE_DOC_ROOM_TYPES,
   fileDocAdmissionRoom,
+  type FileDocOwner,
   fileDocOwnerWireFields,
   fileDocRoom,
+  type FileDocTarget,
   fileDocTargetFromRoom,
   parseFileDocTarget,
 } from '@sim/realtime-protocol/file-doc-target'
-import { ROOM_TYPES, type RoomRef, roomName } from '@sim/realtime-protocol/rooms'
+import { roomName, type RoomRef } from '@sim/realtime-protocol/rooms'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
@@ -1181,7 +1182,7 @@ function resolveFileDocPermission(
  * revocation and left the Socket.IO room). Scoped to the evicted room so a socket
  * that has since switched documents keeps the one it legitimately holds.
  */
-for (const type of [ROOM_TYPES.WORKSPACE_FILE_DOC, ROOM_TYPES.PROJECT_FILE_DOC]) {
+for (const type of FILE_DOC_ROOM_TYPES) {
   registerRoomEvictionHandler(type, (socketId, room, io) => {
     if (socketToRoomName.get(socketId) !== roomName(room)) return
     cleanupFileDocForSocket(socketId, io)

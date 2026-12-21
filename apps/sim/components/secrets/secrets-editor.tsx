@@ -341,7 +341,7 @@ function NewWorkspaceVariableRow({
         <div
           className={cn(
             COL_SPAN_ALL,
-            'mt-[-4px] text-[var(--text-error)] text-caption leading-tight'
+            'mt-[-4px] text-caption leading-tight text-[var(--text-error)]'
           )}
         >
           {keyError}
@@ -724,8 +724,7 @@ export function SecretsEditor({
     if (lines.length === 0) return
 
     const inputType = (e.target as HTMLInputElement).getAttribute('data-input-type') as
-      | 'key'
-      | 'value'
+      'key' | 'value'
 
     if (inputType) {
       const hasValidEnvVarPattern = lines.some((line) => parseEnvVarLine(line) !== null)
@@ -768,8 +767,7 @@ export function SecretsEditor({
     if (lines.length === 0) return
 
     const inputType = (e.target as HTMLInputElement).getAttribute('data-input-type') as
-      | 'key'
-      | 'value'
+      'key' | 'value'
 
     if (inputType) {
       const hasValidEnvVarPattern = lines.some((line) => parseEnvVarLine(line) !== null)
@@ -980,7 +978,7 @@ export function SecretsEditor({
           <div
             className={cn(
               COL_SPAN_ALL,
-              'mt-[-4px] text-[var(--text-error)] text-caption leading-tight'
+              'mt-[-4px] text-caption leading-tight text-[var(--text-error)]'
             )}
           >
             {keyError}
@@ -990,7 +988,7 @@ export function SecretsEditor({
           <div
             className={cn(
               COL_SPAN_ALL,
-              'mt-[-4px] text-[var(--text-error)] text-caption leading-tight'
+              'mt-[-4px] text-caption leading-tight text-[var(--text-error)]'
             )}
           >
             A workspace secret with the same name overrides this. Rename yours to use it.

@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/server/routes'
 import { internalKnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { readSearchIndex } from '@/lib/knowledge/application/sim-search'
+import { readSearchIndex } from '@/ee/sim-search/application/sim-search'
 
 export const GET = defineInternalJsonRoute({
   contract: readSearchIndexContract,

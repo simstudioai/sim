@@ -1,11 +1,11 @@
 ---
 title: Evaluator
-description: Use a model to score text against named metrics.
+description: Use a model to judge content against metrics you define.
 ---
 
 import { BlockPreview, WorkflowPreview, EVALUATOR_GATE_WORKFLOW } from '@/components/workflow-preview'
 
-The **Evaluator block** asks a model for numeric scores against metrics you define. Use the scores to compare drafts or choose a quality-review path.
+The **Evaluator block** asks a model to judge content against metrics you define: a score on levels you describe, a pass or fail, or a label. Give a metric a passing rule and the block reports whether the content passed, so you can gate a draft, flag a damaged item, or send unclear cases to review.
 
 <BlockPreview type="evaluator" />
 
@@ -13,54 +13,74 @@ The **Evaluator block** asks a model for numeric scores against metrics you defi
 
 <WorkflowPreview workflow={EVALUATOR_GATE_WORKFLOW} />
 
-Define **Accuracy** with a 1–5 range, score `<draft.content>`, then check `<evaluator.accuracy> >= 4` in a Condition. Connect the passing branch to the next action and the other to review or revision.
+Score `<draft.content>` on an **Accuracy** metric with four levels and a passing level of 3, then branch on `<evaluator.passed>` in a Condition. Connect the passing branch to the next action and the other to review or revision.
 
 ## Configuration
 
-### Evaluation metrics
+### Metrics [#evaluation-metrics]
 
-Each metric has a **name**, **description**, and numeric **range**:
+Each metric has a **name**, a **description** of what it measures, and a **type**:
 
-| Name | Range | Description |
-| --- | --- | --- |
-| Accuracy | 1–5 | Are the claims supported by the supplied source material? |
-| Clarity | 1–5 | Can a reader understand the answer without rereading it? |
-| Relevance | 1–5 | Does the answer address the original question? |
+| Type | The model answers | `<evaluator.name>` | Passing rule |
+| --- | --- | --- | --- |
+| **Score levels** | One of 2–10 levels you describe, lowest first | The level number, from 1 | A **passing level**: the lowest level that passes |
+| **Pass/fail** | Whether the content passes | The probability of a pass, from 0 to 1 (chat models answer 1 or 0) | A **passing probability**, 0.5 unless you set one |
+| **Label** | One of the labels you list (2–255) | The chosen label | **Passing labels**: the labels that pass |
 
-Complete every metric's name and range. Unnamed metrics are skipped. A missing range can leave a named score without a rubric; it is not a reliable way to disable a metric.
+Describe each level or label so that two people would pick the same one. For example, Accuracy levels could be "Contradicts the source", "Unsupported claims", "Mostly supported", and "Fully supported".
 
-The range guides the model, but Sim does not clamp every returned score to it. Validate bounds downstream if they are required for an action. Compare sample scores with human judgments before relying on a quality gate.
+A metric's name is its output name, so it can't be `content`, `model`, `tokens`, `cost`, `passed`, or `results`, or repeat another metric's name in a different case.
 
-### Content and model
+If the model returns no answer for a metric, or an answer the metric doesn't allow, the block fails. Connect its error port to handle that.
 
-**Content** is the text to score, usually `<agent.content>`. Structured data is formatted as text. Images and audio are not scored directly.
+**Number range** metrics are the original kind: the model returns a number between a minimum and a maximum. The range only guides the model, a missing answer scores `0`, and a malformed one can come through as a value that is not a number, so validate these before acting on them. Prefer the typed metrics above for new work.
 
-**Model** defaults to `claude-sonnet-5-5`. Select a supported model and evaluate its scores on representative content. **Temperature** and **System Prompt** are available in advanced fields. Sim Cloud supplies credentials for supported hosted models; other models and self-hosted deployments can require your own credentials.
+### Content, reference, and model [#content-and-model]
+
+**Content** is what the model judges, usually `<agent.content>`. Structured data is formatted as text. Images and audio are not judged directly.
+
+**Reference** is optional: the expected answer, sent with the content so the model can compare them. Use it to grade an answer against a known-good one.
+
+**Model** starts on **Auto** on Sim Cloud and on `claude-sonnet-5-6` on self-hosted Sim. Sim Cloud supplies credentials for supported hosted models; other models and self-hosted deployments can require your own credentials.
+
+Turn on **Reasons** to get a one-sentence reason for each metric in `<evaluator.results.name.reason>`. Reasons add output tokens.
+
+### Decision models
+
+A decision model answers typed questions instead of writing text, and reports how sure it is. Select `jev-latest`, `gemini-decision-2`, or `gpt-6-luna-decisions` in **Model**, or `vertex/gemini-decision-2` to run in your own Google Cloud project.
+
+- Score levels, pass/fail, and label metrics map directly. A score is the expected level, so it can fall between levels, such as `3.4`.
+- A number range metric works when its range is 0–1, read as the probability of a pass, or a whole-number range with 2 to 10 values, such as 1–5 or 1–10 (0–10 has 11). Any other range fails the block; give the metric a type instead.
+- A score metric passes when its passing level or a higher one is more likely than not, even if the expected level is lower.
+- `<evaluator.results.name.confidence>` and `<evaluator.results.name.probabilities>` report how sure the model is. Each provider calculates confidence differently, so choose thresholds per model.
+- Reasons and fallback models are not available.
+
+See [Decision models](/workflows/blocks/agent#jev-evaluation-models) for limits and pricing.
 
 ### Fallback models
 
-Under **Additional fields**, add up to five fallbacks. **Retry on fail** exhausts the selected model's attempts first; each fallback is then tried once. Attempts use the same content, metrics, and response schema.
+Under **Additional fields**, add up to five fallbacks. **Retry on fail** exhausts the selected model's attempts first; each fallback is then tried once with the same content, metrics, and response schema.
 
-Hosted models use workspace BYOK or platform credentials where available. Same-provider fallbacks reuse the selected key; another provider can need a secret selected on its row. Supported tuning fields appear when settings cannot be inherited. Auto cannot be a fallback.
+Hosted models use workspace BYOK or platform credentials where available. Same-provider fallbacks reuse the selected key; another provider can need a secret selected on its row. Auto cannot be a fallback.
 
 ## Outputs
 
 | Reference | Value |
 | --- | --- |
-| `<evaluator.accuracy>` | Score for Accuracy; each metric exposes its lowercase name, subject to the fallback behavior below |
-| `<evaluator.content>` | Original evaluated content |
+| `<evaluator.accuracy>` | The metric's score, or its label for a label metric; each metric uses its lowercase name |
+| `<evaluator.passed>` | `true` when every metric with a passing rule passed, or when no metric has one |
+| `<evaluator.results>` | Each metric by lowercase name: `score` or `label`, `passed` when it has a passing rule, `confidence` and `probabilities` from decision models, and `reason` when Reasons is on |
+| `<evaluator.content>` | The content that was evaluated |
 | `<evaluator.model>` | Model that answered |
 | `<evaluator.tokens>` | Model token usage |
 | `<evaluator.cost>` | Estimated cost in USD, as an object with `input`, `output`, and `total`; read `<evaluator.cost.total>` for the total |
 
 The Logs UI and run-resource API use credits. See [Costs](/platform/costs) for units and billing behavior.
 
-The requested JSON Schema has numeric fields and no extra text. Its field types do not enforce the metric ranges. Keep the same metrics and rubric when comparing variations.
-
-A missing score or unparseable response can produce `0` without failing the block. Zero alone does not prove that the model assessed the content. A malformed score can come through as a value that is not a number. Validate that scores are finite and within the required bounds before using them to authorize an action, especially when a low score permits it.
+Compare sample results with human judgments before relying on a gate, and keep the same metrics when comparing variations.
 
 ## Related docs
 
 - [Condition](/workflows/blocks/condition)
 - [Agent](/workflows/blocks/agent)
-- [Parallel](/workflows/blocks/parallel)
+- [Router](/workflows/blocks/router)

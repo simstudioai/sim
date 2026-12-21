@@ -22,7 +22,7 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
       <button
         type='button'
         onClick={() => setOpen(true)}
-        className='w-fit text-left text-[var(--text-muted)] text-small underline-offset-4 transition-colors hover:text-[var(--text-body)] hover:underline'
+        className='w-fit text-left text-small text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text-body)] hover:underline'
       >
         {label}
       </button>
@@ -33,15 +33,15 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
             {workflows.map((workflow) => (
               <li
                 key={workflow.id}
-                className='flex items-center gap-3 border-[var(--border)] border-b py-2.5 last:border-b-0'
+                className='flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-b-0'
               >
                 <Link
                   href={`/workspace/${workspaceId}/w/${workflow.id}`}
                   className='flex min-w-0 flex-1 underline-offset-4 hover:underline'
                 >
-                  <OverflowText label={workflow.name} className='text-[var(--text-body)] text-sm' />
+                  <OverflowText label={workflow.name} className='text-sm text-[var(--text-body)]' />
                 </Link>
-                <span className='shrink-0 text-[var(--text-muted)] text-small'>
+                <span className='shrink-0 text-small text-[var(--text-muted)]'>
                   {workflow.deploymentVersion === null
                     ? 'Not deployed'
                     : `Version ${workflow.deploymentVersion}`}

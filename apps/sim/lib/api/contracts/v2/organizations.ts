@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { connectorPermissionGrantsSchema } from '@/lib/api/contracts/knowledge/connector-permissions'
 import {
+  MEMBER_SEAT_CLASS_DESCRIPTION,
+  memberSeatClassSchema,
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
@@ -17,6 +19,7 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 import { workspacePermissionSchema } from '@/lib/api/contracts/workspaces'
+import { workspaceBudgetUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
 
 export const v2OrganizationParamsSchema = z
   .object({
@@ -55,6 +58,7 @@ const v2OrganizationMemberSchema = z
     role: organizationRoleSchema.describe(
       'Organization role; separate from workspace permissions.'
     ),
+    seatClass: memberSeatClassSchema.describe(MEMBER_SEAT_CLASS_DESCRIPTION),
     joinedAt: v2TimestampSchema.describe('When the user joined the organization.'),
   })
   .meta({
@@ -80,7 +84,7 @@ const v2OrganizationWorkspaceSchema = v2OrganizationWorkspaceIdentitySchema
     retiredAt: v2TimestampSchema
       .nullable()
       .describe(
-        'When the member this member workspace belongs to left the organization, or null while it is active. A retired workspace is read-only and runs nothing.'
+        'When the member this member workspace belongs to left the organization or became Search-only, or null while it is active. A retired workspace is read-only and runs nothing.'
       ),
     member: z
       .object({
@@ -121,6 +125,9 @@ export const v2OrganizationInvitationSchema = z
     organizationId: z.string().describe('Organization that owns the invitation.'),
     email: z.string().describe('Email address of the invitee.'),
     role: z.enum(['member', 'admin']).describe('Organization role offered to an internal invitee.'),
+    seatClass: memberSeatClassSchema.describe(
+      `What an internal invitee joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION}`
+    ),
     kind: z
       .enum(['organization', 'workspace'])
       .describe('Whether the invitation originated from organization or workspace administration.'),
@@ -198,9 +205,19 @@ const v2UpdateOrganizationMemberBodySchema = z
   .object({
     role: z
       .enum(['member', 'admin'])
+      .optional()
       .describe('New organization role. Ownership transfers use a separate operation.'),
+    seatClass: memberSeatClassSchema
+      .optional()
+      .describe(
+        `New seat class. ${MEMBER_SEAT_CLASS_DESCRIPTION} Switching to \`search\` ends the member's workspace access and hands what they own there to the organization owner; switching to \`platform\` returns \`409\` when no seat is available. Admins must be \`platform\`.`
+      ),
   })
   .strict()
+  .refine(
+    (body) => body.role !== undefined || body.seatClass !== undefined,
+    'Send role, seatClass, or both'
+  )
 const v2CreateOrganizationInvitationBodySchema = z
   .object({
     email: z
@@ -215,6 +232,11 @@ const v2CreateOrganizationInvitationBodySchema = z
       .default('member')
       .describe(
         'Organization role to offer. Defaults to member; grants no workspace-specific permissions.'
+      ),
+    seatClass: memberSeatClassSchema
+      .default('platform')
+      .describe(
+        `What the invitee joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION} Admins must be \`platform\`.`
       ),
   })
   .strict()
@@ -241,6 +263,11 @@ const v2CreateOrganizationWorkspaceBodySchema = z
       .optional()
       .describe(
         "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named."
+      ),
+    creditLimit: workspaceBudgetUpdateSchema.shape.creditLimit
+      .optional()
+      .describe(
+        "The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget."
       ),
     context: v2OrganizationWorkspaceRequestContextSchema.optional(),
   })

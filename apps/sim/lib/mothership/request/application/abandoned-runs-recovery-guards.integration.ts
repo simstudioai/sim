@@ -135,7 +135,7 @@ describe('taking over a run whose controller died', () => {
     const shutdown = new AbortController()
     shutdown.abort()
     const principal = createTrustedCopilotPrincipal(
-      { userId, workspaceId, chatId, delegationId: `test:${runId}` },
+      { userIsActing: true, userId, workspaceId, chatId, delegationId: `test:${runId}` },
       { audience: RUN_TAKEOVER_AUDIENCE, ttlMs: 60_000 }
     )
     try {

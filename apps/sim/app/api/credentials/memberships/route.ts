@@ -45,4 +45,5 @@ export const DELETE = defineInternalJsonRoute({
   parseOptions: credentialValidationParseOptions,
   mapInput: ({ query }) => query,
   useCase: leaveCredentialMembershipUseCase,
+  present: () => ({ success: true as const }),
 })

@@ -11,6 +11,7 @@ import {
   requireTrustedCopilotExecutionContext,
   requireTrustedOrganizationCopilotContext,
 } from '@/lib/mothership/auth/application-delegation'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
 import type { AgentCliRawResult, AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
 import { ResourceChanges } from '@/lib/mothership/generated/resources'
@@ -59,7 +60,10 @@ export async function executeAgentCliService(
       'Use the invocation workspace target, not service input.workspaceId'
     )
   if (scope === 'workspace') {
-    const resolved = await resolveInvocationWorkspace(context, request.workspaceId)
+    const resolved = await resolveInvocationWorkspace(
+      { ...context, userIsActing: runHoldsGrants(context) },
+      request.workspaceId
+    )
     target = {
       ...context,
       ...resolved,
@@ -88,7 +92,7 @@ export async function executeAgentCliService(
           'This service requires an organization conversation'
         )
       requireTrustedCopilotExecutionContext(target)
-      await resolveInvocationWorkspace(context)
+      await resolveInvocationWorkspace({ ...context, userIsActing: runHoldsGrants(context) })
     }
   }
   context.signal?.throwIfAborted()

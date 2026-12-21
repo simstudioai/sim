@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, relative } from 'node:path'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
-import { app, BrowserWindow, autoUpdater as nativeUpdater, net } from 'electron'
+import { app, autoUpdater as nativeUpdater, BrowserWindow, net } from 'electron'
 import { CancellationToken, MacUpdater } from 'electron-updater'
 import { countWindowsWithUnsavedChanges, describeInFlightWork } from '@/main/in-flight-work'
 import { initUpdater } from '@/main/updater'
@@ -134,7 +134,8 @@ void app.whenReady().then(async () => {
       if (work.hungWindow) {
         hungPage = new BrowserWindow({ show: false })
         await hungPage.loadURL('about:blank')
-        await hungPage.webContents.executeJavaScript(`window.addEventListener('beforeunload', () => {
+        await hungPage.webContents
+          .executeJavaScript(`window.addEventListener('beforeunload', () => {
           const until = Date.now() + 1500
           while (Date.now() < until) {}
         })`)

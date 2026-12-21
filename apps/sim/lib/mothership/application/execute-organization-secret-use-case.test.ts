@@ -29,7 +29,7 @@ const useCase = { operation: organizationSecretOperations.mount, execute: mocks.
 beforeEach(() => {
   vi.resetAllMocks()
   resetDbChainMock()
-  setEnvFlags({ isMothershipBenchmarkEnabled: true })
+  setEnvFlags({ isMothershipPlanEnabled: true })
   queueTableRows(user, [{ role: 'admin' }])
   queueTableRows(settings, [{ superUserModeEnabled: true }])
   mocks.config.mockResolvedValue(null)

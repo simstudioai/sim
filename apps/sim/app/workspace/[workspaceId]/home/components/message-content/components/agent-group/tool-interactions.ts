@@ -1,13 +1,14 @@
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { Terminal as TerminalTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import { type ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 
-/** A permission decision or terminal handoff must stay reachable while an agent is waiting. */
+/** A permission decision, terminal handoff or wait for the user must stay reachable while an agent is waiting. */
 export function needsToolInput(tool: ToolCallData): boolean {
   return (
     tool.status === ToolCallStatus.awaiting_approval ||
     (tool.status === ToolCallStatus.executing &&
-      tool.toolName === TerminalTool.id &&
-      tool.params?.operation === 'handoff')
+      (tool.toolName === WAIT_FOR_USER_TOOL ||
+        (tool.toolName === TerminalTool.id && tool.params?.operation === 'handoff')))
   )
 }
 

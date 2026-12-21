@@ -1,8 +1,10 @@
 import type { PermissionType } from '@sim/platform-authz/predicates'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import type {
+  AccessRequestApplyOutcome,
   AccessRequestDecision,
   AccessRequestFilingContext,
+  WorkspaceBudgetChange,
   WorkspaceMembershipChange,
 } from '@/ee/access-requests/lib/schemas'
 import type {
@@ -93,6 +95,8 @@ export interface AccessRequestDiscovery {
     state: 'allowed' | 'requestable' | 'unavailable'
     reason: string | null
     pendingRequestId: string | null
+    /** Whether the pending request is another member's, which the subject cannot open. */
+    pendingRequestByAnother: boolean
   }[]
   total: number
   hasMore: boolean
@@ -105,14 +109,31 @@ export type ResolveAccessRequestDecision =
       newLimitCredits?: number
       /** For a workspace membership request: the permission to grant, at most the requested one. */
       permission?: PermissionType
+      /** For a workspace budget request: the new monthly budget, above the current one. */
+      newWorkspaceLimitCredits?: number
+      /** For a permission request: give the requester a grant, or change the group. */
+      outcome?: AccessRequestApplyOutcome
+      /** For a `grant` outcome: when the requester's access through the grant ends, ISO 8601. */
+      endsAt?: string
     }
   | { action: 'decline'; reason: string }
 
 export type AccessRequestImpact = AccessRequestDecision['impact']
 
+/** What a reviewer chose for a permission request, which its preview and fingerprint reflect. */
+export interface AccessRequestOutcomeChoice {
+  outcome: AccessRequestApplyOutcome
+}
+
 export type AccessRequestPreview = Omit<
   AccessRequestDecision,
-  'resolutionKind' | 'group' | 'currentLimitCredits' | 'membership'
+  | 'resolutionKind'
+  | 'group'
+  | 'currentLimitCredits'
+  | 'membership'
+  | 'workspaceBudget'
+  | 'outcome'
+  | 'grant'
 > & {
   request: AccessRequestRecord
   canApply: boolean
@@ -122,6 +143,20 @@ export type AccessRequestPreview = Omit<
         resolutionKind: 'permission'
         group: AccessRequestDecision['group']
         currentLimitCredits: null
+        outcome: AccessRequestApplyOutcome
+        grant: AccessRequestDecision['grant']
+        /** Where a `grant` outcome applies; null for `policy` and for a fulfilled request. */
+        grantPlaces: { appliesEverywhere: boolean; workspaceIds: string[] } | null
+        /**
+         * What a `grant` outcome gives: the requested item and each prerequisite it needs, which
+         * lifts that restriction for the requester too. Null for `policy` and for a fulfilled request.
+         */
+        grantItems: { key: string; label: string; includedForKey: string | null }[] | null
+        /**
+         * For a `grant` outcome: the requester can already use the item and its prerequisites at the
+         * request's place, so approving fulfills the request without writing a grant.
+         */
+        alreadyAvailable: boolean
       }
     | {
         resolutionKind: 'usage_limit'
@@ -133,6 +168,12 @@ export type AccessRequestPreview = Omit<
         group: null
         currentLimitCredits: null
         membership: WorkspaceMembershipChange
+      }
+    | {
+        resolutionKind: 'workspace_usage_limit'
+        group: null
+        currentLimitCredits: null
+        workspaceBudget: WorkspaceBudgetChange
       }
   )
 

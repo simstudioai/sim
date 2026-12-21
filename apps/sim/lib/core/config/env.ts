@@ -104,7 +104,8 @@ const getEnv = (variable: string): string | undefined => {
 export const publicEnvMissingAtModuleInit =
   typeof window !== 'undefined' && window.__ENV === undefined
 
-// biome-ignore format: keep alignment for readability
+// Hand-aligned for readability.
+// prettier-ignore
 export const env = createEnv({
   skipValidation: true,
 
@@ -126,6 +127,7 @@ export const env = createEnv({
     DATABASE_URL_EXEC:                     z.string().url().optional(),            // Sub-process pool URL override (inline execution writes, via dbFor)
     DATABASE_URL_BILLING:                  z.string().url().optional(),            // Sub-process pool URL override (usage-ledger writes, via dbFor)
     DATABASE_URL_AUTH:                     z.string().url().optional(),            // Sub-process pool URL override (session and API-key lookups, via dbFor)
+    DATABASE_URL_SCIM:                     z.string().url().optional(),            // Sub-process pool URL override (directory provisioning writes, via dbFor)
     DATABASE_URL_SEARCH:                   z.string().url().optional(),            // Sub-process pool URL override (search reads, via dbFor)
     DATABASE_REPLICA_URL_WEB:              z.string().url().optional(),            // Per-role replica URL override; falls back to DATABASE_REPLICA_URL
     DATABASE_REPLICA_URL_TRIGGER:          z.string().url().optional(),            // Per-role replica URL override (trigger)
@@ -152,8 +154,6 @@ export const env = createEnv({
     CAL_WEBHOOK_SECRET:                    z.string().min(1).optional(),           // Secret Cal.com signs /demo booking webhooks with (unset disables the webhook)
     ENCRYPTION_KEY:                        z.string().regex(/^[0-9a-f]{64}$/i),    // Key for encrypting sensitive data: 64 hex characters (openssl rand -hex 32)
     API_ENCRYPTION_KEY:                    z.string().regex(/^[0-9a-f]{64}$/i).optional(), // Dedicated key for encrypting API keys: 64 hex characters (optional for OSS)
-    ENCRYPT_ACCOUNT_TOKENS:                z.boolean().optional(),                 // Opt-out: OAuth access/refresh tokens are sealed on write (read by @sim/db) and backfilled by migrate whenever ENCRYPTION_KEY is 64 hex characters; false or 0 writes plaintext. Sealed tokens need v0.9.33+ on every process that reads them
-    ENCRYPT_WORKFLOW_SECRETS:              z.boolean().optional(),                 // Opt-in for this release: true seals secrets typed into workflow fields and webhook configs on write (read by @sim/db). Reads open sealed values regardless; every app, realtime and background process must run a release that reads them first
     INTERNAL_API_SECRET:                   z.string().min(32),                     // Secret for internal API authentication
     INTERNAL_JWT_SECRET:                   z.string().min(32).optional(),          // Dedicated signing key for internal JWTs (falls back to INTERNAL_API_SECRET); separating limits blast radius if one leaks
     WORKLOAD_IDENTITY_SIGNING_KEY:         z.string().min(1).optional(),           // PKCS#8 PEM RSA private key that signs Sim workload-identity (OIDC) tokens for keyless AWS/cloud credentials; unset disables the OIDC credential mode
@@ -164,9 +164,8 @@ export const env = createEnv({
     COPILOT_API_KEY:                       z.string().min(1).optional(),           // Secret for internal sim agent API authentication
     /** Gates risky copilot tools behind an Allow / Skip prompt. Off by default. */
     COPILOT_TOOL_PERMISSIONS_ENABLED:      z.boolean().optional(),
-    /** Enables the organization benchmark UI and its authenticated endpoints. */
+    /** Enables Mothership Plan mode and memory spaces for effective super-users. */
     MOTHERSHIP_BENCHMARK_ENABLED:          z.boolean().optional(),
-    MOTHERSHIP_BENCHMARK_URL:              z.string().url().optional(),
     SIM_AGENT_API_URL:                     z.string().url().optional(),            // URL for internal sim agent API
     MSHIP_SYSPROMPT_OVERRIDE:              z.string().min(1).optional(),           // Enterprise-only highest-priority Mothership system prompt override forwarded by Sim
     COPILOT_SOURCE_ENV:                    z.enum(['dev', 'staging', 'prod']).optional(), // Source Sim environment sent to mothership for callbacks
@@ -309,7 +308,7 @@ export const env = createEnv({
     BLACKLISTED_PROVIDERS:                 z.string().optional(),                  // Comma-separated provider IDs to hide (e.g., "openai,anthropic")
     BLACKLISTED_MODELS:                    z.string().optional(),                  // Comma-separated model names/prefixes to hide (e.g., "gpt-4,claude-*")
     ALLOWED_MODEL_PROVIDERS:               z.string().optional(),                  // Comma-separated provider IDs to allow (e.g., "bedrock"); Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads and generation, AI field generation); providers Sim adds later stay off until listed. Combines with BLACKLISTED_PROVIDERS for models. Empty = all allowed
-    DEFAULT_MODEL:                         z.string().optional(),                  // Model new Agent, Router and Evaluator blocks start on and an empty model field runs (e.g., "bedrock/anthropic.claude-sonnet-5-5"). Must be a catalog model id not hidden by BLACKLISTED_* or ALLOWED_MODEL_PROVIDERS; anything else falls back to claude-sonnet-5-5
+    DEFAULT_MODEL:                         z.string().optional(),                  // Model new Agent, Router and Evaluator blocks start on and an empty model field runs (e.g., "bedrock/anthropic.claude-sonnet-5-5"). Must be a catalog model id not hidden by BLACKLISTED_* or ALLOWED_MODEL_PROVIDERS; anything else falls back to claude-sonnet-5-6, or to the first allowed provider's default when ALLOWED_MODEL_PROVIDERS hides it
     ALLOWED_MCP_DOMAINS:                   z.string().optional(),                  // Comma-separated domains for MCP servers (e.g., "internal.company.com,mcp.example.org"). Empty = all allowed.
     MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED: z.string().optional(),         // Present a Client ID Metadata Document to MCP OAuth servers instead of dynamic registration. Default: true on Sim Cloud, false self-hosted; needs a publicly reachable HTTPS NEXT_PUBLIC_APP_URL. Coerced via envBoolean
     ALLOWED_INTEGRATIONS:                  z.string().optional(),                  // Comma-separated block types to allow (e.g., "slack,github,agent"). Empty = all allowed.
@@ -361,7 +360,7 @@ export const env = createEnv({
     // Infrastructure & Deployment
     NEXT_RUNTIME:                          z.string().optional(),                  // Next.js runtime environment
     DOCKER_BUILD:                          z.boolean().optional(),                 // Flag indicating Docker build environment
-    NEXT_BUILD_SKIP_SOURCE_MAPS:           z.boolean().optional(),                 // Omits unused browser source maps in acceptance builds
+    NEXT_BUILD_SKIP_SOURCE_MAPS:           z.boolean().optional(),                 // Generates no source maps, browser or server, in acceptance builds
     NEXT_BUILD_SKIP_TYPE_CHECK:            z.boolean().optional(),                 // Skips `next build`'s TypeScript pass where another CI job type-checks
 
     // Background Jobs & Scheduling
@@ -484,7 +483,7 @@ export const env = createEnv({
     IVM_MAX_BROKER_ARGS_JSON_CHARS:        z.string().optional().default('262144'),  // Max JSON payload size for sandbox task broker args (isolate→host)
     IVM_MAX_BROKER_RESULT_JSON_CHARS:      z.string().optional().default('16777216'),// Max JSON payload size for sandbox task broker results (host→isolate)
     IVM_MAX_BROKERS_PER_EXECUTION:         z.string().optional().default('1000'),    // Max broker calls per sandbox task execution
-    IVM_REMOTE_WORKER_URL:                 z.string().optional(),                    // ws(s)://<host>/v1/worker of a dedicated worker host; workers run there unless the isolated-vm-local-workers kill switch is on
+    IVM_REMOTE_WORKER_URL:                 z.string().optional(),                    // ws(s)://<host>/v1/worker of a dedicated worker host; workers run there instead of local child processes
     IVM_REMOTE_WORKER_TOKEN:               z.string().optional(),                    // Token the worker host expects (its IVM_HOST_TOKEN, >= 32 chars); required with IVM_REMOTE_WORKER_URL
     IVM_REMOTE_WORKER_MAX_AGE_MS:          z.coerce.number().int().positive().optional(), // (default 120000) Age at which a worker host connection stops taking executions, so host deploys drain; keep below the host's deregistration delay
 
@@ -525,7 +524,7 @@ export const env = createEnv({
     SOCKET_SERVER_URL:                     z.string().url().optional(),            // WebSocket server URL for real-time features
     PORT:                                  z.number().optional(),                  // Main application port
     SIM_MCP_URL:                           z.string().url().optional(),            // Public URL of the Sim MCP server when served on its own host (e.g., https://mcp.sim.ai/mcp); defaults to <NEXT_PUBLIC_APP_URL>/api/mcp
-    LANDING_INTERNAL_ORIGIN:               z.string().url().optional(),            // Private origin of the public website (simstudioai/site), e.g. http://site.landing.production.sim.internal:8080; Sim Cloud serves its homepage at / for anonymous visitors, and its 404 page for a path the platform has no page for. Unset, / goes to sign-in
+    LANDING_INTERNAL_ORIGIN:               z.string().url().optional(),            // Private origin of the public website, e.g. http://site.internal:8080; Sim Cloud serves its homepage at / for anonymous visitors, and its 404 page for a path the platform has no page for. Unset, / goes to sign-in
     INTERNAL_API_BASE_URL:                 z.string().optional(),                  // Optional internal base URL for server-side self-calls; must include protocol if set (e.g., http://sim-app.namespace.svc.cluster.local:3000)
     PII_URL:                               z.string().optional(),                  // Presidio PII service base URL serving /analyze + /anonymize (standalone ECS service; default http://localhost:5001 for local dev)
     PII_MASK_CHUNK_CONCURRENCY:            z.coerce.number().int().positive().optional(), // Max in-flight mask-batch requests per redaction (default 64); tune to the Presidio fleet size behind the internal ALB, lower to 1 for a single instance
@@ -647,6 +646,7 @@ export const env = createEnv({
     SIM_LINKS:                             z.boolean().optional(),                 // Fallback for the `sim-links` feature flag off AppConfig
     MEETINGS:                              z.boolean().optional(),                 // Fallback for the `meetings` feature flag off AppConfig
     PEOPLE:                                z.boolean().optional(),                 // Fallback for the `people` feature flag off AppConfig
+    GITLAB_COMBINED_GROUP_SEARCH:          z.boolean().optional(),                 // Fallback for the `gitlab-combined-group-search` feature flag off AppConfig
     SPONSORED_SUBSCRIPTIONS:               z.boolean().optional(),                 // Fallback for the `sponsored-subscriptions` feature flag off AppConfig
     ORGANIZATION_ACTIVITY_ROLLUP_READS:    z.boolean().optional(),                 // Fallback for the `organization-activity-rollup-reads` feature flag off AppConfig
     ACTIVITY_ROLLUP_MAINTENANCE:           z.boolean().optional(),                 // Fallback for the `activity-rollup-maintenance` feature flag off AppConfig
@@ -661,7 +661,7 @@ export const env = createEnv({
     E2B_FUNCTION_TEMPLATE_ID:               z.string().refine(isImmutableE2BTemplateRef, { message: `E2B_FUNCTION_TEMPLATE_ID ${IMMUTABLE_E2B_TEMPLATE_REF_ERROR}` }).optional(), // Immutable dedicated E2B build for Function JavaScript/Python/Shell and workspace sandbox layers; no Mothership fallback
     E2B_FUNCTION_TEMPLATE_GENERATION:       z.string().refine(isValidSandboxReleaseGeneration, { message: `E2B_FUNCTION_TEMPLATE_GENERATION ${SANDBOX_RELEASE_GENERATION_ERROR}` }).optional(), // Monotonic release epoch printed by the Function E2B builder
     MOTHERSHIP_E2B_TEMPLATE_ID:             z.string().optional(),                  // Mothership code-tool template; never a Function-base fallback
-    MOTHERSHIP_SIM_TRANSPORT:              z.enum(['direct', 'checkpoint']).optional(), // Server-side Sim delivery; hosted defaults to direct, self-hosted to outbound checkpoint delivery
+    MOTHERSHIP_SIM_TRANSPORT:              z.enum(['direct', 'checkpoint']).optional(), // Server-side Sim delivery; defaults to direct on hosted or with your own Mothership, else outbound checkpoint delivery
     MOTHERSHIP_SANDBOX_CLI_ENDPOINT:        z.string().optional(),                  // Sim API base the sandboxed sim CLI calls back to; defaults to NEXT_PUBLIC_APP_URL (set when the public URL is not reachable from the sandbox network)
     MOTHERSHIP_E2B_DOC_TEMPLATE_ID:         z.string().optional(),                  // Dedicated E2B template with python-pptx/docx/openpyxl/reportlab for document generation; when set (and E2B enabled), docs compile via Python instead of the JS isolated-vm path
     E2B_PI_TEMPLATE_ID:                     z.string().optional(),                  // E2B template ID/alias with the Pi CLI + git baked in (Create PR, its Babysit continuation, and Review Code)
@@ -789,13 +789,14 @@ export const env = createEnv({
     // Analytics & Tracking
     NEXT_PUBLIC_POSTHOG_ENABLED:           z.boolean().optional(),                 // Enable PostHog analytics (client-side)
     NEXT_PUBLIC_POSTHOG_KEY:               z.string().optional(),                  // PostHog project API key
+    NEXT_PUBLIC_POSTHOG_HOST:              z.string().url().optional(),            // Origin of an edge reverse proxy for PostHog; unset sends through the app's /ingest route
 
     NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: z.string().optional(),              // Deprecated alias for BEDROCK_USE_DEPLOYMENT_CREDENTIALS, read on the server only; still honored, with a warning
     NEXT_PUBLIC_AZURE_CONFIGURED:          z.string().optional(),              // Deprecated: the server now derives this from AZURE_OPENAI_* / AZURE_ANTHROPIC_* endpoint and key; still honored, with a warning
     NEXT_PUBLIC_COHERE_CONFIGURED:         z.string().optional(),              // Deprecated: the server now derives this from COHERE_API_KEY (or COHERE_API_KEY_1/2/3); still honored, with a warning
 
     // Feature Flags
-    NEXT_PUBLIC_CHAT_DISABLED:             z.boolean().optional(),                   // Hide the Chat module (Chat is shown when unset)
+    NEXT_PUBLIC_CHAT_DISABLED:             z.boolean().optional(),                   // Hide the Chat module (self-hosted shows it only with COPILOT_API_KEY)
     NEXT_PUBLIC_STATUS_NOTICE_PREVIEW:     z.boolean().optional(),                   // Force the sidebar service-status notice into its critical preview state
     NEXT_PUBLIC_TURNSTILE_SITE_KEY:        z.string().min(1).optional(),           // Cloudflare Turnstile site key for captcha widget
   },
@@ -817,6 +818,7 @@ export const env = createEnv({
     NEXT_PUBLIC_COHERE_CONFIGURED: process.env.NEXT_PUBLIC_COHERE_CONFIGURED,
     NEXT_PUBLIC_POSTHOG_ENABLED: process.env.NEXT_PUBLIC_POSTHOG_ENABLED,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED,
   },

@@ -2,6 +2,7 @@ import type {
   UsageBreakdownDimension,
   UsageWindowPreset,
 } from '@/lib/api/contracts/organization-usage'
+import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
 
 /**
  * Query keys for organization usage.
@@ -58,6 +59,11 @@ export const organizationUsageKeys = {
       */
       limit,
     ] as const,
+  searchRequests: (
+    organizationId: string,
+    window: OrganizationUsageWindowKey,
+    groupBy: SearchRequestGrouping
+  ) => [...organizationUsageKeys.all(organizationId), 'search-requests', groupBy, window] as const,
   events: (organizationId: string, window: OrganizationUsageWindowKey, sources: string[]) =>
     [...organizationUsageKeys.all(organizationId), 'events', window, sources] as const,
 }

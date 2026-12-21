@@ -19,8 +19,8 @@ import { reconcileParserRoute, sniffFileKind } from '@/lib/file-parsers/sniff'
 import { TxtParser } from '@/lib/file-parsers/txt-parser'
 import type {
   FileParseOptions,
-  FileParseResult,
   FileParser,
+  FileParseResult,
   SupportedFileType,
 } from '@/lib/file-parsers/types'
 import { XlsxParser } from '@/lib/file-parsers/xlsx-parser'

@@ -1,4 +1,3 @@
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import {
   providersConversationHistoryMock,
@@ -7,6 +6,7 @@ import {
 import { providersModelsMock } from '@sim/testing/mocks/providers-models.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderRequest } from '@/providers/types'

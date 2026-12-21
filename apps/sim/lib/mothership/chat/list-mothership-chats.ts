@@ -4,6 +4,7 @@ import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MothershipChat, MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { listedChats } from '@/lib/mothership/chat/listing'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
 
 /**
@@ -43,6 +44,7 @@ export async function listMothershipChats(
           : eq(copilotChats.organizationId, owner.organizationId),
         eq(copilotChats.type, 'mothership'),
         sql`${copilotChats.config}->'benchmark' IS NULL`,
+        listedChats(),
         scope === 'archived' ? isNotNull(copilotChats.deletedAt) : isNull(copilotChats.deletedAt)
       )
     )

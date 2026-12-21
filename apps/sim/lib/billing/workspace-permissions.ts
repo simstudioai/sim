@@ -2,8 +2,7 @@ import type { WorkspaceHostContext, WorkspaceUsageGate } from '@/lib/api/contrac
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 
 export type WorkspaceUsageLimitAction =
-  | { type: 'manage-billing'; message: null }
-  | { type: 'notify'; message: string }
+  { type: 'manage-billing'; message: null } | { type: 'notify'; message: string }
 
 /**
  * Returns whether the viewer can change the routed workspace's payer billing.

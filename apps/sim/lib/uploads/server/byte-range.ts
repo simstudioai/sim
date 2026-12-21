@@ -9,9 +9,7 @@ import type { ByteRange } from '@/lib/uploads/shared/types'
  * - `unsatisfiable` — a well-formed range that selects no byte, as a 416.
  */
 type ByteRangeResolution =
-  | { kind: 'full' }
-  | { kind: 'partial'; range: ByteRange }
-  | { kind: 'unsatisfiable' }
+  { kind: 'full' } | { kind: 'partial'; range: ByteRange } | { kind: 'unsatisfiable' }
 
 const FULL: ByteRangeResolution = { kind: 'full' }
 const UNSATISFIABLE: ByteRangeResolution = { kind: 'unsatisfiable' }

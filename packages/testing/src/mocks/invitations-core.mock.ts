@@ -30,7 +30,6 @@ export const invitationsCoreMockFns = {
   ),
   mockResolveInvitationAdmissionOrganizationId: vi.fn(),
   mockGetInvitationJoinPreview: vi.fn(),
-  mockExpireStalePendingInvitationsForOrganization: vi.fn(),
   mockAcceptInvitation: vi.fn(),
   mockUpdateInvitation: vi.fn(),
   mockRejectInvitation: vi.fn(),
@@ -59,8 +58,6 @@ export const invitationsCoreMock = {
   resolveInvitationAdmissionOrganizationId:
     invitationsCoreMockFns.mockResolveInvitationAdmissionOrganizationId,
   getInvitationJoinPreview: invitationsCoreMockFns.mockGetInvitationJoinPreview,
-  expireStalePendingInvitationsForOrganization:
-    invitationsCoreMockFns.mockExpireStalePendingInvitationsForOrganization,
   acceptInvitation: invitationsCoreMockFns.mockAcceptInvitation,
   updateInvitation: invitationsCoreMockFns.mockUpdateInvitation,
   rejectInvitation: invitationsCoreMockFns.mockRejectInvitation,

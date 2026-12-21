@@ -18,8 +18,10 @@ export class MockWorkspaceBillingAccountRemovalError extends Error {
  * Controllable mock functions for `@/lib/workspaces/utils`.
  *
  * Every loader and transaction helper is a bare `vi.fn()` (returns `undefined`) except the
- * account-deletion planner, which returns `{ changes: [], unresolved: [] }`, and
- * reassignments, which return `{ reassigned: [], unresolved: [] }`:
+ * accessible-workspace subquery, which returns an empty id list, the administered-workspace
+ * reader, which resolves an empty `Set`, the account-deletion planner, which returns
+ * `{ changes: [], unresolved: [] }`, and reassignments, which return
+ * `{ reassigned: [], unresolved: [] }`:
  * - `mockReassignBilledAccountForUser`
  * - `mockReassignOwnedWorkspacesForUser`
  *
@@ -33,6 +35,8 @@ export class MockWorkspaceBillingAccountRemovalError extends Error {
 export const workspacesUtilsMockFns = {
   mockGetWorkspaceBillingSettings: vi.fn(),
   mockGetWorkspaceBilledAccountUserId: vi.fn(),
+  mockAccessibleWorkspaceIdsQuery: vi.fn((): string[] => []),
+  mockListAdministeredWorkspaceIds: vi.fn(async (): Promise<Set<string>> => new Set()),
   mockListAccessibleWorkspaceRowsForUser: vi.fn(),
   mockListOrganizationWorkspacePageForUser: vi.fn(),
   mockTransferWorkspaceOwnershipToBilledAccountForMemberRemovalTx: vi.fn(),
@@ -79,6 +83,8 @@ export const workspacesUtilsMock = {
   WorkspaceBillingAccountRemovalError: MockWorkspaceBillingAccountRemovalError,
   getWorkspaceBillingSettings: workspacesUtilsMockFns.mockGetWorkspaceBillingSettings,
   getWorkspaceBilledAccountUserId: workspacesUtilsMockFns.mockGetWorkspaceBilledAccountUserId,
+  accessibleWorkspaceIdsQuery: workspacesUtilsMockFns.mockAccessibleWorkspaceIdsQuery,
+  listAdministeredWorkspaceIds: workspacesUtilsMockFns.mockListAdministeredWorkspaceIds,
   listAccessibleWorkspaceRowsForUser: workspacesUtilsMockFns.mockListAccessibleWorkspaceRowsForUser,
   listOrganizationWorkspacePageForUser:
     workspacesUtilsMockFns.mockListOrganizationWorkspacePageForUser,

@@ -25,12 +25,17 @@ import {
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { resolveMothershipConversation } from '@/lib/mothership/conversation-id'
 import { ChatPayloadSchema, ModelSelectionSchema } from '@/lib/mothership/generated/protocol'
 import { DEFAULT_MOTHERSHIP_EFFORT } from '@/lib/mothership/model-options'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
+import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
 import {
   areModelSafeWorkspaceFileKeys,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
@@ -812,6 +817,7 @@ async function buildMothershipFileAttachments(
       allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
       requestId,
       logger,
+      reader: createToolFileReader(ctx),
       maxBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
       maxSourceBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
     })
@@ -954,9 +960,16 @@ export class MothershipBlockHandler implements BlockHandler {
     const headers = await buildAuthHeaders(ctx.userId)
     if (!ctx.executorDelegationOrigin)
       throw new Error('Mothership requires workflow delegation provenance')
+    /** A table cell run's stamped subject decides as it does for the run's other blocks. */
+    const governedUserId = governedSubjectUserId(ctx.userId, ctx) ?? null
+    const holdsGrants =
+      governedUserId !== null && governedSubjectHoldsGrants(governedUserId, ctx, false)
     headers['X-Sim-Mcp-Delegation'] = await generateInternalDelegationToken({
       ...ctx.executorDelegationOrigin,
       mcpBlockId: block.id,
+      /** Always this run's own decision, never a claim the delegation it came from carried. */
+      actingUserId: holdsGrants && governedUserId ? governedUserId : undefined,
+      governedSubject: { userId: governedUserId, holdsGrants },
     })
     headers.Accept = 'application/x-ndjson'
     headers[MOTHERSHIP_EXECUTE_STREAM_HEADER] = MOTHERSHIP_EXECUTE_STREAM_VALUE

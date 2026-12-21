@@ -11,9 +11,9 @@ import {
   permissions,
   uploadSession,
   user,
-  type WorkspaceFileRow,
   workspace,
   workspaceFileLastUsed,
+  type WorkspaceFileRow,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -39,8 +39,8 @@ import {
   not,
   or,
   type SQL,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import type { ShareRecord } from '@/lib/api/contracts/public-shares'
 import type { V2FileSortBy } from '@/lib/api/contracts/v2/files'
@@ -48,8 +48,8 @@ import {
   type CursorKey,
   encodeKeyset,
   INVALID_CURSOR_MESSAGE,
-  type KeysetKey,
   keysetAfter,
+  type KeysetKey,
   keysetOrderBy,
   type ListSortOrder,
   numberKey,
@@ -109,6 +109,7 @@ import {
   type WorkspaceFileSecretProvenancePolicy,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  cancelWorkspaceFileStorageCleanupInTx,
   enqueueWorkspaceFileStorageCleanups,
   processWorkspaceFileStorageCleanupsNow,
 } from '@/lib/uploads/contexts/workspace/file-storage-cleanup-outbox'
@@ -147,12 +148,13 @@ import {
   VfsPathError,
 } from '@/lib/vfs/path'
 import type { FileBrowserSize, FileBrowserType } from '@/lib/workspace-files/browser'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import {
   OWNED_FILE_CONTEXTS,
   type OwnedFileContext,
-  type OwnedFileNamespace,
   ownedFileKind,
+  type OwnedFileNamespace,
   parseOwnedFileReference,
 } from '@/lib/workspace-files/owned-files'
 import {
@@ -241,8 +243,10 @@ export interface VersionedWorkspaceFileRecord extends WorkspaceFileRecord {
 }
 
 /** Shared file metadata never substitutes an environment ID for its owning Project. */
-export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner>
-  extends Omit<WorkspaceFileRecord, 'workspaceId' | 'storageContext' | 'vfsNamespace'> {
+export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner> extends Omit<
+  WorkspaceFileRecord,
+  'workspaceId' | 'storageContext' | 'vfsNamespace'
+> {
   owner: O
   folderId: string | null
   folderPath: string | null
@@ -306,7 +310,7 @@ function matchesWorkspaceFilePattern(key: string): boolean {
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  * @returns workspaceId if key matches pattern, null otherwise
  */
-export function parseWorkspaceFileKey(key: string): string | null {
+function parseWorkspaceFileKey(key: string): string | null {
   if (!matchesWorkspaceFilePattern(key)) {
     return null
   }
@@ -525,6 +529,11 @@ export interface StagedFileContent {
 
 const stagedFileContents = new WeakSet<StagedFileContent>()
 const adoptedUploadContents = new WeakSet<StagedFileContent>()
+/** The scheduled cleanup of content staged with `deleteIfAbandoned`, which its commit takes back. */
+const abandonedContentCleanups = new WeakMap<StagedFileContent, string>()
+
+/** Long after any process that staged content could still commit it. */
+const STAGED_CONTENT_ABANDONED_AFTER_MS = 6 * 60 * 60 * 1000
 
 export interface PlannedFileIdentity {
   readonly id: string
@@ -575,15 +584,23 @@ export async function stageFileContent(args: {
   contentType: string
   content: Buffer
   folderId?: string | null
+  /** What the stored object is called where the file's own name should not show; its name by default. */
+  storageName?: string
+  /**
+   * Deletes the object hours later unless `commitFileCreateInTx` or `commitFileContentInTx` took
+   * it, so that nothing is left behind by a process that died in between.
+   */
+  deleteIfAbandoned?: boolean
   signal?: AbortSignal
 }): Promise<StagedFileContent> {
   args.signal?.throwIfAborted()
   const name = normalizeWorkspaceFileItemName(args.name, 'File')
   const owner = Object.freeze({ ...args.owner })
+  const storageName = args.storageName ?? name
   const key =
     owner.entityType === 'workspace'
-      ? generateWorkspaceFileKey(owner.entityId, name)
-      : `project/${owner.entityId}/${buildStorageKeySegment(`${Date.now()}-${generateShortId(16)}-`, name)}`
+      ? generateWorkspaceFileKey(owner.entityId, storageName)
+      : `project/${owner.entityId}/${buildStorageKeySegment(`${Date.now()}-${generateShortId(16)}-`, storageName)}`
   const staged = Object.freeze({
     owner,
     key,
@@ -592,6 +609,12 @@ export async function stageFileContent(args: {
     contentType: args.contentType,
     contentHash: sha256Hex(args.content),
   })
+  if (args.deleteIfAbandoned) {
+    const [cleanupId] = await enqueueWorkspaceFileStorageCleanups(db, [key], owner.entityType, {
+      availableAt: new Date(Date.now() + STAGED_CONTENT_ABANDONED_AFTER_MS),
+    })
+    abandonedContentCleanups.set(staged, cleanupId)
+  }
   stagedFileContents.add(staged)
   try {
     const uploaded = await uploadFile({
@@ -602,7 +625,7 @@ export async function stageFileContent(args: {
       preserveKey: true,
       customKey: key,
       metadata: {
-        originalName: name,
+        originalName: storageName,
         uploadedAt: new Date().toISOString(),
         purpose: owner.entityType,
         userId: args.userId,
@@ -633,6 +656,16 @@ function assertStagedFileOwner(owner: EditableFileOwner, staged: StagedFileConte
   }
 }
 
+/** Keeps the staged object for the file this transaction gives it to. */
+async function keepStagedFileContentInTx(
+  tx: DbTransaction,
+  staged: StagedFileContent
+): Promise<void> {
+  const cleanupId = abandonedContentCleanups.get(staged)
+  if (cleanupId && !(await cancelWorkspaceFileStorageCleanupInTx(tx, cleanupId)))
+    throw new Error('Staged file content was abandoned before it was committed')
+}
+
 /** Discards definitely uncommitted bytes without replacing the operation's original failure. */
 export async function discardStagedFileContent(staged: StagedFileContent): Promise<void> {
   assertStagedFileOwner(staged.owner, staged)
@@ -640,7 +673,11 @@ export async function discardStagedFileContent(staged: StagedFileContent): Promi
     throw new Error('Staged bytes are owned by their upload session')
   let events: string[]
   try {
-    events = await enqueueWorkspaceFileStorageCleanups(db, [staged.key], staged.owner.entityType)
+    events = await db.transaction(async (tx) => {
+      const cleanupId = abandonedContentCleanups.get(staged)
+      if (cleanupId) await cancelWorkspaceFileStorageCleanupInTx(tx, cleanupId)
+      return enqueueWorkspaceFileStorageCleanups(tx, [staged.key], staged.owner.entityType)
+    })
   } catch (error) {
     logger.warn('Staged cleanup could not be persisted; attempting direct deletion', {
       owner: staged.owner,
@@ -700,6 +737,8 @@ export async function commitFileCreateInTx(
     owner: EditableFileOwner
     staged: StagedFileContent
     userId: string
+    /** The file's name where it is decided after the bytes were staged; theirs by default. */
+    name?: string
     folderId?: string | null
     folderPath?: string
     exactName?: boolean
@@ -737,13 +776,15 @@ export async function commitFileCreateInTx(
       .limit(1)
     return Boolean(row)
   }
-  let name = args.staged.name
+  const requestedName =
+    args.name === undefined ? args.staged.name : normalizeWorkspaceFileItemName(args.name, 'File')
+  let name = requestedName
   if (await exists(name)) {
     if (args.exactName) throw new FileConflictError(name)
     let suffix = 1
     do {
       name = withCopySuffix(
-        args.staged.name,
+        requestedName,
         suffix <= MAX_NUMBERED_COPY_SUFFIX ? suffix : generateShortId(8)
       )
       suffix += 1
@@ -759,6 +800,7 @@ export async function commitFileCreateInTx(
     size: args.staged.size,
   })
   if (!inserted) throw new FileConflictError(name)
+  await keepStagedFileContentInTx(tx, args.staged)
   if (args.secretProvenance) {
     await replaceWorkspaceFileSecretProvenanceInTx(
       tx,
@@ -1469,7 +1511,7 @@ export async function trackChatUpload(
           if (updated.length === 0) {
             // The ownership lookup is a separate statement, so re-assert every
             // predicate here — this UPDATE is the atomic check. A concurrent
-            // `save_upload` flips the same row to context='workspace' and
+            // save of the upload to the workspace flips the same row to context='workspace' and
             // clears chatId; matching on id alone would drag that saved file back
             // into chat scope, hiding it from the Files listing and re-exposing it
             // to the chat-delete cascade.
@@ -2964,7 +3006,7 @@ export async function getWorkspaceFileVersionsByKey(
  */
 export async function fetchServableWorkspaceFileBuffer(
   fileRecord: WorkspaceFileRecord,
-  options: { maxBytes: number; signal?: AbortSignal; requestId?: string }
+  options: { maxBytes: number; signal?: AbortSignal; requestId?: string; reader: FileReader }
 ): Promise<ServableFile> {
   const { downloadServableFileFromStorage } = await import('@/lib/uploads/utils/file.server')
 
@@ -3078,6 +3120,7 @@ export async function commitFileContentInTx(tx: DbTransaction, options: CommitFi
     currentFile.contentUpdatedAt.getTime() !== options.expectedUpdatedAt.getTime()
   )
     throw new ContentVersionConflictError(fileId)
+  await keepStagedFileContentInTx(tx, staged)
   if (options.collabDocState) await saveCollabDocStateInTx(tx, fileId, options.collabDocState)
   const versionHead = await loadWorkspaceFileVersionHead(fileId, tx)
   const missingProjectProvenance =

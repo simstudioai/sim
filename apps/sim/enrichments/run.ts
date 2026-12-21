@@ -117,6 +117,7 @@ export async function runEnrichment(
     ranCount++
     const providerStart = Date.now()
     try {
+      /** No run context, so the tool gate counts no access grants: an enrichment cell uses the group alone. */
       const response = await executeTool(
         provider.toolId,
         { ...params, _context: { workspaceId: ctx.workspaceId, userId: ctx.userId ?? undefined } },

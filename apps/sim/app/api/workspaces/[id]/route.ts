@@ -172,6 +172,7 @@ export const DELETE = withRouteHandler(
 
       const archiveResult = await archiveWorkspace(workspaceId, {
         requestId: `workspace-${workspaceId}`,
+        actor: { kind: 'user', id: session.user.id },
         deliverStops: deliverRunStops,
       })
 

@@ -52,6 +52,7 @@ const mockGetOrganizationSubscription = billingCoreMockFns.mockGetOrganizationSu
 const principal = (): OrganizationDelegatedPrincipal => ({
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'grant',
@@ -77,6 +78,7 @@ beforeEach(() => {
     source: 'member',
     memberLimit: 2,
     defaultLimit: null,
+    isOrganizationOwner: false,
   })
   mocks.usage.mockResolvedValue(1)
   mockGetOrganizationSubscription.mockResolvedValue(null)

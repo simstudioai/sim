@@ -23,8 +23,6 @@ import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
-import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
 import {
   appendMeetingLines,
@@ -62,7 +60,10 @@ import { executeTool } from '@/lib/mothership/tool-executor'
 import { executeSimControl } from '@/lib/mothership/transport/control'
 import { GET as listTrayChats } from '@/app/api/copilot/chats/route'
 import { POST as readLiveReferencesRoute } from '@/app/api/mothership/live-references/route'
+import { copilotChatsSource } from '@/ee/data-drains/lib/sources/copilot-chats'
+import { listMyChatHistory } from '@/ee/sim-search/application/chat-history'
 
+vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
 const { flags, worker, session } = vi.hoisted(() => ({
   flags: { meetings: true },
   worker: { origin: '' },
@@ -70,11 +71,9 @@ const { flags, worker, session } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
-  return {
-    ...actual,
-    isFeatureEnabled: (...args: Parameters<typeof actual.isFeatureEnabled>) =>
-      args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args),
-  }
+  const isFeatureEnabled = (...args: Parameters<typeof actual.isFeatureEnabled>) =>
+    args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args)
+  return { ...actual, isFeatureEnabled, isFeatureKnownEnabled: isFeatureEnabled }
 })
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
@@ -797,6 +796,7 @@ describe('what it may do', () => {
     const load = (userId: string) =>
       loadCopilotSearchIntegrations({
         userId,
+        userIsActing: true,
         organizationId: org.organizationId,
         chatId,
         messageId: generateId(),

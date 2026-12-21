@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { interruptibleSleep } from '@sim/utils/helpers'
+import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { extractImgSrcs, replaceImgSrcs } from '@/lib/uploads/utils/embedded-image-ref'
 import { useFileContentSource } from '@/hooks/use-file-content-source'
 
@@ -10,6 +12,11 @@ const logger = createLogger('InlinedPreviewImages')
 
 /** A bare image media type; anything else must not reach the document inside a `data:` URI. */
 const IMAGE_TYPE_RE = /^image\/[a-z0-9.+-]+$/
+
+const MAX_REQUESTS = 3
+
+/** Kept short: an image that lands late reloads the frame, which loses the reader's place. */
+const RETRY_DELAY = { baseMs: 500, maxMs: 4_000 }
 
 /**
  * The sandboxed frame carries no cookies, so a workspace image embedded in an
@@ -75,17 +82,28 @@ export function useInlinedPreviewImages(content: string): string {
 
 /**
  * The image at `url`, or `null` when the server refuses it or it is not an image. Throws on a
- * failure worth retrying: the network, a rate limit or a server error.
+ * temporary failure: the network, or a rate limit or server error that outlasts the retries.
  */
 async function fetchImageAsDataUri(url: string, signal: AbortSignal): Promise<string | null> {
-  // boundary-raw-fetch: binary image bytes for the cookie-less sandboxed preview
-  const response = await fetch(url, { signal })
-  if (response.status === 429 || response.status >= 500) {
-    throw new Error(`Image request failed with status ${response.status}`)
-  }
+  const response = await fetchWithRetry(url, signal)
   const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? ''
   if (!response.ok || !IMAGE_TYPE_RE.test(type)) return null
   return readAsDataUri(new Blob([await response.blob()], { type }))
+}
+
+/** Retries a rate limit or server error, unless the server asks for a longer wait than is useful. */
+async function fetchWithRetry(url: string, signal: AbortSignal): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    // boundary-raw-fetch: binary image bytes for the cookie-less sandboxed preview
+    const response = await fetch(url, { signal })
+    if (response.status !== 429 && response.status < 500) return response
+
+    const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
+    if (attempt === MAX_REQUESTS || (retryAfterMs ?? 0) > RETRY_DELAY.maxMs) {
+      throw new Error(`Image request failed with status ${response.status}`)
+    }
+    await interruptibleSleep(backoffWithJitter(attempt, retryAfterMs, RETRY_DELAY), signal)
+  }
 }
 
 /**

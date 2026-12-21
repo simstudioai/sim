@@ -21,6 +21,11 @@ type OrganizationPrincipal = Extract<
 
 export interface OrganizationOperation extends ApplicationOperation {
   readonly minimumRole: 'member' | 'admin'
+  /**
+   * Set where a Search-only member has no part in the operation: they are refused whatever their
+   * permission group allows. Absent, a Search-only member is a member like any other.
+   */
+  readonly requiresSeat?: true
   readonly principalKinds: readonly OrganizationPrincipal['kind'][]
   readonly delegationAudience?: string
   readonly delegatedServices?: readonly OrganizationDelegatedPrincipal['serviceId'][]

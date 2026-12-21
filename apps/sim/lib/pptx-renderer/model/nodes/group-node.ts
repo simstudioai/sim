@@ -4,7 +4,7 @@
 
 import { emuToPx } from '../../parser/units'
 import type { SafeXmlNode } from '../../parser/xml-parser'
-import { type BaseNodeData, type Position, parseBaseProps, type Size } from './base-node'
+import { type BaseNodeData, parseBaseProps, type Position, type Size } from './base-node'
 
 export interface GroupNodeData extends BaseNodeData {
   nodeType: 'group'

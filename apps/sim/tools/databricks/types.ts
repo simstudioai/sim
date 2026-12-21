@@ -898,9 +898,7 @@ export interface DatabricksCreateClusterParams extends DatabricksBaseParams {
   remoteDiskThroughput?: number
   totalInitialRemoteDiskSize?: number
   dependencyMode?:
-    | 'DEPENDENCY_MODE_ENVIRONMENTS'
-    | 'DEPENDENCY_MODE_CLUSTER_LIBRARIES'
-    | 'DEPENDENCY_MODE_AUTO'
+    'DEPENDENCY_MODE_ENVIRONMENTS' | 'DEPENDENCY_MODE_CLUSTER_LIBRARIES' | 'DEPENDENCY_MODE_AUTO'
 }
 
 export interface DatabricksCreateClusterResponse extends ToolResponse {
@@ -954,9 +952,7 @@ export interface DatabricksEditClusterParams extends DatabricksBaseParams {
   remoteDiskThroughput?: number
   totalInitialRemoteDiskSize?: number
   dependencyMode?:
-    | 'DEPENDENCY_MODE_ENVIRONMENTS'
-    | 'DEPENDENCY_MODE_CLUSTER_LIBRARIES'
-    | 'DEPENDENCY_MODE_AUTO'
+    'DEPENDENCY_MODE_ENVIRONMENTS' | 'DEPENDENCY_MODE_CLUSTER_LIBRARIES' | 'DEPENDENCY_MODE_AUTO'
 }
 
 export interface DatabricksStartClusterParams extends DatabricksBaseParams {

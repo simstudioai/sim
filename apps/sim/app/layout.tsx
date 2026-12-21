@@ -26,8 +26,8 @@ import { ThemeProvider } from '@/app/_shell/providers/theme-provider'
 import { TooltipProvider } from '@/app/_shell/providers/tooltip-provider'
 import {
   deploymentShapeHtmlAttributes,
-  PublicEnvScript,
   publicEnvHtmlAttributes,
+  PublicEnvScript,
   RuntimePublicEnvScript,
 } from '@/app/_shell/public-env-script'
 import { season } from '@/app/_styles/fonts/season/season'

@@ -137,6 +137,45 @@ Return up to 20 candidate person matches with confidence scores. Useful when you
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `matches` | array | Up to 20 candidate matches, ordered by score |
+|   ↳ `match_score` | number | Match confidence score \(1-99\) |
+|   ↳ `matched_on` | array | Fields that drove the match \(only when include_if_matched=true\) |
+|   ↳ `person` | object | Person record |
+|     ↳ `id` | string | PDL person ID |
+|     ↳ `full_name` | string | Full name |
+|     ↳ `first_name` | string | First name |
+|     ↳ `last_name` | string | Last name |
+|     ↳ `gender` | string | Gender |
+|     ↳ `birth_year` | number | Birth year |
+|     ↳ `linkedin_url` | string | LinkedIn profile URL |
+|     ↳ `linkedin_username` | string | LinkedIn username |
+|     ↳ `twitter_url` | string | Twitter profile URL |
+|     ↳ `github_url` | string | GitHub profile URL |
+|     ↳ `facebook_url` | string | Facebook profile URL |
+|     ↳ `work_email` | string | Primary work email |
+|     ↳ `personal_emails` | array | Personal email addresses |
+|     ↳ `emails` | array | All known email addresses |
+|     ↳ `phone_numbers` | array | Known phone numbers |
+|     ↳ `mobile_phone` | string | Mobile phone number |
+|     ↳ `job_title` | string | Current job title |
+|     ↳ `job_title_role` | string | Normalized job role |
+|     ↳ `job_title_sub_role` | string | Normalized job sub-role |
+|     ↳ `job_title_levels` | array | Seniority levels \(e.g., manager, director\) |
+|     ↳ `job_company_name` | string | Current employer name |
+|     ↳ `job_company_website` | string | Current employer website |
+|     ↳ `job_company_industry` | string | Current employer industry |
+|     ↳ `job_company_size` | string | Current employer size band |
+|     ↳ `job_company_linkedin_url` | string | Current employer's LinkedIn URL |
+|     ↳ `job_start_date` | string | Start date at current employer \(YYYY-MM\) |
+|     ↳ `location_name` | string | Full location name |
+|     ↳ `location_locality` | string | City |
+|     ↳ `location_region` | string | State/region |
+|     ↳ `location_country` | string | Country |
+|     ↳ `location_continent` | string | Continent |
+|     ↳ `industry` | string | Industry |
+|     ↳ `skills` | array | Skills |
+|     ↳ `interests` | array | Interests |
+|     ↳ `experience` | array | Work history entries |
+|     ↳ `education` | array | Education history |
 
 </ReferenceDetails>
 
@@ -223,6 +262,11 @@ Enrich up to 100 person records in a single call. Provide a JSON array of reques
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `results` | array | Per-record results in the same order as the input requests |
+|   ↳ `status` | number | Per-record HTTP status \(200 on match\) |
+|   ↳ `matched` | boolean | Whether this record was matched |
+|   ↳ `likelihood` | number | Match likelihood \(1-10\), null if no match |
+|   ↳ `metadata` | object | Metadata echoed back from the request |
+|   ↳ `person` | object | Matched person record |
 
 </ReferenceDetails>
 
@@ -350,6 +394,11 @@ Enrich up to 100 companies in a single call. Provide a JSON array of request obj
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `results` | array | Per-record results in the same order as the input requests |
+|   ↳ `status` | number | Per-record HTTP status \(200 on match\) |
+|   ↳ `matched` | boolean | Whether this record was matched |
+|   ↳ `likelihood` | number | Match likelihood \(1-10\), null if no match |
+|   ↳ `metadata` | object | Metadata echoed back from the request |
+|   ↳ `company` | object | Matched company record |
 
 </ReferenceDetails>
 
@@ -488,6 +537,9 @@ Get autocomplete suggestions for a PDL field (title, skill, company, industry, l
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `suggestions` | array | Autocomplete suggestions ordered by frequency |
+|   ↳ `name` | string | Suggestion value |
+|   ↳ `count` | number | Number of records matching this value |
+|   ↳ `meta` | object | Field-specific metadata \(e.g., for `company`: id, website, industry\) |
 
 </ReferenceDetails>
 

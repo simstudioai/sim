@@ -147,7 +147,7 @@ async function ensureLocalContext(detection: Detection): Promise<string> {
     }
   } else if (context) {
     p.log.warn(
-      `Current context "${context}" does not look like a local cluster. Deploying to remote clusters is not supported by the wizard yet — switch to a kind/docker-desktop context, or drive helm directly (see helm/sim/examples/values-production.yaml).`
+      `Current context "${context}" does not look like a local cluster. Deploying to remote clusters is not supported by the wizard yet — switch to a kind/docker-desktop context, or drive helm directly (see https://docs.sim.ai/platform/self-hosting/kubernetes).`
     )
   }
   if (!detection.binaries.kind) {
@@ -202,9 +202,8 @@ interface PodProgress {
 
 /**
  * One-line summary of what the cluster is doing, for the install spinner. Only
- * long-running workloads count — the chart's CronJobs spawn short-lived pods
- * that finish as Completed, and counting those makes "ready" jitter downward
- * for reasons that have nothing to do with the install.
+ * long-running workloads count: one-shot pods that finish as Completed would make
+ * "ready" jitter downward for reasons that have nothing to do with the install.
  */
 function podProgress(context: string): PodProgress | null {
   const result = spawnSync(
@@ -298,21 +297,21 @@ interface ReleaseValues {
   app?: ImageValues & { env?: Record<string, string> }
   realtime?: ImageValues
   migrations?: ImageValues
+  cron?: ImageValues
   postgresql?: { auth?: { password?: string } }
 }
 
 /**
- * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
- * deliberately stale appVersion, so without them the release would run old images. A digest or
- * tag the existing release already pins is kept (a digest overrides any tag in the chart).
- * An unpinned realtime or migrations image follows the app's pinned tag, so the three stay on one
- * release. `latest` is pulled on every start, or nodes would keep the image they cached and never
+ * `--set` flags pinning the app, realtime, migrations, and cron images, so they run one release
+ * rather than whatever a checkout's chart defaults to. A digest or tag the existing release already
+ * pins is kept (a digest overrides any tag in the chart). An unpinned realtime, migrations, or cron
+ * image follows the app's pinned tag, so all four stay on one release. `latest` is pulled on every start, or nodes would keep the image they cached and never
  * see a newer build. Tags go through `--set-string` so a numeric-looking tag stays a string.
  */
 export function imageTagArgs(values: ReleaseValues | null): string[] {
   const appTag = values?.app?.image?.tag
   const releaseTag = appTag || 'latest'
-  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
+  return (['app', 'realtime', 'migrations', 'cron'] as const).flatMap((component) => {
     const image = values?.[component]?.image
     if (image?.digest) {
       const args = ['--set-string', `${component}.image.digest=${image.digest}`]
@@ -338,17 +337,20 @@ const generatedAppSetting = (setting: DeploymentSetting) =>
   isGeneratedSetting(setting) && setting.services.includes('app')
 
 /**
- * Generated secrets the app refuses to start without. They are reused as a set, together with the
+ * Generated secrets the app shares with realtime. They are reused as a set, together with the
  * database password: regenerating only some of them invalidates sessions and stored credentials
  * encrypted under the originals.
  */
 const REQUIRED_SECRET_KEYS = deploymentSettingKeys(
-  (setting) => generatedAppSetting(setting) && setting.required
+  (setting) => generatedAppSetting(setting) && setting.services.includes('realtime')
 )
 
-/** Optional generated secrets: each is kept when the release has it and generated when not. */
+/**
+ * The app's other generated secrets: each is kept when the release has it and generated when not,
+ * so a release that predates one keeps the set above.
+ */
 const OPTIONAL_SECRET_KEYS = deploymentSettingKeys(
-  (setting) => generatedAppSetting(setting) && !setting.required
+  (setting) => generatedAppSetting(setting) && !setting.services.includes('realtime')
 )
 
 /**
@@ -419,7 +421,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     ...secrets,
     ...overrides,
     ...(copilotKey ? { COPILOT_API_KEY: copilotKey } : {}),
-    ...chatFlagValues(copilotKey),
+    ...chatFlagValues(copilotKey, releaseValues?.app?.env?.COPILOT_API_KEY),
   }
   const stagedVars = new Map(Object.entries(releaseValues?.app?.env ?? {}))
   for (const [key, value] of Object.entries(appEnv)) stagedVars.set(key, value)

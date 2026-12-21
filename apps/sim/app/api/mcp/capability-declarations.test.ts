@@ -45,7 +45,7 @@ import '@/app/api/mcp/oauth/start/route'
 
 describe('MCP management route capability declarations', () => {
   it('gates every handler on a capability, never on nothing', () => {
-    expect(recorded.length).toBeGreaterThanOrEqual(20)
+    expect(recorded.length).toBeGreaterThanOrEqual(15)
     expect(recorded.filter((entry) => entry.capability === 'none')).toEqual([])
   })
 
@@ -53,11 +53,14 @@ describe('MCP management route capability declarations', () => {
    * `mcp_servers.workflow_deployments.*` is publishing a workflow *as* an MCP
    * server, which is what `hideDeployMcp` names — reads included, so a group
    * withholding the surface does not still answer with what is published on it.
+   * The create, update, and delete handlers run through the
+   * `mcp_servers.workflow_deployments.*` use cases instead, whose operations
+   * declare `deploy.mcp` (pinned in `lib/mcp/application/operations.test.ts`).
    */
   it('declares deploy.mcp on every workflow-server route, reads included', () => {
     const deployRoutes = recorded.filter((entry) => entry.file.includes('workflow-servers'))
 
-    expect(deployRoutes.length).toBe(10)
+    expect(deployRoutes.length).toBe(5)
     expect(deployRoutes.every((entry) => entry.capability === 'deploy.mcp')).toBe(true)
   })
 

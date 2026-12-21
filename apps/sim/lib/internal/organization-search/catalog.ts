@@ -8,6 +8,7 @@ import {
 } from '@/lib/api/contracts/knowledge/mcp'
 import {
   SEARCH_EXPERTS_DESCRIPTION,
+  SEARCH_PEOPLE_DESCRIPTION,
   searchPeopleInputSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 
@@ -17,7 +18,7 @@ import {
  * given its input and the arguments a secret could fill, and described for the MCP server and the
  * block; the Assistant's descriptions stay in its contract, which the Mothership copies. It is
  * client-safe, so the block reads it too. Each tool's execution lives beside it in `ORGANIZATION_TOOLS`
- * (`lib/knowledge/application/organization-tool-registry.ts`). Adding a tool:
+ * (`ee/sim-search/application/organization-tool-registry.ts`). Adding a tool:
  *
  * 1. Add its name to `ORGANIZATION_TOOL_NAMES`, its entry here, and its execution to
  *    `ORGANIZATION_TOOLS`, calling one use case; the MCP server and the block pick both up.
@@ -120,11 +121,15 @@ export const ORGANIZATION_TOOL_CATALOG = {
       'employeeType',
       'managerPersonId',
       'underPersonId',
+      'startedAfter',
+      'startedBefore',
+      'changedSince',
+      'groupBy',
       'personId',
     ],
     requires: 'people',
     description: ({ surface, offers }): string =>
-      `Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. Covers only this organization’s people; use ${nameOn(surface, 'search')} for customers, vendors, and other outside contacts.${offers('search_experts') ? ` Who knows a topic: ${nameOn(surface, 'search_experts')}.` : ''}${surface === 'workflow' ? RUN_LOGS : ''}`,
+      `${SEARCH_PEOPLE_DESCRIPTION} Covers only this organization’s people; use ${nameOn(surface, 'search')} for customers, vendors, and other outside contacts.${offers('search_experts') ? ` Who knows a topic: ${nameOn(surface, 'search_experts')}.` : ''}${surface === 'workflow' ? RUN_LOGS : ''}`,
   },
   list_my_chat_history: {
     label: 'List My Chat History',

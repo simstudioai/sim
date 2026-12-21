@@ -91,6 +91,9 @@ function projectedPeople(
       costCenter: memberOnly ? sql<null>`null` : enterpriseAttribute('costCenter', max),
       division: memberOnly ? sql<null>`null` : enterpriseAttribute('division', max),
       employeeType: memberOnly ? sql<null>`null` : extraAttribute('usertype', max),
+      sourceKey: memberOnly
+        ? sql<null>`null`
+        : sql<string | null>`'scim:' || nullif(${scimUser.externalId},'')`,
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -191,7 +194,10 @@ export async function readProvisionedProfiles(
  * SCIM records a time zone as free text, so it is staged only when Postgres knows it, in the
  * catalog's own spelling whatever its case; person reads then take stored zones as they are. An
  * account without a valid email is staged with its issue for publication to settle, as a provider
- * read stages it, and a title sent as something other than text is staged as a cleared field.
+ * read stages it, and a title sent as something other than text is staged as a cleared field. A
+ * person the provider gives an `externalId` is staged with it as their source key, which change
+ * history knows them by when the provider deletes and recreates them under a new record; its prefix
+ * keeps it from ever equalling a SCIM record ID, which keys everyone else.
  */
 export async function stageScimDirectory(
   tx: DbTransaction,
@@ -223,7 +229,7 @@ export async function stageScimDirectory(
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
   const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
     WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable,employee_number,
-      cost_center,division,employee_type) AS (${source}),
+      cost_center,division,employee_type,source_key) AS (${source}),
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
     checked AS (
       SELECT source.*,
@@ -232,7 +238,8 @@ export async function stageScimDirectory(
     ),
     staged AS (
       INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,employee_number,
-        issue,issue_fields,name,title,department,location,timezone,cost_center,division,employee_type,manager_external_id,reports_complete)
+        issue,issue_fields,name,title,department,location,timezone,cost_center,division,employee_type,manager_external_id,source_key,
+        reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
              nullif(login,''),employee_number,
@@ -241,7 +248,7 @@ export async function stageScimDirectory(
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
              nullif(department,''),nullif(location,''),
              zones.zone_name,nullif(cost_center,''),nullif(division,''),nullif(employee_type,''),
-             nullif(manager_external_id,''),true
+             nullif(manager_external_id,''),source_key,true
       FROM checked LEFT JOIN zones ON zones.zone_key = lower(btrim(checked.timezone))
       WHERE char_length(external_id) BETWEEN 1 AND 512
       ON CONFLICT DO NOTHING RETURNING 1

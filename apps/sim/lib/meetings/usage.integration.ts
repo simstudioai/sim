@@ -3,7 +3,14 @@
  * stretch is billed once however its capture ends and reopens, and when speech is refused.
  */
 import { db } from '@sim/db'
-import { meetingShare, organization, outboxEvent, usageLog } from '@sim/db/schema'
+import {
+  meetingAttendee,
+  meetingShare,
+  organization,
+  outboxEvent,
+  usageLog,
+  user,
+} from '@sim/db/schema'
 import { authMock, authMockFns, createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -39,7 +46,7 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
     ...actual,
-    isFeatureKnownEnabled: async () => flags.included,
+    isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
   }
 })
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
@@ -62,13 +69,14 @@ import {
   backdate,
   deliver,
   HOUR_MS,
-  MINUTE_MS,
   meetingRow,
+  MINUTE_MS,
   outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { endAbandonedRecordings, recordSpeechModel } from '@/lib/meetings/recording'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
+import { POST as HEARTBEAT } from '@/app/api/organizations/[id]/meetings/[meetingId]/heartbeat/route'
 import { POST } from '@/app/api/organizations/[id]/meetings/[meetingId]/speech-session/route'
 
 const SECOND_MS = 1_000
@@ -107,6 +115,13 @@ function openSession(
 ) {
   authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId }, session: { id: 'session' } })
   return POST(createMockRequest('POST', { capture: 1, track: 'me', ...body }), {
+    params: Promise.resolve({ id: organizationId, meetingId }),
+  })
+}
+
+function sendHeartbeat(meetingId: string) {
+  authMockFns.mockGetSession.mockResolvedValue({ user: { id: owner }, session: { id: 'session' } })
+  return HEARTBEAT(createMockRequest('POST', { capture: 1, status: 'recording' }), {
     params: Promise.resolve({ id: organizationId, meetingId }),
   })
 }
@@ -204,12 +219,12 @@ describe('billing', () => {
     // The operator moves the deployment back to ElevenLabs mid-meeting.
     speech.provider = undefined
     expect((await openSession(id)).status).toBe(200)
-    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
     await backdate(id, { recordedMs: 2 * HOUR_MS, lastHeartbeatAt: new Date() })
     await stop(id)
     const costs = (await usageOf(id)).map(({ cost }) => Number(cost)).sort((a, b) => a - b)
     expect(costs[0]).toBeCloseTo(0.36, 3)
-    expect(costs[1]).toBeCloseTo(0.44, 3)
+    expect(costs[1]).toBeCloseTo(0.54, 3)
   })
 
   it('bills only the new time of a capture that was closed, reopened and closed again', async () => {
@@ -282,10 +297,9 @@ describe('billing', () => {
 
   it('bills nothing past the longest a meeting may be', async () => {
     const id = await start()
-    await backdate(id, {
-      startedAt: ago(3 * HOUR_MS + 20 * SECOND_MS),
-      lastHeartbeatAt: ago(50 * SECOND_MS),
-    })
+    const lastHeartbeatAt = ago(50 * SECOND_MS)
+    const longestEndsAt = lastHeartbeatAt.getTime() + 30 * SECOND_MS
+    await backdate(id, { startedAt: new Date(longestEndsAt - 3 * HOUR_MS), lastHeartbeatAt })
     await stop(id)
     expect(await recordedSeconds(id)).toBe(30)
   })
@@ -296,6 +310,38 @@ describe('billing', () => {
     await backdate(id, { recordedMs: 0 })
     await stop(id)
     expect(await usageEvents(id)).toEqual([])
+  })
+
+  it('bills a long meeting as it goes, though its speech session never ends', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: 14 * MINUTE_MS, lastHeartbeatAt: ago(30 * SECOND_MS) })
+    await beat(id)
+    expect(await usageEvents(id)).toHaveLength(0)
+    await silence(id, 40 * SECOND_MS)
+    await beat(id)
+    expect(await usageEvents(id)).toHaveLength(1)
+    await silence(id, 30 * SECOND_MS)
+    await beat(id)
+    expect(await usageEvents(id)).toHaveLength(1)
+    await stop(id)
+    const billed = (await usageOf(id)).reduce((sum, { cost }) => sum + Number(cost), 0)
+    expect(billed).toBeCloseTo((0.44 * (await recordedSeconds(id))) / 3_600, 3)
+  })
+
+  it('tells a recorder to stop once the organization runs out, though not for an outage', async () => {
+    const id = await start()
+    const beatAfterAStretch = async () => {
+      const { billedMs } = await meetingRow(id)
+      await backdate(id, { recordedMs: billedMs + 15 * MINUTE_MS })
+      return sendHeartbeat(id)
+    }
+    limits.check.mockResolvedValue({ isExceeded: true, reason: 'usage_unavailable' })
+    expect((await beatAfterAStretch()).status).toBe(200)
+    limits.check.mockResolvedValue({ isExceeded: true, message: 'Out of usage' })
+    expect((await sendHeartbeat(id)).status).toBe(200)
+    expect((await beatAfterAStretch()).status).toBe(402)
+    // The recorder may never have heard that.
+    expect((await sendHeartbeat(id)).status).toBe(402)
   })
 
   it('records included usage at no cost', async () => {
@@ -351,6 +397,44 @@ function chooseOpenAI(): void {
 
 const BOTH = ['elevenlabs-realtime', 'openai-realtime']
 
+describe('key terms', () => {
+  const invite = (meetingId: string) =>
+    db.insert(meetingAttendee).values([
+      { meetingId, email: 'dana@partner.test', name: 'Dana Kim', isOrganizer: true },
+      { meetingId, email: 'sam@partner.test', name: null },
+    ])
+
+  it('gives a heartbeat the names of the people invited once an event links', async () => {
+    const id = await start()
+    expect((await openSession(id, { track: 'others' })).status).toBe(200)
+    expect((await beat(id)).keyterms).not.toContain('Dana Kim')
+    await invite(id)
+    expect((await beat(id)).keyterms).toContain('Dana Kim')
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+  })
+
+  it('keeps terms from a session billed without them, until its next session', async () => {
+    await db.update(user).set({ name: 'A' }).where(eq(user.id, owner))
+    await db.update(organization).set({ name: 'B' }).where(eq(organization.id, organizationId))
+    const id = await start()
+    const { url } = await (await openSession(id, { track: 'others' })).json()
+    expect(new URL(url).searchParams.getAll('keyterms')).toEqual([])
+    await invite(id)
+    expect((await beat(id)).keyterms).toBeUndefined()
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    const next = await (await openSession(id, { track: 'others' })).json()
+    expect(new URL(next.url).searchParams.getAll('keyterms')).toEqual(['Dana Kim'])
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live+keyterms')
+  })
+
+  it('gives none where the provider takes none', async () => {
+    chooseOpenAI()
+    const id = await start()
+    await invite(id)
+    expect((await beat(id)).keyterms).toBeUndefined()
+  })
+})
+
 describe('speech sessions', () => {
   it('gives an app the chosen provider, and refuses one too old to speak it', async () => {
     chooseOpenAI()
@@ -361,7 +445,7 @@ describe('speech sessions', () => {
       url: 'wss://api.openai.com/v1/realtime?intent=transcription',
       subprotocols: ['realtime', 'openai-insecure-api-key.ek_fixture'],
       sampleRate: 24_000,
-      maxDurationMs: 15 * MINUTE_MS,
+      maxDurationMs: HOUR_MS,
     })
     const [url, init] = vi.mocked(fetch).mock.calls[0]
     expect(url).toBe('https://api.openai.com/v1/realtime/client_secrets')
@@ -414,19 +498,25 @@ describe('speech sessions', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('opens one the desktop can use as it is, for a quarter of an hour', async () => {
+  it('opens one the desktop can use as it is, long enough for most meetings', async () => {
     const id = await start()
-    await backdate(id, { startedAt: ago(2 * HOUR_MS) })
+    await backdate(id, { startedAt: ago(HOUR_MS / 2) })
     const response = await openSession(id, { track: 'others' })
     expect(response.status).toBe(200)
     const session = await response.json()
     expect(session).toMatchObject({
       protocol: 'elevenlabs-realtime',
       sampleRate: 16_000,
-      maxDurationMs: 15 * MINUTE_MS,
+      maxDurationMs: 2 * HOUR_MS,
     })
     const url = new URL(session.url)
     expect(url.origin + url.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
+    // The owner and the organization; the title is still the automatic one, which names no one.
+    expect(url.searchParams.getAll('keyterms')).toEqual([
+      expect.stringMatching(/^Person /),
+      'Meetings fixture',
+    ])
+    url.searchParams.delete('keyterms')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       model_id: 'scribe_v3_live',
       audio_format: 'pcm_16000',
@@ -437,11 +527,12 @@ describe('speech sessions', () => {
       keepalive_interval_ms: '3000',
       enable_logging: 'false',
       diarize: 'true',
+      infer_speaker_names: 'true',
       token: 'single-use',
     })
     const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     const cap = Number(requested.searchParams.get('max_session_duration_seconds'))
-    expect(cap).toBe(900)
+    expect(cap).toBe(7_200)
   })
 
   it('never outlasts the meeting', async () => {

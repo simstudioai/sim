@@ -64,6 +64,62 @@ Create a new task in a ClickUp list
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `task` | json | The created task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `customId` | string | Custom task ID |
+|   ↳ `name` | string | Task name |
+|   ↳ `textContent` | string | Plain text content |
+|   ↳ `description` | string | Task description |
+|   ↳ `markdownDescription` | string | Task description in Markdown \(present when requested\) |
+|   ↳ `status` | object | Task status |
+|     ↳ `status` | string | Status name |
+|     ↳ `color` | string | Status color |
+|     ↳ `type` | string | Status type \(open, closed, custom\) |
+|   ↳ `archived` | boolean | Whether the task is archived |
+|   ↳ `creator` | object | Task creator |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `assignees` | array | Users assigned to the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `watchers` | array | Users watching the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `tags` | array | Tags applied to the task |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `parent` | string | Parent task ID |
+|   ↳ `priority` | object | Task priority |
+|     ↳ `id` | string | Priority ID |
+|     ↳ `priority` | string | Priority name |
+|     ↳ `color` | string | Priority color |
+|   ↳ `dueDate` | string | Due date \(Unix ms\) |
+|   ↳ `startDate` | string | Start date \(Unix ms\) |
+|   ↳ `points` | number | Sprint points |
+|   ↳ `timeEstimate` | number | Time estimate in milliseconds |
+|   ↳ `timeSpent` | number | Time tracked in milliseconds |
+|   ↳ `customFields` | json | Custom field values on the task \(id, name, type, value\) |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `dateUpdated` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `dateClosed` | string | Closed timestamp \(Unix ms\) |
+|   ↳ `dateDone` | string | Done timestamp \(Unix ms\) |
+|   ↳ `list` | object | List containing the task |
+|     ↳ `id` | string | List ID |
+|     ↳ `name` | string | List name |
+|   ↳ `folder` | object | Folder containing the task |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `space` | object | Space containing the task |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
+|   ↳ `url` | string | URL to the task in ClickUp |
+|   ↳ `subtasks` | json | Subtasks with the same shape as the task object \(present when requested\) |
 
 </ReferenceDetails>
 
@@ -86,6 +142,62 @@ Retrieve a task from ClickUp by ID
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `task` | json | The requested task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `customId` | string | Custom task ID |
+|   ↳ `name` | string | Task name |
+|   ↳ `textContent` | string | Plain text content |
+|   ↳ `description` | string | Task description |
+|   ↳ `markdownDescription` | string | Task description in Markdown \(present when requested\) |
+|   ↳ `status` | object | Task status |
+|     ↳ `status` | string | Status name |
+|     ↳ `color` | string | Status color |
+|     ↳ `type` | string | Status type \(open, closed, custom\) |
+|   ↳ `archived` | boolean | Whether the task is archived |
+|   ↳ `creator` | object | Task creator |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `assignees` | array | Users assigned to the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `watchers` | array | Users watching the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `tags` | array | Tags applied to the task |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `parent` | string | Parent task ID |
+|   ↳ `priority` | object | Task priority |
+|     ↳ `id` | string | Priority ID |
+|     ↳ `priority` | string | Priority name |
+|     ↳ `color` | string | Priority color |
+|   ↳ `dueDate` | string | Due date \(Unix ms\) |
+|   ↳ `startDate` | string | Start date \(Unix ms\) |
+|   ↳ `points` | number | Sprint points |
+|   ↳ `timeEstimate` | number | Time estimate in milliseconds |
+|   ↳ `timeSpent` | number | Time tracked in milliseconds |
+|   ↳ `customFields` | json | Custom field values on the task \(id, name, type, value\) |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `dateUpdated` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `dateClosed` | string | Closed timestamp \(Unix ms\) |
+|   ↳ `dateDone` | string | Done timestamp \(Unix ms\) |
+|   ↳ `list` | object | List containing the task |
+|     ↳ `id` | string | List ID |
+|     ↳ `name` | string | List name |
+|   ↳ `folder` | object | Folder containing the task |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `space` | object | Space containing the task |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
+|   ↳ `url` | string | URL to the task in ClickUp |
+|   ↳ `subtasks` | json | Subtasks with the same shape as the task object \(present when requested\) |
 
 </ReferenceDetails>
 
@@ -121,6 +233,62 @@ Update an existing task in ClickUp
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `task` | json | The updated task |
+|   ↳ `id` | string | Task ID |
+|   ↳ `customId` | string | Custom task ID |
+|   ↳ `name` | string | Task name |
+|   ↳ `textContent` | string | Plain text content |
+|   ↳ `description` | string | Task description |
+|   ↳ `markdownDescription` | string | Task description in Markdown \(present when requested\) |
+|   ↳ `status` | object | Task status |
+|     ↳ `status` | string | Status name |
+|     ↳ `color` | string | Status color |
+|     ↳ `type` | string | Status type \(open, closed, custom\) |
+|   ↳ `archived` | boolean | Whether the task is archived |
+|   ↳ `creator` | object | Task creator |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `assignees` | array | Users assigned to the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `watchers` | array | Users watching the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `tags` | array | Tags applied to the task |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `parent` | string | Parent task ID |
+|   ↳ `priority` | object | Task priority |
+|     ↳ `id` | string | Priority ID |
+|     ↳ `priority` | string | Priority name |
+|     ↳ `color` | string | Priority color |
+|   ↳ `dueDate` | string | Due date \(Unix ms\) |
+|   ↳ `startDate` | string | Start date \(Unix ms\) |
+|   ↳ `points` | number | Sprint points |
+|   ↳ `timeEstimate` | number | Time estimate in milliseconds |
+|   ↳ `timeSpent` | number | Time tracked in milliseconds |
+|   ↳ `customFields` | json | Custom field values on the task \(id, name, type, value\) |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `dateUpdated` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `dateClosed` | string | Closed timestamp \(Unix ms\) |
+|   ↳ `dateDone` | string | Done timestamp \(Unix ms\) |
+|   ↳ `list` | object | List containing the task |
+|     ↳ `id` | string | List ID |
+|     ↳ `name` | string | List name |
+|   ↳ `folder` | object | Folder containing the task |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `space` | object | Space containing the task |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
+|   ↳ `url` | string | URL to the task in ClickUp |
+|   ↳ `subtasks` | json | Subtasks with the same shape as the task object \(present when requested\) |
 
 </ReferenceDetails>
 
@@ -178,6 +346,62 @@ List the tasks in a ClickUp list (100 tasks per page; increment page until lastP
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tasks` | array | Tasks in the list |
+|   ↳ `id` | string | Task ID |
+|   ↳ `customId` | string | Custom task ID |
+|   ↳ `name` | string | Task name |
+|   ↳ `textContent` | string | Plain text content |
+|   ↳ `description` | string | Task description |
+|   ↳ `markdownDescription` | string | Task description in Markdown \(present when requested\) |
+|   ↳ `status` | object | Task status |
+|     ↳ `status` | string | Status name |
+|     ↳ `color` | string | Status color |
+|     ↳ `type` | string | Status type \(open, closed, custom\) |
+|   ↳ `archived` | boolean | Whether the task is archived |
+|   ↳ `creator` | object | Task creator |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `assignees` | array | Users assigned to the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `watchers` | array | Users watching the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `tags` | array | Tags applied to the task |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `parent` | string | Parent task ID |
+|   ↳ `priority` | object | Task priority |
+|     ↳ `id` | string | Priority ID |
+|     ↳ `priority` | string | Priority name |
+|     ↳ `color` | string | Priority color |
+|   ↳ `dueDate` | string | Due date \(Unix ms\) |
+|   ↳ `startDate` | string | Start date \(Unix ms\) |
+|   ↳ `points` | number | Sprint points |
+|   ↳ `timeEstimate` | number | Time estimate in milliseconds |
+|   ↳ `timeSpent` | number | Time tracked in milliseconds |
+|   ↳ `customFields` | json | Custom field values on the task \(id, name, type, value\) |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `dateUpdated` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `dateClosed` | string | Closed timestamp \(Unix ms\) |
+|   ↳ `dateDone` | string | Done timestamp \(Unix ms\) |
+|   ↳ `list` | object | List containing the task |
+|     ↳ `id` | string | List ID |
+|     ↳ `name` | string | List name |
+|   ↳ `folder` | object | Folder containing the task |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `space` | object | Space containing the task |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
+|   ↳ `url` | string | URL to the task in ClickUp |
+|   ↳ `subtasks` | json | Subtasks with the same shape as the task object \(present when requested\) |
 | `lastPage` | boolean | Whether this is the last page of results |
 
 </ReferenceDetails>
@@ -217,6 +441,62 @@ Search tasks across a ClickUp workspace with filters for lists, folders, spaces,
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tasks` | array | Tasks matching the filters |
+|   ↳ `id` | string | Task ID |
+|   ↳ `customId` | string | Custom task ID |
+|   ↳ `name` | string | Task name |
+|   ↳ `textContent` | string | Plain text content |
+|   ↳ `description` | string | Task description |
+|   ↳ `markdownDescription` | string | Task description in Markdown \(present when requested\) |
+|   ↳ `status` | object | Task status |
+|     ↳ `status` | string | Status name |
+|     ↳ `color` | string | Status color |
+|     ↳ `type` | string | Status type \(open, closed, custom\) |
+|   ↳ `archived` | boolean | Whether the task is archived |
+|   ↳ `creator` | object | Task creator |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `assignees` | array | Users assigned to the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `watchers` | array | Users watching the task |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `tags` | array | Tags applied to the task |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `parent` | string | Parent task ID |
+|   ↳ `priority` | object | Task priority |
+|     ↳ `id` | string | Priority ID |
+|     ↳ `priority` | string | Priority name |
+|     ↳ `color` | string | Priority color |
+|   ↳ `dueDate` | string | Due date \(Unix ms\) |
+|   ↳ `startDate` | string | Start date \(Unix ms\) |
+|   ↳ `points` | number | Sprint points |
+|   ↳ `timeEstimate` | number | Time estimate in milliseconds |
+|   ↳ `timeSpent` | number | Time tracked in milliseconds |
+|   ↳ `customFields` | json | Custom field values on the task \(id, name, type, value\) |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `dateUpdated` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `dateClosed` | string | Closed timestamp \(Unix ms\) |
+|   ↳ `dateDone` | string | Done timestamp \(Unix ms\) |
+|   ↳ `list` | object | List containing the task |
+|     ↳ `id` | string | List ID |
+|     ↳ `name` | string | List name |
+|   ↳ `folder` | object | Folder containing the task |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|   ↳ `space` | object | Space containing the task |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
+|   ↳ `url` | string | URL to the task in ClickUp |
+|   ↳ `subtasks` | json | Subtasks with the same shape as the task object \(present when requested\) |
 
 </ReferenceDetails>
 
@@ -264,6 +544,21 @@ Retrieve comments on a ClickUp task, newest first (25 per page; paginate with st
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comments` | array | Comments on the task, newest first |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `commentText` | string | Comment text content |
+|   ↳ `resolved` | boolean | Whether the comment is resolved |
+|   ↳ `user` | object | Comment author |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `assignee` | object | User the comment is assigned to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `date` | string | Comment timestamp \(Unix ms\) |
+|   ↳ `replyCount` | string | Number of replies |
 
 </ReferenceDetails>
 
@@ -403,6 +698,9 @@ List the task tags available in a ClickUp space
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tags` | array | Tags available in the space |
+|   ↳ `name` | string | Tag name |
+|   ↳ `tagFg` | string | Tag foreground color |
+|   ↳ `tagBg` | string | Tag background color |
 
 </ReferenceDetails>
 
@@ -423,6 +721,12 @@ List the workspace members who have explicit access to a ClickUp task
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `members` | array | Members with explicit access to the task |
+|   ↳ `id` | number | Member user ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | User email |
+|   ↳ `color` | string | Profile color |
+|   ↳ `initials` | string | User initials |
+|   ↳ `profilePicture` | string | Profile picture URL |
 
 </ReferenceDetails>
 
@@ -443,6 +747,12 @@ List the workspace members who have explicit access to a ClickUp list
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `members` | array | Members with explicit access to the list |
+|   ↳ `id` | number | Member user ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | User email |
+|   ↳ `color` | string | Profile color |
+|   ↳ `initials` | string | User initials |
+|   ↳ `profilePicture` | string | Profile picture URL |
 
 </ReferenceDetails>
 
@@ -542,6 +852,13 @@ List the folders in a ClickUp space
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `folders` | array | Folders in the space |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `hidden` | boolean | Whether the folder is hidden |
+|   ↳ `taskCount` | string | Number of tasks in the folder |
+|   ↳ `space` | object | Space containing the folder |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
 
 </ReferenceDetails>
 
@@ -564,6 +881,10 @@ List the lists in a ClickUp folder, or the folderless lists in a space when a sp
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `lists` | array | Lists in the folder or space |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `taskCount` | string | Number of tasks in the list |
+|   ↳ `archived` | boolean | Whether the list is archived |
 
 </ReferenceDetails>
 
@@ -585,6 +906,13 @@ Create a new folder in a ClickUp space
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `folder` | json | The created folder |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `hidden` | boolean | Whether the folder is hidden |
+|   ↳ `taskCount` | string | Number of tasks in the folder |
+|   ↳ `space` | object | Space containing the folder |
+|     ↳ `id` | string | Space ID |
+|     ↳ `name` | string | Space name |
 
 </ReferenceDetails>
 
@@ -609,6 +937,10 @@ Create a new list in a ClickUp folder, or a folderless list in a space when a sp
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `list` | json | The created list |
+|   ↳ `id` | string | List ID |
+|   ↳ `name` | string | List name |
+|   ↳ `taskCount` | string | Number of tasks in the list |
+|   ↳ `archived` | boolean | Whether the list is archived |
 
 </ReferenceDetails>
 
@@ -675,6 +1007,26 @@ Add a new checklist to a ClickUp task
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `checklist` | json | The created checklist |
+|   ↳ `id` | string | Checklist ID |
+|   ↳ `taskId` | string | ID of the task the checklist belongs to |
+|   ↳ `name` | string | Checklist name |
+|   ↳ `orderIndex` | number | Order of the checklist on the task |
+|   ↳ `resolved` | number | Number of resolved items |
+|   ↳ `unresolved` | number | Number of unresolved items |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `items` | array | Items in the checklist |
+|     ↳ `id` | string | Checklist item ID |
+|     ↳ `name` | string | Checklist item name |
+|     ↳ `orderIndex` | number | Order of the item in the checklist |
+|     ↳ `assignee` | object | User the item is assigned to |
+|       ↳ `id` | number | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | User email |
+|       ↳ `profilePicture` | string | Profile picture URL |
+|     ↳ `resolved` | boolean | Whether the item is resolved |
+|     ↳ `parent` | string | Parent checklist item ID |
+|     ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|     ↳ `children` | array | IDs of nested child items |
 
 </ReferenceDetails>
 
@@ -741,6 +1093,26 @@ Add an item to a checklist on a ClickUp task
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `checklist` | json | The updated checklist including its items |
+|   ↳ `id` | string | Checklist ID |
+|   ↳ `taskId` | string | ID of the task the checklist belongs to |
+|   ↳ `name` | string | Checklist name |
+|   ↳ `orderIndex` | number | Order of the checklist on the task |
+|   ↳ `resolved` | number | Number of resolved items |
+|   ↳ `unresolved` | number | Number of unresolved items |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `items` | array | Items in the checklist |
+|     ↳ `id` | string | Checklist item ID |
+|     ↳ `name` | string | Checklist item name |
+|     ↳ `orderIndex` | number | Order of the item in the checklist |
+|     ↳ `assignee` | object | User the item is assigned to |
+|       ↳ `id` | number | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | User email |
+|       ↳ `profilePicture` | string | Profile picture URL |
+|     ↳ `resolved` | boolean | Whether the item is resolved |
+|     ↳ `parent` | string | Parent checklist item ID |
+|     ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|     ↳ `children` | array | IDs of nested child items |
 
 </ReferenceDetails>
 
@@ -766,6 +1138,26 @@ Update a checklist item on a ClickUp task — rename, assign, resolve, or nest i
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `checklist` | json | The updated checklist including its items |
+|   ↳ `id` | string | Checklist ID |
+|   ↳ `taskId` | string | ID of the task the checklist belongs to |
+|   ↳ `name` | string | Checklist name |
+|   ↳ `orderIndex` | number | Order of the checklist on the task |
+|   ↳ `resolved` | number | Number of resolved items |
+|   ↳ `unresolved` | number | Number of unresolved items |
+|   ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|   ↳ `items` | array | Items in the checklist |
+|     ↳ `id` | string | Checklist item ID |
+|     ↳ `name` | string | Checklist item name |
+|     ↳ `orderIndex` | number | Order of the item in the checklist |
+|     ↳ `assignee` | object | User the item is assigned to |
+|       ↳ `id` | number | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | User email |
+|       ↳ `profilePicture` | string | Profile picture URL |
+|     ↳ `resolved` | boolean | Whether the item is resolved |
+|     ↳ `parent` | string | Parent checklist item ID |
+|     ↳ `dateCreated` | string | Creation timestamp \(Unix ms\) |
+|     ↳ `children` | array | IDs of nested child items |
 
 </ReferenceDetails>
 
@@ -817,6 +1209,39 @@ List time entries in a ClickUp workspace within a date range (defaults to the la
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `timeEntries` | array | Time entries in the date range |
+|   ↳ `id` | string | Time entry ID |
+|   ↳ `task` | object | Task the time entry is associated with |
+|     ↳ `id` | string | Task ID |
+|     ↳ `name` | string | Task name |
+|   ↳ `workspaceId` | string | Workspace ID |
+|   ↳ `user` | object | User the time entry belongs to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `billable` | boolean | Whether the entry is billable |
+|   ↳ `start` | string | Start timestamp \(Unix ms\) |
+|   ↳ `end` | string | End timestamp \(Unix ms\) |
+|   ↳ `duration` | number | Duration in milliseconds \(negative while the timer is running\) |
+|   ↳ `description` | string | Time entry description |
+|   ↳ `tags` | array | Time entry tags |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `source` | string | Source that created the entry |
+|   ↳ `at` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `taskUrl` | string | URL to the task in ClickUp |
+|   ↳ `taskTags` | array | Tags on the associated task \(present when requested\) |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `taskLocation` | object | Location of the associated task \(names present when requested\) |
+|     ↳ `listId` | string | List ID |
+|     ↳ `folderId` | string | Folder ID |
+|     ↳ `spaceId` | string | Space ID |
+|     ↳ `listName` | string | List name |
+|     ↳ `folderName` | string | Folder name |
+|     ↳ `spaceName` | string | Space name |
 
 </ReferenceDetails>
 
@@ -843,6 +1268,39 @@ Create a manual time entry in a ClickUp workspace, optionally linked to a task
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `timeEntry` | json | The created time entry |
+|   ↳ `id` | string | Time entry ID |
+|   ↳ `task` | object | Task the time entry is associated with |
+|     ↳ `id` | string | Task ID |
+|     ↳ `name` | string | Task name |
+|   ↳ `workspaceId` | string | Workspace ID |
+|   ↳ `user` | object | User the time entry belongs to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `billable` | boolean | Whether the entry is billable |
+|   ↳ `start` | string | Start timestamp \(Unix ms\) |
+|   ↳ `end` | string | End timestamp \(Unix ms\) |
+|   ↳ `duration` | number | Duration in milliseconds \(negative while the timer is running\) |
+|   ↳ `description` | string | Time entry description |
+|   ↳ `tags` | array | Time entry tags |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `source` | string | Source that created the entry |
+|   ↳ `at` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `taskUrl` | string | URL to the task in ClickUp |
+|   ↳ `taskTags` | array | Tags on the associated task \(present when requested\) |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `taskLocation` | object | Location of the associated task \(names present when requested\) |
+|     ↳ `listId` | string | List ID |
+|     ↳ `folderId` | string | Folder ID |
+|     ↳ `spaceId` | string | Space ID |
+|     ↳ `listName` | string | List name |
+|     ↳ `folderName` | string | Folder name |
+|     ↳ `spaceName` | string | Space name |
 
 </ReferenceDetails>
 
@@ -892,6 +1350,39 @@ Delete a time entry from a ClickUp workspace
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `timeEntry` | json | The deleted time entry |
+|   ↳ `id` | string | Time entry ID |
+|   ↳ `task` | object | Task the time entry is associated with |
+|     ↳ `id` | string | Task ID |
+|     ↳ `name` | string | Task name |
+|   ↳ `workspaceId` | string | Workspace ID |
+|   ↳ `user` | object | User the time entry belongs to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `billable` | boolean | Whether the entry is billable |
+|   ↳ `start` | string | Start timestamp \(Unix ms\) |
+|   ↳ `end` | string | End timestamp \(Unix ms\) |
+|   ↳ `duration` | number | Duration in milliseconds \(negative while the timer is running\) |
+|   ↳ `description` | string | Time entry description |
+|   ↳ `tags` | array | Time entry tags |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `source` | string | Source that created the entry |
+|   ↳ `at` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `taskUrl` | string | URL to the task in ClickUp |
+|   ↳ `taskTags` | array | Tags on the associated task \(present when requested\) |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `taskLocation` | object | Location of the associated task \(names present when requested\) |
+|     ↳ `listId` | string | List ID |
+|     ↳ `folderId` | string | Folder ID |
+|     ↳ `spaceId` | string | Space ID |
+|     ↳ `listName` | string | List name |
+|     ↳ `folderName` | string | Folder name |
+|     ↳ `spaceName` | string | Space name |
 
 </ReferenceDetails>
 
@@ -916,6 +1407,39 @@ Start a timer for the authenticated user in a ClickUp workspace
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `timeEntry` | json | The started time entry \(duration is negative while running\) |
+|   ↳ `id` | string | Time entry ID |
+|   ↳ `task` | object | Task the time entry is associated with |
+|     ↳ `id` | string | Task ID |
+|     ↳ `name` | string | Task name |
+|   ↳ `workspaceId` | string | Workspace ID |
+|   ↳ `user` | object | User the time entry belongs to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `billable` | boolean | Whether the entry is billable |
+|   ↳ `start` | string | Start timestamp \(Unix ms\) |
+|   ↳ `end` | string | End timestamp \(Unix ms\) |
+|   ↳ `duration` | number | Duration in milliseconds \(negative while the timer is running\) |
+|   ↳ `description` | string | Time entry description |
+|   ↳ `tags` | array | Time entry tags |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `source` | string | Source that created the entry |
+|   ↳ `at` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `taskUrl` | string | URL to the task in ClickUp |
+|   ↳ `taskTags` | array | Tags on the associated task \(present when requested\) |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `taskLocation` | object | Location of the associated task \(names present when requested\) |
+|     ↳ `listId` | string | List ID |
+|     ↳ `folderId` | string | Folder ID |
+|     ↳ `spaceId` | string | Space ID |
+|     ↳ `listName` | string | List name |
+|     ↳ `folderName` | string | Folder name |
+|     ↳ `spaceName` | string | Space name |
 
 </ReferenceDetails>
 
@@ -936,6 +1460,39 @@ Stop the authenticated user's currently running timer in a ClickUp workspace
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `timeEntry` | json | The stopped time entry |
+|   ↳ `id` | string | Time entry ID |
+|   ↳ `task` | object | Task the time entry is associated with |
+|     ↳ `id` | string | Task ID |
+|     ↳ `name` | string | Task name |
+|   ↳ `workspaceId` | string | Workspace ID |
+|   ↳ `user` | object | User the time entry belongs to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `billable` | boolean | Whether the entry is billable |
+|   ↳ `start` | string | Start timestamp \(Unix ms\) |
+|   ↳ `end` | string | End timestamp \(Unix ms\) |
+|   ↳ `duration` | number | Duration in milliseconds \(negative while the timer is running\) |
+|   ↳ `description` | string | Time entry description |
+|   ↳ `tags` | array | Time entry tags |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `source` | string | Source that created the entry |
+|   ↳ `at` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `taskUrl` | string | URL to the task in ClickUp |
+|   ↳ `taskTags` | array | Tags on the associated task \(present when requested\) |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `taskLocation` | object | Location of the associated task \(names present when requested\) |
+|     ↳ `listId` | string | List ID |
+|     ↳ `folderId` | string | Folder ID |
+|     ↳ `spaceId` | string | Space ID |
+|     ↳ `listName` | string | List name |
+|     ↳ `folderName` | string | Folder name |
+|     ↳ `spaceName` | string | Space name |
 
 </ReferenceDetails>
 
@@ -957,6 +1514,39 @@ Get the currently running time entry in a ClickUp workspace (null when no timer 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `timeEntry` | json | The running time entry \(duration is negative while running\); null when no timer is running |
+|   ↳ `id` | string | Time entry ID |
+|   ↳ `task` | object | Task the time entry is associated with |
+|     ↳ `id` | string | Task ID |
+|     ↳ `name` | string | Task name |
+|   ↳ `workspaceId` | string | Workspace ID |
+|   ↳ `user` | object | User the time entry belongs to |
+|     ↳ `id` | number | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | User email |
+|     ↳ `profilePicture` | string | Profile picture URL |
+|   ↳ `billable` | boolean | Whether the entry is billable |
+|   ↳ `start` | string | Start timestamp \(Unix ms\) |
+|   ↳ `end` | string | End timestamp \(Unix ms\) |
+|   ↳ `duration` | number | Duration in milliseconds \(negative while the timer is running\) |
+|   ↳ `description` | string | Time entry description |
+|   ↳ `tags` | array | Time entry tags |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `source` | string | Source that created the entry |
+|   ↳ `at` | string | Last update timestamp \(Unix ms\) |
+|   ↳ `taskUrl` | string | URL to the task in ClickUp |
+|   ↳ `taskTags` | array | Tags on the associated task \(present when requested\) |
+|     ↳ `name` | string | Tag name |
+|     ↳ `tagFg` | string | Tag foreground color |
+|     ↳ `tagBg` | string | Tag background color |
+|   ↳ `taskLocation` | object | Location of the associated task \(names present when requested\) |
+|     ↳ `listId` | string | List ID |
+|     ↳ `folderId` | string | Folder ID |
+|     ↳ `spaceId` | string | Space ID |
+|     ↳ `listName` | string | List name |
+|     ↳ `folderName` | string | Folder name |
+|     ↳ `spaceName` | string | Space name |
 
 </ReferenceDetails>
 

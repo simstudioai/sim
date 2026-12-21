@@ -19,13 +19,13 @@ import {
   organization,
   outboxEvent,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   settings,
   user,
   workspace,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
@@ -72,6 +72,7 @@ import {
 } from '@/lib/knowledge/application/document-review'
 import { getDocuments } from '@/lib/knowledge/documents/service'
 import {
+  archiveAwaitingDocumentsTx,
   runUnusedDocumentReview,
   unusedDocumentReviewOutboxHandlers,
 } from '@/lib/knowledge/documents/unused-review'
@@ -876,7 +877,7 @@ describe('unused document review', () => {
     }
   })
 
-  it('leaves out everyone whose permission group withholds the Knowledge Base', async () => {
+  it('leaves out everyone the workspace group withholds the Knowledge Base from', async () => {
     const admin = await seedUser()
     const withheldAdmin = await seedUser()
     const withheldUploader = await seedUser()
@@ -892,7 +893,6 @@ describe('unused document review', () => {
       createdBy: admin,
       name: `No knowledge ${groupId}`,
       config: { hideKnowledgeBaseTab: true },
-      membershipMode: 'explicit',
     })
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),
@@ -900,14 +900,15 @@ describe('unused document review', () => {
       workspaceId,
       organizationId: organizationOn,
     })
-    await db.insert(permissionGroupMember).values(
-      [withheldAdmin, withheldUploader].map((userId) => ({
-        id: generateId(),
-        permissionGroupId: groupId,
-        organizationId: organizationOn,
-        userId,
-      }))
-    )
+    await db
+      .insert(member)
+      .values({ id: generateId(), organizationId: organizationOn, userId: admin, role: 'member' })
+    await insertAccessGrantFixture(db, {
+      organizationId: organizationOn,
+      userIds: [admin],
+      itemKeys: ['feature:hideKnowledgeBaseTab'],
+      workspaceIds: [workspaceId],
+    })
     const doc = await seedDocument(knowledgeBaseId, { uploadedBy: withheldUploader })
 
     try {
@@ -1043,5 +1044,53 @@ describe('unused document review', () => {
     const review = await reviewOf(swept)
     expect(review?.archivedAt).toBeNull()
     expect(review?.keptAt).toBeInstanceOf(Date)
+  })
+
+  it('leaves a retired workspace alone, and asks again once it is active', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    // Still inside its 30 days, so the digest queued below has something to list.
+    const recent = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    const setRetired = (retiredAt: Date | null) =>
+      db.update(workspace).set({ retiredAt }).where(eq(workspace.id, workspaceId))
+    await runWeek()
+    expect((await reviewOf(doc))?.requestedAt).toBeInstanceOf(Date)
+
+    // Queues next week's digest while the workspace is still active.
+    week++
+    await runUnusedDocumentReview(undefined, new Date(Date.now() + week * 7 * DAY_MS))
+    await backdateRequest(doc, 31)
+    await setRetired(new Date())
+    emailMailerMockFns.mockSendEmail.mockClear()
+    await runWeek()
+
+    expect(digestsByRecipient().get(uploader)).toBeUndefined()
+    expect(await archivedAtOf(doc)).toBeNull()
+    for (const id of [doc, recent]) expect((await reviewOf(id))?.requestedAt).toBeNull()
+
+    await setRetired(null)
+    await runWeek()
+    expect(digestsByRecipient().get(uploader)).toContain(`unused-${doc}`)
+    expect((await reviewOf(doc))?.requestedAt).toBeInstanceOf(Date)
+  })
+
+  it('releases an expired document whose workspace was retired after the run read its policies', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    await runWeek()
+    await backdateRequest(doc, 31)
+    await db.update(workspace).set({ retiredAt: new Date() }).where(eq(workspace.id, workspaceId))
+
+    const archived = await db.transaction((tx) => archiveAwaitingDocumentsTx(tx, [doc], 'expired'))
+
+    expect(archived).toEqual([])
+    expect(await archivedAtOf(doc)).toBeNull()
+    expect((await reviewOf(doc))?.requestedAt).toBeNull()
   })
 })

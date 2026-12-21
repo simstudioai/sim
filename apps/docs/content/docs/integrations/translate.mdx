@@ -1,0 +1,27 @@
+---
+title: Translate
+description: Translate text to any language
+integration:
+  type: "translate"
+  color: "#FF4B4B"
+---
+
+The Translate block sends your text to a language model and returns only the translation, without commentary or notes. To use Google Cloud Translation instead, see [Google Translate](/integrations/google_translate).
+
+## Use the block [#usage-instructions]
+
+| Field | Required | Description |
+| ----- | -------- | ----------- |
+| **Text to Translate** | Yes | The text, typed in or referenced from an earlier block |
+| **Translate To** | Yes | The target language, such as `Spanish` or `French` |
+| **Model** | Yes | The model that translates the text |
+
+Models that need their own credentials show extra fields, such as **API Key**. They work as they do on the [Agent block](/workflows/blocks/agent).
+
+## Outputs
+
+| Output | Type | Description |
+| ------ | ---- | ----------- |
+| `content` | string | Translated text |
+| `model` | string | Model used |
+| `tokens` | json | Token usage |

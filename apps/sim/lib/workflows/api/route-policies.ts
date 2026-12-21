@@ -6,6 +6,9 @@ import type {
 } from '@sim/auth/principal'
 import { boundAnswerFindings, SOURCE_REFUSAL_CODES } from '@sim/workflow-code/diagnostics'
 import type { NextResponse } from 'next/server'
+import { actionableApiKeyError } from '@/lib/api-key/policy-messages'
+import { apiKeyPrincipal } from '@/lib/api-key/principal'
+import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-key/service'
 import { v2CancelWorkflowRunDataSchema } from '@/lib/api/contracts/v2/workflows'
 import {
   createInternalResourceConcealmentPolicy,
@@ -14,16 +17,13 @@ import {
   extendInternalErrorPolicy,
   type InternalAuthPolicy,
   type InternalErrorPolicy,
-  InternalUnauthenticatedError,
   internalErrorResponse,
   internalOrchestrationErrorPolicy,
   internalSessionAuth,
+  InternalUnauthenticatedError,
   type V2ErrorPolicy,
   v2OrchestrationErrorPolicy,
 } from '@/lib/api/server/routes'
-import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
-import { apiKeyPrincipal } from '@/lib/api-key/principal'
-import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-key/service'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { WorkflowRunAlreadyTerminalError } from '@/lib/execution/workflow-run-already-terminal-error'
 import {
@@ -174,7 +174,7 @@ type WorkflowApiKeyPrincipal = PersonalApiKeyPrincipal | WorkspaceApiKeyPrincipa
 async function authenticateWorkflowApiKey(rawApiKey: string): Promise<WorkflowApiKeyPrincipal> {
   const result = await authenticateApiKeyFromHeader(rawApiKey)
   if (!result.success) {
-    throw new InternalUnauthenticatedError(result.expired ? API_KEY_EXPIRED : 'Unauthorized')
+    throw new InternalUnauthenticatedError(actionableApiKeyError(result.error) ?? 'Unauthorized')
   }
   const principal = apiKeyPrincipal(result)
   updateApiKeyLastUsed(principal.keyId)

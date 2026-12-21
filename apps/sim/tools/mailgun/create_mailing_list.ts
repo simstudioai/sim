@@ -58,9 +58,10 @@ export const mailgunCreateMailingListTool: ToolConfig<
     method: 'POST',
     headers: (params) => ({
       Authorization: `Basic ${Buffer.from(`api:${params.apiKey}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
     }),
     body: (params) => {
-      const formData = new FormData()
+      const formData = new URLSearchParams()
       formData.append('address', params.address)
 
       if (params.name) {
@@ -73,7 +74,7 @@ export const mailgunCreateMailingListTool: ToolConfig<
         formData.append('access_level', params.accessLevel)
       }
 
-      return { body: formData }
+      return { body: formData.toString() }
     },
   },
 

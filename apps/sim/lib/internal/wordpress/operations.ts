@@ -12,8 +12,9 @@ import {
   getMimeTypeFromExtension,
   processSingleFileToUserFile,
 } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { safeUrlPathSegment } from '@/tools/url-path'
 import type { WordPressUploadMediaResponse } from '@/tools/wordpress/types'
@@ -39,6 +40,9 @@ interface WordPressMediaPayload {
 
 export interface WordPressOperationContext {
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -74,7 +78,7 @@ export async function uploadWordPressMedia(
   } catch (error) {
     throw new WordPressOperationError(getErrorMessage(error, 'Failed to process file'), 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) throw new WordPressOperationError('File not found', denied.status)
   context.signal?.throwIfAborted()
 
@@ -82,6 +86,7 @@ export async function uploadWordPressMedia(
   let resolvedContentType: string
   try {
     const servable = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
     })
     fileBuffer = servable.buffer

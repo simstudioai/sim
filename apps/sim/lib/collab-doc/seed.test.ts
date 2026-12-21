@@ -100,6 +100,13 @@ describe('buildFileDocSeed', () => {
     expect(mockCommitState).not.toHaveBeenCalled()
   })
 
+  it('refuses a file that is not UTF-8, which the shared document would save back corrupted', async () => {
+    mockFetchBuffer.mockResolvedValue(Buffer.from('caf\u00e9', 'latin1'))
+
+    await expect(buildFileDocSeed('ws-1', 'file-1')).rejects.toMatchObject({ code: 'validation' })
+    expect(mockCommitState).not.toHaveBeenCalled()
+  })
+
   it('strips frontmatter — only the body seeds the collaborative doc', async () => {
     mockFetchBuffer.mockResolvedValue(Buffer.from('---\ntitle: X\n---\n\n# Body\n\ntext.', 'utf-8'))
 

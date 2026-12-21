@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   type MappingRow,
-  type ProjectionGrant,
   planGrantChanges,
+  type ProjectionGrant,
   resolveDesiredGrants,
 } from '@/ee/scim/lib/projection/grants'
 
@@ -11,7 +11,6 @@ function workspaceRow(workspaceId: string, permissionType: 'admin' | 'write' | '
     targetKind: 'workspace',
     workspaceId,
     permissionType,
-    permissionGroupId: null,
     role: null,
   }
 }
@@ -35,39 +34,14 @@ describe('resolveDesiredGrants', () => {
     expect(desired[0].permissionType).toBe('write')
   })
 
-  it('emits one grant per permission group and per role however many groups repeat them', () => {
-    const rows: MappingRow[] = [
-      {
-        targetKind: 'permission_group',
-        permissionGroupId: 'pg-1',
-        workspaceId: null,
-        permissionType: null,
-        role: null,
-      },
-      {
-        targetKind: 'permission_group',
-        permissionGroupId: 'pg-1',
-        workspaceId: null,
-        permissionType: null,
-        role: null,
-      },
-      {
-        targetKind: 'org_role',
-        permissionGroupId: null,
-        workspaceId: null,
-        permissionType: null,
-        role: 'admin',
-      },
-      {
-        targetKind: 'org_role',
-        permissionGroupId: null,
-        workspaceId: null,
-        permissionType: null,
-        role: 'admin',
-      },
-    ]
-    expect(resolveDesiredGrants(rows)).toEqual([
-      { targetKind: 'permission_group', targetId: 'pg-1' },
+  it('emits one grant per role however many groups repeat it', () => {
+    const role: MappingRow = {
+      targetKind: 'org_role',
+      workspaceId: null,
+      permissionType: null,
+      role: 'admin',
+    }
+    expect(resolveDesiredGrants([role, role])).toEqual([
       { targetKind: 'org_role', targetId: 'admin' },
     ])
   })

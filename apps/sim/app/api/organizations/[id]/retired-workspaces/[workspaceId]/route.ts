@@ -5,10 +5,8 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  deleteRetiredWorkspace,
-  retiredWorkspaceOperations,
-} from '@/lib/workspaces/member-workspaces/retired'
+import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
+import { deleteRetiredWorkspace } from '@/lib/workspaces/member-workspaces/retired'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'

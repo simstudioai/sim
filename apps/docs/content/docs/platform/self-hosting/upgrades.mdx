@@ -1,6 +1,6 @@
 ---
-title: Upgrades
-description: Pin a release, back up, migrate, and roll back
+title: Upgrades and backups
+description: Pin a release, back up and restore, upgrade, and roll back
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
@@ -15,31 +15,52 @@ The app, realtime, and migrations images must run the same release; they share t
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. It drives those three images and `cron`; without it they all track `latest`. `npx sim-setup` pins a new install to the newest release, and `npx sim-setup update` pins one that tracks `latest`.
 
 ```bash
 SIM_VERSION=<release-tag>
 ```
 
-The `cron` image shares no schema and follows `latest` unless `SIM_CRON_VERSION` is set. When you pin an older `SIM_VERSION`, pin `SIM_CRON_VERSION` to the same release so the scheduler calls only job endpoints that release has.
-
   </Tab>
   <Tab value="Kubernetes (Helm)">
 
-Pin the chart with `--version`. Each chart version installs its `appVersion` release on all three images. Leave the `image.tag` of app, realtime, and migrations unset unless you need a digest (`image.digest`), and then set the same release on app, realtime, and migrations.
+Pin the chart with `--version`. Each chart version installs its `appVersion` release on all four images. Leave the `image.tag` of app, realtime, migrations, and cron unset unless you need a digest (`image.digest`), and then set the same release on all four.
 
   </Tab>
 </Tabs>
 
 ## Configuration changes by release [#configuration-changes]
 
-Read every entry between your current release and the target. Chart-only value changes are in the chart's [README](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md) for the current version and its [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) for earlier ones; read every chart version you cross.
+Read every entry between your current release and the target. Chart-only value changes are in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md); read every chart version you cross.
+
+### v0.9.86
+
+| Change | What to do |
+| --- | --- |
+| MCP server header values and SSO OIDC configs (which hold the client secret) are sealed with `ENCRYPTION_KEY` on write, and `migrate` seals existing rows when the migrations container has the key. It waits until an hour after v0.9.84's `migrate` sealed webhook configs, so an upgrade that skips v0.9.84 seals them on a later deploy. Header values made only of `{{ENV}}` references stay as written. Releases before v0.9.84 cannot read them. | If you run a release older than v0.9.84, upgrade to v0.9.84 first and let every app, realtime, and worker pod run it, or stop old pods before starting new ones. Never roll back below v0.9.84 afterwards. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+| `ENCRYPT_ACCOUNT_TOKENS` and `ENCRYPT_WORKFLOW_SECRETS` are no longer read: sealing is always on with a 64-hex `ENCRYPTION_KEY`. If you set either to `false`, new writes are sealed after the upgrade, and `migrate` seals the account tokens, id tokens, inbox secrets, and webhook configs stored unsealed. Sealed and unsealed values both stay readable. The startup lines `Account token sealing` and `Workflow secret sealing` are replaced by one `Secret sealing` line. | Remove both variables. If you had set `ENCRYPT_WORKFLOW_SECRETS=false`, run `db:seal-workflow-secrets` for the workflow targets, since `migrate` does not seal those (see [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing)). Take the key id from the `Secret sealing: enabled` line. |
+| `db:seal-workflow-secrets` no longer has `--unseal` or needs `WORKFLOW_SECRET_SEALING_ACK`, and `db:seal-account-tokens` is gone: account tokens are its `account_tokens` target. | Run `bun run db:seal-workflow-secrets --target <target> --expect-key-id <key id>`. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+| Kubernetes sandbox pods give the agent init container a 320Mi memory limit (was 128Mi), since copying the larger agent binary at 128Mi could be OOM-killed. | Set sandbox memory (`SANDBOX_K8S_MEMORY`, or the chart's `sandbox.kubernetes.resources.memory`) to at least 320Mi if a namespace LimitRange caps container memory, or it refuses every sandbox pod. Raise an explicit sandbox memory quota if it was sized for 128Mi pods. Chart 1.26.5 enforces this. |
+| Helm chart 1.26.5, the first chart since 1.25.29, runs background jobs as one cron Deployment instead of CronJobs, and requires `API_ENCRYPTION_KEY` (and `CRON_SECRET` while `cron.enabled`). A `cronjobs` value fails the render. | Read "Upgrading to 1.26.5" in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) before upgrading: move `cronjobs` settings to `cron`, and set `API_ENCRYPTION_KEY` to the output of `openssl rand -hex 32`. |
+
+### v0.9.85
+
+| Change | What to do |
+| --- | --- |
+| The Compose file requires `CRON_SECRET` and `API_ENCRYPTION_KEY` and refuses to start without them. API keys stored before `API_ENCRYPTION_KEY` was set keep working. | `npx sim-setup update`, `start`, and `restart` generate whichever is missing. On a manual install, set each to the output of `openssl rand -hex 32` in `.env` before upgrading, and add `COMPOSE_FILE=docker-compose.prod.yml` so plain `docker compose` commands find the file. |
+| Self-hosted Sim shows Chat only when `COPILOT_API_KEY` is set, and talks to a Mothership you run (`SIM_AGENT_API_URL` outside Sim Cloud) with `direct` transport. | Nothing, unless `SIM_AGENT_API_URL` points at a proxy in front of Sim Cloud's Mothership: then set `MOTHERSHIP_SIM_TRANSPORT=checkpoint`. |
+
+### v0.9.84
+
+| Change | What to do |
+| --- | --- |
+| Secrets typed into workflow fields and webhook configs are sealed with `ENCRYPTION_KEY`, so are id tokens and inbox signing secrets. Realtime opens them with the app's key: without it, realtime starts but cannot open sealed values. Releases before v0.9.82 cannot read them. | Upgrade to v0.9.82 first and let every app, realtime, and worker pod run it, give realtime the app's `ENCRYPTION_KEY`, then upgrade. Never roll back below v0.9.82 afterwards. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
 
 ### v0.9.81
 
 | Change | What to do |
 | --- | --- |
-| Sealing the same account token twice now stores two different values. Releases from v0.9.33 up to, but not including, v0.9.80 can read them but cannot save a refreshed token over one, so some connected accounts would have to be reconnected. | If you run a release older than v0.9.80, upgrade to v0.9.80 first, stop old pods before starting new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` until every pod runs the new release. Do not roll back below v0.9.80 afterwards. See [Account token sealing](/platform/self-hosting/security#account-token-sealing). |
+| Sealing the same account token twice now stores two different values. Releases from v0.9.33 up to, but not including, v0.9.80 can read them but cannot save a refreshed token over one, so some connected accounts would have to be reconnected. | If you run a release older than v0.9.80, upgrade to v0.9.80 first, or stop old pods before starting new ones. Do not roll back below v0.9.80 afterwards. See [Account token sealing](/platform/self-hosting/security#account-token-sealing). |
 
 ### v0.9.80
 
@@ -51,24 +72,26 @@ Read every entry between your current release and the target. Chart-only value c
 
 | Change | What to do |
 | --- | --- |
-| Kubernetes sandboxes are held until their NetworkPolicy is seen to be enforced, and refused where it is not. | Turn on enforcement first. If Sim uses a kubeconfig, set `SANDBOX_K8S_NETWORK_GATE`. See [Network gate](/platform/self-hosting/sandboxes#network-gate). |
+| Kubernetes sandboxes are held until their NetworkPolicy is seen to be enforced, and refused where it is not. | Turn on enforcement first. If Sim uses a kubeconfig, set `SANDBOX_K8S_NETWORK_GATE`. See [Network gate](/platform/self-hosting/kubernetes-sandboxes#network-gate). |
 | Compose stores local uploads in the `sim_uploads` volume. Earlier files kept them inside the app container, where recreating it discards them. | Before switching to the new Compose file, [copy the uploads out](#keep-uploads-from-before-the-volume). `sim-setup update` asks before recreating a container that still holds uploads. |
 | Helm chart 1.21.0 serves realtime on the app host under `/socket.io`, derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and requires object storage for more than one app replica. | Read "Upgrading to 1.21.0" in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md), and remove a copied `BETTER_AUTH_URL: http://localhost:3000`. |
 
 #### Keep uploads from before the volume
 
+These commands need `COMPOSE_FILE` in `.env`; see [Upgrade procedure](#upgrade-procedure).
+
 ```bash
-docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
+docker compose cp simstudio:/app/apps/sim/uploads ./uploads-backup
 # run npx sim-setup update, or switch to the new docker-compose.prod.yml, then:
-docker compose -f docker-compose.prod.yml cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
-docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
+docker compose cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
+docker compose exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
 ```
 
 ### v0.9.65
 
 | Change | What to do |
 | --- | --- |
-| Redis is required; there is no fallback. | Keep the bundled Redis, or point `REDIS_URL` at yours before upgrading. See [Redis](/platform/self-hosting/redis). |
+| Redis is required; there is no fallback. | Keep the bundled Redis, or point `REDIS_URL` at yours before upgrading. See [Redis](/platform/self-hosting/storage#redis). |
 | `REGISTRATION_MODE` replaces `DISABLE_REGISTRATION`, `DISABLE_EMAIL_SIGNUP`, and `EMAIL_PASSWORD_SIGNUP_ENABLED`, which still work as aliases; the most restrictive setting wins. | Move to `REGISTRATION_MODE`. See [Control registration](/platform/self-hosting/authentication#controlling-who-can-sign-up). |
 | Enterprise `NEXT_PUBLIC_*` flags and `NEXT_PUBLIC_BILLING_ENABLED`, `NEXT_PUBLIC_E2B_ENABLED`, `NEXT_PUBLIC_SANDBOXES_ENABLED`, `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES`, `NEXT_PUBLIC_DISABLE_INVITATIONS`, and `NEXT_PUBLIC_DISABLE_PUBLIC_API` are no longer read. | Set the server variable without the prefix, such as `BILLING_ENABLED`. `npx sim-setup doctor` reports leftovers. |
 | `ALLOW_PRIVATE_DATABASE_HOSTS` was removed; the app logs an error while it is set. | Name each database, cache, and mail host in `EGRESS_ALLOWED_HOSTS`, or a single address in `EGRESS_ALLOWED_IP_RANGES` (`10.0.0.5/32`). Do not allowlist whole private ranges or `localhost`. See [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary). |
@@ -77,7 +100,7 @@ docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:no
 
 #### Migrate from the standalone Ollama stack [#migrating-from-the-previous-ollama-stack]
 
-The old standalone file used the project name `sim-with-ollama`, so its data lives in `sim-with-ollama_postgres_data` and `sim-with-ollama_ollama_data`. Stop it without removing volumes, keep its project name and database password in `.env`, then start the overlay as in [Local models](/platform/self-hosting/local-models#ollama-in-the-compose-stack):
+The old standalone file used the project name `sim-with-ollama`, so its data lives in `sim-with-ollama_postgres_data` and `sim-with-ollama_ollama_data`. Stop it without removing volumes, keep its project name and database password in `.env`, then start the overlay as in [Ollama in the Compose stack](/platform/self-hosting/chat#ollama-in-the-compose-stack):
 
 ```bash
 docker compose -p sim-with-ollama down
@@ -92,40 +115,35 @@ Use the old password if you set one; it defaulted to `postgres`. Ollama is no lo
 
 ### v0.9.33
 
-Connected-account tokens are sealed with `ENCRYPTION_KEY` once a release at or after v0.9.33 runs. Releases before it cannot read them, so never roll back below v0.9.33 afterwards. A rolling upgrade from an earlier release leaves old pods unable to read tokens the new ones seal; upgrade to v0.9.33 first, stop old pods before starting new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` until every pod runs the new release. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
+Connected-account tokens are sealed with `ENCRYPTION_KEY` once a release at or after v0.9.33 runs. Releases before it cannot read them, so never roll back below v0.9.33 afterwards. A rolling upgrade from an earlier release leaves old pods unable to read tokens the new ones seal; upgrade to v0.9.33 first, or stop old pods before starting new ones. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
 
-## Upgrade procedure
+### Before `POSTGRES_PASSWORD` was required [#legacy-postgres-password]
 
-1. **Read the release notes** on the [releases page](https://github.com/simstudioai/sim/releases), and the entries above.
-2. **Back up the database** immediately before upgrading, with the uploads and secrets it depends on.
-3. **Rehearse** against a copy of production data. Migration problems are usually data-shaped.
-4. **Apply** the new version.
-5. **Verify** with [Verify your install](/platform/self-hosting/verify).
+The Compose file now requires `POSTGRES_PASSWORD` and does not publish the database on a host port. Earlier files published it on every interface (`5432:5432`, which Docker's iptables rules open past a host firewall) with the password `postgres` when none was set. PostgreSQL applies the password only when it creates the volume, so:
 
-If a pooler such as PgBouncer sits in front of the database, give migrations a direct URL first; see [Migration environment](#migration-environment).
+- **If you set `POSTGRES_PASSWORD` before the first start**, nothing else is needed.
+- **If you never set it**, set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `npx sim-setup restart` (or `docker compose up -d`). A new value in `.env` alone locks the app out.
+
+`npx sim-setup start`, `restart`, and `update` write `POSTGRES_PASSWORD=postgres` for such an install and print these steps.
+
+## Back up [#back-up]
+
+Back up three things together, before every upgrade and on a schedule:
+
+- **The database.** It holds workflows, runs, accounts, credentials, and embeddings.
+- **Uploaded files**, when they are on local storage rather than in [object storage](/platform/self-hosting/storage#object-storage).
+- **The secrets**, `.env` on Compose or your secret store on Helm. A database backup is unreadable without the `ENCRYPTION_KEY` it was taken with; keep the copy apart from the database backup. See [Secrets](/platform/self-hosting/security#secrets).
+
+A backup you have never restored is not a backup: rehearse a restore on another host.
 
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
+These commands need `COMPOSE_FILE` in `.env` so plain `docker compose` finds the Compose file. Installs set up before it was written may not have it; check with `grep COMPOSE_FILE .env`, and if it is missing, add the line `COMPOSE_FILE=docker-compose.prod.yml` to `.env` by hand, with any overlay files after the base file, separated by `:`. Before an upgrade, don't run a `sim-setup` command for it: those start the stack, which could run migrations before the backup.
+
 ```bash
 # Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "pre-upgrade-$(date +%F).sql"
-
-# Set SIM_VERSION in .env to the target release, then:
-npx sim-setup update
-docker compose -f docker-compose.prod.yml logs migrations
-```
-
-`update` works for `sim-setup` and manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the stack with every file in `COMPOSE_FILE`, keeping the data volumes. A manually downloaded Compose file is first moved to `docker-compose.prod.yml.bak-<time>` after you confirm; `--yes` skips that prompt and the one for uploads still inside an old app container. It refuses to overwrite a Compose file you edited after `sim-setup` installed it, so keep customizations in an overlay. Compose has no rolling updates; plan a short maintenance window.
-
-To upgrade without `sim-setup`, download the Compose file from the target release and pull its images:
-
-```bash
-SIM_VERSION=<release-tag>
-curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/${SIM_VERSION}/docker-compose.prod.yml"
-# set SIM_VERSION in .env to the same tag, then:
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "pre-upgrade-$(date +%F).sql"
 ```
 
 Without object storage, also back up the uploads volume, named `<project>_sim_uploads`. `<project>` is the Compose project name: the one `sim-setup` wrote to `.env`, or else the directory name (`sim` for a manual install in `./sim`); `docker volume ls` lists it:
@@ -134,25 +152,79 @@ Without object storage, also back up the uploads volume, named `<project>_sim_up
 docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar czf /backup/sim-uploads.tgz -C /data .
 ```
 
-Restore it into the volume with the stack stopped:
-
-```bash
-docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar xzf /backup/sim-uploads.tgz -C /data
-```
-
   </Tab>
   <Tab value="Kubernetes (Helm)">
 
 ```bash
 # Back up the bundled database (the chart's database is named sim unless you changed it)
 kubectl exec -n simstudio statefulset/sim-postgresql -- pg_dump -U postgres -Fc sim > "pre-upgrade-$(date +%F).dump"
+```
 
+For a managed database, take a provider snapshot or use point-in-time recovery instead.
+
+  </Tab>
+</Tabs>
+
+### Restore [#restore]
+
+Stop everything that writes to the database (app, realtime, and scheduler) before restoring. The Compose restore below deletes the current database first: a backup loaded over an existing one fails on every object that is already there. Check that the backup file is complete before you run it.
+
+```bash
+# Compose restore into the bundled database
+docker compose stop simstudio realtime cron
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 "$POSTGRES_DB"' < pre-upgrade-<date>.sql
+```
+
+Restore the uploads volume with the stack stopped:
+
+```bash
+docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar xzf /backup/sim-uploads.tgz -C /data
+```
+
+Start Sim on the release the backup was taken from, with the encryption keys it was taken with, then run the [checks after a restore](/platform/self-hosting/production#after-an-upgrade-or-restore).
+
+## Upgrade procedure
+
+1. **Read the release notes** on the [releases page](https://github.com/simstudioai/sim/releases), and the entries above.
+2. **[Back up](#back-up)** immediately before upgrading: the database, uploads, and secrets.
+3. **Rehearse** against a copy of production data. Migration problems are usually data-shaped.
+4. **Apply** the new version.
+5. **Verify** with the [checks in Go to production](/platform/self-hosting/production#checklist).
+
+If a pooler such as PgBouncer sits in front of the database, give migrations a direct URL first; see [Migration environment](#migration-environment).
+
+<Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
+  <Tab value="Docker Compose">
+
+Set `SIM_VERSION` in `.env` to the target release, then run:
+
+```bash
+npx sim-setup update
+docker compose logs migrations
+```
+
+`update` works for `sim-setup` and manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the stack with every file in `COMPOSE_FILE`, keeping the data volumes. Without `SIM_VERSION` it pins the newest release first, after you confirm. It refuses an upgrade from the running release that would skip v0.9.80 or v0.9.82, and names the release to set first. A manually downloaded Compose file is first moved to `docker-compose.prod.yml.bak-<time>` after you confirm; `--yes` skips that prompt and the one for uploads still inside an old app container. It refuses to overwrite a Compose file you edited after `sim-setup` installed it, so keep customizations in an overlay. Compose has no rolling updates; plan a short maintenance window.
+
+To upgrade without `sim-setup`, download the Compose file from the target release and pull its images (with `COMPOSE_FILE` in `.env`, as in the [manual install](/platform/self-hosting/docker#production-setup)):
+
+```bash
+SIM_VERSION=<release-tag>
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/${SIM_VERSION}/docker-compose.prod.yml"
+# set SIM_VERSION in .env to the same tag, then:
+docker compose pull
+docker compose up -d
+```
+
+  </Tab>
+  <Tab value="Kubernetes (Helm)">
+
+```bash
 helm diff upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -n simstudio --values my-values.yaml
 helm upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -n simstudio --values my-values.yaml
 kubectl rollout status -n simstudio deploy/sim-app --timeout=10m
 ```
 
-For a managed database, take a provider snapshot instead. `helm diff` needs the helm-diff plugin. Pass your full values each time; `--reuse-values` does not pick up new chart defaults.
+`helm diff` needs the helm-diff plugin. Pass your full values each time; `--reuse-values` does not pick up new chart defaults.
 
 Realtime pods do not wait for migrations. A new realtime pod that starts before they finish fails editor writes that touch new columns until they do; to avoid that window, run the migrations image yourself before `helm upgrade`.
 
@@ -165,19 +237,14 @@ Moving an existing Helm release onto a cloud example values file keeps its data 
 
 ## Rolling back
 
-**Application only**, when no migrations ran or the previous release is verified compatible with the migrated schema: `helm rollback sim -n simstudio`, or set the previous `SIM_VERSION` in `.env` and run `docker compose -f docker-compose.prod.yml up -d`.
+**Application only**, when no migrations ran or the previous release is verified compatible with the migrated schema: `helm rollback sim -n simstudio`, or set the previous `SIM_VERSION` in `.env` and run `docker compose up -d`.
 
 **Across a schema change**, restore the pre-upgrade backup; writes since the backup are lost:
 
 1. Stop everything that writes to the database: app, realtime, and scheduler.
-2. Restore the backup, with the encryption keys it was taken with.
+2. [Restore the backup](#restore), with the encryption keys it was taken with.
 3. Deploy the previous release on app, realtime, and migrations, then start the scheduler again.
-4. Run [Verify your install](/platform/self-hosting/verify) before reopening traffic.
-
-```bash
-# Compose restore into the bundled database
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < pre-upgrade-<date>.sql
-```
+4. Run the [checks after a restore](/platform/self-hosting/production#after-an-upgrade-or-restore) before reopening traffic.
 
 ## When a migration fails
 
@@ -185,7 +252,7 @@ The app does not start while migrations fail. Read the logs:
 
 ```bash
 kubectl logs -n simstudio deploy/sim-app -c migrations --tail=200
-docker compose -f docker-compose.prod.yml logs migrations
+docker compose logs migrations
 ```
 
 | Symptom | Cause |
@@ -205,6 +272,6 @@ Every app pod on Helm, and the one-shot `migrations` service on Compose, runs th
 | Variable | Set on the migrator |
 | --- | --- |
 | `MIGRATION_DATABASE_URL` | A direct, non-pooled database URL. Falls back to `DATABASE_URL`. Required behind a transaction pooler, where session advisory locks do not hold |
-| `ENCRYPTION_KEY`, `ENCRYPT_ACCOUNT_TOKENS` | Let the migrator seal tokens stored before sealing was on. Both deployments pass the app's values |
+| `ENCRYPTION_KEY` | Lets the migrator seal secrets stored before sealing was on. Both deployments pass the app's value |
 
 `app.env` and `.env` do not reach the migrator. On Helm, put `MIGRATION_DATABASE_URL` in the database Secret you supply through `postgresql.auth.existingSecret` or `externalDatabase.existingSecret`. On Compose, add it to the `migrations` service's `environment:` in an overlay.

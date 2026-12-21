@@ -8,8 +8,8 @@ import {
   databricksUrl,
   GENIE_READ_RETRY,
   GENIE_SPACE_PARAMS,
-  type GenieMessagePayload,
   genieConversationPath,
+  type GenieMessagePayload,
   mapGenieMessage,
 } from '@/tools/databricks/utils'
 import { DATABRICKS_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'

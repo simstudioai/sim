@@ -32,12 +32,14 @@ import {
   v2UpdateMcpServerContract,
 } from '@/lib/api/contracts/v2/mcp-servers'
 import { v2GetMetaContract } from '@/lib/api/contracts/v2/meta'
+import { accessGrantOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/access-grants'
 import { accessRequestOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/access-requests'
 import { credentialMemberOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/credential-members'
 import { organizationUsageOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organization-usage'
 import { organizationWebhookOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organization-webhooks'
 import { organizationOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organizations'
 import { permissionGroupOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/permission-groups'
+import { retiredWorkspaceOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/retired-workspaces'
 import {
   documentedSchema,
   type ErrorResponseId,
@@ -50,9 +52,9 @@ import {
   V2_AUTH_SECURITY_SCHEMES,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_API_KEY_DENIED,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   SOURCE_CATALOG_HEADERS,
@@ -2560,12 +2562,14 @@ const declaredRoutes = [
   ...permissionGroupOpenApiRoutes,
   ...organizationOpenApiRoutes,
   ...organizationWebhookOpenApiRoutes,
+  ...retiredWorkspaceOpenApiRoutes,
   ...ssoOpenApiRoutes,
   ...credentialMemberOpenApiRoutes,
   ...workspacePermissionOpenApiRoutes,
   ...workspaceInvitationOpenApiRoutes,
   ...organizationUsageOpenApiRoutes,
   ...accessRequestOpenApiRoutes,
+  ...accessGrantOpenApiRoutes,
   ...sourceCatalogOpenApiRoutes,
 ] as const
 
@@ -2590,6 +2594,11 @@ export const resourcesOpenApiDocument = defineOpenApiDocument({
   },
   servers: [{ url: 'https://www.sim.ai', description: 'Production' }],
   tags: [
+    {
+      name: 'Access Grants',
+      description:
+        'Give named members items on top of their permission group, and read what decided each member’s access.',
+    },
     {
       name: 'Access Requests',
       description:

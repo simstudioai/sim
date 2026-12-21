@@ -4,8 +4,8 @@ import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { recordUndispatchedDocumentFailure } from '@/lib/knowledge/documents/processing-claim'
 import {
   type DocumentData,
-  type ProcessingOptions,
   processDocumentsWithQueue,
+  type ProcessingOptions,
 } from '@/lib/knowledge/documents/service'
 
 interface DispatchDocumentProcessingParams {

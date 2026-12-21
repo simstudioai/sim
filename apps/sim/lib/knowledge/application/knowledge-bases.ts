@@ -173,8 +173,7 @@ interface BulkDeleteKnowledgeBasesResult {
 }
 
 interface BulkDeleteKnowledgeBasesExecutionResult
-  extends BulkDeleteKnowledgeBasesResult,
-    KnowledgeBatchExecutionResult {}
+  extends BulkDeleteKnowledgeBasesResult, KnowledgeBatchExecutionResult {}
 
 interface BulkDeleteKnowledgeBasesContext extends KnowledgeWorkspaceContext {
   knowledgeBaseIds: string[]

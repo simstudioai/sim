@@ -12,6 +12,8 @@ import { ArrowLeft, PanelLeft } from '@sim/emcn/icons'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface ChatPanelLayoutProps {
+  /** The whole chat area, conversation and panel together. */
+  ref?: Ref<HTMLDivElement>
   children: ReactNode
   header?: ReactNode
   panel: ReactNode
@@ -27,6 +29,7 @@ interface ChatPanelLayoutProps {
 
 /** Shared resize handle and collapse control for resources and Search results. */
 export function ChatPanelLayout({
+  ref,
   children,
   header,
   panel,
@@ -45,6 +48,7 @@ export function ChatPanelLayout({
   }`
   return (
     <div
+      ref={ref}
       className={cn(
         'relative flex h-full min-h-0 min-w-0 bg-[var(--bg)]',
         RESOURCE_HEADER_CLASSES.layout
@@ -86,7 +90,7 @@ export function ChatPanelLayout({
           size={null}
           type='button'
           onClick={onToggle}
-          className="after:-translate-x-1/2 after:-translate-y-1/2 relative size-[var(--resource-header-toggle-size)] rounded-[8px] after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:content-[''] hover-hover:bg-[var(--surface-active)]"
+          className="relative size-[var(--resource-header-toggle-size)] rounded-[8px] after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover-hover:bg-[var(--surface-active)]"
         >
           <span className={cn('sr-only', !collapsed && 'max-md:hidden')}>{toggleLabel}</span>
           {!collapsed && <span className='sr-only hidden max-md:block'>Back to chat</span>}
@@ -96,14 +100,14 @@ export function ChatPanelLayout({
             )}
             <PanelLeft
               className={cn(
-                '-scale-x-100 size-[16px] text-[var(--text-icon)]',
+                'size-[16px] -scale-x-100 text-[var(--text-icon)]',
                 !collapsed && 'max-md:hidden'
               )}
             />
             {collapsed && activityCount > 0 && (
               <span
                 aria-hidden='true'
-                className='-top-0.5 -right-0.5 absolute size-1.5 rounded-full bg-[var(--brand-blue)]'
+                className='absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--brand-blue)]'
               />
             )}
           </span>

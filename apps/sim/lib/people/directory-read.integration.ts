@@ -5,6 +5,7 @@ import {
   organization,
   peopleDirectoryEntry,
   peopleDirectorySync,
+  permissionGroup,
   scimConnection,
   scimUser,
   user,
@@ -102,6 +103,14 @@ beforeAll(async () => {
     await tx
       .insert(member)
       .values({ id: ownerMember, organizationId: org, userId: ownerId, role: 'owner' })
+    await tx.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId: org,
+      name: 'Search API',
+      createdBy: ownerId,
+      isDefault: true,
+      config: { allowSearchApi: true },
+    })
     await tx.insert(peopleDirectorySync).values(
       [org, foreignOrg].map((organizationId) => ({
         organizationId,

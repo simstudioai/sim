@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
+import { recordSuperuserWorkflowCopy } from '@/lib/admin/workflows/superuser-copy-audit'
 import { importWorkflowAsSuperuserContract } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
@@ -145,6 +146,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
          */
         workspaceId: null,
         subjectUserId: null,
+        subjectHoldsGrants: false,
       },
     })
 
@@ -154,6 +156,16 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         { status: 500 }
       )
     }
+
+    recordSuperuserWorkflowCopy({
+      actorId: session.user.id,
+      source: sourceWorkflow,
+      target: {
+        workspaceId: targetWorkspaceId,
+        workflowId: newWorkflowId,
+        name: created.workflow.name,
+      },
+    })
 
     // Copy copilot chats associated with the source workflow
     const sourceCopilotChats = await db

@@ -47,6 +47,7 @@ async function loadRuntime() {
     { listWorkspacesForViewer },
     { updateAdminOrganizationMemberWorkspaces },
     { detachOrganizationWorkspaces },
+    { areMemberWorkspacesEnabled },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -59,6 +60,7 @@ async function loadRuntime() {
     import('@/lib/workspaces/list'),
     import('@/lib/admin/organizations/settings'),
     import('@/lib/workspaces/organization-workspaces'),
+    import('@/lib/workspaces/member-workspaces/find'),
   ])
   return {
     db,
@@ -78,6 +80,7 @@ async function loadRuntime() {
     transferOrganizationOwnership,
     updateAdminOrganizationMemberWorkspaces,
     detachOrganizationWorkspaces,
+    areMemberWorkspacesEnabled,
   }
 }
 
@@ -371,12 +374,14 @@ describe('member workspaces in PostgreSQL', () => {
     await setEnabled(true)
     const [userId] = await insertUsers(1)
     await addMembers([userId])
+    expect(await runtime.areMemberWorkspacesEnabled(organizationId)).toBe(true)
     const { db, schema, eq } = runtime
     await db
       .update(schema.subscription)
       .set({ status: 'canceled' })
       .where(eq(schema.subscription.referenceId, organizationId))
 
+    expect(await runtime.areMemberWorkspacesEnabled(organizationId)).toBe(false)
     expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('skipped')
     /** No member workspace is coming, so the load falls back to the ordinary creation policy. */
     expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(false)
@@ -437,12 +442,14 @@ describe('member workspaces in PostgreSQL', () => {
     await addMembers(memberIds)
     await setEnabled(true)
 
+    /* eslint-disable oxc/no-accumulating-spread -- runBackfill still holds the previous payload; patch keys are fixed */
     let payload: Record<string, unknown> = { organizationId }
     let runs = 0
     for (;;) {
       runs++
       const result = await runBackfill(payload, async (patch) => {
         payload = { ...payload, ...patch }
+        /* eslint-enable oxc/no-accumulating-spread */
       })
       if (!result) break
       expect(result.outcome).toBe('deferred')

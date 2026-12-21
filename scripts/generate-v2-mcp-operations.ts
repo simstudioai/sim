@@ -11,10 +11,11 @@
  * path, so something has to name each module statically for the bundler.
  *
  * Operations come from {@link collectOperations} — the same contract discovery
- * the CLI generator uses — so the terminal and MCP expose one operation set
- * under one set of names. An operation is left out only while its reference is
- * unpublished, or when its transport cannot be expressed as a JSON tool call: a
- * binary response, or a body that must be streamed as multipart. A route built by
+ * the CLI generator uses — so the terminal and MCP name an operation the same
+ * way. An operation is left out only while its reference is unpublished, when it
+ * is listed in {@link NOT_OFFERED_OPERATIONS}, or when its transport cannot be
+ * expressed as a JSON tool call: a binary response, or a body that must be
+ * streamed as multipart. A route built by
  * anything this script does not recognize fails generation rather than being
  * guessed at.
  *
@@ -23,10 +24,10 @@
  *   bun run scripts/generate-v2-mcp-operations.ts --check      # fail if it is stale
  */
 
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatGeneratedSource } from './format-generated-source'
 import {
   collectOperations,
   docPathKey,
@@ -35,7 +36,6 @@ import {
   type Operation,
   type OperationDoc,
 } from './generate-v2-cli-api'
-import { localBin } from './local-bin'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_ROOT = path.join(ROOT, 'apps/sim')
@@ -54,6 +54,12 @@ const REVIEWED_RAW_JSON_ROUTES = new Set(['chat', 'executeWorkflow', 'resumeWork
 
 /** Route builders whose transport a JSON tool call cannot carry. */
 const NON_JSON_BUILDERS = new Set(['defineV2BinaryRoute', 'defineV2BodyLifecycleRoute'])
+
+/**
+ * Operations left out of the Sim MCP server on purpose. Organization Search has its own server, Search
+ * MCP, with its own consent, so an app already connected to Sim MCP never gains it.
+ */
+const NOT_OFFERED_OPERATIONS = new Set(['searchOrganization', 'askOrganizationAssistant'])
 
 /** `/api/v2/tables/[tableId]/rows` → `app/api/v2/tables/[tableId]/rows/route.ts`. */
 export function routeModulePath(contractPath: string): string {
@@ -83,6 +89,7 @@ export function classifyOperation(
   operation: Operation,
   readRoute: (relativePath: string) => string | null
 ): 'json' | 'excluded' {
+  if (NOT_OFFERED_OPERATIONS.has(operation.name)) return 'excluded'
   if (operation.contract.response.mode !== 'json') return 'excluded'
   const modulePath = routeModulePath(operation.contract.path)
   const source = readRoute(modulePath)
@@ -142,33 +149,15 @@ export function render(operations: readonly McpOperation[]): string {
   return out.join('\n')
 }
 
-/**
- * Runs the emitted source through `biome check --write`, not only the
- * formatter: the import list is sorted too, and lint-staged applies exactly
- * that to a committed file, so anything less leaves a file the hook rewrites
- * and `--check` then reports as stale.
- */
-function format(source: string): string {
-  const result = spawnSync(localBin('biome'), ['check', '--write', `--stdin-file-path=${OUTPUT}`], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    input: source,
-  })
-  if (result.status !== 0 || !result.stdout) {
-    throw new Error(`biome failed on the generated operation table: ${result.stderr ?? ''}`)
-  }
-  return result.stdout
-}
-
 /** `METHOD path` keys of operations whose public reference is not yet published. */
 async function loadUnpublishedOperationKeys(): Promise<Set<string>> {
-  const { unpublishedProjectFileDocumentation } = await import(
-    path.join(APP_ROOT, 'lib/api/contracts/v2/openapi/unpublished-project-files.ts')
+  const { unpublishedDocumentation } = await import(
+    path.join(APP_ROOT, 'lib/api/contracts/v2/openapi/unpublished.ts')
   )
   return new Set(
-    unpublishedProjectFileDocumentation.routes.map(
-      ({ contract }: { contract: Operation['contract'] }) =>
-        docPathKey(contract.method, contract.path)
+    unpublishedDocumentation.flatMap(
+      ({ document }: { document: { routes: readonly Pick<Operation, 'contract'>[] } }) =>
+        document.routes.map(({ contract }) => docPathKey(contract.method, contract.path))
     )
   )
 }
@@ -202,7 +191,7 @@ async function main() {
     })
   }
 
-  const generated = format(render(operations))
+  const generated = formatGeneratedSource(render(operations), OUTPUT, ROOT)
   const relative = path.relative(ROOT, OUTPUT)
 
   if (check) {
@@ -219,7 +208,7 @@ async function main() {
 
   writeFileSync(OUTPUT, generated)
   console.log(
-    `Wrote ${relative} — ${operations.length} operations (${excluded} excluded: unpublished, or binary or multipart transport).`
+    `Wrote ${relative} — ${operations.length} operations (${excluded} excluded: unpublished, not offered, or binary or multipart transport).`
   )
 }
 

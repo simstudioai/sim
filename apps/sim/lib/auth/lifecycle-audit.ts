@@ -1,7 +1,15 @@
-import { AuditAction, type AuditLogParams, AuditResourceType, recordAudit } from '@sim/audit'
+import {
+  AuditAction,
+  type AuditActionType,
+  auditChanges,
+  type AuditLogParams,
+  AuditResourceType,
+  recordAudit,
+} from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, member, session, ssoProvider, user } from '@sim/db/schema'
+import { foldedEmail, member, oauthClient, session, ssoProvider, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { toRecord } from '@sim/utils/object'
 import { isAPIError } from 'better-auth/api'
 import { and, count, eq, gt, ne } from 'drizzle-orm'
 import { isSignInProviderAllowed } from '@/lib/auth/constants'
@@ -9,18 +17,43 @@ import { isSsoCallbackPath, SSO_PROVIDER_ID_PATTERN } from '@/lib/auth/sso/callb
 
 const logger = createLogger('AuthenticationAudit')
 
-type AuthenticationMethod = 'email_password' | 'email_otp' | 'social' | 'sso'
+type AuthenticationMethod = 'email_password' | 'email_otp' | 'social' | 'sso' | 'desktop_handoff'
 type AuthenticationFailureReason =
   | 'credential_rejected'
   | 'access_denied'
+  | 'too_many_failed_attempts'
   | 'invalid_request'
   | 'authentication_error'
   | 'provider_rejected'
   | 'sso_admission_denied'
 
+/** What an audited sign-in or sign-out came to; `pending` still owes a second factor. */
+type AuthenticationOutcome = 'success' | 'pending' | 'logout' | 'failure'
+
+const AUTHENTICATION_EVENTS: Record<
+  AuthenticationOutcome,
+  { action: AuditActionType; description: string }
+> = {
+  success: { action: AuditAction.AUTH_LOGIN_SUCCEEDED, description: 'User signed in' },
+  pending: {
+    action: AuditAction.AUTH_SECOND_FACTOR_REQUIRED,
+    description: 'Sign-in accepted, waiting for a second factor',
+  },
+  logout: { action: AuditAction.AUTH_LOGOUT, description: 'User signed out' },
+  failure: {
+    action: AuditAction.AUTH_LOGIN_FAILED,
+    description: 'Authentication attempt rejected',
+  },
+}
+
 interface AuthenticationAuditInput {
   path: string
+  /** Whoever the endpoint created a session for. */
   userId?: string
+  /** The session was created, but the person still has to prove a second factor to keep it. */
+  awaitingSecondFactor?: boolean
+  /** The account a sign-in resolved to, which names the target when Sim refused its session. */
+  resolvedUserId?: string
   email?: unknown
   logoutUserId?: string
   providerId?: string
@@ -34,6 +67,7 @@ interface AuthenticationAuditInput {
 function authenticationMethod(path: string): AuthenticationMethod | null {
   if (path === '/sign-in/email' || path === '/sign-up/email') return 'email_password'
   if (path === '/sign-in/email-otp') return 'email_otp'
+  if (path === '/one-time-token/verify') return 'desktop_handoff'
   if (isSsoCallbackPath(path) || path === '/sign-in/sso') return 'sso'
   if (
     path === '/sign-in/social' ||
@@ -49,6 +83,7 @@ function authenticationMethod(path: string): AuthenticationMethod | null {
 function failureReason(statusCode: number): AuthenticationFailureReason {
   if (statusCode === 401) return 'credential_rejected'
   if (statusCode === 403) return 'access_denied'
+  if (statusCode === 429) return 'too_many_failed_attempts'
   if (statusCode >= 400 && statusCode < 500) return 'invalid_request'
   return 'authentication_error'
 }
@@ -104,24 +139,40 @@ export async function recordAuthenticationAudit(input: AuthenticationAuditInput)
       : input.returned instanceof Error && !isAPIError(input.returned)
         ? 'authentication_error'
         : method && !input.userId && isFailureRedirect(input.redirectLocation)
-          ? 'provider_rejected'
+          ? input.resolvedUserId
+            ? 'access_denied'
+            : 'provider_rejected'
           : undefined)
-  const outcome = reason
+  const outcome: AuthenticationOutcome | undefined = reason
     ? 'failure'
     : input.path === '/sign-out' && input.logoutUserId
       ? 'logout'
       : method && input.userId
-        ? 'success'
+        ? input.awaitingSecondFactor
+          ? 'pending'
+          : 'success'
         : undefined
   if (!outcome || (!method && outcome !== 'logout')) return
-  if (outcome === 'failure' && input.path === '/sign-up/email') return
-  if (outcome === 'success' && isSsoCallbackPath(input.path) && !input.ssoAdmissionCompleted) {
+  if (
+    outcome === 'failure' &&
+    (input.path === '/sign-up/email' || input.path === '/one-time-token/verify')
+  ) {
+    return
+  }
+  if (
+    (outcome === 'success' || outcome === 'pending') &&
+    isSsoCallbackPath(input.path) &&
+    !input.ssoAdmissionCompleted
+  ) {
     return
   }
 
   try {
     const subject = await loadSubject({
-      userId: outcome === 'logout' ? input.logoutUserId : input.userId,
+      userId:
+        outcome === 'logout'
+          ? input.logoutUserId
+          : (input.userId ?? (outcome === 'failure' ? input.resolvedUserId : undefined)),
       email: input.email,
     })
     if (!subject && outcome !== 'failure') return
@@ -138,26 +189,16 @@ export async function recordAuthenticationAudit(input: AuthenticationAuditInput)
         organizationId = provider?.organizationId ?? organizationId
       }
     }
-    const authenticatedActor = outcome !== 'failure' ? subject : undefined
+    const authenticatedActor = outcome === 'success' || outcome === 'logout' ? subject : undefined
     recordAudit({
       actorId: authenticatedActor?.id ?? null,
       actorName: authenticatedActor?.name ?? 'Unauthenticated requester',
       actorEmail: authenticatedActor?.email ?? null,
-      action:
-        outcome === 'success'
-          ? AuditAction.AUTH_LOGIN_SUCCEEDED
-          : outcome === 'logout'
-            ? AuditAction.AUTH_LOGOUT
-            : AuditAction.AUTH_LOGIN_FAILED,
+      action: AUTHENTICATION_EVENTS[outcome].action,
       resourceType: AuditResourceType.USER,
       resourceId: subject?.id,
       resourceName: subject?.email,
-      description:
-        outcome === 'success'
-          ? 'User signed in'
-          : outcome === 'logout'
-            ? 'User signed out'
-            : 'Authentication attempt rejected',
+      description: AUTHENTICATION_EVENTS[outcome].description,
       metadata: {
         outcome,
         ...(method ? { authenticationMethod: method } : {}),
@@ -165,7 +206,7 @@ export async function recordAuthenticationAudit(input: AuthenticationAuditInput)
         ...(providerId ? { providerId } : {}),
         ...(reason ? { failureReason: reason } : {}),
         ...(statusCode && statusCode >= 400 ? { statusCode } : {}),
-        ...(outcome === 'failure' && subject ? { targetUserId: subject.id } : {}),
+        ...(!authenticatedActor && subject ? { targetUserId: subject.id } : {}),
       },
       request: input.request,
     })
@@ -206,6 +247,152 @@ export async function recordPasswordResetAudit(input: {
   }
 }
 
+/** Records a sign-in identity attached to an account that already existed. */
+export async function recordIdentityLinkedAudit(input: {
+  path: string
+  userId: string
+  providerId: string
+  request?: AuditLogParams['request']
+}): Promise<void> {
+  const method = authenticationMethod(input.path)
+  /** Connectors share the callback paths; only a provider that can sign someone in is an identity. */
+  if (method !== 'sso' && !(method === 'social' && isSignInProviderAllowed(input.providerId))) {
+    return
+  }
+  try {
+    const subject = await loadSubject({ userId: input.userId })
+    if (!subject) return
+    let organizationId: string | undefined = subject.organizationId
+    if (method === 'sso' && !organizationId) {
+      const [provider] = await db
+        .select({ organizationId: ssoProvider.organizationId })
+        .from(ssoProvider)
+        .where(eq(ssoProvider.providerId, input.providerId))
+        .limit(1)
+      organizationId = provider?.organizationId ?? undefined
+    }
+    recordAudit({
+      actorId: subject.id,
+      actorName: subject.name,
+      actorEmail: subject.email,
+      action: AuditAction.AUTH_IDENTITY_LINKED,
+      resourceType: AuditResourceType.USER,
+      resourceId: subject.id,
+      resourceName: subject.email,
+      description: 'Linked a new sign-in identity to the account',
+      metadata: {
+        outcome: 'success',
+        authenticationMethod: method,
+        providerId: input.providerId,
+        ...(organizationId ? { organizationId } : {}),
+      },
+      request: input.request,
+    })
+  } catch {
+    logger.warn('Failed to prepare identity link audit event')
+  }
+}
+
+type OAuthGrantEvent = 'authorized' | 'revoked_by_client' | 'refresh_token_reused'
+
+const OAUTH_GRANT_EVENTS: Record<
+  OAuthGrantEvent,
+  { action: AuditActionType; describe: (clientName: string) => string }
+> = {
+  authorized: {
+    action: AuditAction.OAUTH_APP_AUTHORIZED,
+    describe: (clientName) => `Gave ${clientName} access to the account`,
+  },
+  revoked_by_client: {
+    action: AuditAction.OAUTH_APP_REVOKED,
+    describe: (clientName) => `${clientName} signed out of the account`,
+  },
+  refresh_token_reused: {
+    action: AuditAction.AUTH_REFRESH_TOKEN_REUSED,
+    describe: (clientName) =>
+      `A refresh token of ${clientName} was used twice, so its access was revoked`,
+  },
+}
+
+/**
+ * Records a change to what an OAuth client may do as a person. Whoever presents a used refresh
+ * token may not be its owner, so that event has no actor and names the owner as the target.
+ */
+export async function recordOAuthGrantAudit(input: {
+  event: OAuthGrantEvent
+  userId: string
+  clientId: string
+  scopes: readonly string[]
+  request?: AuditLogParams['request']
+}): Promise<void> {
+  try {
+    const [subject, [client]] = await Promise.all([
+      loadSubject({ userId: input.userId }),
+      db
+        .select({ name: oauthClient.name })
+        .from(oauthClient)
+        .where(eq(oauthClient.clientId, input.clientId))
+        .limit(1),
+    ])
+    if (!subject) return
+    const reused = input.event === 'refresh_token_reused'
+    const clientName = client?.name ?? input.clientId
+    const { action, describe } = OAUTH_GRANT_EVENTS[input.event]
+    recordAudit({
+      actorId: reused ? null : subject.id,
+      actorName: reused ? 'Unauthenticated requester' : subject.name,
+      actorEmail: reused ? null : subject.email,
+      action,
+      resourceType: AuditResourceType.OAUTH_CLIENT,
+      resourceId: input.clientId,
+      resourceName: clientName,
+      description: describe(clientName),
+      metadata: {
+        outcome: reused ? 'failure' : 'success',
+        clientId: input.clientId,
+        scopes: input.scopes,
+        ...(subject.organizationId ? { organizationId: subject.organizationId } : {}),
+        ...(reused ? { targetUserId: subject.id } : {}),
+        ...(input.event === 'revoked_by_client' ? { revokedBy: 'client' } : {}),
+      },
+      request: input.request,
+    })
+  } catch {
+    logger.warn('Failed to prepare OAuth grant audit event', { event: input.event })
+  }
+}
+
+/** Records Sim signing a member out for not having the two-factor their organization requires. */
+export async function recordTwoFactorSignOutAudit(input: {
+  userId: string
+  sessionsRevoked: number
+}): Promise<void> {
+  try {
+    const subject = await loadSubject({ userId: input.userId })
+    if (!subject) return
+    recordAudit({
+      actorId: null,
+      actorName: 'System',
+      action: AuditAction.AUTH_SESSIONS_REVOKED,
+      resourceType: AuditResourceType.USER,
+      resourceId: subject.id,
+      resourceName: subject.email,
+      description:
+        'Signed out for not having the two-factor authentication the organization requires',
+      metadata: {
+        outcome: 'success',
+        reason: 'two_factor_required',
+        targetUserId: subject.id,
+        revocationMode: 'all',
+        sessionsRevoked: input.sessionsRevoked,
+        ...(subject.organizationId ? { organizationId: subject.organizationId } : {}),
+      },
+    })
+  } catch {
+    logger.warn('Failed to prepare two-factor sign-out audit event')
+  }
+}
+
 interface SecurityAuditActor {
   userId: string
   sessionId: string
@@ -214,16 +401,69 @@ interface SecurityAuditActor {
 }
 
 export interface AuthenticationSecurityAuditSnapshot {
-  kind: 'impersonation_started' | 'impersonation_ended' | 'sessions_revoked'
+  kind: SecurityMutation
   actorUserId: string
-  targetUserId: string
+  /** Absent for a created account, whose id only the response carries. */
+  targetUserId?: string
   administrative: boolean
   revocationMode?: 'single' | 'all' | 'other'
   sessionsMatchedBefore?: number
+  /** The platform role an account had before a role change. */
+  previousRole?: string
 }
 
+type SecurityMutation =
+  | 'impersonation_started'
+  | 'impersonation_ended'
+  | 'sessions_revoked'
+  | 'user_banned'
+  | 'user_unbanned'
+  | 'user_created'
+  | 'user_role_changed'
+
+const SECURITY_EVENTS: Record<SecurityMutation, { action: AuditActionType; description: string }> =
+  {
+    impersonation_started: {
+      action: AuditAction.AUTH_IMPERSONATION_STARTED,
+      description: 'Administrator started impersonating a user',
+    },
+    impersonation_ended: {
+      action: AuditAction.AUTH_IMPERSONATION_ENDED,
+      description: 'Administrator stopped impersonating a user',
+    },
+    sessions_revoked: {
+      action: AuditAction.AUTH_SESSIONS_REVOKED,
+      description: 'Processed session revocation request',
+    },
+    user_banned: {
+      action: AuditAction.USER_BANNED,
+      description: 'Administrator banned a user',
+    },
+    user_unbanned: {
+      action: AuditAction.USER_UNBANNED,
+      description: 'Administrator lifted the ban on a user',
+    },
+    user_created: {
+      action: AuditAction.USER_CREATED,
+      description: 'Administrator created a user',
+    },
+    user_role_changed: {
+      action: AuditAction.USER_PLATFORM_ROLE_CHANGED,
+      description: 'Administrator changed the platform role of a user',
+    },
+  }
+
+/** Platform-admin endpoints that act on the account named by the request's `userId`. */
+const ADMIN_TARGET_MUTATIONS: ReadonlyMap<string, SecurityMutation> = new Map([
+  ['/admin/impersonate-user', 'impersonation_started'],
+  ['/admin/ban-user', 'user_banned'],
+  ['/admin/unban-user', 'user_unbanned'],
+  ['/admin/set-role', 'user_role_changed'],
+])
+
 const SECURITY_MUTATION_PATHS = new Set([
-  '/admin/impersonate-user',
+  ...ADMIN_TARGET_MUTATIONS.keys(),
+  '/admin/create-user',
   '/admin/stop-impersonating',
   '/admin/revoke-user-session',
   '/admin/revoke-user-sessions',
@@ -260,13 +500,26 @@ export async function captureAuthenticationSecurityAudit(input: {
     ) {
       return undefined
     }
-    if (input.path === '/admin/impersonate-user') {
+    if (input.path === '/admin/create-user') {
+      return { kind: 'user_created', actorUserId: actor.userId, administrative }
+    }
+    const adminMutation = ADMIN_TARGET_MUTATIONS.get(input.path)
+    if (adminMutation) {
       if (typeof input.requestedUserId !== 'string') return undefined
+      const [target] =
+        adminMutation === 'user_role_changed'
+          ? await db
+              .select({ role: user.role })
+              .from(user)
+              .where(eq(user.id, input.requestedUserId))
+              .limit(1)
+          : []
       return {
-        kind: 'impersonation_started',
+        kind: adminMutation,
         actorUserId: actor.userId,
         targetUserId: input.requestedUserId,
         administrative,
+        ...(target?.role ? { previousRole: target.role } : {}),
       }
     }
 
@@ -330,31 +583,31 @@ export async function recordAuthenticationSecurityAudit(input: {
   if (!input.snapshot || input.returned instanceof Error) return
   if (isAPIError(input.returned) && input.returned.statusCode >= 400) return
   const snapshot = input.snapshot
+  /** The admin endpoints answer with the account as they left it. */
+  const returnedUser = toRecord(toRecord(input.returned).user)
+  const targetUserId =
+    snapshot.targetUserId ?? (typeof returnedUser.id === 'string' ? returnedUser.id : undefined)
+  if (!targetUserId) return
+  const roleChanges =
+    snapshot.kind === 'user_role_changed'
+      ? auditChanges({ role: snapshot.previousRole }, { role: returnedUser.role })
+      : undefined
+  if (roleChanges?.length === 0) return
   try {
     const [actor, target] = await Promise.all([
       loadSubject({ userId: snapshot.actorUserId }),
-      loadSubject({ userId: snapshot.targetUserId }),
+      loadSubject({ userId: targetUserId }),
     ])
     if (!actor || !target) return
     recordAudit({
       actorId: actor.id,
       actorName: actor.name,
       actorEmail: actor.email,
-      action:
-        snapshot.kind === 'impersonation_started'
-          ? AuditAction.AUTH_IMPERSONATION_STARTED
-          : snapshot.kind === 'impersonation_ended'
-            ? AuditAction.AUTH_IMPERSONATION_ENDED
-            : AuditAction.AUTH_SESSIONS_REVOKED,
+      action: SECURITY_EVENTS[snapshot.kind].action,
       resourceType: AuditResourceType.USER,
       resourceId: target.id,
       resourceName: target.email,
-      description:
-        snapshot.kind === 'impersonation_started'
-          ? 'Administrator started impersonating a user'
-          : snapshot.kind === 'impersonation_ended'
-            ? 'Administrator stopped impersonating a user'
-            : 'Processed session revocation request',
+      description: SECURITY_EVENTS[snapshot.kind].description,
       metadata: {
         outcome: 'success',
         targetUserId: target.id,
@@ -363,6 +616,11 @@ export async function recordAuthenticationSecurityAudit(input: {
         ...(snapshot.revocationMode ? { revocationMode: snapshot.revocationMode } : {}),
         ...(snapshot.sessionsMatchedBefore !== undefined
           ? { sessionsMatchedBefore: snapshot.sessionsMatchedBefore }
+          : {}),
+        ...(roleChanges ? { changes: roleChanges } : {}),
+        ...(snapshot.kind === 'user_created' ? { role: returnedUser.role } : {}),
+        ...(snapshot.kind === 'user_banned' && returnedUser.banExpires
+          ? { banExpires: returnedUser.banExpires }
           : {}),
       },
       request: input.request,

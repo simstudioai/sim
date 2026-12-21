@@ -24,19 +24,24 @@ import type { DbTransaction } from '@/lib/db/types'
 import {
   DirectGrantContextChangedError,
   type DirectGrantOutcome,
-  type GrantWorkspaceAccessDirectlyInput,
   grantWorkspaceAccessDirectly,
+  type GrantWorkspaceAccessDirectlyInput,
 } from '@/lib/invitations/direct-grant'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
-  ConflictingPendingInvitationError,
   cancelPendingInvitation,
+  ConflictingPendingInvitationError,
   createPendingInvitation,
   findPendingGrantWorkspaceIds,
   findPendingOrganizationInvitation,
   revertPendingInvitationGrants,
   sendInvitationEmail,
 } from '@/lib/invitations/send'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import {
+  assertRoleFitsSeatClass,
+  assertSeatClassAllowsWorkspaces,
+} from '@/lib/organizations/members/seat-class'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,
@@ -155,24 +160,13 @@ async function ensureExistingMemberOrganizationRole({
       userId,
       organizationIds: [organizationId],
     })
-    const [actorMembership] = await tx
-      .select({ role: member.role })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, context.inviterId)))
-      .for('update')
-      .limit(1)
-    const [targetMembership] = await tx
-      .select({ role: member.role })
-      .from(member)
-      .where(
-        and(
-          eq(member.id, memberId),
-          eq(member.organizationId, organizationId),
-          eq(member.userId, userId)
-        )
-      )
-      .for('update')
-      .limit(1)
+    /** Both rows in one ordered statement, so a role change locking the same two cannot cross it. */
+    const memberships = await lockOrganizationMemberRows(tx, organizationId, [
+      context.inviterId,
+      userId,
+    ])
+    const actorMembership = memberships.find((row) => row.userId === context.inviterId)
+    const targetMembership = memberships.find((row) => row.userId === userId && row.id === memberId)
     const needsPromotion = requestedRole === 'admin' && !isOrgAdminRole(targetMembership?.role)
     if (!targetMembership || (needsPromotion && !isOrgAdminRole(actorMembership?.role))) {
       throw new WorkspaceInvitationError({
@@ -183,6 +177,7 @@ async function ensureExistingMemberOrganizationRole({
     }
     /** The directory owns a provisioned member's organization role. */
     if (needsPromotion) {
+      assertRoleFitsSeatClass('admin', targetMembership.seatClass)
       await assertMembershipNotScimManaged({ organizationId, userId, executor: tx })
     }
     for (const workspaceId of context.targets.map((target) => target.workspaceId).sort()) {
@@ -261,6 +256,7 @@ async function ensureExistingMemberOrganizationRole({
 export async function prepareWorkspaceInvitationContext({
   workspaceIds,
   inviterId,
+  inviterHoldsGrants,
   inviterName,
   inviterEmail,
   auditActor,
@@ -268,6 +264,8 @@ export async function prepareWorkspaceInvitationContext({
 }: {
   workspaceIds: string[]
   inviterId: string
+  /** The inviter is the person acting, so their access grants count. */
+  inviterHoldsGrants: boolean
   inviterName: string
   inviterEmail?: string | null
   auditActor?: WorkspaceInvitationContext['auditActor']
@@ -302,7 +300,7 @@ export async function prepareWorkspaceInvitationContext({
      * can actually act on.
      */
     if (!sendCheckedOnWrite.includes(workspaceId))
-      await validateInvitationsAllowed(inviterId, workspaceId)
+      await validateInvitationsAllowed(inviterId, inviterHoldsGrants, workspaceId)
 
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
     if (!workspaceDetails) {
@@ -587,6 +585,7 @@ export async function createWorkspaceInvitation({
   const existingMembership = existingUser ? await getUserOrganization(existingUser.id) : null
   const isExistingMember =
     organizationId !== null && existingMembership?.organizationId === organizationId
+  if (isExistingMember) assertSeatClassAllowsWorkspaces(existingMembership?.seatClass)
 
   /**
    * When the organization has made its identity provider the source of truth for

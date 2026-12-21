@@ -20,6 +20,7 @@ import * as workflowMcpSync from '@/lib/mcp/workflow-mcp-sync'
 import { readWorkflowVersion } from '@/lib/workflows/application/read-workflow-version'
 import { workflowDeploymentOutboxHandlers } from '@/lib/workflows/deployment-outbox'
 import {
+  admitAnyGraph,
   finishPreparedWorkflowDeployment,
   performActivateVersion,
   performFullDeploy,
@@ -261,7 +262,12 @@ describe('authorized fork and sync against PostgreSQL', () => {
       comparison: { status: 'unavailable', reason: 'no_baseline' },
     })
 
-    const sourceDeploy = await performFullDeploy({ workflowId: sourceWorkflowId, userId })
+    const sourceDeploy = await performFullDeploy({
+      admitDraft: admitAnyGraph,
+      workflowId: sourceWorkflowId,
+      auditActor: { actorId: userId },
+      userId,
+    })
     expect(sourceDeploy.success).toBe(true)
     assert(sourceDeploy.deploymentVersionId && typeof sourceDeploy.version === 'number')
     const second = { id: sourceDeploy.deploymentVersionId, version: sourceDeploy.version }
@@ -277,7 +283,16 @@ describe('authorized fork and sync against PostgreSQL', () => {
       base: first,
       target: second,
     })
-    expect((await performFullDeploy({ workflowId: targetId, userId })).success).toBe(true)
+    expect(
+      (
+        await performFullDeploy({
+          admitDraft: admitAnyGraph,
+          workflowId: targetId,
+          auditActor: { actorId: userId },
+          userId,
+        })
+      ).success
+    ).toBe(true)
     await finishDeployments(pending)
     const pendingOperationId = pending.deploymentOperationIds?.[0]
     assert(pendingOperationId)
@@ -340,7 +355,16 @@ describe('authorized fork and sync against PostgreSQL', () => {
       target: second,
     })
 
-    expect((await performFullDeploy({ workflowId: targetId, userId })).success).toBe(true)
+    expect(
+      (
+        await performFullDeploy({
+          admitDraft: admitAnyGraph,
+          workflowId: targetId,
+          auditActor: { actorId: userId },
+          userId,
+        })
+      ).success
+    ).toBe(true)
     await db
       .delete(workflowDeploymentOperation)
       .where(
@@ -357,8 +381,10 @@ describe('authorized fork and sync against PostgreSQL', () => {
     expect(
       (
         await performActivateVersion({
+          admitVersion: admitAnyGraph,
           workflowId: sourceWorkflowId,
           version: first.version,
+          auditActor: { actorId: userId },
           userId,
         })
       ).success
@@ -375,7 +401,12 @@ describe('authorized fork and sync against PostgreSQL', () => {
       reason: 'missing_baseline',
       target: first,
     })
-    const replacement = await performFullDeploy({ workflowId: sourceWorkflowId, userId })
+    const replacement = await performFullDeploy({
+      admitDraft: admitAnyGraph,
+      workflowId: sourceWorkflowId,
+      auditActor: { actorId: userId },
+      userId,
+    })
     expect(replacement.success).toBe(true)
     expect(replacement.version).toBe(second.version)
     expect(replacement.deploymentVersionId).not.toBe(second.id)
@@ -397,7 +428,12 @@ describe('authorized fork and sync against PostgreSQL', () => {
     await db
       .delete(workflowDeploymentOperation)
       .where(eq(workflowDeploymentOperation.workflowId, targetId))
-    const latest = await performFullDeploy({ workflowId: sourceWorkflowId, userId })
+    const latest = await performFullDeploy({
+      admitDraft: admitAnyGraph,
+      workflowId: sourceWorkflowId,
+      auditActor: { actorId: userId },
+      userId,
+    })
     expect(latest.success).toBe(true)
     expect((await syncWorkspace.execute({ principal, input })).redeployed).toBe(1)
     assert(latest.deploymentVersionId && typeof latest.version === 'number')

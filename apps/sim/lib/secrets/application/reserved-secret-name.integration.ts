@@ -68,7 +68,10 @@ async function credentialRoles(name: string): Promise<Record<string, string>> {
 }
 
 async function environmentShownTo(userId: string) {
-  authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId } })
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: { id: userId },
+    session: { id: generateId() },
+  })
   const response = await GET(createMockRequest('GET'), createRouteContext({ id: workspaceId }))
   expect(response.status).toBe(200)
   const body = (await response.json()) as {
@@ -82,7 +85,10 @@ async function valueShownTo(userId: string, name: string): Promise<string | unde
 }
 
 function saveInSettings(userId: string, variables: Record<string, string>) {
-  authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId } })
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: { id: userId },
+    session: { id: generateId() },
+  })
   return PUT(createMockRequest('PUT', { variables }), createRouteContext({ id: workspaceId }))
 }
 

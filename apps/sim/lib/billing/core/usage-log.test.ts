@@ -59,15 +59,14 @@ function installSharedDbMocks(): void {
   dbChainMockFns.transaction.mockImplementation((...args: unknown[]) => mockTransaction(...args))
 }
 
-afterAll(() => {
-  resetDbChainMock()
-})
-
 beforeAll(() => {
   setEnvFlags({ isBillingEnabled: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('recordUsage', () => {
   beforeEach(() => {

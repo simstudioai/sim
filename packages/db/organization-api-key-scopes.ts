@@ -11,7 +11,11 @@ export const ORGANIZATION_API_KEY_SCOPES = [
   'usage-limits:write',
   'access-requests:create',
   'access-requests:review',
+  'access-grants:read',
+  'access-grants:write',
   'webhooks:manage',
+  'retired-workspaces:read',
+  'retired-workspaces:write',
 ] as const
 
 export type OrganizationApiKeyScope = (typeof ORGANIZATION_API_KEY_SCOPES)[number]

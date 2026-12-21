@@ -87,6 +87,27 @@ describe('hydrateChildTraces', () => {
     expect(spans[0].childWorkflowSnapshotId).toBe('snap-1')
   })
 
+  it('joins a child run as an outline without reading its span content', async () => {
+    mockSelect.mockResolvedValue([
+      {
+        executionId: 'child-exec-1',
+        workspaceId: 'ws-source',
+        workflowId: 'wf-source',
+        stateSnapshotId: 'snap-1',
+        executionData: {},
+      },
+    ])
+
+    await hydrateChildTraces([boundarySpan('child-exec-1')], {
+      viewerUserId: 'user-1',
+      omitTraceSpanContent: true,
+    })
+
+    expect(mockMaterialize).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      omitTraceSpanContent: true,
+    })
+  })
+
   it('joins an opted-in run without consulting the reader at all', async () => {
     // The publisher's policy is the whole answer and is the same for everyone. Adding
     // a reader check — against a consumer who by design has no access to the source

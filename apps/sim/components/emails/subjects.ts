@@ -17,6 +17,8 @@ export type EmailSubjectType =
   | 'batch-invitation'
   | 'workspace-added'
   | 'meeting-shared'
+  | 'glean-import-reminder'
+  | 'glean-registration-rejected'
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
   | 'permission-access-request-filed-decided'
@@ -33,8 +35,10 @@ export type EmailSubjectType =
   | 'schedule-disabled'
   | 'trigger-disabled'
   | 'organization-webhook-disabled'
+  | 'data-drain-failing'
   | 'inactive-workspaces'
   | 'unused-documents'
+  | 'retired-workspaces'
   | 'connection-needs-reconnect'
   | 'deprecated-model'
   | 'subprocessor-change'
@@ -78,6 +82,10 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `You've been added to a workspace on Sim`
     case 'meeting-shared':
       return `A meeting was shared with you on Sim`
+    case 'glean-import-reminder':
+      return `Import your Glean content into Sim`
+    case 'glean-registration-rejected':
+      return `Importing from Glean is turned off`
     case 'permission-access-request-created':
       return `An access request needs review on Sim`
     case 'permission-access-request-decided':
@@ -110,10 +118,14 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `A trigger was turned off on Sim`
     case 'organization-webhook-disabled':
       return `A webhook endpoint was turned off on Sim`
+    case 'data-drain-failing':
+      return `A data drain is failing on Sim`
     case 'inactive-workspaces':
       return `Workspaces nobody has used in 90 days on Sim`
     case 'unused-documents':
       return `Documents nobody has used on Sim`
+    case 'retired-workspaces':
+      return `Departed members' workspaces to review on Sim`
     case 'connection-needs-reconnect':
       return `A connected account stopped working on Sim`
     case 'deprecated-model':

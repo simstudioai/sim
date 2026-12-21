@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from email.utils import formatdate
 import json
 import os
+import random
 from pathlib import Path
 import runpy
 import ssl
@@ -15,7 +16,7 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "public/static/examples/gitlab/export-permissions.py"
@@ -28,8 +29,143 @@ def member(user_id, **overrides):
             "expires_at": None, **overrides}
 
 
+class InheritanceModel:
+    """
+    A group tree whose effective members follow GitLab's MembersFinder and GroupMembersFinder:
+    memberships flow down the tree, invited groups are capped by the invite, the highest role wins,
+    and Minimal Access exists only on the top-level group.
+    """
+
+    ROOT = "engineering"
+
+    def __init__(self, seed):
+        rng = random.Random(seed)
+        self.lock = threading.Lock()
+        self.requests = 0
+        self.people = list(range(1, 1301))
+        self.blocked = set(rng.sample(self.people, 20))
+        self.groups = [self.ROOT, *(f"{self.ROOT}/g{index}" for index in range(4)),
+                       *(f"{self.ROOT}/g{index}/nested" for index in range(4))]
+        self.projects = {1000 + index: f"{self.groups[index % len(self.groups)]}/p{index}" for index in range(45)}
+        self.direct, self.invites = {}, {}
+
+        def some(count, roles):
+            return {user: (rng.choice(roles), rng.choice([None, None, None, "2999-01-01"]))
+                    for user in rng.sample(self.people[:1250], count)}
+
+        # Mostly readers, with Guests and Minimal Access users whose role can be raised further down.
+        self.direct[self.ROOT] = {user: (rng.choices([5, 10, 20, 30, 50], [2, 4, 40, 50, 4])[0],
+                                         "2999-01-01" if rng.random() < 0.01 else None)
+                                  for user in self.people[:1000]}
+        for group in self.groups[1:]:
+            self.direct[group] = some(rng.choice([0, 3, 30]), [10, 20, 30])
+        for path in self.projects.values():
+            self.direct[path] = some(rng.choice([0, 0, 2, 8]), [10, 20, 40])
+        # Teams outside the tree, each invited to several groups and projects.
+        self.teams = {500 + index: some(40, [10, 20, 30, 50]) for index in range(3)}
+        for path in rng.sample([*self.groups[1:], *self.projects.values()], 15):
+            self.invites[path] = (rng.choice(list(self.teams)), rng.choice([10, 20, 30]))
+
+    def with_leaver(self):
+        """Two projects with one direct member each, under a parent that loses a reader between them."""
+        self.blocked, self.invites = set(), {}
+        self.groups, self.projects = [self.ROOT], {1000: f"{self.ROOT}/a", 1001: f"{self.ROOT}/b"}
+        self.direct = {self.ROOT: {user: (30, None) for user in range(1, 1001)},
+                       f"{self.ROOT}/a": {1290: (30, None)}, f"{self.ROOT}/b": {1291: (30, None)}}
+        return self
+
+    def with_shifted_listing(self):
+        """More projects than GitLab counts, one of them deleted halfway through the final listing."""
+        self.blocked, self.invites, self.groups = set(), {}, [self.ROOT]
+        self.direct = {self.ROOT: {1: (30, None)}}
+        self.projects = {index: f"{self.ROOT}/p{index}" for index in range(1, 10202)}
+        self.listings = 0
+        return self
+
+    def effective(self, path):
+        parents = [path[:index] for index, char in enumerate(path) if char == "/"]
+        best = {}
+        for source in (*parents, path):
+            team, cap = self.invites.get(source, (None, 0))
+            members = self.teams.get(team, {})
+            for user, (role, expires) in (*self.direct.get(source, {}).items(),
+                                          *((user, (min(role, cap), expires)) for user, (role, expires) in members.items())):
+                if role == 5 and path != self.ROOT:
+                    continue
+                known = best.get(user)
+                if known is None or role > known[0]:
+                    best[user] = (role, expires)
+        return best
+
+    def rows(self, members):
+        return [member(user, state="blocked" if user in self.blocked else "active",
+                       access_level=role, expires_at=expires) for user, (role, expires) in sorted(members.items())]
+
+    def readers(self, path):
+        return sorted(user for user, (role, _) in self.effective(path).items()
+                      if role >= 20 and user not in self.blocked)
+
+    def full_read_requests(self):
+        return sum(max(1, -(-len(self.effective(path)) // 100)) for path in self.projects.values())
+
+
 class GitLabFixture(BaseHTTPRequestHandler):
     calls = []
+    models = {}
+
+    def inherited(self, scenario, endpoint, query):
+        model = self.models[scenario]
+        with model.lock:
+            model.requests += 1
+            if scenario == "inherited-join" and model.requests == 40:
+                model.direct[model.ROOT][1290] = (30, None)
+            if scenario == "inherited-leave" and model.requests == 40:
+                del model.direct[model.ROOT][next(
+                    user for user, (role, _) in model.direct[model.ROOT].items() if role >= 20)]
+            if scenario == "inherited-leaver" and endpoint == "projects/1001/members/all":
+                model.direct[model.ROOT].pop(700, None)
+            if scenario == "inherited-demoted" and endpoint == "projects/1001/members/all":
+                # GitLab still counts a Minimal Access member of the top-level group.
+                model.direct[model.ROOT][700] = (5, None)
+            page = int(query.get("page", ["1"])[0])
+            if scenario == "inherited-shifted-listing" and endpoint == "groups/7/projects":
+                model.listings += page == 1
+                if model.listings == 2 and page == 50:
+                    model.projects.pop(5, None)
+            kind, _, rest = endpoint.partition("/")
+            if endpoint in (f"groups/{model.ROOT}", "groups/7"):
+                return 200, {"id": 7, "full_path": model.ROOT}, {}
+            if endpoint == "groups/7/projects":
+                rows = [{"id": key, "path_with_namespace": path} for key, path in sorted(model.projects.items())]
+            elif kind == "users":
+                user = int(rest)
+                return 200, {"id": user, "state": "active", "email": f"user-{user}@example.com",
+                             "confirmed_at": "2025-01-01T00:00:00Z"}, {}
+            else:
+                source, _, listing = rest.partition("/")
+                if kind == "projects" and int(source) not in model.projects:
+                    return 404, {}, {}
+                if kind == "projects" and not listing:
+                    path = model.projects[int(source)]
+                    team, cap = model.invites.get(path, (None, 0))
+                    return 200, {"id": int(source), "path_with_namespace": path, "shared_with_groups": [
+                        {"group_id": team, "group_access_level": cap}] if team else []}, {}
+                if kind == "groups" and scenario == "inherited-hidden-groups":
+                    return 403, {}, {}
+                assert listing in ("members", "members/all"), listing
+                if kind == "groups" and source.isdigit():
+                    rows = model.rows(model.teams[int(source)])
+                else:
+                    path = unquote(source) if kind == "groups" else model.projects[int(source)]
+                    rows = model.rows(model.effective(path) if listing == "members/all" else model.direct.get(path, {}))
+                if "user_ids" in query and scenario != "inherited-filter-ignored":
+                    wanted = set(map(int, query["user_ids"][0].split(",")))
+                    rows = [row for row in rows if row["id"] in wanted]
+            shown = rows[(page - 1) * 100:page * 100]
+            headers = {"X-Next-Page": str(page + 1) if page * 100 < len(rows) else ""}
+            if scenario != "inherited-no-totals" and len(rows) <= 10_000:
+                headers["X-Total"] = str(len(rows))
+            return 200, shown, headers
 
     def log_message(self, *_args):
         pass
@@ -40,6 +176,9 @@ class GitLabFixture(BaseHTTPRequestHandler):
         self.calls.append((scenario, endpoint, parse_qs(parsed.query), time.monotonic()))
         if self.headers.get("PRIVATE-TOKEN") != TOKEN:
             self.reply(401, {"message": "Missing token"})
+            return
+        if scenario in self.models:
+            self.reply(*self.inherited(scenario, endpoint, parse_qs(parsed.query)))
             return
         if scenario == "denied":
             self.reply(403, {"message": TOKEN})
@@ -75,8 +214,12 @@ class GitLabFixture(BaseHTTPRequestHandler):
                                         for index in range(10000 + (page - 1) * 100, min(end, 10000 + page * 100))])
                     return
                 changed = scenario == "group-changed" and sum(
-                    1 for case, called, _, _ in self.calls if case == scenario and called == "groups/engineering") > 1
+                    1 for case, called, _, _ in self.calls if case == scenario and called in ("groups/engineering", "groups/7")) > 1
                 projects = [{"id": 91, "path_with_namespace": "engineering/renamed" if changed else "engineering/platform"}]
+                relisted = sum(1 for case, called, _, _ in self.calls if case == scenario and called == endpoint) > 2
+                if scenario == "group-removed" and relisted:
+                    self.reply(200, projects, {"X-Next-Page": "", "X-Total": "1"})
+                    return
                 if query.get("page", ["1"]) == ["1"]:
                     self.reply(200, projects, {"X-Next-Page": "2", "X-Total": "2"})
                 elif scenario == "group-failure":
@@ -91,6 +234,9 @@ class GitLabFixture(BaseHTTPRequestHandler):
                     "engineering/sub/backend" if scenario == "group-subgroups" else "engineering/backend")})
                 return
             if endpoint in ("projects/91/members/all", "projects/92/members/all"):
+                if scenario in ("group-removed", "group-still-missing") and endpoint.startswith("projects/92/"):
+                    self.reply(404, {})
+                    return
                 if scenario == "group-member-failure" and endpoint.startswith("projects/92/"):
                     self.reply(403, {})
                     return
@@ -268,7 +414,7 @@ process.stdout.write(JSON.stringify({
                                         if case == scenario and endpoint.endswith("/members/all")]
                             assert arrivals[1] - arrivals[0] >= 2, "Ignored provider Retry-After"
                     report["checks"].append({"name": scenario, "passed": True})
-                for scenario in ("group", "group-compact", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
+                for scenario in ("group", "group-compact", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed", "group-removed", "group-still-missing"):
                     output = root / scenario
                     command = [sys.executable, str(SCRIPT), "--gitlab-url",
                                f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
@@ -280,9 +426,9 @@ process.stdout.write(JSON.stringify({
                     result = subprocess.run(command, capture_output=True, text=True, timeout=20,
                         env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
                     assert TOKEN not in result.stdout + result.stderr
-                    if scenario in ("group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
+                    if scenario in ("group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-still-missing"):
                         assert result.returncode != 0 and not output.exists(), (scenario, result.stderr)
-                        error = {"group-outside": "outside", "group-failure": "503", "group-member-failure": "403", "group-duplicate-email": "email", "group-changed": "changed"}[scenario]
+                        error = {"group-outside": "outside", "group-failure": "503", "group-member-failure": "403", "group-duplicate-email": "email", "group-still-missing": "404"}[scenario]
                         assert error in result.stderr.lower(), (scenario, result.stderr)
                     else:
                         assert result.returncode == 0, (scenario, result.stderr)
@@ -296,6 +442,10 @@ process.stdout.write(JSON.stringify({
                             expected_users.append(["2", "bob@example.com"])
                             path = "engineering/sub/backend" if scenario == "group-subgroups" else "engineering/backend"
                             expected_grants.extend([[path, "1"], [path, "2"]])
+                        if scenario == "group-changed":
+                            expected_grants[1] = ["engineering/renamed", "1"]
+                        if scenario == "group-removed":
+                            expected_users, expected_grants = expected_users[:2], expected_grants[:2]
                         if scenario == "group-compact":
                             expected_grants = [["project_path", "user_ids"], ["engineering/platform", "1"], ["engineering/backend", "1 2"]]
                         assert users == expected_users, users
@@ -307,6 +457,40 @@ process.stdout.write(JSON.stringify({
                         identity_reads = [endpoint for case, endpoint, _, _ in GitLabFixture.calls
                                           if case == scenario and endpoint in ("projects/91", "projects/92")]
                         assert not identity_reads, "Repeated project identities already present in the group listing"
+                    report["checks"].append({"name": scenario, "passed": True})
+                report["inherited"] = {}
+                for scenario in (*(f"inherited-{seed}" for seed in range(6)), "inherited-join", "inherited-leave",
+                                 "inherited-leaver", "inherited-demoted", "inherited-shifted-listing", "inherited-filter-ignored", "inherited-no-totals", "inherited-hidden-groups"):
+                    model = GitLabFixture.models[scenario] = InheritanceModel(scenario)
+                    if scenario in ("inherited-leaver", "inherited-demoted"):
+                        model.with_leaver()
+                    if scenario == "inherited-shifted-listing":
+                        model.with_shifted_listing()
+                    before = {path: model.readers(path) for path in model.projects.values()}
+                    output = root / scenario
+                    result = subprocess.run([
+                        sys.executable, str(SCRIPT), "--gitlab-url",
+                        f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
+                        "--include-subgroups", "--compact", "--output-dir", str(output),
+                        "--requests-per-minute", "600000",
+                    ], capture_output=True, text=True, timeout=120,
+                        env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
+                    assert result.returncode == 0, (scenario, result.stderr)
+                    csv.field_size_limit(10_000_000)
+                    with (output / "project-permissions.csv").open() as handle:
+                        exported = {path: sorted(map(int, ids.split())) for path, ids in list(csv.reader(handle))[1:]}
+                    after = {path: model.readers(path) for path in model.projects.values()}
+                    assert after.keys() <= exported.keys() <= before.keys(), scenario
+                    for path, readers in after.items():
+                        assert exported[path] in (before[path], readers), (scenario, path, "readers differ from a full read")
+                    if scenario in ("inherited-join", "inherited-leave"):
+                        assert before != after and any(exported[path] == after[path] for path in exported), scenario
+                    requests = sum(1 for case, endpoint, _, _ in GitLabFixture.calls
+                                   if case == scenario and "/members" in endpoint)
+                    full = model.full_read_requests()
+                    report["inherited"][scenario] = {"memberRequests": requests, "fullReadRequests": full}
+                    if scenario[-1].isdigit():
+                        assert requests < full * 0.75, (scenario, requests, full)
                     report["checks"].append({"name": scenario, "passed": True})
                 for index, group in enumerate((".", "..", "%2e", "%2e%2e", ".%2e", "%2e.")):
                     output = root / f"invalid-group-{index}"

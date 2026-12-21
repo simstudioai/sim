@@ -23,6 +23,8 @@
  *      parsers. Everything above can only speak about what they found, and an
  *      operation minted in a form they do not follow yields nothing — which
  *      reads exactly like a clean file
+ *   H  every `grant` key is read by the resolver that applies it. No capability
+ *      rule can read one, since a grant from any group counts
  *   G  every capability is read by a page, or exempt with the reason no page
  *      offers it. A server gate alone leaves a button that can only fail
  *
@@ -88,11 +90,20 @@ const ROOT = resolve(SCRIPT_DIR, '..')
 const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/app', 'apps/sim/ee', 'apps/sim/executor']
 const CAPABILITIES_FILE = 'apps/sim/lib/permission-groups/capabilities.ts'
 const FIELDS_FILE = 'apps/sim/lib/permission-groups/fields.ts'
+const GRANT_RESOLVER_FILE = 'apps/sim/lib/permission-groups/resolve.server.ts'
 const ENFORCED_ANNOTATION = 'permission-group-enforced:'
 const EXEMPT_ANNOTATION = 'permission-group-exempt:'
 const MAX_ANNOTATION_LOOKBACK = 3
 /** Where a page decides what to offer. API routes are the server's half, checked above. */
-const PAGE_ROOTS = ['apps/sim/app', 'apps/sim/components', 'apps/sim/hooks']
+const PAGE_ROOTS = [
+  'apps/sim/app',
+  'apps/sim/components',
+  'apps/sim/hooks',
+  'apps/sim/ee/sim-search/components',
+  'apps/sim/ee/sim-search/hooks',
+  'apps/sim/ee/slack-search/components',
+  'apps/sim/ee/slack-search/hooks',
+]
 const API_ROOT = 'apps/sim/app/api/'
 
 /** Capabilities no page reads, each with how the interface stays honest without it. */
@@ -103,6 +114,8 @@ const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'oauth_apps.use': 'refused at OAuth consent; pages read the organization context instead',
   'project_issues.use': 'the server leaves out the Issues a viewer may not open',
   'computer_use.use': 'the server reports computer use availability to the desktop app',
+  'browser.saved_logins':
+    'the server leaves the agent sign-in tool out of chats whose permission group withholds it',
   'meetings.record': 'the server sends the recording policy the record button reads',
   'telemetry.browser':
     'the account settings response sends the telemetry policy the Privacy switch reads',
@@ -230,6 +243,13 @@ export function parseFieldEnforcement(source: string): Map<string, string> {
     if (declared) enforcement.set(match[1], declared)
   }
   return enforcement
+}
+
+/** The `grant` keys in the field registry, which are written as literals rather than through a builder. */
+function parseGrantKeys(source: string): string[] {
+  return [...source.matchAll(/\n {2}([A-Za-z0-9_]+): \{\n {4}kind: 'grant'/g)].map(
+    (match) => match[1]
+  )
 }
 
 /** Removes comments, so prose naming a capability is not taken for a page reading it. */
@@ -736,6 +756,15 @@ function main(): void {
         message: `config key '${key}' is declared '${declared}' but a capability rule reads it — set enforcement to 'capability' so the key stops being documented as something weaker`,
       })
     }
+  }
+
+  const grantResolver = stripComments(readFileSync(join(ROOT, GRANT_RESOLVER_FILE), 'utf8'))
+  for (const key of parseGrantKeys(fieldsSource)) {
+    if (new RegExp(`\\.${key}\\b`).test(grantResolver)) continue
+    findings.push({
+      file: FIELDS_FILE,
+      message: `grant '${key}' is never read by ${GRANT_RESOLVER_FILE}, so giving it changes nothing`,
+    })
   }
 
   const pageSources = PAGE_ROOTS.flatMap((root) => walk(join(ROOT, root), [], /\.tsx?$/))

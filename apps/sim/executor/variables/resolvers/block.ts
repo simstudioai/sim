@@ -21,8 +21,8 @@ import {
 import {
   type AsyncPathNavigator,
   navigatePath,
-  RESOLVED_EMPTY,
   type ResolutionContext,
+  RESOLVED_EMPTY,
   type Resolver,
 } from '@/executor/variables/resolvers/reference'
 import type { SerializedBlock, SerializedWorkflow } from '@/serializer/types'

@@ -397,8 +397,7 @@ export const gongConnector: ConnectorConfig = {
     const primaryUserIds = parseIdList(sourceConfig.primaryUserIds)
 
     const cachedWindow = syncContext?.gongDateWindow as
-      | { fromDateTime: string; toDateTime: string }
-      | undefined
+      { fromDateTime: string; toDateTime: string } | undefined
     const now = new Date()
     const window = cachedWindow ?? {
       fromDateTime: new Date(now.getTime() - lookbackDays * MS_PER_DAY).toISOString(),

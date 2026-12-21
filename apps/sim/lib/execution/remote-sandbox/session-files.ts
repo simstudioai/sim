@@ -102,8 +102,7 @@ export async function readSessionSandboxFile(
 }
 
 export type SessionFileWrite =
-  | { outcome: 'written'; path: string }
-  | { outcome: 'error'; detail: string }
+  { outcome: 'written'; path: string } | { outcome: 'error'; detail: string }
 
 export async function writeSessionSandboxFile(
   sessionKey: string,

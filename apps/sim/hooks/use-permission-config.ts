@@ -22,6 +22,7 @@ import {
   type IntegrationAccessPolicyState,
   useIntegrationAccessPolicy,
 } from '@/hooks/use-integration-access'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 export interface PermissionConfigResult {
   config: PermissionGroupConfig
@@ -30,6 +31,12 @@ export interface PermissionConfigResult {
   isPermissionReady: boolean
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
+  /**
+   * The blocks the viewer may add: integrations the group allows, without the
+   * Generic Webhook trigger when the group withholds webhook triggers. For the
+   * add surfaces only (toolbar, search, tool pickers), never blocks already on
+   * the canvas.
+   */
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
   /**
    * Whether the viewer may use a capability, decided by the rule the server
@@ -57,10 +64,10 @@ export interface PermissionConfigResult {
   isToolAllowed: (toolId: string) => boolean
   isInvitationsDisabled: boolean
   /**
-   * Whether inviting people to this workspace is withheld. Where the viewer's group requires
-   * approval, a group that withholds invitations still lets workspace admins invite and each
-   * invitation becomes a request; with the organization's requests turned off, every invitation of
-   * someone who is not an owner or admin would fail, so inviting is withheld.
+   * Whether inviting people to this workspace is withheld: only when no invitation could succeed.
+   * Where the viewer's group requires approval, invitations become requests, except that an
+   * organization owner or admin adds existing members directly; their inviting anyone else still
+   * depends on `invitations.send`, checked per address.
    */
   isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
@@ -143,13 +150,17 @@ export function usePermissionConfig(): PermissionConfigResult {
     [config.deniedTools]
   )
 
-  const filterBlocks = useMemo(() => {
-    return <T extends { type: string }>(blocks: T[]): T[] => {
-      return blocks.filter((block) => isBlockAllowed(block.type))
-    }
-  }, [isBlockAllowed])
-
   const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
+
+  const filterBlocks = useMemo(() => {
+    const webhookTriggersWithheld = !isCapabilityAllowed('triggers.webhook')
+    return <T extends { type: string }>(blocks: T[]): T[] =>
+      blocks.filter(
+        (block) =>
+          isBlockAllowed(block.type) &&
+          !(webhookTriggersWithheld && isGenericWebhookTrigger({ triggerId: block.type }))
+      )
+  }, [isBlockAllowed, isCapabilityAllowed])
 
   const isModelProviderAllowed = useMemo(
     () => (providerId: string) => {

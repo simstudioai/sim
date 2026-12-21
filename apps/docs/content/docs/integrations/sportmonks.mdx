@@ -57,6 +57,12 @@ Retrieve lineup-level expected goals (xG) values per player from Sportmonks
 |   ↳ `type_id` | number | Type of the expected value |
 |   ↳ `data` | object | The expected value payload |
 |     ↳ `value` | number | The xG value |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -88,6 +94,12 @@ Retrieve fixture-level expected goals (xG) values per team from Sportmonks
 |   ↳ `data` | object | The expected value payload |
 |     ↳ `value` | number | The xG value |
 |   ↳ `location` | string | Home or away |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -120,6 +132,12 @@ Retrieve all textual commentaries available within your Sportmonks subscription
 |   ↳ `is_goal` | boolean | Whether the comment is a goal |
 |   ↳ `is_important` | boolean | Whether the comment is important |
 |   ↳ `order` | number | Order of the comment |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -164,6 +182,12 @@ Retrieve all football fixtures available within your Sportmonks subscription
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -206,6 +230,12 @@ Retrieve all football players available within your Sportmonks subscription
 |   ↳ `weight` | number | Weight of the player in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the player |
 |   ↳ `gender` | string | Gender of the player |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -233,6 +263,12 @@ Retrieve all teams with their rivals information from Sportmonks
 |   ↳ `sport_id` | number | Sport of the rival |
 |   ↳ `team_id` | number | Team the rivalry belongs to |
 |   ↳ `rival_id` | number | Rival team id |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -269,6 +305,12 @@ Retrieve all football teams available within your Sportmonks subscription
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the last played match |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -307,6 +349,12 @@ Retrieve all transfer rumours available within your Sportmonks subscription
 |   ↳ `currency` | string | Currency of the amount |
 |   ↳ `date` | string | Date of the rumour |
 |   ↳ `type_id` | number | Type of the transfer rumour |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -343,6 +391,12 @@ Retrieve all transfers available within your Sportmonks subscription
 |   ↳ `career_ended` | boolean | Whether the transfer ended the career |
 |   ↳ `completed` | boolean | Whether the transfer is completed |
 |   ↳ `amount` | number | Transfer fee amount |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -442,6 +496,12 @@ Retrieve all football coaches available within your Sportmonks subscription
 |   ↳ `weight` | number | Weight of the coach in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the coach |
 |   ↳ `gender` | string | Gender of the coach |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -483,6 +543,12 @@ Retrieve all coaches for a country ID from Sportmonks
 |   ↳ `weight` | number | Weight of the coach in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the coach |
 |   ↳ `gender` | string | Gender of the coach |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -548,6 +614,12 @@ Retrieve all current leagues for a team ID from Sportmonks
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -585,6 +657,12 @@ Retrieve the premium expected lineups for a player ID from Sportmonks
 |   ↳ `formation_position` | number | Position of the player in the formation |
 |   ↳ `player_name` | string | Name of the player |
 |   ↳ `jersey_number` | number | Jersey number of the player |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -622,6 +700,12 @@ Retrieve the premium expected lineups for a team ID from Sportmonks
 |   ↳ `formation_position` | number | Position of the player in the formation |
 |   ↳ `player_name` | string | Name of the player |
 |   ↳ `jersey_number` | number | Jersey number of the player |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -740,6 +824,12 @@ Retrieve all football fixtures on a specific date (YYYY-MM-DD) from Sportmonks
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -786,6 +876,12 @@ Retrieve football fixtures between two dates (YYYY-MM-DD) from Sportmonks. Max r
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -833,6 +929,12 @@ Retrieve fixtures for a team within a date range (YYYY-MM-DD) from Sportmonks
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -943,6 +1045,12 @@ Retrieve the head-to-head fixtures between two teams from Sportmonks
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1024,6 +1132,12 @@ Retrieve all coaches that have received updates in the past two hours
 |   ↳ `weight` | number | Weight of the coach in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the coach |
 |   ↳ `gender` | string | Gender of the coach |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1210,6 +1324,12 @@ Retrieve the latest transfers available within your Sportmonks subscription
 |   ↳ `career_ended` | boolean | Whether the transfer ended the career |
 |   ↳ `completed` | boolean | Whether the transfer is completed |
 |   ↳ `amount` | number | Transfer fee amount |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1278,6 +1398,12 @@ Retrieve all football leagues available within your Sportmonks subscription
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1314,6 +1440,12 @@ Retrieve all leagues for a country ID from Sportmonks
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1350,6 +1482,12 @@ Retrieve all leagues with fixtures on a given date (YYYY-MM-DD) from Sportmonks
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1386,6 +1524,12 @@ Retrieve all current and historical leagues for a team ID from Sportmonks
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1421,6 +1565,12 @@ Retrieve all leagues that have fixtures currently being played from Sportmonks
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1450,6 +1600,12 @@ Retrieve all live (in-play) prediction probabilities from Sportmonks
 |   ↳ `minute` | number | Match minute the prediction was generated |
 |   ↳ `predictions` | json | Home win, away win and draw probabilities as percentages |
 |   ↳ `type_id` | number | Type of the prediction \(237 for fulltime result\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1480,6 +1636,12 @@ Retrieve all live (in-play) prediction probabilities for a fixture ID from Sport
 |   ↳ `minute` | number | Match minute the prediction was generated |
 |   ↳ `predictions` | json | Home win, away win and draw probabilities as percentages |
 |   ↳ `type_id` | number | Type of the prediction \(237 for fulltime result\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1589,6 +1751,12 @@ Retrieve all available match facts within your Sportmonks subscription (beta)
 |   ↳ `natural_language` | string | Human-readable description of the match fact |
 |   ↳ `category` | string | Category of the match fact |
 |   ↳ `scope` | string | Scope of the match fact |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1625,6 +1793,12 @@ Retrieve match facts within a date range (YYYY-MM-DD) from Sportmonks (beta)
 |   ↳ `natural_language` | string | Human-readable description of the match fact |
 |   ↳ `category` | string | Category of the match fact |
 |   ↳ `scope` | string | Scope of the match fact |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1660,6 +1834,12 @@ Retrieve match facts for a fixture ID from Sportmonks (beta)
 |   ↳ `natural_language` | string | Human-readable description of the match fact |
 |   ↳ `category` | string | Category of the match fact |
 |   ↳ `scope` | string | Scope of the match fact |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1695,6 +1875,12 @@ Retrieve match facts for a league ID from Sportmonks (beta)
 |   ↳ `natural_language` | string | Human-readable description of the match fact |
 |   ↳ `category` | string | Category of the match fact |
 |   ↳ `scope` | string | Scope of the match fact |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1740,6 +1926,12 @@ Retrieve all past fixtures that were available for a TV station ID from Sportmon
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1823,6 +2015,12 @@ Retrieve all players for a country ID from Sportmonks
 |   ↳ `weight` | number | Weight of the player in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the player |
 |   ↳ `gender` | string | Gender of the player |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1852,6 +2050,12 @@ Retrieve all post-match news articles available within your Sportmonks subscript
 |   ↳ `league_id` | number | League related to the news article |
 |   ↳ `title` | string | Title of the news article |
 |   ↳ `type` | string | Type of the news \(prematch or postmatch\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1882,6 +2086,12 @@ Retrieve all post-match news articles for a season ID from Sportmonks
 |   ↳ `league_id` | number | League related to the news article |
 |   ↳ `title` | string | Title of the news article |
 |   ↳ `type` | string | Type of the news \(prematch or postmatch\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1911,6 +2121,12 @@ Retrieve the predictions model performance for a league ID from Sportmonks
 |   ↳ `league_id` | number | League related to the predictability |
 |   ↳ `type_id` | number | Type of the predictability |
 |   ↳ `data` | json | Predictability values per market |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1940,6 +2156,12 @@ Retrieve all pre-match news articles available within your Sportmonks subscripti
 |   ↳ `league_id` | number | League related to the news article |
 |   ↳ `title` | string | Title of the news article |
 |   ↳ `type` | string | Type of the news \(prematch or postmatch\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1970,6 +2192,12 @@ Retrieve all pre-match news articles for a season ID from Sportmonks
 |   ↳ `league_id` | number | League related to the news article |
 |   ↳ `title` | string | Title of the news article |
 |   ↳ `type` | string | Type of the news \(prematch or postmatch\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -1999,6 +2227,12 @@ Retrieve all pre-match news articles for upcoming fixtures from Sportmonks
 |   ↳ `league_id` | number | League related to the news article |
 |   ↳ `title` | string | Title of the news article |
 |   ↳ `type` | string | Type of the news \(prematch or postmatch\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2027,6 +2261,12 @@ Retrieve all prediction probabilities available within your Sportmonks subscript
 |   ↳ `fixture_id` | number | Fixture related to the prediction |
 |   ↳ `predictions` | json | Prediction payload \(varies by type: score map, value bet object, etc.\) |
 |   ↳ `type_id` | number | Type of the prediction |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2056,6 +2296,12 @@ Retrieve prediction probabilities for a fixture by fixture ID from Sportmonks
 |   ↳ `fixture_id` | number | Fixture related to the prediction |
 |   ↳ `predictions` | json | Prediction payload \(varies by type: score map, value bet object, etc.\) |
 |   ↳ `type_id` | number | Type of the prediction |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2132,6 +2378,12 @@ Retrieve all football referees available within your Sportmonks subscription
 |   ↳ `weight` | number | Weight of the referee in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the referee |
 |   ↳ `gender` | string | Gender of the referee |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2172,6 +2424,12 @@ Retrieve all referees for a country ID from Sportmonks
 |   ↳ `weight` | number | Weight of the referee in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the referee |
 |   ↳ `gender` | string | Gender of the referee |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2212,6 +2470,12 @@ Retrieve all referees for a season ID from Sportmonks
 |   ↳ `weight` | number | Weight of the referee in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the referee |
 |   ↳ `gender` | string | Gender of the referee |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2299,6 +2563,12 @@ Retrieve all available statistics for a round ID from Sportmonks
 |   ↳ `type_id` | number | Type of the statistic |
 |   ↳ `relation_id` | number | Related entity id \(e.g. participant\) when applicable |
 |   ↳ `value` | json | Statistic value payload \(varies by type\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2334,6 +2604,12 @@ Retrieve all football rounds available within your Sportmonks subscription
 |   ↳ `starting_at` | string | Start date of the round |
 |   ↳ `ending_at` | string | End date of the round |
 |   ↳ `games_in_current_week` | boolean | Whether the round has fixtures this week |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2500,6 +2776,12 @@ Retrieve all football seasons available within your Sportmonks subscription
 |   ↳ `ending_at` | string | End date of the season |
 |   ↳ `standings_recalculated_at` | string | Last standings recalculation time |
 |   ↳ `games_in_current_week` | boolean | Whether the season has fixtures this week |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2599,6 +2881,12 @@ Retrieve all available statistics for a stage ID from Sportmonks
 |   ↳ `type_id` | number | Type of the statistic |
 |   ↳ `relation_id` | number | Related entity id \(e.g. participant\) when applicable |
 |   ↳ `value` | json | Statistic value payload \(varies by type\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2635,6 +2923,12 @@ Retrieve all football stages available within your Sportmonks subscription
 |   ↳ `starting_at` | string | Start date of the stage |
 |   ↳ `ending_at` | string | End date of the stage |
 |   ↳ `games_in_current_week` | boolean | Whether the stage has fixtures this week |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2737,6 +3031,12 @@ Retrieve all standings available within your Sportmonks subscription
 |   ↳ `position` | number | Position of the team in the standing |
 |   ↳ `result` | string | Movement of the team in the standing |
 |   ↳ `points` | number | Points the team has gathered |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2857,6 +3157,12 @@ Retrieve all fixture states (e.g. Not Started, 1st Half, Full Time) from Sportmo
 |   ↳ `name` | string | Full name of the state \(e.g. Not Started\) |
 |   ↳ `short_name` | string | Short name of the state \(e.g. NS\) |
 |   ↳ `developer_name` | string | Developer name of the state |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2919,6 +3225,12 @@ Retrieve all team rankings available within your Sportmonks subscription (beta)
 |   ↳ `date` | string | Date of the ranking |
 |   ↳ `current_rank` | number | Placement of the team on that date |
 |   ↳ `scaled_score` | number | Scaled score of the team \(0-100\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2948,6 +3260,12 @@ Retrieve team rankings for a given date (YYYY-MM-DD) from Sportmonks (beta)
 |   ↳ `date` | string | Date of the ranking |
 |   ↳ `current_rank` | number | Placement of the team on that date |
 |   ↳ `scaled_score` | number | Scaled score of the team \(0-100\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -2977,6 +3295,12 @@ Retrieve team rankings for a team ID from Sportmonks (beta)
 |   ↳ `date` | string | Date of the ranking |
 |   ↳ `current_rank` | number | Placement of the team on that date |
 |   ↳ `scaled_score` | number | Scaled score of the team \(0-100\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3077,6 +3401,12 @@ Retrieve all teams for a country ID from Sportmonks
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the last played match |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3114,6 +3444,12 @@ Retrieve all teams for a season ID from Sportmonks
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the last played match |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3148,6 +3484,12 @@ Retrieve the topscorers (goals, assists, cards) for a season by season ID from S
 |   ↳ `type_id` | number | Type of the topscorer \(goals, assists, cards\) |
 |   ↳ `position` | number | Position of the topscorer |
 |   ↳ `total` | number | Number of goals, assists or cards |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3182,6 +3524,12 @@ Retrieve topscorers for a stage by stage ID from Sportmonks
 |   ↳ `type_id` | number | Type of the topscorer \(goals, assists, cards\) |
 |   ↳ `position` | number | Position of the topscorer |
 |   ↳ `total` | number | Number of goals, assists or cards |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3213,6 +3561,12 @@ Retrieve all available Team of the Week (TOTW) entries from Sportmonks
 |   ↳ `rating` | string | Rating of the TOTW player |
 |   ↳ `formation_position` | number | Player position in the TOTW formation |
 |   ↳ `formation` | string | The TOTW's formation |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3352,6 +3706,12 @@ Retrieve transfer rumours within a date range (YYYY-MM-DD) from Sportmonks
 |   ↳ `currency` | string | Currency of the amount |
 |   ↳ `date` | string | Date of the rumour |
 |   ↳ `type_id` | number | Type of the transfer rumour |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3391,6 +3751,12 @@ Retrieve transfer rumours for a player ID from Sportmonks
 |   ↳ `currency` | string | Currency of the amount |
 |   ↳ `date` | string | Date of the rumour |
 |   ↳ `type_id` | number | Type of the transfer rumour |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3430,6 +3796,12 @@ Retrieve transfer rumours for a team ID from Sportmonks
 |   ↳ `currency` | string | Currency of the amount |
 |   ↳ `date` | string | Date of the rumour |
 |   ↳ `type_id` | number | Type of the transfer rumour |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3468,6 +3840,12 @@ Retrieve transfers within a date range (YYYY-MM-DD) from Sportmonks
 |   ↳ `career_ended` | boolean | Whether the transfer ended the career |
 |   ↳ `completed` | boolean | Whether the transfer is completed |
 |   ↳ `amount` | number | Transfer fee amount |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3505,6 +3883,12 @@ Retrieve transfers for a player by player ID from Sportmonks
 |   ↳ `career_ended` | boolean | Whether the transfer ended the career |
 |   ↳ `completed` | boolean | Whether the transfer is completed |
 |   ↳ `amount` | number | Transfer fee amount |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3542,6 +3926,12 @@ Retrieve transfers for a team by team ID from Sportmonks
 |   ↳ `career_ended` | boolean | Whether the transfer ended the career |
 |   ↳ `completed` | boolean | Whether the transfer is completed |
 |   ↳ `amount` | number | Transfer fee amount |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3600,6 +3990,12 @@ Retrieve all TV stations available within your Sportmonks subscription
 |   ↳ `image_path` | string | Image path of the TV station |
 |   ↳ `type` | string | Type of the TV station \(tv, channel\) |
 |   ↳ `related_id` | number | Related id of the TV station |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3631,6 +4027,12 @@ Retrieve broadcasting TV stations for a fixture by fixture ID from Sportmonks
 |   ↳ `image_path` | string | Image path of the TV station |
 |   ↳ `type` | string | Type of the TV station \(tv, channel\) |
 |   ↳ `related_id` | number | Related id of the TV station |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3676,6 +4078,12 @@ Retrieve all upcoming fixtures for a market ID from Sportmonks
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3721,6 +4129,12 @@ Retrieve all upcoming fixtures available for a TV station ID from Sportmonks
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3748,6 +4162,12 @@ Retrieve all value bets available within your Sportmonks subscription
 |   ↳ `fixture_id` | number | Fixture related to the prediction |
 |   ↳ `predictions` | json | Prediction payload \(varies by type: score map, value bet object, etc.\) |
 |   ↳ `type_id` | number | Type of the prediction |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3776,6 +4196,12 @@ Retrieve value bet predictions for a fixture by fixture ID from Sportmonks
 |   ↳ `fixture_id` | number | Fixture related to the prediction |
 |   ↳ `predictions` | json | Prediction payload \(varies by type: score map, value bet object, etc.\) |
 |   ↳ `type_id` | number | Type of the prediction |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3848,6 +4274,12 @@ Retrieve all football venues available within your Sportmonks subscription
 |   ↳ `city_name` | string | Name of the city the venue is in |
 |   ↳ `surface` | string | Surface type of the venue |
 |   ↳ `national_team` | boolean | Whether the venue is used by the national team |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3924,6 +4356,12 @@ Search for football coaches by name from Sportmonks
 |   ↳ `weight` | number | Weight of the coach in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the coach |
 |   ↳ `gender` | string | Gender of the coach |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -3969,6 +4407,12 @@ Search for football fixtures by name (participants) from Sportmonks
 |   ↳ `has_odds` | boolean | Whether odds are available |
 |   ↳ `has_premium_odds` | boolean | Whether premium odds are available |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4005,6 +4449,12 @@ Search for football leagues by name from Sportmonks
 |   ↳ `sub_type` | string | Subtype of the league |
 |   ↳ `last_played_at` | string | Date the last fixture was played |
 |   ↳ `category` | number | Importance category of the league \(1-4\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4048,6 +4498,12 @@ Search for football players by name from Sportmonks
 |   ↳ `weight` | number | Weight of the player in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the player |
 |   ↳ `gender` | string | Gender of the player |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4088,6 +4544,12 @@ Search for football referees by name from Sportmonks
 |   ↳ `weight` | number | Weight of the referee in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the referee |
 |   ↳ `gender` | string | Gender of the referee |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4124,6 +4586,12 @@ Search for football rounds by name from Sportmonks
 |   ↳ `starting_at` | string | Start date of the round |
 |   ↳ `ending_at` | string | End date of the round |
 |   ↳ `games_in_current_week` | boolean | Whether the round has fixtures this week |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4162,6 +4630,12 @@ Search for football seasons by name from Sportmonks
 |   ↳ `ending_at` | string | End date of the season |
 |   ↳ `standings_recalculated_at` | string | Last standings recalculation time |
 |   ↳ `games_in_current_week` | boolean | Whether the season has fixtures this week |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4199,6 +4673,12 @@ Search for football stages by name from Sportmonks
 |   ↳ `starting_at` | string | Start date of the stage |
 |   ↳ `ending_at` | string | End date of the stage |
 |   ↳ `games_in_current_week` | boolean | Whether the stage has fixtures this week |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4236,6 +4716,12 @@ Search for football teams by name from Sportmonks
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the last played match |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4274,6 +4760,12 @@ Search for football venues by name from Sportmonks
 |   ↳ `city_name` | string | Name of the city the venue is in |
 |   ↳ `surface` | string | Surface type of the venue |
 |   ↳ `national_team` | boolean | Whether the venue is used by the national team |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4320,6 +4812,12 @@ Retrieve all motorsport fixtures (sessions) from Sportmonks
 |   ↳ `has_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `has_premium_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4357,6 +4855,12 @@ Retrieve the current motorsport leagues for a team by team ID from Sportmonks
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4433,6 +4937,12 @@ Retrieve all driver championship standings from Sportmonks
 |   ↳ `position` | number | Position of the participant in the standing |
 |   ↳ `result` | string | Not used in the Motorsport API |
 |   ↳ `points` | number | Points the participant has gathered |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4470,6 +4980,12 @@ Retrieve the drivers championship standings for a season by season ID from Sport
 |   ↳ `position` | number | Position of the participant in the standing |
 |   ↳ `result` | string | Not used in the Motorsport API |
 |   ↳ `points` | number | Points the participant has gathered |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4512,6 +5028,12 @@ Retrieve all motorsport drivers from Sportmonks
 |   ↳ `weight` | number | Weight of the driver in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the driver |
 |   ↳ `gender` | string | Gender of the driver |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4555,6 +5077,12 @@ Retrieve all motorsport drivers for a country by country ID from Sportmonks
 |   ↳ `weight` | number | Weight of the driver in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the driver |
 |   ↳ `gender` | string | Gender of the driver |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4598,6 +5126,12 @@ Retrieve all motorsport drivers for a season by season ID from Sportmonks
 |   ↳ `weight` | number | Weight of the driver in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the driver |
 |   ↳ `gender` | string | Gender of the driver |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4685,6 +5219,12 @@ Retrieve motorsport fixtures (sessions) on a specific date (YYYY-MM-DD) from Spo
 |   ↳ `has_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `has_premium_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4731,6 +5271,12 @@ Retrieve motorsport fixtures (sessions) between two dates (YYYY-MM-DD, max 100 d
 |   ↳ `has_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `has_premium_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4776,6 +5322,12 @@ Retrieve multiple motorsport fixtures (sessions) by their IDs (max 50) from Spor
 |   ↳ `has_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `has_premium_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -4988,6 +5540,12 @@ Retrieve the most recently updated motorsport drivers from Sportmonks
 |   ↳ `weight` | number | Weight of the driver in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the driver |
 |   ↳ `gender` | string | Gender of the driver |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5032,6 +5590,12 @@ Retrieve the most recently updated motorsport fixtures (sessions) from Sportmonk
 |   ↳ `has_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `has_premium_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5102,6 +5666,12 @@ Retrieve all motorsport leagues from Sportmonks
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5139,6 +5709,12 @@ Retrieve all motorsport leagues for a country by country ID from Sportmonks
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5176,6 +5752,12 @@ Retrieve all motorsport leagues with fixtures on a specific date (YYYY-MM-DD) fr
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5212,6 +5794,12 @@ Retrieve all motorsport leagues that currently have live fixtures from Sportmonk
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5249,6 +5837,12 @@ Retrieve all current and historical motorsport leagues for a team by team ID fro
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5293,6 +5887,12 @@ Retrieve all live motorsport fixtures (sessions) from Sportmonks
 |   ↳ `has_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `has_premium_odds` | boolean | Not used in the Motorsport API |
 |   ↳ `starting_at_timestamp` | number | UNIX timestamp of the start time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5418,6 +6018,12 @@ Retrieve race results (stages with fixtures, lineups and lineup details) for a s
 |   ↳ `ending_at` | string | Ending date of the stage |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
 |   ↳ `tie_breaker_rule_id` | number | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5457,6 +6063,12 @@ Retrieve race results (stages with fixtures, lineups and lineup details) for a s
 |   ↳ `ending_at` | string | Ending date of the stage |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
 |   ↳ `tie_breaker_rule_id` | number | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5495,6 +6107,12 @@ Retrieve the full schedule (stages with nested fixtures and venues) for a season
 |   ↳ `ending_at` | string | Ending date of the stage |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
 |   ↳ `tie_breaker_rule_id` | number | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5565,6 +6183,12 @@ Retrieve all motorsport seasons from Sportmonks
 |   ↳ `ending_at` | string | Ending date of the season |
 |   ↳ `standings_recalculated_at` | string | Timestamp when standings were last updated |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5637,6 +6261,12 @@ Retrieve all motorsport stages (race weekends) from Sportmonks
 |   ↳ `ending_at` | string | Ending date of the stage |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
 |   ↳ `tie_breaker_rule_id` | number | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5675,6 +6305,12 @@ Retrieve all motorsport stages (race weekends) for a season by season ID from Sp
 |   ↳ `ending_at` | string | Ending date of the stage |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
 |   ↳ `tie_breaker_rule_id` | number | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5731,6 +6367,12 @@ Retrieve all possible motorsport fixture states from Sportmonks
 |   ↳ `name` | string | Full name of the state |
 |   ↳ `short_name` | string | Short name of the state |
 |   ↳ `developer_name` | string | Name recommended for developers to use |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5887,6 +6529,12 @@ Retrieve all team (constructor) championship standings from Sportmonks
 |   ↳ `position` | number | Position of the participant in the standing |
 |   ↳ `result` | string | Not used in the Motorsport API |
 |   ↳ `points` | number | Points the participant has gathered |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5924,6 +6572,12 @@ Retrieve the constructors championship standings for a season by season ID from 
 |   ↳ `position` | number | Position of the participant in the standing |
 |   ↳ `result` | string | Not used in the Motorsport API |
 |   ↳ `points` | number | Points the participant has gathered |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5960,6 +6614,12 @@ Retrieve all motorsport teams (constructors) from Sportmonks
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the team's last session |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -5997,6 +6657,12 @@ Retrieve all motorsport teams (constructors) for a country by country ID from Sp
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the team's last session |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6034,6 +6700,12 @@ Retrieve all motorsport teams (constructors) for a season by season ID from Spor
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the team's last session |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6106,6 +6778,12 @@ Retrieve all motorsport venues (racing tracks) from Sportmonks
 |   ↳ `city_name` | string | Name of the city the venue is in |
 |   ↳ `surface` | string | Surface of the venue |
 |   ↳ `national_team` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6144,6 +6822,12 @@ Retrieve all motorsport venues (racing tracks) for a season by season ID from Sp
 |   ↳ `city_name` | string | Name of the city the venue is in |
 |   ↳ `surface` | string | Surface of the venue |
 |   ↳ `national_team` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6187,6 +6871,12 @@ Search for motorsport drivers by name from Sportmonks
 |   ↳ `weight` | number | Weight of the driver in kg |
 |   ↳ `date_of_birth` | string | Date of birth of the driver |
 |   ↳ `gender` | string | Gender of the driver |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6224,6 +6914,12 @@ Search for motorsport leagues by name from Sportmonks
 |   ↳ `last_played_at` | string | Date of the last fixture held in the league |
 |   ↳ `category` | number | Category of the league |
 |   ↳ `has_jerseys` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6262,6 +6958,12 @@ Search for motorsport stages (race weekends) by name from Sportmonks
 |   ↳ `ending_at` | string | Ending date of the stage |
 |   ↳ `games_in_current_week` | boolean | Not used in the Motorsport API |
 |   ↳ `tie_breaker_rule_id` | number | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6299,6 +7001,12 @@ Search for motorsport teams (constructors) by name from Sportmonks
 |   ↳ `type` | string | Type of the team |
 |   ↳ `placeholder` | boolean | Whether the team is a placeholder |
 |   ↳ `last_played_at` | string | Date and time of the team's last session |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6337,6 +7045,12 @@ Search for motorsport venues (racing tracks) by name from Sportmonks
 |   ↳ `city_name` | string | Name of the city the venue is in |
 |   ↳ `surface` | string | Surface of the venue |
 |   ↳ `national_team` | boolean | Not used in the Motorsport API |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6371,6 +7085,12 @@ Retrieve all available historical (premium) pre-match odd values from the Sportm
 |   ↳ `fractional` | string | Fractional odds |
 |   ↳ `american` | string | American/moneyline odds |
 |   ↳ `bookmaker_update` | string | Bookmaker's update timestamp for this record \(UTC\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6415,6 +7135,12 @@ Retrieve all available live (in-play) odds from the Sportmonks Odds API
 |   ↳ `total` | string | Total line for over/under markets |
 |   ↳ `handicap` | string | Handicap line for handicap markets |
 |   ↳ `participants` | string | Participant ids related to the outcome |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6458,6 +7184,12 @@ Retrieve all available pre-match odds from the Sportmonks Odds API
 |   ↳ `handicap` | string | Handicap line for handicap markets |
 |   ↳ `participants` | string | Participant ids related to the outcome |
 |   ↳ `original_label` | string | Original handicap value of the odd \(handicap markets\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6501,6 +7233,12 @@ Retrieve all available premium (historical) pre-match odds from the Sportmonks O
 |   ↳ `created_at` | string | Timestamp the odd was created \(UTC\) |
 |   ↳ `updated_at` | string | Timestamp the odd was last updated \(UTC\) |
 |   ↳ `latest_bookmaker_update` | string | Bookmaker's own last-update timestamp \(UTC\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6551,6 +7289,12 @@ Retrieve bookmakers' own event ids mapped to a Sportmonks fixture via the Sportm
 |   ↳ `bookmaker_id` | number | Id of the bookmaker |
 |   ↳ `bookmaker_name` | string | Name of the bookmaker |
 |   ↳ `bookmaker_event_id` | string | The fixture's event id at the bookmaker |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6577,6 +7321,12 @@ Retrieve all bookmakers from the Sportmonks Odds API
 |   ↳ `id` | number | Unique id of the bookmaker |
 |   ↳ `name` | string | Name of the bookmaker |
 |   ↳ `logo` | string | Logo of the bookmaker |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6603,6 +7353,12 @@ Retrieve all bookmakers available for a fixture from the Sportmonks Odds API
 |   ↳ `id` | number | Unique id of the bookmaker |
 |   ↳ `name` | string | Name of the bookmaker |
 |   ↳ `logo` | string | Logo of the bookmaker |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6648,6 +7404,12 @@ Retrieve live (in-play) odds for a fixture by fixture ID from the Sportmonks Odd
 |   ↳ `total` | string | Total line for over/under markets |
 |   ↳ `handicap` | string | Handicap line for handicap markets |
 |   ↳ `participants` | string | Participant ids related to the outcome |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6864,6 +7626,12 @@ Retrieve all betting markets from the Sportmonks Odds API
 |   ↳ `id` | number | Unique id of the market |
 |   ↳ `name` | string | Name of the market |
 |   ↳ `developer_name` | string | Developer \(machine-readable\) name of the market |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -6908,6 +7676,12 @@ Retrieve pre-match odds for a fixture by fixture ID from the Sportmonks Odds API
 |   ↳ `handicap` | string | Handicap line for handicap markets |
 |   ↳ `participants` | string | Participant ids related to the outcome |
 |   ↳ `original_label` | string | Original handicap value of the odd \(handicap markets\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7151,6 +7925,12 @@ Retrieve historical (premium) odds updated between two UNIX timestamps (max 5 mi
 |   ↳ `fractional` | string | Fractional odds |
 |   ↳ `american` | string | American/moneyline odds |
 |   ↳ `bookmaker_update` | string | Bookmaker's update timestamp for this record \(UTC\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7196,6 +7976,12 @@ Retrieve premium odds updated between two UNIX timestamps (max 5 minutes) from t
 |   ↳ `created_at` | string | Timestamp the odd was created \(UTC\) |
 |   ↳ `updated_at` | string | Timestamp the odd was last updated \(UTC\) |
 |   ↳ `latest_bookmaker_update` | string | Bookmaker's own last-update timestamp \(UTC\) |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7222,6 +8008,12 @@ Search for bookmakers by name from the Sportmonks Odds API
 |   ↳ `id` | number | Unique id of the bookmaker |
 |   ↳ `name` | string | Name of the bookmaker |
 |   ↳ `logo` | string | Logo of the bookmaker |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7248,6 +8040,12 @@ Search for betting markets by name from the Sportmonks Odds API
 |   ↳ `id` | number | Unique id of the market |
 |   ↳ `name` | string | Name of the market |
 |   ↳ `developer_name` | string | Developer \(machine-readable\) name of the market |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7281,6 +8079,12 @@ Retrieve all cities from the Sportmonks Core API
 |   ↳ `latitude` | string | Latitude of the city |
 |   ↳ `longitude` | string | Longitude of the city |
 |   ↳ `geonameid` | number | Official geonameid of the city |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7359,6 +8163,12 @@ Retrieve all continents from the Sportmonks Core API
 |   ↳ `id` | number | Unique id of the continent |
 |   ↳ `name` | string | Name of the continent |
 |   ↳ `code` | string | Short code of the continent |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7395,6 +8205,12 @@ Retrieve all countries from the Sportmonks Core API
 |   ↳ `geonameid` | number | Official geonameid |
 |   ↳ `borders` | array | Neighbouring countries \(ISO3 codes\) |
 |   ↳ `image_path` | string | Image path to the country flag |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7476,6 +8292,12 @@ Retrieve your Sportmonks API usage aggregated per 5 minutes
 |   ↳ `remaining_requests` | number | Amount of requests remaining for the entity in the hourly rate limit |
 |   ↳ `period_start` | number | Timestamp representing the aggregation start time |
 |   ↳ `period_end` | number | Timestamp representing the aggregation end time |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7527,6 +8349,12 @@ Retrieve all regions from the Sportmonks Core API
 |   ↳ `id` | number | Unique id of the region |
 |   ↳ `country_id` | number | Country of the region |
 |   ↳ `name` | string | Name of the region |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7621,6 +8449,12 @@ Retrieve all types (reference data describing events, statistics, positions, etc
 |   ↳ `developer_name` | string | Developer name of the type |
 |   ↳ `group` | string | Group the type falls under |
 |   ↳ `description` | string | Description of the type |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7653,6 +8487,12 @@ Search for cities by name from the Sportmonks Core API
 |   ↳ `latitude` | string | Latitude of the city |
 |   ↳ `longitude` | string | Longitude of the city |
 |   ↳ `geonameid` | number | Official geonameid of the city |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7690,6 +8530,12 @@ Search for countries by name from the Sportmonks Core API
 |   ↳ `geonameid` | number | Official geonameid |
 |   ↳ `borders` | array | Neighbouring countries \(ISO3 codes\) |
 |   ↳ `image_path` | string | Image path to the country flag |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 
@@ -7718,6 +8564,12 @@ Search for regions by name from the Sportmonks Core API
 |   ↳ `id` | number | Unique id of the region |
 |   ↳ `country_id` | number | Country of the region |
 |   ↳ `name` | string | Name of the region |
+| `pagination` | object | Pagination metadata \(present on paginated endpoints\) |
+|   ↳ `count` | number | Number of results on the current page |
+|   ↳ `per_page` | number | Number of results per page |
+|   ↳ `current_page` | number | Current page number |
+|   ↳ `next_page` | string | URL of the next page of results |
+|   ↳ `has_more` | boolean | Whether more pages are available |
 
 </ReferenceDetails>
 

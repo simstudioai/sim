@@ -1,9 +1,19 @@
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
+import { createDeferred } from '@sim/testing/helpers/deferred'
+import type { MenuItemConstructorOptions } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Electron's global shortcuts, where another app may already hold some. */
 const keys = vi.hoisted(() => ({ bound: new Map<string, () => void>(), taken: new Set<string>() }))
-const notifications = vi.hoisted(() => [] as { title: string; click: () => void }[])
+const notifications = vi.hoisted(
+  () =>
+    [] as {
+      title: string
+      buttons: string[]
+      click: () => void
+      press: (button: string) => void
+    }[]
+)
 
 vi.mock('electron', async () => ({
   ...(await import('@/test/electron-mock')),
@@ -19,12 +29,20 @@ vi.mock('electron', async () => ({
   Notification: class {
     static isSupported = () => true
     private clicked = () => {}
-    constructor(private readonly options: { title: string }) {}
-    on(event: string, run: () => void) {
-      if (event === 'click') this.clicked = run
+    private acted = (_details: { actionIndex: number }) => {}
+    constructor(private readonly options: { title: string; actions: { text: string }[] }) {}
+    on(event: string, run: (details: { actionIndex: number }) => void) {
+      if (event === 'click') this.clicked = () => run({ actionIndex: 0 })
+      if (event === 'action') this.acted = run
     }
     show() {
-      notifications.push({ title: this.options.title, click: () => this.clicked() })
+      const buttons = this.options.actions.map(({ text }) => text)
+      notifications.push({
+        title: this.options.title,
+        buttons,
+        click: () => this.clicked(),
+        press: (button) => this.acted({ actionIndex: buttons.indexOf(button) }),
+      })
     }
     close() {}
   },
@@ -32,10 +50,15 @@ vi.mock('electron', async () => ({
 
 /** The recording itself, which has its own tests: here only what is shown of it matters. */
 const fake = vi.hoisted(() => ({
-  deps: null as unknown as Record<'onAccess' | 'onRecording', (value: unknown) => void>,
+  deps: null as unknown as Record<
+    'onAccess' | 'onRecording' | 'onSettled' | 'onMicrophones',
+    (value: unknown) => void
+  >,
   recording: null as unknown,
   access: null as unknown,
   calls: [] as string[],
+  /** How Sim says each meeting's summary is coming along; an error when it cannot say. */
+  summaries: new Map<string, unknown>(),
   /** What Sim answers the next starts with; a start goes through once these run out. */
   answers: [] as unknown[],
 }))
@@ -56,6 +79,7 @@ vi.mock('@/main/meetings/service', () => ({
     }
     return {
       getRecording: () => fake.recording,
+      hearing: () => null,
       access: () => fake.access,
       isRecording: () =>
         ['recording', 'paused'].includes(
@@ -72,6 +96,12 @@ vi.mock('@/main/meetings/service', () => ({
       keepRecording: call('keepRecording'),
       askStillRecording: call('ask'),
       callWentOn: call('went on'),
+      switchMicrophone: (deviceId: string | null) => fake.calls.push(`use ${deviceId}`),
+      readSummaryState: async ({ id }: { id: string }) => {
+        const state = fake.summaries.get(id)
+        if (state instanceof Error) throw state
+        return state
+      },
     }
   },
 }))
@@ -123,6 +153,7 @@ vi.mock('@/main/meetings/audio-use', () => ({
   },
 }))
 
+import { MeetingRequestError } from '@/main/meetings/client'
 import { createMeetings, type MeetingsDeps } from '@/main/meetings/feature'
 
 const RECORD = 'Control+Alt+R'
@@ -149,6 +180,10 @@ let trayShown: boolean
 /** The organization of what is on screen; `unknown` when it cannot be read. */
 let onScreen: string | null
 let meetings: ReturnType<typeof createMeetings>
+/** The routes opened in Sim's own window. */
+let opened: (string | undefined)[]
+/** How many times the app menu was asked to show something new. */
+let menuChanges: number
 
 function allow(allowed: boolean): void {
   fake.access = allowed ? { organizationId: 'org-1' } : null
@@ -171,6 +206,8 @@ beforeEach(() => {
   fake.access = null
   fake.calls = []
   fake.answers = []
+  fake.summaries.clear()
+  opened = []
   dialogs.shown = []
   dialogs.answer = 1
   pill.visible = false
@@ -179,16 +216,26 @@ beforeEach(() => {
   onScreen = null
   microphone.onChange = null
   settings = { meetingRecordShortcut: RECORD, meetingHideShortcut: HIDE }
+  menuChanges = 0
   meetings = createMeetings({
-    config: { get: (key: string) => settings[key], set: () => {} },
+    config: {
+      get: (key: string) => settings[key],
+      set: (key: string, value: unknown) => {
+        settings[key] = value
+      },
+    },
     origin: () => 'https://sim.test',
     appPages: () => [],
     onTrayChanged: () => {},
+    onMenuChanged: () => {
+      menuChanges += 1
+    },
     readOrganizationId: async () => {
       if (onScreen === 'unknown') throw new Error('The workspace could not be read')
       return onScreen
     },
     isTrayShown: () => trayShown,
+    openMainWindow: (route?: string) => opened.push(route),
     preferences: () => ({ notificationsEnabled: true, notificationSounds: false }),
     panelHost: {},
   } as unknown as MeetingsDeps)
@@ -201,6 +248,7 @@ describe('for someone who may not record', () => {
       expect(meetings.shortcuts()).toBeNull()
       expect(keys.bound.size).toBe(0)
       expect(microphone.onChange).toBeNull()
+      expect(meetings.meetingsMenu()).toBeNull()
     }
     meetings.bindShortcuts()
     nothing()
@@ -217,6 +265,69 @@ describe('for someone who may not record', () => {
     show({})
     allow(false)
     expect(trayLabels()).toContain('Stop Recording')
+  })
+})
+
+/** An item of the app menu's Meetings submenu, by its label. */
+function meetingsItem(label: string): MenuItemConstructorOptions | undefined {
+  const submenu = meetings.meetingsMenu()?.submenu as MenuItemConstructorOptions[] | undefined
+  return submenu?.find((item) => item.label === label)
+}
+
+describe('choosing a microphone', () => {
+  const USB = { deviceId: 'usb', label: 'USB Mic' }
+  const BUILT_IN = { deviceId: 'built-in', label: 'MacBook Pro Microphone' }
+  const submenu = () => meetingsItem('Microphone')?.submenu as MenuItemConstructorOptions[]
+  const items = () =>
+    submenu()
+      .filter(({ type, enabled }) => type !== 'separator' && enabled !== false)
+      .map(({ label, checked }) => `${checked ? '✓ ' : ''}${label}`)
+
+  it('lists the microphones the recorder saw, and switches to the one chosen at once', () => {
+    allow(true)
+    expect(menuChanges).toBe(1)
+    expect(items()).toEqual(['✓ System Default'])
+    fake.deps.onMicrophones([BUILT_IN, USB])
+    expect(menuChanges).toBe(2)
+    fake.deps.onMicrophones([BUILT_IN, USB])
+    expect(menuChanges).toBe(2)
+    expect(items()).toEqual(['✓ System Default', 'MacBook Pro Microphone', 'USB Mic'])
+
+    submenu()[2].click?.({} as never, undefined, {} as never)
+    expect(menuChanges).toBe(3)
+    submenu()[2].click?.({} as never, undefined, {} as never)
+    expect(fake.calls).toEqual(['use usb', 'use usb'])
+    expect(menuChanges).toBe(3)
+    expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
+  })
+
+  it('finds the chosen microphone again by name once the recorder names it anew', () => {
+    settings.meetingMicrophone = { deviceId: 'last-launch', label: USB.label }
+    allow(true)
+    const changes = menuChanges
+    fake.deps.onMicrophones([BUILT_IN, USB])
+    expect(fake.calls).toEqual(['use usb'])
+    expect(menuChanges).toBe(changes + 1)
+    expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
+  })
+
+  it('does not guess between microphones of the same name', () => {
+    settings.meetingMicrophone = { deviceId: 'last-launch', label: USB.label }
+    allow(true)
+    fake.deps.onMicrophones([USB, { deviceId: 'usb-2', label: USB.label }])
+    expect(fake.calls).toEqual([])
+  })
+
+  it('keeps a chosen microphone that is unplugged, for when it is back', () => {
+    settings.meetingMicrophone = USB
+    allow(true)
+    fake.deps.onMicrophones([BUILT_IN])
+    expect(items()).toEqual(['System Default', 'MacBook Pro Microphone', '✓ USB Mic'])
+
+    const changes = menuChanges
+    submenu()[0].click?.({} as never, undefined, {} as never)
+    expect(menuChanges).toBe(changes + 1)
+    expect(items()).toEqual(['✓ System Default', 'MacBook Pro Microphone'])
   })
 })
 
@@ -284,15 +395,12 @@ describe('recording', () => {
     expect(dialogs.shown).toEqual(["Can't reach Sim. Check your connection and try again."])
   })
 
-  it.each([
-    [false, "You're recording on another Mac."],
-    [true, "You're already recording on this Mac."],
-  ])('asks before ending a recording in the way (on this Mac: %s)', async (onThisDevice, asked) => {
+  it('asks before ending a recording on another Mac', async () => {
     allow(true)
-    const inTheWay = { id: 'm', title: 'Standup', startedAt: RECORDING.startedAt, onThisDevice }
+    const inTheWay = { id: 'm', title: 'Standup', startedAt: RECORDING.startedAt }
     fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
     await press()
-    expect(dialogs.shown).toEqual([asked])
+    expect(dialogs.shown).toEqual(["You're recording on another Mac"])
     expect(fake.calls).toEqual(['record in org-1'])
 
     fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
@@ -366,11 +474,33 @@ describe('the pill', () => {
     expect(pill.visible).toBe(false)
   })
 
-  it('goes once a stopped meeting can no longer be resumed', () => {
+  it('goes once what the person stopped is saved, leaving Resume in the menu bar', () => {
     allow(true)
-    show({ phase: 'stopped', resumableUntil: new Date(Date.now() + 60_000).toISOString() })
+    show({})
+    show({ phase: 'saving', cannotSave: true })
     expect(pill.visible).toBe(true)
-    vi.advanceTimersByTime(60_000)
+    show({ phase: 'stopped', resumableUntil: new Date(Date.now() + 60_000).toISOString() })
+    expect(pill.visible).toBe(false)
+    expect(trayLabels()).toContain('Resume Recording')
+  })
+
+  it('tells of a recording that stopped by itself until it can no longer be resumed', () => {
+    allow(true)
+    const resumableUntil = new Date(Date.now() + 30 * 60_000).toISOString()
+    show({ phase: 'stopped', notice: 'call_ended', resumableUntil })
+    vi.advanceTimersByTime(30 * 60_000 - 1)
+    expect(pill.visible).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(pill.visible).toBe(false)
+  })
+
+  it('tells for a minute of a recording that stopped by itself for good', () => {
+    allow(true)
+    show({})
+    show({ phase: 'stopped', notice: 'deleted' })
+    vi.advanceTimersByTime(60_000 - 1)
+    expect(pill.visible).toBe(true)
+    vi.advanceTimersByTime(1)
     expect(pill.visible).toBe(false)
   })
 })
@@ -402,6 +532,86 @@ describe('calls', () => {
     expect(fake.calls).toEqual(['ask', 'keepRecording'])
   })
 
+  const titles = () => notifications.map(({ title }) => title)
+
+  it('asks whether it is still recording by notification, once, only while the pill is not asking', () => {
+    allow(true)
+    show({})
+    show({ prompt: 'still_recording' })
+    expect([titles(), pill.visible]).toEqual([[], true])
+    show({ prompt: 'still_recording', cannotSave: true, unsentLines: 3 })
+    show({ prompt: 'still_recording', cannotSave: true, unsentLines: 4 })
+    expect(titles()).toEqual(['Still recording?'])
+  })
+
+  it('asks whether it is still recording by notification while the meeting window is open', () => {
+    allow(true)
+    show({})
+    meetings.openWindow()
+    show({ prompt: 'still_recording' })
+    expect(titles()).toEqual(['Still recording?'])
+  })
+
+  describe('the offer to record', () => {
+    const FACETIME = { pid: 11, bundleId: 'com.apple.FaceTime', input: true, output: true }
+    /** A call in this app that goes on long enough to be offered, then ends. */
+    const call = (app: typeof ZOOM) => {
+      microphone.onChange?.([app])
+      vi.advanceTimersByTime(5_000)
+      microphone.onChange?.([])
+      vi.advanceTimersByTime(61_000)
+    }
+    const askToRecord = (checked: boolean) =>
+      meetingsItem('Ask to Record Calls')?.click?.({ checked } as never, undefined, {} as never)
+
+    it('is not made again for an app the person said not to ask about', () => {
+      allow(true)
+      call(ZOOM)
+      expect(notifications.map(({ buttons }) => buttons)).toEqual([
+        ['Record', "Don't ask for Zoom"],
+      ])
+      notifications[0].press("Don't ask for Zoom")
+      call(ZOOM)
+      expect(notifications).toHaveLength(1)
+      call(FACETIME)
+      expect(notifications[1]?.buttons).toEqual(['Record', "Don't ask for FaceTime"])
+    })
+
+    it('is never made while turned off, and is made again once turned on', () => {
+      allow(true)
+      askToRecord(false)
+      expect(meetingsItem('Ask to Record Calls')?.checked).toBe(false)
+      call(ZOOM)
+      expect(notifications).toHaveLength(0)
+
+      askToRecord(true)
+      expect(meetingsItem('Ask to Record Calls')?.checked).toBe(true)
+      call(ZOOM)
+      expect(notifications).toHaveLength(1)
+    })
+
+    it('is made again for one muted app once unmuted, and not for the others', () => {
+      allow(true)
+      expect(meetingsItem('Muted Apps')).toBeUndefined()
+      call(ZOOM)
+      notifications[0].press("Don't ask for Zoom")
+      call(FACETIME)
+      notifications[1].press("Don't ask for FaceTime")
+      const muted = () => meetingsItem('Muted Apps')?.submenu as MenuItemConstructorOptions[]
+      expect(muted().map(({ label }) => label)).toEqual([
+        'Ask Again in Zoom',
+        'Ask Again in FaceTime',
+      ])
+
+      muted()[0].click?.({} as never, undefined, {} as never)
+      expect(muted().map(({ label }) => label)).toEqual(['Ask Again in FaceTime'])
+      call(FACETIME)
+      expect(notifications).toHaveLength(2)
+      call(ZOOM)
+      expect(notifications).toHaveLength(3)
+    })
+  })
+
   it('stops the recording when the call is over', () => {
     allow(true)
     microphone.onChange?.([ZOOM])
@@ -410,5 +620,103 @@ describe('calls', () => {
     microphone.onChange?.([])
     vi.advanceTimersByTime(60_000)
     expect(fake.calls).toEqual(['stop'])
+  })
+})
+
+describe('the summary of a meeting that stopped', () => {
+  const waiting = { title: 'Meeting on Jan 1', status: 'waiting' }
+  const written = { title: 'Launch plan', status: 'written' }
+  const titles = () => notifications.map(({ title }) => title)
+  const READY = 'Your meeting summary is ready'
+  const later = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  const over = () => fake.deps.onSettled({ organizationId: 'org-1', id: 'meeting-1' })
+
+  beforeEach(() => {
+    allow(true)
+    show({})
+  })
+
+  it('is told of once, when it is there, and opens the meeting', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    await later(30_000)
+    expect(titles()).toEqual([])
+    fake.summaries.set('meeting-1', written)
+    await later(10 * 60_000)
+    expect(titles()).toEqual([READY])
+    notifications[0].click()
+    expect(opened).toEqual(['/o/org-1/meetings/meeting-1'])
+  })
+
+  it('is still told of while the next meeting is recorded', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    show({ meetingId: 'meeting-2' })
+    await later(5_000)
+    fake.summaries.set('meeting-1', written)
+    await later(10_000)
+    expect(titles()).toEqual([READY])
+  })
+
+  it('is not waited for once the meeting goes on, or the person signs out', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    show({ phase: 'recording', capture: 2 })
+    fake.summaries.set('meeting-1', written)
+    await later(60_000)
+    expect(titles()).toEqual([])
+
+    over()
+    allow(false)
+    await later(60_000)
+    expect(titles()).toEqual([])
+  })
+
+  it('is not told of when the meeting goes on while Sim is being asked', async () => {
+    const answer = createDeferred<unknown>()
+    fake.summaries.set('meeting-1', answer.promise)
+    over()
+    await later(10_000)
+    show({ phase: 'recording', capture: 2 })
+    answer.resolve(written)
+    await later(60_000)
+    expect(titles()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('is still told of when the Mac slept through it and wakes up offline', async () => {
+    fake.summaries.set('meeting-1', new MeetingRequestError('unreachable', 'offline'))
+    over()
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await later(10_000)
+    fake.summaries.set('meeting-1', written)
+    await later(60_000)
+    expect(titles()).toEqual([READY])
+  })
+
+  it('is waited for through a lost connection, and says when it failed', async () => {
+    fake.summaries.set('meeting-1', new MeetingRequestError('unreachable', 'offline'))
+    over()
+    await later(60_000)
+    expect(titles()).toEqual([])
+    fake.summaries.set('meeting-1', { title: 'Meeting on Jan 1', status: 'failed' })
+    await later(60_000)
+    expect(titles()).toEqual(["The meeting summary couldn't be written"])
+  })
+
+  it('is not waited for without end', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    await later(25 * 60_000)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('is told of by nothing when there is none to come', async () => {
+    fake.summaries.set('meeting-1', { title: 'Meeting on Jan 1', status: 'none' })
+    over()
+    await later(60_000)
+    expect(titles()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

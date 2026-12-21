@@ -23,6 +23,7 @@ import {
 import {
   isReadOnlyApiKeyPrincipal,
   isUserCredentialPrincipal,
+  type OAuthAccessTokenPrincipal,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -38,17 +39,13 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
+import { actionableApiKeyError, READ_ONLY_API_KEY_DENIED } from '@/lib/api-key/policy-messages'
 import {
   mcpJsonRpcNotificationSchema,
   mcpJsonRpcRequestSchema,
   mcpServeRouteParamsSchema,
   mcpToolCallParamsSchema,
 } from '@/lib/api/contracts/mcp'
-import {
-  API_KEY_EXPIRED,
-  PERSONAL_KEY_DENIED,
-  READ_ONLY_API_KEY_DENIED,
-} from '@/lib/api-key/policy-messages'
 import { type AuthResult, checkHybridAuth } from '@/lib/auth/hybrid'
 import {
   InvalidOAuthAccessTokenError,
@@ -67,7 +64,13 @@ import {
   type BillingAttributionSnapshot,
   resolveBillingAttribution,
 } from '@/lib/billing/core/attribution'
-import { ForbiddenOperationError, requireUserCredentialCapabilities } from '@/lib/core/application'
+import {
+  InsufficientScopeError,
+  NoWorkspaceAccessError,
+  userCredentialRefusalError,
+  WorkspaceApiKeyScopeAuthorizationError,
+} from '@/lib/core/application'
+import { ReadOnlyApiKeyError } from '@/lib/core/application/oauth-authorization'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -81,6 +84,11 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
+import {
+  recordPublicServeRefusal,
+  recordServeRefusal,
+  recordUnplacedServeRefusal,
+} from '@/lib/mcp/application/serve-refusals'
 import {
   MAX_MCP_PARAMETER_SCHEMA_BYTES,
   MAX_MCP_TOOLS_LIST_RESPONSE_BYTES,
@@ -582,7 +590,7 @@ function insufficientScopeResponse(
 async function authenticateMcpServeRequest(
   request: NextRequest,
   serverId: string
-): Promise<AuthResult | 'invalid_token' | 'insufficient_scope'> {
+): Promise<AuthResult | 'invalid_token' | { insufficientScope: OAuthAccessTokenPrincipal }> {
   const bearer = parseBearerToken(request.headers)
   if (!bearer?.startsWith(OAUTH_ACCESS_TOKEN_PREFIX) || request.headers.has('x-api-key')) {
     return checkHybridAuth(request, { requireWorkflowId: false })
@@ -591,7 +599,9 @@ async function authenticateMcpServeRequest(
     const principal = await verifyOAuthAccessToken(bearer, {
       resource: buildWorkflowMcpServerUrl(serverId),
     })
-    if (!oauthScopeSatisfies(principal.scopes, OAUTH_API_READ_SCOPE)) return 'insufficient_scope'
+    if (!oauthScopeSatisfies(principal.scopes, OAUTH_API_READ_SCOPE)) {
+      return { insufficientScope: principal }
+    }
     return { success: true, userId: principal.userId, principal }
   } catch (error) {
     if (!(error instanceof InvalidOAuthAccessTokenError)) throw error
@@ -611,9 +621,12 @@ async function authorizeMcpServeRequest(
   if (server.isPublic) {
     // The public-API gate, checked per request so a revocation reaches servers already public.
     try {
-      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId)
+      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId, {
+        grants: false,
+      })
     } catch (error) {
       if (!(error instanceof PublicApiNotAllowedError)) throw error
+      recordPublicServeRefusal(server)
       return {
         response: NextResponse.json(
           { error: 'Public access to this MCP server is disabled' },
@@ -626,7 +639,11 @@ async function authorizeMcpServeRequest(
 
   const auth = await authenticateMcpServeRequest(request, server.id)
   if (auth === 'invalid_token') return { response: unauthorizedResponse(server.id, true) }
-  if (auth === 'insufficient_scope') {
+  if ('insufficientScope' in auth) {
+    recordUnplacedServeRefusal(
+      auth.insufficientScope,
+      new InsufficientScopeError(OAUTH_API_READ_SCOPE)
+    )
     return {
       response: insufficientScopeResponse(server.id, OAUTH_API_READ_SCOPE, {
         error: `This server requires the ${OAUTH_API_READ_SCOPE} scope`,
@@ -634,9 +651,8 @@ async function authorizeMcpServeRequest(
     }
   }
   if (!auth.success || !auth.userId) {
-    const expired = auth.error === API_KEY_EXPIRED
     return {
-      response: unauthorizedResponse(server.id, false, expired ? API_KEY_EXPIRED : undefined),
+      response: unauthorizedResponse(server.id, false, actionableApiKeyError(auth.error)),
     }
   }
   if (!auth.principal) {
@@ -645,7 +661,9 @@ async function authorizeMcpServeRequest(
 
   if (server.isPublic) return {}
 
+  const { principal } = auth
   if (auth.apiKeyType === 'workspace' && auth.workspaceId !== server.workspaceId) {
+    recordServeRefusal(server, principal, new WorkspaceApiKeyScopeAuthorizationError())
     return { response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   }
 
@@ -655,36 +673,26 @@ async function authorizeMcpServeRequest(
     server.workspaceId
   )
   if (workspacePermission === null) {
+    recordServeRefusal(server, principal, new NoWorkspaceAccessError())
     return { response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   }
 
   /**
    * The in-process execution service receives the resolved actor, not the
-   * caller's original credential type, so enforce the workspace personal-key
-   * policy at this authenticated MCP boundary. OAuth tokens are the same
-   * authorization class as personal keys.
+   * caller's original credential type, and this route never enters the
+   * workspace funnel, so it applies the funnel's credential checks here. OAuth
+   * tokens are the same authorization class as personal keys.
    */
-  const isUserCredential = isUserCredentialPrincipal(auth.principal)
-  if (isUserCredential && !server.workspaceAllowsPersonalApiKeys) {
-    return {
-      response: NextResponse.json({ error: PERSONAL_KEY_DENIED }, { status: 403 }),
-    }
-  }
-  /**
-   * permission-group-enforced: personal_api_key.use, oauth_apps.use, cli.use, oauth_apps.client —
-   * this route never enters the workspace funnel, so it applies the same credential checks
-   * the funnel does before running a workflow as the caller.
-   */
-  if (isUserCredentialPrincipal(auth.principal)) {
-    try {
-      await requireUserCredentialCapabilities(auth.principal, {
-        workspaceId: server.workspaceId,
-        workspaceOrganizationId: server.workspaceOrganizationId,
-        allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
-      })
-    } catch (error) {
-      if (!(error instanceof ForbiddenOperationError)) throw error
-      return { response: NextResponse.json({ error: error.message }, { status: 403 }) }
+  const isUserCredential = isUserCredentialPrincipal(principal)
+  if (isUserCredential) {
+    const refusal = await userCredentialRefusalError(principal, {
+      workspaceId: server.workspaceId,
+      workspaceOrganizationId: server.workspaceOrganizationId,
+      allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
+    })
+    if (refusal) {
+      recordServeRefusal(server, principal, refusal)
+      return { response: NextResponse.json({ error: refusal.message }, { status: 403 }) }
     }
   }
 
@@ -692,7 +700,7 @@ async function authorizeMcpServeRequest(
     executeAuthContext: {
       userId: auth.userId,
       useAuthenticatedUserAsActor: isUserCredential,
-      principal: auth.principal,
+      principal,
     },
   }
 }
@@ -703,11 +711,12 @@ async function authorizeMcpServeRequest(
  */
 function insufficientToolCallScopeResponse(
   id: RequestId,
-  serverId: string,
+  server: WorkflowMcpServeServer,
   executeAuthContext: ExecuteAuthContext | null
 ): NextResponse | null {
   const principal = executeAuthContext?.principal
   if (principal && isReadOnlyApiKeyPrincipal(principal)) {
+    recordServeRefusal(server, principal, new ReadOnlyApiKeyError())
     return NextResponse.json(
       createError(id, ErrorCode.InvalidRequest, READ_ONLY_API_KEY_DENIED, {
         code: 'READ_ONLY_API_KEY',
@@ -717,8 +726,9 @@ function insufficientToolCallScopeResponse(
   }
   if (principal?.kind !== 'oauth_access_token') return null
   if (oauthScopeSatisfies(principal.scopes, OAUTH_API_WRITE_SCOPE)) return null
+  recordServeRefusal(server, principal, new InsufficientScopeError(OAUTH_API_WRITE_SCOPE))
   return insufficientScopeResponse(
-    serverId,
+    server.id,
     OAUTH_API_WRITE_SCOPE,
     createError(
       id,
@@ -874,7 +884,7 @@ export const POST = withRouteHandler(
           return handleToolsList(id, serverId, rpcParams)
 
         case 'tools/call': {
-          const scopeResponse = insufficientToolCallScopeResponse(id, serverId, executeAuthContext)
+          const scopeResponse = insufficientToolCallScopeResponse(id, server, executeAuthContext)
           if (scopeResponse) return scopeResponse
 
           const paramsValidation = mcpToolCallParamsSchema.safeParse(rpcParams)

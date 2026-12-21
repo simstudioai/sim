@@ -6,8 +6,9 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq, isNull, or } from 'drizzle-orm'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -40,8 +41,10 @@ import {
   accessRequestScopeKey,
   beginAccessRequestFiling,
   decideAccessRequest,
+  findLivePendingWorkspaceBudgetRequest,
   findPendingAccessRequest,
   insertAccessRequest,
+  isStillWorkspaceAdminWhoFiled,
 } from '@/ee/access-requests/lib/filing'
 import {
   evaluateAccessRequestTarget,
@@ -61,6 +64,7 @@ import {
   describeAccessRequestTarget,
   getAccessRequestTargetKey,
   validateAccessRequestTarget,
+  WORKSPACE_BUDGET_TARGET_KEY,
   WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/ee/access-requests/lib/targets'
 import type {
@@ -73,6 +77,7 @@ import type {
   CreateAccessRequestInput,
   DiscoverAccessRequestsInput,
 } from '@/ee/access-requests/lib/types'
+import { loadWorkspaceScope } from '@/ee/access-requests/lib/workspace-scope'
 
 function requireOrganization(organizationId: string | null): string {
   if (!organizationId)
@@ -129,15 +134,43 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
     const organizationId = context.organizationId
     if (!organizationId)
       return { enabled: false, organizationId, entries: [], total: 0, hasMore: false }
-    const enabled = await isAccessRequestEnabled(organizationId, executor)
-    const catalog = await loadAccessRequestCatalog(
-      {
-        userId: subjectUserId,
-        organizationId,
-        workspaceId: context.workspaceId,
-      },
-      input.targetKind
-    )
+    const [enabled, catalog, policy, pending] = await Promise.all([
+      isAccessRequestEnabled(organizationId, executor),
+      loadAccessRequestCatalog(
+        {
+          userId: subjectUserId,
+          organizationId,
+          workspaceId: context.workspaceId,
+        },
+        input.targetKind
+      ),
+      /** Only a budget is asked about: it reads no group policy, so none is loaded. */
+      input.targetKind === 'workspace_usage_limit'
+        ? { entitled: false, group: null, grantItems: [], limit: null }
+        : loadAccessRequestPolicy(executor, context, subjectUserId),
+      executor
+        .select({
+          id: permissionAccessRequest.id,
+          targetKey: permissionAccessRequest.targetKey,
+          membershipId: permissionAccessRequest.membershipId,
+          groupId: permissionAccessRequest.groupId,
+          workspaceId: permissionAccessRequest.workspaceId,
+        })
+        .from(permissionAccessRequest)
+        .where(
+          and(
+            eq(permissionAccessRequest.organizationId, organizationId),
+            eq(permissionAccessRequest.requesterId, subjectUserId),
+            or(
+              eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input)),
+              eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(organizationId))
+            ),
+            eq(permissionAccessRequest.status, 'pending'),
+            input.targetKey ? eq(permissionAccessRequest.targetKey, input.targetKey) : undefined
+          )
+        )
+        .limit(ACCESS_REQUEST_MAX_PENDING),
+    ])
     const search = input.search?.toLowerCase() ?? ''
     const targets = listAccessRequestTargets(catalog).filter((target) => {
       const description = describeAccessRequestTarget(target, catalog)
@@ -150,29 +183,6 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       )
     })
     const offset = input.offset ?? 0
-    const policy = await loadAccessRequestPolicy(executor, context, subjectUserId)
-    const pending = await executor
-      .select({
-        id: permissionAccessRequest.id,
-        targetKey: permissionAccessRequest.targetKey,
-        membershipId: permissionAccessRequest.membershipId,
-        groupId: permissionAccessRequest.groupId,
-        workspaceId: permissionAccessRequest.workspaceId,
-      })
-      .from(permissionAccessRequest)
-      .where(
-        and(
-          eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, subjectUserId),
-          or(
-            eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input)),
-            eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(organizationId))
-          ),
-          eq(permissionAccessRequest.status, 'pending'),
-          input.targetKey ? eq(permissionAccessRequest.targetKey, input.targetKey) : undefined
-        )
-      )
-      .limit(ACCESS_REQUEST_MAX_PENDING)
     const pendingMemberLimit = pending.find((row) => row.targetKey === 'usage_limit:member')
     const memberLimitMembershipMatches = pendingMemberLimit
       ? await hasCurrentMemberLimitMembership(executor, context, subjectUserId, pendingMemberLimit)
@@ -182,11 +192,17 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         .filter((row) =>
           row.targetKey === 'usage_limit:member'
             ? memberLimitMembershipMatches
-            : row.membershipId === context.membershipId &&
+            : row.targetKey !== WORKSPACE_BUDGET_TARGET_KEY &&
+              row.membershipId === context.membershipId &&
               row.groupId === (policy.group?.permissionGroupId ?? null)
         )
         .map((row) => [row.targetKey, row.id])
     )
+    /** A workspace shares one budget request among its admins, whoever filed it. */
+    const pendingBudget =
+      context.workspaceId && targets.some((target) => target.kind === 'workspace_usage_limit')
+        ? await findLivePendingWorkspaceBudgetRequest(executor, organizationId, context.workspaceId)
+        : undefined
     const entries: AccessRequestDiscovery['entries'] = []
     for (const target of targets) {
       const result = await evaluateAccessRequestTarget(
@@ -205,7 +221,17 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         label: describeAccessRequestTarget(target, catalog)!.label,
         state: result.state,
         reason: result.reason,
-        pendingRequestId: pendingByTarget.get(getAccessRequestTargetKey(target)) ?? null,
+        ...(target.kind === 'workspace_usage_limit'
+          ? {
+              pendingRequestId: pendingBudget?.id ?? null,
+              pendingRequestByAnother: Boolean(
+                pendingBudget && pendingBudget.requesterId !== subjectUserId
+              ),
+            }
+          : {
+              pendingRequestId: pendingByTarget.get(getAccessRequestTargetKey(target)) ?? null,
+              pendingRequestByAnother: false,
+            }),
       })
     }
     if (input.sortOrder) {
@@ -295,12 +321,11 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       target.kind === 'usage_limit'
         ? memberLimitScopeKey(organizationId)
         : accessRequestScopeKey(input.scope)
-    const currentPolicy = await loadAccessRequestPolicy(
-      executor,
-      context,
-      subjectUserId,
-      prepared.entitled
-    )
+    /** A budget request reads no group policy: a workspace's admins may ask whatever governs them. */
+    const budgetWorkspaceId = target.kind === 'workspace_usage_limit' ? context.workspaceId : null
+    const currentPolicy = budgetWorkspaceId
+      ? undefined
+      : await loadAccessRequestPolicy(executor, context, subjectUserId, prepared.entitled)
     const policy = await evaluateAccessRequestTarget(
       executor,
       context,
@@ -312,11 +337,14 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     )
     const pending = await findPendingAccessRequest(executor, {
       organizationId,
-      requesterId: subjectUserId,
+      requesterId: budgetWorkspaceId ? undefined : subjectUserId,
       scopeKey,
       targetKey,
     })
-    let pendingMembershipMatches = pending?.membershipId === requestMembershipId
+    let pendingMembershipMatches =
+      pending && budgetWorkspaceId
+        ? await isStillWorkspaceAdminWhoFiled(executor, pending, budgetWorkspaceId)
+        : pending?.membershipId === requestMembershipId
     if (
       pending &&
       target.kind === 'usage_limit' &&
@@ -377,6 +405,9 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
             : 'The member cannot request this item'
       )
     const filer = await describeFiler(executor, actor, subjectUserId)
+    const budgetWorkspace = budgetWorkspaceId
+      ? await loadWorkspaceScope(executor, budgetWorkspaceId, organizationId)
+      : null
     const row = await insertAccessRequest(
       executor,
       {
@@ -386,7 +417,10 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         scopeKey,
         targetKey,
         target,
-        targetLabel: describeAccessRequestTarget(target, catalog)!.label,
+        /** Workspace names have no length cap; a request's label does. */
+        targetLabel: budgetWorkspace?.name
+          ? `${truncateAtCodePoint(budgetWorkspace.name, 200)} credit budget`
+          : describeAccessRequestTarget(target, catalog)!.label,
         membershipId: requestMembershipId,
         groupId: policy.group?.permissionGroupId ?? null,
         groupName: policy.group?.groupName ?? null,
@@ -516,14 +550,30 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
      * inviter withdraws a membership request as an admin of its workspace, and anyone else with
      * the organization's.
      */
-    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && row.workspaceId)
-      await assertWorkspaceAdmin(executor, callerUserId, row.workspaceId, row.organizationId)
+    const { workspaceId, organizationId } = row
+    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && workspaceId)
+      await withRefusalAudit(
+        {
+          principal,
+          operation: accessRequestOperations.cancel,
+          target: { workspaceId, organizationId },
+        },
+        () => assertWorkspaceAdmin(executor, callerUserId, workspaceId, organizationId)
+      )
     else if (filedForAnother)
-      await authorizeOrganizationAuthority(
-        principal,
-        fileForMemberOperation,
-        { organizationId: row.organizationId },
-        { executor, forUpdate: true }
+      await withRefusalAudit(
+        {
+          principal,
+          operation: accessRequestOperations.cancel,
+          target: { workspaceId: null, organizationId },
+        },
+        () =>
+          authorizeOrganizationAuthority(
+            principal,
+            fileForMemberOperation,
+            { organizationId },
+            { executor, forUpdate: true }
+          )
       )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }

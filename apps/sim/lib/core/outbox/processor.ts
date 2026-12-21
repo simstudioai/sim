@@ -7,8 +7,9 @@ import {
 } from '@/lib/core/outbox/constants'
 import { OUTBOX_HANDLER_GROUPS } from '@/lib/core/outbox/handlers'
 import { pruneCompletedOutboxEvents } from '@/lib/core/outbox/retention'
-import { type ProcessOutboxResult, processOutboxEvents } from '@/lib/core/outbox/service'
+import { processOutboxEvents, type ProcessOutboxResult } from '@/lib/core/outbox/service'
 import { DeadlineExceededError } from '@/lib/core/utils/deadline'
+import { sweepGleanImports } from '@/lib/glean/import/sweep'
 import { getConnectorFailureDiagnostic } from '@/lib/knowledge/connectors/error'
 import { recoverKnowledgeDocumentProcessing } from '@/lib/knowledge/documents/processing-recovery'
 import { pruneOrganizationWebhookHistory } from '@/lib/organization-webhooks'
@@ -56,6 +57,12 @@ export async function runOutboxProcessor(): Promise<OutboxProcessorResult> {
     reapedBackgroundWork = await reapStaleBackgroundWork(db)
   } catch (error) {
     logger.error('Background-work reap failed', { error: toError(error).message })
+  }
+
+  try {
+    await sweepGleanImports()
+  } catch (error) {
+    logger.error('Glean import sweep failed', { error: toError(error).message })
   }
 
   let prunedEvents = 0

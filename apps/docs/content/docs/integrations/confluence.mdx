@@ -86,10 +86,6 @@ Retrieve content from Confluence pages using the Confluence API.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `ts` | string | ISO 8601 timestamp of the operation |
-| `labels` | array | Labels on the content \(first 50\) |
-|   ↳ `id` | string | Unique label identifier |
-|   ↳ `name` | string | Label name |
-|   ↳ `prefix` | string | Label prefix/type \(e.g., global, my, team\) |
 | `pageId` | string | Confluence page ID |
 | `title` | string | Page title |
 | `content` | string | Page content with HTML tags stripped |
@@ -100,11 +96,16 @@ Retrieve content from Confluence pages using the Confluence API.
 | `ownerId` | string | Account ID of the current page owner |
 | `lastOwnerId` | string | Account ID of the previous page owner |
 | `parentType` | string | Type of the parent content \(e.g., page, whiteboard, database, embed, folder\) |
+| `labels` | array | Labels on the content \(first 50\) |
+|   ↳ `id` | string | Unique label identifier |
+|   ↳ `name` | string | Label name |
+|   ↳ `prefix` | string | Label prefix/type \(e.g., global, my, team\) |
 | `createdAt` | string | ISO 8601 timestamp when the page was created |
 | `url` | string | URL to view the page in Confluence |
 | `body` | object | Raw page body content in storage format |
-|   ↳ `value` | string | The content value in the specified format |
-|   ↳ `representation` | string | Content representation type |
+|   ↳ `storage` | object | Body in storage format \(Confluence markup\) |
+|     ↳ `value` | string | The content value in the specified format |
+|     ↳ `representation` | string | Content representation type |
 | `version` | object | Page version information |
 |   ↳ `number` | number | Version number |
 |   ↳ `message` | string | Version message |
@@ -406,8 +407,9 @@ Get details about a specific version of a Confluence page.
 |   ↳ `prevVersion` | number | Previous version number |
 |   ↳ `nextVersion` | number | Next version number |
 | `body` | object | Raw page body content in storage format at this version |
-|   ↳ `value` | string | The content value in the specified format |
-|   ↳ `representation` | string | Content representation type |
+|   ↳ `storage` | object | Body in storage format \(Confluence markup\) |
+|     ↳ `value` | string | The content value in the specified format |
+|     ↳ `representation` | string | Content representation type |
 
 </ReferenceDetails>
 
@@ -644,10 +646,6 @@ Get a specific Confluence blog post by ID, including its content.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `ts` | string | ISO 8601 timestamp of the operation |
-| `labels` | array | Labels on the content \(first 50\) |
-|   ↳ `id` | string | Unique label identifier |
-|   ↳ `name` | string | Label name |
-|   ↳ `prefix` | string | Label prefix/type \(e.g., global, my, team\) |
 | `id` | string | Blog post ID |
 | `title` | string | Blog post title |
 | `status` | string | Blog post status |
@@ -671,6 +669,10 @@ Get a specific Confluence blog post by ID, including its content.
 |     ↳ `value` | string | The content value in the specified format |
 |     ↳ `representation` | string | Content representation type |
 | `webUrl` | string | URL to view the blog post |
+| `labels` | array | Labels on the content \(first 50\) |
+|   ↳ `id` | string | Unique label identifier |
+|   ↳ `name` | string | Label name |
+|   ↳ `prefix` | string | Label prefix/type \(e.g., global, my, team\) |
 
 </ReferenceDetails>
 

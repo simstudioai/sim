@@ -129,6 +129,12 @@ export function AccessControl({
   const selectedGroup = selectedGroupId
     ? permissionGroups.find((group) => group.id === selectedGroupId)
     : undefined
+  /** Workspace id → the non-default group listing it, other than the one being edited. */
+  const claimedBy = new Map(
+    permissionGroups
+      .filter((group) => !group.isDefault && group.id !== selectedGroupId)
+      .flatMap((group) => group.workspaces.map((ws) => [ws.id, group.name] as const))
+  )
 
   const handleCreatePermissionGroup = async () => {
     if (!newGroupName.trim() || !organizationId) return
@@ -218,6 +224,8 @@ export function AccessControl({
           key={selectedGroup.id}
           group={selectedGroup}
           unavailableFeatures={permissionGroupsData?.unavailableFeatures ?? []}
+          hasDefaultGroup={permissionGroups.some((group) => group.isDefault)}
+          claimedBy={claimedBy}
           organizationId={organizationId}
           workspaceId={workspaceId}
           onBack={closeGroupDetail}
@@ -249,12 +257,8 @@ export function AccessControl({
                   title={group.name}
                   description={
                     group.isDefault
-                      ? 'Everyone in the organization'
-                      : `${
-                          group.memberCount === 0
-                            ? 'All members'
-                            : `${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`
-                        } · ${group.workspaces.length} workspace${
+                      ? 'Workspaces no other group lists, and account settings'
+                      : `${group.workspaces.length} workspace${
                           group.workspaces.length === 1 ? '' : 's'
                         }`
                   }
@@ -294,7 +298,7 @@ export function AccessControl({
             onChange={(value) => setNewGroupDescription(value)}
             placeholder='e.g., Limited access for marketing users'
           />
-          <ChipModalField type='custom' title='Membership'>
+          <ChipModalField type='custom' title='Scope'>
             <div className='flex items-center gap-2'>
               <Checkbox
                 id='default-group'
@@ -314,7 +318,11 @@ export function AccessControl({
             type='custom'
             title='Workspaces'
             hint={
-              newGroupIsDefault ? undefined : 'Applies to all members of the selected workspaces.'
+              newGroupIsDefault
+                ? undefined
+                : newGroupWorkspaces.length > 0
+                  ? 'Applies to everyone in the selected workspaces.'
+                  : 'Without workspaces, the group restricts no one.'
             }
           >
             {(aria) => (
@@ -326,7 +334,7 @@ export function AccessControl({
                 onChange={setNewGroupWorkspaces}
                 disabled={newGroupIsDefault}
                 allowAllWorkspaces={newGroupIsDefault}
-                fullWidth
+                claimedBy={claimedBy}
               />
             )}
           </ChipModalField>
@@ -337,10 +345,7 @@ export function AccessControl({
           primaryAction={{
             label: createPermissionGroup.isPending ? 'Creating...' : 'Create',
             onClick: handleCreatePermissionGroup,
-            disabled:
-              !newGroupName.trim() ||
-              createPermissionGroup.isPending ||
-              (!newGroupIsDefault && newGroupWorkspaces.length === 0),
+            disabled: !newGroupName.trim() || createPermissionGroup.isPending,
           }}
         />
       </ChipModal>

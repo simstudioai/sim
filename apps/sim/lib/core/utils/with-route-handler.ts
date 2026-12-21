@@ -230,6 +230,7 @@ export function withRouteHandler<T>(
       traceId,
       client: clientInfoFor(request),
       callChain: callChainFor(request),
+      headers: request?.headers,
     }
 
     const settleInFlight = trackInFlightRequest(requestId, method, path)
@@ -290,15 +291,18 @@ export function withRouteHandler<T>(
 
       const status = response?.status ?? 0
       const duration = Date.now() - startTime
+      const refusal = readResponseError(response)
 
       if (status >= 500 && options.degradedStatuses?.includes(status)) {
         logger.info('Degraded response', { status, duration })
       } else if (status >= 500) {
-        logger.error('Server error response', { status, duration, ...readResponseError(response) })
+        logger.error('Server error response', { status, duration, ...refusal })
       } else if (status >= 400 && options.expectedStatuses?.includes(status)) {
         logger.info('Expected client error response', { status, duration })
+      } else if (status >= 400 && refusal?.expected) {
+        logger.info('Expected client error response', { status, duration, ...refusal })
       } else if (status >= 400) {
-        logger.warn('Client error response', { status, duration, ...readResponseError(response) })
+        logger.warn('Client error response', { status, duration, ...refusal })
       } else if (status > 0) {
         logger.info('OK', { status, duration })
       }

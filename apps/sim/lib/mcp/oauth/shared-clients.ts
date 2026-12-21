@@ -4,7 +4,7 @@ import {
   requireConfiguredOAuthClient,
 } from '@/lib/core/config/env-capabilities.server'
 import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
-import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/client-metadata'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 
 /** Deployment-owned registration; access tokens remain personal managed grants. */
 export function getSharedHubSpotMcpClient() {

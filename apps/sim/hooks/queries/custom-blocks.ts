@@ -11,6 +11,7 @@ import {
   type UpdateCustomBlockBody,
   updateCustomBlockContract,
 } from '@/lib/api/contracts/custom-blocks'
+import { refetchCatalogOnFocus } from '@/hooks/queries/utils/refetch-catalog-on-focus'
 
 const CUSTOM_BLOCK_LIST_STALE_TIME = 60 * 1000
 /** Short — the usage count is a pre-delete safety check and must stay fresh. */
@@ -44,6 +45,7 @@ function useCustomBlocksQuery<T>(
     queryFn: ({ signal }) => fetchCustomBlocks(workspaceId as string, signal),
     enabled: Boolean(workspaceId),
     staleTime: CUSTOM_BLOCK_LIST_STALE_TIME,
+    refetchOnWindowFocus: refetchCatalogOnFocus,
     select,
   })
 }

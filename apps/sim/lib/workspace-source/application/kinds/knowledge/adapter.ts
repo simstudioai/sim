@@ -54,8 +54,8 @@ import { bindStored, pendingOf } from '@/lib/workspace-source/application/keys'
 import {
   checkWrites,
   chunkingConfig,
-  type DocUpload,
   diffKnowledgeBase,
+  type DocUpload,
   hashDocs,
   indexingFindings,
   type KnowledgeChanges,
@@ -68,9 +68,9 @@ import {
   loadDocs,
   movedTowardDecl,
   replacementName,
+  sourceDocs,
   type StoredDoc,
   type StoredKnowledgeState,
-  sourceDocs,
 } from '@/lib/workspace-source/application/kinds/knowledge/stored'
 import {
   holdsIn,

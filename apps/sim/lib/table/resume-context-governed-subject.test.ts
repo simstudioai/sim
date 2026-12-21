@@ -14,6 +14,7 @@ const CONTEXT = {
   workspaceId: 'workspace-1',
   workflowId: 'workflow-1',
   capabilityGovernedUserId: 'requesting-member',
+  capabilityGovernedHoldsGrants: true,
 }
 
 /**
@@ -35,6 +36,7 @@ describe('the governed subject across a pause', () => {
     const [, serializedPatch] = (metadata as { values: string[] }).values
     expect(JSON.parse(serializedPatch).cellContext).toMatchObject({
       capabilityGovernedUserId: 'requesting-member',
+      capabilityGovernedHoldsGrants: true,
     })
   })
 

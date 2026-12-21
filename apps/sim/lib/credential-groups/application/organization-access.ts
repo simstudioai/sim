@@ -21,8 +21,8 @@ import {
   organizationAccountWorkspaceGrantsSchema,
 } from '@/lib/credential-groups/workspace-grants'
 import {
-  ResourcePolicyRevisionConflictError,
   requireResourcePolicy,
+  ResourcePolicyRevisionConflictError,
   writeResourcePolicy,
 } from '@/lib/resource-policies/repository'
 

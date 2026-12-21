@@ -73,6 +73,7 @@ Query supported standard Microsoft Dynamics 365 CRM records. Supports OData filt
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `records` | array | Array of Dataverse records. Each record has dynamic columns based on the table schema. |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `count` | number | Number of records returned in the current page |
 | `totalCount` | number | Provider-reported matching-record count, which Dataverse may cap \(requires $count=true\) |
 | `totalCountLimitExceeded` | boolean | Whether Dataverse capped the provider-reported matching-record count |
@@ -103,6 +104,8 @@ Retrieve one supported standard Microsoft Dynamics 365 CRM record by its ID. Sup
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `recordId` | string | The requested record ID |
 | `success` | boolean | Whether the record was retrieved successfully |
 
@@ -126,8 +129,10 @@ Create a new supported standard Microsoft Dynamics 365 CRM record using Datavers
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
 | `recordId` | string | The ID of the created record |
+| `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `success` | boolean | Whether the record was created successfully |
 
 </ReferenceDetails>

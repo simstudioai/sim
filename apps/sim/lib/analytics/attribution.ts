@@ -312,12 +312,16 @@ export function formatAttributionForNotification(getCookie: CookieReader): strin
  * The cookies hold no credential, so cross-site delivery exposes nothing.
  * Browsers only accept `None` with `Secure`, so plain-HTTP development keeps `Lax`.
  */
-function writeCookie(name: string, value: string, maxAgeSeconds = ATTRIBUTION_MAX_AGE_SECONDS) {
+export function writeCookie(
+  name: string,
+  value: string,
+  maxAgeSeconds = ATTRIBUTION_MAX_AGE_SECONDS
+) {
   const sameSite = window.location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax'
   document.cookie = `${name}=${encodeURIComponent(value)}; Max-Age=${maxAgeSeconds}; Path=/; ${sameSite}`
 }
 
-function readBrowserCookie(name: string): string | undefined {
+export function readBrowserCookie(name: string): string | undefined {
   return document.cookie
     .split('; ')
     .find((entry) => entry.startsWith(`${name}=`))

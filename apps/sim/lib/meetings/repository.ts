@@ -1,18 +1,28 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSummary, organization, user } from '@sim/db/schema'
+import {
+  meeting,
+  meetingNote,
+  meetingSegment,
+  meetingSpeaker,
+  meetingSummary,
+  organization,
+  user,
+} from '@sim/db/schema'
 import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
   keysetOrderBy,
   keysetPage,
+  type ListSortOrder,
   preciseTimestampKey,
   preciseTimestampText,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -22,14 +32,17 @@ import {
   sharedMeetings,
   transcriptUnavailable,
 } from '@/lib/meetings/access'
+import { selectAttendees } from '@/lib/meetings/attendees'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
+import { retireMeetingDocs } from '@/lib/meetings/documents/live'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { lineColumns } from '@/lib/meetings/lines'
+import { lineColumns, namesLine } from '@/lib/meetings/lines'
 import { isActive } from '@/lib/meetings/recording'
 import { purgeCutoff } from '@/lib/meetings/retention'
+import { selectSpeakerNames } from '@/lib/meetings/speakers'
 import { requestSummary } from '@/lib/meetings/summary/request'
 
-export type MeetingView = 'mine' | 'shared' | 'deleted'
+export type MeetingView = 'all' | 'mine' | 'shared' | 'deleted'
 
 const listColumns = {
   id: meeting.id,
@@ -54,78 +67,137 @@ const listKeys = [
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
-/** Deleted by its owner, rather than by their leaving the organization, and not yet being purged. */
-function restorable() {
+/**
+ * Deleted by its owner, rather than by their leaving the organization, and not yet due to be
+ * purged: one past its organization's retention stays gone, even before its purge has begun.
+ */
+async function restorable(executor: DbOrTx, organizationId: string) {
+  const [owner] = await executor
+    .select({ retention: organization.dataRetentionSettings })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+  if (!owner) throw new MeetingNotFoundError()
+  const cutoff = purgeCutoff(owner.retention)
   return and(
     isNotNull(meeting.deletedAt),
     isNull(meeting.ownerLeftAt),
-    isNull(meeting.purgeStartedAt)
+    isNull(meeting.purgeStartedAt),
+    cutoff ? gte(meeting.deletedAt, cutoff) : undefined
   )
 }
 
-function viewCondition(actor: MeetingActor, view: MeetingView) {
+async function viewCondition(actor: MeetingActor, view: MeetingView) {
   switch (view) {
+    case 'all':
+      return readableMeetings(actor)
     case 'mine':
       return and(ownedMeetings(actor), isNull(meeting.deletedAt))
     case 'shared':
       return sharedMeetings(actor)
     case 'deleted':
-      return and(ownedMeetings(actor), restorable())
+      return and(ownedMeetings(actor), await restorable(db, actor.organizationId))
   }
 }
 
-/** One page of a person's meetings, newest first. */
+/** One page of a person's meetings, newest first unless asked otherwise. */
 export async function listMeetings(
   actor: MeetingActor,
-  { view, cursorKeys }: { view: MeetingView; cursorKeys?: CursorKey[] }
+  {
+    view,
+    sortOrder = 'desc',
+    limit = MEETING_LIST_PAGE_SIZE,
+    cursorKeys,
+  }: {
+    view: MeetingView
+    sortOrder?: ListSortOrder
+    limit?: number
+    cursorKeys?: CursorKey[]
+  }
 ) {
   const rows = await db
     .select(listColumns)
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(and(viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, 'desc')))
-    .orderBy(...keysetOrderBy(listKeys, 'desc'))
-    .limit(MEETING_LIST_PAGE_SIZE + 1)
-  return keysetPage(listKeys, rows, MEETING_LIST_PAGE_SIZE)
+    .where(and(await viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, sortOrder)))
+    .orderBy(...keysetOrderBy(listKeys, sortOrder))
+    .limit(limit + 1)
+  return keysetPage(listKeys, rows, limit)
 }
 
-/** A meeting as this reader may see it, and why its transcript is out of reach if it is. */
+/**
+ * A meeting as this reader may see it, and why its transcript is out of reach if it is. Only its
+ * owner sees what its calendar event says, beyond when it was and who was invited.
+ */
 export async function getMeeting(reader: MeetingReader, meetingId: string) {
-  const [row] = await db
-    .select({
-      id: meeting.id,
-      title: meeting.title,
-      status: meeting.status,
-      capture: meeting.capture,
-      startedAt: meeting.startedAt,
-      endedAt: meeting.endedAt,
-      timeZone: meeting.timeZone,
-      ownerUserId: meeting.ownerUserId,
-      ownerName: user.name,
-      recorderDeviceId: meeting.recorderDeviceId,
-      transcriptUnavailable: transcriptUnavailable(reader),
-      transcriptFullAtMs: meeting.transcriptFullAtMs,
-      gist: meetingSummary.gist,
-      body: meetingSummary.body,
-    })
-    .from(meeting)
-    .innerJoin(user, eq(user.id, meeting.ownerUserId))
-    .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
+  const readable = and(eq(meeting.id, meetingId), readableMeetings(reader))
+  const [[row], attendees, speakers] = await Promise.all([
+    db
+      .select({
+        id: meeting.id,
+        title: meeting.title,
+        status: meeting.status,
+        statusReason: meeting.statusReason,
+        capture: meeting.capture,
+        startedAt: meeting.startedAt,
+        endedAt: meeting.endedAt,
+        timeZone: meeting.timeZone,
+        ownerUserId: meeting.ownerUserId,
+        ownerName: user.name,
+        recorderDeviceId: meeting.recorderDeviceId,
+        transcriptUnavailable: transcriptUnavailable(reader),
+        transcriptFullAtMs: meeting.transcriptFullAtMs,
+        transcriptRevision: meeting.transcriptRevision,
+        gist: meetingSummary.gist,
+        body: meetingSummary.body,
+        editedByOwnerAt: meetingSummary.editedByOwnerAt,
+        importSource: meeting.importSource,
+        calendarEvent: meeting.calendarEvent,
+        notes: meetingNote.content,
+      })
+      .from(meeting)
+      .innerJoin(user, eq(user.id, meeting.ownerUserId))
+      .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
+      .leftJoin(
+        meetingNote,
+        and(eq(meetingNote.meetingId, meeting.id), eq(meeting.ownerUserId, reader.userId))
+      )
+      .where(readable),
+    selectAttendees(readable),
+    selectSpeakerNames(meetingId),
+  ])
   if (!row) throw new MeetingNotFoundError()
-  return { ...row, isOwner: row.ownerUserId === reader.userId }
+  const { calendarEvent: event, ...rest } = row
+  const isOwner = row.ownerUserId === reader.userId
+  return {
+    ...rest,
+    isOwner,
+    attendees,
+    /** Names come from what was said, so they go where the transcript goes. */
+    speakers: row.transcriptUnavailable === null ? speakers : [],
+    calendarEvent: event && {
+      startsAt: event.scheduledStart,
+      endsAt: event.scheduledEnd,
+      title: (isOwner && event.title) || null,
+      description: (isOwner && event.description) || null,
+    },
+  }
 }
 
 /** Transcript lines after `afterSeq`, in order. An unreadable transcript is refused. */
 export async function readTranscript(
   reader: MeetingReader,
-  { meetingId, afterSeq }: { meetingId: string; afterSeq?: number }
+  {
+    meetingId,
+    afterSeq,
+    limit = MEETING_TRANSCRIPT_PAGE_SIZE,
+  }: { meetingId: string; afterSeq?: number; limit?: number }
 ) {
   const rows = await db
     .select(lineColumns)
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .leftJoin(meetingSpeaker, namesLine)
     .where(
       and(
         eq(meetingSegment.meetingId, meetingId),
@@ -135,13 +207,16 @@ export async function readTranscript(
       )
     )
     .orderBy(asc(meetingSegment.seq))
-    .limit(MEETING_TRANSCRIPT_PAGE_SIZE + 1)
+    .limit(limit + 1)
   if (rows.length === 0 && (await getMeeting(reader, meetingId)).transcriptUnavailable)
-    throw new OrchestrationError('forbidden', 'The transcript of this meeting is not available')
-  const lines = rows.slice(0, MEETING_TRANSCRIPT_PAGE_SIZE)
+    throw new ForbiddenOperationError(
+      'TRANSCRIPT_UNAVAILABLE',
+      'The transcript of this meeting is not available'
+    )
+  const lines = rows.slice(0, limit)
   return {
     lines,
-    nextAfterSeq: rows.length > MEETING_TRANSCRIPT_PAGE_SIZE ? (lines.at(-1)?.seq ?? null) : null,
+    nextAfterSeq: rows.length > limit ? (lines.at(-1)?.seq ?? null) : null,
   }
 }
 
@@ -155,15 +230,18 @@ export async function renameMeeting(
 ): Promise<void> {
   const renamed = await db
     .update(meeting)
-    .set({ title, updatedAt: new Date() })
+    .set({ title, titleSource: 'owner', updatedAt: new Date() })
     .where(and(ownMeeting(actor, meetingId), isNull(meeting.deletedAt)))
     .returning({ id: meeting.id })
   if (renamed.length === 0) throw new MeetingNotFoundError()
 }
 
-/** Moves a meeting to Recently deleted. One still recording must be stopped first. */
-export async function deleteMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
-  await db.transaction(async (tx) => {
+/**
+ * Moves a meeting to Recently deleted. One still recording must be stopped first. Returns the
+ * outbox events that close its documents where they are open.
+ */
+export async function deleteMeeting(actor: MeetingActor, meetingId: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
     const [row] = await tx
       .select({ status: meeting.status })
       .from(meeting)
@@ -177,6 +255,7 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
       .update(meeting)
       .set({ deletedAt: now, updatedAt: now })
       .where(eq(meeting.id, meetingId))
+    return retireMeetingDocs(tx, meetingId)
   })
 }
 
@@ -192,22 +271,10 @@ export async function restoreMeeting(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await holdMembership(tx, actor)
-    const [owner] = await tx
-      .select({ retention: organization.dataRetentionSettings })
-      .from(organization)
-      .where(eq(organization.id, actor.organizationId))
-    if (!owner) throw new MeetingNotFoundError()
-    const cutoff = purgeCutoff(owner.retention)
     const [restored] = await tx
       .update(meeting)
       .set({ deletedAt: null, updatedAt: new Date() })
-      .where(
-        and(
-          ownMeeting(actor, meetingId),
-          restorable(),
-          cutoff ? gte(meeting.deletedAt, cutoff) : undefined
-        )
-      )
+      .where(and(ownMeeting(actor, meetingId), await restorable(tx, actor.organizationId)))
       .returning({
         id: meeting.id,
         status: meeting.status,

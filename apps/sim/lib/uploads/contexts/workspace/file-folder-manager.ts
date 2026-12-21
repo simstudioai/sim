@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
-import { folder as folderTable, workspaceFiles, workspace as workspaceTable } from '@sim/db/schema'
+import { folder as folderTable, workspace as workspaceTable, workspaceFiles } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, min, sql } from 'drizzle-orm'
-import { type ListSortOrder, listOrderBy } from '@/lib/api/list-query'
+import { listOrderBy, type ListSortOrder } from '@/lib/api/list-query'
 import { lockWorkspaceStorageForMutationInTx } from '@/lib/billing/storage'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -13,8 +13,8 @@ import { deduplicateFolderName, deduplicateFolderNameInScope } from '@/lib/folde
 import {
   buildFolderPath,
   buildFolderPathIndex,
-  FolderPathError,
   folderNameFromPath,
+  FolderPathError,
   parentFolderPath,
   parseFolderPath,
   requireNonRootFolderPath,

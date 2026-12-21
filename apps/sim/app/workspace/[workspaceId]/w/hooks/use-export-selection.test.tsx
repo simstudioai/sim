@@ -23,7 +23,7 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 import '@/lib/workflows/operations/import-export'
 import '@/stores/workflow-diff/store'
 import { createFolderContract } from '@/lib/api/contracts/folders'
-import { createWorkflowContract, getWorkflowStateContract } from '@/lib/api/contracts/workflows'
+import { createWorkflowContract, exportWorkflowStateContract } from '@/lib/api/contracts/workflows'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { useExportSelection } from '@/app/workspace/[workspaceId]/w/hooks/use-export-selection'
 import { useImportWorkflow } from '@/app/workspace/[workspaceId]/w/hooks/use-import-workflow'
@@ -68,11 +68,11 @@ function respond(
   contract: unknown,
   input: { params?: { id: string }; body?: Record<string, unknown> }
 ) {
-  if (contract === getWorkflowStateContract) {
+  if (contract === exportWorkflowStateContract) {
     if (input.params && unreadableWorkflowIds.has(input.params.id)) {
       throw new Error('Access denied')
     }
-    return { data: { state: { blocks: {}, edges: [], loops: {}, parallels: {} }, variables: {} } }
+    return { data: { state: { blocks: {}, edges: [], loops: {}, parallels: {}, variables: {} } } }
   }
   if (contract === createFolderContract) {
     const name = String(input.body?.name)

@@ -248,6 +248,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: managedUserId,
           actorUserId: managedUserId,
+          auditActor: { actorId: managedUserId },
         })
       ).rejects.toMatchObject({
         detailCode: 'SCIM_MANAGED_MEMBERSHIP',
@@ -263,6 +264,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: managedUserId,
           actorUserId: adminUserId,
+          auditActor: { actorId: adminUserId },
         })
       ).resolves.toMatchObject({ membershipType: 'internal' })
       expect(await isMember(managedUserId)).toBe(false)
@@ -275,6 +277,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: unmanagedUserId,
           actorUserId: unmanagedUserId,
+          auditActor: { actorId: unmanagedUserId },
         })
       ).resolves.toMatchObject({ membershipType: 'internal' })
       expect(await isMember(unmanagedUserId)).toBe(false)
@@ -331,9 +334,13 @@ describe('SCIM managed membership in PostgreSQL', () => {
       return row?.role
     }
 
-    it('transfers a managed owner’s ownership but keeps them as admin when they try to leave', async () => {
+    it('transfers a managed owner’s ownership but keeps them as admin, with no credit limit, when they try to leave', async () => {
       const { db, schema, and, eq, transferOrganizationOwnership, removeUserFromOrganization } =
         runtime
+      await db
+        .update(schema.organization)
+        .set({ defaultMemberUsageLimit: '1' })
+        .where(eq(schema.organization.id, orgId))
       await expect(
         transferOrganizationOwnership({
           organizationId: orgId,
@@ -361,6 +368,13 @@ describe('SCIM managed membership in PostgreSQL', () => {
       })
       expect(await roleOf(managedUserId)).toBe('admin')
       expect(await roleOf(adminUserId)).toBe('owner')
+      const limits = schema.organizationMemberUsageLimit
+      expect(
+        await db
+          .select({ userId: limits.userId, usageLimit: limits.usageLimit })
+          .from(limits)
+          .where(eq(limits.organizationId, orgId))
+      ).toEqual([{ userId: managedUserId, usageLimit: null }])
     })
 
     it('lets a managed owner transfer ownership and stay', async () => {

@@ -318,3 +318,37 @@ export const SAVED_SEARCH_OUTPUT_FIELDS: Record<string, OutputProperty> = {
     optional: true,
   },
 }
+
+/** The result envelope returned by running a search and by reading a job's results. */
+export const SEARCH_RESULTS_OUTPUT_FIELDS: Record<string, OutputProperty> = {
+  results: {
+    type: 'array',
+    description: 'Result rows. Each row holds the fields produced by the search.',
+    items: { type: 'object' },
+  },
+  resultCount: {
+    type: 'number',
+    description: 'Number of result rows returned in this response',
+  },
+  preview: {
+    type: 'boolean',
+    description: 'Whether these are preview results from a still-running job',
+    optional: true,
+  },
+  initOffset: {
+    type: 'number',
+    description: 'Offset of the first returned row within the full result set',
+    optional: true,
+  },
+  messages: {
+    type: 'array',
+    description: 'Search messages returned alongside the results',
+    items: {
+      type: 'object',
+      properties: {
+        type: { type: 'string', description: 'Message severity' },
+        text: { type: 'string', description: 'Message text' },
+      },
+    },
+  },
+}

@@ -111,7 +111,7 @@ const catalog = createAccessRequestCatalog({
 const group = {
   permissionGroupId: 'group',
   groupName: 'Restricted group',
-  resolution: 'explicit-member',
+  resolution: 'workspace',
   config: {
     ...DEFAULT_PERMISSION_GROUP_CONFIG,
     allowedModelProviders: [],
@@ -190,6 +190,7 @@ function queueLimit(credits: number) {
     source: 'member',
     memberLimit: credits / 200,
     defaultLimit: null,
+    isOrganizationOwner: false,
   }
   organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit
     .mockResolvedValueOnce(cap)
@@ -219,6 +220,7 @@ beforeEach(() => {
     source: 'none',
     memberLimit: null,
     defaultLimit: null,
+    isOrganizationOwner: false,
   })
   mocks.enterprise.mockResolvedValue(true)
   mocks.catalog.mockResolvedValue(catalog)

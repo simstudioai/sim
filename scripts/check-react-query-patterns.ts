@@ -2,7 +2,7 @@
 /**
  * Enforces the project's React Query (TanStack Query v5) conventions.
  *
- * Biome and `check-api-validation-contracts.ts` cover formatting and the
+ * `bun fmt` and `check-api-validation-contracts.ts` cover formatting and the
  * raw-fetch / contract boundary. This script catches React-Query-specific
  * anti-patterns that neither covers:
  *
@@ -13,13 +13,32 @@
  *                             two drift apart silently. `0` is exempt: it is a sentinel meaning "always
  *                             refetch", not a duration anyone tunes.
  *   3. inline-query-key     — `queryKey: ['literal', ...]` instead of a colocated key factory
- *   4. key-factory-no-root  — a `*Keys` factory in hooks/queries/** without an `all` root key
+ *   4. key-factory-no-root  — a `*Keys` factory in hooks/queries/** or ee/<feature>/hooks/** without
+ *                             an `all` root key
  *   5. key-fetch-arg-drift  — an identifier the queryFn forwards into the fetch (e.g. `workspaceId`)
  *                             that is absent from the queryKey, so distinct fetch args collide on one
  *                             cache entry. Conservative: only bare camelCase identifiers (never the
  *                             requestJson contract arg, PascalCase/SCREAMING constants, or signal/
  *                             pageParam machinery) are checked, and only when both a queryKey and an
  *                             inline-arrow queryFn with a recognizable call are present.
+ *   6. unbounded-status-poll — an inline `refetchInterval` function whose on/off decision tests an
+ *                             in-flight state (a status, or a pending/processing/running flag): a
+ *                             ternary whose condition names it with `false` on a branch, or an
+ *                             `if` that names it and returns `false` on its branch or after it.
+ *                             Work the server leaves in a non-terminal state otherwise costs one
+ *                             request every few seconds, per open tab, for as long as the tab is
+ *                             open. The poll needs a terminal bound: an age check in that same
+ *                             condition (`Date.now() - startedAt < MAX_MS`, from a server timestamp), or
+ *                             an annotation naming the server mechanism that settles the state (a
+ *                             stalled flag the server computes, a reaper, a TTL). Detection is
+ *                             lexical, so it misses a poll passed as a named function
+ *                             (`refetchInterval: pollWhileRunning`) and an in-flight predicate whose
+ *                             name is outside IN_FLIGHT.
+ *   7. eager-refetch        — `refetchOnMount: 'always'` or `refetchOnWindowFocus: 'always'`. Both
+ *                             bypass `staleTime`, so every reader that mounts or every focus sends a
+ *                             request; a surface that needs it says why in an annotation.
+ *                             `refetchOnWindowFocus: true` is not flagged: it still respects
+ *                             `staleTime`.
  *
  * Zero tolerance across apps/sim/**: any violation fails.
  *
@@ -31,12 +50,16 @@
  */
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim')
 
-/** The shared query-hook layer, where every `*Keys` factory must expose an `all` root key. */
-const QUERY_HOOKS_PREFIX = 'apps/sim/hooks/queries/'
+/**
+ * The query-hook layers, where every `*Keys` factory must expose an `all` root key: the shared
+ * `hooks/queries/**` and each enterprise feature's own `ee/<feature>/hooks/**`.
+ */
+const QUERY_HOOKS_PATH = /^apps\/sim\/(?:hooks\/queries|ee\/[^/]+\/hooks)\//
 const SKIP_DIRS = new Set(['node_modules', '.next', '.turbo', 'coverage', 'dist', 'build'])
 const ALLOW = 'rq-lint-allow:'
 
@@ -47,6 +70,8 @@ type Category =
   | 'inline-query-key'
   | 'key-factory-no-root'
   | 'key-fetch-arg-drift'
+  | 'unbounded-status-poll'
+  | 'eager-refetch'
 
 interface Violation {
   file: string
@@ -67,10 +92,17 @@ const SUGGESTION: Record<Category, string> = {
   'inline-query-key':
     'use a colocated hierarchical key factory (entityKeys.list(id)) instead of an inline literal key',
   'key-factory-no-root':
-    'every *Keys factory in hooks/queries/** must expose an `all` root key for prefix invalidation',
+    'every *Keys factory in a query-hook layer must expose an `all` root key for prefix invalidation',
   'key-fetch-arg-drift':
     'every identifier the queryFn passes to fetch/requestJson must also appear in the queryKey — ' +
     'otherwise distinct fetch args collide on one cache entry (cross-tenant/param cache collision)',
+  'unbounded-status-poll':
+    'prefer a stalled flag the server computes; else stop polling work older than any live run could be ' +
+    '(Date.now() - <server timestamp> compared with a limit, in the same condition), or annotate ' +
+    '`// rq-lint-allow: <what settles it>` naming the server reaper or TTL',
+  'eager-refetch':
+    'drop it and let staleTime decide; a surface that must refetch on every mount or focus needs ' +
+    '`// rq-lint-allow: <reason>` above the line',
 }
 
 async function walk(dir: string, out: string[] = []): Promise<string[]> {
@@ -205,6 +237,78 @@ function isNamedStaleTime(value: string): boolean {
 const QUERYFN_NOARG = /queryFn\s*:\s*(?:async\s+)?\(\s*\)\s*=>/
 const QUERYFN_PRESENT = /queryFn\s*:/
 const INLINE_KEY = /queryKey\s*:\s*\[\s*[`'"]/
+const EAGER_REFETCH = /\brefetch(?:OnMount|OnWindowFocus)\s*:\s*['"]always['"]/
+const REFETCH_INTERVAL = /\brefetchInterval\s*:/g
+/** An inline arrow: `(query) =>`, `({ state }) =>`, `data =>`. */
+const ARROW_FUNCTION = /^(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/
+/** Text naming work that is still in flight: a status field, or a non-terminal state or flag. */
+const IN_FLIGHT =
+  /[sS]tatus\b|['"`](?:pending|processing|running|queued|preparing|activating|syncing|in_progress|choosing|starting)['"`]|Pending|Processing|Running|Syncing|InFlight|isActive/
+/** The work's age, `Date.now() - startedAt` (or `startedAt - Date.now()`), compared against a limit. */
+const AGE_DIFFERENCE = /\bDate\.now\(\)\s*-|-\s*Date\.now\(\)/
+const COMPARISON = /[<>]/
+
+/**
+ * Where an expression ending just before `end` begins: the nearest unmatched opening bracket,
+ * statement boundary, `return`, or arrow at the same depth.
+ */
+function expressionStart(text: string, end: number): number {
+  let depth = 0
+  for (let i = end - 1; i >= 0; i--) {
+    const c = text[i]
+    if (c === ')' || c === ']' || c === '}') depth++
+    else if (c === '(' || c === '[' || c === '{') {
+      if (depth === 0) return i + 1
+      depth--
+    } else if (depth === 0) {
+      if (c === ';' || c === ',') return i + 1
+      if (text.startsWith('=>', i - 1)) return i + 1
+      if (/\breturn$/.test(text.slice(Math.max(0, i - 6), i + 1))) return i + 1
+    }
+  }
+  return 0
+}
+
+/** Where an expression starting at `start` ends: an unmatched closer, or `;`/`,` at its depth. */
+function expressionEnd(text: string, start: number): number {
+  let depth = 0
+  for (let i = start; i < text.length; i++) {
+    const c = text[i]
+    if (c === '(' || c === '[' || c === '{') depth++
+    else if (c === ')' || c === ']' || c === '}') {
+      if (depth === 0) return i
+      depth--
+    } else if (depth === 0 && (c === ';' || c === ',')) return i
+  }
+  return text.length
+}
+
+/**
+ * Whether a `refetchInterval` function turns polling off on a branch keyed on in-flight work
+ * without bounding that work's age in the same condition.
+ */
+function pollsInFlightWorkUnbounded(fn: string): boolean {
+  const unbounded = (condition: string) =>
+    IN_FLIGHT.test(condition) && !(AGE_DIFFERENCE.test(condition) && COMPARISON.test(condition))
+
+  for (let q = fn.indexOf('?'); q !== -1; q = fn.indexOf('?', q + 1)) {
+    if (fn[q + 1] === '.' || fn[q + 1] === '?' || fn[q - 1] === '?') continue
+    const condition = fn.slice(expressionStart(fn, q), q)
+    const branches = fn.slice(q + 1, expressionEnd(fn, q + 1))
+    if (/\bfalse\b/.test(branches) && unbounded(condition)) return true
+  }
+
+  const ifStatement = /\bif\s*\(/g
+  for (let m = ifStatement.exec(fn); m !== null; m = ifStatement.exec(fn)) {
+    const open = m.index + m[0].length - 1
+    const condition = matchBalanced(fn, open, '(', ')')
+    if (!unbounded(condition)) continue
+    const rest = fn.slice(open + condition.length)
+    if (/\breturn\s+false\b/.test(rest)) return true
+  }
+  return false
+}
+
 const KEYS_FACTORY = /\b(?:export\s+)?const\s+\w*[kK]eys\s*[:=][^=]*?=?\s*\{/g
 
 /**
@@ -325,7 +429,7 @@ function findKeyFetchArgDrift(obj: string): string[] {
   return drifted
 }
 
-function scanFile(rel: string, content: string): Violation[] {
+export function scanFile(rel: string, content: string): Violation[] {
   const lines = content.split('\n')
   const violations: Violation[] = []
   const add = (index: number, category: Category, snippet: string) => {
@@ -422,8 +526,31 @@ function scanFile(rel: string, content: string): Violation[] {
     }
   }
 
-  // 4: key factory must have an `all` root (hooks/queries/** only, excluding util key files that compose others)
-  if (rel.startsWith(QUERY_HOOKS_PREFIX)) {
+  // 6: a status-keyed refetchInterval needs a terminal bound
+  REFETCH_INTERVAL.lastIndex = 0
+  let r: RegExpExecArray | null = REFETCH_INTERVAL.exec(content)
+  for (; r !== null; r = REFETCH_INTERVAL.exec(content)) {
+    const value = extractOptionValue(content.slice(r.index), 'refetchInterval')?.trim() ?? ''
+    if (!ARROW_FUNCTION.test(value) || !pollsInFlightWorkUnbounded(value)) continue
+    add(r.index, 'unbounded-status-poll', 'refetchInterval polls in-flight work with no age bound')
+  }
+
+  // 7: refetches that bypass staleTime
+  for (let i = 0; i < lines.length; i++) {
+    const eager = EAGER_REFETCH.exec(lines[i])
+    if (eager && !hasAllow(lines, i + 1)) {
+      violations.push({
+        file: rel,
+        line: i + 1,
+        category: 'eager-refetch',
+        message: SUGGESTION['eager-refetch'],
+        snippet: lines[i].trim(),
+      })
+    }
+  }
+
+  // 4: key factory must have an `all` root (query-hook layers only)
+  if (QUERY_HOOKS_PATH.test(rel)) {
     KEYS_FACTORY.lastIndex = 0
     let k: RegExpExecArray | null = KEYS_FACTORY.exec(content)
     for (; k !== null; k = KEYS_FACTORY.exec(content)) {
@@ -447,7 +574,11 @@ async function main() {
     const content = await readFile(file, 'utf8')
     /* `useQueries` must be listed before `useQuery`: the alternation is ordered, and a trailing
        `\b` after `useQuery` would reject it outright on the `s`. */
-    if (!/\buse(Queries|Query|InfiniteQuery|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]/.test(content))
+    if (
+      !/\buse(Queries|Query|InfiniteQuery|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]|\brefetch(Interval|OnMount|OnWindowFocus)\b/.test(
+        content
+      )
+    )
       continue
     all.push(...scanFile(rel, content))
   }
@@ -466,4 +597,4 @@ async function main() {
   process.exit(0)
 }
 
-main()
+if (import.meta.main) main()

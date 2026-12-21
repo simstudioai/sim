@@ -184,10 +184,10 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-[var(--text-secondary)] text-xs tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-xs text-[var(--text-secondary)] tabular-nums'>
         {n}
       </span>
-      <div className='flex-1 text-[var(--text-secondary)] text-sm leading-relaxed'>{children}</div>
+      <div className='flex-1 text-sm leading-relaxed text-[var(--text-secondary)]'>{children}</div>
     </li>
   )
 }
@@ -260,7 +260,7 @@ function StepCreate({ manifestJson, canCopy, isLoading }: StepCreateProps) {
             />
           </div>
           {!canCopy && (
-            <p role='status' className='mt-2 text-[var(--text-secondary)] text-sm'>
+            <p role='status' className='mt-2 text-sm text-[var(--text-secondary)]'>
               {isLoading
                 ? 'Loading the webhook URL...'
                 : 'Failed to load the webhook URL. Reload the workflow and try again.'}
@@ -365,7 +365,7 @@ interface StepDoneProps {
 function StepDone({ hasSigningSecret, hasBotToken }: StepDoneProps) {
   return (
     <div className='space-y-4'>
-      <p className='text-[var(--text-secondary)] text-sm leading-relaxed'>
+      <p className='text-sm leading-relaxed text-[var(--text-secondary)]'>
         Click Done, then save and deploy the workflow. In Slack, open App Manifest and verify the
         Request URL before using the trigger.
       </p>
@@ -416,7 +416,7 @@ function CapabilityGroup({
 }: CapabilityGroupProps) {
   return (
     <div className='space-y-2'>
-      <div className='text-[var(--text-muted)] text-xs uppercase tracking-wide'>{label}</div>
+      <div className='text-xs tracking-wide text-[var(--text-muted)] uppercase'>{label}</div>
       <div className='flex flex-col gap-y-2.5'>
         {capabilities.map((c) => (
           <CapabilityRow

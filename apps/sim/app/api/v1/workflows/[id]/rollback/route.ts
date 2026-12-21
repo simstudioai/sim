@@ -1,3 +1,4 @@
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -7,15 +8,17 @@ import {
   v1RollbackWorkflowContract,
 } from '@/lib/api/contracts/v1/workflows'
 import { parseOptionalJsonBody, parseRequest } from '@/lib/api/server'
-import { statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { performActivateVersion } from '@/lib/workflows/orchestration'
 import { findPreviousDeploymentVersion } from '@/lib/workflows/persistence/utils'
 import { createApiResponse, getUserLimits } from '@/app/api/v1/logs/meta'
 import {
   checkRateLimit,
   createRateLimitResponse,
+  requireRateLimitPrincipal,
   v1ValidationErrorResponse,
 } from '@/app/api/v1/middleware'
 import { resolveV1DeploymentWorkflow } from '@/app/api/v1/workflows/utils'
@@ -62,8 +65,10 @@ export const POST = withRouteHandler(
 
       await assertWorkflowMutable(id)
 
-      let targetVersion = body.data.version
-      if (targetVersion === undefined) {
+      let version: number
+      if (body.data.version !== undefined) {
+        version = body.data.version
+      } else {
         const previous = await findPreviousDeploymentVersion(id)
         if (!previous.ok) {
           const message =
@@ -72,17 +77,25 @@ export const POST = withRouteHandler(
               : 'No previous deployment version to roll back to'
           return NextResponse.json({ error: message }, { status: 400 })
         }
-        targetVersion = previous.version
+        version = previous.version
       }
 
-      logger.info(`Rolling back workflow ${id} to version ${targetVersion} via v1 API`, { userId })
+      logger.info(`Rolling back workflow ${id} to version ${version} via v1 API`, { userId })
 
-      const result = await performActivateVersion({
-        workflowId: id,
-        version: targetVersion,
-        userId,
-        requestId,
-      })
+      const principal = requireRateLimitPrincipal(rateLimit)
+      const result = await withWebhookTriggerAdmission(
+        principal,
+        { workflowId: id, workspaceId: target.workspaceId },
+        (admitVersion) =>
+          performActivateVersion({
+            workflowId: id,
+            version,
+            userId,
+            auditActor: resolvePrincipalAuditAttribution(principal),
+            requestId,
+            admitVersion,
+          })
+      )
 
       if (!result.success) {
         return NextResponse.json(
@@ -98,7 +111,7 @@ export const POST = withRouteHandler(
             id,
             isDeployed: Boolean(result.activeDeployment),
             deployedAt: result.deployedAt?.toISOString() ?? null,
-            version: targetVersion,
+            version,
             warnings: result.warnings ?? [],
             activeDeployment: result.activeDeployment ?? null,
             latestDeploymentAttempt: result.latestDeploymentAttempt ?? null,
@@ -112,6 +125,12 @@ export const POST = withRouteHandler(
     } catch (error: unknown) {
       if (error instanceof WorkflowLockedError) {
         return NextResponse.json({ error: error.message }, { status: error.status })
+      }
+      if (error instanceof OrchestrationError) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: statusForOrchestrationError(error.code) }
+        )
       }
       const message = getErrorMessage(error, 'Unknown error')
       logger.error('Workflow rollback error', { error: message })

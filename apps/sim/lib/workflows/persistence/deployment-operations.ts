@@ -4,6 +4,7 @@ import type { DbOrTx } from '@sim/workflow-persistence/types'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import type { InferSelectModel } from 'drizzle-orm'
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
+import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   canTransitionDeploymentOperation,
@@ -40,6 +41,12 @@ type MutationFailureReason =
 export type PrepareDeploymentOperationResult =
   | { success: true; operation: WorkflowDeploymentOperation; reused: boolean }
   | { success: false; reason: PrepareFailureReason; error: string }
+  | {
+      success: false
+      reason: 'admission_refused'
+      error: string
+      errorCode: OrchestrationErrorCode
+    }
 
 export type DeploymentOperationMutationResult =
   | { success: true; operation: WorkflowDeploymentOperation }
@@ -50,13 +57,15 @@ interface PrepareOperationBase {
   actorId: string
   requestHash: string
   idempotencyKey?: string
-  /**
-   * The same request's hash and bound idempotency key in their other stored form (keyed or not),
-   * matched as the same request so a retry across a change of form reuses its operation.
-   */
-  alternateRequest?: { requestHash: string; idempotencyKey: string } | null
   readinessComponents?: readonly string[]
   tx?: DbOrTx
+  /**
+   * Decides on `tx`, under the workflow lock and once the active version is settled, whether the
+   * request may be admitted at all: a refusal writes nothing and is returned with its own code.
+   * What it reads cannot change between its decision and the admission, since every other
+   * deployment of the workflow waits on the same lock.
+   */
+  admit?: (tx: DbOrTx) => Promise<{ message: string; code: OrchestrationErrorCode } | null>
   onPrepareTransaction?: (tx: DbOrTx, operation: WorkflowDeploymentOperation) => Promise<void>
 }
 
@@ -798,28 +807,20 @@ async function prepareOperation(
       }
     }
 
+    let spentOperationId: string | null = null
     if (idempotencyKey) {
-      const alternate = params.alternateRequest
       const [existing] = await tx
         .select()
         .from(workflowDeploymentOperation)
         .where(
           and(
             eq(workflowDeploymentOperation.workflowId, params.workflowId),
-            alternate
-              ? inArray(workflowDeploymentOperation.idempotencyKey, [
-                  idempotencyKey,
-                  alternate.idempotencyKey,
-                ])
-              : eq(workflowDeploymentOperation.idempotencyKey, idempotencyKey)
+            eq(workflowDeploymentOperation.idempotencyKey, idempotencyKey)
           )
         )
         .limit(1)
       if (existing) {
-        if (
-          existing.requestHash !== requestHash &&
-          existing.requestHash !== alternate?.requestHash
-        ) {
+        if (existing.requestHash !== requestHash) {
           return {
             success: false,
             reason: 'idempotency_conflict',
@@ -834,12 +835,10 @@ async function prepareOperation(
          * key: duplicate-submission protection must never pin a retry to a
          * spent attempt — the caller would get success with no live work
          * behind it. The key moves to the fresh operation created below so
-         * later duplicates of the same request reuse that one instead.
+         * later duplicates of the same request reuse that one instead. It is
+         * released only once the request is admitted, so a refusal writes nothing.
          */
-        await tx
-          .update(workflowDeploymentOperation)
-          .set({ idempotencyKey: null, updatedAt: now })
-          .where(eq(workflowDeploymentOperation.id, existing.id))
+        spentOperationId = existing.id
       }
     }
 
@@ -854,6 +853,23 @@ async function prepareOperation(
       )
       .orderBy(desc(workflowDeploymentVersion.version))
       .limit(1)
+
+    const refusal = await params.admit?.(tx)
+    if (refusal) {
+      return {
+        success: false,
+        reason: 'admission_refused',
+        error: refusal.message,
+        errorCode: refusal.code,
+      }
+    }
+
+    if (spentOperationId) {
+      await tx
+        .update(workflowDeploymentOperation)
+        .set({ idempotencyKey: null, updatedAt: now })
+        .where(eq(workflowDeploymentOperation.id, spentOperationId))
+    }
 
     const targetResult = await resolveTarget({
       tx,

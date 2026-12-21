@@ -10,7 +10,7 @@
  * `ReferenceError: Cannot access 'TRIGGER_REGISTRY' before initialization`.
  *
  * This regressed silently once already. `deploy.ts` imported a value from `@/blocks`,
- * which biome sorts above `@/triggers`, so the safe barrel always evaluated first. #6272
+ * which the import sorter (`bun fmt`) puts above `@/triggers`, so the safe barrel always evaluated first. #6272
  * deleted that import as unused cleanup and took all eleven deployment routes with it —
  * a one-line deletion, forty lines from the import it was protecting, in a file whose
  * tests mock both barrels and therefore could not fail.

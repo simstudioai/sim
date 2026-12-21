@@ -1,21 +1,25 @@
-import { permissions, workspace } from '@sim/db/schema'
+import { member, permissions, workspace } from '@sim/db/schema'
 import {
   type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   findWorkspacesWithLiveRunsTx,
-  type StoppedRun,
   stopLiveRunsTx,
+  type StoppedRun,
 } from '@/lib/mothership/async-runs/repository'
 import { lockProjectsForResourceDepartureTx } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
-import { transferWorkspaceOwnershipToBilledAccountForMemberRemovalTx } from '@/lib/workspaces/utils'
+import {
+  transferWorkspaceOwnershipToBilledAccountForMemberRemovalTx,
+  WorkspaceBillingAccountRemovalError,
+} from '@/lib/workspaces/utils'
 
 /**
  * Workspace access as a shared domain primitive.
@@ -205,6 +209,12 @@ export async function revokeWorkspaceAccessTx(
 
   await revokeWorkspaceCredentialMembershipsTx(tx, params.workspaceId, params.userId)
   await removeWorkspaceSkillMembershipsTx(tx, params.workspaceId, params.userId)
+  const [{ organizationId } = { organizationId: null }] = await tx
+    .select({ organizationId: workspace.organizationId })
+    .from(workspace)
+    .where(eq(workspace.id, params.workspaceId))
+    .limit(1)
+  if (organizationId) await clearDepartedUnlimitedOverridesTx(tx, organizationId, params.userId)
   const stoppedRuns = params.deferRunStops
     ? []
     : await stopRunsWithoutWorkspaceAccessTx(tx, params.userId, [params.workspaceId])
@@ -253,4 +263,45 @@ export async function readWorkspacePermission(
     )
     .limit(1)
   return row?.permissionType ?? null
+}
+
+/**
+ * Takes back workspace access held by Search-only members of the organization that owns the
+ * workspace, handing on what they own there. For a change that brings the two together: a person
+ * with access joining as Search-only, or a workspace shared with one moving into the organization.
+ *
+ * Their Chat runs are left alone: every call a run makes is authorized again, and is now refused.
+ */
+export async function revokeSearchOnlyMemberAccessTx(
+  tx: DbTransaction,
+  params: { organizationId: string; userId?: string; workspaceIds?: string[] }
+): Promise<void> {
+  if (params.workspaceIds?.length === 0) return
+  const held = await tx
+    .select({ workspaceId: workspace.id, userId: member.userId })
+    .from(member)
+    .innerJoin(
+      permissions,
+      and(eq(permissions.userId, member.userId), eq(permissions.entityType, 'workspace'))
+    )
+    .innerJoin(
+      workspace,
+      and(
+        eq(workspace.id, permissions.entityId),
+        eq(workspace.organizationId, member.organizationId)
+      )
+    )
+    .where(
+      and(
+        eq(member.organizationId, params.organizationId),
+        eq(member.seatClass, 'search'),
+        params.userId ? eq(member.userId, params.userId) : undefined,
+        params.workspaceIds ? inArray(workspace.id, params.workspaceIds) : undefined
+      )
+    )
+    .orderBy(workspace.id, member.userId)
+  for (const access of held) {
+    const outcome = await revokeWorkspaceAccessTx(tx, { ...access, deferRunStops: true })
+    if (!outcome.revoked) throw new WorkspaceBillingAccountRemovalError()
+  }
 }

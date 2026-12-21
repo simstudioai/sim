@@ -5,7 +5,11 @@ import {
   getBlacklistedProvidersFromEnv,
 } from '@/lib/core/config/env-flags'
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
-import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import {
+  DEFAULT_BLOCK_MODEL,
+  PI_DEFAULT_MODEL,
+  PI_STAND_IN_MODELS,
+} from '@/providers/default-model'
 import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
   findProviderFromModel,
@@ -158,11 +162,11 @@ export function resolveDeploymentDefaultModel(): string {
  * The model a Pi Coding Agent block runs when none is picked, or `null` when the deployment
  * allows no model Pi can run (Pi runs only the providers in `PI_PROVIDER_CONFIGS`, never Bedrock,
  * Vertex or Azure). In order, the first that `isUsable` accepts and the deployment can run:
- * {@link PI_DEFAULT_MODEL}, the deployment's default model, {@link DEFAULT_BLOCK_MODEL}, the
- * default model of each provider `ALLOWED_MODEL_PROVIDERS` names, then any other model of those
- * providers (of every provider when `isUsable` is given), so `null` means neither the deployment
- * nor the gate allows any model Pi supports. With nothing
- * restricted that is always {@link PI_DEFAULT_MODEL}. Cached on the deployment's model settings
+ * {@link PI_DEFAULT_MODEL}, the deployment's default model, {@link DEFAULT_BLOCK_MODEL} and its Pi
+ * stand-in ({@link PI_STAND_IN_MODELS}), the default model of each provider
+ * `ALLOWED_MODEL_PROVIDERS` names, then any other model of those providers (of every provider
+ * when `isUsable` is given), so `null` means neither the deployment nor the gate allows any model
+ * Pi supports. With nothing restricted that is always {@link PI_DEFAULT_MODEL}. Cached on the deployment's model settings
  * when called without a gate.
  *
  * @param isUsable - A further gate, such as a permission group's model policy.
@@ -171,11 +175,13 @@ export function resolvePiDefaultModel(isUsable?: (model: string) => boolean): st
   const { blockedProviders, allowedProviders, inputs } = modelSettings()
   if (!isUsable && resolvedPi?.inputs === inputs) return resolvedPi.model
 
+  const defaultStandIn = PI_STAND_IN_MODELS[DEFAULT_BLOCK_MODEL]
   const model = firstRunnableModel(
     [
       PI_DEFAULT_MODEL,
       resolveDeploymentDefaultModel(),
       DEFAULT_BLOCK_MODEL,
+      ...(defaultStandIn ? [defaultStandIn] : []),
       ...allowedProviderDefaults(allowedProviders),
       // With a gate, every model its own restriction could leave, even without an env allowlist.
       ...(allowedProviders ?? (isUsable ? Object.keys(PROVIDER_DEFINITIONS) : [])).flatMap(

@@ -3,35 +3,18 @@ import {
   batchWorkspaceInvitationBodySchema,
   invitationMembershipSchema,
 } from '@/lib/api/contracts/invitations'
-import { updateOrganizationMemberRoleBodySchema } from '@/lib/api/contracts/organization'
 import {
   organizationUsageBreakdownQuerySchema,
   organizationUsageEventsQuerySchema,
   organizationUsageSummaryQuerySchema,
 } from '@/lib/api/contracts/organization-usage'
 import {
-  addPermissionGroupMemberBodySchema,
   createPermissionGroupBodySchema,
   updatePermissionGroupBodySchema,
 } from '@/lib/api/contracts/permission-groups'
-import { v2BulkAddPermissionGroupMembersBodySchema } from '@/lib/api/contracts/v2/permission-groups'
+import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
+import { RETIRED_WORKSPACE_REPORT_KINDS } from '@/lib/api/contracts/v2/retired-workspaces'
 import { updateWorkspacePermissionsBodySchema } from '@/lib/api/contracts/workspaces'
-import { getOrganizationUsageBreakdown } from '@/lib/billing/application/organization-usage/get-organization-usage-breakdown'
-import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
-import { listOrganizationUsageEvents } from '@/lib/billing/application/organization-usage/list-organization-usage-events'
-import {
-  dataDrainToolPatchSchema,
-  projectDataDrainForTool,
-  projectDataDrainRunForTool,
-} from '@/lib/data-drains/application/tool-projection'
-import {
-  deleteDataDrain,
-  getDataDrain,
-  listDataDrainRuns,
-  runDataDrain,
-  testDataDrain,
-  updateDataDrain,
-} from '@/lib/data-drains/application/use-cases'
 import { listWorkspaceInvitations } from '@/lib/invitations/application/list-workspace-invitations'
 import {
   cancelInvitation,
@@ -43,11 +26,7 @@ import {
   sendOrganizationInvitationBatch,
   sendWorkspaceInvitationBatch,
 } from '@/lib/invitations/application/send-invitation-batch'
-import {
-  configureSlackSearchInstallation,
-  removeSlackSearchInstallation,
-} from '@/lib/knowledge/application/slack-search/installations'
-import { slackSearchSettingsPatchSchema } from '@/lib/knowledge/application/slack-search/settings-projection'
+import { accessGrantSettingsActions } from '@/lib/mothership/tools/server/settings-access-grants'
 import { accessRequestSettingsActions } from '@/lib/mothership/tools/server/settings-access-requests'
 import {
   memberUsageLimitSettingsActions,
@@ -55,13 +34,13 @@ import {
 } from '@/lib/mothership/tools/server/settings-billing'
 import { archivedChatSettingsActions } from '@/lib/mothership/tools/server/settings-chats'
 import {
-  projectSettingsGroupMember,
   projectSettingsUsageBreakdown,
   projectSettingsWorkspace,
   readSettingsGroups,
   readSettingsRoster,
   readSettingsRosterAccess,
   settingsPage,
+  settingsPageOf,
   settingsPageSchema,
 } from '@/lib/mothership/tools/server/settings-collections'
 import { connectedAccountSettingsActions } from '@/lib/mothership/tools/server/settings-connected-accounts'
@@ -86,18 +65,39 @@ import {
   updateOrganizationMember,
 } from '@/lib/organizations/application/members'
 import {
-  addPermissionGroupMember,
-  bulkAddPermissionGroupMembers,
   createPermissionGroup,
   deletePermissionGroup,
   getPermissionGroup,
-  listPermissionGroupMembers,
   listPermissionGroupWorkspaces,
-  removePermissionGroupMember,
   updatePermissionGroup,
 } from '@/lib/permission-groups/application/use-cases'
 import { updateWorkspacePermissions } from '@/lib/workspaces/application/manage-permissions'
 import { removeWorkspaceMember } from '@/lib/workspaces/application/remove-member'
+import {
+  listRetiredWorkspaceReportItems,
+  readRetiredWorkspaceReport,
+} from '@/lib/workspaces/member-workspaces/report'
+import {
+  deleteDataDrain,
+  getDataDrain,
+  listDataDrainRuns,
+  runDataDrain,
+  testDataDrain,
+  updateDataDrain,
+} from '@/ee/data-drains/application/drains'
+import {
+  dataDrainToolPatchSchema,
+  projectDataDrainForTool,
+  projectDataDrainRunForTool,
+} from '@/ee/data-drains/application/tool-projection'
+import { getOrganizationUsageBreakdown } from '@/ee/organization-usage/application/get-organization-usage-breakdown'
+import { getOrganizationUsageSummary } from '@/ee/organization-usage/application/get-organization-usage-summary'
+import { listOrganizationUsageEvents } from '@/ee/organization-usage/application/list-organization-usage-events'
+import {
+  configureSlackSearchInstallation,
+  removeSlackSearchInstallation,
+} from '@/ee/slack-search/application/installations'
+import { slackSearchSettingsPatchSchema } from '@/ee/slack-search/application/settings-projection'
 
 function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
   return {
@@ -276,6 +276,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       }
     ),
   },
+  'organization/grants': accessGrantSettingsActions,
   'organization/access-control': {
     list_groups: settingsOperation('read', settingsPageSchema, readSettingsGroups),
     list_group_workspaces: settingsOperation(
@@ -324,8 +325,8 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
         groupId: z.string().min(1),
         settings: updatePermissionGroupBodySchema.strict(),
       }),
-      (context, input) =>
-        updatePermissionGroup.execute({
+      async (context, input) => {
+        const { group } = await updatePermissionGroup.execute({
           principal: context.principal,
           input: {
             groupId: input.groupId,
@@ -333,6 +334,8 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
             organizationId: settingsOrganizationId(context),
           },
         })
+        return group
+      }
     ),
     delete_group: settingsOperation(
       'write',
@@ -346,62 +349,12 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       }
     ),
     list_workspaces: settingsOperation('read', settingsPageSchema, async (context, input) => {
-      const result = await listPermissionGroupWorkspaces.execute({
+      const { data, total = 0 } = await listPermissionGroupWorkspaces.execute({
         principal: context.principal,
-        input: { organizationId: settingsOrganizationId(context) },
+        input: { organizationId: settingsOrganizationId(context), sortBy: 'id', ...input },
       })
-      return settingsPage(result.data.map(projectSettingsWorkspace), input, (row) => row.id)
+      return settingsPageOf(data.map(projectSettingsWorkspace), total, input)
     }),
-    list_members: settingsOperation(
-      'read',
-      settingsPageSchema.extend({ groupId: z.string().min(1).max(200) }),
-      async (context, input) => {
-        const result = await listPermissionGroupMembers.execute({
-          principal: context.principal,
-          input: { groupId: input.groupId, organizationId: settingsOrganizationId(context) },
-        })
-        return settingsPage(result.data.map(projectSettingsGroupMember), input, (row) => row.id)
-      }
-    ),
-    add_member: settingsOperation(
-      'write',
-      addPermissionGroupMemberBodySchema.extend({ groupId: z.string().min(1) }).strict(),
-      async (context, input) => ({
-        member: (
-          await addPermissionGroupMember.execute({
-            principal: context.principal,
-            input: { ...input, organizationId: settingsOrganizationId(context) },
-          })
-        ).member,
-      })
-    ),
-    bulk_add_members: settingsOperation(
-      'write',
-      z.strictObject({
-        groupId: z.string().min(1),
-        userIds: v2BulkAddPermissionGroupMembersBodySchema.shape.userIds,
-        addAllOrganizationMembers:
-          v2BulkAddPermissionGroupMembersBodySchema.shape.addAllOrganizationMembers,
-      }),
-      async (context, input) => {
-        const { added, skipped } = await bulkAddPermissionGroupMembers.execute({
-          principal: context.principal,
-          input: { ...input, organizationId: settingsOrganizationId(context) },
-        })
-        return { added, skipped }
-      }
-    ),
-    remove_member: settingsOperation(
-      'write',
-      z.strictObject({ groupId: z.string().min(1), memberId: z.string().min(1) }),
-      async (context, input) => {
-        await removePermissionGroupMember.execute({
-          principal: context.principal,
-          input: { ...input, organizationId: settingsOrganizationId(context) },
-        })
-        return { success: true }
-      }
-    ),
   },
   'organization/members': {
     list_page: settingsOperation('read', settingsPageSchema, readSettingsRoster),
@@ -465,12 +418,51 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
     ),
     set_role: settingsOperation(
       'write',
-      updateOrganizationMemberRoleBodySchema.extend({ userId: z.string().min(1) }).strict(),
+      z.strictObject({ userId: z.string().min(1), role: organizationRoleSchema }),
       (context, input) =>
         updateOrganizationMember.execute({
           principal: context.principal,
           input: { ...input, organizationId: settingsOrganizationId(context) },
         })
+    ),
+  },
+  'organization/workspaces': {
+    retired_report: settingsOperation(
+      'read',
+      z.strictObject({ workspaceId: z.string().min(1).max(200) }),
+      (context, input) =>
+        readRetiredWorkspaceReport.execute({
+          principal: context.principal,
+          input: { ...input, organizationId: settingsOrganizationId(context) },
+        })
+    ),
+    retired_report_items: settingsOperation(
+      'read',
+      z.strictObject({
+        workspaceId: z.string().min(1).max(200),
+        kind: z.enum(RETIRED_WORKSPACE_REPORT_KINDS),
+        /** The `next` of the previous page; items resume after it in name order. */
+        after: z.strictObject({ name: z.string().max(1000), id: z.string().max(200) }).optional(),
+        limit: z.number().int().min(1).max(100).default(25),
+      }),
+      async (context, input) => {
+        const page = await listRetiredWorkspaceReportItems.execute({
+          principal: context.principal,
+          input: {
+            organizationId: settingsOrganizationId(context),
+            workspaceId: input.workspaceId,
+            kind: input.kind,
+            sortOrder: 'asc',
+            limit: input.limit,
+            cursorKeys: input.after && [input.after.name, input.after.id],
+          },
+        })
+        const last = page.data.at(-1)
+        return {
+          items: page.data,
+          next: page.nextCursorKeys && last ? { name: last.name, id: last.id } : null,
+        }
+      }
     ),
   },
   'organization/requests': accessRequestSettingsActions,

@@ -1,7 +1,5 @@
-import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-/** Chat's in-process CLI reaching selectors whose options are owned by another domain. */
-
 import { db } from '@sim/db'
+/** Chat's in-process CLI reaching selectors whose options are owned by another domain. */
 import {
   credential,
   credentialGroupEnrollment,
@@ -10,6 +8,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -20,6 +19,7 @@ import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/selectors/list/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const userId = generateId()
@@ -27,7 +27,12 @@ const workspaceId = generateId()
 const connectionId = generateManagedMcpConnectionId()
 
 function listSelector(selectorKey: string, context: Record<string, string>) {
-  const transport = createScopedCliTransport(ORIGIN, { userId, workspaceId, chatId: generateId() })
+  const transport = createScopedCliTransport(ORIGIN, {
+    userId,
+    workspaceId,
+    chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
+  })
   return withWorkspaceInvocationScope({ workspaceId }, () =>
     transport(`${ORIGIN}/api/v2/selectors/list`, {
       method: 'POST',

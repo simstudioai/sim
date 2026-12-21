@@ -134,7 +134,6 @@ await db.insert(permissionGroup).values({
   organizationId,
   createdBy: ownerId,
   name: `Sharing policy proof ${groupId}`,
-  membershipMode: 'inherit',
   config: {},
 })
 await db.insert(permissionGroupWorkspace).values({

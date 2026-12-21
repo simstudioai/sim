@@ -455,11 +455,10 @@ function legacyNote(reference: BuilderReference): string {
 }
 
 /** What `sim workflows source params <builder>` prints by default for one builder, and its JSON. */
-export interface CompactBuilderReference
-  extends Pick<
-    BuilderReference,
-    'key' | 'blockType' | 'summary' | 'operation' | 'effect' | 'legacy' | 'replacement' | 'doc'
-  > {
+export interface CompactBuilderReference extends Pick<
+  BuilderReference,
+  'key' | 'blockType' | 'summary' | 'operation' | 'effect' | 'legacy' | 'replacement' | 'doc'
+> {
   /** An example call with the required params filled in. */
   call: string
   required: Array<{ key: string; type: string; default?: unknown }>

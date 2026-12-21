@@ -5,6 +5,7 @@ import {
   type BrowserPanelAnchor,
   type BrowserPanelBounds,
   type BrowserPanelSnapshot,
+  type BrowserPanelSnapshotEncoding,
   isBrowserDataKind,
   isBrowserTheme,
   isCurrentBrowserToolName,
@@ -15,6 +16,7 @@ import {
   type ComputerUseToolFailure,
   type DesktopExecutorDevice,
   type DesktopMeetingActionResult,
+  type DesktopMeetingMicrophones,
   type DesktopMeetingPolicy,
   type DesktopMeetingStart,
   type DesktopNotificationPayload,
@@ -42,7 +44,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
-import { clipboard, ipcMain, shell } from 'electron'
+import { clipboard, ipcMain } from 'electron'
 import {
   captureAccountDataGeneration,
   isAccountDataGenerationCurrent,
@@ -70,7 +72,8 @@ import {
   findInActiveTab,
   focusPageForUser,
   getBrowserDownloadsState,
-  noteFindKeyFromPage,
+  notePageKeyFromPage,
+  notePageToChatSubscriber,
   peekTabsState,
   reorderTab,
   setBrowserAppTheme,
@@ -80,13 +83,17 @@ import {
   withBrowserScope,
 } from '@/main/browser-agent/session'
 import {
+  allowSaving,
   copyCredential,
   credentialsAvailable,
   fillCoordinator,
   forgetAllCredentials,
   forgetCredential,
+  listAgentSignIns,
   listCredentials,
+  listNeverSaved,
   revealCredential,
+  revokeAgentSignIn,
 } from '@/main/browser-credentials'
 import {
   bringSignInBack,
@@ -101,7 +108,7 @@ import {
 } from '@/main/browser-import'
 import { getSearchSuggestions } from '@/main/browser-search/suggestions'
 import { listSites } from '@/main/browser-sites'
-import type { ComputerUseService } from '@/main/computer-use/service'
+import { type ComputerUseService, withoutNodeState } from '@/main/computer-use/service'
 import { isSafeInternalPath } from '@/main/config'
 import type { DesktopSettingsService } from '@/main/desktop-settings'
 import { isDesktopPreferenceKey } from '@/main/desktop-settings'
@@ -110,10 +117,16 @@ import type { LocalFilePermissions } from '@/main/local-file-permissions'
 import { executeLocalFileRequest, localFileErrorMessage } from '@/main/local-files'
 import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
 import type { Meetings } from '@/main/meetings/feature'
+import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
-import type { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import type { TerminalRegistry } from '@/main/terminal/registry'
+import {
+  MAX_CREDENTIAL_ORIGIN_LENGTH,
+  MAX_LOGIN_NAME_LENGTH,
+  MAX_SECRET_VALUE_LENGTH,
+} from '@/shared/browser-credentials'
 import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopIpc')
@@ -151,34 +164,9 @@ function writeTerminalText(
   return true
 }
 
-const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
-  win32: 'ms-settings:privacy-microphone',
-}
-
-const CALL_AUDIO_SETTINGS_URL =
-  'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
 const UNKNOWN_MEETING_POLICY: DesktopMeetingPolicy = { canRecord: true }
 const MEETING_REFUSED: DesktopMeetingActionResult = { ok: false, reason: 'failed' }
-
-/** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
-async function openMicrophoneSettings(
-  platform: NodeJS.Platform = process.platform
-): Promise<boolean> {
-  const settingsUrl = MICROPHONE_SETTINGS_URLS[platform]
-  if (!settingsUrl) return false
-
-  try {
-    await shell.openExternal(settingsUrl)
-    return true
-  } catch (error) {
-    logger.warn('Could not open microphone privacy settings', {
-      error: getErrorMessage(error),
-      platform,
-    })
-    return false
-  }
-}
+const NO_MICROPHONES: DesktopMeetingMicrophones = { microphones: [], chosen: null }
 
 /**
  * Desktop state is partitioned by the existing chat id. A new-chat view uses
@@ -406,7 +394,11 @@ export interface IpcDeps {
       scopeId: string
     ) => void
     setFocused: (sender: WebContents, focused: boolean, scopeId: string) => void
-    captureSnapshot: (sender: WebContents, scopeId: string) => Promise<BrowserPanelSnapshot | null>
+    captureSnapshot: (
+      sender: WebContents,
+      scopeId: string,
+      encoding: BrowserPanelSnapshotEncoding
+    ) => Promise<BrowserPanelSnapshot | null>
     setOccluded: (
       sender: WebContents,
       occluded: boolean,
@@ -1045,11 +1037,34 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       platformFeature: 'meetings',
       requiresAccountData: true,
       denied: false,
-      handler: () =>
-        shell.openExternal(CALL_AUDIO_SETTINGS_URL).then(
-          () => true,
-          () => false
-        ),
+      handler: () => openCallAudioSettings(),
+    },
+    'meetings:open-microphone-settings': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: false,
+      handler: () => openMicrophoneSettings(),
+    },
+    'meetings:get-microphones': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: NO_MICROPHONES,
+      handler: () => deps.meetings?.microphones() ?? NO_MICROPHONES,
+    },
+    'meetings:choose-microphone': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: (deviceId) => {
+        if (deviceId === null || typeof deviceId === 'string')
+          deps.meetings?.chooseMicrophone(deviceId)
+      },
     },
     'desktop:settings:get': {
       kind: 'invoke',
@@ -1076,6 +1091,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         if (shortcut !== null && !isMeetingShortcut(action, shortcut)) return null
         return deps.settings.setMeetingShortcut(action, shortcut)
       },
+    },
+    'desktop:settings:set-meeting-speaker-names': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      needsUserActivation: true,
+      denied: null,
+      handler: (enabled) =>
+        typeof enabled === 'boolean'
+          ? deps.settings.setMeetingSpeakerNames(enabled)
+          : deps.settings.getPreferences(),
     },
     'desktop:settings:set-browser-search-suggestions': {
       kind: 'invoke',
@@ -1582,10 +1607,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       passSender: true,
       denied: null,
-      handler: (sender, rawScope) => {
+      handler: (sender, rawScope, rawEncoding) => {
         const contents = sender as WebContents
         const scope = activeRendererScope(browserScopeBySender, contents, rawScope)
-        return scope ? deps.browserPanel.captureSnapshot(contents, scope) : null
+        const encoding = rawEncoding === 'png' ? 'png' : 'data-url'
+        return scope ? deps.browserPanel.captureSnapshot(contents, scope, encoding) : null
       },
     },
     'browser-agent:set-panel-occluded': {
@@ -1613,6 +1639,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           deps.browserPanel.setFocused(sender as WebContents, focused, scope)
         }
       },
+    },
+    'browser-agent:add-page-to-chat-subscribed': {
+      kind: 'send',
+      gate: 'app-origin',
+      deviationReason:
+        'the renderer announces itself once, possibly before the browser is turned on; recording it does nothing until a browser page asks',
+      passSender: true,
+      handler: (sender) => notePageToChatSubscriber(sender as WebContents),
     },
     'browser-agent:set-theme': {
       kind: 'send',
@@ -1814,15 +1848,27 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       passSender: true,
       handler: (sender, report) => {
         if (!isRecordLike(report)) return
-        const { origin, hasLoginForm, hasPasswordField, targetId, bounds } = report as {
+        const {
+          origin,
+          hasLoginForm,
+          hasPasswordField,
+          targetId,
+          bounds,
+          usernamePrefix,
+          focusedInLogin,
+        } = report as {
           origin?: unknown
           hasLoginForm?: unknown
           hasPasswordField?: unknown
           targetId?: unknown
           bounds?: unknown
+          usernamePrefix?: unknown
+          focusedInLogin?: unknown
         }
         if (
           typeof origin !== 'string' ||
+          (usernamePrefix !== undefined &&
+            (typeof usernamePrefix !== 'string' || usernamePrefix.length > 256)) ||
           typeof hasLoginForm !== 'boolean' ||
           typeof hasPasswordField !== 'boolean' ||
           (targetId !== null && (typeof targetId !== 'string' || !ID_PATTERN.test(targetId))) ||
@@ -1852,20 +1898,72 @@ export function registerIpcHandlers(deps: IpcDeps): void {
                 height: Number(bounds.height),
               }
             : null,
+          ...(usernamePrefix ? { usernamePrefix } : {}),
+          ...(focusedInLogin === true ? { focusedInLogin: true } : {}),
         })
       },
     },
-    // The browser preload's word on whether the page kept the user's find key. Main acts on it
-    // only while that keypress is pending, so a page can at most decline Sim's find bar.
-    'browser-agent:find-key': {
+    // A login the user typed and submitted, from the isolated browser preload.
+    // The password stays in main until the user answers the save prompt; the
+    // origin is a claim the coordinator checks against the live page.
+    'browser-credentials:login-submitted': {
       kind: 'send',
       gate: 'browser-page',
       deviationReason:
-        'the isolated browser preload reports whether its page handled the find key; app renderers have no page to report on',
+        'only the isolated browser preload sees what the user typed into a login; app renderers have no page to report on',
       requires: 'browser',
       passSender: true,
-      handler: (sender, handled) => {
-        if (typeof handled === 'boolean') noteFindKeyFromPage(sender as WebContents, handled)
+      handler: (sender, capture) => {
+        if (!isRecordLike(capture)) return
+        const { origin, username, password } = capture
+        if (
+          typeof origin !== 'string' ||
+          origin.length > MAX_CREDENTIAL_ORIGIN_LENGTH ||
+          typeof username !== 'string' ||
+          username.length > MAX_LOGIN_NAME_LENGTH ||
+          typeof password !== 'string' ||
+          password.length > MAX_SECRET_VALUE_LENGTH
+        )
+          return
+        fillCoordinator()?.noteLoginSubmitted(sender as WebContents, { origin, username, password })
+      },
+    },
+    // A password the user typed, from the isolated browser preload, struck from the agent's reads.
+    'browser-credentials:password-typed': {
+      kind: 'send',
+      gate: 'browser-page',
+      deviationReason:
+        'only the isolated browser preload sees what the user typed into a password field; app renderers have no page to report on',
+      requires: 'browser',
+      passSender: true,
+      handler: (sender, typed) => {
+        if (!isRecordLike(typed)) return
+        const { origin, fieldId, password } = typed
+        if (
+          typeof origin !== 'string' ||
+          origin.length > MAX_CREDENTIAL_ORIGIN_LENGTH ||
+          typeof fieldId !== 'string' ||
+          !ID_PATTERN.test(fieldId) ||
+          typeof password !== 'string' ||
+          password.length > MAX_SECRET_VALUE_LENGTH
+        )
+          return
+        fillCoordinator()?.notePasswordTyped(sender as WebContents, { origin, fieldId, password })
+      },
+    },
+    // The browser preload's word on whether the page kept the user's find or ask-about-page key.
+    // Main acts on it only while that keypress is pending, so a page can at most decline it.
+    'browser-agent:page-key': {
+      kind: 'send',
+      gate: 'browser-page',
+      deviationReason:
+        'the isolated browser preload reports whether its page handled a browser key; app renderers have no page to report on',
+      requires: 'browser',
+      passSender: true,
+      handler: (sender, key, handled) => {
+        if ((key === 'f' || key === 'e') && typeof handled === 'boolean') {
+          notePageKeyFromPage(sender as WebContents, key, handled)
+        }
       },
     },
     'browser-credentials:fill-result': {
@@ -1885,7 +1983,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         if (
           result.status !== 'filled' &&
           result.status !== 'stale-target' &&
-          result.status !== 'failed'
+          result.status !== 'failed' &&
+          result.status !== 'refused'
         )
           return
         fillCoordinator()?.noteFillResult(sender as WebContents, {
@@ -1903,7 +2002,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       needsUserActivation: true,
       passSender: true,
       handler: (sender, action) => {
-        if (action !== 'open' && action !== 'focus' && action !== 'dismiss') return
+        if (
+          action !== 'open' &&
+          action !== 'dismiss' &&
+          action !== 'next' &&
+          action !== 'previous' &&
+          action !== 'accept'
+        )
+          return
         void fillCoordinator()
           ?.requestPicker(sender as WebContents, action)
           .catch((error) => {
@@ -1928,6 +2034,48 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requiresAccountData: true,
       denied: [],
       handler: () => listCredentials(),
+    },
+    'browser-credentials:never-saved': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'password management remains available while the browser surface is disabled',
+      requiresAccountData: true,
+      denied: [],
+      handler: () => listNeverSaved(),
+    },
+    'browser-credentials:allow-saving': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'password management remains available while the browser surface is disabled',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: [],
+      handler: (origin) => (typeof origin === 'string' ? allowSaving(origin) : listNeverSaved()),
+    },
+    'browser-credentials:agent-sign-ins': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'password management remains available while the browser surface is disabled',
+      requiresAccountData: true,
+      denied: [],
+      handler: () => listAgentSignIns(),
+    },
+    // Only ever narrows what the agent may do; granting happens in the shell's own prompt.
+    'browser-credentials:revoke-agent-sign-in': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      deviationReason:
+        'users must be able to revoke agent sign-in while the browser surface is disabled',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: [],
+      handler: (origin, credentialId) =>
+        typeof origin === 'string' && typeof credentialId === 'string'
+          ? revokeAgentSignIn({ origin, credentialId })
+          : listAgentSignIns(),
     },
     'browser-credentials:list-fill-options': {
       kind: 'invoke',
@@ -2488,7 +2636,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           event.sender.on('did-start-navigation', onNavigation)
           try {
             if (event.sender.isDestroyed()) throw new Error('Computer Use session ended.')
-            return await computerUse.executeAuthorized(toolCallId, async () => {
+            const options = args[2]
+            const nodeState = isRecordLike(options) && options.nodeState === true
+            const result = await computerUse.executeAuthorized(toolCallId, async () => {
               const authorization = await fetchDesktopToolAuthorization(
                 event,
                 deps,
@@ -2504,6 +2654,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
                 throw new Error('Computer Use session ended.')
               return { scopeId: authorization.chatId, input: authorization.args }
             })
+            return nodeState ? result : withoutNodeState(result)
           } catch (error) {
             /** Electron drops custom Error properties; keep native dispatch certainty in data. */
             if (error instanceof ComputerUseError)

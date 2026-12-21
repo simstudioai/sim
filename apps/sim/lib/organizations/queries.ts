@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import {
-  type InvitationStatus,
   invitation,
+  type InvitationStatus,
   invitationWorkspaceGrant,
   member,
   organization,
@@ -12,11 +12,11 @@ import { and, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
   encodeKeyset,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   searchFilter,
   textKey,
@@ -26,6 +26,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { inactiveWorkspaceCutoff, isInactiveWorkspace } from '@/lib/workspaces/inactivity'
 import { isMemberWorkspace, isNotMemberWorkspace } from '@/lib/workspaces/member-workspaces/scope'
+import { keptForMember, retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 
 export interface OrganizationListOptions<SortBy extends string> {
   sortBy: SortBy
@@ -100,6 +101,7 @@ export const organizationMemberSelection = {
   userId: member.userId,
   organizationId: member.organizationId,
   role: member.role,
+  seatClass: member.seatClass,
   createdAt: member.createdAt,
   userName: user.name,
   userEmail: user.email,
@@ -157,8 +159,11 @@ export async function findOrganizationMemberRecord(
 
 /** What an organization workspace is: a member's own, created by the organization, or a team one. */
 type OrganizationWorkspaceKind = 'team' | 'member' | 'managed'
-/** Whether the member a member workspace belongs to has left, so it is retired. */
-type OrganizationWorkspaceStatus = 'active' | 'retired'
+/**
+ * Whether the member a member workspace belongs to has left, so it is retired. `deleted` is a
+ * retired workspace since archived; every other status lists only workspaces that are not.
+ */
+type OrganizationWorkspaceStatus = 'active' | 'retired' | 'deleted'
 
 export interface OrganizationWorkspaceFilters {
   /** One kind, or any of several. */
@@ -184,6 +189,7 @@ function workspaceKindFilter(kind: OrganizationWorkspaceFilters['kind']): SQL | 
 const workspaceStatusFilters = {
   active: isNull(workspace.retiredAt),
   retired: isNotNull(workspace.retiredAt),
+  deleted: isNotNull(workspace.retiredAt),
 } satisfies Record<OrganizationWorkspaceStatus, SQL>
 
 interface OrganizationWorkspaceRow {
@@ -192,6 +198,8 @@ interface OrganizationWorkspaceRow {
   memberUserId: string | null
   managedByOrganization: boolean
   retiredAt: Date | null
+  isKept: boolean
+  archivedAt: Date | null
   memberName: string | null
   memberEmail: string | null
 }
@@ -208,6 +216,12 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
     name: row.name,
     kind,
     retiredAt: row.retiredAt,
+    /** When the daily sweep deletes it; null while it is active or kept for its member. */
+    deletesAt:
+      row.retiredAt && (row.archivedAt || !row.isKept)
+        ? retiredWorkspaceDeletesAt(row.retiredAt)
+        : null,
+    archivedAt: row.archivedAt,
     member:
       row.memberUserId !== null && row.memberName !== null && row.memberEmail !== null
         ? { userId: row.memberUserId, name: row.memberName, email: row.memberEmail }
@@ -217,16 +231,27 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
 
 type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
 
-/** `retiredAt` orders retired workspaces, so pair it with `status: 'retired'`. */
-export type OrganizationWorkspaceListSortBy = OrganizationWorkspaceSortBy | 'retiredAt'
+/**
+ * `retiredAt` orders retired workspaces and `archivedAt` deleted ones, so pair each with a status
+ * whose every row has it: `retired` or `deleted`, and `deleted`.
+ */
+export type OrganizationWorkspaceListSortBy =
+  OrganizationWorkspaceSortBy | 'retiredAt' | 'archivedAt'
 
 const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
 const workspaceSortKeys = {
   id: [workspaceIdKey],
   name: [textKey<OrganizationWorkspace>(workspace.name, (row) => row.name), workspaceIdKey],
   retiredAt: [
-    /** The key reads a `Date`; with `status: 'retired'` every row has one, so the epoch never appears. */
+    /** The key reads a `Date`; under the paired status every row has one, so the epoch never appears. */
     timestampKey<OrganizationWorkspace>(workspace.retiredAt, (row) => row.retiredAt ?? new Date(0)),
+    workspaceIdKey,
+  ],
+  archivedAt: [
+    timestampKey<OrganizationWorkspace>(
+      workspace.archivedAt,
+      (row) => row.archivedAt ?? new Date(0)
+    ),
     workspaceIdKey,
   ],
 } satisfies Record<OrganizationWorkspaceListSortBy, KeysetKey<OrganizationWorkspace>[]>
@@ -258,6 +283,8 @@ export async function listOrganizationWorkspaceRecords(
       memberUserId: workspace.memberUserId,
       managedByOrganization: workspace.managedByOrganization,
       retiredAt: workspace.retiredAt,
+      isKept: keptForMember,
+      archivedAt: workspace.archivedAt,
       memberName: user.name,
       memberEmail: user.email,
     })
@@ -266,7 +293,9 @@ export async function listOrganizationWorkspaceRecords(
     .where(
       and(
         eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt),
+        options.status === 'deleted'
+          ? isNotNull(workspace.archivedAt)
+          : isNull(workspace.archivedAt),
         workspaceKindFilter(options.kind),
         options.status ? workspaceStatusFilters[options.status] : undefined,
         options.memberUserId ? eq(workspace.memberUserId, options.memberUserId) : undefined,
@@ -282,7 +311,11 @@ export async function listOrganizationWorkspaceRecords(
   return keysetPage(keys, rows.map(presentOrganizationWorkspace), options.limit)
 }
 
-/** Whether the organization has any member workspace, retired ones included, and any active one. */
+/**
+ * Whether the organization has any member workspace to show an administrator, retired and deleted
+ * ones included, and any active one. A member workspace archived without being retired has no
+ * report and counts as neither.
+ */
 export async function readOrganizationMemberWorkspacePresence(
   organizationId: string
 ): Promise<{ any: boolean; active: boolean }> {
@@ -292,7 +325,7 @@ export async function readOrganizationMemberWorkspacePresence(
     .where(
       and(
         eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt),
+        or(isNull(workspace.archivedAt), isNotNull(workspace.retiredAt)),
         isMemberWorkspace
       )
     )
@@ -308,6 +341,7 @@ const invitationSelection = {
   organizationId: invitation.organizationId,
   email: invitation.email,
   role: invitation.role,
+  seatClass: invitation.seatClass,
   kind: invitation.kind,
   membershipIntent: invitation.membershipIntent,
   status: invitationStatus,

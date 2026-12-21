@@ -7,6 +7,7 @@ import {
   type OrganizationSettingsSection,
 } from '@/components/settings/navigation'
 import { SettingsSectionProvider } from '@/components/settings/settings-panel'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 
 const KnowledgeGraphs = dynamic(() =>
@@ -22,12 +23,12 @@ const OrganizationRecentlyDeleted = dynamic(() =>
 )
 
 const OrganizationIntegrationsSettings = dynamic(() =>
-  import(
-    '@/app/o/[organizationId]/settings/components/integrations/organization-integrations-settings'
-  ).then((m) => m.OrganizationIntegrationsSettings)
+  import('@/app/o/[organizationId]/settings/components/integrations/organization-integrations-settings').then(
+    (m) => m.OrganizationIntegrationsSettings
+  )
 )
 const OrganizationSearchMcp = dynamic(() =>
-  import('@/app/o/[organizationId]/settings/components/organization-search-mcp').then(
+  import('@/ee/sim-search/components/settings/organization-search-mcp').then(
     (m) => m.OrganizationSearchMcp
   )
 )
@@ -37,7 +38,7 @@ const OrganizationConnectedAccounts = dynamic(() =>
   )
 )
 const OrganizationSearchSlack = dynamic(() =>
-  import('@/app/o/[organizationId]/settings/components/organization-search-slack').then(
+  import('@/ee/slack-search/components/organization-search-slack').then(
     (m) => m.OrganizationSearchSlack
   )
 )
@@ -57,6 +58,9 @@ const Billing = dynamic(() =>
 )
 const AccessControl = dynamic(() =>
   import('@/ee/access-control/components/access-control').then((m) => m.AccessControl)
+)
+const AccessGrants = dynamic(() =>
+  import('@/ee/access-grants/components/access-grants').then((m) => m.AccessGrants)
 )
 const AccessRequestsSettings = dynamic(() =>
   import('@/ee/access-requests/components/access-requests-settings').then(
@@ -80,10 +84,15 @@ const OrganizationMeetings = dynamic(() =>
 const DataDrainsSettings = dynamic(() =>
   import('@/ee/data-drains/components/data-drains-settings').then((m) => m.DataDrainsSettings)
 )
+const GleanImport = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/components/glean-import/glean-import').then(
+    (m) => m.GleanImport
+  )
+)
 const OrganizationApiKeys = dynamic(() =>
-  import(
-    '@/app/o/[organizationId]/settings/components/organization-api-keys/organization-api-keys'
-  ).then((m) => m.OrganizationApiKeys)
+  import('@/app/o/[organizationId]/settings/components/organization-api-keys/organization-api-keys').then(
+    (m) => m.OrganizationApiKeys
+  )
 )
 const OrganizationSecuritySettings = dynamic(() =>
   import('@/components/settings/organization-security').then((m) => m.OrganizationSecuritySettings)
@@ -118,7 +127,11 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           organizationId={organizationId}
           canInviteMembers={viewer.canInviteMembers}
           billingHref={getOrganizationSettingsHref(organizationId, 'billing')}
-          canOpenMemberWorkspaces={organization.hasActiveMemberWorkspaces}
+          memberHref={
+            viewer.isAdmin
+              ? (userId) => organizationRoutes(organizationId).member(userId)
+              : undefined
+          }
         />
       )}
       {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}
@@ -130,6 +143,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           requestsHref={getOrganizationSettingsHref(organizationId, 'requests')}
         />
       )}
+      {section === 'grants' && <AccessGrants organizationId={organizationId} />}
       {section === 'requests' && (
         <AccessRequestsSettings
           scope={{ kind: 'organization', organizationId }}
@@ -148,6 +162,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
       {section === 'security' && <OrganizationSecuritySettings organizationId={organizationId} />}
       {section === 'data-retention' && <DataRetentionSettings organizationId={organizationId} />}
       {section === 'meetings' && <OrganizationMeetings organizationId={organizationId} />}
+      {section === 'glean-import' && <GleanImport organizationId={organizationId} />}
       {section === 'data-drains' && <DataDrainsSettings organizationId={organizationId} />}
       {section === 'api-keys' && <OrganizationApiKeys organizationId={organizationId} />}
     </SettingsSectionProvider>

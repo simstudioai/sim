@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from 'react'
 import { Chip, pageHeadingClassName } from '@sim/emcn'
 import { TriangleAlert } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { useReportBoundaryError } from '@/hooks/use-report-boundary-error'
 
 /** Props shape required by Next.js error boundary files (`error.tsx`). */
 export interface ErrorBoundaryProps {
@@ -44,7 +45,7 @@ export function ErrorShell({ title, description, icon, children }: ErrorShellPro
         </div>
         <div className='flex flex-col items-center gap-2'>
           <h2 className={pageHeadingClassName}>{title}</h2>
-          <p className='max-w-[340px] text-[14px] text-[var(--text-tertiary)] leading-[1.55]'>
+          <p className='max-w-[340px] text-[14px] leading-[1.55] text-[var(--text-tertiary)]'>
             {description}
           </p>
         </div>
@@ -55,7 +56,7 @@ export function ErrorShell({ title, description, icon, children }: ErrorShellPro
 }
 
 /**
- * Workspace error boundary view. Logs the error once per occurrence and renders
+ * Workspace error boundary view. Logs and reports the error once per occurrence and renders
  * `ErrorShell` with a primary "Try again" action. Pass extra buttons (e.g. "Go
  * back") via `children` — they render before the "Try again" button.
  */
@@ -74,6 +75,7 @@ export function ErrorState({
       digest: error.digest,
     })
   }, [error.message, error.digest, loggerName])
+  useReportBoundaryError({ error, boundary: loggerName })
 
   return (
     <ErrorShell title={title} description={description} icon={icon}>

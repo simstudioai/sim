@@ -89,6 +89,7 @@ const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
   subjectUserId: ownerId,
+  userIsActing: true,
   organizationId,
   delegationId: generateId(),
   audience: 'sim:assistant-actions',

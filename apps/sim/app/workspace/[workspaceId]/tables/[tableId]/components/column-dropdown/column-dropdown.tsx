@@ -112,7 +112,7 @@ export function ColumnDropdown({
         aria-disabled={blocked || undefined}
       >
         <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-        <span className='text-[var(--text-body)] text-small'>New column</span>
+        <span className='text-small text-[var(--text-body)]'>New column</span>
       </button>
     )
 

@@ -15,12 +15,12 @@ import { applyEditToLiveFileDoc, invalidateLiveFileDoc } from '@/lib/realtime/no
 import { WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 import { downloadFile } from '@/lib/uploads/core/storage-service'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
+import { isUtf8Text } from '@/lib/workspace-files/decode-editable-text'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 type FileLiveDocPayload = { fileId: string; version: number } & (
-  | { workspaceId: string; owner?: never }
-  | { owner: EditableFileOwner; workspaceId?: never }
+  { workspaceId: string; owner?: never } | { owner: EditableFileOwner; workspaceId?: never }
 )
 
 interface ParsedLiveDocPayload {
@@ -37,9 +37,13 @@ function parsePayload(payload: unknown): ParsedLiveDocPayload {
   let owner: EditableFileOwner
   if (candidate.owner !== undefined) {
     const target = parseFileDocTarget(candidate)
-    if (candidate.workspaceId !== undefined || !target?.owner)
+    if (
+      candidate.workspaceId !== undefined ||
+      !target?.owner ||
+      target.owner.entityType === 'meeting'
+    )
       throw new Error('Invalid live-document owner')
-    owner = target.owner
+    owner = { entityType: target.owner.entityType, entityId: target.owner.entityId }
   } else {
     if (typeof candidate.workspaceId !== 'string' || !candidate.workspaceId)
       throw new Error('Workspace file live-document outbox payload is missing workspaceId')
@@ -102,6 +106,11 @@ const reconcileFileLiveDoc: OutboxHandler<unknown> = async (rawPayload, context)
     signal: context.signal,
   })
   context.signal.throwIfAborted()
+  if (!isUtf8Text(content)) {
+    /** The live document would save its UTF-8 reading of these bytes over them. */
+    await invalidateLiveFileDoc(payload, currentVersion, context.signal)
+    return
+  }
   const result = await applyEditToLiveFileDoc(
     payload,
     content.toString('utf-8'),

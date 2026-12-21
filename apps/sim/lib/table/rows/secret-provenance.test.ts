@@ -317,10 +317,6 @@ describe('table row secret provenance', () => {
 
   it('locks known rows in deterministic order before mutating them', async () => {
     queueTableRows(userTableRows, [{ id: 'row-a' }, { id: 'row-b' }])
-    queueTableRows(userTableRows, [
-      { id: 'row-a', secretProvenanceVersion: null, sidecarRowId: null },
-      { id: 'row-b', secretProvenanceVersion: null, sidecarRowId: null },
-    ])
     const mutate = vi.fn(async () => ({ value: 'done', affectedRowIds: ['row-b', 'row-a'] }))
 
     await expect(
@@ -346,9 +342,6 @@ describe('table row secret provenance', () => {
     )
     expect(dbChainMockFns.for).toHaveBeenCalledWith('update')
     expect(dbChainMockFns.for.mock.invocationCallOrder[0]).toBeLessThan(
-      dbChainMockFns.leftJoin.mock.invocationCallOrder[0]
-    )
-    expect(dbChainMockFns.leftJoin.mock.invocationCallOrder[0]).toBeLessThan(
       mutate.mock.invocationCallOrder[0]
     )
     expect(mutate.mock.invocationCallOrder[0]).toBeLessThan(

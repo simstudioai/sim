@@ -28,8 +28,8 @@ import {
 } from '@/lib/uploads/contexts/workspace'
 import {
   getBoundWorkspaceFileSecretProvenanceByMetadata,
-  MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
   mergeWorkspaceFileSecretProvenance,
+  MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
   type WorkspaceFileSecretProvenance,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { downloadFile } from '@/lib/uploads/core/storage-service'

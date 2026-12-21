@@ -25,6 +25,7 @@ import { releaseWebhookPathClaims } from '@/lib/webhooks/path-claims'
 import { supersedeInFlightDeploymentOperations } from '@/lib/workflows/persistence/deployment-operations'
 import { getWorkflowById } from '@/lib/workflows/utils'
 import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
+import { notOwnedByMove } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 
 const logger = createLogger('WorkflowLifecycle')
 
@@ -62,6 +63,11 @@ async function notifyWorkflowArchived(workflowId: string, requestId: string): Pr
   }
 }
 
+/**
+ * The workflows' webhooks to unsubscribe, the archived ones included: the archive itself archives
+ * them first. A row a move of the workflow took is left to the move's own cleanup, which
+ * unsubscribes it in the workspace that made it.
+ */
 function selectWebhooksForCleanup(workflowIds: string[]) {
   return db
     .select({
@@ -74,7 +80,7 @@ function selectWebhooksForCleanup(workflowIds: string[]) {
     })
     .from(webhook)
     .innerJoin(workflow, eq(webhook.workflowId, workflow.id))
-    .where(inArray(webhook.workflowId, workflowIds))
+    .where(and(inArray(webhook.workflowId, workflowIds), notOwnedByMove(webhook)))
 }
 
 type WebhookCleanupRow = Awaited<ReturnType<typeof selectWebhooksForCleanup>>[number]
@@ -405,9 +411,8 @@ export async function disableUserResources(userId: string): Promise<void> {
     .where(eq(workspace.ownerId, userId))
   const ownedWorkspaces = owned.filter((row) => !row.archivedAt)
 
-  const { recordExecutionStops, signalExecutionStops } = await import(
-    '@/lib/execution/removal-stop-records'
-  )
+  const { recordExecutionStops, signalExecutionStops } =
+    await import('@/lib/execution/removal-stop-records')
   /**
    * Records the workspaces' stops and signals their in-flight runs; the recorded stop's queue
    * sweep and retries run in the outbox worker, since this module sits in page graphs that must
@@ -441,6 +446,7 @@ export async function disableUserResources(userId: string): Promise<void> {
     try {
       await archiveWorkspace(row.id, {
         requestId,
+        actor: { kind: 'system' },
         expectedOwnerId: userId,
         /** Called once the archive commits, before its slower post-commit cleanup. */
         deliverStops: () => {

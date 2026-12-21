@@ -6,6 +6,7 @@ import {
   invitation,
   invitationWorkspaceGrant,
   member,
+  type MemberSeatClass,
   organization,
   outboxEvent,
   permissions,
@@ -15,13 +16,19 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { PERMISSION_RANK, type PermissionType } from '@sim/platform-authz/workspace'
+import {
+  isSearchOnlySeat,
+  PERMISSION_RANK,
+  type PermissionType,
+} from '@sim/platform-authz/workspace'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, gt, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { countMemberSeats, invitationUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   hasPaidSubscriptionStatus,
@@ -33,8 +40,8 @@ import {
 import {
   addOutboxEventSourceOperationId,
   enqueueOrReschedulePendingOutboxEvent,
-  type OutboxHandler,
   outboxEventHasSourceOperationId,
+  type OutboxHandler,
   outboxPayloadHasSourceOperationId,
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
@@ -45,12 +52,13 @@ import { ProjectConflictError } from '@/lib/projects/errors'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { deleteCustomBlock } from '@/lib/workflows/custom-blocks/operations'
+import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
-  type CrossOrgForkEdge,
   cleanupSourceOrganizationArtifactsTx,
   collectWorkspaceCredentialSummary,
   countRetentionRulesForWorkspace,
+  type CrossOrgForkEdge,
   findAttachedPermissionGroups,
   findCrossOrgForkEdges,
   findInboundSourceOrgCustomBlockUsage,
@@ -430,8 +438,7 @@ function parseAdminWorkspaceMoveOperationPayload(
       sourceOrganizationId: auditRecord.sourceOrganizationId as string | null | undefined,
       unpublishedCustomBlocks:
         (auditRecord.unpublishedCustomBlocks as
-          | Array<{ id: string; type: string; name: string }>
-          | undefined) ?? [],
+          Array<{ id: string; type: string; name: string }> | undefined) ?? [],
       detachedPermissionGroupIds: (auditRecord.detachedPermissionGroupIds as string[]) ?? [],
     },
   }
@@ -644,7 +651,7 @@ export async function getWorkspaceMovePreflight(
     throw new WorkspaceMoveError('Destination organization not found', 'organization-not-found')
   }
 
-  const [collaboratorRows, invitationRows, memberCountRows, subscriptionRows] = await Promise.all([
+  const [collaboratorRows, invitationRows, currentMembers, subscriptionRows] = await Promise.all([
     db
       .select({
         userId: permissions.userId,
@@ -673,10 +680,7 @@ export async function getWorkspaceMovePreflight(
       .where(and(eq(permissions.entityType, 'workspace'), eq(permissions.entityId, workspaceId)))
       .orderBy(asc(user.email)),
     getPendingInvitationSummaries(workspaceId),
-    db
-      .select({ value: count() })
-      .from(member)
-      .where(eq(member.organizationId, destinationOrganizationId)),
+    countMemberSeats(db, destinationOrganizationId),
     db
       .select({
         id: subscription.id,
@@ -706,7 +710,6 @@ export async function getWorkspaceMovePreflight(
       ? await resolveSeatCap(organizationSubscription)
       : null
   const seatCapacity = seatCap?.kind === 'fixed' ? seatCap.seats : null
-  const currentMembers = memberCountRows[0]?.value ?? 0
   const projectedPendingInternalSeats =
     seatCapacity === null
       ? 0
@@ -1248,11 +1251,8 @@ export async function moveWorkspaceToOrganization(params: {
             : null
         // Only a fixed cap can refuse the move, so only it pays for counting seats.
         if (seatCap?.kind === 'fixed') {
-          const [memberRows, movedWorkspaceInvitations] = await Promise.all([
-            tx
-              .select({ value: count() })
-              .from(member)
-              .where(eq(member.organizationId, params.destinationOrganizationId)),
+          const [currentMembers, movedWorkspaceInvitations] = await Promise.all([
+            countMemberSeats(tx, params.destinationOrganizationId),
             getPendingInvitationSummaries(params.workspaceId, tx),
           ])
           const projectedPendingSeats = await getProjectedDestinationPendingSeatCount({
@@ -1260,7 +1260,6 @@ export async function moveWorkspaceToOrganization(params: {
             movedWorkspaceInvitations,
             executor: tx,
           })
-          const currentMembers = memberRows[0]?.value ?? 0
           if (currentMembers + projectedPendingSeats > seatCap.seats) {
             throw new WorkspaceMoveError(
               `Moving this workspace would require ${currentMembers + projectedPendingSeats} occupied or reserved seats, above the organization's ${seatCap.seats}-seat capacity`,
@@ -1427,6 +1426,8 @@ export async function moveWorkspaceToOrganization(params: {
           ]
         )
 
+        if (sourceOrganizationId) await clearDepartedUnlimitedOverridesTx(tx, sourceOrganizationId)
+
         // Private graph contents stay with their original organization when a workspace moves.
         await tx
           .update(copilotChats)
@@ -1488,6 +1489,10 @@ export async function moveWorkspaceToOrganization(params: {
             target: [permissions.userId, permissions.entityType, permissions.entityId],
             set: { permissionType: 'admin', updatedAt: now },
           })
+        await revokeSearchOnlyMemberAccessTx(tx, {
+          organizationId: params.destinationOrganizationId,
+          workspaceIds: [params.workspaceId],
+        })
 
         /**
          * Read against the PRE-move source organization, which is what
@@ -2288,6 +2293,7 @@ async function getProjectedDestinationPendingSeatCount(params: {
           eq(invitation.organizationId, params.destinationOrganizationId),
           eq(invitation.status, 'pending'),
           eq(invitation.membershipIntent, 'internal'),
+          invitationUsesSeat,
           gt(invitation.expiresAt, new Date()),
           or(
             ...incomingInternalEmails.map(
@@ -2588,7 +2594,7 @@ async function findPendingInvitationForScope(
 
   // Membership intent is deliberately not part of destination identity. A
   // same-email invite for the same organization is one pending claim; merging
-  // promotes internal intent and the strongest role via mergeInvitationIntent.
+  // promotes internal intent, a platform seat and the strongest role via mergeInvitationIntent.
   const condition = buildPendingInvitationMergeScopeCondition(params)
   if (!condition) return null
   const [row] = await tx
@@ -2596,6 +2602,7 @@ async function findPendingInvitationForScope(
       id: invitation.id,
       membershipIntent: invitation.membershipIntent,
       role: invitation.role,
+      seatClass: invitation.seatClass,
     })
     .from(invitation)
     .where(condition)
@@ -2623,7 +2630,12 @@ export function buildPendingInvitationMergeScopeCondition(params: {
 
 async function mergeInvitationIntent(
   tx: DbOrTx,
-  target: { id: string; membershipIntent: 'internal' | 'external'; role: string },
+  target: {
+    id: string
+    membershipIntent: 'internal' | 'external'
+    role: string
+    seatClass: MemberSeatClass
+  },
   source: typeof invitation.$inferSelect,
   now: Date
 ): Promise<void> {
@@ -2632,11 +2644,17 @@ async function mergeInvitationIntent(
     source.membershipIntent
   )
   const role = mergeInvitationRole(target.role, source.role)
-  if (membershipIntent === target.membershipIntent && role === target.role) return
+  if (
+    membershipIntent === target.membershipIntent &&
+    role === target.role &&
+    !isSearchOnlySeat(target.seatClass)
+  )
+    return
 
+  /** The merge adds a workspace, which a Search-only invitation cannot carry. */
   await tx
     .update(invitation)
-    .set({ membershipIntent, role, updatedAt: now })
+    .set({ membershipIntent, role, seatClass: 'platform', updatedAt: now })
     .where(eq(invitation.id, target.id))
 }
 

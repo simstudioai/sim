@@ -37,6 +37,7 @@ describe('stream image publication', () => {
     expect(materialize).toHaveBeenCalledWith(
       {
         userId: execution.userId,
+        userIsActing: false,
         workspaceId: execution.workspaceId,
         chatId,
       },
@@ -122,7 +123,7 @@ it('prepares organization scratch images with chat ownership and no fallback wor
     new Set()
   )
   expect(materialize).toHaveBeenCalledWith(
-    { userId: execution.userId, organizationId: 'org', chatId },
+    { userId: execution.userId, userIsActing: false, organizationId: 'org', chatId },
     { requestId, reference: '/tmp/chart.png', signal: undefined }
   )
 })

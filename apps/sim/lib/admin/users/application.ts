@@ -1,3 +1,4 @@
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { member, organization, subscription, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -122,7 +123,7 @@ interface UpdateUserBillingInput {
  */
 export const updateAdminUserBilling = defineAdminUseCase(
   adminUserOperations.updateBilling,
-  async ({ input }: AdminUseCaseArgs<UpdateUserBillingInput>) => {
+  async ({ input, audit }: AdminUseCaseArgs<UpdateUserBillingInput>) => {
     const { userId, currentUsageLimit, billingBlocked, currentPeriodCost } = input
     const reason = input.reason || 'Admin update (no reason provided)'
 
@@ -193,6 +194,32 @@ export const updateAdminUserBilling = defineAdminUseCase(
     // which withholds the free allowance from a returning deleted identity.
     await ensureUserStatsExists(userId)
     await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
+
+    const changes = auditChanges(
+      {
+        currentUsageLimit:
+          existingStats?.currentUsageLimit && Number(existingStats.currentUsageLimit),
+        billingBlocked: existingStats?.billingBlocked ?? false,
+      },
+      {
+        currentUsageLimit: updateData.currentUsageLimit && Number(updateData.currentUsageLimit),
+        billingBlocked,
+      }
+    )
+    if (orgMembership && changes.length > 0) {
+      audit({
+        action: AuditAction.ORG_MEMBER_USAGE_LIMIT_CHANGED,
+        resourceType: AuditResourceType.USER,
+        resourceId: userId,
+        description: "Admin API changed a member's personal usage limit or billing block",
+        metadata: {
+          organizationId: orgMembership.organizationId,
+          targetUserId: userId,
+          reason: input.reason ?? null,
+          changes,
+        },
+      })
+    }
 
     logger.info('Updated user billing', {
       userId,

@@ -6,10 +6,15 @@ import {
   type PersonalApiKeyPrincipal,
   type Principal,
 } from '@sim/auth/principal'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import type { MemberSeatClass } from '@sim/db/schema'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
-import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import {
+  requireOAuthOperationScope,
+  usesSearchApi,
+} from '@/lib/core/application/oauth-authorization'
 import type { OperationDeclarableCapability } from '@/lib/core/application/operation'
 import {
   OrganizationApiKeyNotPermittedError,
@@ -18,15 +23,19 @@ import {
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   OrganizationAdminRequiredError,
-  readOrganizationRole,
+  readOrganizationStanding,
 } from '@/lib/core/application/organization-role'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import {
+  getUserPermissionConfigForOrganization,
+  resolvePersonalKeyAccess,
+} from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
   constructor() {
@@ -41,6 +50,28 @@ export class OrganizationDelegationAuthorizationError extends OrchestrationError
   }
 }
 
+/** The member is Search-only and the operation is not part of Sim Search; an admin can change that. */
+class PlatformSeatRequiredError extends ForbiddenOperationError {
+  constructor() {
+    super(
+      'PLATFORM_SEAT_REQUIRED',
+      'Your access to this organization is Search-only. Ask an organization admin for Platform access.'
+    )
+    this.name = 'PlatformSeatRequiredError'
+  }
+}
+
+/** The member may not use Search or the Assistant with an API key; an organization admin can grant it. */
+class SearchApiNotGrantedError extends ForbiddenOperationError {
+  constructor() {
+    super(
+      'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      'Your organization has not given you access to Search and the Assistant through API keys. Ask an organization admin.'
+    )
+    this.name = 'SearchApiNotGrantedError'
+  }
+}
+
 export interface OrganizationAuthorizationContext {
   organizationId: string
 }
@@ -48,6 +79,9 @@ export interface OrganizationAuthorizationContext {
 export interface OrganizationMembershipContext extends OrganizationAuthorizationContext {
   userId: string
   role: OrganizationRole
+  seatClass: MemberSeatClass
+  /** Whether `userId` is the person acting, so their access grants count. */
+  grants: boolean
 }
 
 /**
@@ -65,6 +99,14 @@ export interface OrganizationAuthorizationOptions {
   forUpdate?: boolean
   /** Holds the membership row until commit, so a concurrent removal waits for this write. */
   forShare?: boolean
+  /**
+   * The operation is one a personal key reaches only with a Search or Assistant scope. Its holder
+   * needs the organization's Search API grant, which stands in for the rule on personal keys: an
+   * organization can turn those off for everyone and still approve a few people.
+   */
+  searchApi?: boolean
+  /** Refuses a Search-only member, as {@link OrganizationOperation.requiresSeat} asks. */
+  requiresSeat?: boolean
 }
 
 /** Rechecks routed organization membership; owning a workspace is irrelevant to this grant. */
@@ -83,37 +125,53 @@ export async function requireOrganizationMembership(
     organizationId,
     minimumRole,
     capability,
+    true,
     isUserCredentialPrincipal(principal) ? principal : undefined,
     options
   )
 }
 
-/** Rechecks membership for a subject whose principal and delegation were already validated. */
+/**
+ * Rechecks membership for a subject whose principal and delegation were already validated.
+ * `grants` says whether the subject is the person acting, so their access grants count.
+ */
 export async function requireOrganizationSubjectMembership(
   userId: string,
   organizationId: string,
   minimumRole: 'member' | 'admin',
   capability: OperationDeclarableCapability | 'none',
+  grants: boolean,
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
-  const role = await readOrganizationRole(userId, organizationId, {
+  const standing = await readOrganizationStanding(userId, organizationId, {
     executor: options.executor,
     lock: options.forUpdate ? 'update' : options.forShare ? 'share' : undefined,
   })
-  if (!role) throw new OrganizationMembershipNotFoundError()
+  if (!standing) throw new OrganizationMembershipNotFoundError()
+  const { role, seatClass } = standing
   if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
-  const config =
-    capability === 'none' && !userCredential
+  if (options.requiresSeat && isSearchOnlySeat(seatClass)) throw new PlatformSeatRequiredError()
+  const searchApi =
+    options.searchApi && userCredential?.kind === 'personal_api_key'
+      ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
+      : null
+  const config = searchApi
+    ? searchApi.config
+    : capability === 'none' && !userCredential
       ? null
-      : options.executor
-        ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
-        : await getUserPermissionConfigForOrganization(organizationId)
-  if (
-    userCredential?.kind === 'personal_api_key' &&
-    capabilityDeniedBy('personal_api_key.use', config)
-  )
-    refuseCapability('personal_api_key.use')
+      : await getUserPermissionConfigForOrganization(
+          organizationId,
+          grants ? userId : null,
+          options.executor
+        )
+  if (userCredential?.kind === 'personal_api_key') {
+    if (searchApi) {
+      if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
+    } else if (capabilityDeniedBy('personal_api_key.use', config)) {
+      refuseCapability('personal_api_key.use')
+    }
+  }
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
     if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
@@ -123,7 +181,7 @@ export async function requireOrganizationSubjectMembership(
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role }
+  return { organizationId, userId, role, seatClass, grants }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */
@@ -144,6 +202,8 @@ export function requireAllowedOrganizationPrincipal(
 
 /** Slack Search answers one event; a workflow delegation lives no longer than its executor grant. */
 const SLACK_SEARCH_DELEGATION_MAX_TTL_MS = 60_000
+/** Answers one request of the realtime relay, which asks again for the next. */
+export const REALTIME_DELEGATION_MAX_TTL_MS = 60_000
 
 function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrincipal): boolean {
   const lifetime = principal.expiresAt.getTime() - principal.issuedAt.getTime()
@@ -159,6 +219,11 @@ function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrin
       return (
         lifetime <= EXECUTOR_DELEGATION_TTL_MS &&
         Boolean(principal.resourceScope.workflowId && principal.resourceScope.workspaceId)
+      )
+    case 'realtime':
+      return (
+        lifetime <= REALTIME_DELEGATION_MAX_TTL_MS &&
+        Boolean(principal.resourceScope.meetingId && principal.resourceScope.connectionId)
       )
   }
 }
@@ -203,6 +268,7 @@ async function authorizeOrganizationMember(
   options: OrganizationAuthorizationOptions
 ): Promise<OrganizationMembershipContext> {
   requireAllowedOrganizationPrincipal(principal, operation)
+  const requiresSeat = operation.requiresSeat ?? false
   if (principal.kind === 'organization_delegated') {
     const now = Date.now()
     if (
@@ -222,8 +288,9 @@ async function authorizeOrganizationMember(
       context.organizationId,
       operation.minimumRole,
       operation.capability,
+      principalHoldsGrants(principal, principal.subjectUserId),
       undefined,
-      options
+      { ...options, requiresSeat }
     )
   }
   return requireOrganizationMembership(
@@ -231,6 +298,6 @@ async function authorizeOrganizationMember(
     context.organizationId,
     operation.minimumRole,
     operation.capability,
-    options
+    { ...options, requiresSeat, searchApi: usesSearchApi(operation) }
   )
 }

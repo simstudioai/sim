@@ -1,7 +1,7 @@
 import type { DesktopNotificationPayload } from '@sim/desktop-bridge'
 import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { suspendBrowserScope, suspendTerminalScope } = vi.hoisted(() => ({
   suspendBrowserScope: vi.fn(async () => true),
@@ -20,15 +20,29 @@ import {
 } from '@/hooks/use-mothership-chat-events'
 import { useMothershipQueueStore } from '@/stores/mothership-queue/store'
 
-describe('handleMothershipChatStatusEvent', () => {
-  const queryClient = {
+function createStatusEventClient() {
+  return {
     getQueryData: vi.fn(),
     invalidateQueries: vi.fn().mockResolvedValue(undefined),
     removeQueries: vi.fn(),
   } satisfies Pick<QueryClient, 'getQueryData' | 'invalidateQueries' | 'removeQueries'>
+}
+
+/** A list refresh holds for a second after its read; on a real clock it would outlive this file. */
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('handleMothershipChatStatusEvent', () => {
+  /** A fresh client per test: list refreshes coalesce per client, as they do per tab. */
+  let queryClient: ReturnType<typeof createStatusEventClient>
 
   beforeEach(() => {
-    queryClient.getQueryData.mockReturnValue(undefined)
+    queryClient = createStatusEventClient()
   })
 
   it('keeps completed task detail when an unkeyed completion races an active stream', () => {
@@ -166,6 +180,45 @@ describe('handleMothershipChatStatusEvent', () => {
   })
 })
 
+describe('chat list refreshes during one turn', () => {
+  it('reads the list once for a burst and once after it, cancelling no read in flight', async () => {
+    const queryClient = new QueryClient()
+    const reads: AbortSignal[] = []
+    const unsubscribe = new QueryObserver(queryClient, {
+      queryKey: mothershipChatKeys.list('ws-1'),
+      queryFn: async ({ signal }) => {
+        reads.push(signal)
+        await sleep(200)
+        return []
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(200)
+    reads.length = 0
+
+    handleMothershipChatStatusEvent(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'chat-1', type: 'completed' })
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    handleMothershipChatStatusEvent(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'chat-1', type: 'renamed' })
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    resyncMothershipChatCaches(queryClient, 'ws-1')
+
+    expect(reads).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(reads).toHaveLength(2)
+    expect(reads.filter((signal) => signal.aborted)).toHaveLength(0)
+    unsubscribe()
+  })
+})
+
 describe('chat detail refetches driven by status events', () => {
   function mountDetail(cached: MothershipChatHistory) {
     const queryClient = new QueryClient()
@@ -198,7 +251,7 @@ describe('chat detail refetches driven by status events', () => {
       type: 'completed',
       streamId: 'stream-1',
     })
-    await sleep(0)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(fetchTranscript).not.toHaveBeenCalled()
     unsubscribe()
@@ -232,7 +285,7 @@ describe('chat detail refetches driven by status events', () => {
     })
 
     handleMothershipChatStatusEvent(queryClient, 'ws-1', { chatId: 'chat-1', type: 'renamed' })
-    await sleep(0)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(fetchTranscript).not.toHaveBeenCalled()
     expect(queryClient.getQueryState(mothershipChatKeys.detail('chat-1'))?.isInvalidated).toBe(true)
@@ -383,6 +436,56 @@ describe('reflectBackgroundChatStatus', () => {
       queryClient,
       'ws-1',
       JSON.stringify({ chatId: 'teammate-chat', type: 'completed', streamId: 's-9' }),
+      true
+    )
+
+    expect(shown).toEqual([])
+  })
+
+  it('tells the user a chat of theirs waits on them, even one they are looking at', () => {
+    showing('/workspace/ws-1/chat/chat-b')
+
+    reflectBackgroundChatStatus(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'chat-b', type: 'waiting', ownChat: true }),
+      true
+    )
+
+    // The desktop app holds it back only while its focused window shows that chat.
+    expect(shown).toEqual([
+      {
+        title: 'Waiting for you',
+        body: 'Finish in the browser to continue.',
+        route: '/workspace/ws-1/chat/chat-b',
+        background: true,
+      },
+    ])
+    expect(activityStale()).toBe(true)
+  })
+
+  it('announces one wait once, even when a takeover re-hands it', () => {
+    showing('/workspace/ws-1/chat/chat-c')
+    const waiting = JSON.stringify({
+      chatId: 'chat-b',
+      type: 'waiting',
+      ownChat: true,
+      toolCallId: 'wait-rehanded',
+    })
+
+    reflectBackgroundChatStatus(queryClient, 'ws-1', waiting, true)
+    reflectBackgroundChatStatus(queryClient, 'ws-1', waiting, true)
+
+    expect(shown).toHaveLength(1)
+  })
+
+  it("never tells the user a teammate's chat is waiting", () => {
+    showing('/workspace/ws-1/chat/chat-c')
+
+    reflectBackgroundChatStatus(
+      queryClient,
+      'ws-1',
+      JSON.stringify({ chatId: 'teammate-chat', type: 'waiting', ownChat: false }),
       true
     )
 

@@ -15,20 +15,33 @@ export const XLSX_MAX_ROWS = 1_000
 
 interface XlsxModule {
   read: typeof import('xlsx').read
-  utils: Pick<
-    typeof import('xlsx').utils,
-    'decode_cell' | 'decode_range' | 'encode_cell' | 'format_cell'
-  >
+  utils: Pick<typeof import('xlsx').utils, 'decode_cell' | 'encode_cell' | 'format_cell'>
 }
 
 /**
  * Reads a workbook for preview with the options that make its cells carry
  * display text: without `cellDates` a date arrives as a bare serial and
  * without `cellNF` no cell has a format, so every rendered `w` would be
- * overwritten as a General number.
+ * overwritten as a General number. Only the given sheet is parsed, since the
+ * other sheets of a workbook can hold far more cells than the one on screen;
+ * the sheet names and visibility are always read.
  */
-export function readXlsxWorkbook(XLSX: XlsxModule, data: ArrayBuffer): WorkBook {
-  return XLSX.read(new Uint8Array(data), { type: 'array', ...SHEET_DISPLAY_READ_OPTIONS })
+export function readXlsxWorkbook(
+  XLSX: XlsxModule,
+  data: ArrayBuffer,
+  sheet: number | string = 0
+): WorkBook {
+  return XLSX.read(new Uint8Array(data), {
+    type: 'array',
+    sheets: sheet,
+    ...SHEET_DISPLAY_READ_OPTIONS,
+  })
+}
+
+/** The sheets a spreadsheet app shows tabs for. Excel refuses to hide every sheet of a workbook. */
+export function visibleSheetNames({ SheetNames, Workbook }: WorkBook): string[] {
+  const visible = SheetNames.filter((_, index) => !Workbook?.Sheets?.[index]?.Hidden)
+  return visible.length > 0 ? visible : SheetNames
 }
 
 export interface XlsxPreviewData extends SheetGridData {
@@ -36,32 +49,60 @@ export interface XlsxPreviewData extends SheetGridData {
   columnTruncated: boolean
 }
 
-function hasValue(cell: CellObject | undefined): cell is CellObject {
-  return cell !== undefined && cell.t !== 'z' && cell.v !== undefined && cell.v !== ''
+const EMPTY_SHEET: XlsxPreviewData = {
+  columns: [],
+  rows: [],
+  rowTruncated: false,
+  columnTruncated: false,
+}
+
+interface XlsxPreview {
+  sheetNames: string[]
+  sheet: XlsxPreviewData
 }
 
 /**
- * The last row and column that hold a value. A sheet's saved range (`!ref`)
+ * The tabs a workbook shows and the grid of one of them, the first shown when
+ * none is named. A workbook whose first sheet is hidden is read twice.
+ */
+export function readXlsxPreview(
+  XLSX: XlsxModule,
+  data: ArrayBuffer,
+  sheetName?: string
+): XlsxPreview {
+  let workbook = readXlsxWorkbook(XLSX, data, sheetName ?? 0)
+  const sheetNames = visibleSheetNames(workbook)
+  const name = sheetName ?? sheetNames[0]
+  if (name !== undefined && !workbook.Sheets[name]) {
+    workbook = readXlsxWorkbook(XLSX, data, name)
+  }
+  const sheet = name === undefined ? undefined : workbook.Sheets[name]
+  return { sheetNames, sheet: sheet ? readXlsxPreviewData(XLSX, sheet) : EMPTY_SHEET }
+}
+
+function hasValue(cell: CellObject | undefined): cell is CellObject {
+  return cell !== undefined && cell.v !== undefined && cell.v !== ''
+}
+
+/**
+ * The range from the first value to the last. A sheet's saved range (`!ref`)
  * often runs far past its data because formatting once reached there, so the
  * grid sizes itself from the cells instead.
  */
-function findUsedExtent(
-  XLSX: XlsxModule,
-  sheet: WorkSheet,
-  start: Range['s']
-): { lastRow: number; lastColumn: number } | null {
-  let lastRow = -1
-  let lastColumn = -1
+function findUsedRange(XLSX: XlsxModule, sheet: WorkSheet): Range | null {
+  let range: Range | null = null
   for (const address of Object.keys(sheet)) {
     if (address.startsWith('!')) continue
     const cell: CellObject | undefined = sheet[address]
     if (!hasValue(cell)) continue
     const { r, c } = XLSX.utils.decode_cell(address)
-    if (r < start.r || c < start.c) continue
-    lastRow = Math.max(lastRow, r)
-    lastColumn = Math.max(lastColumn, c)
+    range ??= { s: { r, c }, e: { r, c } }
+    range.s.r = Math.min(range.s.r, r)
+    range.s.c = Math.min(range.s.c, c)
+    range.e.r = Math.max(range.e.r, r)
+    range.e.c = Math.max(range.e.c, c)
   }
-  return lastRow < 0 ? null : { lastRow, lastColumn }
+  return range
 }
 
 /**
@@ -72,19 +113,21 @@ function findUsedExtent(
  * column the title does not reach.
  */
 export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPreviewData {
-  const start = XLSX.utils.decode_range(sheet['!ref'] || 'A1').s
-  const used = findUsedExtent(XLSX, sheet, start)
-  if (!used) return { columns: [], rows: [], rowTruncated: false, columnTruncated: false }
+  const used = findUsedRange(XLSX, sheet)
+  if (!used) return EMPTY_SHEET
 
-  const lastRow = Math.min(used.lastRow, start.r + XLSX_MAX_ROWS - 1)
-  const lastColumn = Math.min(used.lastColumn, start.c + SHEET_GRID_MAX_COLUMNS - 1)
+  const start = used.s
+  const lastRow = Math.min(used.e.r, start.r + XLSX_MAX_ROWS - 1)
+  const lastColumn = Math.min(used.e.c, start.c + SHEET_GRID_MAX_COLUMNS - 1)
 
   /**
    * Shown as the text a user sees in Excel: a sheet read through
-   * {@link readXlsxWorkbook} formats a date as ISO text and a percentage as
-   * `20%` rather than a serial and `0.2`.
+   * {@link readXlsxWorkbook} formats a date as its format asks and a percentage
+   * as `20%` rather than a serial and `0.2`.
    */
-  normalizeSheetDisplayText(sheet, { s: start, e: { r: lastRow, c: lastColumn } }, XLSX.utils)
+  normalizeSheetDisplayText(sheet, { s: start, e: { r: lastRow, c: lastColumn } }, XLSX.utils, {
+    dates: 'formatted',
+  })
 
   const columnCount = lastColumn - start.c + 1
   const indexOf = (r: number, c: number) => (r - start.r) * columnCount + (c - start.c)
@@ -139,7 +182,7 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
   return {
     columns,
     rows,
-    rowTruncated: used.lastRow > lastRow,
-    columnTruncated: used.lastColumn > lastColumn,
+    rowTruncated: used.e.r > lastRow,
+    columnTruncated: used.e.c > lastColumn,
   }
 }

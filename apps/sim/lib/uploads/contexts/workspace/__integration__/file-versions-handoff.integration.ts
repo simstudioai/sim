@@ -15,6 +15,7 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { runCli } from '@/lib/mothership/agent-cli/run-cli'
 import { createAgentCliTransport } from '@/lib/mothership/agent-cli/transport'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
   objectExists,
   readVersionBytes,
@@ -377,6 +378,7 @@ describe('workspace file version history in PostgreSQL', () => {
           userId: fixture.aliceId,
           workspaceId: fixture.workspaceId,
           chatId: 'version-fixture',
+          secretAuthority: NO_SECRET_AUTHORITY,
         },
         resources: [],
         observeReads: true,
@@ -450,6 +452,7 @@ describe('workspace file version history in PostgreSQL', () => {
           userId: fixture.aliceId,
           workspaceId: fixture.workspaceId,
           chatId: 'version-fixture',
+          secretAuthority: NO_SECRET_AUTHORITY,
         },
         resources: [],
         observeReads: true,
@@ -533,6 +536,7 @@ describe('workspace file version history in PostgreSQL', () => {
           userId: fixture.aliceId,
           workspaceId: fixture.workspaceId,
           chatId: 'version-fixture',
+          secretAuthority: NO_SECRET_AUTHORITY,
         },
         resources: [],
         observeReads: true,

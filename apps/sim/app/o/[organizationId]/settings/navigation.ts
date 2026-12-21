@@ -3,7 +3,6 @@ import {
   type AccountSettingsSection,
   getSettingsSectionMeta,
   isOrganizationSettingsSectionAvailable,
-  ORGANIZATION_SETTINGS_GROUPS,
   ORGANIZATION_SETTINGS_ITEMS,
   type OrganizationSettingsFeatures,
   type OrganizationSettingsSection,
@@ -25,15 +24,16 @@ export type OrganizationSurfaceSettingsSection =
 
 /**
  * The account sections the organization surface hosts, rendered by the account
- * plane's own renderer. General and Desktop belong to the person and their device:
- * the personal Subscription gives way to the organization's, which sits beside
- * them in the Account group. Platform administration keeps the account plane's
- * access rules; Browser and Terminal stay with the workspace chats that drive them.
+ * plane's own renderer. An organization section with the same id takes the
+ * account one's place, as the organization's Subscription replaces the personal
+ * one. The organization sidebar has no Developer group, so personal API keys join
+ * Account. Platform administration keeps the account plane's access rules;
+ * Browser and Terminal stay with the workspace chats that drive them.
  */
 const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountSettingsSection>[] =
   ACCOUNT_SETTINGS_ITEMS.filter(
-    (item) => item.id === 'general' || item.id === 'desktop' || item.group === 'platform'
-  )
+    (item) => !ORGANIZATION_SETTINGS_ITEMS.some(({ id }) => id === item.id)
+  ).map((item) => (item.group === 'developer' ? { ...item, group: 'account' } : item))
 
 function resolveOrganizationSettingsSection(path: string): OrganizationSettingsSection | null {
   return parseSettingsPathSection<OrganizationSettingsSection, null>({
@@ -86,6 +86,7 @@ function organizationSettingsNavigation(
     connectedAccounts: boolean
     search: boolean
     meetings: boolean
+    gleanImport: boolean
     knowledgeGraphs?: boolean
   }
 ) {
@@ -93,6 +94,8 @@ function organizationSettingsNavigation(
     (item) =>
       (item.id !== 'knowledge-graphs' || availability.knowledgeGraphs === true) &&
       (item.id !== 'meetings' || availability.meetings) &&
+      (item.id !== 'glean-import' ||
+        (availability.search && (isAdmin || availability.gleanImport))) &&
       (item.id !== 'connected-accounts' || availability.connectedAccounts) &&
       ((item.id !== 'search-mcp' && item.id !== 'search-slack' && item.id !== 'integrations') ||
         availability.search) &&
@@ -109,7 +112,7 @@ function organizationSettingsNavigation(
  * Every section the organization surface's settings sidebar lists: the viewer's
  * account sections, then the organization sections the viewer's role and the
  * deployment allow. The sidebar groups them by {@link ORGANIZATION_SETTINGS_GROUPS},
- * so General leads the Account group and the organization's Subscription follows it.
+ * so the viewer's own sections lead the Account group, before the organization's.
  */
 export function organizationSurfaceSettingsNavigation(
   isAdmin: boolean,
@@ -118,6 +121,7 @@ export function organizationSurfaceSettingsNavigation(
     connectedAccounts: boolean
     search: boolean
     meetings: boolean
+    gleanImport: boolean
     knowledgeGraphs?: boolean
     /** Whether the desktop app hosts this page; Desktop settings exist only there. */
     desktopSettings?: boolean

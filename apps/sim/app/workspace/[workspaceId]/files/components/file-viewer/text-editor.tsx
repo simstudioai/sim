@@ -1,9 +1,9 @@
 'use client'
 
 import {
-  memo,
   type ClipboardEvent as ReactClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  memo,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
@@ -14,10 +14,10 @@ import {
   useRef,
   useState,
 } from 'react'
-import { getFiletypeFromFileName, type SupportedLanguages } from '@pierre/diffs'
-import { cn, toast } from '@sim/emcn'
+import { cn, toast, writeTextToClipboard } from '@sim/emcn'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { CodeEditor, type CodeEditorHandle } from '@/components/code-editor/code-editor'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { readSeparatorKey } from '@/lib/core/utils/separator-keys'
 import {
   buildFileSelectionLabel,
@@ -36,7 +36,12 @@ import {
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
-import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import {
+  FILE_LOAD_FAILED,
+  PreviewError,
+  PreviewLoadingFrame,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { languageOverride } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
 import { assessTextEditorPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-paste'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
 import { useSelectionCopyBridge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-selection-copy-bridge'
@@ -48,34 +53,6 @@ const SPLIT_MIN_PCT = 20
 const SPLIT_MAX_PCT = 80
 const SPLIT_DEFAULT_PCT = 50
 const SPLIT_KEYBOARD_STEP_PCT = 5
-
-/**
- * Syntax for a file whose name does not give it away, by MIME type. A name with a known
- * extension wins; the editor infers that itself.
- */
-const LANGUAGE_BY_MIME: Partial<Record<string, SupportedLanguages>> = {
-  'text/javascript': 'javascript',
-  'application/javascript': 'javascript',
-  'text/typescript': 'typescript',
-  'application/typescript': 'typescript',
-  'text/x-python': 'python',
-  'application/json': 'json',
-  'text/x-shellscript': 'bash',
-  'text/x-sh': 'bash',
-  'text/css': 'css',
-  'text/html': 'html',
-  'text/xml': 'xml',
-  'application/xml': 'xml',
-  'image/svg+xml': 'xml',
-  'text/x-sql': 'sql',
-  'application/x-yaml': 'yaml',
-  'text/markdown': 'markdown',
-  'text/x-mermaid': 'markdown',
-}
-
-function languageOverride(file: { type: string; name: string }): SupportedLanguages | undefined {
-  return getFiletypeFromFileName(file.name) === 'text' ? LANGUAGE_BY_MIME[file.type] : undefined
-}
 
 function isSaveShortcut(event: ReactKeyboardEvent): boolean {
   return (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's'
@@ -295,7 +272,29 @@ export const TextEditor = memo(function TextEditor({
    */
   const runClipboardCommand = (command: 'cut' | 'copy') => {
     editorRef.current?.focus()
-    document.execCommand(command)
+    if (!document.execCommand(command)) toast.error(`Failed to ${command}`)
+  }
+
+  const copyAll = async () => {
+    try {
+      await writeTextToClipboard(editorRef.current?.getText() ?? '')
+    } catch {
+      toast.error('Failed to copy')
+    }
+  }
+
+  const pasteFromClipboard = async () => {
+    let text: string
+    try {
+      text = await navigator.clipboard.readText()
+    } catch {
+      editorRef.current?.focus()
+      toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
+      return
+    }
+    if (!text || !admitsPaste(text)) return
+    editorRef.current?.replaceSelection(text)
+    editorRef.current?.focus()
   }
 
   const handleEditorPasteCapture = (event: ReactClipboardEvent<HTMLDivElement>) => {
@@ -344,13 +343,7 @@ export const TextEditor = memo(function TextEditor({
   if (isContentLoading) return <PreviewLoadingFrame className='flex flex-1 flex-col' />
 
   if (hasContentError) {
-    return (
-      <div className='flex flex-1 items-center justify-center'>
-        <p className='text-[var(--text-muted)] text-small'>
-          {contentError ?? 'Failed to load file content'}
-        </p>
-      </div>
-    )
+    return <PreviewError label='file' error={contentError ?? FILE_LOAD_FAILED} />
   }
 
   const closeContextMenu = () => setContextMenu(null)
@@ -406,7 +399,7 @@ export const TextEditor = memo(function TextEditor({
               <div className='relative shrink-0'>
                 <div className='h-full w-px bg-[var(--border)]' />
                 <div
-                  className='-left-[3px] absolute top-0 z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
                   onMouseDown={() => setIsResizing(true)}
                   onKeyDown={handleSplitKeyDown}
                   tabIndex={0}
@@ -420,7 +413,7 @@ export const TextEditor = memo(function TextEditor({
                   aria-valuetext={`${Math.round(splitPct)}% source, ${Math.round(100 - splitPct)}% preview`}
                 />
                 {isResizing && (
-                  <div className='-translate-x-[0.5px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]' />
+                  <div className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[0.5px] bg-[var(--selection)]' />
                 )}
               </div>
             )}
@@ -466,19 +459,12 @@ export const TextEditor = memo(function TextEditor({
             }}
             onCopyAll={() => {
               closeContextMenu()
-              navigator.clipboard.writeText(editorRef.current?.getText() ?? '').catch(() => {})
+              void copyAll()
               editorRef.current?.focus()
             }}
             onPaste={() => {
               closeContextMenu()
-              navigator.clipboard
-                .readText()
-                .then((text) => {
-                  if (!text || !admitsPaste(text)) return
-                  editorRef.current?.replaceSelection(text)
-                  editorRef.current?.focus()
-                })
-                .catch(() => {})
+              void pasteFromClipboard()
             }}
             onSelectAll={() => {
               editorRef.current?.selectAll()

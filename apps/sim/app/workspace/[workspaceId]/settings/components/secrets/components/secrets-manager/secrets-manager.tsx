@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { type SecretRowAccess, SecretsEditor } from '@/components/secrets/secrets-editor'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import {
   usePersonalEnvironment,
@@ -13,7 +14,6 @@ import {
   useWorkspaceEnvironment,
 } from '@/hooks/queries/environment'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
-import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
 
 export function SecretsManager() {
   const params = useParams()
@@ -28,11 +28,11 @@ export function SecretsManager() {
     type: 'env_workspace',
     enabled: Boolean(workspaceId),
   })
-  const { data: permissions } = useWorkspacePermissionsQuery(workspaceId || null)
+  const { userPermissions: permission } = useUserPermissionsContext()
   const queryClient = useQueryClient()
-  const isAdmin = permissions?.viewer?.isAdmin ?? false
+  const isAdmin = permission === 'admin'
   const canCreate = canMutateWorkspaceSettingsSection('secrets', {
-    canEdit: isAdmin || permissions?.viewer?.permissionType === 'write',
+    canEdit: isAdmin || permission === 'write',
     canAdmin: isAdmin,
   })
   const byKey = new Map(credentials.map((credential) => [credential.envKey, credential]))

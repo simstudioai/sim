@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { user } from '@sim/db/schema'
+import { type MemberSeatClass, user } from '@sim/db/schema'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { eq } from 'drizzle-orm'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -12,16 +13,20 @@ import {
   prepareOrganizationInvitationContext,
 } from '@/lib/invitations/organization-invitations'
 import { organizationOperations } from '@/lib/organizations/application/operations'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 export interface CreateOrganizationInvitationInput {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  /** Defaults to `platform`. */
+  seatClass?: MemberSeatClass
 }
 
 async function creationContext({
   input,
   context,
+  principal,
 }: OrganizationUseCaseContext<CreateOrganizationInvitationInput>) {
   const [inviter] = await db
     .select({ name: user.name, email: user.email })
@@ -32,6 +37,7 @@ async function creationContext({
   return prepareOrganizationInvitationContext({
     organizationId: input.organizationId,
     inviterId: context.userId,
+    inviterHoldsGrants: principalHoldsGrants(principal, context.userId),
     inviterName: inviter.name || inviter.email || 'A user',
     inviterEmail: inviter.email,
   })
@@ -45,6 +51,7 @@ export const createOrganizationInvitation = defineAuthorizedOrganizationUseCase(
       context,
       email: args.input.email,
       role: args.input.role,
+      seatClass: args.input.seatClass ?? 'platform',
     })
   },
   projectAudit: ({ input, result }) => ({
@@ -52,7 +59,12 @@ export const createOrganizationInvitation = defineAuthorizedOrganizationUseCase(
     resourceType: AuditResourceType.ORGANIZATION,
     resourceId: input.organizationId,
     resourceName: result.email,
-    description: `Invited ${result.email} as an organization ${input.role}`,
-    metadata: { invitationId: result.id, targetEmail: result.email, organizationRole: input.role },
+    description: `Invited ${result.email} as ${isSearchOnlySeat(result.seatClass) ? 'a Search-only' : 'an organization'} ${input.role}`,
+    metadata: {
+      invitationId: result.id,
+      targetEmail: result.email,
+      organizationRole: input.role,
+      seatClass: result.seatClass,
+    },
   }),
 })

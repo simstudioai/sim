@@ -28,7 +28,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { IMAGE_LIST_PATH, RELEASE_TAG, readReleaseImageList } from './release-image-list'
+import { IMAGE_LIST_PATH, readReleaseImageList, RELEASE_TAG } from './release-image-list'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CHART_DIR = resolve(ROOT, 'helm/sim')
@@ -74,13 +74,12 @@ function renderedPrePullImage(): string {
     'sim',
     '--show-only',
     'templates/daemonset-sandbox-prepull.yaml',
+    // The chart's CI values hold every secret it requires, so a newly required one cannot make
+    // this render (which runs only when a release publishes) fail where pull requests passed.
+    '--values',
+    resolve(CHART_DIR, 'ci/default-values.yaml'),
     '--set',
     [
-      'app.env.BETTER_AUTH_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      `app.env.ENCRYPTION_KEY=${'0'.repeat(64)}`,
-      'app.env.INTERNAL_API_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      'app.env.CRON_SECRET=x',
-      'postgresql.auth.password=xxxxxxxx',
       'sandbox.kubernetes.enabled=true',
       'sandbox.kubernetes.runtimeClass.preset=gvisor',
       'sandbox.kubernetes.prePull.enabled=true',

@@ -140,6 +140,7 @@ describe('readUserFileContent', () => {
           getForConnectors: expect.any(Function),
           getForDocuments: expect.any(Function),
         }),
+        workspaceId: 'workspace-1',
       }
     )
   })
@@ -407,7 +408,7 @@ describe('readUserFileContent', () => {
         'reader',
         undefined,
         'workspace',
-        { knowledgeAccess: undefined }
+        { knowledgeAccess: undefined, workspaceId: 'workspace-1' }
       )
     }
   )

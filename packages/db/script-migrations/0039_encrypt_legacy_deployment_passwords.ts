@@ -1,13 +1,14 @@
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
+import { readEncryptionKeyOrNull, UNUSABLE_KEY_REASON } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
-import { getPostgresCancellationReason } from '@sim/utils/errors'
+import { decrypt, encrypt } from '@sim/security/encryption'
+import { isPostgresBatchTimeout } from '@sim/utils/errors'
 import type { Sql } from 'postgres'
 
 const logger = createLogger('DeploymentPasswordEncryption', { enabled: true, logLevel: 'INFO' })
 
 /** Tables whose `password` column the app reads with `decryptSecret`. */
-const PASSWORD_TABLES = ['chat', 'public_share'] as const
+export const PASSWORD_TABLES = ['chat', 'public_share'] as const
 
 type PasswordTable = (typeof PASSWORD_TABLES)[number]
 
@@ -45,13 +46,14 @@ async function isOwnEnvelope(stored: string, key: Buffer): Promise<boolean> {
  * one fails every unlock; encrypting it restores the password its owner set. A value that opens
  * under `key` is left alone; one shaped like an envelope that does not open (encrypted under another
  * key) is counted and skipped, never encrypted a second time. Idempotent, and each row is rewritten
- * only while it still holds the value this pass read, so a concurrent password change wins.
+ * only while it still holds the value this pass read, so a concurrent password change wins. A dry
+ * run counts what it would encrypt (`encrypted`) without writing.
  */
 export async function encryptLegacyPasswords(
   sql: Sql,
   table: PasswordTable,
   key: Buffer,
-  { batchSize = 200 }: { batchSize?: number } = {}
+  { batchSize = 200, dryRun = false }: { batchSize?: number; dryRun?: boolean } = {}
 ): Promise<PasswordEncryptionResult> {
   const result: PasswordEncryptionResult = { scanned: 0, encrypted: 0, foreignKey: 0 }
   let afterId = ''
@@ -77,7 +79,9 @@ export async function encryptLegacyPasswords(
       changes.push({ id: row.id, stored: row.password, encrypted })
     }
 
-    if (changes.length > 0) {
+    if (dryRun) {
+      result.encrypted += changes.length
+    } else if (changes.length > 0) {
       const updated = await sql.begin(async (tx) => {
         await tx`SELECT set_config('lock_timeout', '5s', true),
           set_config('statement_timeout', '30s', true)`
@@ -100,9 +104,6 @@ export async function encryptLegacyPasswords(
   return result
 }
 
-/** The lock and statement timeouts a batch sets on itself; either leaves the rest for the next run. */
-const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
-
 /**
  * Encrypts legacy plaintext chat and public-share passwords during `migrate`. Defers, leaving itself
  * unrecorded, while the migrations container has no usable `ENCRYPTION_KEY` (the app cannot open
@@ -112,19 +113,17 @@ const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
 export const encryptLegacyDeploymentPasswordsMigration: ScriptMigration = {
   name: '0039_encrypt_legacy_deployment_passwords',
   async up(sql) {
-    const hex = process.env.ENCRYPTION_KEY
-    if (!isHexEncryptionKey(hex)) {
-      throw new ScriptMigrationDeferred('ENCRYPTION_KEY is not a 64-character hex key')
-    }
-    const key = Buffer.from(hex, 'hex')
+    const key = readEncryptionKeyOrNull()
+    if (!key) throw new ScriptMigrationDeferred(UNUSABLE_KEY_REASON)
     for (const table of PASSWORD_TABLES) {
       let result: PasswordEncryptionResult
       try {
         result = await encryptLegacyPasswords(sql, table, key)
       } catch (error) {
-        const reason = getPostgresCancellationReason(error)
-        if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
-        throw new ScriptMigrationDeferred(`a ${table} password batch hit its ${reason}`)
+        if (!isPostgresBatchTimeout(error)) throw error
+        throw new ScriptMigrationDeferred(
+          `a ${table} password batch hit its lock or statement timeout`
+        )
       }
       if (result.foreignKey > 0) {
         logger.warn('Passwords encrypted under another key were left as they are', {

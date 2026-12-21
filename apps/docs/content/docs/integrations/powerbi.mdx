@@ -54,6 +54,10 @@ List accessible Power BI workspaces with optional OData filtering and pagination
 | `workspaces` | array | Accessible workspaces returned by this request |
 |   ↳ `id` | string | Workspace ID |
 |   ↳ `name` | string | Workspace name |
+|   ↳ `isReadOnly` | boolean | Whether the workspace is read-only |
+|   ↳ `isOnDedicatedCapacity` | boolean | Whether dedicated capacity is assigned |
+|   ↳ `capacityId` | string | Assigned capacity ID, when available |
+|   ↳ `defaultDatasetStorageFormat` | string | Default semantic model storage format |
 | `workspaceCount` | number | Number of workspaces returned by this request |
 
 </ReferenceDetails>
@@ -77,6 +81,15 @@ List reports in a Power BI workspace, including paginated reports.
 | `reports` | array | Reports in the workspace |
 |   ↳ `id` | string | Report ID |
 |   ↳ `name` | string | Report name |
+|   ↳ `datasetId` | string | Semantic model ID; unavailable for paginated reports |
+|   ↳ `reportType` | string | Provider report type |
+|   ↳ `webUrl` | string | Report URL in Power BI |
+|   ↳ `embedUrl` | string | Report embed URL |
+|   ↳ `description` | string | Report description, when available |
+|   ↳ `format` | string | Report definition format \(PBIR, PBIRLegacy, or RDL\), when available |
+|   ↳ `isOwnedByMe` | boolean | Whether the caller can modify or copy the report, when available |
+|   ↳ `appId` | string | App ID, present only when the report belongs to an app |
+|   ↳ `originalReportId` | string | Source report ID when the workspace is published as an app |
 | `reportCount` | number | Number of reports returned |
 
 </ReferenceDetails>
@@ -101,6 +114,15 @@ Get report metadata from a Power BI workspace.
 | `report` | object | Report metadata; unavailable fields are null |
 |   ↳ `id` | string | Report ID |
 |   ↳ `name` | string | Report name |
+|   ↳ `datasetId` | string | Semantic model ID; unavailable for paginated reports |
+|   ↳ `reportType` | string | Provider report type |
+|   ↳ `webUrl` | string | Report URL in Power BI |
+|   ↳ `embedUrl` | string | Report embed URL |
+|   ↳ `description` | string | Report description, when available |
+|   ↳ `format` | string | Report definition format \(PBIR, PBIRLegacy, or RDL\), when available |
+|   ↳ `isOwnedByMe` | boolean | Whether the caller can modify or copy the report, when available |
+|   ↳ `appId` | string | App ID, present only when the report belongs to an app |
+|   ↳ `originalReportId` | string | Source report ID when the workspace is published as an app |
 
 </ReferenceDetails>
 
@@ -154,6 +176,16 @@ List semantic models in a Power BI workspace; available metadata depends on perm
 | `datasets` | array | Semantic models in the workspace |
 |   ↳ `id` | string | Semantic model ID |
 |   ↳ `name` | string | Semantic model name |
+|   ↳ `createdDate` | string | Semantic model creation timestamp, when available |
+|   ↳ `description` | string | Semantic model description, when available |
+|   ↳ `targetStorageMode` | string | Semantic model storage mode, when available |
+|   ↳ `configuredBy` | string | Semantic model owner, when available |
+|   ↳ `isRefreshable` | boolean | Provider Import-mode refresh indicator, when available |
+|   ↳ `isEffectiveIdentityRequired` | boolean | Whether an effective identity is required for embedding |
+|   ↳ `isEffectiveIdentityRolesRequired` | boolean | Whether effective identity roles are required |
+|   ↳ `isOnPremGatewayRequired` | boolean | Whether an on-premises gateway is required |
+|   ↳ `addRowsAPIEnabled` | boolean | Whether adding rows through the API is enabled |
+|   ↳ `webUrl` | string | Semantic model URL in Power BI, when available |
 | `datasetCount` | number | Number of semantic models returned |
 
 </ReferenceDetails>
@@ -178,6 +210,16 @@ Get semantic model metadata from a Power BI workspace.
 | `dataset` | object | Semantic model metadata; unavailable fields are null |
 |   ↳ `id` | string | Semantic model ID |
 |   ↳ `name` | string | Semantic model name |
+|   ↳ `createdDate` | string | Semantic model creation timestamp, when available |
+|   ↳ `description` | string | Semantic model description, when available |
+|   ↳ `targetStorageMode` | string | Semantic model storage mode, when available |
+|   ↳ `configuredBy` | string | Semantic model owner, when available |
+|   ↳ `isRefreshable` | boolean | Provider Import-mode refresh indicator, when available |
+|   ↳ `isEffectiveIdentityRequired` | boolean | Whether an effective identity is required for embedding |
+|   ↳ `isEffectiveIdentityRolesRequired` | boolean | Whether effective identity roles are required |
+|   ↳ `isOnPremGatewayRequired` | boolean | Whether an on-premises gateway is required |
+|   ↳ `addRowsAPIEnabled` | boolean | Whether adding rows through the API is enabled |
+|   ↳ `webUrl` | string | Semantic model URL in Power BI, when available |
 
 </ReferenceDetails>
 
@@ -204,9 +246,13 @@ Execute one DAX query returning one table. Requires workspace access, Read/Build
 | `rowCount` | number | Number of rows returned |
 | `errors` | array | Errors reported at response, query, or table scope |
 |   ↳ `scope` | string | Error scope: response, query, or table |
+|   ↳ `code` | string | Provider error code |
+|   ↳ `message` | string | Direct provider error message, when supplied |
 |   ↳ `details` | json | Dynamic nested provider error details, when supplied |
 | `incomplete` | boolean | Whether the provider reported an embedded error; false does not guarantee an unlimited result |
 | `informationProtectionLabel` | object | Information protection label, when supplied |
+|   ↳ `id` | string | Information protection label ID |
+|   ↳ `name` | string | Information protection label name |
 
 </ReferenceDetails>
 
@@ -253,8 +299,18 @@ Get recent semantic model refresh history; requires Write permission on the mode
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `refreshes` | array | Recent refresh entries returned by Power BI |
+|   ↳ `requestId` | string | Provider refresh request ID |
+|   ↳ `refreshType` | string | Provider refresh trigger type |
+|   ↳ `status` | string | Provider status; Unknown can mean unknown or in progress |
+|   ↳ `startTime` | string | Refresh start timestamp in UTC |
+|   ↳ `endTime` | string | Refresh end timestamp in UTC, when available |
+|   ↳ `serviceExceptionJson` | string | Serialized provider failure details, when available |
 |   ↳ `refreshAttempts` | array | Refresh attempts supplied by the provider |
 |     ↳ `attemptId` | number | Refresh attempt index |
+|     ↳ `type` | string | Provider refresh attempt type |
+|     ↳ `startTime` | string | Attempt start timestamp |
+|     ↳ `endTime` | string | Attempt end timestamp, when available |
+|     ↳ `serviceExceptionJson` | string | Serialized provider failure details, when available |
 | `refreshCount` | number | Number of refresh entries returned |
 
 </ReferenceDetails>

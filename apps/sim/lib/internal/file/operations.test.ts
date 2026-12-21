@@ -593,6 +593,50 @@ describe('file manage folder wiring', () => {
     )
   })
 
+  it.each([
+    ['Latin-1', Buffer.from('caf\u00e9', 'latin1')],
+    ['UTF-16 without a byte order mark', Buffer.from('coffee', 'utf16le')],
+  ])('refuses to append to a %s file, leaving it unchanged', async (_encoding, stored) => {
+    mockResolveWorkspaceFileReference.mockResolvedValue(workspaceFile('file-1'))
+    mockFetchWorkspaceFileBuffer.mockResolvedValue(stored)
+
+    const response = await POST(
+      createMockRequest('POST', {
+        operation: 'append',
+        workspaceId: 'workspace-1',
+        fileName: 'file-1.txt',
+        content: 'more',
+      })
+    )
+
+    expect(response.status).toBe(400)
+    expect(mockUpdateWorkspaceFileContent).not.toHaveBeenCalled()
+  })
+
+  it('keeps appending text that holds a NUL character to the same file', async () => {
+    let stored: Buffer = Buffer.from('started\n')
+    mockResolveWorkspaceFileReference.mockResolvedValue(workspaceFile('file-1'))
+    mockFetchWorkspaceFileBuffer.mockImplementation(async () => stored)
+    mockUpdateWorkspaceFileContent.mockImplementation(async (...args: unknown[]) => {
+      stored = args[3] as Buffer
+      return { file: workspaceFile('file-1') }
+    })
+
+    for (let run = 0; run < 3; run++) {
+      const response = await POST(
+        createMockRequest('POST', {
+          operation: 'append',
+          workspaceId: 'workspace-1',
+          fileName: 'file-1.txt',
+          content: 'order\0paid\n',
+        })
+      )
+      expect(response.status).toBe(200)
+    }
+
+    expect(stored.toString()).toBe(`started\n${'order\0paid\n'.repeat(3)}`)
+  })
+
   it('resolves a named file in a folder too large to list in one selection', async () => {
     mockListWorkspaceFilesInFolderScope.mockResolvedValue({ files: [], truncated: true })
     mockQueryWorkspaceFilePage.mockResolvedValue({
@@ -1053,9 +1097,12 @@ describe('file manage operations', () => {
           'request-1',
           expect.anything(),
           expect.objectContaining({
-            filePrincipal: expect.objectContaining({ subjectUserId: 'user-1' }),
+            reader: expect.any(Function),
             signal: expect.any(AbortSignal),
           })
+        )
+        expect(await mockDownloadServableFileFromStorage.mock.calls[0]?.[3].reader()).toMatchObject(
+          { subjectUserId: 'user-1' }
         )
         expect(mockGetBoundWorkspaceFileSecretProvenance).toHaveBeenCalledWith(
           'workspace-1',

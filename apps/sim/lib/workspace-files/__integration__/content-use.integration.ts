@@ -29,6 +29,7 @@ import { universalGrepCommand } from '@/lib/mothership/agent-cli/engines/univers
 import { createFileReadTransport } from '@/lib/mothership/agent-cli/file-read-transport'
 import type { AgentCliRuntime } from '@/lib/mothership/agent-cli/types'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery/registry-gate'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { uploadWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { downloadWorkspaceFileStream } from '@/lib/workspace-files/application/download-workspace-file'
@@ -296,7 +297,7 @@ describe('workspace file use', () => {
     const transport = createFileReadTransport({
       endpoint: 'https://sim.test',
       transport: async () => Response.json({ data: listing, nextCursor: null }),
-      invocation: { userId: ownerId, workspaceId },
+      invocation: { userId: ownerId, workspaceId, secretAuthority: NO_SECRET_AUTHORITY },
     })
     const runtime = {
       workspaceId,

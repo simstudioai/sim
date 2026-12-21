@@ -1,12 +1,13 @@
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db, dbReplica } from '@sim/db'
-import { member, organization } from '@sim/db/schema'
-import { count, eq } from 'drizzle-orm'
+import { organization } from '@sim/db/schema'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { setOrganizationUsageLimitAsAdmin } from '@/lib/admin/organization-usage-limit'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
+import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { getOrganizationSeatAnalytics } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -18,9 +19,9 @@ interface OrganizationInput {
 
 /** With billing off an organization is unmetered: no plan, unlimited seats and usage. */
 async function getUnbilledOrganizationSummary(organizationId: string) {
-  const [orgData, [memberCount]] = await Promise.all([
+  const [orgData, usedSeats] = await Promise.all([
     requireAdminOrganization(organizationId, { id: organization.id, name: organization.name }),
-    db.select({ count: count() }).from(member).where(eq(member.organizationId, organizationId)),
+    countMemberSeats(db, organizationId),
   ])
 
   return {
@@ -29,7 +30,7 @@ async function getUnbilledOrganizationSummary(organizationId: string) {
     subscriptionPlan: 'none',
     subscriptionStatus: 'none',
     totalSeats: Number.MAX_SAFE_INTEGER,
-    usedSeats: memberCount?.count || 0,
+    usedSeats,
     availableSeats: Number.MAX_SAFE_INTEGER,
     totalCurrentUsage: 0,
     totalUsageLimit: Number.MAX_SAFE_INTEGER,
@@ -86,24 +87,44 @@ export const getAdminOrganizationBilling = defineAdminUseCase(
 
 export const updateAdminOrganizationBilling = defineAdminUseCase(
   adminOrganizationOperations.updateBilling,
-  async ({ input }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
+  async ({
+    input,
+    audit,
+  }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
     const { organizationId, orgUsageLimit } = input
-    await requireAdminOrganization(organizationId)
+    const existing = await requireAdminOrganization(organizationId, {
+      name: organization.name,
+    })
 
     if (orgUsageLimit === undefined) {
       throw new OrchestrationError('validation', 'No valid fields to update')
     }
 
     const newLimit = orgUsageLimit === null ? null : orgUsageLimit.toFixed(2)
-    const outcome = await setOrganizationUsageLimitAsAdmin({
+    const update = await setOrganizationUsageLimitAsAdmin({
       organizationId,
       orgUsageLimit: newLimit,
     })
-    if (outcome !== 'updated') {
+    if (update.outcome !== 'updated') {
       throw new OrchestrationError(
         'validation',
         `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
       )
+    }
+
+    const changes = auditChanges(
+      { orgUsageLimit: update.previousLimit && Number(update.previousLimit) },
+      { orgUsageLimit: newLimit && Number(newLimit) }
+    )
+    if (changes.length > 0) {
+      audit({
+        action: AuditAction.ORGANIZATION_UPDATED,
+        resourceType: AuditResourceType.ORGANIZATION,
+        resourceId: organizationId,
+        resourceName: existing.name,
+        description: `Admin API changed the usage limit of "${existing.name}"`,
+        metadata: { changes },
+      })
     }
 
     return { data: { success: true as const, orgUsageLimit: newLimit } }

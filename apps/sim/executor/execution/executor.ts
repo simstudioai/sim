@@ -26,9 +26,9 @@ import { isResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-sec
 import {
   computeExecutionSets,
   overlayVariableInputs,
+  resolveContainerToSentinelStart,
   type RunFromBlockContext,
   RunFromBlockValidationError,
-  resolveContainerToSentinelStart,
   validateRunFromBlock,
 } from '@/executor/utils/run-from-block'
 import {
@@ -498,6 +498,7 @@ export class DAGExecutor {
       },
       metadata: {
         ...this.contextExtensions.metadata,
+        ...this.contextExtensions.inheritedGovernedSubject,
         ...(this.contextExtensions.billingAttribution
           ? { billingAttribution: this.contextExtensions.billingAttribution }
           : {}),
@@ -714,6 +715,7 @@ export class DAGExecutor {
       workflowInput: this.workflowInput,
       runMetadata: this.contextExtensions.startRunMetadata,
       workspaceId: this.contextExtensions.workspaceId,
+      resolvedFileKeys: this.contextExtensions.fileKeys,
     })
 
     state.setBlockState(startResolution.block.id, {

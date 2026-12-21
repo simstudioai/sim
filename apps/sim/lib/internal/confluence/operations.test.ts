@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -71,7 +71,12 @@ describe('Confluence operations', () => {
       await expect(
         executeConfluenceListPagesInSpace(
           { ...CONNECTION, spaceId: selectedValue, limit: 25 },
-          { headers: new Headers(), requestId: 'request-1' }
+          {
+            headers: new Headers(),
+            requestId: 'request-1',
+            workspaceId: 'workspace-1',
+            fileReader: () => null,
+          }
         )
       ).resolves.toEqual({ pages: [], nextCursor: null })
 
@@ -97,7 +102,12 @@ describe('Confluence operations', () => {
     await expect(
       executeConfluenceSearchInSpace(
         { ...CONNECTION, spaceKey: '12345', query: 'release notes', limit: 25 },
-        { headers: new Headers(), requestId: 'request-1' }
+        {
+          headers: new Headers(),
+          requestId: 'request-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
       )
     ).resolves.toEqual({ results: [], spaceKey: 'ENG', totalSize: 0, nextCursor: null })
 
@@ -132,7 +142,12 @@ describe('Confluence operations', () => {
 
     const result = await executeConfluenceListComments(
       { ...CONNECTION, pageId: '12345', limit: '25', bodyFormat: 'atlas_doc_format' },
-      { headers: new Headers(), requestId: 'request-1' }
+      {
+        headers: new Headers(),
+        requestId: 'request-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+      }
     )
 
     expect(result.comments[0]).toMatchObject({
@@ -169,7 +184,12 @@ describe('Confluence operations', () => {
 
     const result = await executeConfluenceSearch(
       { ...CONNECTION, query: 'release', limit: 25 },
-      { headers: new Headers(), requestId: 'request-1' }
+      {
+        headers: new Headers(),
+        requestId: 'request-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+      }
     )
 
     expect(result.results[0]).toMatchObject({
@@ -191,7 +211,12 @@ describe('Confluence operations', () => {
         limit: 25,
         cql: 'title ~ "sort order by x" ORDER BY lastmodified desc',
       },
-      { headers: new Headers(), requestId: 'request-1' }
+      {
+        headers: new Headers(),
+        requestId: 'request-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+      }
     )
 
     const sentCql = new URL(String(fetchMock.mock.calls[0]?.[0])).searchParams.get('cql')
@@ -206,7 +231,12 @@ describe('Confluence operations', () => {
       () =>
         executeConfluenceSearch(
           { ...CONNECTION, query: 'release', limit: 25, cursor: 'cursor-2' },
-          { headers: new Headers(), requestId: 'request-1' }
+          {
+            headers: new Headers(),
+            requestId: 'request-1',
+            workspaceId: 'workspace-1',
+            fileReader: () => null,
+          }
         ),
     ],
     [
@@ -214,7 +244,12 @@ describe('Confluence operations', () => {
       () =>
         executeConfluenceSearchInSpace(
           { ...CONNECTION, spaceKey: 'ENG', limit: 25, cursor: 'cursor-2' },
-          { headers: new Headers(), requestId: 'request-1' }
+          {
+            headers: new Headers(),
+            requestId: 'request-1',
+            workspaceId: 'workspace-1',
+            fileReader: () => null,
+          }
         ),
     ],
   ])('sends next=true with the cursor on %s, as Confluence next links do', async (_, run) => {
@@ -241,6 +276,8 @@ describe('Confluence operations', () => {
           headers: new Headers(),
           requestId: 'request-1',
           userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
         }
       )
     } catch (error) {
@@ -249,7 +286,7 @@ describe('Confluence operations', () => {
 
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       'uploads/file.txt',
-      'user-1',
+      { userId: 'user-1', workspaceId: 'workspace-1' },
       'confluence-upload',
       expect.anything()
     )

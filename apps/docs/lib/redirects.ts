@@ -131,6 +131,42 @@ const PATH_REDIRECTS: DocsRedirect[] = [
     destination: '/platform/self-hosting/reference-architectures',
     permanent: true,
   },
+  // self-hosting pages merged into the guide that now covers each topic
+  {
+    source: '/platform/self-hosting/architecture',
+    destination: '/platform/self-hosting',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/verify',
+    destination: '/platform/self-hosting/production',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/:slug(redis|object-storage)',
+    destination: '/platform/self-hosting/storage',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/email',
+    destination: '/platform/self-hosting/authentication',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/local-models',
+    destination: '/platform/self-hosting/chat',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/search',
+    destination: '/platform/self-hosting/integrations-oauth',
+    permanent: true,
+  },
+  {
+    source: '/platform/self-hosting/:slug(background-jobs|observability)',
+    destination: '/platform/self-hosting/scaling',
+    permanent: true,
+  },
   // mothership/* renamed to chat/* — the surface is "Chat", the agent is "Sim"
   { source: '/mothership', destination: '/chat', permanent: true },
   { source: '/mothership/:path*', destination: '/chat/:path*', permanent: true },
@@ -495,12 +531,12 @@ const PATH_REDIRECTS: DocsRedirect[] = [
    */
   {
     source: '/models/compare/claude-opus-5-5-vs-gemini-4-argon',
-    destination: '/models/compare/claude-opus-5-5-vs-gemini-4-carbon',
+    destination: '/models/compare/claude-opus-5-6-vs-gemini-4-carbon',
     permanent: false,
   },
   {
     source: '/models/compare/claude-sonnet-5-5-vs-gemini-4-argon',
-    destination: '/models/compare/claude-sonnet-5-5-vs-gemini-4-carbon',
+    destination: '/models/compare/claude-sonnet-5-6-vs-gemini-4-carbon',
     permanent: false,
   },
   {
@@ -566,6 +602,88 @@ const PATH_REDIRECTS: DocsRedirect[] = [
   {
     source: '/models/compare/gemini-2-5-flash-vs-gemini-2-5-flash-lite',
     destination: '/models/google/gemini-2-5-flash',
+    permanent: false,
+  },
+
+  /**
+   * Model comparisons moved to the newer model when Claude Opus 5.6 and Claude
+   * Sonnet 5.6 replaced Opus 5.5 and Sonnet 5.5 in the curated pairs. The older
+   * model is still callable, so each lands on the same matchup with its successor:
+   * a different page, so a 307.
+   */
+  {
+    source: '/models/compare/claude-opus-5-5-vs-claude-sonnet-5-5',
+    destination: '/models/compare/claude-opus-5-6-vs-claude-sonnet-5-6',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-claude-haiku-5-5',
+    destination: '/models/compare/claude-sonnet-5-6-vs-claude-haiku-5-5',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-claude-haiku-5-5',
+    destination: '/models/compare/claude-opus-5-6-vs-claude-haiku-5-5',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-fable-5-1-vs-claude-opus-5-5',
+    destination: '/models/compare/claude-fable-5-1-vs-claude-opus-5-6',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-claude-opus-4-8',
+    destination: '/models/compare/claude-opus-5-6-vs-claude-opus-4-8',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-claude-sonnet-4-6',
+    destination: '/models/compare/claude-sonnet-5-6-vs-claude-sonnet-4-6',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-gpt-6-astra',
+    destination: '/models/compare/claude-opus-5-6-vs-gpt-6-astra',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-gemini-4-carbon',
+    destination: '/models/compare/claude-opus-5-6-vs-gemini-4-carbon',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-gpt-6-sol',
+    destination: '/models/compare/claude-sonnet-5-6-vs-gpt-6-sol',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-gemini-4-carbon',
+    destination: '/models/compare/claude-sonnet-5-6-vs-gemini-4-carbon',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-grok-4-7',
+    destination: '/models/compare/claude-opus-5-6-vs-grok-4-7',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-deepseek-v4-pro',
+    destination: '/models/compare/claude-opus-5-6-vs-deepseek-v4-pro',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-kimi-k3',
+    destination: '/models/compare/claude-sonnet-5-6-vs-kimi-k3',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-sonnet-5-5-vs-glm-5-3',
+    destination: '/models/compare/claude-sonnet-5-6-vs-glm-5-3',
+    permanent: false,
+  },
+  {
+    source: '/models/compare/claude-opus-5-5-vs-mistral-large-4',
+    destination: '/models/compare/claude-opus-5-6-vs-mistral-large-4',
     permanent: false,
   },
 ]

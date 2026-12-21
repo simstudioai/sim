@@ -41,22 +41,6 @@ export const permissionGroupOperations = {
   /**
    * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
    */
-  listMembers: definePermissionGroupOperation('permission_groups.members.list', 'api:read'),
-  /**
-   * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
-   */
-  addMember: definePermissionGroupOperation('permission_groups.members.add', 'api:write'),
-  /**
-   * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
-   */
-  removeMember: definePermissionGroupOperation('permission_groups.members.remove', 'api:write'),
-  /**
-   * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
-   */
-  bulkAddMembers: definePermissionGroupOperation('permission_groups.members.bulk_add', 'api:write'),
-  /**
-   * permission-group-exempt: Organization admins manage Access Control itself; no group capability governs its configuration.
-   */
   listWorkspaces: definePermissionGroupOperation('permission_groups.workspaces.list', 'api:read'),
 } as const
 

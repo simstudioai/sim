@@ -17,13 +17,13 @@ import type {
 } from '@sim/desktop-bridge'
 import { answerShellDialog } from './executor-sim'
 import {
-  test as base,
   bundleSimFixture,
   type DesktopApp,
   type DesktopBridge,
   expect,
   focusFirstWindow,
   serve,
+  test as base,
 } from './harness'
 
 const PNG =

@@ -336,16 +336,15 @@ export async function sourceRefusals(
     refusals.push(variableDeleteRefusal(removedVariables, addedVariables, metaSpan()))
   }
   const renameWarnings = input.allowDelete
-    ? probableRenames(removedBlocks, addedBlocks).map(
-        ({ removed, added }): Diagnostic =>
-          diagnostic(
-            'W_APPLY_PROBABLE_RENAME',
-            `${removed.name} (${removed.type}) is deleted and ${added.name} (${added.type}) added: probably a rename, but its name and const both changed, so it gets a new id and loses its run history and webhook URL.`,
-            {
-              hint: `To keep the id, apply ${added.name} under the const or name ${removed.name} had first, then change the other.`,
-              blockKey: added.key,
-            }
-          )
+    ? probableRenames(removedBlocks, addedBlocks).map(({ removed, added }): Diagnostic =>
+        diagnostic(
+          'W_APPLY_PROBABLE_RENAME',
+          `${removed.name} (${removed.type}) is deleted and ${added.name} (${added.type}) added: probably a rename, but its name and const both changed, so it gets a new id and loses its run history and webhook URL.`,
+          {
+            hint: `To keep the id, apply ${added.name} under the const or name ${removed.name} had first, then change the other.`,
+            blockKey: added.key,
+          }
+        )
       )
     : []
 

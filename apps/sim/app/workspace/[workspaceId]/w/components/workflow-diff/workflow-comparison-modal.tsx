@@ -53,7 +53,7 @@ export function WorkflowComparisonModal({
           Blocks, fields and connections that differ between the two selected versions.
         </p>
         {error ? (
-          <div className='flex h-full items-center justify-center text-[var(--text-error)] text-small'>
+          <div className='flex h-full items-center justify-center text-small text-[var(--text-error)]'>
             {error.message || 'Failed to load versions'}
           </div>
         ) : isLoading || !baseState || !targetState ? (

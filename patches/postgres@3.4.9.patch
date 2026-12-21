@@ -1,61 +1,63 @@
-diff --git a/src/index.js b/src/index.js
---- a/src/index.js
-+++ b/src/index.js
-@@ -237,12 +237,13 @@
-     let savepoints = 0
-       , connection
-       , prepare = null
-+      , closed = false
- 
-     try {
-       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
-       return await Promise.race([
-         scope(connection, fn),
--        new Promise((_, reject) => connection.onclose = reject)
-+        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
-       ])
+diff --git a/cf/src/connection.js b/cf/src/connection.js
+index 8e79170aeb..e9698a865d 100644
+--- a/cf/src/connection.js
++++ b/cf/src/connection.js
+@@ -174,10 +174,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       build(q)
+       return write(toBuffer(q))
+         && !q.describeFirst
++        && (options.describe_unsafe || !q.parameters.length)
+         && !q.cursorFn
+         && sent.length < max_pipeline
+         && (!q.options.onexecute || q.options.onexecute(connection))
      } catch (error) {
-       throw error
-@@ -289,6 +290,8 @@
-       }
++      if (query !== q)
++        return sent.remove(q), queryError(q, error), true
+       sent.length === 0 && write(Sync)
+       errored(error)
+       return true
+@@ -237,7 +240,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     q.onlyDescribe && (delete statements[q.signature])
+     q.parameters = q.parameters || parameters
+     q.prepared = q.prepare && q.signature in statements
+-    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe))
+     q.statement = q.prepared
+       ? statements[q.signature]
+       : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
+@@ -453,6 +456,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return reconnect()
  
-       function handler(q) {
-+        if (closed)
-+          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
-         q.catch(e => uncaughtError || (uncaughtError = e))
-         c.queue === full
-           ? queries.push(q)
-diff --git a/cjs/src/index.js b/cjs/src/index.js
---- a/cjs/src/index.js
-+++ b/cjs/src/index.js
-@@ -237,12 +237,13 @@
-     let savepoints = 0
-       , connection
-       , prepare = null
-+      , closed = false
+     !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
++    rows = 0
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+@@ -551,6 +557,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
  
-     try {
-       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
-       return await Promise.race([
-         scope(connection, fn),
--        new Promise((_, reject) => connection.onclose = reject)
-+        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
-       ])
-     } catch (error) {
-       throw error
-@@ -289,6 +290,8 @@
-       }
+     query = results = errorResponse = null
+     result = new Result()
++    rows = 0
+     connectTimer.cancel()
  
-       function handler(q) {
-+        if (closed)
-+          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
-         q.catch(e => uncaughtError || (uncaughtError = e))
-         c.queue === full
-           ? queries.push(q)
+     if (initial) {
+@@ -572,7 +579,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return
+     }
+ 
+-    while (sent.length && (query = sent.shift()) && (query.active = true, query.cancelled))
++    sent.length && (query = sent.shift(), query.active = true)
++    query && query.cancelled &&
+       Connection(options).cancel(query.state, query.cancelled.resolve, query.cancelled.reject)
+ 
+     if (query)
 diff --git a/cf/src/index.js b/cf/src/index.js
+index ffbe7aef07..87e0125dbe 100644
 --- a/cf/src/index.js
 +++ b/cf/src/index.js
-@@ -238,12 +238,13 @@
+@@ -238,12 +238,13 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -70,7 +72,7 @@ diff --git a/cf/src/index.js b/cf/src/index.js
        ])
      } catch (error) {
        throw error
-@@ -290,6 +291,8 @@
+@@ -290,6 +291,8 @@ function Postgres(a, b) {
        }
  
        function handler(q) {
@@ -79,3 +81,210 @@ diff --git a/cf/src/index.js b/cf/src/index.js
          q.catch(e => uncaughtError || (uncaughtError = e))
          c.queue === full
            ? queries.push(q)
+@@ -459,6 +462,7 @@ function parseOptions(a, b) {
+     prepare         : true,
+     debug           : false,
+     fetch_types     : true,
++    describe_unsafe : true,
+     publications    : 'alltables',
+     target_session_attrs: null
+   }
+diff --git a/cjs/src/connection.js b/cjs/src/connection.js
+index 07f6716702..12c6d84dc9 100644
+--- a/cjs/src/connection.js
++++ b/cjs/src/connection.js
+@@ -172,10 +172,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       build(q)
+       return write(toBuffer(q))
+         && !q.describeFirst
++        && (options.describe_unsafe || !q.parameters.length)
+         && !q.cursorFn
+         && sent.length < max_pipeline
+         && (!q.options.onexecute || q.options.onexecute(connection))
+     } catch (error) {
++      if (query !== q)
++        return sent.remove(q), queryError(q, error), true
+       sent.length === 0 && write(Sync)
+       errored(error)
+       return true
+@@ -235,7 +238,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     q.onlyDescribe && (delete statements[q.signature])
+     q.parameters = q.parameters || parameters
+     q.prepared = q.prepare && q.signature in statements
+-    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe))
+     q.statement = q.prepared
+       ? statements[q.signature]
+       : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
+@@ -451,6 +454,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return reconnect()
+ 
+     !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
++    rows = 0
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+@@ -549,6 +555,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     query = results = errorResponse = null
+     result = new Result()
++    rows = 0
+     connectTimer.cancel()
+ 
+     if (initial) {
+@@ -570,7 +577,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return
+     }
+ 
+-    while (sent.length && (query = sent.shift()) && (query.active = true, query.cancelled))
++    sent.length && (query = sent.shift(), query.active = true)
++    query && query.cancelled &&
+       Connection(options).cancel(query.state, query.cancelled.resolve, query.cancelled.reject)
+ 
+     if (query)
+diff --git a/cjs/src/index.js b/cjs/src/index.js
+index f09c61c7e9..69b3377cc9 100644
+--- a/cjs/src/index.js
++++ b/cjs/src/index.js
+@@ -237,12 +237,13 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , closed = false
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
+       ])
+     } catch (error) {
+       throw error
+@@ -289,6 +290,8 @@ function Postgres(a, b) {
+       }
+ 
+       function handler(q) {
++        if (closed)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         q.catch(e => uncaughtError || (uncaughtError = e))
+         c.queue === full
+           ? queries.push(q)
+@@ -458,6 +461,7 @@ function parseOptions(a, b) {
+     prepare         : true,
+     debug           : false,
+     fetch_types     : true,
++    describe_unsafe : true,
+     publications    : 'alltables',
+     target_session_attrs: null
+   }
+diff --git a/src/connection.js b/src/connection.js
+index 1b1cccde43..a961fe786f 100644
+--- a/src/connection.js
++++ b/src/connection.js
+@@ -172,10 +172,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       build(q)
+       return write(toBuffer(q))
+         && !q.describeFirst
++        && (options.describe_unsafe || !q.parameters.length)
+         && !q.cursorFn
+         && sent.length < max_pipeline
+         && (!q.options.onexecute || q.options.onexecute(connection))
+     } catch (error) {
++      if (query !== q)
++        return sent.remove(q), queryError(q, error), true
+       sent.length === 0 && write(Sync)
+       errored(error)
+       return true
+@@ -235,7 +238,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     q.onlyDescribe && (delete statements[q.signature])
+     q.parameters = q.parameters || parameters
+     q.prepared = q.prepare && q.signature in statements
+-    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe))
+     q.statement = q.prepared
+       ? statements[q.signature]
+       : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
+@@ -451,6 +454,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return reconnect()
+ 
+     !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
++    rows = 0
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+@@ -549,6 +555,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     query = results = errorResponse = null
+     result = new Result()
++    rows = 0
+     connectTimer.cancel()
+ 
+     if (initial) {
+@@ -570,7 +577,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return
+     }
+ 
+-    while (sent.length && (query = sent.shift()) && (query.active = true, query.cancelled))
++    sent.length && (query = sent.shift(), query.active = true)
++    query && query.cancelled &&
+       Connection(options).cancel(query.state, query.cancelled.resolve, query.cancelled.reject)
+ 
+     if (query)
+diff --git a/src/index.js b/src/index.js
+index c7fba3dace..8d66c0e913 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -237,12 +237,13 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , closed = false
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
+       ])
+     } catch (error) {
+       throw error
+@@ -289,6 +290,8 @@ function Postgres(a, b) {
+       }
+ 
+       function handler(q) {
++        if (closed)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         q.catch(e => uncaughtError || (uncaughtError = e))
+         c.queue === full
+           ? queries.push(q)
+@@ -458,6 +461,7 @@ function parseOptions(a, b) {
+     prepare         : true,
+     debug           : false,
+     fetch_types     : true,
++    describe_unsafe : true,
+     publications    : 'alltables',
+     target_session_attrs: null
+   }
+diff --git a/types/index.d.ts b/types/index.d.ts
+index 13c3432f76..c946a50645 100644
+--- a/types/index.d.ts
++++ b/types/index.d.ts
+@@ -113,6 +113,12 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
+    * @default true
+    */
+   fetch_types: boolean;
++    /**
++     * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
++     * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type.
++     * @default true
++     */
++    describe_unsafe: boolean;
+   /**
+    * Publications to subscribe to (only relevant when calling `sql.subscribe()`)
+    * @default 'alltables'

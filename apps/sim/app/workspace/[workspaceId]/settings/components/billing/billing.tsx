@@ -4,15 +4,15 @@ import {
   Badge,
   Chip,
   ChipLink,
-  Credit,
   chipVariants,
   cn,
+  Credit,
   Label,
   OverflowText,
   Skeleton,
   Switch,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
@@ -54,10 +54,10 @@ import { EnterpriseSeatsSection } from '@/app/workspace/[workspaceId]/settings/c
 import {
   SponsoredBadge,
   SponsoredExplorePlansChip,
+  sponsoredPriceText,
   SponsorshipEndingCallout,
   SponsorshipModals,
   SponsorshipSubscriptionRows,
-  sponsoredPriceText,
   useSponsorshipActions,
 } from '@/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
@@ -535,8 +535,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   const weeklyRefreshRow = subscription.isPaid && weeklyRefreshDollars > 0 && (
     <div className='flex items-center justify-between'>
-      <span className='text-[var(--text-body)] text-small'>Weekly refresh</span>
-      <span className='text-[var(--text-muted)] text-small'>
+      <span className='text-small text-[var(--text-body)]'>Weekly refresh</span>
+      <span className='text-small text-[var(--text-muted)]'>
         +{formatCreditCost(weeklyRefreshDollars)}
       </span>
     </div>
@@ -553,10 +553,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           </div>
           <div className='flex min-w-0 flex-col'>
             <div className='flex min-w-0 items-center gap-2'>
-              <OverflowText label={planTitle} className='text-[var(--text-body)] text-sm' />
+              <OverflowText label={planTitle} className='text-sm text-[var(--text-body)]' />
               {sponsored && <SponsoredBadge />}
             </div>
-            <OverflowText label={priceText} className='text-[var(--text-muted)] text-caption' />
+            <OverflowText label={priceText} className='text-caption text-[var(--text-muted)]' />
           </div>
         </div>
         {!subscription.isEnterprise &&
@@ -668,7 +668,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 // Settled without a sponsorship (an error, or none while the summary still says
                 // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
                 <div className='flex items-center justify-between'>
-                  <span className='text-[var(--text-muted)] text-small'>
+                  <span className='text-small text-[var(--text-muted)]'>
                     Couldn't load the sponsorship details
                   </span>
                   <Chip disabled={isSponsorshipFetching} onClick={() => void refetchSponsorship()}>
@@ -679,10 +679,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {periodEnd && !sponsored && (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
                 </span>
-                <span className='text-[var(--text-muted)] text-small'>
+                <span className='text-small text-[var(--text-muted)]'>
                   {new Date(periodEnd).toLocaleDateString()}
                 </span>
               </div>
@@ -690,7 +690,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   End the trial and start paying today
                 </span>
                 <Chip
@@ -719,7 +719,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               />
             ) : (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   {hasPaymentProblem ? paymentProblemLabel : 'Payment method'}
                 </span>
                 <Chip
@@ -734,7 +734,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {!subscription.isEnterprise && !sponsored && (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
                 </span>
                 {isCancelledAtPeriodEnd ? (
@@ -783,14 +783,14 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 'flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors'
               const rowContent = (
                 <>
-                  <span className='shrink-0 text-[var(--text-body)] text-sm'>{invoice.date}</span>
+                  <span className='shrink-0 text-sm text-[var(--text-body)]'>{invoice.date}</span>
                   <Badge variant={invoice.badge.variant} size='sm'>
                     {invoice.badge.label}
                   </Badge>
-                  <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+                  <span className='shrink-0 text-caption text-[var(--text-muted)]'>
                     {invoice.amount}
                   </span>
-                  <span className='min-w-0 flex-1 truncate text-[var(--text-muted)] text-caption'>
+                  <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
                     {invoice.description ?? ''}
                   </span>
                   <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
@@ -822,7 +822,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 aria-label='View all invoices'
                 className={cn(
                   chipVariants({ fullWidth: true }),
-                  'text-[var(--text-muted)] text-small'
+                  'text-small text-[var(--text-muted)]'
                 )}
               >
                 View all

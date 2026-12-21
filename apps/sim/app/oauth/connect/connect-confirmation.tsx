@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthIdentity, AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthIdentity } from '@sim/auth-ui'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { startCredentialConnectionContract } from '@/lib/api/contracts/credentials'

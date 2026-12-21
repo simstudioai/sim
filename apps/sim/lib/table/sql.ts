@@ -237,7 +237,7 @@ function buildPredicateNode(
     }
     if (clauses.length === 0) return undefined
     if (clauses.length === 1) return clauses[0]
-    return sql`(${sql.join(clauses, sql.raw(isAll ? ' AND ' : ' OR '))})`
+    return isAll ? sql`(${sql.join(clauses, sql.raw(' AND '))})` : joinAlternatives(clauses)
   }
 
   const leaf = node as Predicate
@@ -655,14 +655,19 @@ export function fieldPredicate(
       const values = containmentValue
       if (!Array.isArray(values) || values.length === 0) return undefined
       if (values.length === 1) return equalityClause(values[0])
-      const inConditions = values.map(equalityClause)
-      return sql`(${sql.join(inConditions, sql.raw(' OR '))})`
+      return joinAlternatives(values.map(equalityClause))
     }
 
     case 'nin': {
       const values = containmentValue
       if (!Array.isArray(values) || values.length === 0) return undefined
-      const ninConditions = values.map((v) => sql`NOT (${equalityClause(v)})`)
+      const excluded = values.map(equalityClause)
+      const match = combinedScalarMatch(excluded)
+      // No index serves a negated containment, so a long list needs only the membership test.
+      if (match && match.values.length >= MIN_MEMBERSHIP_VALUES) {
+        return sql`NOT COALESCE(${buildMembershipTest(match)}, false)`
+      }
+      const ninConditions = excluded.map((clause) => sql`NOT (${clause})`)
       return sql`(${sql.join(ninConditions, sql.raw(' AND '))})`
     }
 
@@ -743,7 +748,9 @@ function buildLogicalClause(
   if (clauses.length === 0) return undefined
   if (clauses.length === 1) return clauses[0]
 
-  return sql`(${sql.join(clauses, sql.raw(` ${operator} `))})`
+  return operator === 'OR'
+    ? joinAlternatives(clauses)
+    : sql`(${sql.join(clauses, sql.raw(' AND '))})`
 }
 
 /**
@@ -890,10 +897,68 @@ export function uniqueValuePredicate(
   return sql`(${clause} AND ${cell} = ${JSON.stringify(value)}::jsonb)`
 }
 
+interface ScalarMatch {
+  tableName: string
+  field: string
+  values: JsonValue[]
+}
+
+/** Clauses that hold exactly when one column equals one of some scalars, for {@link joinAlternatives}. */
+const scalarMatches = new WeakMap<SQL, ScalarMatch>()
+
 /** Builds JSONB containment clause: `data @> '{"field": value}'::jsonb` (uses GIN index) */
 function buildContainmentClause(tableName: string, field: string, value: JsonValue): SQL {
   const jsonObj = JSON.stringify({ [field]: value })
-  return sql`${sql.raw(`${tableName}.data`)} @> ${jsonObj}::jsonb`
+  const clause = sql`${sql.raw(`${tableName}.data`)} @> ${jsonObj}::jsonb`
+  if (value !== undefined && (value === null || typeof value !== 'object')) {
+    scalarMatches.set(clause, { tableName, field, values: [value] })
+  }
+  return clause
+}
+
+/**
+ * A matching row pays one extra unpack for the membership test; a non-matching row saves one per
+ * value after the first. Shorter lists keep their plain SQL.
+ */
+const MIN_MEMBERSHIP_VALUES = 10
+
+/** The one column and all the scalars `clauses` match between them, if that is all they do. */
+function combinedScalarMatch(clauses: SQL[]): ScalarMatch | undefined {
+  const [first, ...rest] = clauses.map((clause) => scalarMatches.get(clause))
+  if (
+    !first ||
+    !rest.every((match) => match?.tableName === first.tableName && match.field === first.field)
+  ) {
+    return undefined
+  }
+  return { ...first, values: [first, ...rest].flatMap((match) => match?.values ?? []) }
+}
+
+/** Tests a cell against every value after unpacking `data` once; NULL when the key is missing. */
+function buildMembershipTest({ tableName, field, values }: ScalarMatch): SQL {
+  const elements = values.map((value) => JSON.stringify(JSON.stringify(value)))
+  const cell = sql.raw(`${tableName}.data->'${field.replace(/'/g, "''")}'`)
+  return sql`${cell} = ANY(${`{${elements.join(',')}}`}::jsonb[])`
+}
+
+/**
+ * ORs two or more clauses. Each containment test unpacks the row's whole `data` again, so when
+ * every clause matches one column against scalars, a single membership test goes first and rejects
+ * a non-matching row after one unpack. The containments stay for the GIN index.
+ *
+ * `NULLIF(…, false) IS NOT NULL` is true exactly when the test is, and never NULL. The planner
+ * assumes it passes almost every row, so the row estimate stays the containments' own; a lower one
+ * would trade an ordered scan that stops at the LIMIT for fetching and sorting every match.
+ */
+function joinAlternatives(clauses: SQL[]): SQL {
+  const anyOf = sql.join(clauses, sql.raw(' OR '))
+  const match = combinedScalarMatch(clauses)
+  const clause =
+    match && match.values.length >= MIN_MEMBERSHIP_VALUES
+      ? sql`(NULLIF(${buildMembershipTest(match)}, false) IS NOT NULL AND (${anyOf}))`
+      : sql`(${anyOf})`
+  if (match) scalarMatches.set(clause, match)
+  return clause
 }
 
 /**

@@ -6,12 +6,14 @@ const mocks = vi.hoisted(() => ({
   reap: vi.fn(),
   prune: vi.fn(),
   pruneWebhooks: vi.fn(),
+  sweepGleanImports: vi.fn(),
 }))
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 vi.mock('@/lib/core/outbox/retention', () => ({ pruneCompletedOutboxEvents: mocks.prune }))
 vi.mock('@/lib/organization-webhooks', () => ({
   pruneOrganizationWebhookHistory: mocks.pruneWebhooks,
 }))
+vi.mock('@/lib/glean/import/sweep', () => ({ sweepGleanImports: mocks.sweepGleanImports }))
 vi.mock('@/lib/knowledge/documents/processing-recovery', () => ({
   recoverKnowledgeDocumentProcessing: mocks.recover,
 }))
@@ -77,6 +79,17 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 2,
       reapedBackgroundWork: 3,
       prunedEvents: 0,
+      prunedWebhookEvents: 0,
+    })
+  })
+
+  it('retains delivery, recovery and reap results when the Glean import sweep fails', async () => {
+    mocks.sweepGleanImports.mockRejectedValueOnce(new Error('sweep unavailable'))
+    await expect(runOutboxProcessor()).resolves.toEqual({
+      result,
+      recoveredDocuments: 2,
+      reapedBackgroundWork: 3,
+      prunedEvents: 4,
       prunedWebhookEvents: 0,
     })
   })

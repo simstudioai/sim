@@ -1372,6 +1372,7 @@ describe('resolveInvitationAdmissionOrganizationId', () => {
     membershipIntent: 'internal' as const,
     inviterId: 'inviter-1',
     role: 'member',
+    seatClass: 'platform' as const,
     status: 'pending' as const,
     token: 'token-1',
     expiresAt: new Date('2026-12-01T00:00:00.000Z'),

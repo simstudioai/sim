@@ -1,15 +1,16 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  type AccessRequestRecord,
   type AccessRequestScope,
   type AccessRequestStatus,
-  type CreateAccessRequestBody,
   cancelAccessRequestContract,
+  type CreateAccessRequestBody,
   createAccessRequestContract,
-  type DiscoverAccessRequestsQuery,
   discoverAccessRequestsContract,
+  type DiscoverAccessRequestsQuery,
   getAccessRequestSettingsContract,
   listMyAccessRequestsContract,
   listOrganizationAccessRequestsContract,
@@ -24,6 +25,8 @@ import type {
 } from '@/lib/api/contracts/workspaces'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/ee/access-requests/lib/constants'
+import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
+import { accessGrantKeys, hasKeyPrefix } from '@/hooks/queries/utils/access-grant-keys'
 import {
   ACCESS_REQUESTS_STALE_TIME,
   accessRequestKeys,
@@ -31,9 +34,16 @@ import {
 import { invalidateWorkspaceUsage } from '@/hooks/queries/utils/invalidate-usage'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
+import { workspaceBudgetKeys } from '@/hooks/queries/utils/workspace-budget-keys'
 import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
 
 const ACCESS_REQUESTS_POLL_INTERVAL = 30_000
+
+/** A workspace's budget reports its pending budget request, so every change to one refreshes it. */
+function invalidateBudgetOfRequest(queryClient: QueryClient, request: AccessRequestRecord) {
+  if (request.target.kind === 'workspace_usage_limit')
+    void queryClient.invalidateQueries({ queryKey: workspaceBudgetKeys.details() })
+}
 export const ACCESS_REQUEST_PAGE_SIZE = ACCESS_REQUEST_LIST_PAGE_SIZE
 
 export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, enabled = true) {
@@ -129,16 +139,30 @@ export function useOrganizationAccessRequests(
   })
 }
 
-export function useAccessRequestPreview(organizationId: string, requestId: string) {
+/**
+ * What approving a request would do. `outcome` only shapes a permission request's preview, as
+ * `grant` (the requester alone) or `policy` (their whole group); other requests ignore it. Switching
+ * outcome keeps the previous preview on screen until the new one answers.
+ */
+export function useAccessRequestPreview(
+  organizationId: string,
+  requestId: string,
+  outcome: AccessRequestApplyOutcome
+) {
   return useQuery({
-    queryKey: accessRequestKeys.preview(organizationId, requestId),
+    queryKey: accessRequestKeys.previewFor(organizationId, requestId, outcome),
     queryFn: ({ signal }) =>
       requestJson(previewAccessRequestContract, {
         params: { id: organizationId, requestId },
+        query: { outcome },
         signal,
       }),
     enabled: Boolean(organizationId && requestId),
     staleTime: ACCESS_REQUESTS_STALE_TIME,
+    placeholderData: (previous, previousQuery) =>
+      hasKeyPrefix(previousQuery?.queryKey, accessRequestKeys.preview(organizationId, requestId))
+        ? previous
+        : undefined,
   })
 }
 
@@ -147,9 +171,10 @@ export function useCreateAccessRequest() {
   return useMutation({
     mutationFn: (body: CreateAccessRequestBody) =>
       requestJson(createAccessRequestContract, { body }),
-    onSuccess: () => {
+    onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
+      invalidateBudgetOfRequest(queryClient, request)
     },
   })
 }
@@ -164,10 +189,11 @@ export function useCancelAccessRequest() {
   return useMutation({
     mutationFn: ({ scope, requestId }: CancelAccessRequestVariables) =>
       requestJson(cancelAccessRequestContract, { params: { requestId }, body: { scope } }),
-    onSuccess: () => {
+    onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
+      invalidateBudgetOfRequest(queryClient, request)
     },
   })
 }
@@ -195,14 +221,21 @@ export function useResolveAccessRequest() {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
+      invalidateBudgetOfRequest(queryClient, request)
       if (request.status !== 'fulfilled') return
-      if (request.target.kind === 'usage_limit') {
+      const { kind } = request.target
+      if (kind === 'usage_limit' || kind === 'workspace_usage_limit') {
         void invalidateWorkspaceUsage(queryClient)
-        void queryClient.invalidateQueries({
-          queryKey: organizationKeys.memberUsageLimit(request.organizationId, request.requester.id),
-        })
+        if (kind === 'usage_limit')
+          void queryClient.invalidateQueries({
+            queryKey: organizationKeys.memberUsageLimit(
+              request.organizationId,
+              request.requester.id
+            ),
+          })
       } else {
         void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+        void queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
       }
     },
   })
