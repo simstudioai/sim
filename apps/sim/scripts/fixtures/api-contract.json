@@ -86,7 +86,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 18
+      "roundTrips": 9
     },
     "workspaceKey": {
       "status": 200,
@@ -174,7 +174,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 16
+      "roundTrips": 8
     },
     "outsider": {
       "status": 403,
@@ -244,7 +244,7 @@
         "data": [],
         "nextCursor": null
       },
-      "roundTrips": 12
+      "roundTrips": 6
     },
     "workspaceKey": {
       "status": 200,
@@ -257,7 +257,7 @@
         "data": [],
         "nextCursor": null
       },
-      "roundTrips": 10
+      "roundTrips": 5
     },
     "outsider": {
       "status": 403,
@@ -354,7 +354,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 19
+      "roundTrips": 11
     },
     "workspaceKey": {
       "status": 200,
@@ -418,7 +418,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 17
+      "roundTrips": 10
     },
     "outsider": {
       "status": 404,
@@ -538,7 +538,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 19
+      "roundTrips": 11
     },
     "workspaceKey": {
       "status": 200,
@@ -602,7 +602,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 17
+      "roundTrips": 10
     },
     "outsider": {
       "status": 404,
@@ -659,7 +659,7 @@
           "operation": "update"
         }
       },
-      "roundTrips": 39
+      "roundTrips": 22
     },
     "workspaceKey": {
       "status": 200,
@@ -683,7 +683,7 @@
           "operation": "update"
         }
       },
-      "roundTrips": 37
+      "roundTrips": 21
     },
     "outsider": {
       "status": 404,
@@ -747,7 +747,7 @@
           "requestId": "<requestId>"
         }
       },
-      "roundTrips": 14
+      "roundTrips": 7
     },
     "workspaceKey": {
       "status": 404,
@@ -763,7 +763,7 @@
           "requestId": "<requestId>"
         }
       },
-      "roundTrips": 12
+      "roundTrips": 6
     },
     "outsider": {
       "status": 404,
@@ -824,7 +824,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 14
+      "roundTrips": 7
     },
     "workspaceKey": {
       "status": 200,
@@ -852,7 +852,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 12
+      "roundTrips": 6
     },
     "outsider": {
       "status": 403,
@@ -939,7 +939,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 12
+      "roundTrips": 6
     },
     "workspaceKey": {
       "status": 200,
@@ -970,7 +970,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 10
+      "roundTrips": 5
     },
     "outsider": {
       "status": 403,
@@ -1061,7 +1061,7 @@
           "createdAt": "<time>"
         }
       },
-      "roundTrips": 18
+      "roundTrips": 9
     },
     "workspaceKey": {
       "status": 200,
@@ -1119,7 +1119,7 @@
           "createdAt": "<time>"
         }
       },
-      "roundTrips": 16
+      "roundTrips": 8
     },
     "outsider": {
       "status": 404,
@@ -1196,7 +1196,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 18
+      "roundTrips": 9
     },
     "workspaceKey": {
       "status": 200,
@@ -1240,7 +1240,7 @@
         ],
         "nextCursor": null
       },
-      "roundTrips": 16
+      "roundTrips": 8
     },
     "outsider": {
       "status": 403,
@@ -1314,7 +1314,7 @@
           "webhooks": []
         }
       },
-      "roundTrips": 33
+      "roundTrips": 18
     },
     "workspaceKey": {
       "status": 200,
@@ -1355,7 +1355,7 @@
           "webhooks": []
         }
       },
-      "roundTrips": 31
+      "roundTrips": 17
     },
     "outsider": {
       "status": 404,
@@ -1404,7 +1404,7 @@
           "requestId": "<requestId>"
         }
       },
-      "roundTrips": 8
+      "roundTrips": 4
     },
     "workspaceKey": {
       "status": 404,
@@ -1420,7 +1420,7 @@
           "requestId": "<requestId>"
         }
       },
-      "roundTrips": 8
+      "roundTrips": 4
     },
     "outsider": {
       "status": 404,
@@ -1466,7 +1466,7 @@
         "data": [],
         "nextCursor": null
       },
-      "roundTrips": 12
+      "roundTrips": 6
     },
     "workspaceKey": {
       "status": 200,
@@ -1479,7 +1479,7 @@
         "data": [],
         "nextCursor": null
       },
-      "roundTrips": 10
+      "roundTrips": 5
     },
     "outsider": {
       "status": 403,
@@ -1525,7 +1525,7 @@
         "data": [],
         "nextCursor": null
       },
-      "roundTrips": 18
+      "roundTrips": 9
     },
     "workspaceKey": {
       "status": 200,
@@ -1538,7 +1538,7 @@
         "data": [],
         "nextCursor": null
       },
-      "roundTrips": 12
+      "roundTrips": 6
     },
     "outsider": {
       "status": 403,
