@@ -197,6 +197,12 @@ export function stripAnsi(value: string): string {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 }
 
+/** Whether `output` has drawn any text. An escape sequence still arriving at its end is not text. */
+function hasDrawnText(output: string): boolean {
+  const complete = output.replace(/\u001b(?:\[[0-9;?]*[ -/]*|\][^\u0007\u001b]*\u001b?)?$/, '')
+  return stripAnsi(complete).trim().length > 0
+}
+
 /**
  * Keeps the head and tail of oversized output. A long build log's useful parts
  * are the start and the failure at the end; the middle is filler.
@@ -957,7 +963,8 @@ export class TerminalSession {
       this.applyMarker(marker)
     })
     enteredFullScreen = this.applyText(text.slice(from)) || enteredFullScreen
-    if (this.firstTextAt === null && stripAnsi(text).trim()) {
+    // Judged on all output so far, since a read can end inside an escape sequence.
+    if (this.firstTextAt === null && hasDrawnText(this.scrollback)) {
       this.firstTextAt = Date.now()
       this.notifyReadinessWaiters()
     }

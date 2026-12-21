@@ -159,8 +159,15 @@ describe('a shell that is still starting', () => {
     // The first launch of PowerShell on a cold Windows machine has taken 13 s.
     const terminal = new TerminalService({ loadCwd: () => '/tmp' })
     const running = terminal.executeTool('call-cold', 'run', { command: 'echo hi' })
-    shell('\u001b[1t\u001b[?1004h\u001b[?9001h')
-    shell('\u001b[?25l\u001b[2J\u001b[m\u001b[H\u001b]0;C:\\pwsh.exe\u0007\u001b[?25h')
+    // Reads end anywhere, inside an escape sequence included.
+    for (const read of [
+      '\u001b[1t\u001b[?1004h\u001b[?9001h\u001b',
+      '[?25',
+      'l\u001b[2J\u001b[m\u001b[H\u001b]0;C:\\pw',
+      'sh.exe\u0007\u001b[?25h',
+    ]) {
+      shell(read)
+    }
     await vi.advanceTimersByTimeAsync(13_000)
     shell(`${STARTUP}${PROMPT}`)
     await answerCommand('hi')
