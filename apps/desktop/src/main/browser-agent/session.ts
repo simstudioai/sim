@@ -2686,7 +2686,11 @@ export async function addPageToChat(contents: WebContents): Promise<void> {
 
 /** Hands selected page text to the exact app window and chat hosting its tab. */
 function addSelectionToChat(contents: WebContents, selection: string): void {
-  const text = truncateAtCodePoint(agentSecrets.redact(selection), MAX_CHAT_SELECTION_LENGTH, '')
+  const text = truncateAtCodePoint(
+    agentSecrets.redact(selection, contents),
+    MAX_CHAT_SELECTION_LENGTH,
+    ''
+  )
   const target = text.trim() ? chatTargetFor(contents) : null
   if (!target) return
   const payload: BrowserAddToChatPayload = { text, ...target.page }
@@ -2703,9 +2707,9 @@ function chatTargetFor(
   const win = panelWindow()
   if (!tab || !win || win.isDestroyed()) return null
   // What goes to the chat reaches the model, so it carries no password the agent filled.
-  const url = agentSecrets.redact(contents.getURL())
+  const url = agentSecrets.redact(contents.getURL(), contents)
   const title = truncateAtCodePoint(
-    agentSecrets.redact(contents.getTitle().trim()),
+    agentSecrets.redact(contents.getTitle().trim(), contents),
     MAX_CHAT_PAGE_TITLE_LENGTH,
     ''
   )
@@ -3188,7 +3192,7 @@ function initializeTabView(
       const agentOwned = agentOwnsPopupFrom(contents)
       const background = details.disposition === 'background-tab'
       // Its request would be refused too; denied here, the address never reaches the tab strip.
-      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
+      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url, contents))
         return { action: 'deny' }
       const adopt = canAdoptPopup(contents, details.url)
       // Only Chromium can carry a form POST with its initiator; never reissue one as a GET.

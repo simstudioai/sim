@@ -710,7 +710,7 @@ function instrumentTab(contents: WebContents): void {
         kind: 'load-error',
         code: errorCode,
         description: errorDescription,
-        url: agentSecrets.redact(validatedURL || contents.getURL()),
+        url: agentSecrets.redact(validatedURL || contents.getURL(), contents),
       })
     })
   )
@@ -1469,6 +1469,7 @@ async function execInPage<Args extends unknown[], Result>(
  */
 function sanitizeBrowserResult(
   value: unknown,
+  source: WebContents | undefined,
   seen = new WeakSet<object>(),
   depth = 0,
   fieldName = ''
@@ -1477,7 +1478,7 @@ function sanitizeBrowserResult(
     const screenshot = fieldName === 'dataUrl' && value.startsWith('data:image/')
     // Redacted before this cut, so it never leaves part of a password behind; a page read that
     // cut a value earlier loses it whole. Pixels are beyond text redaction.
-    const text = screenshot ? value : agentSecrets.redact(value)
+    const text = screenshot ? value : agentSecrets.redact(value, source)
     const maxLength =
       fieldName === 'title'
         ? 500
@@ -1520,14 +1521,14 @@ function sanitizeBrowserResult(
   if (Array.isArray(value)) {
     const result = value
       .slice(0, 2000)
-      .map((entry) => sanitizeBrowserResult(entry, seen, depth + 1, fieldName))
+      .map((entry) => sanitizeBrowserResult(entry, source, seen, depth + 1, fieldName))
     seen.delete(value)
     return result
   }
   const result: Record<string, unknown> = Object.create(null)
   for (const [key, entry] of Object.entries(value).slice(0, 2000)) {
-    const safeKey = String(sanitizeBrowserResult(key, undefined, 0, 'title'))
-    result[safeKey] = sanitizeBrowserResult(entry, seen, depth + 1, safeKey)
+    const safeKey = String(sanitizeBrowserResult(key, source, undefined, 0, 'title'))
+    result[safeKey] = sanitizeBrowserResult(entry, source, seen, depth + 1, safeKey)
   }
   seen.delete(value)
   return result
@@ -2493,7 +2494,7 @@ async function readWholePageText(
   const frames = await visibleFrameTargets(contents, notAfter)
   const maxCombinedChars = 30_000
   // Each read is redacted before it is cut, so a cut never leaves part of a password behind.
-  const topText = agentSecrets.redact(top.text)
+  const topText = agentSecrets.redact(top.text, contents)
   const sections: string[] = [topText.slice(0, 20_000)]
   let used = sections[0].length
   let framesRead = 0
@@ -2511,7 +2512,7 @@ async function readWholePageText(
         continue
       }
       const label = agentSecrets
-        .redact(String(result.title || frame.name || frame.url))
+        .redact(String(result.title || frame.name || frame.url), contents)
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -2521,7 +2522,7 @@ async function readWholePageText(
         truncated = true
         break
       }
-      const fullFrameText = agentSecrets.redact(result.text)
+      const fullFrameText = agentSecrets.redact(result.text, contents)
       const frameText = fullFrameText.slice(0, Math.min(5_000, remaining))
       sections.push(`${header}${frameText}`)
       used += header.length + frameText.length
@@ -2758,7 +2759,7 @@ async function captureSnapshot(
       // used to consume the eight-frame budget ahead of Gmail's visible OGS UI.
       if (!outline) continue
       const label = agentSecrets
-        .redact(String(frameSnapshot.title || frame.origin || frame.url))
+        .redact(String(frameSnapshot.title || frame.origin || frame.url), contents)
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -5514,6 +5515,14 @@ export async function executeTool(
     }
   }
   const state = driverScopeState(resolvedScopeId)
+  /**
+   * The tab the agent drives, whose passwords the user entered are struck from the result too;
+   * none once the scope is disposed, which must not be touched again.
+   */
+  const agentTab = () =>
+    state.disposed
+      ? undefined
+      : session.withBrowserScope(resolvedScopeId, () => session.automationTab())?.view.webContents
   if (state.toolAdmissions.size >= BROWSER_TOOL_ADMISSION_LIMITS.perScope) {
     return {
       ok: false,
@@ -5762,7 +5771,7 @@ export async function executeTool(
     try {
       return {
         ok: true,
-        result: sanitizeBrowserResult(await Promise.race([settled, queueWaitTimeout])),
+        result: sanitizeBrowserResult(await Promise.race([settled, queueWaitTimeout]), agentTab()),
       }
     } catch (error) {
       // The watchdog cannot cancel an in-flight renderer promise. Invalidate its
@@ -5771,7 +5780,9 @@ export async function executeTool(
       if (tool === 'browser_snapshot' || tool === 'browser_open_url' || tool === 'browser_find') {
         invalidateSnapshot(state)
       }
-      const message = String(sanitizeBrowserResult(getErrorMessage(error), undefined, 0, 'error'))
+      const message = String(
+        sanitizeBrowserResult(getErrorMessage(error), agentTab(), undefined, 0, 'error')
+      )
       logger.warn('Browser tool failed', {
         tool,
         toolCallId,

@@ -4,6 +4,10 @@ import { LRUCache } from 'lru-cache'
 import { normalizeOrigin } from '@/main/browser-credentials/origin'
 
 const MAX_SECRETS = 100
+/** Most passwords one page keeps from the user; the oldest goes first. */
+const MAX_USER_SECRETS_PER_PAGE = 16
+/** Pages whose own set of passwords to strike is kept between changes. */
+const MAX_SCOPED_SOURCES = 64
 /** Shortest head of a password worth matching where a page read cut a value short. */
 const MIN_CUT_HEAD = 6
 /** Shortest form worth matching: a shorter one would strike ordinary text everywhere. */
@@ -60,6 +64,22 @@ interface RememberOptions {
 
 const ALWAYS = () => true
 
+/** The passwords one read or request is checked against, longest form first. */
+interface Strikes {
+  matchers: Matcher[]
+  cuts: string[]
+}
+
+function strikesOf(entries: Entry[]): Strikes {
+  return {
+    // Longest first across every password, so striking one never leaves part of another.
+    matchers: entries
+      .flatMap((entry) => entry.matchers)
+      .sort((left, right) => right.form.length - left.form.length),
+    cuts: entries.flatMap((entry) => entry.cuts),
+  }
+}
+
 /**
  * The ways a URL-shaped string decodes: percent escapes alone and with `+` as
  * a space, once and twice. Malformed escapes are left as they are.
@@ -86,7 +106,11 @@ function decodings(text: string): string[] {
 /**
  * Every password filled or typed into a page, so it can be struck from
  * everything the agent reads, including a tab the agent reaches only later,
- * and kept out of every request a page the agent can reach makes.
+ * and kept out of every request a page the agent can reach makes. A password
+ * the agent filled is struck everywhere. One the user entered is struck only
+ * from what comes from its own tab or another page on its origin, since the
+ * page could have chosen what was in the field, and so cannot strike chosen
+ * words from every other site.
  * Each one lives exactly as long as the page it was filled into stays on that
  * origin: the field can hold it for as long as that lasts.
  */
@@ -94,8 +118,10 @@ export class AgentSecrets {
   /** What every check reads, rebuilt only when either list changes. */
   private derived: {
     pages: Map<WebContents, Array<() => boolean>>
-    matchers: Matcher[]
-    cuts: string[]
+    /** The agent's own fills, which apply everywhere. */
+    agent: Strikes
+    /** Each source page's strikes, its user entries added. */
+    scoped: LRUCache<string, Strikes>
   } | null = null
   /** Passwords the agent filled. */
   private readonly entries = this.createList()
@@ -141,7 +167,12 @@ export class AgentSecrets {
       }
     }
     const list = agentReaches ? this.userEntries : this.entries
-    list.set(`${contents.id}:${key}`, {
+    const entryKey = `${contents.id}:${key}`
+    if (agentReaches && !list.has(entryKey)) {
+      const onPage = [...list.rkeys()].filter((oldest) => list.peek(oldest)?.contents === contents)
+      if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) list.delete(onPage[0])
+    }
+    list.set(entryKey, {
       // The password itself is always matched; derived forms only when long enough to be its own.
       matchers: [...forms]
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
@@ -185,7 +216,7 @@ export class AgentSecrets {
     // A navigation carrying a password is stopped before it commits, so not even an error page
     // holds its address; every other request carrying one is refused where all requests are.
     const refuse = (event: { url: string; preventDefault(): void }) => {
-      if (this.watches(contents) && this.contains(event.url)) event.preventDefault()
+      if (this.watches(contents) && this.contains(event.url, contents)) event.preventDefault()
     }
     contents.on('will-frame-navigate', refuse)
     contents.on('will-redirect', refuse)
@@ -193,12 +224,12 @@ export class AgentSecrets {
     // (`history.pushState`, a hash) has it taken back out before the address
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-      if (!isMainFrame || !this.watches(contents) || !this.contains(url)) return
+      if (!isMainFrame || !this.watches(contents) || !this.contains(url, contents)) return
       const clean = new URL(url)
       clean.search = ''
       clean.hash = ''
-      const safe = this.contains(clean.href) ? clean.origin : clean.href
-      if (this.contains(safe)) return
+      const safe = this.contains(clean.href, contents) ? clean.origin : clean.href
+      if (this.contains(safe, contents)) return
       const code = `if (location.href === ${JSON.stringify(url)}) history.replaceState(history.state, '', ${JSON.stringify(safe)})`
       void contents
         .executeJavaScriptInIsolatedWorld(ADDRESS_CLEANUP_WORLD_ID, [{ code }])
@@ -222,21 +253,41 @@ export class AgentSecrets {
 
   private lists(): NonNullable<AgentSecrets['derived']> {
     if (!this.derived) {
-      const all = [...this.entries.values(), ...this.userEntries.values()]
       const pages = new Map<WebContents, Array<() => boolean>>()
-      for (const { contents, guardsRequests } of all) {
+      for (const { contents, guardsRequests } of [
+        ...this.entries.values(),
+        ...this.userEntries.values(),
+      ]) {
         pages.set(contents, [...(pages.get(contents) ?? []), guardsRequests])
       }
       this.derived = {
         pages,
-        // Longest first across every password, so striking one never leaves part of another.
-        matchers: all
-          .flatMap((entry) => entry.matchers)
-          .sort((left, right) => right.form.length - left.form.length),
-        cuts: all.flatMap((entry) => entry.cuts),
+        agent: strikesOf([...this.entries.values()]),
+        scoped: new LRUCache({ max: MAX_SCOPED_SOURCES }),
       }
     }
     return this.derived
+  }
+
+  /**
+   * What a read or request from `source` is checked against: the agent's own fills, and what the
+   * user entered in `source` or another page on its origin. With no source (a service worker),
+   * the agent's own fills alone.
+   */
+  private strikesFor(source: WebContents | undefined): Strikes {
+    const { agent, scoped } = this.lists()
+    if (!source || !this.userEntries.size) return agent
+    const origin = source.isDestroyed() ? null : normalizeOrigin(source.getURL())
+    const cacheKey = `${source.id}:${origin}`
+    let strikes = scoped.get(cacheKey)
+    if (!strikes) {
+      const own = [...this.userEntries.values()].filter(
+        (entry) => entry.contents === source || (origin !== null && entry.origin === origin)
+      )
+      strikes = own.length ? strikesOf([...this.entries.values(), ...own]) : agent
+      scoped.set(cacheKey, strikes)
+    }
+    return strikes
   }
 
   /** Whether requests from `contents` itself are checked now. */
@@ -248,39 +299,40 @@ export class AgentSecrets {
     )
   }
 
-  private matches(text: string): boolean {
-    for (const { form, whole } of this.lists().matchers) {
+  private matches(text: string, { matchers }: Strikes): boolean {
+    for (const { form, whole } of matchers) {
       if (text.includes(form) && (!whole || text.search(whole) !== -1)) return true
     }
     return false
   }
 
   /** Whether a read of `text` would strike a password: as its own word when the password is short. */
-  private readMatches(text: string): boolean {
-    for (const { form, word, read } of this.lists().matchers) {
+  private readMatches(text: string, { matchers }: Strikes): boolean {
+    for (const { form, word, read } of matchers) {
       if (read && text.includes(form) && (!word || text.search(word) !== -1)) return true
     }
     return false
   }
 
-  /** Whether `text`, or a URL it decodes to, holds a remembered password. */
-  contains(text: string): boolean {
+  /** Whether `text`, or a URL it decodes to, holds a password a request from `source` must not carry. */
+  contains(text: string, source?: WebContents): boolean {
     if (this.empty) return false
-    if (this.matches(text)) return true
-    return /[%+]/.test(text) && decodings(text).some((decoded) => this.matches(decoded))
+    const strikes = this.strikesFor(source)
+    if (this.matches(text, strikes)) return true
+    return /[%+]/.test(text) && decodings(text).some((decoded) => this.matches(decoded, strikes))
   }
 
   /**
    * Whether a request from `contents` is checked at all: only while a password
    * is live in a page the agent can reach, and only from that page (its
    * frames and workers included), a popup that page opened, or a service
-   * worker, which has no page. Whether the agent can reach a page is asked
-   * live, so a tab the user entered a password in is watched from the moment
-   * the agent can reach it.
+   * worker, which has no page and is checked for the agent's own fills alone.
+   * Whether the agent can reach a page is asked live, so a tab the user
+   * entered a password in is watched from the moment the agent can reach it.
    */
   watches(contents: WebContents | null | undefined): boolean {
     if (this.empty) return false
-    if (!contents) return [...this.lists().pages.keys()].some((page) => this.guards(page))
+    if (!contents) return this.entries.size > 0
     // A popup the page opened, or one opened from that popup, is watched with it: it can read
     // the page through `window.opener` and be sent to the password's address.
     let current: WebContents | undefined = contents
@@ -293,17 +345,19 @@ export class AgentSecrets {
   }
 
   /**
-   * `text` with every remembered password of four or more characters struck
-   * out: in any form it takes, in a URL a script built by any encoding, and
-   * wholly where a page read cut a value off partway through a password.
+   * `text` read from `source` with every password of four or more characters
+   * that applies there struck out: in any form it takes, in a URL a script
+   * built by any encoding, and wholly where a page read cut a value off partway
+   * through a password.
    */
-  redact(text: string): string {
+  redact(text: string, source?: WebContents): string {
     if (this.empty) return text
+    const strikes = this.strikesFor(source)
     // Line by line, so decoding rewrites only a line that holds a copy; a password, even one
     // with spaces in it, stays on one line.
-    return this.strike(text)
+    return this.strike(text, strikes)
       .split('\n')
-      .map((line) => (/[%+]/.test(line) ? this.strikeDecodedLine(line) : line))
+      .map((line) => (/[%+]/.test(line) ? this.strikeDecodedLine(line, strikes) : line))
       .join('\n')
   }
 
@@ -311,39 +365,40 @@ export class AgentSecrets {
    * Decodes only the whitespace-separated tokens that hold an encoded copy, so `+` and `%xx`
    * elsewhere on the line survive; the whole line is decoded only when a copy spans tokens.
    */
-  private strikeDecodedLine(line: string): string {
+  private strikeDecodedLine(line: string, strikes: Strikes): string {
     const struck = line
       .split(/(\s+)/)
-      .map((token) => (/[%+]/.test(token) ? this.strikeDecoded(token) : token))
+      .map((token) => (/[%+]/.test(token) ? this.strikeDecoded(token, strikes) : token))
       .join('')
     const spans =
-      this.readMatches(struck) || decodings(struck).some((decoded) => this.readMatches(decoded))
-    return spans ? this.strikeDecoded(struck) : struck
+      this.readMatches(struck, strikes) ||
+      decodings(struck).some((decoded) => this.readMatches(decoded, strikes))
+    return spans ? this.strikeDecoded(struck, strikes) : struck
   }
 
   /**
    * A URL a script assembled can encode the password in ways no fixed form covers; such a match
    * comes back decoded, with the password struck, until no decoding holds another copy.
    */
-  private strikeDecoded(token: string): string {
+  private strikeDecoded(token: string, strikes: Strikes): string {
     let redacted = token
     for (let round = 0; round <= MAX_DECODES && /[%+]/.test(redacted); round++) {
-      const decoded = decodings(redacted).find((candidate) => this.readMatches(candidate))
+      const decoded = decodings(redacted).find((candidate) => this.readMatches(candidate, strikes))
       if (decoded === undefined) break
-      redacted = this.strike(decoded)
+      redacted = this.strike(decoded, strikes)
     }
     return redacted
   }
 
-  private strike(text: string): string {
+  private strike(text: string, { matchers, cuts }: Strikes): string {
     let redacted = text
-    for (const { form, word, read } of this.lists().matchers) {
+    for (const { form, word, read } of matchers) {
       if (!read || !redacted.includes(form)) continue
       redacted = word
         ? redacted.replace(word, '[redacted]')
         : redacted.split(form).join('[redacted]')
     }
-    for (const cut of this.lists().cuts) redacted = strikeCutHeads(redacted, cut)
+    for (const cut of cuts) redacted = strikeCutHeads(redacted, cut)
     return redacted
   }
 }

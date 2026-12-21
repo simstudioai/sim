@@ -428,9 +428,10 @@ export class FillCoordinator {
       this.pendingFills.set(contents, { requestId, ...target, complete })
       const password = state.hasPasswordField ? credential.password : undefined
       const byAgent = target.agentScopeId !== undefined
-      // Every filled password is struck from everything the agent reads, so a tab it reaches only
-      // later shows it nothing either. The page itself is guarded only for the agent's own fills,
-      // so the user's reveal toggle and their own form keep working.
+      // Every filled password is struck from what the agent reads, so a tab it reaches only later
+      // shows it nothing either. The page itself is masked only for the agent's own fills, so the
+      // user's reveal toggle and their own form keep working; requests carrying the user's are
+      // refused once the agent can reach the tab.
       if (password && byAgent) agentSecrets.remember(password, contents, state.origin)
       else if (password) this.rememberUserSecret(contents, password, state.origin)
       try {

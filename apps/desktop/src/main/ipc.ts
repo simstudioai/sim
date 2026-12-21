@@ -126,6 +126,7 @@ import {
   MAX_CREDENTIAL_ORIGIN_LENGTH,
   MAX_LOGIN_NAME_LENGTH,
   MAX_SECRET_VALUE_LENGTH,
+  MAX_TYPED_PASSWORD_LENGTH,
 } from '@/shared/browser-credentials'
 import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
@@ -1935,7 +1936,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           typeof fieldId !== 'string' ||
           !ID_PATTERN.test(fieldId) ||
           typeof password !== 'string' ||
-          password.length > MAX_SECRET_VALUE_LENGTH
+          password.length > MAX_TYPED_PASSWORD_LENGTH
         )
           return
         fillCoordinator()?.notePasswordTyped(sender as WebContents, { origin, fieldId, password })

@@ -41,7 +41,10 @@ export async function allowBrowserRequest(details: BrowserRequest): Promise<bool
   // A form, redirect, beacon or script on the page the agent filled that would send the password
   // in an address never makes the request, so it reaches no server log. A popup carrying it is
   // denied where it opens.
-  if (agentSecrets.watches(details.webContents) && agentSecrets.contains(details.url)) {
+  if (
+    agentSecrets.watches(details.webContents) &&
+    agentSecrets.contains(details.url, details.webContents ?? undefined)
+  ) {
     logger.warn('Refused a request that carried a password the agent filled', {
       resourceType: details.resourceType,
     })
