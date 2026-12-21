@@ -1,10 +1,10 @@
 'use client'
 
 import { type ReactNode, useRef } from 'react'
+import { PanelResizer } from '@sim/emcn/layout/panel-resizer'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn } from '@sim/emcn-platform/page-column'
-import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import styles from '@/app/(product)/_components/workspace/detail-split/detail-split.module.css'
 import { useWorkspacePageTab } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'

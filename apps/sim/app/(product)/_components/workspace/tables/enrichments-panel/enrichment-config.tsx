@@ -1,17 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { SwitchField, TextField } from '@sim/emcn/field'
+import { SidePanel, SidePanelNote, SidePanelSection } from '@sim/emcn/side-panel'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
-import {
-  SidePanel,
-  SidePanelNote,
-  SidePanelSection,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
+import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
+import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { RunAfterField } from '@/app/(product)/_components/workspace/tables/workflow-panel/run-after-field'
 import {
   type AddWorkflowGroupBodyInput,
@@ -75,6 +73,8 @@ export function EnrichmentConfig({
   const addWorkflowGroup = useAddWorkflowGroup({ workspaceId, tableId })
   const updateWorkflowGroup = useUpdateWorkflowGroup({ workspaceId, tableId })
   const updateColumn = useUpdateColumn({ workspaceId, tableId })
+  const footer = useRef<HTMLElement>(null)
+  useNotificationTrayClearance(footer)
   const isEditing = Boolean(existingGroup)
 
   /** An output's column while editing. Persisted refs hold a column id, or its name on old groups. */
@@ -245,9 +245,10 @@ export function EnrichmentConfig({
   return (
     <SidePanel
       title={enrichment.name}
-      kind='form'
+      width='rail'
       onClose={onClose}
-      onBack={onBack}
+      back={onBack ? <DirectoryBack onBack={onBack} /> : undefined}
+      footerRef={footer}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>

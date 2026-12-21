@@ -1,6 +1,6 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). A right-hand panel beside the grid, which
- * narrows while it is open rather than sliding under it. A form opens at a side rail's width (L644),
- * its resize edge widens it up to half again (L645–647), and its line is the rails'. */
+/* Every value here is a registry token (styles/system.css). A panel docked beside the content,
+ * which narrows while it is open rather than sliding under it. A rail opens at a side rail's width
+ * (L644), its resize edge widens it up to half again (L645–647), and its line is the rails'. */
 .panel {
   position: relative;
   box-sizing: border-box;
@@ -13,8 +13,8 @@
   border-inline-start: var(--stroke-border) solid var(--color-subtle);
   background: var(--color-background);
 }
-/* An inspector takes the Logs inspector's share of the grid's width, within the rail widths (L650). */
-.panel[data-kind="inspector"] {
+/* An inspector takes the Logs inspector's share of the space beside it, within the rail widths (L650). */
+.panel[data-width="inspector"] {
   inline-size: 40%;
   min-inline-size: var(--width-lg);
   max-inline-size: var(--width-xl);
@@ -98,7 +98,7 @@
   margin: 0;
   color: var(--color-text-muted);
 }
-/* A phone (`--breakpoint-lg`): the panel lies over the grid's end as the sidebar's drawer does. */
+/* A phone (`--breakpoint-lg`): the panel lies over its container's end as the sidebar's drawer does. */
 @media (width < 48rem) {
   .panel {
     position: absolute;

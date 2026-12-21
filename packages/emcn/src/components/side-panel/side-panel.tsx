@@ -1,52 +1,60 @@
 'use client'
 
-import { type ReactNode, useRef } from 'react'
-import { Button } from '@sim/emcn/button'
-import { OverflowText } from '@sim/emcn/overflow-text'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
-import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
-import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
-import styles from '@/app/(product)/_components/workspace/tables/side-panel/side-panel.module.css'
+import { type ReactNode, type Ref, useRef } from 'react'
+import { Button } from '#emcn/components/button/button'
+import { PanelResizer } from '#emcn/components/layout/panel-resizer'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
+import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
+import styles from '#emcn/components/side-panel/side-panel.module.css'
 
 interface SidePanelProps {
   /** The panel's heading, which also names it for assistive technology. */
   title: string
-  /** A form keeps a side rail's lane; an inspector, which holds payloads and traces, takes a larger share. */
-  kind: 'form' | 'inspector'
+  /**
+   * `rail` keeps a side rail's width, for a form; `inspector` takes the Logs inspector's share of
+   * the space beside it, for payloads and traces.
+   */
+  width: 'rail' | 'inspector'
   onClose: () => void
-  /** A step back to the panel's previous view: Back, before the title. */
-  onBack?: () => void
+  /** `DirectoryBack`, before the title, when the panel has a view to return to. */
+  back?: ReactNode
   /** Actions at the foot of the panel, such as Cancel and Save, in reading order. */
   footer?: ReactNode
+  /** The footer's element, for a caller that keeps something clear of it, such as a notification tray. */
+  footerRef?: Ref<HTMLElement>
   children: ReactNode
 }
 
 /**
- * The table's right-hand panel for configuring a column, a workflow group or an enrichment, and for
- * reading an execution. It opens at the Logs page's rail widths, a form at a facts lane's and an
- * inspector at an inspector's, and widens from its edge as those rails do. It heads as a section
- * header does, in muted body text with a small Close, and pads `--padding-dialog` all round as a
- * dialog does. The body scrolls with edge fades, and the grid gives up the panel's width while it
- * is open, so no cell hides beneath it. The notification tray rises above the footer so it never
- * covers Save.
+ * A panel docked beside the content it configures or inspects (L644–650), which narrows to make
+ * room rather than sliding under it. It opens at the rail widths and widens from its edge as the
+ * Logs and knowledge base rails do, the width remembered per browser for each width. It heads as a
+ * section header does, in muted body text with a small Close, and pads `--padding-dialog` all
+ * round as a dialog does. The body scrolls with edge fades. On a phone it lies over its
+ * container's end instead.
  */
-export function SidePanel({ title, kind, onClose, onBack, footer, children }: SidePanelProps) {
+export function SidePanel({
+  title,
+  width,
+  onClose,
+  back,
+  footer,
+  footerRef,
+  children,
+}: SidePanelProps) {
   const panel = useRef<HTMLElement>(null)
   const body = useScrollEdges<HTMLDivElement>('vertical')
-  const footerRef = useRef<HTMLElement>(null)
-  useNotificationTrayClearance(footerRef, Boolean(footer))
   return (
-    <aside ref={panel} className={styles.panel} data-kind={kind} aria-label={title}>
+    <aside ref={panel} className={styles.panel} data-width={width} aria-label={title}>
       <div className={styles.edge}>
         <PanelResizer
           label='Resize panel'
-          storageKey={`sim-platform-table-${kind}-panel-width`}
+          storageKey={`sim-platform-side-panel-${width}-width`}
           side='start'
           panel={() => panel.current}
           layout={{
-            apply: (width) => {
-              panel.current?.style.setProperty('inline-size', `${width}px`)
+            apply: (next) => {
+              panel.current?.style.setProperty('inline-size', `${next}px`)
               panel.current?.style.setProperty('max-inline-size', '100%')
             },
             reset: () => {
@@ -57,7 +65,7 @@ export function SidePanel({ title, kind, onClose, onBack, footer, children }: Si
         />
       </div>
       <header className={styles.header}>
-        {onBack && <DirectoryBack onBack={onBack} />}
+        {back}
         <h2 className={styles.title} data-type='T043'>
           <OverflowText text={title} />
         </h2>

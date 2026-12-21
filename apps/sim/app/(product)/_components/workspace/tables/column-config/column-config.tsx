@@ -1,18 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame, SelectField, TextField } from '@sim/emcn/field'
+import { SidePanel, SidePanelSection } from '@sim/emcn/side-panel'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
 import { SelectOptionsEditor } from '@/app/(product)/_components/workspace/tables/select-field/select-field'
-import {
-  SidePanel,
-  SidePanelSection,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
 import {
   type ColumnDefinition,
   DEFAULT_CURRENCY_CODE,
@@ -83,6 +81,8 @@ export function ColumnConfigPanel({
 }: ColumnConfigPanelProps) {
   const updateColumn = useUpdateColumn({ workspaceId, tableId })
   const addColumn = useAddTableColumn({ workspaceId, tableId })
+  const footer = useRef<HTMLElement>(null)
+  useNotificationTrayClearance(footer)
 
   const [nameInput, setNameInput] = useState<string>(() =>
     config.mode === 'edit' ? (existingColumn?.name ?? config.columnName) : config.proposedName
@@ -228,8 +228,9 @@ export function ColumnConfigPanel({
   return (
     <SidePanel
       title='Configure column'
-      kind='form'
+      width='rail'
       onClose={onClose}
+      footerRef={footer}
       footer={
         <>
           <Button onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</Button>

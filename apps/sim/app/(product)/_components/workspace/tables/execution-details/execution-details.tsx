@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
+import { SidePanel, SidePanelNote, SidePanelSection } from '@sim/emcn/side-panel'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { isRecordLike } from '@sim/utils/object'
@@ -22,11 +23,6 @@ import {
 } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
 import { Payload } from '@/app/(product)/_components/workspace/span-inspector/span-inspector'
 import styles from '@/app/(product)/_components/workspace/tables/execution-details/execution-details.module.css'
-import {
-  SidePanel,
-  SidePanelNote,
-  SidePanelSection,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
 import {
   TraceToolbar,
   TraceTree,
@@ -296,7 +292,7 @@ export function ExecutionDetailsPanel({
   }, [onClose])
 
   return (
-    <SidePanel title='Log details' kind='inspector' onClose={onClose}>
+    <SidePanel title='Log details' width='inspector' onClose={onClose}>
       {live.read.status === 'error' ? (
         <FailureNotice
           message='The run could not be loaded.'

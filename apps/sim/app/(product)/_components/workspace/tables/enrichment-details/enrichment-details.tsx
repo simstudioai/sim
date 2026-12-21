@@ -4,15 +4,12 @@ import { useEffect, useState } from 'react'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { PropertyList } from '@sim/emcn/property-list'
+import { SidePanel, SidePanelNote } from '@sim/emcn/side-panel'
 import { FailureNotice, InlineNotice, StatusText } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { formatDuration } from '@sim/utils/formatting'
 import styles from '@/app/(product)/_components/workspace/tables/enrichment-details/enrichment-details.module.css'
-import {
-  SidePanel,
-  SidePanelNote,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 import {
   type EnrichmentProviderOutcome,
@@ -302,7 +299,7 @@ export function EnrichmentDetailsPanel({
   }, [onClose])
 
   return (
-    <SidePanel title='Enrichment details' kind='inspector' onClose={onClose}>
+    <SidePanel title='Enrichment details' width='inspector' onClose={onClose}>
       <EnrichmentDetailsContent
         key={`${rowId}:${groupId}`}
         tableId={tableId}

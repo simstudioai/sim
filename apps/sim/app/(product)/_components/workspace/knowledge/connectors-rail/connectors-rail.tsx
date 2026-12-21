@@ -2,10 +2,10 @@
 
 import { Fragment, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { PanelResizer } from '@sim/emcn/layout/panel-resizer'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { Section } from '@sim/emcn/section'
 import { FailureNotice, Spinner, StatusText } from '@sim/emcn/status'
-import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import {
   ConnectorRecovery,
   MemberEnrollment,

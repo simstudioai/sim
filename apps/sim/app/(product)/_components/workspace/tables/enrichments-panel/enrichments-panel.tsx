@@ -4,15 +4,12 @@ import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
+import { SidePanel, SidePanelNote } from '@sim/emcn/side-panel'
 import { InlineNotice } from '@sim/emcn/status'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { enrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
 import { EnrichmentConfig } from '@/app/(product)/_components/workspace/tables/enrichments-panel/enrichment-config'
 import styles from '@/app/(product)/_components/workspace/tables/enrichments-panel/enrichments-panel.module.css'
-import {
-  SidePanel,
-  SidePanelNote,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
 import {
   ALL_ENRICHMENTS,
   type ColumnDefinition,
@@ -54,7 +51,7 @@ export function EnrichmentsPanel({
     // A group whose enrichment left the registry says so rather than offering the catalog.
     if (!enrichment) {
       return (
-        <SidePanel title='Enrichment' kind='form' onClose={onClose}>
+        <SidePanel title='Enrichment' width='rail' onClose={onClose}>
           <InlineNotice
             intent='warning'
             message={`This enrichment ("${editGroup.enrichmentId ?? ''}") is no longer available. Delete the column and add a current enrichment.`}
@@ -99,7 +96,7 @@ export function EnrichmentsPanel({
     : ALL_ENRICHMENTS
 
   return (
-    <SidePanel title='Enrichments' kind='form' onClose={onClose}>
+    <SidePanel title='Enrichments' width='rail' onClose={onClose}>
       <SearchField
         label='Search enrichments'
         placeholder='Search enrichments…'

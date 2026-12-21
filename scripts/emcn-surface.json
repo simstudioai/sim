@@ -3909,6 +3909,35 @@
           }
         }
       },
+      "./layout/panel-resizer": {
+        "names": ["PanelResizer"],
+        "props": {
+          "PanelResizer": {
+            "label": ["‹string›"],
+            "layout": {
+              "apply": {
+                "()": {
+                  "width": ["‹number›"],
+                  "⇒": ["‹void›"]
+                }
+              },
+              "reset": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              }
+            },
+            "panel": {
+              "()": {
+                "⇒": ["‹HTMLElement›"]
+              }
+            },
+            "side": ["end", "start"],
+            "storageKey": ["‹string›"]
+          }
+        },
+        "params": {}
+      },
       "./layout/use-compact-viewport": {
         "names": ["useCompactViewport"],
         "props": {},
@@ -5876,6 +5905,35 @@
             },
             "placeholder": ["‹string›"],
             "value": ["‹Value›"]
+          }
+        },
+        "params": {}
+      },
+      "./side-panel": {
+        "names": ["SidePanel", "SidePanelNote", "SidePanelSection"],
+        "props": {
+          "SidePanel": {
+            "back": ["‹ReactNode›"],
+            "children": ["‹ReactNode›"],
+            "footer": ["‹ReactNode›"],
+            "footerRef": [
+              "‹(instance: HTMLElement | null) => void | (() => VoidOrUndefinedOnly)›",
+              "‹RefObject<HTMLElement | null>›"
+            ],
+            "onClose": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "title": ["‹string›"],
+            "width": ["inspector", "rail"]
+          },
+          "SidePanelNote": {
+            "children": ["‹ReactNode›"]
+          },
+          "SidePanelSection": {
+            "children": ["‹ReactNode›"],
+            "title": ["‹string›"]
           }
         },
         "params": {}
@@ -8156,6 +8214,9 @@
       "src/components/icon/icon.module.css": {
         "icon": "efa61ed9b402"
       },
+      "src/components/layout/panel-resizer.module.css": {
+        "handle": "c0b4dd32ace8"
+      },
       "src/components/menu/menu.module.css": {
         "contextTrigger": "46c515185588",
         "menu": "ff4bfc9357a9",
@@ -8246,6 +8307,18 @@
         "panel": "b1e58039cce2",
         "section": "0c0627c539a1",
         "title": "2c9cef8d28d2"
+      },
+      "src/components/side-panel/side-panel.module.css": {
+        "body": "b891dcbfdd75",
+        "edge": "85a11abdbbf8",
+        "fields": "a0515a3f5dbd",
+        "footer": "c7325ea94e22",
+        "header": "517c06db310d",
+        "note": "69aa7d8f15e0",
+        "panel": "fac22315a751",
+        "section": "eeda0eeb7081",
+        "sectionTitle": "575706e4e2e1",
+        "title": "5549c8e9bb9a"
       },
       "src/components/stack/stack.module.css": {
         "count": "e4e459f34825",
@@ -8368,6 +8441,8 @@
       "src/components/icon/interface-glyphs.tsx": "30c90b621939",
       "src/components/icon/provider-mark-ids.generated.ts": "1e84e18d98fd",
       "src/components/icon/provider-marks.ts": "82841291448d",
+      "src/components/layout/panel-resizer.module.css": "c046b077c4fe",
+      "src/components/layout/panel-resizer.tsx": "2e5397a45dd3",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
       "src/components/menu/menu.module.css": "8f91b5858a7d",
       "src/components/menu/menu.tsx": "bcd83518a183",
@@ -8403,6 +8478,8 @@
       "src/components/search-field/search-field.tsx": "c4fdc3d3e0d5",
       "src/components/section/section.module.css": "81ff958d2fa3",
       "src/components/section/section.tsx": "9927b375b155",
+      "src/components/side-panel/side-panel.module.css": "555a06023bf2",
+      "src/components/side-panel/side-panel.tsx": "1e163f493f40",
       "src/components/stack/stack.module.css": "7deae3ba87d2",
       "src/components/stack/stack.tsx": "9c1282860523",
       "src/components/status/status.module.css": "ffec5876ad44",

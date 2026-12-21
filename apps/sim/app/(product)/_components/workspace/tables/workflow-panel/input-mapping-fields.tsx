@@ -1,10 +1,7 @@
 'use client'
 
 import { Combobox } from '@sim/emcn/combobox'
-import {
-  SidePanelNote,
-  SidePanelSection,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
+import { SidePanelNote, SidePanelSection } from '@sim/emcn/side-panel'
 import {
   type ColumnDefinition,
   getColumnId,

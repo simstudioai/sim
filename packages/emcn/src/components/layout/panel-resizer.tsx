@@ -1,7 +1,7 @@
 'use client'
 
 import { type RefObject, useEffect, useRef } from 'react'
-import styles from '@/app/(product)/_components/panel-resizer/panel-resizer.module.css'
+import styles from '#emcn/components/layout/panel-resizer.module.css'
 
 /** The widest a panel may grow, as a multiple of its default width (docs/platform-brief.md L645). */
 const MAX_RATIO = 1.5

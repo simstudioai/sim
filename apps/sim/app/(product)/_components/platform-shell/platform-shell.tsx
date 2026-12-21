@@ -2,6 +2,7 @@
 
 import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { PanelResizer } from '@sim/emcn/layout/panel-resizer'
 import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { ScrollArea } from '@sim/emcn/scroll-area'
@@ -12,7 +13,6 @@ import { CommandMenu } from '@/app/(product)/_components/command-menu/command-me
 import { PageCommandsProvider } from '@/app/(product)/_components/command-menu/page-commands'
 import { useDesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import { NotificationTray } from '@/app/(product)/_components/notification-tray/notification-tray'
-import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import styles from '@/app/(product)/_components/platform-shell/platform-shell.module.css'
 import { useShellShortcuts } from '@/app/(product)/_components/platform-shell/shell-shortcuts'
 import { WindowHistoryButtons } from '@/app/(product)/_components/platform-shell/window-history'

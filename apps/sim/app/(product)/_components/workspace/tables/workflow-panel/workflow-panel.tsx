@@ -1,20 +1,19 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Collapsible } from '@sim/emcn/collapsible'
 import { Combobox } from '@sim/emcn/combobox'
 import { SwitchField, TextField } from '@sim/emcn/field'
 import { ListField } from '@sim/emcn/field/list-field'
+import { SidePanel, SidePanelSection } from '@sim/emcn/side-panel'
 import { FailureNotice } from '@sim/emcn/status'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
-import {
-  SidePanel,
-  SidePanelSection,
-} from '@/app/(product)/_components/workspace/tables/side-panel/side-panel'
+import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
+import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { InputMappingFields } from '@/app/(product)/_components/workspace/tables/workflow-panel/input-mapping-fields'
 import {
   blockOutputGroups,
@@ -137,6 +136,8 @@ function WorkflowPanelForm({
 }: WorkflowPanelProps) {
   const addWorkflowGroup = useAddWorkflowGroup({ workspaceId, tableId })
   const updateWorkflowGroup = useUpdateWorkflowGroup({ workspaceId, tableId })
+  const footer = useRef<HTMLElement>(null)
+  useNotificationTrayClearance(footer)
 
   const existingColumn =
     config.mode === 'edit-output'
@@ -432,9 +433,10 @@ function WorkflowPanelForm({
   return (
     <SidePanel
       title={title}
-      kind='form'
+      width='rail'
       onClose={onClose}
-      onBack={isEnrichment ? onBack : undefined}
+      back={isEnrichment && onBack ? <DirectoryBack onBack={onBack} /> : undefined}
+      footerRef={footer}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
