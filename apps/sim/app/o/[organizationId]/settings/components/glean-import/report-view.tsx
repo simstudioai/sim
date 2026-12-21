@@ -16,6 +16,7 @@ import {
   END_UNSURE,
   type ImportedSection,
   ITEMS_MISSING,
+  MESSAGES_MISSING,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
@@ -43,13 +44,22 @@ const KEPT = {
   heading: 'Your version was kept',
 } as const
 
-/** It came over, and may have more messages in Glean than what it gave. */
+/** It came over, and Glean shows a later change than what it gave. */
 const UNSURE = {
   filter: 'end_unsure',
   label: 'Check',
   variant: 'amber',
-  heading: 'May be missing messages',
+  heading: 'May be missing the end',
   reason: END_UNSURE,
+} as const
+
+/** It came over without its opening question, or Glean does not show it as finished. */
+const UNFINISHED = {
+  filter: 'messages_missing',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'May be missing messages',
+  reason: MESSAGES_MISSING,
 } as const
 
 /** It came over, and Glean counts more in it than it gave. */
@@ -64,7 +74,8 @@ const PARTIAL = {
 interface ProblemItemsProps {
   organizationId: string
   section: ImportedSection
-  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof PARTIAL
+  problem:
+    (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof UNFINISHED | typeof PARTIAL
   asOf: string
   /** Null where trying again makes no sense. */
   onRetry: ((id: string) => void) | null
@@ -192,7 +203,7 @@ export function ReportView({
     )
   const toLookAt = [
     { problem: KEPT, rows: rowsWith(({ keptSimEdit }) => keptSimEdit > 0) },
-    ...[UNSURE, PARTIAL].map((problem) => ({
+    ...[UNSURE, UNFINISHED, PARTIAL].map((problem) => ({
       problem,
       rows: rowsWith(({ notes }) => notes.some(({ note }) => note === problem.filter)),
     })),

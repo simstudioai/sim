@@ -137,6 +137,29 @@ it('tells of a chat that may miss its end until a whole one is saved', async () 
   expect(await unsure(), 'one the person deleted').toEqual({ notes: [], listed: [] })
 })
 
+it('tells of a chat Glean gives only in part, and never puts one in place of a whole one', async () => {
+  const partOf = (id: string, turns: number) => {
+    const whole = chat(id, turns)
+    const { messages } = JSON.parse(whole.page ?? '')
+    return { ...whole, page: chatPage(id, messages.slice(1)) }
+  }
+  const inPart = async () => {
+    const page = { section: 'chat', filter: 'messages_missing', limit: 10 } as const
+    return (await listItems(person, page)).data.length
+  }
+  const [part] = await importNow(partOf('c1', 1))
+  expect(part.text).toContain('This chat starts with an answer.')
+  expect(await inPart()).toBe(1)
+
+  const [whole] = await importNow(chat('c1', 2))
+  expect(whole).toMatchObject({ id: part.id, text: expect.stringContaining('Question 1') })
+  expect(await inPart()).toBe(0)
+
+  expect(await importNow(partOf('c1', 3))).toEqual([whole])
+  const [later] = await importNow(chat('c1', 4))
+  expect(later.text).toContain('Answer 4')
+})
+
 it('still tells of it when a copy the person changed keeps a whole one from being saved', async () => {
   const [{ id }] = await importNow(chat('c1', 1))
   await edit(id, 'Mine')

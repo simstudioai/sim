@@ -132,7 +132,7 @@ it.each([
 ])('says what may be missing, on the page and in the report: %j', (values, words) => {
   const { text, notes } = fileOf([answered('A')], values)
   expect(text).toContain(`\n\n_${words}`)
-  expect(notes).toEqual(['end_unsure'])
+  expect(notes).toEqual(['messages_missing'])
 })
 
 it('says when the chat was, that its end is in doubt, and what stays in Glean', () => {

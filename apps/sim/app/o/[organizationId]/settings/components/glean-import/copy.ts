@@ -228,9 +228,13 @@ export function describeOutcome(item: GleanImportItem, wasKept: boolean): string
   return item.simObject ? `An earlier version came over. ${reason}` : reason
 }
 
-/** Beside a chat that came over, though Glean may have more messages than it gave. */
+/** Beside a chat that came over, though its last message may be older than its last change. */
 export const END_UNSURE =
-  'Glean may not have given Sim the whole chat. Compare the start and the end with Glean.'
+  'Glean shows a later change than the last message it gave Sim. Check the end in Glean.'
+
+/** Beside a chat that came over without its opening question, or that Glean shows as unfinished. */
+export const MESSAGES_MISSING =
+  'Glean may not have given Sim every message. Compare it with the chat in Glean.'
 
 /** Beside a project that came over without some of what Glean counts in it. */
 export const ITEMS_MISSING =

@@ -7,7 +7,10 @@ import { folderFor } from '@/lib/glean/import/folders'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanItemWriter, GleanWriteInput, GleanWriteResult } from '@/lib/glean/import/writer'
 
-/** The files that can be beside a document, by the key each is recorded under. */
+/**
+ * The files that can be beside a document, by the key each is recorded under. One that Glean no
+ * longer gives stays as it was: the import takes none of the person's files away.
+ */
 const EXTRA_KEYS = ['comments', 'otherFiles'] as const
 
 type ExtraKey = (typeof EXTRA_KEYS)[number]

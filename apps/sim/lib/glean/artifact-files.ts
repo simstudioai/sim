@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { compareStrings } from '@sim/utils/string'
 import JSZip from 'jszip'
 import { GleanUnreadableError } from '@/lib/glean/errors'
@@ -12,7 +13,8 @@ import { buildZipEntryPaths } from '@/lib/uploads/zip-entry-path'
 const logger = createLogger('GleanArtifactFiles')
 
 /** Each file is a request of its own, and one document must leave a worker's time for others. */
-const MAX_FILES = 200
+const MAX_FILES = 100
+const FILE_CONCURRENCY = 5
 /** What an archive's own records may add to files that do not get smaller. */
 const ZIP_OVERHEAD_BYTES = 1024 * 1024
 /** The same files have to give the same bytes each time, or they would count as changed. */
@@ -28,23 +30,23 @@ export interface GleanArtifactFiles {
   otherFiles?: GleanFile
 }
 
-const extensionOf = ({ fileName, mimeType }: GleanFile) =>
-  getFileExtension(ensureFileNameExtension(fileName, mimeType))
+const extensionOf = ({ fileName }: GleanFile) => getFileExtension(fileName)
 
 /** The one file with the ending the title has, or else the only document among them. */
 function documentAmong(files: readonly GleanFile[], title: string): GleanFile | undefined {
+  const filled = files.filter(({ bytes }) => bytes.byteLength > 0)
   const ending = getFileExtension(title)
-  const titled = files.filter((file) => ending !== '' && extensionOf(file) === ending)
+  const titled = filled.filter((file) => ending !== '' && extensionOf(file) === ending)
   if (titled.length === 1) return titled[0]
-  const documents = files.filter((file) => DOCUMENT_EXTENSIONS.has(extensionOf(file)))
+  const documents = filled.filter((file) => DOCUMENT_EXTENSIONS.has(extensionOf(file)))
   return documents.length === 1 ? documents[0] : undefined
 }
 
 async function archiveOf(files: readonly GleanFile[]): Promise<GleanFile> {
-  const sorted = [...files].sort((a, b) => compareStrings(a.fileName, b.fileName))
-  const paths = buildZipEntryPaths(
-    sorted.map(({ fileName, mimeType }) => ({ name: fileName, contentType: mimeType }))
+  const sorted = [...files].sort(
+    (a, b) => compareStrings(a.fileName, b.fileName) || Buffer.compare(a.bytes, b.bytes)
   )
+  const paths = buildZipEntryPaths(sorted.map(({ fileName }) => ({ name: fileName })))
   const zip = new JSZip()
   for (const [index, { bytes }] of sorted.entries()) {
     zip.file(paths[index], bytes, { date: ZIP_ENTRY_DATE })
@@ -67,28 +69,40 @@ export async function readGleanArtifactFiles(
   title: string,
   links: readonly { uri: string; name: string; size?: number }[]
 ): Promise<GleanArtifactFiles> {
-  const tooLarge = () =>
-    new GleanUnreadableError('too_large', 'The files are over the size limit together')
-  const listed = links.reduce((total, { size = 0 }) => total + size, 0)
-  if (links.length > MAX_FILES || (links.length > 1 && listed > GLEAN_MAX_FILE_BYTES)) {
-    throw tooLarge()
+  const isOneOfSeveral = links.length > 1
+  if (links.length > MAX_FILES) {
+    throw new GleanUnreadableError(
+      'unexpected_shape',
+      `get_artifact_version: ${links.length} files, more than expected`
+    )
   }
-
-  const files: GleanFile[] = []
   let total = 0
-  for (const { uri, name, size } of links) {
-    const { bytes, mimeType } = await mcp.readResource({ uri, size })
-    total += bytes.byteLength
-    if (total > GLEAN_MAX_FILE_BYTES) throw tooLarge()
-    files.push({ bytes, mimeType, fileName: name })
+  const add = (bytes: number) => {
+    total += bytes
+    if (isOneOfSeveral && total > GLEAN_MAX_FILE_BYTES) {
+      throw new GleanUnreadableError('too_large', 'The files are over the size limit together')
+    }
   }
-  if (files.length === 1) return { file: files[0] }
+  for (const { size = 0 } of links) add(size)
+  total = 0
+
+  const files = await mapWithConcurrency(
+    links,
+    FILE_CONCURRENCY,
+    async ({ uri, name, size }): Promise<GleanFile> => {
+      const { bytes, mimeType } = await mcp.readResource({ uri, size, mayBeEmpty: isOneOfSeveral })
+      add(bytes.byteLength)
+      return { bytes, mimeType, fileName: ensureFileNameExtension(name, mimeType) }
+    }
+  )
+  if (!isOneOfSeveral) return { file: files[0] }
+  if (total === 0) throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
 
   const document = documentAmong(files, title)
   logger.info('Glean gave an artifact in several files', {
     count: files.length,
-    extensions: [...new Set(files.map(extensionOf))].sort(compareStrings),
-    document: document ? extensionOf(document) : null,
+    types: [...new Set(files.map(({ mimeType }) => mimeType))].sort(compareStrings),
+    documentType: document?.mimeType ?? null,
   })
   if (!document) return { file: await archiveOf(files) }
   return {

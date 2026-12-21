@@ -53,14 +53,16 @@ const runError = z.enum(GLEAN_RUN_ERRORS)
 
 /**
  * The views of a person's items. `kept_sim_edit` is an item Glean has changed since, while the one
- * in Sim was left as the person made it. `end_unsure` is a chat that may have more messages in Glean
- * than came over, and `items_missing` a project Glean gave only in part. `export_agent` and
- * `rebuild_agent` are the agents the report's `whatsLeft` counts under the same name.
+ * in Sim was left as the person made it. `end_unsure` is a chat that may go on in Glean after what
+ * came over, `messages_missing` one Glean gave without its start or unfinished, and `items_missing`
+ * a project Glean gave only in part. `export_agent` and `rebuild_agent` are the agents the report's
+ * `whatsLeft` counts under the same name.
  */
 const itemFilter = z.enum([
   ...GLEAN_IMPORT_ITEM_FILTERS,
   'kept_sim_edit',
   'end_unsure',
+  'messages_missing',
   'items_missing',
   ...GLEAN_AGENT_STEPS,
 ])

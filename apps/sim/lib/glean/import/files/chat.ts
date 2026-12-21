@@ -12,6 +12,8 @@ import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import { linksToGlean } from '@/lib/glean/links'
 import type { GleanChatCitation, GleanChatItem, GleanChatMessage } from '@/lib/glean/types'
 
+const MISSING: GleanImportNote = 'messages_missing'
+
 const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
 const START_MISSING =
@@ -86,7 +88,8 @@ export function renderChat(item: GleanChatItem): { file: RenderedFile; notes: Gl
     ...runsOf(item.messages, ({ role }) => role).map(turn)
   )
   const notes: GleanImportNote[] = []
-  if (item.startMissing || item.unfinished || item.endUnsure) notes.push('end_unsure')
+  if (item.endUnsure) notes.push('end_unsure')
+  if (item.startMissing || item.unfinished) notes.push(MISSING)
   if (linksToGlean(text)) notes.push('glean_links')
   return {
     file: renderedPage(item.title, text),
@@ -95,4 +98,9 @@ export function renderChat(item: GleanChatItem): { file: RenderedFile; notes: Gl
 }
 
 /** Brings an Assistant chat into Sim as a file to read. It never makes a Sim chat. */
-export const chatFileWriter = singleFileWriter({ kind: 'chat', render: renderChat })
+export const chatFileWriter = singleFileWriter({
+  kind: 'chat',
+  render: renderChat,
+  /** What Sim has of a whole chat is worth more than what Glean later gives of only some of it. */
+  keeps: (prior, notes) => !prior.notes.includes(MISSING) && notes.includes(MISSING),
+})

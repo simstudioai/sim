@@ -380,9 +380,39 @@ describe('documents', () => {
     })
 
     it('gives the same archive each time, so that it does not count as changed', async () => {
-      const first = await filesOf('Pictures', [one, deck, print])
-      const again = await filesOf('Pictures', [print, deck, one])
+      const first = await filesOf('Pictures', [one, two, deck, print])
+      const again = await filesOf('Pictures', [print, deck, two, one])
       expect(Buffer.from(again.file?.bytes ?? [])).toEqual(Buffer.from(first.file?.bytes ?? []))
+      const { files } = await JSZip.loadAsync(first.file?.bytes ?? new Uint8Array())
+      const dates = Object.values(files).map(({ date }) => date.toISOString())
+      expect(new Set(dates), 'no time of the import').toEqual(new Set(['1980-01-01T00:00:00.000Z']))
+    })
+
+    it('comes over though some of them are empty, and not when all are', async () => {
+      const empty = { ...fileOf('empty', 'notes.txt', 'text/plain'), bytes: Buffer.alloc(0) }
+      const { file, otherFiles } = await filesOf('Kickoff.pptx', [empty, deck])
+      expect(Buffer.from(file?.bytes ?? []).toString()).toBe('bytes of deck')
+      expect(await entriesOf(otherFiles?.bytes)).toEqual({ 'notes.txt': '' })
+      expect(await readFiles('Kickoff.pptx', [empty, { ...empty, id: 'other' }])).toMatchObject({
+        status: 'unreadable',
+        detail: 'resources/read: contents',
+      })
+    })
+
+    it('gives a file without an ending the one its type has', async () => {
+      const { file } = await filesOf('Kickoff', [fileOf('deck', 'export', PPTX), one])
+      expect(file?.fileName).toBe('export.pptx')
+    })
+
+    it('is refused when it has more files than one document would', async () => {
+      const files = Array.from({ length: 101 }, (_, index) =>
+        fileOf(`f${index}`, `${index}.png`, 'image/png')
+      )
+      expect(await readFiles('Pictures', files)).toMatchObject({
+        status: 'unreadable',
+        reason: 'unexpected_shape',
+        detail: expect.stringContaining('101 files'),
+      })
     })
 
     it('is refused before any is read when they are too large together', async () => {

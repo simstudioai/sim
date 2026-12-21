@@ -155,6 +155,7 @@ export function document(
     ...values,
     body,
     file: undefined,
+    otherFiles: undefined,
   }
 }
 

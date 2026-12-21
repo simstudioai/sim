@@ -233,6 +233,7 @@ export function itemMatches(filter: GleanImportItemView): SQL | undefined {
     case 'kept_sim_edit':
       return itemKeptSimEdit
     case 'end_unsure':
+    case 'messages_missing':
     case 'items_missing':
       return and(hasNote(filter), itemNotedInSim)
     case 'export_agent':
