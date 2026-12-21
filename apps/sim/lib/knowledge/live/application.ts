@@ -49,6 +49,7 @@ import {
 } from '@/lib/knowledge/live/account-session'
 import {
   listLiveAccounts,
+  loadSearchApprovals,
   type ResolvedLiveAccount,
   resolveListedLiveAccount,
   resolveLiveAccount,
@@ -104,6 +105,7 @@ import {
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   LIVE_SEARCH_PROVIDER_IDS,
+  supportsLiveSearchMode,
 } from '@/lib/knowledge/search/live-provider-catalog'
 import {
   encodeFirstPartyReference,
@@ -540,6 +542,39 @@ function nothingSearchedGuidance(
     : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
 }
 
+/**
+ * Why a native query reached no account. Only a source the caller can connect themselves is a
+ * `reconnect`, the status that carries where to connect it.
+ */
+function unreachedQueryStatus(
+  { provider, accountId }: NativeSearchQuery,
+  connected: readonly LiveAccount[],
+  approvals: ReadonlyMap<string, boolean> | null
+): Pick<LiveSearchAccountStatus, 'status' | 'message'> {
+  const accounts = connected.filter((account) => account.provider === provider)
+  if (accountId && accounts.length && !accounts.some((row) => matchesAccountId(row, accountId)))
+    return {
+      status: 'unavailable',
+      message: `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`,
+    }
+  if (accounts.length)
+    return { status: 'unavailable', message: `The source filter leaves ${provider} out.` }
+  if (approvals && approvals.get(provider) !== true)
+    return {
+      status: 'unavailable',
+      message: `This organization has not approved ${provider} for Search. An organization admin can approve it.`,
+    }
+  if (!supportsLiveSearchMode(provider, 'member'))
+    return {
+      status: 'unavailable',
+      message: `Organization admins manage the ${provider} connection, and no ${provider} source is open to you. Ask an organization admin for access.`,
+    }
+  return {
+    status: 'reconnect',
+    message: `Not searched: you have not connected your ${provider} account. Connect it, then search again.`,
+  }
+}
+
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
@@ -658,7 +693,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
-    const noAccountSearched = !queries && reachable.length === 0
+    /** A native query's own status says why it reached no account, unless there are none at all. */
+    const noAccountSearched = reachable.length === 0 && (!queries || allAccounts.length === 0)
     const selected = eligible.slice(0, MAX_ACCOUNTS)
     await input.admitReads?.(selected.length)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
@@ -1189,17 +1225,18 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             status: 'unavailable',
             message,
           })
-    for (const [queryIndex, query] of (queries ?? []).entries()) {
-      if (!reachable.some((account) => targetsAccount(query, account)))
-        accounts.push({
-          accountId: query.accountId ?? '',
-          provider: query.provider,
-          queryIndex,
-          displayName: query.provider,
-          status: 'reconnect',
-          message: 'No connection with this provider is configured and approved in this scope.',
-        })
-    }
+    const unreached = [...(queries ?? []).entries()].filter(
+      ([, query]) => !reachable.some((account) => targetsAccount(query, account))
+    )
+    const approvals = unreached.length ? await loadSearchApprovals(input) : null
+    for (const [queryIndex, query] of unreached)
+      accounts.push({
+        accountId: query.accountId ?? '',
+        provider: query.provider,
+        queryIndex,
+        displayName: query.provider,
+        ...unreachedQueryStatus(query, allAccounts, approvals),
+      })
     for (const [index, account] of accounts.entries())
       if (account.status === 'reconnect')
         accounts[index] = { ...account, connect: connectHint(account.provider, input) }

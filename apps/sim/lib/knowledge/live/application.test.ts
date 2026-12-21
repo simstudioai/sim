@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
+  approvals: vi.fn(),
   resolveAccount: vi.fn(),
   search: vi.fn(),
   mcpCall: vi.fn(),
@@ -73,6 +74,7 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/knowledge/live/accounts', () => ({
   listLiveAccounts: mocks.accounts,
+  loadSearchApprovals: mocks.approvals,
   resolveLiveAccount: mocks.resolveAccount,
   resolveListedLiveAccount: async (owner: unknown, userId: string, listed: { id: string }) => ({
     ...(await mocks.resolveAccount(owner, userId, listed.id)),
@@ -151,6 +153,7 @@ describe('authorized live retrieval', () => {
     })
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
     mocks.accounts.mockResolvedValue([account])
+    mocks.approvals.mockResolvedValue(null)
     mocks.resolveAccount.mockResolvedValue({ account, accessToken: 'secret' })
     mocks.search.mockResolvedValue({ documents: [document] })
     mocks.read.mockResolvedValue(document)
@@ -1005,6 +1008,84 @@ describe('authorized live retrieval', () => {
       /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/workspace\/workspace\/integrations,/
     )
   })
+  describe('a native query that reaches no account', () => {
+    const slackAccount = { ...account, id: 'slack-account', provider: 'slack' }
+    const jiraAccount = { ...account, id: 'jira-account', provider: 'jira' }
+    const cases = [
+      {
+        name: 'an approved source the caller never connected',
+        query: { provider: 'jira' as const, query: 'launch' },
+        accounts: [slackAccount],
+        approvals: new Map([['jira', true]]),
+        status: 'reconnect',
+        message: 'you have not connected your jira account',
+      },
+      {
+        name: 'a source outside any organization, which nobody has to approve',
+        query: { provider: 'jira' as const, query: 'launch' },
+        accounts: [slackAccount],
+        approvals: null,
+        status: 'reconnect',
+        message: 'you have not connected your jira account',
+      },
+      {
+        name: 'a source the organization has not approved',
+        query: { provider: 'jira' as const, query: 'launch' },
+        accounts: [slackAccount],
+        approvals: new Map([['slack', true]]),
+        status: 'unavailable',
+        message: 'has not approved jira',
+      },
+      {
+        name: 'a source only admins connect',
+        query: { provider: 'gitlab' as const, query: 'launch' },
+        accounts: [slackAccount],
+        approvals: new Map([['gitlab', true]]),
+        status: 'unavailable',
+        message: 'admins manage the gitlab connection',
+      },
+      {
+        name: 'an account ID the caller no longer has',
+        query: { provider: 'jira' as const, query: 'launch', accountId: 'gone' },
+        accounts: [slackAccount, jiraAccount],
+        approvals: new Map([['jira', true]]),
+        status: 'unavailable',
+        message: 'No connected jira account has this account ID',
+      },
+      {
+        name: 'a source the source filter excludes',
+        query: { provider: 'jira' as const, query: 'launch' },
+        accounts: [slackAccount, jiraAccount],
+        approvals: new Map([['jira', true]]),
+        source: 'slack',
+        status: 'unavailable',
+        message: 'The source filter leaves jira out',
+      },
+    ]
+    it.each(cases)(
+      'tells the caller what to do about $name',
+      async ({ query, accounts, approvals, source, status, message }) => {
+        mocks.accounts.mockResolvedValue(accounts)
+        mocks.approvals.mockResolvedValue(approvals)
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: {
+            ...input,
+            query: '',
+            nativeQueries: [query],
+            ...(source ? { filters: { source } } : {}),
+          },
+        })
+        const [account] = result.live?.accounts ?? []
+        expect(account).toMatchObject({ provider: query.provider, queryIndex: 0, status })
+        expect(account?.message).toContain(message)
+        expect(account?.connect?.url).toEqual(
+          status === 'reconnect' ? expect.stringMatching(/\/integrations$/) : undefined
+        )
+        expect(result.live?.guidance).not.toContain('Nothing was searched')
+      }
+    )
+  })
   describe('a caller with no connected source', () => {
     const summaries = () =>
       diagnosticsLogger.info.mock.calls
@@ -1037,6 +1118,9 @@ describe('authorized live retrieval', () => {
         },
       })
       expect(result.retrieval.reason).toBe('no_connected_sources')
+      expect(result.live?.guidance).toMatch(
+        /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/integrations,/
+      )
     })
 
     it('gives the reason but does not log nothing searched when Sim’s own sources were searched', async () => {
