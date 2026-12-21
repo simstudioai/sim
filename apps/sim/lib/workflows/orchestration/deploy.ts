@@ -599,9 +599,8 @@ export interface PerformFullUndeployParams {
   workflowId: string
   userId: string
   requestId?: string
-  /** Override the actor ID used in audit logs. Defaults to `userId`. */
-  actorId?: string
-  projectLegacyAudit?: boolean
+  /** Who the audit entry names, or `null` when the caller records its own. */
+  auditActor: DeploymentAuditActor | null
 }
 
 export interface PerformFullUndeployResult {
@@ -620,8 +619,7 @@ export interface PerformFullUndeployResult {
 export async function performFullUndeploy(
   params: PerformFullUndeployParams
 ): Promise<PerformFullUndeployResult> {
-  const { workflowId, userId } = params
-  const actorId = params.actorId ?? userId
+  const { workflowId, userId, auditActor } = params
   const requestId = params.requestId ?? generateRequestId()
 
   const lockDenial = await workflowLockDenial(workflowId)
@@ -664,15 +662,17 @@ export async function performFullUndeploy(
     // Telemetry is best-effort
   }
 
-  if (params.projectLegacyAudit !== false) {
+  if (auditActor) {
     recordAudit({
       workspaceId: (workflowData.workspaceId as string) || null,
-      actorId: actorId,
+      actorId: auditActor.actorId,
+      actorName: auditActor.actorName,
       action: AuditAction.WORKFLOW_UNDEPLOYED,
       resourceType: AuditResourceType.WORKFLOW,
       resourceId: workflowId,
       resourceName: (workflowData.name as string) || undefined,
       description: `Undeployed workflow "${(workflowData.name as string) || workflowId}"`,
+      ...(auditActor.actor ? { metadata: { actor: auditActor.actor } } : {}),
     })
   }
 

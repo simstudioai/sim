@@ -16,10 +16,10 @@ import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
 import { notifyMcpToolServers } from '@/lib/mcp/workflow-mcp-sync'
 import {
+  type DeploymentAuditActor,
   enqueueWorkflowUndeploySideEffects,
   processWorkflowDeploymentOutboxEvent,
 } from '@/lib/workflows/deployment-outbox'
-import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import { finishPreparedWorkflowDeployment } from '@/lib/workflows/orchestration/deploy'
 import { undeployWorkflow } from '@/lib/workflows/persistence/utils'
 import { collectForkCustomBlockReconfigs } from '@/lib/workflows/references/custom-block-reconfigs'

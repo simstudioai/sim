@@ -390,8 +390,7 @@ export const undeployWorkflow = defineAuthorizedWorkflowUseCase({
     const result = await performFullUndeploy({
       workflowId: context.workflowId,
       userId: attribution.attributedUserId,
-      actorId: attribution.attributedUserId,
-      projectLegacyAudit: false,
+      auditActor: null,
       requestId: input.requestId,
     })
     if (!result.success) throw new Error(result.error || 'Failed to undeploy workflow')

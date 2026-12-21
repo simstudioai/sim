@@ -1000,7 +1000,10 @@ describe('mutation lock on the orchestration entry points', () => {
           userId: 'user-1',
         }),
     ],
-    ['performFullUndeploy', () => performFullUndeploy({ workflowId: 'wf-1', userId: 'user-1' })],
+    [
+      'performFullUndeploy',
+      () => performFullUndeploy({ workflowId: 'wf-1', userId: 'user-1', auditActor: null }),
+    ],
     [
       'performActivateVersion',
       () =>
