@@ -1,5 +1,6 @@
 /** Documents end to end: own and shared listings, text with comments, files, and documents that are gone. */
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import {
   glean,
@@ -313,6 +314,121 @@ describe('documents', () => {
     expect(asked).toEqual(['1', '3', '2'])
   })
 
+  describe('of several files', () => {
+    const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    const fileOf = (fileId: string, name: string, mimeType: string, size?: number) => ({
+      id: fileId,
+      name,
+      mimeType,
+      bytes: Buffer.from(`bytes of ${fileId}`),
+      size,
+    })
+    const [deck, print, one, two] = [
+      fileOf('deck', 'export.pptx', PPTX),
+      fileOf('print', 'print.pdf', 'application/pdf'),
+      fileOf('one', 'slide.png', 'image/png'),
+      fileOf('two', 'slide.png', 'image/png'),
+    ]
+
+    async function readFiles(title: string, files: ReturnType<typeof fileOf>[]) {
+      glean.artifacts = [{ ...paper('1'), title, type: 'slide', text: undefined, files }]
+      const session = openSession()
+      const [ref] = (await session.discover('artifact', {})).refs
+      return session.read(ref)
+    }
+    async function filesOf(...args: Parameters<typeof readFiles>) {
+      const result = await readFiles(...args)
+      if (result.status !== 'ok' || result.item.kind !== 'artifact') {
+        throw new Error(`The artifact was ${result.status}`)
+      }
+      return result.item
+    }
+    async function entriesOf(bytes: Uint8Array | undefined) {
+      const { files } = await JSZip.loadAsync(bytes ?? new Uint8Array())
+      const entries = Object.values(files).map(async (entry) => [
+        entry.name,
+        await entry.async('string'),
+      ])
+      return Object.fromEntries(await Promise.all(entries))
+    }
+
+    it.each([
+      ['the one its title names', 'Kickoff.pptx', [one, print, two, deck]],
+      ['the only document, where its title names none', 'Kickoff v1.2', [one, deck, two]],
+    ])('has %s as the document, and the rest in an archive', async (_, title, files) => {
+      const { file, otherFiles } = await filesOf(title, files)
+      expect(file).toMatchObject({ fileName: 'export.pptx', mimeType: PPTX })
+      expect(Buffer.from(file?.bytes ?? []).toString()).toBe('bytes of deck')
+      expect(await entriesOf(otherFiles?.bytes)).toEqual({
+        ...(files.includes(print) && { 'print.pdf': 'bytes of print' }),
+        'slide.png': 'bytes of one',
+        'slide (1).png': 'bytes of two',
+      })
+    })
+
+    it.each([
+      ['no file is a document', 'Pictures', [one, two]],
+      ['two could be it', 'Kickoff', [deck, print]],
+      ['one has no known kind', 'Pictures', [fileOf('odd', 'a', 'x/y'), one]],
+    ])('has all of them in one archive where %s', async (_, title, files) => {
+      const { file, otherFiles } = await filesOf(title, files)
+      expect(file?.mimeType).toBe('application/zip')
+      expect(otherFiles).toBeUndefined()
+      expect(Object.values(await entriesOf(file?.bytes)).sort()).toEqual(
+        files.map(({ bytes }) => bytes.toString()).sort()
+      )
+    })
+
+    it('gives the same archive each time, so that it does not count as changed', async () => {
+      const first = await filesOf('Pictures', [one, two, deck, print])
+      const again = await filesOf('Pictures', [print, deck, two, one])
+      expect(Buffer.from(again.file?.bytes ?? [])).toEqual(Buffer.from(first.file?.bytes ?? []))
+      const { files } = await JSZip.loadAsync(first.file?.bytes ?? new Uint8Array())
+      const dates = Object.values(files).map(({ date }) => date.toISOString())
+      expect(new Set(dates), 'no time of the import').toEqual(new Set(['1980-01-01T00:00:00.000Z']))
+    })
+
+    it('comes over though some of them are empty, and not when all are', async () => {
+      const empty = { ...fileOf('empty', 'notes.txt', 'text/plain'), bytes: Buffer.alloc(0) }
+      const { file, otherFiles } = await filesOf('Kickoff.pptx', [empty, deck])
+      expect(Buffer.from(file?.bytes ?? []).toString()).toBe('bytes of deck')
+      expect(await entriesOf(otherFiles?.bytes)).toEqual({ 'notes.txt': '' })
+      expect(await readFiles('Kickoff.pptx', [empty, { ...empty, id: 'other' }])).toMatchObject({
+        status: 'unreadable',
+        detail: 'resources/read: contents',
+      })
+    })
+
+    it('gives a file without an ending the one its type has', async () => {
+      const { file } = await filesOf('Kickoff', [fileOf('deck', 'export', PPTX), one])
+      expect(file?.fileName).toBe('export.pptx')
+    })
+
+    it('is refused when it has more files than one document would', async () => {
+      const files = Array.from({ length: 101 }, (_, index) =>
+        fileOf(`f${index}`, `${index}.png`, 'image/png')
+      )
+      expect(await readFiles('Pictures', files)).toMatchObject({
+        status: 'unreadable',
+        reason: 'unexpected_shape',
+        detail: expect.stringContaining('101 files'),
+      })
+    })
+
+    it('is refused before any is read when they are too large together', async () => {
+      const large = 30 * 1024 * 1024
+      const asked: string[] = []
+      glean.beforeFile = async (uri) => void asked.push(uri)
+      expect(
+        await readFiles('Kickoff.pptx', [
+          fileOf('a', 'a.pptx', PPTX, large),
+          fileOf('b', 'b.png', 'image/png', large),
+        ])
+      ).toMatchObject({ status: 'unreadable', reason: 'too_large' })
+      expect(asked).toEqual([])
+    })
+  })
+
   it('refuses a file that came without its bytes', async () => {
     glean.artifacts = [
       {
@@ -342,21 +458,6 @@ describe('documents', () => {
       status: 'unreadable',
       reason: 'toolset_disabled',
       detail: expect.stringContaining('spreadsheet'),
-    })
-
-    glean.artifacts = [
-      {
-        ...sheet,
-        files: [
-          { ...file, id: 'f1' },
-          { ...file, id: 'f2' },
-        ],
-      },
-    ]
-    expect(await session.read(ref)).toMatchObject({
-      status: 'unreadable',
-      reason: 'unexpected_shape',
-      detail: expect.stringContaining('2 files'),
     })
 
     glean.overrides.set('get_artifact_version', () => ({

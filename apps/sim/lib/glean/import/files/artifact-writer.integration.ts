@@ -253,6 +253,35 @@ describe('a document Glean gives as a file', () => {
     expect(after[2].text).toBe('v1')
   })
 
+  it('keeps the files that go with it in an archive beside it, apart from its comments', async () => {
+    const withFiles = (version: string, comments: GleanArtifactItem['comments']) => ({
+      ...slides(version, comments),
+      otherFiles: {
+        bytes: Buffer.from(`pictures ${version}`),
+        fileName: 'files.zip',
+        mimeType: 'application/zip',
+      },
+    })
+    const names = (files: { name: string }[]) => files.map(({ name }) => name)
+    const first = await importNow(withFiles('v1', [comment]))
+    expect(names(first)).toEqual([
+      'Kickoff - comments.md',
+      'Kickoff - other files.zip',
+      'Kickoff.pptx',
+    ])
+
+    // A version without comments must not lose track of the comments file.
+    const second = await importNow(withFiles('v2', []))
+    expect(second.map(({ id }) => id)).toEqual(first.map(({ id }) => id))
+    expect(second.map(({ text }) => text)).toEqual([first[0].text, 'pictures v2', 'v2'])
+
+    await deleteWorkspaceFile(workspaceId, second[1].id)
+    const third = await importNow(withFiles('v3', [comment, { ...comment, text: 'Ship it' }]))
+    expect(names(third)).toEqual(['Kickoff - comments.md', 'Kickoff.pptx'])
+    expect(third[0].id).toBe(first[0].id)
+    expect(third[0].text).toContain('Ship it')
+  })
+
   it('no longer says its comments are missing once they come over', async () => {
     await importNow({ ...slides('v1'), versionKey: 'unread', comments: undefined })
     expect((await itemsOf(person)).deck.notes).toEqual(['comments_missing'])
