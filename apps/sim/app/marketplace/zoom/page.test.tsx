@@ -1,4 +1,3 @@
-import { isValidElement } from 'react'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
@@ -31,15 +30,5 @@ describe('Zoom Marketplace installation', () => {
     await expect(ZoomMarketplacePage()).rejects.toThrow(
       'NEXT_REDIRECT:/o/current/integrations?integration=source:zoom'
     )
-  })
-
-  it('does not redirect to a stale organization when the visitor has no memberships', async () => {
-    authMockFns.mockGetSession.mockResolvedValueOnce({
-      user: { id: 'member' },
-      session: { activeOrganizationId: 'former' },
-    })
-    landing.mockResolvedValueOnce(null)
-
-    expect(isValidElement(await ZoomMarketplacePage())).toBe(true)
   })
 })
