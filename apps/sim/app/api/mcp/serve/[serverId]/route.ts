@@ -20,12 +20,10 @@ import {
   SUPPORTED_PROTOCOL_VERSIONS,
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js'
-import { AuditAction, AuditResourceType, recordAccessDenied, servedRequest } from '@sim/audit'
 import {
   isReadOnlyApiKeyPrincipal,
   isUserCredentialPrincipal,
   type OAuthAccessTokenPrincipal,
-  type Principal,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -73,7 +71,6 @@ import {
   WorkspaceApiKeyScopeAuthorizationError,
 } from '@/lib/core/application'
 import { ReadOnlyApiKeyError } from '@/lib/core/application/oauth-authorization'
-import { recordOperationRefusal } from '@/lib/core/application/refusal-audit'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -87,7 +84,11 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
-import { mcpServerOperations } from '@/lib/mcp/application/operations'
+import {
+  recordPublicServeRefusal,
+  recordServeRefusal,
+  recordUnplacedServeRefusal,
+} from '@/lib/mcp/application/serve-refusals'
 import {
   MAX_MCP_PARAMETER_SCHEMA_BYTES,
   MAX_MCP_TOOLS_LIST_RESPONSE_BYTES,
@@ -580,41 +581,6 @@ function insufficientScopeResponse(
   )
 }
 
-/** Audits a caller this server's workspace refused, as an operation's own funnel would. */
-function recordServeRefusal(
-  server: WorkflowMcpServeServer,
-  principal: Principal,
-  error: unknown
-): void {
-  recordOperationRefusal({
-    error,
-    principal,
-    operation: mcpServerOperations.serveWorkflowDeployment,
-    target: { workspaceId: server.workspaceId, organizationId: server.workspaceOrganizationId },
-  })
-}
-
-/** Audits a caller of a public server, who presents no credential, by address alone. */
-function recordPublicRefusal(server: WorkflowMcpServeServer): void {
-  /** A workspace outside any organization has no audit log to show the entry in. */
-  if (server.workspaceOrganizationId === null) return
-  const operation = mcpServerOperations.serveWorkflowDeployment.id
-  recordAccessDenied({
-    key: JSON.stringify([operation, server.id]),
-    params: {
-      workspaceId: server.workspaceId,
-      actorId: null,
-      action: AuditAction.ACCESS_DENIED,
-      resourceType: AuditResourceType.MCP_SERVER,
-      resourceId: server.id,
-      resourceName: server.name,
-      description: `Refused ${operation} to a public caller`,
-      metadata: { operation, reason: 'PUBLIC_ACCESS_DISABLED' },
-      request: servedRequest(),
-    },
-  })
-}
-
 /**
  * Authenticates a Sim OAuth access token bound to this server's URL; any other
  * credential goes through hybrid auth. An API key wins when both are sent, as
@@ -660,7 +626,7 @@ async function authorizeMcpServeRequest(
       })
     } catch (error) {
       if (!(error instanceof PublicApiNotAllowedError)) throw error
-      recordPublicRefusal(server)
+      recordPublicServeRefusal(server)
       return {
         response: NextResponse.json(
           { error: 'Public access to this MCP server is disabled' },
@@ -674,12 +640,10 @@ async function authorizeMcpServeRequest(
   const auth = await authenticateMcpServeRequest(request, server.id)
   if (auth === 'invalid_token') return { response: unauthorizedResponse(server.id, true) }
   if ('insufficientScope' in auth) {
-    /** No target: nothing has shown yet that this workspace may be told who the caller is. */
-    recordOperationRefusal({
-      error: new InsufficientScopeError(OAUTH_API_READ_SCOPE),
-      principal: auth.insufficientScope,
-      operation: mcpServerOperations.serveWorkflowDeployment,
-    })
+    recordUnplacedServeRefusal(
+      auth.insufficientScope,
+      new InsufficientScopeError(OAUTH_API_READ_SCOPE)
+    )
     return {
       response: insufficientScopeResponse(server.id, OAUTH_API_READ_SCOPE, {
         error: `This server requires the ${OAUTH_API_READ_SCOPE} scope`,
