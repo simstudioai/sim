@@ -7,7 +7,9 @@
  * a secret into are recorded here: each block type's `password: true` fields (and their canonical
  * ids), its `tool-input` and `model-fallback-list` fields, and the webhook provider-config keys that
  * hold a secret. A field whose value SQL reads by path must never be sealed (SQL would see an
- * envelope), so generation fails when one of those ids would be.
+ * envelope), so generation fails when one of those ids would be. It also fails when a trigger's
+ * `password: true` field is missing from the provider-config keys, since reads withhold a copied
+ * trigger config's secrets by that list.
  *
  * Usage:
  *   bun run scripts/generate-secret-fields.ts
@@ -82,6 +84,15 @@ async function loadRegistry(): Promise<Record<string, { subBlocks?: RegistrySubB
   return BLOCK_REGISTRY
 }
 
+async function loadTriggerSecretIds(): Promise<string[]> {
+  const { getAllTriggers } = await import('../apps/sim/triggers')
+  return sorted(
+    getAllTriggers().flatMap((trigger) =>
+      trigger.subBlocks.filter((subBlock) => subBlock.password === true).map(({ id }) => id)
+    )
+  )
+}
+
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort()
 
 export async function buildSecretFields(): Promise<{
@@ -127,6 +138,12 @@ export async function buildSecretFields(): Promise<{
     )
   }
   const webhookConfigKeys = sorted([...unambiguousSecretIds, ...PROVIDER_WRITTEN_SECRET_KEYS])
+  const unlisted = (await loadTriggerSecretIds()).filter((id) => !webhookConfigKeys.includes(id))
+  if (unlisted.length > 0) {
+    throw new Error(
+      `Trigger secret fields missing from the provider-config secret keys: ${unlisted.join(', ')}`
+    )
+  }
   const unsafe = [...allSecretIds, ...webhookConfigKeys].filter((id) => SQL_READ_IDS.has(id))
   if (unsafe.length > 0) {
     throw new Error(`Secret positions SQL reads by path: ${unsafe.join(', ')}`)

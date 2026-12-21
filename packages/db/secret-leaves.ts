@@ -78,9 +78,13 @@ function isEnvReferencesOnly(text: string): boolean {
  * secret-reference scan finds it by text. An envelope that opens is left as is (`SealLeaf`).
  */
 function sealIfLiteral(value: unknown, sealLeaf: SealLeaf): unknown {
-  if (value === null || value === undefined || value === '') return value
-  if (typeof value === 'string' && isEnvReferencesOnly(value)) return value
-  return sealLeaf(value)
+  return isLiteral(value) ? sealLeaf(value) : value
+}
+
+/** Whether a value at a secret position holds the secret itself: not empty, not only `{{ENV}}` text. */
+function isLiteral(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return false
+  return typeof value !== 'string' || !isEnvReferencesOnly(value)
 }
 
 /** `record` with the values `seal` changes, or `record` itself when it changes none. */
@@ -233,6 +237,12 @@ function sealPausedSnapshot(seed: unknown, sealLeaf: SealLeaf): unknown {
  */
 const LEGACY_TRIGGER_CONFIG_ID = 'triggerConfig'
 
+/**
+ * A trigger's setup script. No trigger config needs a copy of it, and a rendered one can carry the
+ * trigger's secret in its text.
+ */
+const SETUP_SCRIPT_KEY = 'setupScript'
+
 /** Where a webhook config keeps the config it replaced, which holds the same secret keys. */
 const PREVIOUS_SUBSCRIPTION_KEY = 'previousSubscription'
 
@@ -271,4 +281,59 @@ export function sealSecretLeaves(
         ? mapChanged(value, (_, header) => sealIfLiteral(header, sealLeaf))
         : value
   }
+}
+
+/**
+ * The signing-secret field of a trigger that either takes a typed secret or, with this switch on,
+ * registers its own webhook and is issued one by the provider.
+ */
+const SELF_REGISTERING_TRIGGER = { switchKey: 'autoRegister', secretId: 'webhookSecret' } as const
+
+/** Whether a copied trigger config's entry stays on the server. */
+function isWithheldConfigEntry(key: string, value: unknown): boolean {
+  if (key === PREVIOUS_SUBSCRIPTION_KEY || key === SETUP_SCRIPT_KEY) return true
+  return WEBHOOK_KEYS.has(key) && isLiteral(value)
+}
+
+/**
+ * A block's opened fields without the trigger secrets the editor used to copy into them from the
+ * live webhook: the secrets inside `triggerConfig`, and a provider-issued signing secret in the
+ * field a person would type one into. `triggerConfig` is never typed into and deploy takes every
+ * declared field from the field itself, so only the copy is lost; its other settings stay, as some
+ * live nowhere else.
+ *
+ * A typed secret is kept. An issued one is told apart by the copy next to it: the editor wrote both
+ * from one webhook, so a field equal to the secret of a config that registered itself was not typed.
+ */
+function withholdCopiedTriggerSecrets(subBlocks: unknown): unknown {
+  if (!isRecordLike(subBlocks)) return subBlocks
+  const copy = subBlocks[LEGACY_TRIGGER_CONFIG_ID]
+  if (!isRecordLike(copy) || !isRecordLike(copy.value)) return subBlocks
+  const config = copy.value
+  const entries = Object.entries(config)
+  const kept = entries.filter(([key, value]) => !isWithheldConfigEntry(key, value))
+  if (kept.length === entries.length) return subBlocks
+
+  const { switchKey, secretId } = SELF_REGISTERING_TRIGGER
+  const field = subBlocks[secretId]
+  const issued = config[switchKey] === true || config[switchKey] === 'true'
+  const holdsIssuedSecret =
+    issued && isLiteral(config[secretId]) && isRecordLike(field) && field.value === config[secretId]
+  return {
+    ...subBlocks,
+    [LEGACY_TRIGGER_CONFIG_ID]: { ...copy, value: Object.fromEntries(kept) },
+    ...(holdsIssuedSecret && { [secretId]: { ...field, value: null } }),
+  }
+}
+
+/** An opened column value without the trigger secrets the editor copied into its blocks. */
+export function withholdCopiedSecrets(value: unknown, shape: SecretLeafShape): unknown {
+  if (shape === 'subBlocks') return withholdCopiedTriggerSecrets(value)
+  if (shape !== 'workflowState' || !isRecordLike(value) || !isRecordLike(value.blocks)) return value
+  const blocks = mapChanged(value.blocks, (_id, block) => {
+    if (!isRecordLike(block)) return block
+    const subBlocks = withholdCopiedTriggerSecrets(block.subBlocks)
+    return subBlocks === block.subBlocks ? block : { ...block, subBlocks }
+  })
+  return blocks === value.blocks ? value : { ...value, blocks }
 }
