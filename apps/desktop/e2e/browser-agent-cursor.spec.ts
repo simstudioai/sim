@@ -2,7 +2,6 @@ import type { BrowserToolName } from '@sim/browser-protocol'
 import { refFor } from './executor-sim'
 import {
   attachBrowserPanel,
-  type DesktopBridge,
   expect,
   focusFirstWindow,
   hideBrowserPanel,
@@ -46,14 +45,6 @@ test('the agent cursor shows where the agent acts without touching the page', as
     await focusFirstWindow(app)
     await expect(shell.getByRole('heading')).toHaveText('Agent cursor fixture')
     await attachBrowserPanel(shell, SCOPE, PANEL_TOP)
-    await shell.evaluate(
-      async ({ url, scope }) => {
-        const api = (globalThis as DesktopBridge).simDesktop.browserAgent
-        api.panelAction({ action: 'navigate', url }, scope)
-        await api.activateScope(scope)
-      },
-      { url: pageUrl, scope: SCOPE }
-    )
     const title = () =>
       app.evaluate(
         ({ webContents }, url) =>
@@ -63,25 +54,32 @@ test('the agent cursor shows where the agent acts without touching the page', as
             ?.getTitle(),
         pageUrl
       )
+    const execute = (tool: BrowserToolName, args: Record<string, unknown> = {}) =>
+      authorizer.execute(shell, SCOPE, tool, args)
+    await execute('browser_open_url', { url: pageUrl })
     await expect.poll(title).toBe('clicks:0')
     await shell.locator('#composer').click()
 
-    const execute = (tool: BrowserToolName, args: Record<string, unknown> = {}) =>
-      authorizer.execute(shell, SCOPE, tool, args)
     /** The cursor's window and drawing, with its tip in the page's own coordinates. */
     const cursor = () =>
-      app.evaluate(async ({ BrowserWindow, WebContentsView }, page) => {
-        const window = BrowserWindow.getAllWindows().find((entry) =>
-          entry.webContents.getURL().endsWith(page)
+      app.evaluate(async ({ BaseWindow, WebContentsView }, page) => {
+        const pageView = (window: Electron.BaseWindow, matches: (url: string) => boolean) =>
+          window.contentView.children.find(
+            (child): child is Electron.WebContentsView =>
+              child instanceof WebContentsView &&
+              child.getVisible() &&
+              matches(child.webContents.getURL())
+          )
+        const window = BaseWindow.getAllWindows().find((entry) =>
+          pageView(entry, (url) => url.endsWith(page))
         )
+        const drawing = window && pageView(window, (url) => url.endsWith(page))
         const parent = window?.getParentWindow()
-        if (!window || !parent) return null
-        const view = parent.contentView.children.find(
-          (child) => child instanceof WebContentsView && child.getVisible()
-        )
+        if (!window || !drawing || !parent) return null
+        const view = pageView(parent, (url) => url.startsWith('http'))
         const content = parent.getContentBounds()
         const [bounds, viewBounds] = [window.getBounds(), view?.getBounds()]
-        const drawn = (await window.webContents.executeJavaScript(`(() => {
+        const drawn = (await drawing.webContents.executeJavaScript(`(() => {
           const travel = document.getElementById('travel')
           const [x = 0, y = 0] = getComputedStyle(travel).translate.split(' ').map(parseFloat)
           return { x, y, opacity: Number(getComputedStyle(travel).opacity) }

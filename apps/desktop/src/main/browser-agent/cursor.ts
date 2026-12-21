@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { WebContents, WebContentsView } from 'electron'
-import { app, BrowserWindow, session } from 'electron'
+import type { BrowserWindow, WebContents } from 'electron'
+import { app, BaseWindow, session, WebContentsView } from 'electron'
 import { attachLocalPageProtocol, localPageUrl } from '@/main/local-pages'
 import { createSecureWebPreferences } from '@/main/window-preferences'
 import {
@@ -16,6 +16,14 @@ const PARTITION = 'agent-cursor'
 /** How long the cursor stays after the last action. Longer than most pauses between them. */
 const LINGER_MS = 10_000
 
+interface Overlay {
+  /** Not a BrowserWindow, so it never counts among Sim's own windows. */
+  window: BaseWindow
+  view: WebContentsView
+  parent: BrowserWindow
+  loaded: Promise<void>
+}
+
 export interface AgentCursorDeps {
   /** The page the user can see and the window it sits in, or null when none is showing. */
   visiblePage: () => { window: BrowserWindow; view: WebContentsView } | null
@@ -27,8 +35,7 @@ export interface AgentCursorDeps {
  * No action waits for it.
  */
 export class AgentCursor {
-  private overlay: { window: BrowserWindow; parent: BrowserWindow; loaded: Promise<void> } | null =
-    null
+  private overlay: Overlay | null = null
   private timer: NodeJS.Timeout | undefined
   /** Drops a target that a newer one, or hiding, replaced while the page was loading. */
   private generation = 0
@@ -41,7 +48,7 @@ export class AgentCursor {
     const page = this.visible(contents)
     if (!page) return
     // Showing a window can raise Sim over the app the user is in, so it waits until Sim is in front.
-    if (!this.shown && !BrowserWindow.getFocusedWindow()) return
+    if (!this.shown && !BaseWindow.getFocusedWindow()) return
     const { window: parent, view } = page
     const overlay = this.open(parent)
     const generation = ++this.generation
@@ -54,6 +61,7 @@ export class AgentCursor {
           const content = parent.getContentBounds()
           const bounds = view.getBounds()
           overlay.window.setBounds({ ...bounds, x: content.x + bounds.x, y: content.y + bounds.y })
+          overlay.view.setBounds({ ...bounds, x: 0, y: 0 })
           overlay.window.showInactive()
           this.shown = true
         }
@@ -93,9 +101,12 @@ export class AgentCursor {
     this.generation++
     this.shown = false
     clearTimeout(this.timer)
-    const window = this.overlay?.window
+    const overlay = this.overlay
     this.overlay = null
-    if (window && !window.isDestroyed()) window.destroy()
+    if (!overlay) return
+    // A window does not close the views it holds.
+    if (!overlay.view.webContents.isDestroyed()) overlay.view.webContents.close()
+    if (!overlay.window.isDestroyed()) overlay.window.destroy()
   }
 
   private visible(contents: WebContents): ReturnType<AgentCursorDeps['visiblePage']> {
@@ -104,18 +115,18 @@ export class AgentCursor {
   }
 
   private send(target: AgentCursorTarget): void {
-    const window = this.overlay?.window
-    if (window && !window.isDestroyed()) window.webContents.send(AGENT_CURSOR_CHANNEL, target)
+    const contents = this.overlay?.view.webContents
+    if (contents && !contents.isDestroyed()) contents.send(AGENT_CURSOR_CHANNEL, target)
   }
 
-  private open(parent: BrowserWindow): NonNullable<AgentCursor['overlay']> {
+  private open(parent: BrowserWindow): Overlay {
     if (this.overlay?.parent === parent && !this.overlay.window.isDestroyed()) return this.overlay
     this.dispose()
     const ses = session.fromPartition(PARTITION)
     ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
     ses.setPermissionCheckHandler(() => false)
     attachLocalPageProtocol(ses)
-    const window = new BrowserWindow({
+    const window = new BaseWindow({
       parent,
       frame: false,
       transparent: true,
@@ -128,19 +139,23 @@ export class AgentCursor {
       skipTaskbar: true,
       show: false,
       title: 'Sim',
+    })
+    const view = new WebContentsView({
       webPreferences: createSecureWebPreferences(
         PARTITION,
         join(__dirname, 'agent-cursor-preload.cjs'),
         app.isPackaged
       ),
     })
+    view.setBackgroundColor('#00000000')
+    window.contentView.addChildView(view)
     if (process.platform === 'win32') window.removeMenu()
     window.setIgnoreMouseEvents(true)
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    window.webContents.on('will-navigate', (event) => event.preventDefault())
+    view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    view.webContents.on('will-navigate', (event) => event.preventDefault())
     // Drawn again with the next action.
-    window.webContents.on('render-process-gone', () => this.dispose())
-    const loaded = window.loadURL(localPageUrl('agent-cursor.html'))
+    view.webContents.on('render-process-gone', () => this.dispose())
+    const loaded = view.webContents.loadURL(localPageUrl('agent-cursor.html'))
     // On Windows a child window does not move with its parent.
     const follow = () => this.hide()
     const close = () => this.dispose()
@@ -150,7 +165,7 @@ export class AgentCursor {
       parent.off('move', follow)
       parent.off('closed', close)
     })
-    this.overlay = { window, parent, loaded }
+    this.overlay = { window, view, parent, loaded }
     return this.overlay
   }
 }
