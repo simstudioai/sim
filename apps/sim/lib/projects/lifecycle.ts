@@ -7,13 +7,45 @@ import {
   archiveEnvironmentInTransaction,
   type EnvironmentArchiveEffects,
   finishEnvironmentArchive,
+  lockPendingWorkspaceInvitations,
 } from '@/lib/workspaces/lifecycle'
 import {
   recordRetiredWorkspaceDeletionTx,
   type WorkspaceArchiveActor,
 } from '@/lib/workspaces/retirement/outcomes'
 
-/** All durable archive state commits together; external notifications follow the commit. */
+async function readEnvironmentIds(tx: DbTransaction, projectId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(eq(workspace.projectId, projectId))
+  return rows.map((row) => row.id)
+}
+
+/**
+ * Takes the Project for {@link archiveProjectInTransaction}, after the invitation locks of its
+ * environments: accepting an invitation takes those before the environment's row. Call it before
+ * anything else in the transaction locks the Project or an environment, and only for a caller
+ * already known to have access, as others wait for these locks. If an environment was added before
+ * the Project was held, the deletion is refused, as its invitation locks would now be taken out of
+ * order.
+ */
+export async function lockProjectForArchive(tx: DbTransaction, projectId: string): Promise<void> {
+  const locked = new Set(await readEnvironmentIds(tx, projectId))
+  await lockPendingWorkspaceInvitations(tx, [...locked], 'project')
+  await lockProject(tx, projectId)
+  const current = await readEnvironmentIds(tx, projectId)
+  if (current.some((id) => !locked.has(id)))
+    throw new OrchestrationError(
+      'conflict',
+      'An environment was added to this project while it was being deleted. Try again.'
+    )
+}
+
+/**
+ * All durable archive state commits together; external notifications follow the commit. Cancels the
+ * environments' pending invitations, so the caller first takes {@link lockProjectForArchive}.
+ */
 export async function archiveProjectInTransaction(
   tx: DbTransaction,
   projectId: string,

@@ -15,6 +15,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -88,40 +89,52 @@ interface ArchiveWorkspaceResult {
   archivedProject?: { id: string; name: string }
 }
 
-async function readPendingInvitationIds(tx: DbTransaction, workspaceId: string): Promise<string[]> {
+async function readPendingInvitationIds(
+  tx: DbTransaction,
+  workspaceIds: string[]
+): Promise<string[]> {
   const rows = await tx
     .selectDistinct({ id: invitation.id })
     .from(invitation)
     .innerJoin(invitationWorkspaceGrant, eq(invitationWorkspaceGrant.invitationId, invitation.id))
     .where(
-      and(eq(invitation.status, 'pending'), eq(invitationWorkspaceGrant.workspaceId, workspaceId))
+      and(
+        eq(invitation.status, 'pending'),
+        inArray(invitationWorkspaceGrant.workspaceId, workspaceIds)
+      )
     )
   return rows.map((row) => row.id)
 }
 
 /**
- * Takes the invitation locks of the workspace and of every pending invitation to it, ahead of the
- * project and workspace row: acceptance holds its invitation while it waits for the workspace, so
- * cancelling that invitation with the row already held would deadlock. Sending an invitation takes
- * the workspace's key, so the set cannot grow once it is held; if it grew before that, the deletion
- * is refused, as the new invitation's own lock would now be taken out of order.
+ * Takes the invitation locks of the workspaces `deleting` covers and of every pending invitation to
+ * them, ahead of the project and workspace rows: acceptance holds its invitation while it waits for
+ * the workspace, so cancelling that invitation with the row already held would deadlock. Sending an
+ * invitation takes the workspace's key, so the set cannot grow once it is held; if it grew before
+ * that, the deletion is refused, as the new invitation's own lock would now be taken out of order.
  */
-async function lockPendingWorkspaceInvitations(
+export async function lockPendingWorkspaceInvitations(
   tx: DbTransaction,
-  workspaceId: string
+  workspaceIds: string[],
+  deleting: 'workspace' | 'project'
 ): Promise<void> {
-  const locked = new Set(await readPendingInvitationIds(tx, workspaceId))
-  await withLockTimeout(tx, INVITATION_MUTATION_LOCK_TIMEOUT_MS, () =>
-    acquireInvitationMutationLocks(tx, {
-      invitationIds: [...locked],
-      workspaceIds: [workspaceId],
-    })
-  )
-  const current = await readPendingInvitationIds(tx, workspaceId)
+  const locked = new Set(await readPendingInvitationIds(tx, workspaceIds))
+  try {
+    await withLockTimeout(tx, INVITATION_MUTATION_LOCK_TIMEOUT_MS, () =>
+      acquireInvitationMutationLocks(tx, { invitationIds: [...locked], workspaceIds })
+    )
+  } catch (error) {
+    if (getPostgresErrorCode(error) !== '55P03') throw error
+    throw new OrchestrationError(
+      'conflict',
+      `Invitations to this ${deleting} are being changed. Try again.`
+    )
+  }
+  const current = await readPendingInvitationIds(tx, workspaceIds)
   if (current.some((id) => !locked.has(id)))
     throw new OrchestrationError(
       'conflict',
-      'Someone was invited to this workspace while it was being deleted. Try again.'
+      `Someone was invited to this ${deleting} while it was being deleted. Try again.`
     )
 }
 
@@ -139,7 +152,7 @@ export async function archiveWorkspace(
   const now = workspaceRecord.archivedAt ?? new Date()
 
   const outcome = await db.transaction(async (tx) => {
-    await lockPendingWorkspaceInvitations(tx, workspaceId)
+    await lockPendingWorkspaceInvitations(tx, [workspaceId], 'workspace')
     if (options.isStillDue && !(await options.isStillDue(tx))) return null
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
