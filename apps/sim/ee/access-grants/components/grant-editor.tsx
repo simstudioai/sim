@@ -41,10 +41,6 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import {
-  AddMembersModal,
-  type OrganizationMemberOption,
-} from '@/ee/access-control/components/add-members-modal'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
 import {
@@ -52,6 +48,10 @@ import {
   useOrganizationWorkspacesByIds,
   usePermissionGroups,
 } from '@/ee/access-control/hooks/permission-groups'
+import {
+  AddMembersModal,
+  type OrganizationMemberOption,
+} from '@/ee/access-grants/components/add-members-modal'
 import { EndDateField } from '@/ee/access-grants/components/end-date-field'
 import { GrantItemPicker } from '@/ee/access-grants/components/grant-item-picker'
 import { formatPeople, plural } from '@/ee/access-grants/lib/counts'
@@ -600,7 +600,6 @@ function GrantForm({
                 selected={draft.workspaces}
                 onChange={(workspaces) => update({ workspaces })}
                 allowAllWorkspaces={false}
-                fullWidth
               />
               {everywhereOnly.length > 0 && (
                 <p role='alert' className='text-caption text-[var(--text-error)]'>

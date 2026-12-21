@@ -128,6 +128,11 @@ export class CallWatcher {
     this.look()
   }
 
+  /** The apps in a call now, by name. */
+  callApps(): string[] {
+    return [...this.calls.keys()]
+  }
+
   /** Call when a recording starts or ends. */
   recordingChanged(): void {
     const recording = this.deps.isRecording()

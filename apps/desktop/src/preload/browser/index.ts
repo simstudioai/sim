@@ -14,13 +14,15 @@ import {
   sameTarget,
   targetSignature,
 } from '@/preload/browser/forms'
-import type {
-  CredentialFillRequest,
-  CredentialFillStatus,
-  CredentialFormReport,
-  CredentialLoginCapture,
-  CredentialPickerKey,
-  CredentialPickerState,
+import {
+  type CredentialFillRequest,
+  type CredentialFillStatus,
+  type CredentialFormReport,
+  type CredentialLoginCapture,
+  type CredentialPasswordTyped,
+  type CredentialPickerKey,
+  type CredentialPickerState,
+  MAX_SECRET_VALUE_LENGTH,
 } from '@/shared/browser-credentials'
 
 const RESCAN_DELAY_MS = 250
@@ -47,6 +49,16 @@ interface AgentFill {
   secret: string
   type: string
 }
+/**
+ * Each typed-into field's id, under which main keeps only its latest value. A submitted login's
+ * fields get new ids, so clearing one for another try never forgets the password already sent.
+ */
+const passwordFieldIds = new WeakMap<HTMLInputElement, string>()
+/**
+ * Every field seen holding a password on this page, so one a reveal toggle turned into a text
+ * field stays one after its login is submitted and the capture is gone.
+ */
+const passwordFields = new WeakSet<HTMLInputElement>()
 /** Passwords the agent filled on this page. */
 const agentFills: AgentFill[] = []
 let agentGuard: MutationObserver | null = null
@@ -63,6 +75,7 @@ const observer = new MutationObserver(scheduleRescan)
 
 function scan(): void {
   const { fields, roots } = collectLoginFields()
+  for (const field of fields) if (isPasswordInput(field)) passwordFields.add(field)
   const next = findLoginTarget(fields)
   const nextSignature = targetSignature(next)
   if (!sameTarget(target, next) || signature !== nextSignature) {
@@ -100,6 +113,7 @@ function scan(): void {
  * step can be saved under it.
  */
 function submitCapture(): void {
+  for (const field of capture?.passwords ?? []) passwordFieldIds.delete(field)
   const login = capture ? readLoginCapture(capture) : null
   const username = identifier?.value.trim() ?? ''
   capture = null
@@ -112,6 +126,24 @@ function submitCapture(): void {
     password: login?.password ?? '',
   }
   ipcRenderer.send('browser-credentials:login-submitted', submitted)
+}
+
+/**
+ * Sends a password the user typed to main on each keystroke, read as the trusted keystroke
+ * lands, so main strikes it from everything the agent reads with no window in between: the
+ * agent may reach this tab only later, after the page has copied the password elsewhere. An
+ * emptied field is sent too, so a half-typed value does not stay struck.
+ */
+function sendTypedPassword(field: HTMLInputElement): void {
+  if (!field.value && !passwordFieldIds.has(field)) return
+  if (field.value.length > MAX_SECRET_VALUE_LENGTH) return
+  let fieldId = passwordFieldIds.get(field)
+  if (!fieldId) {
+    fieldId = generateId()
+    passwordFieldIds.set(field, fieldId)
+  }
+  const typed: CredentialPasswordTyped = { origin: location.origin, fieldId, password: field.value }
+  ipcRenderer.send('browser-credentials:password-typed', typed)
 }
 
 function report(): void {
@@ -493,19 +525,28 @@ ipcRenderer.on('browser-credentials:rescan', (_event, reason?: 'navigation' | 'a
 // Only typing counts: a value Sim filled is already saved, and a page script
 // setting a field never produces a trusted event. Like Chrome, a login's
 // `autocomplete=off` is ignored: sites set it to stop password managers, and
-// honoring it only pushes people toward weaker, reused passwords.
-document.addEventListener(
+// honoring it only pushes people toward weaker, reused passwords. Armed on window in the capture
+// phase before any page script runs, so no page listener comes first to stop it.
+window.addEventListener(
   'input',
   (event) => {
     if (!event.isTrusted || filling) return
     const field = event.composedPath().find((node) => node instanceof HTMLInputElement)
     if (!(field instanceof HTMLInputElement)) return
-    if (isPasswordInput(field)) {
-      if (!capture?.passwords.includes(field)) {
-        capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
-      }
+    // A password field the page's reveal toggle turned into a text field is still one; one the page
+    // reuses for something else, such as the email step of the same sign-in, is not.
+    const revealed =
+      field.type === 'text' &&
+      passwordFields.has(field) &&
+      !autocompleteTokens(field).some((token) => token === 'username' || token === 'email')
+    const captured = capture?.passwords.includes(field) === true
+    if (revealed || isPasswordInput(field)) {
+      passwordFields.add(field)
+      if (!captured) capture = loginCaptureFieldsFor(field, collectLoginFields().fields) ?? capture
+      sendTypedPassword(field)
       return
     }
+    if (captured) capture = null
     if (field !== target?.username) return
     typedUsername = true
     if (!target?.password) identifier = field

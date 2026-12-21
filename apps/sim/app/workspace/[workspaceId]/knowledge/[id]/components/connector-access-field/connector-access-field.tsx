@@ -14,7 +14,7 @@ import {
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
-import { slackSearchSetupHref } from '@/lib/sim-search/setup-navigation'
+import { slackSearchSetupHref } from '@/lib/knowledge/connectors/search-setup-navigation'
 import { connectorMemberProvider } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import {
   SettingsEmptyState,

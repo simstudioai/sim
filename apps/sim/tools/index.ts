@@ -120,6 +120,7 @@ import {
   governedSubjectUserId,
 } from '@/lib/permission-groups/governed-subject'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import type { SentToolWrite } from '@/lib/tool-execution/audit'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
@@ -1494,6 +1495,16 @@ export interface ExecuteToolOptions {
   internalSandboxProfile?: InternalSandboxProfile
   /** Trusted runtime scope for callers that execute a tool outside the workflow engine. */
   operationContext?: InternalToolOperationContext
+  /**
+   * The run a call is made for when its caller passes no `executionContext`: names the run in the
+   * audit trail and nothing else.
+   */
+  auditRun?: ExecutionContext
+}
+
+interface ToolCallOptions extends ExecuteToolOptions {
+  /** Told of a write by a run or a chat turn once nothing is left to stop it from being sent. */
+  onWriteSent?: (write: SentToolWrite) => void
 }
 
 interface PrivateToolResponseMetadataResult {
@@ -1791,10 +1802,70 @@ function getDirectToolModel(toolId: string, params: Record<string, unknown>): st
   return typeof params.model === 'string' && params.model ? params.model : fallback
 }
 
+/**
+ * Runs one tool call. A write a workflow run or a chat turn sends is audited here, once, however
+ * many requests, retries and follow-up tool calls it takes.
+ */
 export async function executeTool(
   toolId: string,
   params: Record<string, any>,
   options: ExecuteToolOptions = {}
+): Promise<ToolResponse> {
+  const sent: { write?: SentToolWrite } = {}
+  let succeeded = false
+  try {
+    const result = await runToolCall(toolId, params, {
+      ...options,
+      onWriteSent: (write) => {
+        sent.write = write
+      },
+    })
+    succeeded = result.success
+    return result
+  } finally {
+    if (sent.write) await auditSentWrite(sent.write, succeeded)
+  }
+}
+
+/** Loaded on use: the recorder reaches the database, which the client-bundled registry must not. */
+async function auditSentWrite(write: SentToolWrite, succeeded: boolean): Promise<void> {
+  try {
+    const { recordSentToolWrite } = await import('@/lib/tool-execution/audit')
+    recordSentToolWrite(write, succeeded ? 'succeeded' : 'failed')
+  } catch (error) {
+    logger.error('Failed to load the tool execution audit', { error: getErrorMessage(error) })
+  }
+}
+
+/**
+ * Checks a call against its caller's permission group, auditing a refusal. The recorder is loaded
+ * on use, as {@link auditSentWrite} loads its own.
+ */
+async function assertToolCallPermitted(
+  permissions: Parameters<typeof assertPermissionsAllowed>[0],
+  toolId: string,
+  auditContext: InternalToolOperationContext | undefined
+): Promise<void> {
+  try {
+    await assertPermissionsAllowed(permissions)
+  } catch (error) {
+    permissions.signal?.throwIfAborted()
+    if (auditContext) {
+      try {
+        const { recordPermissionGroupRefusal } = await import('@/lib/tool-execution/refusal-audit')
+        recordPermissionGroupRefusal(error, { toolId, context: auditContext })
+      } catch (failure) {
+        logger.error('Failed to load the tool refusal audit', { error: getErrorMessage(failure) })
+      }
+    }
+    throw error
+  }
+}
+
+async function runToolCall(
+  toolId: string,
+  params: Parameters<typeof executeTool>[1],
+  options: ToolCallOptions = {}
 ): Promise<ToolResponse> {
   const parentRegistry =
     options.resolvedSecretTraceRegistry ??
@@ -1852,7 +1923,7 @@ export async function executeTool(
 async function executeToolImplementation(
   toolId: string,
   params: Record<string, any>,
-  options: ExecuteToolOptions = {}
+  options: ToolCallOptions = {}
 ): Promise<ToolResponse> {
   const {
     skipPostProcess = false,
@@ -1861,6 +1932,8 @@ async function executeToolImplementation(
     resolvedSecretTraceRegistry: explicitResolvedSecretTraceRegistry,
     internalSandboxProfile,
     operationContext: suppliedOperationContext,
+    auditRun,
+    onWriteSent,
   } = options
   /** A nested operation cannot replace the Assistant's person with workflow execution authority. */
   const executionContext =
@@ -1883,7 +1956,7 @@ async function executeToolImplementation(
   const callerContext =
     executionContext?.sideEffects && isPlainRecord(params._context) ? params._context : undefined
   const executeNestedTool: typeof executeTool = (nestedToolId, nestedParams, nestedOptions = {}) =>
-    executeTool(
+    runToolCall(
       nestedToolId,
       callerContext
         ? { ...nestedParams, _context: { ...callerContext, ...toRecord(nestedParams._context) } }
@@ -1980,11 +2053,14 @@ async function executeToolImplementation(
         }
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
-    // denylist is enforced alongside the existing mcp/custom/skill gates.
-    if (scope.userId && (scope.workspaceId || governingOrganizationId)) {
+    // denylist is enforced alongside the existing mcp/custom/skill gates. A call with no person,
+    // such as an enrichment cell a workspace API key started, is held to the group alone.
+    const refusalContext =
+      operationContext ?? (auditRun && createInternalToolOperationContext(auditRun))
+    if (scope.workspaceId || governingOrganizationId) {
       effectiveSignal?.throwIfAborted()
-      try {
-        await assertPermissionsAllowed({
+      await assertToolCallPermitted(
+        {
           userId: scope.userId,
           workspaceId: scope.workspaceId,
           organizationId: governingOrganizationId,
@@ -1993,11 +2069,10 @@ async function executeToolImplementation(
           toolOwnerBlockTypes,
           ...grantAuthority,
           signal: effectiveSignal,
-        })
-      } catch (error) {
-        effectiveSignal?.throwIfAborted()
-        throw error
-      }
+        },
+        normalizedToolId,
+        refusalContext
+      )
     }
 
     if (normalizedToolId === 'load_skill') {
@@ -2093,16 +2168,20 @@ async function executeToolImplementation(
         ? tool.hosting?.byokProviderId
         : undefined
     )
-    if ((directModel || modelVendor) && scope.userId && scope.workspaceId) {
+    if ((directModel || modelVendor) && scope.workspaceId) {
       effectiveSignal?.throwIfAborted()
-      await assertPermissionsAllowed({
-        userId: scope.userId,
-        workspaceId: scope.workspaceId,
-        model: directModel,
-        modelVendor,
-        ...grantAuthority,
-        signal: effectiveSignal,
-      })
+      await assertToolCallPermitted(
+        {
+          userId: scope.userId,
+          workspaceId: scope.workspaceId,
+          model: directModel,
+          modelVendor,
+          ...grantAuthority,
+          signal: effectiveSignal,
+        },
+        normalizedToolId,
+        refusalContext
+      )
     }
 
     /**
@@ -2136,6 +2215,8 @@ async function executeToolImplementation(
     if (contextParams.oauthCredential) {
       contextParams.credential = contextParams.oauthCredential
     }
+    /** The credential the call uses, by the id the rest of the audit trail knows it by. */
+    let auditedCredentialId = toStringOrNull(contextParams.credential) ?? undefined
     if (operationContext?.requestMode === 'assistant' && tool.personalToken) {
       if (typeof window !== 'undefined' || !operationContext.workspaceId) {
         throw new Error('Personal tokens require a trusted workspace execution context')
@@ -2209,6 +2290,7 @@ async function executeToolImplementation(
               impersonateEmail,
               enforceCredentialAccess,
               executorDelegationOrigin: executionContext?.executorDelegationOrigin,
+              auditContext: operationContext,
               ...(operationContext?.copilotToolExecution
                 ? { copilotExecutionContext: operationContext }
                 : {}),
@@ -2217,6 +2299,7 @@ async function executeToolImplementation(
           )
 
           signal?.throwIfAborted()
+          auditedCredentialId = data.credentialId ?? credentialId
 
           if (credentialTool.oauth?.credentialKind) {
             const actualCredentialKind =
@@ -2488,6 +2571,25 @@ async function executeToolImplementation(
           duration: endTime.getTime() - startTime.getTime(),
         },
       }
+    }
+
+    /** A direct call is audited by the use case that authorized its caller. */
+    const auditContext =
+      executionContext || operationContext?.copilotToolExecution
+        ? operationContext
+        : auditRun && createInternalToolOperationContext(auditRun)
+    if (
+      onWriteSent &&
+      auditContext &&
+      tool.effect === 'write' &&
+      !tool.readsWhen?.(contextParams)
+    ) {
+      onWriteSent({
+        toolId: normalizedToolId,
+        toolName: tool.name,
+        credentialId: auditedCredentialId,
+        context: auditContext,
+      })
     }
 
     if (tool.operation) {

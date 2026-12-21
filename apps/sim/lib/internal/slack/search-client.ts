@@ -7,7 +7,7 @@ import {
   slackObject,
   slackString,
 } from '@/lib/internal/slack/client'
-import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
+import { SLACK_SEARCH_SCOPES } from '@/ee/slack-search/lib/constants'
 
 export class SlackSearchProviderError extends Error {
   constructor() {

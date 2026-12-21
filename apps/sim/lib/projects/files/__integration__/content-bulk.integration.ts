@@ -870,7 +870,6 @@ describe('Project archive download and Markdown snapshot export', () => {
           organizationId: f.organizationId,
           createdBy: f.ownerId,
           name: 'Restricted downloads',
-          membershipMode: 'inherit',
           config: { disableBulkFileDownload: true },
         })
         await db.insert(permissionGroupWorkspace).values({

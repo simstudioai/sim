@@ -3,6 +3,7 @@ export {
   type PermissionAccessRequestEmailKind,
 } from '@/components/emails/notifications/permission-access-request-email'
 export { ConnectionNeedsReconnectEmail } from './connection-needs-reconnect-email'
+export { DataDrainFailingEmail } from './data-drain-failing-email'
 export { DeprecatedModelEmail } from './deprecated-model-email'
 export { GleanImportNoticeEmail } from './glean-import-notice-email'
 export {

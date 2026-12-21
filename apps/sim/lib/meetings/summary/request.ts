@@ -37,15 +37,15 @@ interface AgainOptions extends RequestOptions {
 }
 
 /**
- * Asks for a summary in the transaction that leaves the meeting `processing`. A meeting has one
- * request at a time: asking again replaces it, and what was begun for an older one can no longer
- * finish or fail the meeting.
+ * Asks for a summary in the transaction that leaves the meeting `processing`, and returns the
+ * request's ID. A meeting has one request at a time: asking again replaces it, and what was begun
+ * for an older one can no longer finish or fail the meeting.
  */
 export async function requestSummary(
   tx: DbTransaction,
   { id: meetingId, capture, endedAt }: EndedMeeting,
   { delayMs = 0, isNotesRerun, replacesVersion }: RequestOptions = {}
-): Promise<void> {
+): Promise<string> {
   if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
   await tx
     .delete(outboxEvent)
@@ -71,6 +71,7 @@ export async function requestSummary(
     availableAt: new Date(Date.now() + delayMs),
     maxAttempts: MAX_STARTS,
   })
+  return id
 }
 
 /** Puts the matching meeting back to `processing` and asks for its summary. */

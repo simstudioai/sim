@@ -95,7 +95,15 @@ const ENFORCED_ANNOTATION = 'permission-group-enforced:'
 const EXEMPT_ANNOTATION = 'permission-group-exempt:'
 const MAX_ANNOTATION_LOOKBACK = 3
 /** Where a page decides what to offer. API routes are the server's half, checked above. */
-const PAGE_ROOTS = ['apps/sim/app', 'apps/sim/components', 'apps/sim/hooks']
+const PAGE_ROOTS = [
+  'apps/sim/app',
+  'apps/sim/components',
+  'apps/sim/hooks',
+  'apps/sim/ee/sim-search/components',
+  'apps/sim/ee/sim-search/hooks',
+  'apps/sim/ee/slack-search/components',
+  'apps/sim/ee/slack-search/hooks',
+]
 const API_ROOT = 'apps/sim/app/api/'
 
 /** Capabilities no page reads, each with how the interface stays honest without it. */

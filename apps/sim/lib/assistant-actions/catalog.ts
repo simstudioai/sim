@@ -4,12 +4,12 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { findCredentialGroupProviderFromProviderId } from '@/lib/credential-groups/providers'
 import type { DbOrTx } from '@/lib/db/types'
 import { projectIntegrationToolsForViewer } from '@/lib/integrations/tool-projection'
+import { requiresScopedRetrieval } from '@/lib/knowledge/live/policy-schema'
+import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
-import { requiresScopedRetrieval } from '@/lib/sim-search/live/policy-schema'
-import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 
 /** Settings and execution expose the same administrator-authorized, personal-account operations. */
 export async function loadAssistantIntegrationTools(

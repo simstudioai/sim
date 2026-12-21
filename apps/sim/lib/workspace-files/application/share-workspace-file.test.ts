@@ -1,5 +1,6 @@
 import { environmentUtilsMockFns, resetEnvironmentUtilsMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { publicSharesMock, publicSharesMockFns } from '@sim/testing/mocks/public-shares.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
@@ -12,6 +13,8 @@ import {
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@sim/audit', () => auditMock)
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
@@ -217,6 +220,28 @@ describe('updateWorkspaceFileShare password references', () => {
     expect(mocks.upsertFileShare).toHaveBeenCalledWith(
       expect.objectContaining({ password: 'resolved-share-password' })
     )
+  })
+
+  it('audits what a live link loosened to, without its password', async () => {
+    const link = { id: 'share-1', isActive: true, hasPassword: false }
+    mocks.getShare.mockResolvedValue({
+      ...link,
+      authType: 'email',
+      allowedEmails: ['person@example.com'],
+    })
+    mocks.upsertFileShare.mockResolvedValue({ ...link, authType: 'public', allowedEmails: [] })
+
+    await share(principal, 'a-long-literal-password-value', { authType: 'public' })
+
+    const [entry] = auditMockFns.mockRecordAudit.mock.calls[0]
+    expect(entry.metadata).toMatchObject({
+      authType: 'public',
+      changes: [
+        { field: 'authType', from: 'email', to: 'public' },
+        { field: 'allowedEmails', from: ['person@example.com'], to: [] },
+      ],
+    })
+    expect(JSON.stringify(entry)).not.toContain('a-long-literal-password-value')
   })
 
   it('refuses an unset variable by name', async () => {

@@ -5,7 +5,7 @@ import { Chip, cn, toast } from '@sim/emcn'
 import { Clock } from '@sim/emcn/icons'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
-import { useClearSearchHistory, useSearchHistory } from '@/hooks/queries/search-history'
+import { useClearSearchHistory, useSearchHistory } from '@/ee/sim-search/hooks/search-history'
 
 interface SearchLandingHistoryProps {
   organizationId: string

@@ -40,8 +40,7 @@ import {
 } from '@/hooks/queries/access-grants'
 
 const RESOLUTION_LABELS = {
-  'explicit-member': 'Added directly',
-  'all-members': 'Everyone in its workspaces',
+  workspace: 'Workspace group',
   default: 'Organization default',
 } as const
 
@@ -54,8 +53,8 @@ const STATE_LABELS = {
 const OUTCOME_LABELS = {
   lifted: 'Given',
   already_allowed: 'Already allowed',
-  unavailable: 'Unavailable in their group',
-  parent_unavailable: 'Unavailable in their group',
+  unavailable: 'Unavailable in this group',
+  parent_unavailable: 'Unavailable in this group',
   unknown_item: 'No longer offered',
   deployment_restricted: 'Not offered here',
 } as const

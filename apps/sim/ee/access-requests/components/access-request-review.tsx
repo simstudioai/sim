@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Chip,
   ChipModal,
@@ -75,6 +75,11 @@ export function AccessRequestReview({
     permission?.grantPlaces?.workspaceIds ?? []
   )
   const grantEndsAtPast = grants && grantEndsAt !== null && hasEnded(grantEndsAt)
+  const grantItems = permission?.grantItems
+  const grantItemLabels = useMemo(
+    () => new Map((grantItems ?? []).map((item) => [item.key, item.label])),
+    [grantItems]
+  )
 
   const apply = () => {
     if (!data || !preview.isSuccess || preview.isFetching) return
@@ -205,6 +210,29 @@ export function AccessRequestReview({
                                   : grantPlaces.data.map((workspace) => workspace.name).join(', ')}
                         </p>
                       </ChipModalField>
+                      {data.grantItems && data.grantItems.length > 0 && (
+                        <ChipModalField type='custom' title='Turns on'>
+                          <ul className='flex flex-col gap-1'>
+                            {data.grantItems.map((item) => {
+                              const includedFor =
+                                item.includedForKey && grantItemLabels.get(item.includedForKey)
+                              return (
+                                <li
+                                  key={item.key}
+                                  className='text-sm break-words text-[var(--text-body)]'
+                                >
+                                  {item.label}
+                                  {includedFor && (
+                                    <span className='text-[var(--text-muted)]'>
+                                      {` · Included for ${includedFor}`}
+                                    </span>
+                                  )}
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </ChipModalField>
+                      )}
                       {!declining && (
                         <ChipModalField
                           type='custom'
@@ -264,6 +292,7 @@ export function AccessRequestReview({
                     <ChipModalField
                       type='input'
                       title='New member credit limit'
+                      placeholder='Enter credits'
                       inputMode='numeric'
                       value={newLimit}
                       onChange={setNewLimit}
@@ -307,6 +336,7 @@ export function AccessRequestReview({
                     <ChipModalField
                       type='input'
                       title='New monthly budget'
+                      placeholder='Enter credits'
                       inputMode='numeric'
                       value={newLimit}
                       onChange={setNewLimit}
@@ -381,6 +411,7 @@ export function AccessRequestReview({
               <ChipModalField
                 type='textarea'
                 title='Reason for declining'
+                placeholder='Enter a reason'
                 value={decisionReason}
                 onChange={setDecisionReason}
                 maxLength={1000}

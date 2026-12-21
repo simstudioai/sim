@@ -18,6 +18,7 @@ function lines(said: Said[]): SummaryLine[] {
     kind: track === 'gap' ? 'gap' : 'speech',
     track: track === 'gap' ? 'others' : track,
     speakerLabel: speaker ?? null,
+    speakerName: null,
     text,
     startMs: seq * LINE_MS,
     endMs: (seq + 1) * LINE_MS,

@@ -54,6 +54,10 @@ function permissionPreview(outcome: 'grant' | 'policy', alreadyAvailable = false
     outcome,
     grant: null,
     grantPlaces: outcome === 'grant' ? { appliesEverywhere: true, workspaceIds: [] } : null,
+    grantItems:
+      outcome === 'grant'
+        ? [{ key: 'integration:slack', label: 'Slack', includedForKey: null }]
+        : null,
     alreadyAvailable,
   }
 }

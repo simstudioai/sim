@@ -23,6 +23,10 @@ import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-sco
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import { initialConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
+import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/knowledge/connectors/search-sync-interval'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getCanonicalScopesForProvider,
   getProviderIdFromServiceId,
@@ -30,10 +34,6 @@ import {
   type OAuthProvider,
 } from '@/lib/oauth'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { getSearchConnectionLabels } from '@/lib/sim-search/connection-labels'
-import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
-import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/sim-search/constants'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
 import { isAbortError } from '@/lib/uploads/utils/file'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {

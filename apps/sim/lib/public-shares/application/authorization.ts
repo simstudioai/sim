@@ -241,6 +241,11 @@ export async function preparePublicFileShareChallenge(
   })
 }
 
+/** The email address the grant's holder proved, for a share gated by email or SSO. */
+export function publicFileShareGrantEmail(grant: VerifiedPublicFileShareGrant): string | undefined {
+  return grants.get(grant)?.authenticatedEmail
+}
+
 /** Every bearer read rechecks current token, owner, file lifetime, and verified session policy. */
 export async function withPublicFileShareGrant<T>(
   grant: VerifiedPublicFileShareGrant,

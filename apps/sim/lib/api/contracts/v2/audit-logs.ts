@@ -27,10 +27,10 @@ import {
  */
 
 /**
- * Public enterprise audit-log entry. Mirrors `formatAuditLogEntry` in
- * `app/api/v1/audit-logs/format.ts` and the v1 `v1AuditLogEntrySchema`;
- * `ipAddress`/`userAgent` are intentionally excluded for privacy. `metadata` is
- * genuinely arbitrary per-action JSON.
+ * Public enterprise audit-log entry. Mirrors `formatV2AuditLogEntry` in
+ * `app/api/v2/audit-logs/format.ts`. Unlike v1 it carries the request's address
+ * and user agent, which an investigation needs. `metadata` is genuinely
+ * arbitrary per-action JSON.
  */
 const v2AuditLogEntrySchema = z
   .object({
@@ -42,6 +42,12 @@ const v2AuditLogEntrySchema = z
       .string()
       .nullable()
       .describe('Workspace where the action occurred, or null for organization-level actions.'),
+    actorId: z
+      .string()
+      .nullable()
+      .describe(
+        'User ID of the person who performed the action, or null when no signed-in person did.'
+      ),
     actorName: z
       .string()
       .nullable()
@@ -54,6 +60,9 @@ const v2AuditLogEntrySchema = z
       .string()
       .describe('Action that was performed.')
       .meta({ examples: ['file.uploaded'] }),
+    outcome: z
+      .enum(['success', 'failure', 'denied'])
+      .describe('Whether the action succeeded, failed, or was refused by Sim.'),
     resourceType: z
       .string()
       .describe('Type of resource affected by the action.')
@@ -65,6 +74,22 @@ const v2AuditLogEntrySchema = z
     resourceName: z.string().nullable().describe('Display name of the affected resource.'),
     description: z.string().nullable().describe('Human-readable description of the action.'),
     metadata: z.unknown().describe('Additional JSON details specific to the action.'),
+    ipAddress: z
+      .string()
+      .nullable()
+      .describe('IP address the action came from, or null when none was recorded.')
+      .meta({ examples: ['203.0.113.10'] }),
+    userAgent: z
+      .string()
+      .nullable()
+      .describe('User agent the action came from, or null when none was recorded.'),
+    surface: z
+      .string()
+      .nullable()
+      .describe(
+        'Official Sim client or server the action came through, or null when it did not identify itself.'
+      )
+      .meta({ examples: ['web'] }),
     createdAt: z
       .string()
       .describe('ISO 8601 timestamp when the action occurred.')
@@ -73,7 +98,8 @@ const v2AuditLogEntrySchema = z
   .meta({
     id: 'V2AuditLogEntry',
     title: 'Audit-log entry',
-    description: 'Public enterprise audit-log entry with privacy-sensitive request data omitted.',
+    description:
+      'Enterprise audit-log entry: who did what, whether it succeeded, and where it came from.',
   })
 
 const v2ListAuditLogsQuerySchema = v1ListAuditLogsQuerySchema
@@ -118,7 +144,9 @@ const v2ListAuditLogsQuerySchema = v1ListAuditLogsQuerySchema
      * callers — it only widens what parses and fixes what the spec advertises.
      */
     includeDeparted: booleanQueryFlagSchema
-      .describe('Include actions by users who have left the organization.')
+      .describe(
+        'Include actions by people who are not current members of the organization, such as former members, external workspace members, and Sim staff.'
+      )
       .optional()
       .default(false),
     ...v2PaginationFields({ description: 'Maximum audit entries to return per page.' }),

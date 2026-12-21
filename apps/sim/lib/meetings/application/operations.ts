@@ -1,3 +1,4 @@
+import { defineOperation } from '@/lib/core/application/operation'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 
 const member = { minimumRole: 'member', principalKinds: ['session'] } as const
@@ -26,6 +27,7 @@ export const meetingOperations = {
     capability: 'meetings.record',
     ...member,
   }),
+  // audit-exempt: stores a call's speech and speakers as they arrive; no access or setting changes.
   append: defineOrganizationOperation({
     id: 'organization.meetings.append',
     capability: 'meetings.record',
@@ -41,6 +43,17 @@ export const meetingOperations = {
     capability: 'meetings.record',
     ...member,
   }),
+  /**
+   * Not organization-scoped, as the extension names no organization: it finds the caller's own
+   * recording, and stores through {@link meetingOperations.append} in that recording's.
+   */
+  // audit-exempt: stores a call's speech and speakers as they arrive; no access or setting changes.
+  // permission-group-exempt: what it stores is authorized as append, which requires meetings.record.
+  recordMeetSpeakers: defineOperation({
+    id: 'meetings.meet_speakers.record',
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
   readRecordingPolicy: defineOrganizationOperation({
     id: 'organization.meetings.recording_policy.read',
     capability: 'meetings.record',
@@ -49,6 +62,12 @@ export const meetingOperations = {
   // permission-group-exempt: a recording can always be ended, even once recording is withdrawn.
   stop: defineOrganizationOperation({
     id: 'organization.meetings.stop',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: audio of a recording already ended is reported, as its Stop is.
+  reportAudio: defineOrganizationOperation({
+    id: 'organization.meetings.audio.report',
     capability: 'none',
     ...member,
   }),
@@ -73,6 +92,12 @@ export const meetingOperations = {
   // permission-group-exempt: people change only meetings they recorded.
   rename: defineOrganizationOperation({
     id: 'organization.meetings.rename',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people change only meetings they recorded.
+  nameSpeaker: defineOrganizationOperation({
+    id: 'organization.meetings.speaker.name',
     capability: 'none',
     ...member,
   }),

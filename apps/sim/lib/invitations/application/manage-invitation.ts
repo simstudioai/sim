@@ -8,6 +8,7 @@ import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import {
@@ -75,6 +76,11 @@ export class InvitationManagementError extends OrchestrationError {
     )
   }
 }
+/** The organization whose invitation the caller tried to manage, when they named it. */
+function refusalTarget({ organizationId }: ManageInvitationInput) {
+  return organizationId ? { target: { workspaceId: null, organizationId } } : {}
+}
+
 async function managementActor(
   principal: Principal,
   operation: OrganizationOperation,
@@ -105,13 +111,10 @@ export const cancelInvitation: OperationUseCase<
         input: { ...input, workspaceId: input.workspaceId },
         request,
       })
-    const actorId = await managementActor(principal, invitationManagementOperations.cancel, input)
-    return cancelInvitationWithActor({
-      principal,
-      input,
-      request,
-      actorId,
-      operation: invitationManagementOperations.cancel,
+    const operation = invitationManagementOperations.cancel
+    return withRefusalAudit({ principal, operation, ...refusalTarget(input) }, async () => {
+      const actorId = await managementActor(principal, operation, input)
+      return cancelInvitationWithActor({ principal, input, request, actorId, operation })
     })
   },
 }
@@ -123,13 +126,10 @@ export const resendInvitation: OperationUseCase<
 > = {
   operation: invitationManagementOperations.resend,
   async execute({ principal, input, request }) {
-    const actorId = await managementActor(principal, invitationManagementOperations.resend, input)
-    return resendInvitationWithActor({
-      principal,
-      input,
-      request,
-      actorId,
-      operation: invitationManagementOperations.resend,
+    const operation = invitationManagementOperations.resend
+    return withRefusalAudit({ principal, operation, ...refusalTarget(input) }, async () => {
+      const actorId = await managementActor(principal, operation, input)
+      return resendInvitationWithActor({ principal, input, request, actorId, operation })
     })
   },
 }

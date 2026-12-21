@@ -97,6 +97,7 @@ import {
 } from '@/main/browser-agent/session-cookies'
 import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
+import { attachClientHints } from '@/main/client-hints'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { suggestedFilename, uniqueDownloadPath } from '@/main/downloads'
 import { withinWindow } from '@/main/input-activity'
@@ -2024,6 +2025,7 @@ function configureAgentPartition(ses: Session): void {
   if (configuredPartitions.has(ses)) return
   configuredPartitions.add(ses)
   keepSessionCookiesAcrossRestarts(ses)
+  attachClientHints(ses)
   configureBrowserPasskeys(ses)
   ses.setPermissionRequestHandler(browserPermissions.request)
   ses.setPermissionCheckHandler(browserPermissions.check)
@@ -2686,7 +2688,11 @@ export async function addPageToChat(contents: WebContents): Promise<void> {
 
 /** Hands selected page text to the exact app window and chat hosting its tab. */
 function addSelectionToChat(contents: WebContents, selection: string): void {
-  const text = truncateAtCodePoint(agentSecrets.redact(selection), MAX_CHAT_SELECTION_LENGTH, '')
+  const text = truncateAtCodePoint(
+    agentSecrets.redact(selection, contents),
+    MAX_CHAT_SELECTION_LENGTH,
+    ''
+  )
   const target = text.trim() ? chatTargetFor(contents) : null
   if (!target) return
   const payload: BrowserAddToChatPayload = { text, ...target.page }
@@ -2702,10 +2708,10 @@ function chatTargetFor(
   const tab = tabs.find((entry) => entry.view.webContents === contents)
   const win = panelWindow()
   if (!tab || !win || win.isDestroyed()) return null
-  // What goes to the chat reaches the model, so it carries no password the agent filled.
-  const url = agentSecrets.redact(contents.getURL())
+  // What goes to the chat reaches the model, so it carries no password entered there.
+  const url = agentSecrets.redact(contents.getURL(), contents)
   const title = truncateAtCodePoint(
-    agentSecrets.redact(contents.getTitle().trim()),
+    agentSecrets.redact(contents.getTitle().trim(), contents),
     MAX_CHAT_PAGE_TITLE_LENGTH,
     ''
   )
@@ -3188,7 +3194,7 @@ function initializeTabView(
       const agentOwned = agentOwnsPopupFrom(contents)
       const background = details.disposition === 'background-tab'
       // Its request would be refused too; denied here, the address never reaches the tab strip.
-      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
+      if (agentSecrets.watches(contents) && agentSecrets.contains(details.url, contents))
         return { action: 'deny' }
       const adopt = canAdoptPopup(contents, details.url)
       // Only Chromium can carry a form POST with its initiator; never reissue one as a GET.
@@ -3772,9 +3778,7 @@ function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
     const timeout = setTimeout(() => stopLoad(true), TAB_RESTORE_TIMEOUT_MS)
     try {
       // An unloaded tab gets its whole history back, as Chrome restores a discarded tab.
-      const load = history
-        ? contents.navigationHistory.restore(history)
-        : contents.loadURL(pending.url)
+      const load = history ? restoreTabHistory(contents, history) : contents.loadURL(pending.url)
       void Promise.resolve(load).then(
         () => finish(true),
         () => finish(false)
@@ -3783,6 +3787,34 @@ function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
       finish(false)
     }
   })
+}
+
+/**
+ * Loads a tab's saved history back. Electron's `navigationHistory.restore` swaps the tab's
+ * user-agent override for one without client-hint metadata (electron/electron#55246), which
+ * empties `navigator.userAgentData` in the restored page while its requests still carry the
+ * hints. Setting the same user agent again as the restored page's navigation starts puts the
+ * metadata back; Chromium takes a user-agent change made there without reloading the page.
+ */
+async function restoreTabHistory(
+  contents: WebContents,
+  history: NonNullable<AgentTab['restoreHistory']>
+): Promise<void> {
+  const userAgent = contents.getUserAgent()
+  const reapply = ({
+    isMainFrame,
+    isSameDocument,
+  }: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
+    if (!isMainFrame || isSameDocument) return
+    contents.removeListener('did-start-navigation', reapply)
+    contents.setUserAgent(userAgent)
+  }
+  contents.on('did-start-navigation', reapply)
+  try {
+    await contents.navigationHistory.restore(history)
+  } finally {
+    contents.removeListener('did-start-navigation', reapply)
+  }
 }
 
 function createPendingTabRestore(tab: AgentTab, url: string): PendingTabRestore {
@@ -4722,12 +4754,25 @@ export function getTabsState(): BrowserTabsState {
   }
 }
 
-/** Tool-facing tab list whose active marker follows the agent cursor. */
+/**
+ * Tool-facing tab list whose active marker follows the agent cursor. Each tab's title and address
+ * are struck of the passwords that apply to that tab, since a password the user entered applies
+ * only where it was entered.
+ */
 export function getAutomationTabsState(): BrowserTabsState {
   const automationTabId = automationTab()?.id ?? null
+  const contentsById = new Map(tabs.map((tab) => [tab.id, tab.view.webContents]))
   return {
     scopeId: getBrowserScopeId(),
-    tabs: listTabs().map((tab) => ({ ...tab, active: tab.tabId === automationTabId })),
+    tabs: listTabs().map((tab) => {
+      const source = contentsById.get(tab.tabId)
+      return {
+        ...tab,
+        title: agentSecrets.redact(tab.title, source),
+        url: agentSecrets.redact(tab.url, source),
+        active: tab.tabId === automationTabId,
+      }
+    }),
     activeTabId: automationTabId,
     automationTabId,
     automationActive: currentScope.automationActive,

@@ -9,8 +9,10 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TerminalRunResult } from '@sim/terminal-protocol'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { TerminalService } from '@/main/terminal'
+import { spawnTerminalPty } from '@/main/terminal/pty'
+import { buildShellLaunch, detectShell } from '@/main/terminal/shell-integration'
 
 /**
  * The agent terminal against the real Windows shells: node-pty's ConPTY, the PowerShell and Git
@@ -94,11 +96,23 @@ Start-Process -WindowStyle Hidden -FilePath (Join-Path $PSHOME 'powershell.exe')
 Start-Sleep -Seconds 120
 `
 
+/** Uses what the scripts above and Stop's process lookup do, so their files are read too. */
+const FIRST_LAUNCH_SCRIPT = `[Console]::TreatControlCAsInput = $true
+Set-Content -LiteralPath (Join-Path $PSScriptRoot 'first-launch') -Value $PID
+Test-Path -LiteralPath $PSScriptRoot | Out-Null
+(Get-Date).AddSeconds(1) | Out-Null
+Get-CimInstance -ClassName Win32_Process | ForEach-Object { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } | Out-Null
+Start-Process -Wait -WindowStyle Hidden -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Milliseconds 1'
+`
+
 /** Enough runs that output lost to a reordering ConPTY (a quarter of runs or more) shows. */
 const OUTPUT_RUNS = 12
 
 /** A shell's first start on a cold CI runner, then the Stop escalation, take a while. */
 const SHELL_TEST_TIMEOUT_MS = 90_000
+
+/** For every shell's first launch together, on a runner whose disk is still busy after boot. */
+const FIRST_LAUNCHES_TIMEOUT_MS = 600_000
 
 function scratchDirectory(): string {
   return realpathSync.native(mkdtempSync(join(tmpdir(), 'sim-windows-shell-')))
@@ -130,8 +144,74 @@ async function run(
   return response.result as TerminalRunResult
 }
 
+/** The shell `finishFirstLaunch` is waiting on, stopped after the suite if that never finished. */
+let firstLaunch: ReturnType<typeof spawnTerminalPty> | null = null
+
+/**
+ * Launches `shell` as the app does and uses it once, waiting however long that takes. A fresh
+ * runner reads a shell's files from its system disk the first time, while Windows is still busy
+ * with that disk after boot; that has held each PowerShell launch for 25 s, minutes on end. Only
+ * the pages a launch touches stay in memory, so nothing short of a real launch reads them all.
+ */
+async function finishFirstLaunch(shell: ShellUnderTest): Promise<void> {
+  const kind = detectShell(shell.path)
+  if (!kind) throw new Error(`${shell.name} is not a shell Sim supports`)
+  const scratch = scratchDirectory()
+  const script = join(scratch, 'first-launch.ps1')
+  writeFileSync(script, FIRST_LAUNCH_SCRIPT)
+  const env = { ...process.env, TERM: 'xterm-256color' } as Record<string, string>
+  const pty = spawnTerminalPty({
+    platform: 'win32',
+    shellPath: shell.path,
+    args: buildShellLaunch(kind, join(scratch, 'integration'), 'first-launch', env).args,
+    cols: 80,
+    rows: 24,
+    cwd: scratch,
+    env,
+  })
+  let output = ''
+  pty.onData((data) => {
+    output += data
+  })
+  firstLaunch = pty
+  const exited = new Promise<void>((resolve) =>
+    pty.onExit(() => {
+      firstLaunch = null
+      resolve()
+    })
+  )
+  const promptDrawn = (count: number) =>
+    Promise.race([
+      vi.waitFor(() => expect(output.split(']633;B;first-launch').length - 1).toBe(count), {
+        timeout: FIRST_LAUNCHES_TIMEOUT_MS,
+        interval: 50,
+      }),
+      exited.then(() => {
+        throw new Error(`${shell.name} exited before prompt ${count}: ${JSON.stringify(output)}`)
+      }),
+    ])
+
+  const helper = `${shell.quote(WINDOWS_POWERSHELL)} -NoProfile -ExecutionPolicy Bypass -File ${shell.quote(script)}`
+  const commands = [shell.succeed(0), shell.fail, shell.failingCmdlet, `${shell.call} ${helper}`]
+  let prompts = 1
+  await promptDrawn(prompts)
+  for (const command of commands) {
+    if (!command) continue
+    pty.write(`${command.trim()}\r`)
+    await promptDrawn(++prompts)
+  }
+  pty.write('exit\r')
+  await exited
+}
+
 describe.runIf(process.platform === 'win32')('the agent terminal on Windows', () => {
   let service: TerminalService | null = null
+
+  beforeAll(async () => {
+    for (const shell of SHELLS) if (existsSync(shell.path)) await finishFirstLaunch(shell)
+  }, FIRST_LAUNCHES_TIMEOUT_MS)
+
+  afterAll(() => firstLaunch?.kill())
 
   afterEach(() => {
     service?.dispose()

@@ -16,7 +16,7 @@ import { updateRow } from '@/lib/table'
 import { namedRowMapper } from '@/lib/table/cell-format'
 import { buildIdByName, rowDataNameToId } from '@/lib/table/column-keys'
 import { signalTableRowsChanged } from '@/lib/table/events'
-import { performDeleteTableRow } from '@/lib/table/orchestration'
+import { performDeleteTableRow, recordTableRowChange } from '@/lib/table/orchestration'
 import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { createExactEmptyTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import {
@@ -31,6 +31,7 @@ import {
   checkRateLimit,
   checkWorkspaceScope,
   createRateLimitResponse,
+  requireRateLimitPrincipal,
   requireWorkspaceRequestActor,
   tableAccessPrincipal,
   v1ValidationErrorResponse,
@@ -175,6 +176,11 @@ export const PATCH = withRouteHandler(async (request: NextRequest, context: RowR
     if (!updatedRow) {
       return NextResponse.json({ error: 'Row not found' }, { status: 404 })
     }
+    recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+      op: 'update',
+      rowId: updatedRow.id,
+      rowsUpdated: Object.keys(patchData).length > 0 ? 1 : 0,
+    })
     // Auto-dispatch for user edits is handled inside `updateRow` (mode: 'new').
     // Firing a second mode: 'incomplete' dispatch here would race with it AND
     // bulk-clear sibling-group outputs.
@@ -247,6 +253,11 @@ export const DELETE = withRouteHandler(async (request: NextRequest, context: Row
 
     // Live-collab: tell open viewers the change landed so they refetch.
     signalTableRowsChanged(tableId)
+    recordTableRowChange(requireRateLimitPrincipal(rateLimit), result.table, {
+      op: 'delete',
+      rowId,
+      rowsDeleted: 1,
+    })
 
     return NextResponse.json({
       success: true,

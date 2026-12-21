@@ -15,17 +15,17 @@ vi.mock('@/lib/credentials/application/organization-account-workspaces', () => (
   listOrganizationAccountWorkspaces: { execute: accountWorkspaces },
 }))
 
-vi.mock('@/lib/sim-search/live/application', () => ({
+vi.mock('@/lib/knowledge/live/application', () => ({
   listLiveSearchAccounts: { execute: liveAccounts },
 }))
 
 vi.mock('@/lib/mothership/chat/organization-chats', () => mothershipOrganizationChatsMock)
-vi.mock('@/lib/knowledge/application/personal-search-integrations', () => ({
+vi.mock('@/ee/sim-search/application/personal-search-integrations', () => ({
   listPersonalSearchIntegrations: { execute: listIntegrations },
 }))
 
-import type { listPersonalSearchIntegrations } from '@/lib/knowledge/application/personal-search-integrations'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
+import type { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
 
 const authorizeChat = mothershipOrganizationChatsMockFns.mockAuthorizeOrganizationChatDelegation
 

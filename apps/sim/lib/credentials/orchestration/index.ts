@@ -49,6 +49,7 @@ import {
   ServiceAccountSecretError,
   verifyAndBuildServiceAccountSecret,
 } from '@/lib/credentials/service-account-secret'
+import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import {
   getTokenServiceAccountDomainDefault,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -60,7 +61,6 @@ import {
   KeylessCredentialRefusedError,
 } from '@/lib/credentials/workload-identity/subject'
 import { invalidateEffectiveDecryptedEnvCache } from '@/lib/environment/utils'
-import { findSlackSearchInstallation } from '@/lib/knowledge/application/slack-search/repository'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
   AWS_SERVICE_ACCOUNT_PROVIDER_ID,

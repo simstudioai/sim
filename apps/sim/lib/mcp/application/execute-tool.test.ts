@@ -7,6 +7,7 @@ import {
   createDelegatedPrincipal,
   createExecutorPrincipal,
 } from '@sim/testing/factories/principal.factory'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { mcpServiceMock, mcpServiceMockFns } from '@sim/testing/mocks/mcp-service.mock'
 import {
   permissionCheckMock,
@@ -29,6 +30,7 @@ vi.mock('@sim/workflow-persistence/load', () => ({
   loadWorkflowFromNormalizedTablesRaw: hoisted.loadWorkflow,
 }))
 
+vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/uploads/contexts/workspace', () => workspaceUploadsMock)
 vi.mock('@/lib/mcp/queries', () => ({ getWorkspaceMcpServer: hoisted.getServer }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
@@ -305,6 +307,35 @@ describe('executeMcpToolUseCase', () => {
     ).rejects.toThrow('socket hang up')
 
     expect(mocks.executeTool).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['succeeded', () => mocks.executeTool.mockResolvedValueOnce({ content: [] })],
+    ['failed', () => mocks.executeTool.mockResolvedValueOnce({ isError: true, content: [] })],
+    ['failed', () => mocks.executeTool.mockRejectedValueOnce(new Error('private detail'))],
+  ])('records a sent call once as %s', async (status, answer) => {
+    auditMockFns.mockRecordAudit.mockClear()
+    answer()
+    const input = {
+      workspaceId: WORKSPACE.workspaceId,
+      serverId: SERVER.id,
+      toolName: 'lookup',
+      arguments: { count: 1 },
+    }
+    await executeMcpToolUseCase
+      .execute({ principal: PRINCIPAL, input: { ...input, checkOnly: true } })
+      .catch(() => undefined)
+    expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+
+    await executeMcpToolUseCase.execute({ principal: PRINCIPAL, input }).catch(() => undefined)
+
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledOnce()
+    const [entry] = auditMockFns.mockRecordAudit.mock.calls[0]
+    expect(entry).toMatchObject({
+      action: 'tool.executed',
+      metadata: { mcpServerId: SERVER.id, status },
+    })
+    expect(JSON.stringify(entry)).not.toContain('private detail')
   })
 
   it('checks a held-back call against the server’s tools without sending it, reporting its hints', async () => {

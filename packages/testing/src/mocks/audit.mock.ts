@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { vi } from 'vitest'
 
 /**
@@ -6,10 +7,14 @@ import { vi } from 'vitest'
  * would make the workspace graph cyclic. Keep it in sync when an action is added.
  */
 const AuditAction = {
+  ACCESS_DENIED: 'access.denied',
   ACCOUNT_DELETED: 'account.deleted',
   AUTH_LOGIN_SUCCEEDED: 'auth.login_succeeded',
   AUTH_LOGIN_FAILED: 'auth.login_failed',
   AUTH_LOGOUT: 'auth.logout',
+  AUTH_IDENTITY_LINKED: 'auth.identity_linked',
+  AUTH_REFRESH_TOKEN_REUSED: 'auth.refresh_token_reused',
+  AUTH_SECOND_FACTOR_REQUIRED: 'auth.second_factor_required',
   AUTH_IMPERSONATION_STARTED: 'auth.impersonation_started',
   AUTH_IMPERSONATION_ENDED: 'auth.impersonation_ended',
   AUTH_SESSIONS_REVOKED: 'auth.sessions_revoked',
@@ -25,6 +30,7 @@ const AuditAction = {
   API_KEY_CREATED: 'api_key.created',
   API_KEY_UPDATED: 'api_key.updated',
   API_KEY_REVOKED: 'api_key.revoked',
+  API_KEY_REJECTED: 'api_key.rejected',
   PERSONAL_API_KEY_CREATED: 'personal_api_key.created',
   PERSONAL_API_KEY_REVOKED: 'personal_api_key.revoked',
   ORGANIZATION_API_KEY_CREATED: 'organization_api_key.created',
@@ -32,19 +38,27 @@ const AuditAction = {
   ORGANIZATION_WEBHOOK_CREATED: 'organization_webhook.created',
   ORGANIZATION_WEBHOOK_UPDATED: 'organization_webhook.updated',
   ORGANIZATION_WEBHOOK_DELETED: 'organization_webhook.deleted',
+  ORGANIZATION_WEBHOOK_DISABLED: 'organization_webhook.disabled',
   ORGANIZATION_WEBHOOK_SECRET_ROTATED: 'organization_webhook.secret_rotated',
   ORGANIZATION_WEBHOOK_REDELIVERY_REQUESTED: 'organization_webhook.redelivery_requested',
+  OAUTH_APP_AUTHORIZED: 'oauth_app.authorized',
   OAUTH_APP_REVOKED: 'oauth_app.revoked',
   BYOK_KEY_CREATED: 'byok_key.created',
   BYOK_KEY_UPDATED: 'byok_key.updated',
   BYOK_KEY_DELETED: 'byok_key.deleted',
   CHAT_DEPLOYED: 'chat.deployed',
   CHAT_UPDATED: 'chat.updated',
+  ASSISTANT_ACTION_REVIEWED: 'assistant_action.reviewed',
   CHAT_DELETED: 'chat.deleted',
   CHAT_PASSWORD_VIEWED: 'chat.password_viewed',
+  CHAT_ACCESS_FAILED: 'chat.access_failed',
+  CHANGELOG_RELEASE_PUBLISHED: 'changelog_release.published',
+  CHANGELOG_RELEASE_UPDATED: 'changelog_release.updated',
   CUSTOM_BLOCK_PUBLISHED: 'custom_block.published',
   CUSTOM_BLOCK_UPDATED: 'custom_block.updated',
   CUSTOM_BLOCK_DELETED: 'custom_block.deleted',
+  DASHBOARD_CREATED: 'dashboard.created',
+  DASHBOARD_UPDATED: 'dashboard.updated',
   CUSTOM_TOOL_CREATED: 'custom_tool.created',
   CUSTOM_TOOL_UPDATED: 'custom_tool.updated',
   CUSTOM_TOOL_DELETED: 'custom_tool.deleted',
@@ -53,6 +67,9 @@ const AuditAction = {
   DATA_DRAIN_DELETED: 'data_drain.deleted',
   DATA_DRAIN_RAN: 'data_drain.ran',
   DATA_DRAIN_TESTED: 'data_drain.tested',
+  DATA_DRAIN_FAILED: 'data_drain.failed',
+  DATA_DRAIN_RECOVERED: 'data_drain.recovered',
+  DATA_RETENTION_APPLIED: 'data_retention.applied',
   CREDIT_PURCHASED: 'credit.purchased',
   CREDIT_ISSUED: 'credit.issued',
   INVOICE_PAYMENT_SUCCEEDED: 'invoice.payment_succeeded',
@@ -75,9 +92,13 @@ const AuditAction = {
   SPONSORSHIP_CONVERTED: 'subscription.sponsorship_converted',
   CONNECTOR_DOCUMENT_RESTORED: 'connector_document.restored',
   CONNECTOR_DOCUMENT_EXCLUDED: 'connector_document.excluded',
+  DESKTOP_TOOL_CALL_CLAIMED: 'desktop_tool_call.claimed',
+  DESKTOP_TOOL_CALL_COMPLETED: 'desktop_tool_call.completed',
   TOOL_EXECUTED: 'tool.executed',
+  TOOL_PERMISSION_DECIDED: 'tool.permission_decided',
   SEARCH_API_CALLED: 'search_api.called',
   DOCUMENT_UPLOADED: 'document.uploaded',
+  DOCUMENT_DOWNLOADED: 'document.downloaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
   DOCUMENT_KEPT: 'document.kept',
@@ -85,27 +106,15 @@ const AuditAction = {
   DOCUMENT_RESTORED: 'document.restored',
   ENVIRONMENT_UPDATED: 'environment.updated',
   ENVIRONMENT_DELETED: 'environment.deleted',
-  /**
-   * Secret provenance
-   *
-   * Recorded when a run proceeded on data whose secret provenance nobody wrote down. The value
-   * crossing into a model could not be checked against the workspace's secrets, so a secret it
-   * carries would not have been redacted. Deliberately an audit entry rather than a refusal:
-   * blocking the run would strand the workspace on data it can no longer read, so the risk is
-   * surfaced to the people who own the secrets instead.
-   */
   SECRET_PROVENANCE_UNRECORDED: 'secret_provenance.unrecorded',
   FILE_UPLOADED: 'file.uploaded',
   FILE_UPDATED: 'file.updated',
   FILE_DELETED: 'file.deleted',
-  /**
-   * Irreversible destruction of a file's row and stored bytes. Deliberately not
-   * a reuse of {@link FILE_DELETED}, which records the recoverable archive step.
-   */
   FILE_RESTORED: 'file.restored',
   FILE_MOVED: 'file.moved',
   FILE_SHARED: 'file.shared',
   FILE_SHARE_DISABLED: 'file.share_disabled',
+  FILE_SHARE_ACCESS_FAILED: 'file.share_access_failed',
   FILE_DOWNLOADED: 'file.downloaded',
   FILE_REVERTED: 'file.reverted',
   FILE_VERSION_DELETED: 'file.version_deleted',
@@ -120,12 +129,15 @@ const AuditAction = {
   INVITATION_RESENT: 'invitation.resent',
   INVITATION_REVOKED: 'invitation.revoked',
   INVITATION_UPDATED: 'invitation.updated',
+  INBOX_UPDATED: 'inbox.updated',
+  INBOX_SENDER_ADDED: 'inbox.sender_added',
+  INBOX_SENDER_REMOVED: 'inbox.sender_removed',
   CONNECTOR_CREATED: 'connector.created',
   CONNECTOR_UPDATED: 'connector.updated',
   CONNECTOR_DELETED: 'connector.deleted',
   CONNECTOR_SYNCED: 'connector.synced',
-  GLEAN_IMPORT_STARTED: 'glean_import.started',
   CONNECTOR_RESTORED: 'connector.restored',
+  GLEAN_IMPORT_STARTED: 'glean_import.started',
   KNOWLEDGE_BASE_CREATED: 'knowledge_base.created',
   KNOWLEDGE_BASE_UPDATED: 'knowledge_base.updated',
   KNOWLEDGE_BASE_DELETED: 'knowledge_base.deleted',
@@ -152,6 +164,7 @@ const AuditAction = {
   CREDENTIAL_RECONNECTED: 'credential.reconnected',
   CREDENTIAL_DELETED: 'credential.deleted',
   CREDENTIAL_ACCESSED: 'credential.accessed',
+  CREDENTIAL_REFRESH_FAILED: 'credential.refresh_failed',
   CREDENTIAL_MEMBER_ADDED: 'credential_member.added',
   CREDENTIAL_MEMBER_REMOVED: 'credential_member.removed',
   CREDENTIAL_MEMBER_ROLE_CHANGED: 'credential_member.role_changed',
@@ -163,6 +176,7 @@ const AuditAction = {
   ORGANIZATION_CREATED: 'organization.created',
   ORGANIZATION_UPDATED: 'organization.updated',
   ORGANIZATION_DELETED: 'organization.deleted',
+  ORGANIZATION_USAGE_EXPORTED: 'organization.usage_exported',
   ORGANIZATION_SESSION_POLICY_UPDATED: 'organization.session_policy.updated',
   ORGANIZATION_SSO_POLICY_UPDATED: 'organization.sso_policy.updated',
   ORGANIZATION_TWO_FACTOR_POLICY_UPDATED: 'organization.two_factor_policy.updated',
@@ -201,19 +215,15 @@ const AuditAction = {
   ACCESS_GRANT_MEMBER_ADDED: 'access_grant_member.added',
   ACCESS_GRANT_MEMBER_REMOVED: 'access_grant_member.removed',
   ACCESS_GRANT_MEMBER_UPDATED: 'access_grant_member.updated',
-
   PERMISSION_GROUP_CREATED: 'permission_group.created',
   PERMISSION_GROUP_UPDATED: 'permission_group.updated',
   PERMISSION_GROUP_DELETED: 'permission_group.deleted',
-  PERMISSION_GROUP_MEMBER_ADDED: 'permission_group_member.added',
-  PERMISSION_GROUP_MEMBER_REMOVED: 'permission_group_member.removed',
   PERMISSION_ACCESS_REQUEST_CREATED: 'permission_access_request.created',
   PERMISSION_ACCESS_REQUEST_FULFILLED: 'permission_access_request.fulfilled',
   PERMISSION_ACCESS_REQUEST_DECLINED: 'permission_access_request.declined',
   PERMISSION_ACCESS_REQUEST_CANCELLED: 'permission_access_request.cancelled',
   PERMISSION_ACCESS_REQUEST_CLOSED: 'permission_access_request.closed',
   PERMISSION_ACCESS_REQUEST_SETTINGS_CHANGED: 'permission_access_request.settings_changed',
-
   PROJECT_CREATED: 'project.created',
   PROJECT_UPDATED: 'project.updated',
   PROJECT_ARCHIVED: 'project.archived',
@@ -239,6 +249,7 @@ const AuditAction = {
   WEBHOOK_CREATED: 'webhook.created',
   WEBHOOK_DELETED: 'webhook.deleted',
   WEBHOOK_UPDATED: 'webhook.updated',
+  WEBHOOK_REQUEST_REJECTED: 'webhook.request_rejected',
   WORKFLOW_CREATED: 'workflow.created',
   WORKFLOW_UPDATED: 'workflow.updated',
   WORKFLOW_DELETED: 'workflow.deleted',
@@ -255,6 +266,12 @@ const AuditAction = {
   WORKFLOW_VARIABLES_UPDATED: 'workflow.variables_updated',
   WORKFLOW_PUBLIC_API_TOGGLED: 'workflow.public_api_toggled',
   WORKFLOW_EXPORTED: 'workflow.exported',
+  WORKFLOW_RUN_LOGS_EXPORTED: 'workflow.run_logs_exported',
+  WORKFLOW_RUN_RESUMED: 'workflow.run_resumed',
+  USER_BANNED: 'user.banned',
+  USER_UNBANNED: 'user.unbanned',
+  USER_CREATED: 'user.created',
+  USER_PLATFORM_ROLE_CHANGED: 'user.platform_role_changed',
   WORKSPACE_CREATED: 'workspace.created',
   WORKSPACE_UPDATED: 'workspace.updated',
   WORKSPACE_DELETED: 'workspace.deleted',
@@ -264,6 +281,7 @@ const AuditAction = {
   WORKSPACE_FORK_ROLLED_BACK: 'workspace.fork_rolled_back',
   WORKSPACE_FORK_UNLINKED: 'workspace.fork_unlinked',
   WORKSPACE_FORK_SYNC_DEFAULT_CHANGED: 'workspace.fork_sync_default_changed',
+  WORKSPACE_FORK_MAPPINGS_UPDATED: 'workspace.fork_mappings_updated',
   WORKSPACE_EXPORTED: 'workspace.exported',
   WORKSPACE_USAGE_BUDGET_CHANGED: 'workspace.usage_budget_changed',
   SCIM_CONNECTION_ENABLED: 'scim_connection.enabled',
@@ -271,6 +289,8 @@ const AuditAction = {
   SCIM_CONNECTION_SETTINGS_UPDATED: 'scim_connection.settings_updated',
   SCIM_CREDENTIAL_ISSUED: 'scim_credential.issued',
   SCIM_CREDENTIAL_REVOKED: 'scim_credential.revoked',
+  SCIM_CREDENTIAL_REJECTED: 'scim_credential.rejected',
+  SCIM_RECONCILED: 'scim_connection.reconciled',
   SCIM_USER_PROVISIONED: 'scim_user.provisioned',
   SCIM_USER_UPDATED: 'scim_user.updated',
   SCIM_USER_DEACTIVATED: 'scim_user.deactivated',
@@ -294,13 +314,16 @@ const AuditResourceType = {
   AWS_MARKETPLACE_LICENSE: 'aws_marketplace_license',
   BILLING: 'billing',
   BYOK_KEY: 'byok_key',
+  CHANGELOG_RELEASE: 'changelog_release',
   CHAT: 'chat',
   CONNECTOR: 'connector',
   CREDENTIAL: 'credential',
   CREDENTIAL_GROUP: 'credential_group',
   CUSTOM_BLOCK: 'custom_block',
   CUSTOM_TOOL: 'custom_tool',
+  DASHBOARD: 'dashboard',
   DATA_DRAIN: 'data_drain',
+  DESKTOP_DEVICE: 'desktop_device',
   DOCUMENT: 'document',
   ENVIRONMENT: 'environment',
   FILE: 'file',
@@ -355,6 +378,7 @@ export const auditMockFns = {
   mockRecordAuditBatch: vi.fn(),
   mockRecordAuditOnce: vi.fn(async (_id: string, _params: unknown): Promise<void> => undefined),
   mockRecordAuditRollup: vi.fn(),
+  mockRecordAccessDenied: vi.fn(),
   mockWithAuditRollupScope: vi.fn(<T>(work: () => Promise<T>): Promise<T> => work()),
 }
 
@@ -372,6 +396,8 @@ export const auditMock = {
   recordAuditBatch: auditMockFns.mockRecordAuditBatch,
   recordAuditOnce: auditMockFns.mockRecordAuditOnce,
   recordAuditRollup: auditMockFns.mockRecordAuditRollup,
+  recordAccessDenied: auditMockFns.mockRecordAccessDenied,
+  servedRequest: () => undefined,
   withAuditRollupScope: auditMockFns.mockWithAuditRollupScope,
   /**
    * Real implementation, not a stub: callers under test derive their audit
@@ -379,6 +405,13 @@ export const auditMock = {
    */
   auditUpdatedFields: (updateValues: object): string[] =>
     Object.keys(updateValues).filter((key) => key !== 'updatedAt'),
+  /** Real implementation, for the same reason as `auditUpdatedFields`. */
+  auditChanges: (before: Record<string, unknown>, after: Record<string, unknown>) =>
+    Object.keys(after)
+      .filter(
+        (field) => after[field] !== undefined && !isDeepStrictEqual(before[field], after[field])
+      )
+      .map((field) => ({ field, from: before[field] ?? null, to: after[field] })),
   AuditAction,
   AuditResourceType,
   ADMIN_API_ACTOR_ID: 'admin-api',

@@ -25,7 +25,6 @@ import { Admin } from '@/app/workspace/[workspaceId]/settings/components/admin/a
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { Mothership } from '@/app/workspace/[workspaceId]/settings/components/mothership/mothership'
 import { Sandboxes } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/sandboxes'
-import { TeamManagement } from '@/app/workspace/[workspaceId]/settings/components/team-management/team-management'
 import { ScimSection } from '@/ee/scim/components/scim-section'
 import { scimKeys } from '@/ee/scim/hooks/scim'
 import { SessionPolicySettings } from '@/ee/session-policy/components/session-policy-settings'
@@ -808,47 +807,6 @@ it.each([
     useSettingsDirtyStore.getState().requestLeave(() => {})
     useSettingsDirtyStore.getState().confirmLeave()
   })
-  expectLeave(true)
-})
-
-it('keeps generated organization defaults clean while protecting authored recovery fields', async () => {
-  seedDeploymentShape({ ...getDeploymentShape(), billingEnabled: true })
-  authClientMockFns.mockUseSession.mockReturnValue({
-    data: { user: { id: 'user-a', name: 'Example' } },
-    isPending: false,
-  })
-  client.setQueryData(organizationKeys.detail('missing-org'), null)
-  client.setQueryData(organizationKeys.rosterSearch('missing-org', ''), {
-    pages: [
-      {
-        success: true,
-        data: { members: [], pendingInvitations: [], workspaces: [] },
-        nextCursor: null,
-      },
-    ],
-    pageParams: [undefined],
-  })
-  client.setQueryData(subscriptionKeys.user(false), {
-    ...PRO_BILLING,
-    data: { ...PRO_BILLING.data, plan: 'team', isPro: false, isTeam: true },
-  })
-  await render(<TeamManagement organizationId='missing-org' billingHref='/billing' />)
-  const name = input('#team-name-field').value
-  const slug = input('#orgSlug').value
-  expect(name).not.toBe('')
-  expectLeave(true)
-  edit('#team-name-field', 'Authored team')
-  expectLeave(false)
-  edit('#team-name-field', name)
-  expectLeave(true)
-  edit('#orgSlug', 'authored-url')
-  expectLeave(false)
-  act(() => {
-    useSettingsDirtyStore.getState().requestLeave(() => {})
-    useSettingsDirtyStore.getState().confirmLeave()
-  })
-  expect(input('#team-name-field').value).toBe(name)
-  expect(input('#orgSlug').value).toBe(slug)
   expectLeave(true)
 })
 

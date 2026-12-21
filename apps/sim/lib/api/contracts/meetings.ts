@@ -1,3 +1,8 @@
+import {
+  MEET_SPEAKERS_PATH,
+  meetSpeakersAnswerSchema,
+  meetSpeakersSchema,
+} from '@sim/browser-extension-protocol'
 import { IMPORT_SOURCES } from '@sim/db/constants'
 import { toWellFormed } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
@@ -5,22 +10,26 @@ import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import {
+  MEETING_AUDIO_MAX_BYTES,
+  MEETING_AUDIO_TIMELINE_MAX,
   MEETING_MAX_DURATION_MS,
   MEETING_SEGMENT_BATCH_MAX,
   MEETING_SEGMENT_TEXT_MAX_LENGTH,
+  MEETING_SEQ_MAX,
   MEETING_SPEAKER_BATCH_MAX,
+  MEETING_SPEAKER_NAME_MAX_LENGTH,
+  MEETING_SPEAKER_TURN_BATCH_MAX,
+  MEETING_SPEAKERS_MAX,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
 
-/** More lines than any three-hour meeting has. */
-const MAX_SEQ = 1_000_000
 const MAX_CAPTURE = 1_000
 
 const params = z.object({ id: organizationIdSchema })
 export const meetingParams = params.extend({ meetingId: z.uuid() })
 
 export const capture = z.number().int().min(1).max(MAX_CAPTURE)
-const seq = z.number().int().min(0).max(MAX_SEQ)
+const seq = z.number().int().min(0).max(MEETING_SEQ_MAX)
 const offsetMs = z
   .number()
   .transform((ms) => Math.min(Math.max(Math.round(ms), 0), MEETING_MAX_DURATION_MS))
@@ -32,7 +41,26 @@ const title = z
   .transform(withoutNul)
   .pipe(z.string().trim().min(1).max(MEETING_TITLE_MAX_LENGTH))
 const status = z.enum(['recording', 'paused', 'processing', 'ready', 'failed'])
+const track = z.enum(['me', 'others'])
+/** A voice speech-to-text told apart on the other people's track, as the recorder numbers it. */
+const speakerLabel = z.string().regex(/^Speaker [1-9]\d{0,2}$/)
+/** What a voice is called, as its owner, the meeting app or speech-to-text gave it. */
+const speakerName = z
+  .string()
+  .transform(withoutNul)
+  .pipe(z.string().trim().min(1).max(MEETING_SPEAKER_NAME_MAX_LENGTH))
 const timeZone = z.string().max(100).refine(isValidTimezone, 'Unknown time zone')
+
+/**
+ * Someone the meeting app showed speaking (`speaking`), or in a call of two (`roster`), from
+ * `startMs` to `endMs` in meeting time.
+ */
+const speakerTurn = z.object({
+  kind: z.enum(['speaking', 'roster']),
+  name: speakerName,
+  startMs: offsetMs,
+  endMs: offsetMs,
+})
 
 const recordingSchema = z.object({
   id: z.string(),
@@ -41,6 +69,11 @@ const recordingSchema = z.object({
   capture: z.number().int(),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  /**
+   * What the meeting's speech sessions should be biased toward now, as its event links and its
+   * title changes. Only a heartbeat sends it; absent means no change.
+   */
+  keyterms: z.array(z.string()).optional(),
 })
 const recordingResponse = {
   mode: 'json' as const,
@@ -57,7 +90,7 @@ const lineSchema = z
     seq,
     capture,
     kind: z.enum(['speech', 'gap']),
-    track: z.enum(['me', 'others']),
+    track,
     text: z
       .string()
       .transform((value) =>
@@ -129,13 +162,32 @@ export const appendMeetingLinesContract = defineRouteContract({
       lines: z.array(lineSchema).max(MEETING_SEGMENT_BATCH_MAX),
       /** Who speech-to-text has since decided spoke lines already stored. The last one sent holds. */
       speakers: z
-        .array(z.object({ seq, label: z.string().regex(/^Speaker [1-9]\d{0,2}$/) }))
+        .array(z.object({ seq, label: speakerLabel }))
         .max(MEETING_SPEAKER_BATCH_MAX)
         .default([]),
+      /**
+       * What speech-to-text has inferred the voices are called, from what was said. The last name
+       * sent for a voice holds, unless its owner named it.
+       */
+      speakerNames: z
+        .array(z.object({ label: speakerLabel, name: speakerName }))
+        .max(MEETING_SPEAKERS_MAX)
+        .default([]),
+      /**
+       * Who the meeting app showed speaking, to name the voices by. Sent again, one is kept once;
+       * one that ends no later than it starts, once its times are clamped, is dropped.
+       */
+      speakerTurns: z
+        .array(speakerTurn)
+        .max(MEETING_SPEAKER_TURN_BATCH_MAX)
+        .default([])
+        .transform((turns) => turns.filter(({ startMs, endMs }) => endMs > startMs)),
     })
-    .refine(({ lines, speakers }) => lines.length + speakers.length > 0, {
-      message: 'Send at least one line or speaker',
-    }),
+    .refine(
+      ({ lines, speakers, speakerNames, speakerTurns }) =>
+        lines.length + speakers.length + speakerNames.length + speakerTurns.length > 0,
+      { message: 'Send at least one line, speaker, speaker name or speaker turn' }
+    ),
   response: {
     mode: 'json',
     schema: z.object({
@@ -146,6 +198,14 @@ export const appendMeetingLinesContract = defineRouteContract({
     }),
   },
   error: recorderError,
+})
+
+/** The browser extension's account of who Google Meet showed speaking, for the call being recorded. */
+export const recordMeetSpeakersContract = defineRouteContract({
+  method: 'POST',
+  path: MEET_SPEAKERS_PATH,
+  body: meetSpeakersSchema,
+  response: { mode: 'json', schema: meetSpeakersAnswerSchema },
 })
 
 export const meetingHeartbeatContract = defineRouteContract({
@@ -161,13 +221,78 @@ export const stopMeetingContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/meetings/[meetingId]/stop',
   params: meetingParams,
-  body: z.object({ capture }),
+  body: z.object({
+    capture,
+    /**
+     * The audio the recorder holds of this capture, which it uploads if Sim asks. Absent from
+     * recorders that keep none, and from those before audio was kept.
+     */
+    audio: z
+      .object({
+        tracks: z
+          .array(z.object({ track, bytes: z.number().int().min(1).max(MEETING_AUDIO_MAX_BYTES) }))
+          .min(1)
+          .max(2),
+      })
+      .optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       meeting: recordingSchema,
       /** Whether it can still go on, which depends on how it ended. */
       resumable: z.boolean(),
+      /**
+       * Where to upload the audio Sim will transcribe again. Absent when it wants none: the
+       * recorder then deletes what it holds.
+       */
+      audio: z
+        .object({
+          uploads: z.array(
+            z.object({
+              track,
+              url: z.string(),
+              headers: z.record(z.string(), z.string()),
+              expiresAt: z.iso.datetime(),
+            })
+          ),
+        })
+        .optional(),
+    }),
+  },
+  error: recorderError,
+})
+
+/** Says whether a capture's audio was uploaded, for Sim to transcribe it again. */
+export const reportMeetingAudioContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings/[meetingId]/audio',
+  params: meetingParams,
+  body: z.object({
+    capture,
+    track,
+    /** `unavailable`: it will not be uploaded, so Sim goes on without it. */
+    outcome: z.enum(['uploaded', 'unavailable']),
+    /** How long the audio is. */
+    durationMs: z.number().int().min(1).max(MEETING_MAX_DURATION_MS).optional(),
+    bytes: z.number().int().min(1).max(MEETING_AUDIO_MAX_BYTES).optional(),
+    /** Where each stretch of the file falls in the meeting, in file order. */
+    timeline: z
+      .array(
+        z.object({
+          fileMs: z.number().int().min(0).max(MEETING_MAX_DURATION_MS),
+          meetingMs: z.number().int().min(0).max(MEETING_MAX_DURATION_MS),
+        })
+      )
+      .min(1)
+      .max(MEETING_AUDIO_TIMELINE_MAX)
+      .optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      /** False when Sim no longer wants it; the recorder deletes it either way. */
+      accepted: z.boolean(),
     }),
   },
   error: recorderError,
@@ -178,7 +303,18 @@ export const resumeMeetingContract = defineRouteContract({
   path: '/api/organizations/[id]/meetings/[meetingId]/resume',
   params: meetingParams,
   body: z.object({ capture, deviceId }),
-  response: recordingResponse,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      meeting: recordingSchema,
+      /**
+       * The lowest line number and speaker number nothing in the meeting holds. A capture
+       * transcribed again took numbers the recorder does not know of.
+       */
+      nextSeq: z.number().int().min(0),
+      nextSpeaker: z.number().int().min(1),
+    }),
+  },
   error: recorderError,
 })
 
@@ -259,10 +395,23 @@ const meetingDetailSchema = z.object({
     .nullable(),
   /** The people invited to it, its organizer first. */
   attendees: z.array(attendeeSchema),
+  /**
+   * What the voices on the other people's track are called, where that is known: given by the
+   * owner, or else shown speaking by the meeting app or inferred by speech-to-text, both of which
+   * are `inferred`. Defaults for servers that predate it.
+   */
+  speakers: z
+    .array(z.object({ label: z.string(), name: z.string(), source: z.enum(['inferred', 'owner']) }))
+    .default([]),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),
   /** Where the transcript reached its size limit and ends; null when it did not. */
   transcriptFullAtMs: z.number().int().nullable(),
+  /**
+   * Goes up when lines were replaced by a second transcription, so what was read of the transcript
+   * must be read again. Defaults for servers that predate it.
+   */
+  transcriptRevision: z.number().int().default(0),
   /** For the owner's Mac to offer Resume; null for everyone else. */
   recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
 })
@@ -288,6 +437,15 @@ export const updateMeetingContract = defineRouteContract({
   response: meetingResponse,
 })
 
+/** The owner names a voice, or with `name` null takes back the name they gave it. */
+export const nameMeetingSpeakerContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/meetings/[meetingId]/speakers',
+  params: meetingParams,
+  body: z.object({ label: speakerLabel, name: speakerName.nullable() }),
+  response: meetingResponse,
+})
+
 export const deleteMeetingContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/organizations/[id]/meetings/[meetingId]',
@@ -308,6 +466,8 @@ const transcriptLineSchema = z.object({
   kind: z.enum(['speech', 'gap']),
   track: z.enum(['me', 'others']),
   speakerLabel: z.string().nullable(),
+  /** What the voice is called, where known. Defaults for servers that predate it. */
+  speakerName: z.string().nullable().default(null),
   text: z.string(),
   startMs: z.number().int(),
   endMs: z.number().int(),
@@ -318,7 +478,7 @@ export const readMeetingTranscriptContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/meetings/[meetingId]/transcript',
   params: meetingParams,
-  query: z.object({ afterSeq: z.coerce.number().int().min(0).max(MAX_SEQ).optional() }),
+  query: z.object({ afterSeq: z.coerce.number().int().min(0).max(MEETING_SEQ_MAX).optional() }),
   response: {
     mode: 'json',
     schema: z.object({

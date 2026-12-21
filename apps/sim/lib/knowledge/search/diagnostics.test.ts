@@ -8,6 +8,8 @@ import { ResponseAborted } from 'next/dist/server/web/spec-extension/adapters/ne
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   describeSearchRequest,
   documentKindLabel,
@@ -18,8 +20,6 @@ import {
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
-import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 

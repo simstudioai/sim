@@ -405,7 +405,6 @@ it('applies the Files capability to shared Project writes without blocking priva
     createdBy: payerId,
     name: 'Files denied',
     config: { hideFilesTab: true },
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),

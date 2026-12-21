@@ -123,15 +123,15 @@ function requireRateLimitUserId(rateLimit: RateLimitResult): string {
 }
 
 /**
- * The user whose permission group governs this request, or `null` when none
- * does.
+ * The person whose grants count toward this request's workspace group, or `null`
+ * when no person acts, so the workspace's group applies alone.
  *
- * The v1 reading of the rule `capabilityGovernedPrincipalUserId` states in
+ * The v1 reading of the rule `workspaceCapabilitySubject` states in
  * `@/lib/core/application`: `rateLimit.userId` is present for BOTH key kinds,
- * and for a workspace key it is the key's creator. `keyType` is the
- * authoritative signal, and this is the one place v1 reads it for that purpose,
- * so {@link resolveCapabilityRefusal}, {@link tableAccessPrincipal} and the log
- * field projection cannot drift.
+ * and for a workspace key it is the key's creator, never the subject. `keyType`
+ * is the authoritative signal, and this is the one place v1 reads it for that
+ * purpose, so {@link resolveCapabilityRefusal}, {@link tableAccessPrincipal} and
+ * the log field projection cannot drift.
  *
  * `scripts/check-capability-subject.ts` is written in terms of this name and
  * asserts every v1 capability subject came from it; rename them together.
@@ -141,14 +141,10 @@ export function capabilityGovernedUserId(rateLimit: RateLimitResult): string | n
 }
 
 /**
- * The {@link TableAccessPrincipal} for a v1 table request.
- *
- * `/api/v1/tables/**` shares `checkAccess` with the raw internal table routes,
- * which gate `tables.use` inside it. Those routes reject `x-api-key` outright,
- * so every caller there is a person; v1's are API keys, and a workspace key must
- * reach the table ungated. Built here rather than at each of the fourteen v1
- * handlers, so the decision stays in the same module as every other `keyType`
- * policy.
+ * The {@link TableAccessPrincipal} for a v1 table request: a personal key is its
+ * person, a workspace key is gated by the workspace's group alone. Built here
+ * rather than at each v1 handler, so the decision stays in the same module as
+ * every other `keyType` policy.
  */
 export function tableAccessPrincipal(rateLimit: RateLimitResult): TableAccessPrincipal {
   const userId = requireRateLimitUserId(rateLimit)
@@ -340,13 +336,10 @@ export type V1RouteCapability = StaticPermissionGroupCapability | 'none'
 /**
  * The permission-group gate for a v1 route, as a structured failure.
  *
- * Only a personal key carries capabilities. A workspace key authorizes as the
- * workspace and has no user, so there is no group to resolve — and its
- * `rateLimit.userId` is the key's *creator*, a bystander whose group must not
- * govern every caller of a shared credential. That is the same reasoning the
- * `workspace_api_key` branch of `authorizeWorkspaceOperation` applies; the
- * escape is closed at the door instead, because minting a workspace key is
- * itself capability-gated.
+ * The workspace's group decides for every key. A personal key's grants count; a
+ * workspace key's `rateLimit.userId` is the key's *creator*, a bystander, so it
+ * is held to the group alone, as the `workspace_api_key` branch of
+ * `authorizeWorkspaceOperation` holds it.
  *
  * No `permission-group-enforced:` annotation, because this gate names no
  * capability of its own: it applies whichever one the route declares, and every
@@ -369,9 +362,11 @@ async function resolveCapabilityRefusal(
 ): Promise<WorkspaceAccessError | null> {
   if (capability === 'none') return null
   const userId = capabilityGovernedUserId(rateLimit)
-  if (!userId) return null
-
-  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, { grants: true })))
+  if (
+    !(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, {
+      grants: userId !== null,
+    }))
+  )
     return null
 
   logger.warn('v1 request blocked by permission group', { workspaceId, userId, capability })

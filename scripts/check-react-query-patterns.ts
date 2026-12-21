@@ -13,7 +13,8 @@
  *                             two drift apart silently. `0` is exempt: it is a sentinel meaning "always
  *                             refetch", not a duration anyone tunes.
  *   3. inline-query-key     — `queryKey: ['literal', ...]` instead of a colocated key factory
- *   4. key-factory-no-root  — a `*Keys` factory in hooks/queries/** without an `all` root key
+ *   4. key-factory-no-root  — a `*Keys` factory in hooks/queries/** or ee/<feature>/hooks/** without
+ *                             an `all` root key
  *   5. key-fetch-arg-drift  — an identifier the queryFn forwards into the fetch (e.g. `workspaceId`)
  *                             that is absent from the queryKey, so distinct fetch args collide on one
  *                             cache entry. Conservative: only bare camelCase identifiers (never the
@@ -54,8 +55,11 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim')
 
-/** The shared query-hook layer, where every `*Keys` factory must expose an `all` root key. */
-const QUERY_HOOKS_PREFIX = 'apps/sim/hooks/queries/'
+/**
+ * The query-hook layers, where every `*Keys` factory must expose an `all` root key: the shared
+ * `hooks/queries/**` and each enterprise feature's own `ee/<feature>/hooks/**`.
+ */
+const QUERY_HOOKS_PATH = /^apps\/sim\/(?:hooks\/queries|ee\/[^/]+\/hooks)\//
 const SKIP_DIRS = new Set(['node_modules', '.next', '.turbo', 'coverage', 'dist', 'build'])
 const ALLOW = 'rq-lint-allow:'
 
@@ -88,7 +92,7 @@ const SUGGESTION: Record<Category, string> = {
   'inline-query-key':
     'use a colocated hierarchical key factory (entityKeys.list(id)) instead of an inline literal key',
   'key-factory-no-root':
-    'every *Keys factory in hooks/queries/** must expose an `all` root key for prefix invalidation',
+    'every *Keys factory in a query-hook layer must expose an `all` root key for prefix invalidation',
   'key-fetch-arg-drift':
     'every identifier the queryFn passes to fetch/requestJson must also appear in the queryKey — ' +
     'otherwise distinct fetch args collide on one cache entry (cross-tenant/param cache collision)',
@@ -545,8 +549,8 @@ export function scanFile(rel: string, content: string): Violation[] {
     }
   }
 
-  // 4: key factory must have an `all` root (hooks/queries/** only, excluding util key files that compose others)
-  if (rel.startsWith(QUERY_HOOKS_PREFIX)) {
+  // 4: key factory must have an `all` root (query-hook layers only)
+  if (QUERY_HOOKS_PATH.test(rel)) {
     KEYS_FACTORY.lastIndex = 0
     let k: RegExpExecArray | null = KEYS_FACTORY.exec(content)
     for (; k !== null; k = KEYS_FACTORY.exec(content)) {

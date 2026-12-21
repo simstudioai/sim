@@ -147,7 +147,7 @@ function setup(
     pickerHost,
     promptHost,
     agentActing: () => agent.acting,
-    agentDrives: () => agent.drives,
+    agentReaches: () => agent.drives,
   })
   return {
     agent,
@@ -356,7 +356,21 @@ describe('renderer credential chooser', () => {
     // The page is not guarded for the user's own fill, so their reveal toggle keeps working.
     expect(request).toMatchObject({ password: 'hunter2' })
     expect(request.agent).toBeUndefined()
-    expect(agentSecrets.redact('Your password: hunter2')).toBe('Your password: [redacted]')
+    expect(
+      agentSecrets.redact('Your password: hunter2', context.contents as unknown as WebContents)
+    ).toBe('Your password: [redacted]')
+  })
+
+  it('strikes what the user types into a password field until they clear it', () => {
+    const context = setup()
+    const contents = context.contents as unknown as WebContents
+    const typed = { origin: ORIGIN, fieldId: 'field-1' }
+    context.coordinator.notePasswordTyped(contents, { ...typed, password: 'hunter22' })
+    expect(agentSecrets.redact('Your password: hunter22', contents)).toBe(
+      'Your password: [redacted]'
+    )
+    context.coordinator.notePasswordTyped(contents, { ...typed, password: '' })
+    expect(agentSecrets.redact('Your password: hunter22', contents)).toBe('Your password: hunter22')
   })
 
   it('refuses an id that was not in the matching option list', async () => {

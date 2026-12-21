@@ -7,7 +7,7 @@ export interface MockUserAccessControlContext {
   permissionGroup: {
     id: string
     name: string
-    resolution: 'explicit-member' | 'all-members' | 'default'
+    resolution: 'workspace' | 'default'
   } | null
   config: Record<string, unknown> | null
 }

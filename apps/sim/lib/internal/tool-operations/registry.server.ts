@@ -2138,8 +2138,7 @@ registerFamily(handlerLoaders, PIPEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/pipedrive/execute-tool')).executePipedriveTool
 })
 registerFamily(handlerLoaders, ORGANIZATION_SEARCH_TOOL_IDS, async () => {
-  return (await import('@/lib/internal/organization-search/execute-tool'))
-    .executeOrganizationSearchTool
+  return (await import('@/ee/sim-search/internal/execute-tool')).executeOrganizationSearchTool
 })
 registerFamily(handlerLoaders, MEMORY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/memory/execute-tool')).executeMemoryTool

@@ -28,6 +28,7 @@ import {
   getMeetingContract,
   listMeetingsContract,
   type Meeting,
+  nameMeetingSpeakerContract,
   readMeetingTranscriptContract,
   restoreMeetingContract,
   updateMeetingContract,
@@ -62,10 +63,11 @@ const meetingKeys = {
     [...meetingKeys.all, organizationId, 'detail', meetingId] as const,
   meeting: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'meeting'] as const,
-  transcript: (organizationId: string, meetingId: string) =>
-    [...meetingKeys.detail(organizationId, meetingId), 'transcript'] as const,
-  transcriptNews: (organizationId: string, meetingId: string) =>
-    [...meetingKeys.detail(organizationId, meetingId), 'transcript-news'] as const,
+  /** Each revision is its own query, so lines replaced by a second transcription are read afresh. */
+  transcript: (organizationId: string, meetingId: string, revision: number) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'transcript', revision] as const,
+  transcriptNews: (organizationId: string, meetingId: string, revision: number) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'transcript-news', revision] as const,
   shares: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'shares'] as const,
   calendarEvents: (organizationId: string, meetingId: string) =>
@@ -184,11 +186,14 @@ function isTranscriptLive({ status, endedAt }: Pick<Meeting, 'status' | 'endedAt
  */
 export function useMeetingTranscript(
   organizationId: string,
-  meeting: Pick<Meeting, 'id' | 'status' | 'endedAt' | 'transcriptUnavailable'>,
+  meeting: Pick<
+    Meeting,
+    'id' | 'status' | 'endedAt' | 'transcriptUnavailable' | 'transcriptRevision'
+  >,
   enabled = true
 ) {
   const client = useQueryClient()
-  const queryKey = meetingKeys.transcript(organizationId, meeting.id)
+  const queryKey = meetingKeys.transcript(organizationId, meeting.id, meeting.transcriptRevision)
   const readable = enabled && meeting.transcriptUnavailable === null
   const read = async (afterSeq: number | undefined, signal: AbortSignal) => {
     try {
@@ -219,7 +224,7 @@ export function useMeetingTranscript(
   })
 
   /** Its data is when all of the transcript was last read again. */
-  const newsKey = meetingKeys.transcriptNews(organizationId, meeting.id)
+  const newsKey = meetingKeys.transcriptNews(organizationId, meeting.id, meeting.transcriptRevision)
   useQuery({
     queryKey: newsKey,
     enabled:
@@ -278,6 +283,19 @@ export function useRenameMeeting(organizationId: string, meetingId: string) {
       params: { id: organizationId, meetingId },
       body: { title },
     })
+  )
+}
+
+/** Names a voice on the other people's track, or with `name` null takes back the name given it. */
+export function useNameMeetingSpeaker(organizationId: string, meetingId: string) {
+  return useMeetingMutation(
+    organizationId,
+    meetingId,
+    (speaker: { label: string; name: string | null }) =>
+      requestJson(nameMeetingSpeakerContract, {
+        params: { id: organizationId, meetingId },
+        body: speaker,
+      })
   )
 }
 

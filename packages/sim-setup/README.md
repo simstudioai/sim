@@ -16,7 +16,7 @@ other resources in a running Sim workspace, use the separate
 ## Requirements
 
 - Node.js 20 or newer
-- Docker with the Compose plugin
+- Docker with Compose 2.24.4 or later
 - Ports `3000` and `3002` available
 - At least 12 GiB of system memory and 20 GB of free disk for a small installation
 
@@ -113,9 +113,6 @@ model provider is hidden. Existing knowledge bases that use another
 provider's embeddings stop working. The deployment needs an AWS role or keys with
 Bedrock access.
 
-For Docker Compose installations, `add` updates `.env` but does not recreate the
-application container. Run `npx sim-setup restart` afterward to apply it.
-
 ## Manage the installation
 
 Run commands from the installation directory, or pass `--dir <path>` to target a
@@ -124,7 +121,7 @@ specific installation:
 ```bash
 npx sim-setup status     # detected installations and their health
 npx sim-setup restart    # apply changes to .env
-npx sim-setup update     # upgrade to the pinned SIM_VERSION, or the newest release
+npx sim-setup update     # upgrade to the SIM_VERSION in .env (pins the newest if unset)
 npx sim-setup doctor     # check configuration and live dependencies
 npx sim-setup add email  # configure one capability, then run restart
 npx sim-setup desktop    # find the desktop installer for your deployment
@@ -147,13 +144,7 @@ credentials and API keys. A database backup restored without the matching keys
 contains data that Sim cannot decrypt.
 
 PostgreSQL data and, without object storage, uploaded files live in Docker
-volumes. These commands preserve them:
-
-- `start`
-- `stop`
-- `restart`
-- `update`
-- `down`
+volumes, which `start`, `stop`, `restart`, `update`, and `down` keep.
 
 `reset` deletes managed volumes first, then archives `.env` beside the
 installation. If Docker is not running, `reset` stops without changing anything.
@@ -163,26 +154,12 @@ Without object storage, uploaded files live in the `<project>_sim_uploads`
 volume, where `<project>` is the installation's Compose project name. Back it
 up with the database (the
 [backup guide](https://docs.sim.ai/platform/self-hosting/upgrades#back-up) has the
-commands), or configure object storage. Installations from before that volume
-kept uploads inside the application container; `update` warns and asks before
-recreating such a container.
+commands), or configure object storage.
 
 ## Production deployments
 
-The generated Compose installation is suitable for local evaluation and a
-single-node deployment. Before exposing it publicly, configure at least:
-
-- a public application URL and TLS reverse proxy (with `--url`, the wizard can
-  publish Sim on loopback for a proxy on the same host)
-- who can sign up: anyone who reaches the URL can, until you set `REGISTRATION_MODE`
-- database and `.env` backups
-- durable object storage for uploaded files
-- email delivery for invitations and email-based authentication
-- OAuth applications for integrations you plan to use
-- an upgrade procedure
-
-Work through [Go to production](https://docs.sim.ai/platform/self-hosting/production)
-for the full checklist.
+Before exposing an installation publicly, work through
+[Go to production](https://docs.sim.ai/platform/self-hosting/production).
 
 ## Working from the Sim source repository
 
@@ -203,9 +180,7 @@ Standalone npm use supports Docker Compose mode only. Development and Kubernetes
 modes need source-only files and are rejected outside a complete checkout.
 
 Dev mode publishes the managed PostgreSQL and Redis containers on `127.0.0.1`
-only. Containers created by an earlier version publish on every network
-interface; run `bun run sim-setup down` and then re-run setup to rebind them.
-Your data is kept.
+only.
 
 ## Help
 

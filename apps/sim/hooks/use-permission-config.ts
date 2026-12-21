@@ -22,6 +22,7 @@ import {
   type IntegrationAccessPolicyState,
   useIntegrationAccessPolicy,
 } from '@/hooks/use-integration-access'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 export interface PermissionConfigResult {
   config: PermissionGroupConfig
@@ -30,6 +31,12 @@ export interface PermissionConfigResult {
   isPermissionReady: boolean
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
+  /**
+   * The blocks the viewer may add: integrations the group allows, without the
+   * Generic Webhook trigger when the group withholds webhook triggers. For the
+   * add surfaces only (toolbar, search, tool pickers), never blocks already on
+   * the canvas.
+   */
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
   /**
    * Whether the viewer may use a capability, decided by the rule the server
@@ -143,13 +150,17 @@ export function usePermissionConfig(): PermissionConfigResult {
     [config.deniedTools]
   )
 
-  const filterBlocks = useMemo(() => {
-    return <T extends { type: string }>(blocks: T[]): T[] => {
-      return blocks.filter((block) => isBlockAllowed(block.type))
-    }
-  }, [isBlockAllowed])
-
   const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
+
+  const filterBlocks = useMemo(() => {
+    const webhookTriggersWithheld = !isCapabilityAllowed('triggers.webhook')
+    return <T extends { type: string }>(blocks: T[]): T[] =>
+      blocks.filter(
+        (block) =>
+          isBlockAllowed(block.type) &&
+          !(webhookTriggersWithheld && isGenericWebhookTrigger({ triggerId: block.type }))
+      )
+  }, [isBlockAllowed, isCapabilityAllowed])
 
   const isModelProviderAllowed = useMemo(
     () => (providerId: string) => {

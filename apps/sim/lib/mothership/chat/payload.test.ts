@@ -214,7 +214,7 @@ describe('buildIntegrationToolSchemas', () => {
   it('emits executeLocally for dynamic client tools only', async () => {
     mockGetHighestPrioritySubscription.mockResolvedValue({ plan: 'pro', status: 'active' })
 
-    const toolSchemas = await buildIntegrationToolSchemas('user-client')
+    const toolSchemas = await buildIntegrationToolSchemas('user-client', { grants: true })
     const gmailTool = toolSchemas.find((tool) => tool.name === 'gmail_send')
     const runTool = toolSchemas.find((tool) => tool.name === 'run_workflow')
 
@@ -228,7 +228,9 @@ describe('buildIntegrationToolSchemas', () => {
       return blockType !== 'gmail'
     })
 
-    const toolSchemas = await buildIntegrationToolSchemas('user-deployment-filter')
+    const toolSchemas = await buildIntegrationToolSchemas('user-deployment-filter', {
+      grants: true,
+    })
 
     expect(toolSchemas.some((tool) => tool.name === 'gmail_send')).toBe(false)
     expect(toolSchemas.some((tool) => tool.name === 'brandfetch_search')).toBe(true)
@@ -243,7 +245,7 @@ describe('buildIntegrationToolSchemas', () => {
 
     const toolSchemas = await buildIntegrationToolSchemas(
       'user-intersection',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace-1'
     )
 
@@ -257,7 +259,9 @@ describe('buildIntegrationToolSchemas', () => {
       (providerId: string) => providerId !== 'google-email'
     )
 
-    const toolSchemas = await buildIntegrationToolSchemas('user-limited-integration')
+    const toolSchemas = await buildIntegrationToolSchemas('user-limited-integration', {
+      grants: true,
+    })
     const gmailTool = toolSchemas.find((tool) => tool.name === 'gmail_send')
 
     expect(gmailTool).toBeDefined()
@@ -270,7 +274,7 @@ describe('buildIntegrationToolSchemas', () => {
     await expect(
       buildIntegrationToolSchemas(
         'user-permission-error',
-        { schemaSurface: 'copilot' },
+        { schemaSurface: 'copilot', grants: true },
         'workspace-1'
       )
     ).rejects.toThrow('permission backend unavailable')
@@ -281,9 +285,21 @@ describe('buildIntegrationToolSchemas', () => {
     mockGetHighestPrioritySubscription.mockResolvedValue({ plan: 'pro', status: 'active' })
     mockGetUserPermissionConfig.mockResolvedValueOnce({ allowedIntegrations: ['gmail'] })
 
-    await buildIntegrationToolSchemas('user-a', { schemaSurface: 'copilot' }, 'workspace-a')
-    await buildIntegrationToolSchemas('user-b', { schemaSurface: 'copilot' }, 'workspace-b')
-    await buildIntegrationToolSchemas('user-b', { schemaSurface: 'copilot' }, 'workspace-b')
+    await buildIntegrationToolSchemas(
+      'user-a',
+      { schemaSurface: 'copilot', grants: true },
+      'workspace-a'
+    )
+    await buildIntegrationToolSchemas(
+      'user-b',
+      { schemaSurface: 'copilot', grants: true },
+      'workspace-b'
+    )
+    await buildIntegrationToolSchemas(
+      'user-b',
+      { schemaSurface: 'copilot', grants: true },
+      'workspace-b'
+    )
 
     expect(mockCreateUserToolSchema).toHaveBeenCalledTimes(3)
   })
@@ -295,7 +311,7 @@ describe('buildIntegrationToolSchemas', () => {
       properties: { recipients: { type: 'array', items: { type: 'string' } } },
       required: ['recipients'],
     })
-    const first = await buildIntegrationToolSchemas('user-mutating')
+    const first = await buildIntegrationToolSchemas('user-mutating', { grants: true })
     first.push({ name: 'mcp-private-tool', description: '', input_schema: {} })
     expect(() => {
       ;(first[0].input_schema.properties as Record<string, unknown>).recipients = { type: 'number' }
@@ -305,7 +321,7 @@ describe('buildIntegrationToolSchemas', () => {
       first[0].description = 'forged'
     }).toThrow(TypeError)
 
-    const second = await buildIntegrationToolSchemas('user-reading')
+    const second = await buildIntegrationToolSchemas('user-reading', { grants: true })
     expect(second.map((tool) => tool.name)).toEqual([
       'gmail_send',
       'brandfetch_search',
@@ -326,9 +342,9 @@ describe('buildIntegrationToolSchemas', () => {
     const describeGmail = (tools: Array<{ name: string; description: string }>) =>
       tools.find((tool) => tool.name === 'gmail_send')?.description ?? ''
 
-    const free = await buildIntegrationToolSchemas('free-user')
-    const paid = await buildIntegrationToolSchemas('paid-user')
-    const freeAgain = await buildIntegrationToolSchemas('free-user')
+    const free = await buildIntegrationToolSchemas('free-user', { grants: true })
+    const paid = await buildIntegrationToolSchemas('paid-user', { grants: true })
+    const freeAgain = await buildIntegrationToolSchemas('free-user', { grants: true })
 
     expect(describeGmail(free)).toContain(tagline)
     expect(describeGmail(paid)).not.toContain(tagline)
@@ -343,12 +359,12 @@ describe('buildIntegrationToolSchemas', () => {
 
     const restricted = await buildIntegrationToolSchemas(
       'restricted-user',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace-shared'
     )
     const unrestricted = await buildIntegrationToolSchemas(
       'open-user',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace-shared'
     )
 
@@ -358,7 +374,9 @@ describe('buildIntegrationToolSchemas', () => {
 
   it('coalesces simultaneous catalog builds', async () => {
     const catalogs = await Promise.all(
-      Array.from({ length: 20 }, () => buildIntegrationToolSchemas('concurrent-user'))
+      Array.from({ length: 20 }, () =>
+        buildIntegrationToolSchemas('concurrent-user', { grants: true })
+      )
     )
     expect(mockGetHighestPrioritySubscription).toHaveBeenCalledTimes(1)
     expect(mockCreateUserToolSchema).toHaveBeenCalledTimes(3)
@@ -369,20 +387,22 @@ describe('buildIntegrationToolSchemas', () => {
     mockCreateUserToolSchema.mockImplementationOnce(() => {
       throw new Error('invalid tool schema')
     })
-    await expect(buildIntegrationToolSchemas('schema-failure')).rejects.toThrow(
+    await expect(buildIntegrationToolSchemas('schema-failure', { grants: true })).rejects.toThrow(
       'invalid tool schema'
     )
-    const recovered = await buildIntegrationToolSchemas('schema-failure')
+    const recovered = await buildIntegrationToolSchemas('schema-failure', { grants: true })
     expect(recovered).toHaveLength(3)
   })
 
   it('propagates subscription failures without caching a guessed catalog', async () => {
     mockGetHighestPrioritySubscription.mockRejectedValueOnce(new Error('billing unavailable'))
-    await expect(buildIntegrationToolSchemas('subscription-failure')).rejects.toThrow(
-      'billing unavailable'
-    )
+    await expect(
+      buildIntegrationToolSchemas('subscription-failure', { grants: true })
+    ).rejects.toThrow('billing unavailable')
     expect(mockCreateUserToolSchema).not.toHaveBeenCalled()
-    expect(await buildIntegrationToolSchemas('subscription-failure')).toHaveLength(3)
+    expect(
+      await buildIntegrationToolSchemas('subscription-failure', { grants: true })
+    ).toHaveLength(3)
   })
 
   it('rebuilds instead of serving a cache entry from the previous policy', async () => {
@@ -391,7 +411,7 @@ describe('buildIntegrationToolSchemas', () => {
 
     const before = await buildIntegrationToolSchemas(
       'user-policy',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace-policy'
     )
     expect(before.map((tool) => tool.name)).toContain('gmail_send')
@@ -405,7 +425,7 @@ describe('buildIntegrationToolSchemas', () => {
 
     const after = await buildIntegrationToolSchemas(
       'user-policy',
-      { schemaSurface: 'copilot' },
+      { schemaSurface: 'copilot', grants: true },
       'workspace-policy'
     )
     expect(after.map((tool) => tool.name)).not.toContain('gmail_send')
@@ -750,6 +770,7 @@ describe('Assistant payload', () => {
       schemaSurface: 'copilot',
       personalAccountsOnly: true,
       organizationId: 'org',
+      grants: true,
     })
     expect(tools).toHaveLength(1)
     expect(tools[0]).toMatchObject({
@@ -764,6 +785,7 @@ describe('Assistant payload', () => {
         schemaSurface: 'copilot',
         personalAccountsOnly: true,
         organizationId: 'org',
+        grants: true,
       })
     ).toEqual([])
   })
@@ -784,6 +806,7 @@ describe('Assistant payload', () => {
       schemaSurface: 'copilot' as const,
       personalAccountsOnly: true,
       organizationId: 'org',
+      grants: true,
     }
     const approved = await buildIntegrationToolSchemas('person', options)
     expect(approved.map((tool) => tool.name)).toEqual(['gmail_list_labels_v2'])
@@ -968,7 +991,6 @@ describe('desktop request capabilities', () => {
       mode: 'ask',
       model: 'gpt-6-astra',
       browser: true,
-      waitForUser: true,
       terminalCapable: true,
       desktopPlatform: 'win32',
       terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
@@ -980,7 +1002,6 @@ describe('desktop request capabilities', () => {
       computerUse: false,
       computerUseAppCommands: false,
       browser: true,
-      waitForUser: true,
       terminal: true,
       platform: 'win32',
       terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
@@ -988,23 +1009,6 @@ describe('desktop request capabilities', () => {
         { hostname: 'example.com', evidence: 'cookies', lastObservedAt: '2026-09-08' },
       ],
     })
-  })
-
-  it('offers the wait for the user only to a renderer that shows its Done button', async () => {
-    const payload = (waitForUser: boolean) =>
-      buildCopilotRequestPayload({
-        message: 'Sign in to my bank',
-        workspaceId: 'workspace',
-        userId: 'user',
-        userMessageId: 'message',
-        mode: 'agent',
-        model: 'gpt-6-astra',
-        browser: true,
-        waitForUser,
-      })
-    // A tab still on an older bundle advertises the browser but cannot show the button.
-    expect((await payload(false)).desktop?.waitForUser).toBe(false)
-    expect((await payload(true)).desktop?.waitForUser).toBe(true)
   })
 
   it('advertises native files in org mode independently of browser and terminal', async () => {
@@ -1023,7 +1027,6 @@ describe('desktop request capabilities', () => {
       computerUseAppCommands: false,
       localFiles: true,
       browser: false,
-      waitForUser: false,
       terminal: false,
       terminals: [],
       browserSessions: [],

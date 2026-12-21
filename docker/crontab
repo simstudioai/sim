@@ -113,7 +113,7 @@ SHELL=/bin/sh
 # cleanup-session-sandboxes: Stops idle chat workbenches and removes finished Kubernetes sandbox pods
 */5 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-session-sandboxes"
 
-# meetings-watchdog: Ends meeting recordings whose Mac has gone silent for ten minutes
+# meetings-watchdog: Ends meeting recordings whose Mac has gone silent for ten minutes, and deletes meeting audio kept past six hours
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/meetings-watchdog"
 
 # cleanup-meetings: Deletes expired meeting transcripts and purges deleted meetings

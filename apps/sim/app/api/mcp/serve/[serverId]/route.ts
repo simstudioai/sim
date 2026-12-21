@@ -38,11 +38,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
-import {
-  actionableApiKeyError,
-  PERSONAL_KEY_DENIED,
-  READ_ONLY_API_KEY_DENIED,
-} from '@/lib/api-key/policy-messages'
+import { actionableApiKeyError, READ_ONLY_API_KEY_DENIED } from '@/lib/api-key/policy-messages'
 import {
   mcpJsonRpcNotificationSchema,
   mcpJsonRpcRequestSchema,
@@ -67,7 +63,7 @@ import {
   type BillingAttributionSnapshot,
   resolveBillingAttribution,
 } from '@/lib/billing/core/attribution'
-import { ForbiddenOperationError, requireUserCredentialCapabilities } from '@/lib/core/application'
+import { userCredentialRefusalError } from '@/lib/core/application'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -661,31 +657,20 @@ async function authorizeMcpServeRequest(
 
   /**
    * The in-process execution service receives the resolved actor, not the
-   * caller's original credential type, so enforce the workspace personal-key
-   * policy at this authenticated MCP boundary. OAuth tokens are the same
-   * authorization class as personal keys.
+   * caller's original credential type, and this route never enters the
+   * workspace funnel, so it applies the funnel's credential checks here. OAuth
+   * tokens are the same authorization class as personal keys.
    */
-  const isUserCredential = isUserCredentialPrincipal(auth.principal)
-  if (isUserCredential && !server.workspaceAllowsPersonalApiKeys) {
-    return {
-      response: NextResponse.json({ error: PERSONAL_KEY_DENIED }, { status: 403 }),
-    }
-  }
-  /**
-   * permission-group-enforced: personal_api_key.use, oauth_apps.use, cli.use, oauth_apps.client —
-   * this route never enters the workspace funnel, so it applies the same credential checks
-   * the funnel does before running a workflow as the caller.
-   */
-  if (isUserCredentialPrincipal(auth.principal)) {
-    try {
-      await requireUserCredentialCapabilities(auth.principal, {
-        workspaceId: server.workspaceId,
-        workspaceOrganizationId: server.workspaceOrganizationId,
-        allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
-      })
-    } catch (error) {
-      if (!(error instanceof ForbiddenOperationError)) throw error
-      return { response: NextResponse.json({ error: error.message }, { status: 403 }) }
+  const { principal } = auth
+  const isUserCredential = isUserCredentialPrincipal(principal)
+  if (isUserCredential) {
+    const refusal = await userCredentialRefusalError(principal, {
+      workspaceId: server.workspaceId,
+      workspaceOrganizationId: server.workspaceOrganizationId,
+      allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
+    })
+    if (refusal) {
+      return { response: NextResponse.json({ error: refusal.message }, { status: 403 }) }
     }
   }
 
@@ -693,7 +678,7 @@ async function authorizeMcpServeRequest(
     executeAuthContext: {
       userId: auth.userId,
       useAuthenticatedUserAsActor: isUserCredential,
-      principal: auth.principal,
+      principal,
     },
   }
 }

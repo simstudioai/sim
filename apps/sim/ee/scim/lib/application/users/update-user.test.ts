@@ -232,7 +232,12 @@ describe('user updates', () => {
       organizationLock: 'shared',
     })
     expect(mocks.revokeSessions).not.toHaveBeenCalled()
-    expect(result.outcome).toEqual({ emailChanged: false, deactivated: true, reactivated: false })
+    expect(result.outcome).toEqual({
+      emailChanged: false,
+      deactivated: true,
+      reactivated: false,
+      changedFields: ['active'],
+    })
     const actions = mocks.recordAudit.mock.calls[0][0].entries.map(
       (entry: { action: string }) => entry.action
     )

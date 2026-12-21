@@ -111,7 +111,7 @@ const catalog = createAccessRequestCatalog({
 const group = {
   permissionGroupId: 'group',
   groupName: 'Restricted group',
-  resolution: 'explicit-member',
+  resolution: 'workspace',
   config: {
     ...DEFAULT_PERMISSION_GROUP_CONFIG,
     allowedModelProviders: [],

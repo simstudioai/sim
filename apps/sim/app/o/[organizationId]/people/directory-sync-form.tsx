@@ -102,6 +102,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='API token'
+              placeholder='Paste your token without SSWS'
               error={fieldErrors.token}
               inputType='password'
               value={secret}

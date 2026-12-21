@@ -32,7 +32,6 @@ import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-n
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
-import { SLACK_SEARCH_TURN_EVENT } from '@/lib/knowledge/application/slack-search/turn-event'
 import {
   KNOWLEDGE_CONNECTOR_CLEANUP_EVENT,
   KNOWLEDGE_CONNECTOR_DETACH_EVENT,
@@ -55,6 +54,7 @@ import {
   MEETING_DOC_RECONCILE_EVENT,
   MEETING_DOC_RETIRE_EVENT,
 } from '@/lib/meetings/documents/events'
+import { MEETING_BATCH_USAGE_EVENT, MEETING_REFINE_EVENT } from '@/lib/meetings/refine/event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
@@ -99,7 +99,9 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
+import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
 /**
@@ -124,8 +126,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
   {
     events: [SLACK_SEARCH_TURN_EVENT],
     load: async () => {
-      const { slackSearchOutboxHandlers } =
-        await import('@/lib/knowledge/application/slack-search/outbox')
+      const { slackSearchOutboxHandlers } = await import('@/ee/slack-search/application/outbox')
       return slackSearchOutboxHandlers
     },
   },
@@ -292,6 +293,14 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [DATA_DRAIN_FAILING_NOTICE_EVENT],
+    load: async () => {
+      const { dataDrainFailingNoticeOutboxHandlers } =
+        await import('@/ee/data-drains/lib/failure-notice')
+      return dataDrainFailingNoticeOutboxHandlers
+    },
+  },
+  {
     events: [INACTIVE_WORKSPACE_REPORT_EVENT],
     load: async () => {
       const { inactiveWorkspaceReportOutboxHandlers } =
@@ -449,6 +458,20 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     load: async () => {
       const { meetingSummaryOutboxHandlers } = await import('@/lib/meetings/summary/outbox')
       return meetingSummaryOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_REFINE_EVENT],
+    load: async () => {
+      const { meetingRefineOutboxHandlers } = await import('@/lib/meetings/refine/outbox')
+      return meetingRefineOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_BATCH_USAGE_EVENT],
+    load: async () => {
+      const { meetingBatchUsageOutboxHandlers } = await import('@/lib/meetings/refine/usage')
+      return meetingBatchUsageOutboxHandlers
     },
   },
   {

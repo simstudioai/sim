@@ -6,6 +6,8 @@ export interface SettingsSection {
   uiSection?: string
   cli?: string[]
   userSetup?: string
+  /** How the section's settings behave, for an agent acting on them. */
+  guidance?: string
 }
 
 /** Navigation hints are not grants. Each selected operation rechecks its actual role and entitlement. */
@@ -56,14 +58,27 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       uiSection: 'audit-logs',
       cli: ['audit-logs list', 'audit-logs get'],
     },
-    { id: 'access-control', label: 'Permission groups', uiSection: 'access-control' },
+    {
+      id: 'access-control',
+      label: 'Permission groups',
+      uiSection: 'access-control',
+      guidance:
+        'A workspace follows the one non-default group that lists it, else the default group, else no restrictions. A group governs everyone in its workspaces, owners and Admins included, and names no people: to give someone more, use a grant. A workspace can be in one non-default group, so move it by removing it from the other group first. Updating workspaceIds replaces the whole list, so read the group’s workspaces first and send every one to keep. Creating personal API keys, Search API, and signing in to OAuth apps or the CLI follow the default group plus grants that apply everywhere; using those credentials in a workspace is also checked against that workspace’s group and the person’s grants there.',
+    },
     {
       id: 'grants',
       label: 'Access grants and who has what',
       uiSection: 'grants',
-      cli: ['grants list', 'grants get', 'grants create', 'grants update', 'grants delete'],
+      guidance:
+        'A grant gives the people it names, or a directory group’s members, more access, optionally until an end date. In a workspace it turns on only items that workspace’s group marks Can request, everywhere or in chosen workspaces. Account items such as Search API and OAuth apps need a grant that applies everywhere. It counts only when that person is the one acting, never in schedule, webhook, workspace API key or public chat runs. To explain what someone can use and what decided it, read their effective access.',
     },
-    { id: 'requests', label: 'Access requests', uiSection: 'requests' },
+    {
+      id: 'requests',
+      label: 'Access requests',
+      uiSection: 'requests',
+      guidance:
+        'Preview and approve a permission request with the same outcome. Use `grant`, which gives only the requester the item and is what Settings offers first, unless the admin asks to change the group for everyone it governs (`policy`, which applies when outcome is omitted).',
+    },
     {
       id: 'sim-links',
       label: 'Links',

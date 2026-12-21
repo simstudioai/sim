@@ -59,6 +59,7 @@ export const executeLlmTool: InternalToolOperationHandler = async (request) => {
       headers: request.headers,
       requestId: request.requestId,
       executionId: request.context.executionId,
+      auditContext: request.context,
       signal: request.signal,
     })
     request.signal?.throwIfAborted()

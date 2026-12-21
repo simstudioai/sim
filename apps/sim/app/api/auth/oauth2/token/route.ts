@@ -110,6 +110,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       refreshToken,
       requestedScopes: parseRequestedScopes(parsed.value.form),
       ...(resource !== null && { resource }),
+      request,
     })
     if (!result.success) {
       return oauthProtocolErrorResponse(

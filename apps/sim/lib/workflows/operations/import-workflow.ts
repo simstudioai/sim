@@ -67,16 +67,14 @@ export interface ImportWorkflowParams {
   /** Legacy attribution field: who the created workflow is recorded against. */
   userId: string
   /**
-   * The person whose permission group judges the payload's block types, or
-   * `null` when no group governs the caller — a workspace API key, which
-   * `workflows.import` allows and which has no user at all.
+   * The person importing, whose grants count toward the workspace's group when
+   * `capabilityHoldsGrants` says so, or `null` when no person acts — a workspace
+   * API key, held to the group alone.
    *
    * Deliberately not {@link ImportWorkflowParams.userId}. That one is an
    * attribution field: for a workspace key it holds the billing owner (the
-   * application path) or the key's creator (v1), and running either one's
-   * integration allowlist against a shared key's import would refuse it on a
-   * bystander's policy — and break the key outright once that person's group
-   * changed.
+   * application path) or the key's creator (v1), a bystander whose grants must
+   * not reach a shared key's import.
    */
   capabilityUserId: string | null
   /** Whether `capabilityUserId` is the person acting, so their access grants count. */
@@ -314,14 +312,12 @@ async function executeImportWorkflowIntoWorkspace(
    * this is the only place the workspace's integration allowlist is consulted
    * before the graph becomes a stored workflow.
    */
-  const withheldBlockType = capabilityUserId
-    ? await findWithheldBlockType({
-        userId: capabilityUserId,
-        grants: capabilityHoldsGrants,
-        workspaceId,
-        blocks: Object.values(workflowState.blocks),
-      })
-    : null
+  const withheldBlockType = await findWithheldBlockType({
+    userId: capabilityUserId,
+    grants: capabilityHoldsGrants,
+    workspaceId,
+    blocks: Object.values(workflowState.blocks),
+  })
   if (withheldBlockType) {
     return {
       success: false,
@@ -378,12 +374,11 @@ async function executeImportWorkflowIntoWorkspace(
          * The same subject the pre-check above used. The pre-check stays because
          * it renders this door's own 403 before the shell workflow row is
          * created — a refusal after that point would have to roll the row back —
-         * and the two agree by construction: both read `capabilityUserId`, and
-         * an import with no governed user passes `null` to both.
+         * and the two agree by construction: both read `capabilityUserId`.
          */
         {
           workspaceId,
-          subjectUserId: capabilityUserId ?? null,
+          subjectUserId: capabilityUserId,
           subjectHoldsGrants: capabilityHoldsGrants,
         },
         tx

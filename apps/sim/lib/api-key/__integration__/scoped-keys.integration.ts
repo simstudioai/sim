@@ -10,6 +10,7 @@ import {
   type PersonalApiKeyScope,
 } from '@sim/db/personal-api-key-scopes'
 import {
+  accessGrant,
   apiKey,
   auditLog,
   copilotChats,
@@ -24,7 +25,6 @@ import {
   organization,
   organizationMemberActivityDaily,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -33,6 +33,7 @@ import {
   workflowMcpServer,
   workspace,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { authMock, authMockFns } from '@sim/testing'
 import {
@@ -52,9 +53,9 @@ vi.mock('@/lib/core/utils/after-response', () => ({
   afterResponse: (task: () => Promise<void>) => void afterResponses.push(task()),
 }))
 /** The real search, which a test can make return more than a surface may hand on. */
-vi.mock('@/lib/knowledge/application/organization-tools', async (importOriginal) => {
+vi.mock('@/ee/sim-search/application/organization-tools', async (importOriginal) => {
   const original =
-    await importOriginal<typeof import('@/lib/knowledge/application/organization-tools')>()
+    await importOriginal<typeof import('@/ee/sim-search/application/organization-tools')>()
   return { ...original, searchOrganizationSources: vi.fn(original.searchOrganizationSources) }
 })
 /** The model worker is the one part of an answer no test can run. */
@@ -75,14 +76,11 @@ import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { readKnowledgeDocument } from '@/lib/knowledge/application/documents'
-import { searchOrganizationSources } from '@/lib/knowledge/application/organization-tools'
 import { searchKnowledge } from '@/lib/knowledge/application/search'
-import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
 import { mintDelegationToken } from '@/lib/mothership/chat/delegation'
 import { flushMemberActivity } from '@/lib/organizations/member-activity/record'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
 import { createPermissionGroupRecord } from '@/lib/permission-groups/group-manager'
-import { addPermissionGroupMemberRecord } from '@/lib/permission-groups/member-manager'
 import { authorizeWorkspaceSettingsSection } from '@/lib/settings/application/workspace-section-access'
 import { GET as jobStatus } from '@/app/api/jobs/[jobId]/route'
 import { GET as mcpDiscover } from '@/app/api/mcp/discover/route'
@@ -121,6 +119,8 @@ import { GET as pausedRun } from '@/app/api/workflows/[id]/paused/[executionId]/
 import { GET as pausedRuns } from '@/app/api/workflows/[id]/paused/route'
 import { GET as readWorkflow } from '@/app/api/workflows/[id]/route'
 import { GET as workflowStatus } from '@/app/api/workflows/[id]/status/route'
+import { searchOrganizationSources } from '@/ee/sim-search/application/organization-tools'
+import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'
 
 const userId = generateId()
 const colleagueId = generateId()
@@ -452,8 +452,6 @@ async function offeredTools(key: string): Promise<string[]> {
 interface GroupFixture {
   config?: Record<string, unknown>
   isDefault?: boolean
-  membershipMode?: 'inherit' | 'explicit'
-  members?: string[]
   workspaces?: string[]
   organization?: string
 }
@@ -467,16 +465,8 @@ async function seedGroup(fixture: GroupFixture): Promise<string> {
     name: `Group ${id}`,
     createdBy: userId,
     isDefault: fixture.isDefault ?? false,
-    membershipMode: fixture.membershipMode ?? 'inherit',
     config: fixture.config ?? {},
   })
-  for (const memberUserId of fixture.members ?? [])
-    await db.insert(permissionGroupMember).values({
-      id: generateId(),
-      permissionGroupId: id,
-      organizationId: owner,
-      userId: memberUserId,
-    })
   for (const target of fixture.workspaces ?? [])
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),
@@ -485,6 +475,22 @@ async function seedGroup(fixture: GroupFixture): Promise<string> {
       workspaceId: target,
     })
   return id
+}
+
+interface GrantFixture {
+  userIds?: string[]
+  workspaces?: string[]
+  organization?: string
+}
+
+/** Gives the person `itemKey` through an access grant, everywhere unless `workspaces` are named. */
+function seedGrant(itemKey: string, fixture: GrantFixture = {}): Promise<string> {
+  return insertAccessGrantFixture(db, {
+    organizationId: fixture.organization ?? organizationId,
+    userIds: fixture.userIds ?? [userId],
+    itemKeys: [itemKey],
+    workspaceIds: fixture.workspaces,
+  })
 }
 
 async function setGroupConfig(groupId: string, config: Record<string, unknown>): Promise<void> {
@@ -502,6 +508,8 @@ async function withoutMembership(test: () => Promise<void>): Promise<void> {
 }
 
 const GRANT = { allowSearchApi: true }
+const SEARCH_ITEM = 'api:search'
+const API_KEYS_ITEM = 'feature:hideApiKeysTab'
 const GRANT_REFUSAL = 'PERMISSION_GROUP_CAPABILITY_BLOCKED'
 
 const refusalCode = (body: unknown) =>
@@ -619,6 +627,9 @@ describe('personal API key scopes in PostgreSQL', () => {
     await db
       .delete(permissionGroup)
       .where(inArray(permissionGroup.organizationId, [organizationId, otherOrganizationId]))
+    await db
+      .delete(accessGrant)
+      .where(inArray(accessGrant.organizationId, [organizationId, otherOrganizationId]))
     await db.delete(auditLog).where(inArray(auditLog.actorId, [userId, colleagueId]))
   })
 
@@ -738,53 +749,61 @@ describe('personal API key scopes in PostgreSQL', () => {
       for (const key of [assistantKey, generalKey]) expect(await auditEntries(key)).toHaveLength(0)
     })
 
-    it.each<[string, GroupFixture[], boolean]>([
-      ['no groups', [], false],
-      ['a default group without it', [{ isDefault: true }], false],
-      ['the default group', [{ isDefault: true, config: GRANT }], true],
+    it.each<[string, GroupFixture[], GrantFixture | null, boolean]>([
+      ['no groups', [], null, false],
+      ['a default group without it', [{ isDefault: true }], null, false],
+      ['the default group', [{ isDefault: true, config: GRANT }], null, true],
       [
-        'a group that names them, beside a default without it',
-        [{ isDefault: true }, { members: [userId], config: GRANT }],
-        true,
-      ],
-      [
-        'an identity-provider group that names them, whose restrictions stay with its workspaces',
+        'the default group, beside a workspace group whose restrictions stay with its workspace',
         [
-          {
-            membershipMode: 'explicit',
-            members: [userId],
-            config: { ...GRANT, hideKnowledgeBaseTab: true },
-          },
+          { isDefault: true, config: GRANT },
+          { workspaces: [workspaceId], config: { hideKnowledgeBaseTab: true } },
         ],
+        null,
+        true,
+      ],
+      ['a grant that applies everywhere', [{ isDefault: true }], {}, true],
+      [
+        'a grant that applies everywhere, beside the workspace group that governs them',
+        [{ isDefault: true }, { workspaces: [workspaceId] }],
+        {},
         true,
       ],
       [
-        'a group that names them beside the workspace group that governs them',
-        [
-          { members: [userId], workspaces: [workspaceId] },
-          { members: [userId], config: GRANT },
-        ],
-        true,
-      ],
-      ['a group that names someone else', [{ members: [colleagueId], config: GRANT }], false],
-      [
-        'an unnamed group on their workspace',
-        [{ workspaces: [workspaceId], config: GRANT }],
+        'a grant the default group withholds from requests',
+        [{ isDefault: true, config: { deniedAccessRequests: [SEARCH_ITEM] } }],
+        {},
         false,
       ],
       [
-        'an empty identity-provider group',
-        [{ membershipMode: 'explicit', workspaces: [workspaceId], config: GRANT }],
+        'a grant on their workspace only',
+        [{ isDefault: true }],
+        { workspaces: [workspaceId] },
+        false,
+      ],
+      ['a grant to someone else', [{ isDefault: true }], { userIds: [colleagueId] }, false],
+      [
+        'another organization’s grant',
+        [{ isDefault: true }],
+        { organization: otherOrganizationId },
         false,
       ],
       [
-        'another organization’s group that names them',
-        [{ organization: otherOrganizationId, members: [userId], config: GRANT }],
+        'a workspace group on their workspace that turns it on',
+        [{ isDefault: true }, { workspaces: [workspaceId], config: GRANT }],
+        null,
         false,
       ],
-      ['a malformed value', [{ isDefault: true, config: { allowSearchApi: 'true' } }], false],
-    ])('admits a key by grant: %s', async (_name, groups, admitted) => {
+      [
+        'a group on no workspace that turns it on',
+        [{ isDefault: true }, { config: GRANT }],
+        null,
+        false,
+      ],
+      ['a malformed value', [{ isDefault: true, config: { allowSearchApi: 'true' } }], null, false],
+    ])('admits a key by grant: %s', async (_name, groups, grant, admitted) => {
       for (const group of groups) await seedGroup(group)
+      if (grant) await seedGrant(SEARCH_ITEM, grant)
       for (const scopes of [['search:read'], null]) {
         const key = await seedKey(scopes)
         const response = await search({ key })
@@ -966,21 +985,15 @@ describe('personal API key scopes in PostgreSQL', () => {
     })
 
     it('stops at the next request once the grant is taken away', async () => {
-      const groupId = await seedGroup({ members: [userId], config: GRANT })
+      await seedGroup({ isDefault: true })
+      const grantId = await seedGrant(SEARCH_ITEM)
       const key = await seedKey(['search:read'])
       expect((await search({ key })).status).toBe(200)
-      await db
-        .delete(permissionGroupMember)
-        .where(eq(permissionGroupMember.permissionGroupId, groupId))
+      await db.delete(accessGrant).where(eq(accessGrant.id, grantId))
       expect((await search({ key })).status).toBe(403)
 
       /** The refused call leaves no entry; the one after it proves the writes were waited for. */
-      await db.insert(permissionGroupMember).values({
-        id: generateId(),
-        permissionGroupId: groupId,
-        organizationId,
-        userId,
-      })
+      await seedGrant(SEARCH_ITEM)
       expect((await search({ key })).status).toBe(200)
       await vi.waitFor(async () => expect(await auditEntries(key)).toHaveLength(2))
       for (const { metadata } of await auditEntries(key))
@@ -992,7 +1005,7 @@ describe('personal API key scopes in PostgreSQL', () => {
         isDefault: true,
         config: { disablePersonalApiKeys: true, hideApiKeysTab: true },
       })
-      await seedGroup({ members: [userId], config: GRANT })
+      await seedGrant(SEARCH_ITEM)
       const key = await seedKey(['search:read', 'assistant:use', 'api:write'])
       expect((await search({ key })).status).toBe(200)
       expect(await offeredTools(key)).toContain('search')
@@ -1278,30 +1291,33 @@ describe('personal API key scopes in PostgreSQL', () => {
       }
     })
 
-    it('lets a group that names the person allow General API keys the default group withholds', async () => {
-      await seedGroup({ isDefault: true, config: { hideApiKeysTab: true } })
-      /** A workspace group governing every member there names no one. */
+    it('lets a grant that applies everywhere allow General API keys the default group withholds', async () => {
+      const defaultGroupId = await seedGroup({ isDefault: true, config: { hideApiKeysTab: true } })
+      /** No other group counts at account level, even one that withholds nothing. */
       await seedGroup({ workspaces: [workspaceId] })
+      await seedGroup({})
+      /** Nor a grant on one workspace, to someone else, or in another organization. */
+      await seedGrant(API_KEYS_ITEM, { workspaces: [workspaceId] })
+      await seedGrant(API_KEYS_ITEM, { userIds: [colleagueId] })
+      await seedGrant(API_KEYS_ITEM, { organization: otherOrganizationId })
       expect((await list()).availableScopes).toEqual([])
       expect((await create(['api:write'])).status).toBe(403)
-      /** Neither does a group that names someone else, or one that withholds API keys too. */
-      await seedGroup({ members: [colleagueId] })
-      await seedGroup({ members: [userId], config: { hideApiKeysTab: true } })
-      /** Nor one that withholds using personal keys, or one in another organization. */
-      await seedGroup({ members: [userId], config: { disablePersonalApiKeys: true } })
-      await seedGroup({ organization: otherOrganizationId, members: [userId] })
-      expect((await list()).availableScopes).toEqual([])
 
-      /** A group that targets no workspace still grants its named members, as the docs suggest. */
-      const builders = await seedGroup({ members: [userId] })
+      const grantId = await seedGrant(API_KEYS_ITEM)
       expect((await list()).availableScopes).toEqual(['api:read', 'api:write'])
       expect((await create(['api:write'])).status).toBe(200)
-      /** Search still follows its own grant, which no group here gives. */
+      /** Search still follows its own grant, which nothing here gives. */
       expect((await create(['search:read'])).status).toBe(403)
 
-      await db
-        .delete(permissionGroupMember)
-        .where(eq(permissionGroupMember.permissionGroupId, builders))
+      /** A grant lifts only what the default group leaves requestable. */
+      await setGroupConfig(defaultGroupId, {
+        hideApiKeysTab: true,
+        deniedAccessRequests: [API_KEYS_ITEM],
+      })
+      expect((await list()).availableScopes).toEqual([])
+
+      await setGroupConfig(defaultGroupId, { hideApiKeysTab: true })
+      await db.delete(accessGrant).where(eq(accessGrant.id, grantId))
       expect((await list()).availableScopes).toEqual([])
       expect((await create(['api:write'])).status).toBe(403)
     })
@@ -1365,18 +1381,27 @@ describe('personal API key scopes in PostgreSQL', () => {
       })
     })
 
-    it('lets an admin approve people with a group that targets no workspace', async () => {
+    it('gives Search through a grant, never through a group that targets no workspace', async () => {
       await expect(
         createPermissionGroupRecord(organizationId, colleagueId, { name: 'No list' })
       ).rejects.toMatchObject({ code: 'validation' })
-      const group = await createPermissionGroupRecord(organizationId, colleagueId, {
+      await seedGroup({ isDefault: true })
+      await createPermissionGroupRecord(organizationId, colleagueId, {
         name: 'Approved for Search',
         workspaceIds: [],
         config: GRANT,
       })
       const key = await seedKey(['search:read'])
       expect((await search({ key })).status).toBe(403)
-      await addPermissionGroupMemberRecord(organizationId, group.id, userId, colleagueId)
+      await seedGrant(SEARCH_ITEM)
+      expect((await search({ key })).status).toBe(200)
+    })
+
+    it('gives Search through a grant in an organization with no default group', async () => {
+      await seedGroup({ workspaces: [workspaceId], config: GRANT })
+      const key = await seedKey(['search:read'])
+      expect((await search({ key })).status).toBe(403)
+      await seedGrant(SEARCH_ITEM)
       expect((await search({ key })).status).toBe(200)
     })
 

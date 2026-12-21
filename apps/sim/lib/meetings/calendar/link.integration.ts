@@ -25,6 +25,7 @@ import { linkMeetingCalendarEventContract } from '@/lib/api/contracts/meeting-ca
 import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import {
   linkMeetingCalendarEvent,
@@ -63,7 +64,6 @@ import {
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { searchMeetings } from '@/lib/meetings/search'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 
 const { accounts, linking } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')

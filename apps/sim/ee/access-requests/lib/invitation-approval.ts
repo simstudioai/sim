@@ -9,8 +9,9 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
+  isOrganizationPermissionRegimeActive,
   resolveVerifiedUserAccessControlContext,
-  resolveWorkspaceGroups,
+  resolveWorkspaceGroup,
 } from '@/lib/permission-groups/resolve.server'
 
 /**
@@ -81,7 +82,7 @@ export async function invitationNeedsApproval(
   if (needsInvitationApproval(approval)) return true
   const { organizationId } = approval
   if (!organizationId || approval.isApprover) return false
-  /** Leaving deletes their group memberships, so their own group no longer answers. */
+  /** Leaving ends their grants, so the workspace's group alone answers. */
   if (await readOrganizationRole(inviterId, organizationId, { executor })) return false
   if (
     (await resolveEffectiveWorkspacePermission(
@@ -131,8 +132,8 @@ export async function lockInvitationApprovalGroups(
 }
 
 /**
- * Whether any group governing someone in the organization's shared workspace requires invitation
- * approval there. For an inviter who has left the organization, whose own group is gone.
+ * Whether the group governing the organization's shared workspace requires invitation approval
+ * there. For an inviter who has left the organization, whose own grants no longer apply.
  */
 async function workspaceRequiresInvitationApproval(
   workspaceId: string,
@@ -144,8 +145,9 @@ async function workspaceRequiresInvitationApproval(
     .where(eq(workspace.id, workspaceId))
     .limit(1)
   if (!row?.organizationId || row.memberUserId) return false
-  const groups = await resolveWorkspaceGroups(row.organizationId, workspaceId, executor)
-  return groups.some((group) => group.config.invitationApproval === 'required')
+  if (!(await isOrganizationPermissionRegimeActive(row.organizationId, executor))) return false
+  const group = await resolveWorkspaceGroup(row.organizationId, workspaceId, executor)
+  return group?.config.invitationApproval === 'required'
 }
 
 /**

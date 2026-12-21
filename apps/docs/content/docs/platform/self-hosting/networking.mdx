@@ -139,7 +139,7 @@ GKE, ALB, and Azure Application Gateway each need a longer timeout for WebSocket
 
 ## Request size limits
 
-Requests must fit every layer: your reverse proxy, Next.js Proxy, and the route's body cap. Raising one layer does not raise the others.
+Requests must fit every layer: your reverse proxy and the app's body caps below. Raising one layer does not raise the others.
 
 | Variable | Default | Applies to |
 |---|---|---|
@@ -147,17 +147,15 @@ Requests must fit every layer: your reverse proxy, Next.js Proxy, and the route'
 | `CHAT_MAX_REQUEST_BYTES` | 220 MiB | Configured cap for the public deployed-chat endpoint; clamped to 10 MiB like the API routes |
 | `WEBHOOK_MAX_REQUEST_BYTES` | 10 MiB | Public webhook receiver endpoints |
 
-Most `/api` requests also pass through Next.js Proxy. The current app configuration leaves its `proxyClientMaxBodySize` at 10 MiB. Larger bodies are truncated to that buffer rather than automatically rejected by Next.js; the route may then fail to parse them. Receiving larger custom-route bodies requires changing `experimental.proxyClientMaxBodySize` in the app build, which increases per-request memory use. The shared JSON parser separately clamps contract-validated bodies to 10 MiB, so raising the Next.js buffer alone does not increase their limit. See [Next.js proxy body buffering](https://nextjs.org/docs/app/api-reference/config/next-config-js/proxyClientMaxBodySize).
+Most `/api` routes accept at most 10 MiB whatever these variables say; the variables can only lower that cap.
 
-A few routes skip Next.js Proxy and cap their own bodies: workspace source apply and plan (`POST /api/v2/workspaces/{workspaceId}/source` and `/source/plan`, up to 58 MB), and the desktop app's file imports (64 MiB) and browser file transfers (100 MiB). A reverse-proxy limit of 100 MiB clears every route; with a lower limit, those requests fail at the proxy.
+A few routes accept larger bodies, with caps of their own: workspace source apply and plan (`POST /api/v2/workspaces/{workspaceId}/source` and `/source/plan`, up to 58 MB), and the desktop app's file imports (64 MiB) and browser file transfers (100 MiB). A reverse-proxy limit of 100 MiB clears every route; with a lower limit, those requests fail at the proxy.
 
 With object storage, file uploads go from the browser straight to the bucket, so proxy limits matter only for chat attachments, API payloads, and webhook bodies. On local storage every upload goes through the proxy.
 
 ## Outbound connectivity
 
 Whether `HTTP_PROXY` / `HTTPS_PROXY` apply depends on the outbound path. The published images run Bun, whose default `fetch` honors `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`. The SSRF guard reads the same variables for every request it sends. Other paths build their own HTTP agent or are not HTTP.
-
-If you run the standalone build under Node instead, Node ignores these variables unless started with `NODE_USE_ENV_PROXY=1` (Node 22.21+ / 24.5+), so the `fetch`-based rows (model providers, Resend, Gmail sending, the desktop update feed, and the telemetry relay) stop being proxied. The Azure Blob, GCS, and Azure Communication Services SDKs still read the variables. See [Bun fetch](https://bun.sh/docs/runtime/networking/fetch) and [Node proxy configuration](https://nodejs.org/learn/http/enterprise-network-configuration).
 
 | Outbound path | Honors `HTTP_PROXY` / `HTTPS_PROXY` |
 |---|---|

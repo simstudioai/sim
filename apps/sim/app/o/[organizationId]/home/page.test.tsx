@@ -16,7 +16,7 @@ vi.mock('@/lib/mothership/chat/lifecycle', () => mothershipChatLifecycleMock)
 vi.mock('@/app/o/[organizationId]/integrations/integrations', () => ({
   OrganizationIntegrations: () => <div>Integrations</div>,
 }))
-vi.mock('@/app/o/[organizationId]/search/search', () => ({
+vi.mock('@/ee/sim-search/components/search/search', () => ({
   OrganizationSearch: () => <div>Standalone Search</div>,
 }))
 vi.mock('@/app/o/[organizationId]/components/organization-conversation', () => ({

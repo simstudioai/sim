@@ -59,7 +59,6 @@ import { hashApiKey } from '@/lib/api-key/crypto'
 import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
-import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
 import { forkChat } from '@/lib/mothership/chat/application/fork'
 import { listRecallChats } from '@/lib/mothership/chat/application/read-recall-chats'
 import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
@@ -71,6 +70,7 @@ import { GET as listCopilotChats } from '@/app/api/copilot/chats/route'
 import { POST as simMcpPost } from '@/app/api/mcp/route'
 import { POST as searchMcpPost } from '@/app/api/mcp/search/organizations/[organizationId]/route'
 import { POST as askAssistant } from '@/app/api/v2/organizations/[organizationId]/assistant/route'
+import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'
 
 const { mockRunHeadlessCopilotLifecycle: mockRun } = mothershipHeadlessLifecycleMockFns
 const userId = generateId()

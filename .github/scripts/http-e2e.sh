@@ -25,7 +25,8 @@ group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assist
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
-# install them while it waits for the production build rather than after it.
+# install them while it waits for the production build rather than after it. `--browser-engine` prints
+# the engine whose system packages the group needs, or nothing.
 case "$group" in
   scim) group_browsers=(chromium) ;;
   assistant-actions|organization-search|workflow-code-ui|sign-in-lockout) group_browsers=(--only-shell chromium) ;;
@@ -35,6 +36,10 @@ case "$group" in
   markdown-viewer-webkit) group_browsers=(--only-shell webkit) ;;
   *) group_browsers=() ;;
 esac
+if [ "${2:-}" = --browser-engine ]; then
+  if [ "${#group_browsers[@]}" -gt 0 ]; then echo "${group_browsers[-1]}"; fi
+  exit 0
+fi
 if [ "${2:-}" = --install-browsers ]; then
   if [ "${#group_browsers[@]}" -gt 0 ]; then
     exec bash "$GITHUB_WORKSPACE/.github/scripts/install-playwright.sh" "${group_browsers[@]}"
@@ -138,6 +143,36 @@ start_app() {
   fi
   server_pid=$!
   wait_ready "$server_pid" "$local_app_url/api/health" "$label app"
+  if [ "$app_server" = start ]; then warm_app "$label"; fi
+}
+
+# warm_app <label>: `next start` loads each server bundle on its first request (next.config.ts
+# turns off preloadEntriesOnStart), and on a runner the page, server-rendering and route bundles
+# each block the event loop for seconds while they load, after /api/health already answers.
+# Without this, a suite's first page load pays for all of them inside its first assertion's wait.
+# The sign-in page, the session route and an organization page load them, untimed, before a suite
+# starts. The proxy sends an organization page request without a session cookie to a bare /login
+# before any page code runs, so that request carries a cookie the proxy only checks is present.
+# The organization layout then rejects the session and redirects to sign-in with a callbackUrl
+# back to the page, which proves the page's bundles loaded.
+warm_app() {
+  local path response
+  for path in /login /api/auth/get-session; do
+    if ! curl --silent --output /dev/null --max-time 120 "$local_app_url$path"; then
+      echo "::error::Local $1 app did not answer $path while loading its server bundles."
+      exit 1
+    fi
+  done
+  if ! response=$(curl --silent --include --max-time 120 \
+    --cookie 'better-auth.session_token=warm-up' "$local_app_url/o/warm-up/search"); then
+    echo "::error::Local $1 app did not answer an organization page while loading its bundles."
+    exit 1
+  fi
+  if ! grep -qF 'callbackUrl=%2Fo%2Fwarm-up' <<< "$response"; then
+    echo "::error::Local $1 app answered the organization page before its layout ran:"
+    head -n 20 <<< "$response"
+    exit 1
+  fi
 }
 
 # start_realtime <name> <port>: the Socket.IO server the app's browser clients connect to, so pages

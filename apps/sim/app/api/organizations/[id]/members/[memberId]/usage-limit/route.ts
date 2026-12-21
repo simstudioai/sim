@@ -44,5 +44,9 @@ export const PUT = defineInternalJsonRoute({
     creditLimit: body.creditLimit,
   }),
   useCase: updateOrganizationMemberUsageLimit,
-  present: (data) => ({ success: true, message: 'Member credit limit updated successfully', data }),
+  present: ({ creditLimit }) => ({
+    success: true,
+    message: 'Member credit limit updated successfully',
+    data: { creditLimit },
+  }),
 })

@@ -20,6 +20,8 @@ import type { ResolveAccessRequestDecision } from '@/ee/access-requests/lib/type
 
 const requestTarget = { requestId: accessRequestParamsSchema.shape.requestId }
 const [applyDecisionSchema, declineDecisionSchema] = v2ResolveAccessRequestBodySchema.options
+const OUTCOME_GUIDANCE =
+  'Permission requests only, and the same on preview and approve. Pass `grant` (only the requester gets the item) unless the admin asked to change the group for everyone it governs (`policy`). Omitted means `policy`.'
 const listQuerySchema = listOrganizationAccessRequestsQuerySchema.extend({
   status: z
     .enum(ACCESS_REQUEST_STATUSES)
@@ -55,7 +57,12 @@ export const accessRequestSettingsActions = {
   list: settingsOperation('read', listQuerySchema, readSettingsAccessRequests),
   preview: settingsOperation(
     'read',
-    previewAccessRequestQuerySchema.extend(requestTarget).strict(),
+    previewAccessRequestQuerySchema
+      .extend({
+        ...requestTarget,
+        outcome: previewAccessRequestQuerySchema.shape.outcome.describe(OUTCOME_GUIDANCE),
+      })
+      .strict(),
     (context, input) =>
       previewAccessRequest.execute({
         principal: context.principal,
@@ -64,7 +71,13 @@ export const accessRequestSettingsActions = {
   ),
   approve: settingsOperation(
     'write',
-    applyDecisionSchema.omit({ action: true }).extend(requestTarget).strict(),
+    applyDecisionSchema
+      .omit({ action: true })
+      .extend({
+        ...requestTarget,
+        outcome: applyDecisionSchema.shape.outcome.describe(OUTCOME_GUIDANCE),
+      })
+      .strict(),
     (context, { requestId, ...decision }) =>
       resolve(context, requestId, { action: 'apply', ...decision })
   ),

@@ -2598,6 +2598,7 @@ export interface DataRetentionSettings {
 export interface MeetingSettings {
   transcriptSharing?: boolean
   consentReminder?: boolean
+  transcriptRefinement?: boolean
 }
 
 /**
@@ -6022,86 +6023,6 @@ export const docsEmbeddings = pgTable(
 /** `meeting` is a chat about one meeting, held to search and read tools. */
 export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot', 'meeting'])
 
-/** Private benchmark artifacts retain their source scope and fence each asynchronous attempt. */
-export const mothershipBenchmarks = pgTable(
-  'mothership_benchmarks',
-  {
-    id: text('id').primaryKey(),
-    organizationId: text('organization_id')
-      .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    /** Null preserves the original owner's execution identity for existing cases. */
-    runAsUserId: text('run_as_user_id').references(() => user.id, { onDelete: 'cascade' }),
-    sourceWorkspaceId: text('source_workspace_id')
-      .notNull()
-      .references(() => workspace.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    artifacts: jsonb('artifacts').notNull(),
-    version: integer('version').notNull().default(1),
-    runningStage: text('running_stage'),
-    attemptId: text('attempt_id'),
-    leaseExpiresAt: timestamp('lease_expires_at'),
-    plannerChatId: text('planner_chat_id'),
-    error: text('error'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
-  },
-  (table) => ({
-    ownerCreatedIdx: index('mothership_benchmarks_owner_created_idx').on(
-      table.organizationId,
-      table.userId,
-      table.createdAt,
-      table.id
-    ),
-    workspaceIdx: index('mothership_benchmarks_workspace_idx').on(table.sourceWorkspaceId),
-    versionCheck: check('mothership_benchmarks_version_check', sql`${table.version} > 0`),
-    attemptCheck: check(
-      'mothership_benchmarks_attempt_check',
-      sql`(${table.runningStage} IS NULL AND ${table.attemptId} IS NULL AND ${table.leaseExpiresAt} IS NULL) OR (${table.runningStage} IS NOT NULL AND ${table.runningStage} IN ('distill', 'redact', 'plan', 'reconstruct', 'grade') AND ${table.attemptId} IS NOT NULL AND ${table.leaseExpiresAt} IS NOT NULL)`
-    ),
-  })
-)
-
-/** Immutable artifacts with separate human reviews; the parent owns access and deletion. */
-export const mothershipBenchmarkRuns = pgTable(
-  'mothership_benchmark_runs',
-  {
-    id: text('id').primaryKey(),
-    benchmarkId: text('benchmark_id')
-      .notNull()
-      .references(() => mothershipBenchmarks.id, { onDelete: 'cascade' }),
-    label: text('label').notNull().default(''),
-    evaluationKey: text('evaluation_key').notNull(),
-    reviews: jsonb('reviews').notNull().default([]),
-    version: integer('version').notNull().default(1),
-    reviewedAt: timestamp('reviewed_at'),
-    correct: integer('correct').notNull(),
-    automaticCorrect: integer('automatic_correct').notNull(),
-    total: integer('total').notNull(),
-    artifacts: jsonb('artifacts').notNull(),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-  },
-  (table) => ({
-    benchmarkCreatedIdx: index('mothership_benchmark_runs_benchmark_created_idx').on(
-      table.benchmarkId,
-      table.createdAt,
-      table.id
-    ),
-    scoreCheck: check(
-      'mothership_benchmark_runs_score_check',
-      sql`${table.total} > 0 AND ${table.correct} >= 0 AND ${table.correct} <= ${table.total}`
-    ),
-    versionCheck: check('mothership_benchmark_runs_version_check', sql`${table.version} > 0`),
-    automaticScoreCheck: check(
-      'mothership_benchmark_runs_automatic_score_check',
-      sql`${table.automaticCorrect} >= 0 AND ${table.automaticCorrect} <= ${table.total}`
-    ),
-  })
-)
-
 /** Private graph names; memory content stays in the memory service. */
 export const mothershipMemorySpaces = pgTable(
   'mothership_memory_spaces',
@@ -7524,6 +7445,13 @@ export const auditLog = pgTable(
   {
     id: text('id').primaryKey(),
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'set null' }),
+    /**
+     * The organization the entry belonged to when it was written. Stays put when its workspace moves
+     * to another organization, and holds no reference so it outlives the organization too. Null for
+     * an entry in no organization and for one written before the column; nothing reads it until those
+     * are filled in.
+     */
+    organizationId: text('organization_id'),
     actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
     action: text('action').notNull(),
     resourceType: text('resource_type').notNull(),
@@ -7929,10 +7857,10 @@ export const usageLog = pgTable(
 
 /**
  * Append-only log of changes to attributed `usage_log` cost, not yet folded into
- * {@link usageLogDailyCost}. Statement triggers on `usage_log` (migration 0530) write one row per
- * bucket a statement changes: `+cost` for an insert, `-cost` for a delete, and the difference for
- * an update, so cascades, top-ups and restamps are logged in the writer's own transaction. Writers
- * only insert here, so no ledger write waits on a shared row. A bucket's cost is its folded
+ * {@link usageLogDailyCost}. Statement triggers on `usage_log` (migrations 0530 and 0538) write one row
+ * per bucket a statement changes: `+cost` for an insert, `-cost` for a delete, and the difference
+ * for an update, so cascades, top-ups and restamps are logged in the writer's own transaction.
+ * Writers only insert here, so no ledger write waits on a shared row. A bucket's cost is its folded
  * {@link usageLogDailyCost} row plus its rows here, read in one statement (see
  * `lib/billing/usage-rollup`).
  *
@@ -7950,7 +7878,11 @@ export const usageLogCostChanges = pgTable(
     billingEntityId: text('billing_entity_id').notNull(),
     billingPeriodStart: timestamp('billing_period_start').notNull(),
     billingPeriodEnd: timestamp('billing_period_end').notNull(),
-    /** The UTC day of the rows' `created_at`, in the same `timestamp` domain. */
+    /**
+     * Where the rows' bucket starts, in the `timestamp` domain of `created_at`: their UTC midnight,
+     * or the later 7-day boundary counted from the period start (`usage_log_cost_bucket`). A bucket
+     * lies in one day and one week, so a day holds two of them when a week starts inside it.
+     */
     day: timestamp('day').notNull(),
     cost: decimal('cost').notNull(),
   },
@@ -7964,8 +7896,9 @@ export const usageLogCostChanges = pgTable(
 )
 
 /**
- * Attributed `usage_log` cost per payer, period stamp and UTC day of `created_at`, as folded from
- * {@link usageLogCostChanges}. Only the fold writes here.
+ * Attributed `usage_log` cost per payer, period stamp and bucket (a UTC day, split where a week of
+ * the period starts inside it), as folded from {@link usageLogCostChanges}. Only the fold writes
+ * here.
  */
 export const usageLogDailyCost = pgTable(
   'usage_log_daily_cost',
@@ -8000,17 +7933,20 @@ export const usageLogDailyCost = pgTable(
 )
 
 /**
- * The usage cost rollup's state, one row (`'usage_log'`). The triggers log every change made after
- * they were installed; the backfill adds, per payer and period stamp, what the rows already there
- * held, walking the keys in order from `cursor_*`, and sets `backfill_completed_at` once it has
- * passed every key. Reads use the rollup only while the backfill is complete AND `reads_enabled`
- * is set. Only an operator sets `reads_enabled`, after `scripts/verify-usage-rollup.ts` reports no
- * mismatch; clearing it sends every read back to the ledger at once, and nothing sets it again.
+ * The usage cost rollup's state: `'usage_log'` for sums by period or day, and `'usage_log_weeks'`
+ * for sums by week, whose backfill moves cost rolled up before buckets were split at week starts.
+ * Each row has its own backfill and its own switch. The triggers log every change made after they
+ * were installed; the backfill adds, per payer and period stamp, what the rows already there held,
+ * walking the keys in order from `cursor_*`, and sets `backfill_completed_at` once it has passed
+ * every key. Reads use the rollup only while the backfill is complete AND `reads_enabled` is set.
+ * Only an operator sets `reads_enabled`, after `scripts/verify-usage-rollup.ts` reports no
+ * mismatch; clearing it on `'usage_log'` sends every read back to the ledger at once, sums by week
+ * included, and nothing sets it again.
  *
  * To re-reconcile (after the triggers were skipped, or drift was reported): clear
- * `backfill_completed_at` AND every `cursor_*` column. The next passes walk every key again and add
- * only the difference between the ledger and the rollup, so rows already counted are not added
- * twice.
+ * `backfill_completed_at` AND every `cursor_*` column on BOTH rows. The next passes walk every key
+ * again and add only the difference between the ledger and the rollup, so rows already counted are
+ * not added twice.
  */
 export const usageLogCostRollupState = pgTable('usage_log_cost_rollup_state', {
   id: text('id').primaryKey(),
@@ -8755,9 +8691,9 @@ export const pendingCredentialDraft = pgTable(
  * non-default group with no rows governs nothing. Being org-wide is definitionally
  * `isDefault` — there is no separate flag. Enforced by the API contracts/routes.
  *
- * Member invariant: a non-default group with no `permission_group_member` rows
- * governs every member of its workspaces (including external members); adding
- * members narrows it to only those users. The default group ignores membership.
+ * A group governs everyone in its workspaces alike, external members included;
+ * at most one non-default group lists a workspace. Named people get more through
+ * `access_grant`, never through a group.
  */
 export const permissionGroup = pgTable(
   'permission_group',
@@ -8775,19 +8711,7 @@ export const permissionGroup = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
     isDefault: boolean('is_default').notNull().default(false),
-    /**
-     * How an empty non-default group behaves.
-     *
-     * `inherit` (the default, and every pre-existing group) keeps the member
-     * invariant above: no member rows means the group governs every member of
-     * its workspaces. `explicit` means the group governs exactly its member
-     * rows and therefore governs nobody when empty.
-     *
-     * Directory-managed groups must be `explicit`. Under `inherit`, an identity
-     * provider removing the last member would silently widen the group from
-     * "these three people" to "everyone in these workspaces" — the opposite of
-     * what the administrator asked for.
-     */
+    /** No longer read. Kept until the contract migration that drops it with `permission_group_member`. */
     membershipMode: text('membership_mode').notNull().default('inherit'),
   },
   (table) => ({
@@ -8832,10 +8756,9 @@ export const permissionGroupWorkspace = pgTable(
 )
 
 /**
- * Explicit members of a `permission_group`. Membership narrows a non-default
- * group to only these users; a non-default group with no rows here governs every
- * member of its workspaces (including external members). The default group
- * ignores these rows.
+ * Former named members of a `permission_group`. No longer read: groups govern
+ * workspaces only, and `scripts/migrate-permission-group-members.ts` moved these
+ * people onto access grants. Dropped by a later contract migration.
  */
 export const permissionGroupMember = pgTable(
   'permission_group_member',
@@ -11172,6 +11095,8 @@ export const meeting = pgTable(
     transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
     /** Where the transcript reached its size limit, from the meeting's start. No later line is kept. */
     transcriptFullAtMs: integer('transcript_full_at_ms'),
+    /** Goes up each time a capture's lines are replaced by a second transcription, so readers reload. */
+    transcriptRevision: integer('transcript_revision').notNull().default(0),
     deletedAt: timestamp('deleted_at'),
     /** Set when its owner left the organization. It is then deleted for good. */
     ownerLeftAt: timestamp('owner_left_at'),
@@ -11239,6 +11164,60 @@ export const meetingAttendee = pgTable(
   ]
 )
 
+/**
+ * What a voice on a meeting's other-people track is called, by the label the recorder gave it.
+ * The owner's name for it wins over the one the meeting app showed speaking, which wins over the
+ * one speech-to-text inferred from what was said.
+ */
+export const meetingSpeaker = pgTable(
+  'meeting_speaker',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** `Speaker N`, as in `meeting_segment.speaker_label`. */
+    label: text('label').notNull(),
+    inferredName: text('inferred_name'),
+    ownerName: text('owner_name'),
+    /** The display name Zoom, Meet or Teams showed speaking while this voice spoke. */
+    appName: text('app_name'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_speaker_pk', columns: [table.meetingId, table.label] }),
+    check(
+      'meeting_speaker_any_name_check',
+      sql`${table.inferredName} IS NOT NULL OR ${table.ownerName} IS NOT NULL OR ${table.appName} IS NOT NULL`
+    ),
+  ]
+)
+
+/**
+ * Who the meeting app showed speaking, and when, in meeting time: `speaking` while the app marked
+ * them as the one talking, `roster` while they were the only other person in the call. Kept only
+ * until the meeting's notes are written, to name its voices again when their labels change.
+ */
+export const meetingSpeakerTurn = pgTable(
+  'meeting_speaker_turn',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'speaking' | 'roster'>().notNull(),
+    name: text('name').notNull(),
+    startMs: integer('start_ms').notNull(),
+    endMs: integer('end_ms').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'meeting_speaker_turn_pk',
+      columns: [table.meetingId, table.startMs, table.kind, table.name],
+    }),
+    check('meeting_speaker_turn_kind_check', sql`${table.kind} IN ('speaking', 'roster')`),
+    check('meeting_speaker_turn_span_check', sql`${table.endMs} > ${table.startMs}`),
+  ]
+)
+
 /** One transcript line. `(meetingId, seq)` is its permanent address. */
 export const meetingSegment = pgTable(
   'meeting_segment',
@@ -11254,7 +11233,10 @@ export const meetingSegment = pgTable(
     track: meetingTrackEnum('track').notNull(),
     /** The provider's guess at which voice this is. It never names a person. */
     speakerLabel: text('speaker_label'),
-    /** What speech-to-text heard; never rewritten. */
+    /**
+     * What speech-to-text heard; never rewritten. A capture transcribed again after it ended has its
+     * lines replaced by new ones, under new numbers.
+     */
     text: text('text').notNull(),
     /** Offsets from the meeting's start. */
     startMs: integer('start_ms').notNull(),
@@ -11263,6 +11245,55 @@ export const meetingSegment = pgTable(
   (table) => [
     primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
+  ]
+)
+
+/** Where the audio of one track of a capture is on its way to being transcribed again. */
+export const meetingAudioStatusEnum = pgEnum('meeting_audio_status', [
+  'awaiting_upload',
+  'uploaded',
+  'transcribed',
+  'failed',
+  'abandoned',
+])
+
+/**
+ * The audio of one track of one capture, kept in object storage only until it is transcribed again.
+ * It has no foreign key, so purging a meeting never strands an object: the audio sweep deletes the
+ * object, and later the row.
+ */
+export const meetingAudio = pgTable(
+  'meeting_audio',
+  {
+    meetingId: text('meeting_id').notNull(),
+    capture: integer('capture').notNull(),
+    track: meetingTrackEnum('track').notNull(),
+    organizationId: text('organization_id').notNull(),
+    storageKey: text('storage_key').notNull(),
+    status: meetingAudioStatusEnum('status').notNull().default('awaiting_upload'),
+    /** The summary request this capture's second transcription holds back. */
+    summaryRequestId: text('summary_request_id').notNull(),
+    /** Length of the audio, as its recorder measured it. */
+    durationMs: integer('duration_ms'),
+    byteSize: integer('byte_size'),
+    /** Where each stretch of the file falls in the meeting. */
+    timeline: jsonb('timeline').$type<{ fileMs: number; meetingMs: number }[]>(),
+    failureReason: text('failure_reason'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    uploadedAt: timestamp('uploaded_at'),
+    /** Set once the object is gone from storage. */
+    objectDeletedAt: timestamp('object_deleted_at'),
+    /** When the sweep last failed to delete it, so one that keeps failing goes to the back. */
+    deleteFailedAt: timestamp('delete_failed_at'),
+  },
+  (table) => [
+    primaryKey({
+      name: 'meeting_audio_pk',
+      columns: [table.meetingId, table.capture, table.track],
+    }),
+    index('meeting_audio_stored_idx')
+      .on(table.createdAt)
+      .where(sql`${table.objectDeletedAt} IS NULL`),
   ]
 )
 

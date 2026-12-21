@@ -1,6 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { member, permissionGroupMember } from '@sim/db/schema'
+import { member } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createWorkspaceApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
@@ -21,9 +21,8 @@ const hoisted = vi.hoisted(() => ({
   load: vi.fn(),
   workspaces: vi.fn(),
   invalidWorkspaces: vi.fn(),
-  scopeConflicts: vi.fn(),
-  allConflict: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
@@ -33,20 +32,11 @@ vi.mock('@/lib/permission-groups/repository', () => ({
   findWorkspacesNotInOrganization: hoisted.invalidWorkspaces,
   getWorkspacesForGroups: vi.fn(),
   listOrganizationWorkspaces: vi.fn(),
-  formatScopeConflictError: () => 'Scope conflict',
-  formatAllMembersConflictError: () => 'All members conflict',
-}))
-vi.mock('@/lib/permission-groups/application/group-membership', async (original) => ({
-  ...(await original<typeof import('@/lib/permission-groups/application/group-membership')>()),
-  findScopeConflicts: hoisted.scopeConflicts,
-  findAllMembersWorkspaceConflict: hoisted.allConflict,
 }))
 vi.mock('@sim/audit', () => auditMock)
 
 import {
-  addPermissionGroupMember,
   getPermissionGroup,
-  removePermissionGroupMember,
   updatePermissionGroup,
 } from '@/lib/permission-groups/application/use-cases'
 
@@ -73,10 +63,9 @@ const scope = { organizationId: 'org', groupId: 'group' }
 const group = {
   ...scope,
   id: 'group',
-  name: 'Directory group',
+  name: 'Restricted',
   description: null,
   isDefault: false,
-  membershipMode: 'explicit',
   config: {},
   createdBy: 'creator',
   createdAt: new Date('2026-01-01'),
@@ -88,8 +77,6 @@ beforeEach(() => {
   mocks.load.mockResolvedValue(group)
   mocks.workspaces.mockResolvedValue([{ id: 'workspace', name: 'Workspace' }])
   mocks.invalidWorkspaces.mockResolvedValue([])
-  mocks.scopeConflicts.mockResolvedValue([])
-  mocks.allConflict.mockResolvedValue(null)
 })
 describe('permission group current organization authority', () => {
   it.each([
@@ -179,53 +166,20 @@ describe('permission group current organization authority', () => {
   })
 })
 describe('permission group locked scope changes', () => {
-  it.each(['explicit', 'inherit'])(
-    'preserves empty %s membership semantics',
-    async (membershipMode) => {
-      queueTableRows(member, [{ role: 'admin' }])
-      queueTableRows(permissionGroupMember, [])
-      mocks.load.mockResolvedValue({ ...group, membershipMode })
-      dbChainMockFns.returning.mockResolvedValueOnce([
-        { ...group, membershipMode, name: 'Authoritative name' },
-      ])
-      const result = await updatePermissionGroup.execute({
-        principal,
-        input: { ...scope, changes: { workspaceIds: ['workspace'] } },
-      })
-      expect(mocks.lock).toHaveBeenCalledBefore(mocks.scopeConflicts)
-      expect(mocks.load).toHaveBeenLastCalledWith('group', 'org', db)
-      expect(mocks.allConflict).toHaveBeenCalledTimes(membershipMode === 'inherit' ? 1 : 0)
-      expect(result.name).toBe('Authoritative name')
-      expect(mocks.audit).toHaveBeenCalledWith(
-        expect.objectContaining({ actorId: 'actor', resourceName: 'Authoritative name' })
-      )
-    }
-  )
-})
-
-describe('permission group membership mutations', () => {
-  it('rejects targets outside the organization before mutation', async () => {
+  it('reads the group under the organization lock and audits its authoritative name', async () => {
     queueTableRows(member, [{ role: 'admin' }])
-    queueTableRows(member, [])
-    await expect(
-      addPermissionGroupMember.execute({ principal, input: { ...scope, userId: 'foreign' } })
-    ).rejects.toMatchObject({ code: 'validation' })
-    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-    expect(mocks.audit).not.toHaveBeenCalled()
-  })
-  it('removes an explicit SCIM group last member without treating it as all members', async () => {
-    queueTableRows(member, [{ role: 'admin' }])
-    queueTableRows(permissionGroupMember, [
-      { id: 'membership', userId: 'target', email: 'target@example.com' },
-    ])
-    const result = await removePermissionGroupMember.execute({
+    mocks.lock.mockClear()
+    mocks.load.mockClear()
+    dbChainMockFns.returning.mockResolvedValueOnce([{ ...group, name: 'Authoritative name' }])
+    const result = await updatePermissionGroup.execute({
       principal,
-      input: { ...scope, memberId: 'membership' },
+      input: { ...scope, changes: { workspaceIds: ['workspace'] } },
     })
-    expect(result).toMatchObject({ member: { userId: 'target' } })
-    expect(mocks.allConflict).not.toHaveBeenCalled()
+    expect(mocks.lock).toHaveBeenCalledBefore(mocks.load)
+    expect(mocks.load).toHaveBeenLastCalledWith('group', 'org', db)
+    expect(result.group.name).toBe('Authoritative name')
     expect(mocks.audit).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: expect.objectContaining({ targetUserId: 'target' }) })
+      expect.objectContaining({ actorId: 'actor', resourceName: 'Authoritative name' })
     )
   })
 })

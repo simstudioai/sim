@@ -43,7 +43,7 @@ export const PATCH = defineInternalJsonRoute({
     changes: readAccessGrantChanges(body),
   }),
   useCase: updateAccessGrant,
-  present: (grant) => ({ grant: presentAccessGrantDetail(grant) }),
+  present: ({ grant }) => ({ grant: presentAccessGrantDetail(grant) }),
 })
 
 export const DELETE = defineInternalJsonRoute({

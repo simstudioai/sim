@@ -9,14 +9,31 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { savePersonalEnvironmentContract } from '@/lib/api/contracts/environment'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
 import { syncPersonalEnvCredentialsForUser } from '@/lib/credentials/environment'
+import type { DbTransaction } from '@/lib/db/types'
 import type { EnvironmentVariable } from '@/lib/environment/api'
+import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { isCapabilityWithheldForUserInTx } from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('EnvironmentAPI')
+
+/**
+ * Whether the signed-in person's group withholds secrets management, decided in
+ * `tx` and held until it commits, so the read or write made in the same
+ * transaction cannot outlive a group change. Personal secrets name no
+ * workspace, so the organization's default group decides. Session-only, so the
+ * person is acting.
+ *
+ * permission-group-enforced: secrets.manage — the personal secrets route never enters the workspace funnel.
+ */
+function secretsManagementWithheld(tx: DbTransaction, userId: string): Promise<boolean> {
+  return isCapabilityWithheldForUserInTx(tx, userId, 'secrets.manage', { grants: true })
+}
 
 export const POST = withRouteHandler(async (req: NextRequest) => {
   try {
@@ -60,7 +77,8 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
      * The reconcile below opens its own transaction and re-reads the map
      * under this same lock so a later save cannot be undone by stale keys.
      */
-    await db.transaction(async (tx) => {
+    const withheld = await db.transaction(async (tx) => {
+      if (await secretsManagementWithheld(tx, session.user.id)) return true
       await lockPersonalEnvMap(tx, session.user.id)
 
       await tx
@@ -78,12 +96,15 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
             updatedAt: new Date(),
           },
         })
+      return false
     })
+    if (withheld) return capabilityRefusalResponse('secrets.manage')
 
     await syncPersonalEnvCredentialsForUser({
       userId: session.user.id,
     })
 
+    const organization = await memberOrganizationMetadata(session.user.id)
     recordAudit({
       actorId: session.user.id,
       actorName: session.user.name,
@@ -94,8 +115,8 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       description: `Updated ${Object.keys(variables).length} personal environment variable(s)`,
       metadata: {
         variableCount: Object.keys(variables).length,
-        updatedKeys: Object.keys(variables),
         scope: 'personal',
+        ...organization,
       },
       request: req,
     })
@@ -119,14 +140,14 @@ export const GET = withRouteHandler(async () => {
       logger.warn('Unauthorized environment variables access attempt')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-
     const userId = session.user.id
 
-    const result = await db
-      .select()
-      .from(environment)
-      .where(eq(environment.userId, userId))
-      .limit(1)
+    const result = await db.transaction(async (tx) =>
+      (await secretsManagementWithheld(tx, userId))
+        ? null
+        : tx.select().from(environment).where(eq(environment.userId, userId)).limit(1)
+    )
+    if (!result) return capabilityRefusalResponse('secrets.manage')
 
     if (!result.length || !result[0].variables) {
       return NextResponse.json({ data: {} }, { status: 200 })

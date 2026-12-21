@@ -9,6 +9,12 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  listLiveSearchAccounts,
+  type LiveSearchInput,
+  readLiveDocument,
+  searchLiveKnowledge,
+} from '@/lib/knowledge/live/application'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
 import { appendMeetingLines, startMeeting } from '@/lib/meetings/application/use-cases'
@@ -16,12 +22,6 @@ import { formatTranscript, readMeetingContent } from '@/lib/meetings/content'
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { searchWorkspaceServerTool } from '@/lib/mothership/tools/server/knowledge/workspace-search'
-import {
-  listLiveSearchAccounts,
-  type LiveSearchInput,
-  readLiveDocument,
-  searchLiveKnowledge,
-} from '@/lib/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))

@@ -15,6 +15,7 @@ import { createApiKey, createWorkspaceApiKey } from '@/lib/api-key/auth'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
 import { DAY_MS } from '@/lib/api/contracts/api-keys'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { PlatformEvents } from '@/lib/core/telemetry'
 
 const logger = createLogger('ApiKeyOrchestration')
@@ -96,6 +97,8 @@ export interface PerformCreateWorkspaceApiKeyParams extends ApiKeyIssueSettings 
   actorEmail?: string | null
   projectLegacyAudit?: boolean
   captureAnalytics?: boolean
+  /** Forwarded to the audit record so the entry carries the caller's IP/UA. */
+  request?: Request
 }
 
 export interface PerformCreateWorkspaceApiKeyResult {
@@ -191,6 +194,7 @@ export async function performCreatePersonalApiKey(
         expiresAt: apiKey.expiresAt,
       })
 
+    const organization = await memberOrganizationMetadata(params.userId)
     recordAudit({
       workspaceId: null,
       actorId: params.userId,
@@ -208,6 +212,7 @@ export async function performCreatePersonalApiKey(
         scopes,
         expiresAt: expiresAt?.toISOString() ?? null,
         source: params.source ?? 'settings',
+        ...organization,
       },
       request: params.request,
     })
@@ -270,6 +275,7 @@ export async function performCreateWorkspaceApiKey(
           expiresAt: expiresAt?.toISOString() ?? null,
           source: params.source ?? 'settings',
         },
+        request: params.request,
       })
 
     return { success: true, key }

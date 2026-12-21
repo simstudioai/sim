@@ -198,7 +198,6 @@ describe('knowledge bases as workspace source', () => {
       createdBy: ownerId,
       name: `Knowledge uploads withheld ${groupId}`,
       config: { disableKnowledgeBaseFileUpload: true },
-      membershipMode: 'inherit',
     })
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),

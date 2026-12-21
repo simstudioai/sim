@@ -20,6 +20,8 @@ import {
   type IntegrationGateConfig,
   projectIntegrationToolsForViewer,
 } from '@/lib/integrations/tool-projection'
+import { requiresScopedRetrieval } from '@/lib/knowledge/live/policy-schema'
+import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { executeOrganizationSecretUseCase } from '@/lib/mothership/application/execute-organization-secret-use-case'
@@ -47,8 +49,6 @@ import { getCopilotToolDescription } from '@/lib/mothership/tools/descriptions'
 import { listOrganizationSecretNames } from '@/lib/organization-secrets/application/use-cases'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
-import { requiresScopedRetrieval } from '@/lib/sim-search/live/policy-schema'
-import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
 import { isHiddenFromDisplay } from '@/blocks/types'
 import { deriveHostedApiKeySupport } from '@/tools/hosted-api-key'
@@ -105,8 +105,6 @@ interface BuildPayloadParams {
   computerUseAppCommands?: boolean
   /** The desktop shell runs `browser_fill_saved_login`. */
   browserSavedLogins?: boolean
-  /** The renderer shows a wait for the user with its Done button and answers it. */
-  waitForUser?: boolean
   terminals?: Array<{
     id: string
     cwd?: string
@@ -146,10 +144,12 @@ interface BuildIntegrationToolSchemasOptions {
   schemaSurface?: 'default' | 'copilot'
   personalAccountsOnly?: boolean
   organizationId?: string
+  /** Whether the viewer's access grants count: only when they are the one acting. */
+  grants: boolean
 }
 
 type IntegrationToolSchemaVariantOptions = Required<
-  Omit<BuildIntegrationToolSchemasOptions, 'organizationId'>
+  Omit<BuildIntegrationToolSchemasOptions, 'organizationId' | 'grants'>
 >
 
 /**
@@ -214,7 +214,7 @@ function deepFreeze<T>(value: T): T {
  */
 export async function buildIntegrationToolSchemas(
   userId: string,
-  options: BuildIntegrationToolSchemasOptions = { schemaSurface: 'copilot' },
+  options: BuildIntegrationToolSchemasOptions,
   workspaceId?: string
 ): Promise<ToolSchema[]> {
   const schemaSurface = options.schemaSurface ?? 'copilot'
@@ -224,14 +224,13 @@ export async function buildIntegrationToolSchemas(
   if (workspaceId) {
     const { resolvePermissionGroupConfig } =
       await import('@/lib/permission-groups/config-scope.server')
-    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
     permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
-      grants: true,
+      grants: options.grants,
     })
   } else if (options.organizationId) {
     const organizationConfig = await getUserPermissionConfigForOrganization(
       options.organizationId,
-      userId
+      options.grants ? userId : null
     )
     if (personalAccountsOnly && capabilityDeniedBy('integrations.manage', organizationConfig))
       return []
@@ -565,9 +564,6 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
           desktop: {
             ...(params.desktopLocalFiles ? { localFiles: true } : {}),
             browser: params.browser === true,
-            // Only a renderer that shows the Done button may be offered the wait: a tab still on an
-            // older bundle would leave the run parked until the wait runs out.
-            waitForUser: params.browser === true && params.waitForUser === true,
             terminal: params.terminalCapable === true,
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),

@@ -27,11 +27,11 @@ import {
   setOAuthChatAttemptStatus,
 } from '@/lib/credentials/oauth-chat-attempt'
 import { getDesktopBridge } from '@/lib/desktop'
+import { organizationSearchSetupPath } from '@/lib/knowledge/connectors/search-setup-navigation'
+import { searchSetupAccessParam } from '@/lib/knowledge/connectors/search-setup-params'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SETTINGS_RETURN_URL_KEY } from '@/lib/navigation/settings-return'
 import { stripMicrosoftDataverseEnvironmentFromOAuthCallback } from '@/lib/oauth/microsoft-dataverse'
-import { searchSetupAccessParam } from '@/lib/sim-search/params'
-import { organizationSearchSetupPath } from '@/lib/sim-search/setup-navigation'
 import { oauthConnectionsKeys } from '@/hooks/queries/oauth/connections'
 import {
   organizationCredentialKeys,

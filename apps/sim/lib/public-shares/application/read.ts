@@ -11,6 +11,7 @@ import { nodeReadableToWebStream } from '@/lib/core/utils/node-stream'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { DbTransaction } from '@/lib/db/types'
 import {
+  publicFileShareGrantEmail,
   type PublicFileShareSnapshot,
   type VerifiedPublicFileShareGrant,
   withPublicFileShareGrant,
@@ -158,8 +159,12 @@ async function dependencies(
   await admitPublicFiles(tx, rows)
   return rows
 }
-/** Audits one anonymous delivery of a shared file, or of a document input it embedded. */
+/**
+ * Audits one delivery of a shared file, or of a document input it embedded. A viewer has no Sim
+ * identity to act as, so the actor stays null and the email they proved, if any, is metadata.
+ */
 function recordPublicShareDownload(input: {
+  grant: VerifiedPublicFileShareGrant
   workspaceId: string | null
   organizationId: string | null
   owner: PublicFileShareSnapshot['owner']
@@ -172,6 +177,7 @@ function recordPublicShareDownload(input: {
   request?: OrchestrationRequestContext
 }) {
   const { servedFile } = input
+  const verifiedEmail = publicFileShareGrantEmail(input.grant)
   recordAudit({
     actorId: null,
     workspaceId: input.workspaceId,
@@ -187,7 +193,8 @@ function recordPublicShareDownload(input: {
       sharedDocumentId: input.sharedFile.id,
       sharedByUserId: input.sharedFile.userId,
       access: 'public_share',
-      anonymous: true,
+      anonymous: !verifiedEmail,
+      ...(verifiedEmail ? { verifiedEmail } : {}),
       owner: input.owner,
       bytes: input.bytes,
       ...(input.range ? { range: `${input.range.start}-${input.range.end}` } : {}),
@@ -235,6 +242,7 @@ async function finish(
     inputFileIds: manifest.dependencies.map((file) => file.id),
   })
   recordPublicShareDownload({
+    grant,
     workspaceId: manifest.snapshot.workspaceId,
     organizationId: result.organizationId,
     owner: result.owner,
@@ -372,6 +380,7 @@ async function streamSharedFile(
         throw asOrchestrationError(error) ?? error
       }
       recordPublicShareDownload({
+        grant,
         workspaceId: initial.workspaceId,
         organizationId: initial.organizationId,
         owner: initial.owner,

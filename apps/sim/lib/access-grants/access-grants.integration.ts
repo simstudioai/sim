@@ -1,5 +1,6 @@
 /** Access grants against real Postgres: resolution, the request outcome, and housekeeping (SIM-1719). */
 
+import { AuditAction, recordAudit } from '@sim/audit'
 import type {
   DelegatedPrincipal,
   OAuthAccessTokenPrincipal,
@@ -30,6 +31,10 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
+vi.mock('@sim/audit', async (original) => ({
+  ...(await original<typeof import('@sim/audit')>()),
+  recordAudit: vi.fn(),
+}))
 
 import {
   addAccessGrantMembers,
@@ -496,6 +501,69 @@ describe('access grants', () => {
     })
   })
 
+  it('shows each prerequisite a grant turns on, and records only what approval added', async () => {
+    const original = await readDefaultConfig()
+    await db
+      .update(permissionGroup)
+      .set({ config: { ...DEFAULT_CONFIG, deniedAccessRequests: [] } })
+      .where(eq(permissionGroup.id, defaultGroupId))
+    const approve = async (configKey: 'hideKnowledgeBaseTab' | 'disableKnowledgeBaseCreation') => {
+      const { request } = await createAccessRequest.execute({
+        principal: session(granteeId),
+        input: {
+          scope: { kind: 'workspace', workspaceId },
+          target: { kind: 'feature', configKey },
+          reason: 'Need knowledge bases',
+        },
+      })
+      const preview = await previewAccessRequest.execute({
+        principal: admin,
+        input: { organizationId, requestId: request.id, outcome: 'grant' },
+      })
+      const { decision } = await resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          requestId: request.id,
+          decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+        },
+      })
+      return { preview, decision }
+    }
+    try {
+      await approve('hideKnowledgeBaseTab')
+      vi.mocked(recordAudit).mockClear()
+      const { preview, decision } = await approve('disableKnowledgeBaseCreation')
+
+      expect(preview).toMatchObject({
+        grantItems: [
+          { key: 'feature:disableKnowledgeBaseCreation', includedForKey: null },
+          {
+            key: 'feature:hideKnowledgeBaseTab',
+            includedForKey: 'feature:disableKnowledgeBaseCreation',
+          },
+        ],
+      })
+      expect(decision?.grant).toMatchObject({
+        change: 'items_added',
+        items: ['feature:disableKnowledgeBaseCreation'],
+      })
+      const updated = vi
+        .mocked(recordAudit)
+        .mock.calls.map(([params]) => params)
+        .find((params) => params.action === AuditAction.ACCESS_GRANT_UPDATED)
+      expect(updated).toMatchObject({
+        resourceId: decision?.grant?.id,
+        metadata: { items: ['feature:disableKnowledgeBaseCreation'] },
+      })
+    } finally {
+      await db
+        .update(permissionGroup)
+        .set({ config: original })
+        .where(eq(permissionGroup.id, defaultGroupId))
+    }
+  })
+
   it('reuses the requester’s personal grant for their later approvals at the same place', async () => {
     const approve = async (configKey: 'hideTablesTab' | 'hideFilesTab') => {
       const { request } = await createAccessRequest.execute({
@@ -956,7 +1024,7 @@ describe('access grants', () => {
 
   it('updates and deletes a grant, which then stops applying', async () => {
     const created = await grant({ items: ['feature:hideTablesTab'] })
-    const updated = await updateAccessGrant.execute({
+    const { grant: updated } = await updateAccessGrant.execute({
       principal: admin,
       input: {
         organizationId,

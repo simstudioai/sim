@@ -16,13 +16,7 @@ import {
   assertConnectorTypeAllowed,
   resolveConnectorApiKey,
 } from '@/lib/knowledge/application/connectors'
-import { requireSearchSource } from '@/lib/knowledge/application/manage-search-sources'
 import { searchSourceOperations } from '@/lib/knowledge/application/operations'
-import {
-  credentialBinding,
-  requireCompleteImport,
-} from '@/lib/knowledge/application/source-permission-imports'
-import { readPermissionSource } from '@/lib/knowledge/application/source-permissions'
 import { startGroupDiscovery } from '@/lib/knowledge/connectors/group-discovery'
 import { loadPermissionImport } from '@/lib/knowledge/connectors/permission-import-store'
 import { readConnectorPermissionMetadata } from '@/lib/knowledge/connectors/permission-store'
@@ -35,6 +29,12 @@ import {
   getDiscovery,
   requireSameGitLabHost,
 } from '@/connectors/gitlab/permission-config/discovery'
+import { requireSearchSource } from '@/ee/sim-search/application/manage-search-sources'
+import {
+  credentialBinding,
+  requireCompleteImport,
+} from '@/ee/sim-search/application/source-permission-imports'
+import { readPermissionSource } from '@/ee/sim-search/application/source-permissions'
 
 type StartInput = SourceDiscoveryInput & { organizationId: string }
 

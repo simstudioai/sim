@@ -43,9 +43,11 @@ const MEETING: Meeting = {
   notes: null,
   calendarEvent: null,
   attendees: [],
+  speakers: [],
   transcriptUnavailable: null,
   outOfUsage: false,
   transcriptFullAtMs: null,
+  transcriptRevision: 0,
   recorder: null,
 }
 
@@ -55,6 +57,7 @@ const line = (seq: number): TranscriptLine => ({
   kind: 'speech',
   track: 'me',
   speakerLabel: null,
+  speakerName: null,
   text: 'words',
   startMs: seq,
   endMs: seq,

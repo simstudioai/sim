@@ -55,16 +55,16 @@ import {
   startSourceDiscovery,
 } from '@/lib/knowledge/application/source-discovery'
 import {
-  completeSearchSourcePermissionImport,
-  createSearchSourcePermissionImport,
-  putSearchSourcePermissionImportPart,
-} from '@/lib/knowledge/application/source-permission-imports'
-import { replaceSearchSourcePermissions } from '@/lib/knowledge/application/source-permissions'
-import {
   hasConnectorPermissionGrant,
   loadConnectorPermissionSnapshot,
 } from '@/lib/knowledge/connectors/permission-store'
-import { decodeLiveReference } from '@/lib/sim-search/live/reference'
+import { decodeLiveReference } from '@/lib/knowledge/search/live-reference'
+import {
+  completeSearchSourcePermissionImport,
+  createSearchSourcePermissionImport,
+  putSearchSourcePermissionImportPart,
+} from '@/ee/sim-search/application/source-permission-imports'
+import { replaceSearchSourcePermissions } from '@/ee/sim-search/application/source-permissions'
 
 describe('GitLab group Search permission boundary', () => {
   let ids: GitlabGroupIds

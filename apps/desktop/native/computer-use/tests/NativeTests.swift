@@ -55,6 +55,11 @@ import Carbon
         let frenchSelectAll = try parseKey("Cmd+A", layout: french); precondition(frenchSelectAll.isSelectAll)
         let frenchSelectAllFocus = try keyMayChangeFocus("Cmd+A", layout: french); precondition(!frenchSelectAllFocus)
         let frenchQuitFocus = try keyMayChangeFocus("Cmd+Q", layout: french); precondition(frenchQuitFocus)
+        // Log Out, Lock Screen, Force Quit and menu-bar focus are refused, Q by its key in the current layout.
+        for (key, layout) in [("Cmd+Shift+Q", us), ("Cmd+Alt+Shift+Q", us), ("Ctrl+Cmd+Q", us), ("Cmd+Shift+Q", french), ("Cmd+Shift+Q", russian), ("Cmd+Alt+Escape", us), ("Ctrl+F2", us)] {
+            expectError("protected_control") { _ = try parseKey(key, layout: layout) }
+        }
+        for (key, layout) in [("Cmd+Q", us), ("Cmd+Alt+Q", us), ("Cmd+Shift+A", french), ("Escape", us), ("F2", us)] { _ = try parseKey(key, layout: layout) }
         expectError("unsupported_key") { _ = try parseKey("F99") }
         expectError("invalid_arguments") { _ = try parseKey("Hyper+A") }
         expectError("invalid_arguments") { _ = try required(Optional<String>.none, "example") }

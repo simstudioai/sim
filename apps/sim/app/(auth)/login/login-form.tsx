@@ -519,6 +519,7 @@ export default function LoginPage({
                 <PasswordInput
                   id='password'
                   name='password'
+                  placeholder='Enter your password'
                   required
                   autoCapitalize='none'
                   autoComplete='current-password'

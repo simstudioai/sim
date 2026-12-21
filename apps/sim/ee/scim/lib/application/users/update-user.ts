@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import type { ScimUserAttributes } from '@sim/db/schema'
@@ -51,6 +52,8 @@ interface UpdateOutcome {
   emailChanged: boolean
   deactivated: boolean
   reactivated: boolean
+  /** The directory attributes that changed, by name: their values are personal data. */
+  changedFields: string[]
 }
 
 /** An applied update and the runs its projection stopped, delivered once the write commits. */
@@ -140,7 +143,23 @@ async function applyUserUpdate(
   /** Last: every directory write in the organization updates this one row and waits on it until commit. */
   await markScimPeopleChanged(tx, context.organizationId)
 
-  return { outcome: { emailChanged, deactivated, reactivated }, stoppedRuns }
+  return {
+    outcome: {
+      emailChanged,
+      deactivated,
+      reactivated,
+      changedFields: changedAttributes(current.attributes, next),
+    },
+    stoppedRuns,
+  }
+}
+
+function changedAttributes(before: ScimUserAttributes, after: ScimUserAttributes): string[] {
+  const names = new Set([...Object.keys(before), ...Object.keys(after)])
+  return [...names].filter((name) => {
+    const key = name as keyof ScimUserAttributes
+    return !isDeepStrictEqual(before[key], after[key])
+  })
 }
 
 export interface UpdateScimUserResult {
@@ -269,6 +288,7 @@ function auditEntries(result: UpdateScimUserResult): ScimAuditEntry[] | undefine
       metadata: {
         scimUserId: result.scimUserId,
         emailChanged: result.outcome.emailChanged,
+        changedFields: result.outcome.changedFields,
       },
     },
   ]

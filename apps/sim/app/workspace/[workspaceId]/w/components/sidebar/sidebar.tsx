@@ -374,6 +374,7 @@ export const SIDEBAR_SCROLL_EVENT = 'sidebar-scroll-to-item'
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
 interface SidebarProps {
+  /** The viewer's organization root, `null` when they belong to no organization. */
   organizationHref: string | null
   /** Whether the user has a desktop registered to run their turns, so chats show desktop activity. */
   desktopExecutorRegistered: boolean

@@ -1,7 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import {
   CAPABILITY_RULES,
   type StaticPermissionGroupCapability,
@@ -28,7 +28,7 @@ export const listOrganizationWorkspaces = {
       cursor?: string
     }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationWorkspaceOperations.list,
       input

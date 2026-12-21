@@ -93,7 +93,8 @@ export const loggerMock = {
   createLogger: vi.fn((name: string) => getMockLogger(name)),
   logger: createMockLogger(),
   runWithRequestContext: vi.fn(<T>(_ctx: unknown, fn: () => T): T => fn()),
-  getRequestContext: vi.fn(() => undefined),
+  getRequestContext: vi.fn((): object | undefined => undefined),
   setRequestTraceId: vi.fn(),
   setRequestAuth: vi.fn(),
+  setRequestSession: vi.fn(),
 }

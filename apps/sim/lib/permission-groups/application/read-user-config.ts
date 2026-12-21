@@ -3,8 +3,12 @@ import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
-import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
+import {
+  isOrganizationPermissionRegimeActive,
+  resolveWorkspaceGroup,
+} from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import {
@@ -27,10 +31,11 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
           isOrganizationPermissionRegimeActive(organizationId),
         ])
       : [false, false]
-    const [resolved, grantItems] =
-      organizationId && entitled
+    const [resolved, grantItems] = !(organizationId && entitled)
+      ? [null, []]
+      : principalHoldsGrants(principal, userId)
         ? await loadGroupAndGrants(userId, organizationId, context.workspaceId)
-        : [null, []]
+        : [await resolveWorkspaceGroup(organizationId, context.workspaceId), []]
     const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 
     const [managesPersonalApiKeys, invitationApproval] = await Promise.all([

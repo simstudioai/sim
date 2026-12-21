@@ -863,7 +863,6 @@ describe('Project file authority at the database boundary', () => {
         createdBy: f.ownerId,
         name: 'Files disabled',
         config: { hideFilesTab: true },
-        membershipMode: 'inherit',
       })
       await db.insert(permissionGroupWorkspace).values({
         id: generateId(),

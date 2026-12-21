@@ -25,11 +25,14 @@ import { powerMonitor, powerSaveBlocker } from 'electron'
 import { readFileWithinLimit, writeJsonFileAtomically } from '@/main/atomic-json-file'
 import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
 import { AccessWatch, type MeetingAccess } from '@/main/meetings/access'
+import { putAudioOverNet } from '@/main/meetings/audio-uploader'
+import { AudioVault } from '@/main/meetings/audio-vault'
 import { createMeetingCapture } from '@/main/meetings/capture-window'
 import {
   createMeetingClient,
   MeetingRequestError,
   type MeetingTarget,
+  type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { Organization } from '@/main/meetings/organizations'
 import {
@@ -61,9 +64,14 @@ interface MeetingServiceDeps {
   readOrganizations(): Promise<Organization[]>
   /**
    * Reminds the person to tell the others; whether they chose to continue. Names the organization
-   * the meeting will be kept in, when there is more than one it could be.
+   * the meeting will be kept in, when there is more than one it could be. `keepsAudio`: its audio
+   * is kept until it has been transcribed again.
    */
-  askConsent(signal: AbortSignal, organization: string | null): Promise<boolean>
+  askConsent(
+    signal: AbortSignal,
+    organization: string | null,
+    keepsAudio: boolean
+  ): Promise<boolean>
   onRecording(recording: DesktopMeetingRecording | null): void
   /** Sim has all of a meeting that is over, so its summary is on the way. */
   onSettled(meeting: MeetingTarget): void
@@ -74,6 +82,8 @@ interface MeetingServiceDeps {
   microphone(): string | null
   /** The microphones this Mac has, as the recorder last saw them. */
   onMicrophones(microphones: Microphone[]): void
+  /** Who the meeting app showed speaking since the last take; `final` ends those still open. */
+  takeSpeakerTurns(meetingId: string, final: boolean): SpeakerTurn[]
 }
 
 interface Account {
@@ -86,6 +96,8 @@ interface Account {
 /** Picks up after the last run, and follows the Mac through sleep. */
 export function createMeetingService(deps: MeetingServiceDeps) {
   const outboxDir = join(deps.userDataPath, 'meetings')
+  const audioDir = join(deps.userDataPath, 'meeting-audio')
+  const vault = new AudioVault(audioDir)
   const devicePath = join(deps.userDataPath, 'meeting-recorder-device.json')
   const sleepBlocker = createSleepBlocker({ enabled: () => true, powerSaveBlocker })
 
@@ -102,7 +114,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
 
   /** The reminder on screen now. */
   let asking: AbortController | null = null
-  let consent: { organizationId: string; until: number } | null = null
+  let consent: { organizationId: string; until: number; keepsAudio: boolean } | null = null
 
   const fetchInSession = (url: string, init: RequestInit) => deps.appSession().fetch(url, init)
   const client = createMeetingClient({ origin: deps.origin, fetch: fetchInSession })
@@ -215,6 +227,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       }),
       outbox,
       capture,
+      audio: { vault, put: putAudioOverNet },
       deviceId,
       async isSignedOut() {
         const signedOut = (await probeSession(deps.appSession(), origin)) === 'invalid'
@@ -228,6 +241,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       },
       onSettled: deps.onSettled,
       onTranscript: deps.onTranscript,
+      takeSpeakerTurns: deps.takeSpeakerTurns,
     })
     account = { userId, origin, recorder, outbox }
     recorder.restore()
@@ -271,13 +285,14 @@ export function createMeetingService(deps: MeetingServiceDeps) {
 
   async function readPolicy(
     organizationId: string
-  ): Promise<{ canRecord: boolean; consentReminder: boolean }> {
+  ): Promise<{ canRecord: boolean; consentReminder: boolean; keepsAudio: boolean }> {
     try {
-      return { canRecord: true, consentReminder: await client.readConsentReminder(organizationId) }
+      return { canRecord: true, ...(await client.readRecordingPolicy(organizationId)) }
     } catch (error) {
       const refused = error instanceof MeetingRequestError && !error.transient
-      // Unknown means reminding people; whether they may record, Sim says again when they start.
-      return { canRecord: !refused, consentReminder: true }
+      // Unknown means reminding people and keeping no audio; whether they may record, Sim says
+      // again when they start.
+      return { canRecord: !refused, consentReminder: true, keepsAudio: false }
     }
   }
 
@@ -285,15 +300,20 @@ export function createMeetingService(deps: MeetingServiceDeps) {
   async function withConsent(
     recorder: MeetingRecorder,
     organizationId: string,
-    begin: () => Promise<DesktopMeetingActionResult>
+    begin: (options: { keepAudio: boolean }) => Promise<DesktopMeetingActionResult>
   ): Promise<DesktopMeetingActionResult> {
     if (asking || recorder.isRecording()) return { ok: false, reason: 'already_recording' }
     const reminder = new AbortController()
     asking = reminder
+    let keepAudio = false
     try {
       const held = consent?.organizationId === organizationId && Date.now() < consent.until
-      if (!held) {
-        const { canRecord, consentReminder } = await readPolicy(organizationId)
+      if (held && consent) {
+        keepAudio = consent.keepsAudio
+      } else {
+        const { canRecord, consentReminder, keepsAudio } = await readPolicy(organizationId)
+        // The audio is kept only as the people in the meeting were told.
+        keepAudio = keepsAudio
         if (!canRecord) return { ok: false, reason: 'access_removed' }
         if (consentReminder) {
           const organizations = await deps.readOrganizations()
@@ -301,18 +321,18 @@ export function createMeetingService(deps: MeetingServiceDeps) {
             organizations.length > 1
               ? (organizations.find(({ id }) => id === organizationId)?.name ?? null)
               : null
-          if (!(await deps.askConsent(reminder.signal, name))) {
+          if (!(await deps.askConsent(reminder.signal, name, keepsAudio))) {
             return { ok: false, reason: 'cancelled' }
           }
         }
-        consent = { organizationId, until: Date.now() + CONSENT_HOLDS_MS }
+        consent = { organizationId, until: Date.now() + CONSENT_HOLDS_MS, keepsAudio }
       }
     } finally {
       if (asking === reminder) asking = null
     }
     // Signed out, or someone else in, while it was being asked.
     if (account?.recorder !== recorder) return { ok: false, reason: 'cancelled' }
-    const result = await begin()
+    const result = await begin({ keepAudio })
     if (result.ok) consent = null
     return result
   }
@@ -322,6 +342,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       powerMonitor.on('suspend', () => account?.recorder.suspend())
       powerMonitor.on('resume', () => account?.recorder.wake())
       setInterval(() => void expire(), DAY_MS)
+      // Their keys went with the run that wrote them.
+      void vault.wipeAll()
       void expire().then(refreshAccount)
     },
     refreshAccount,
@@ -334,11 +356,15 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     access: () => access.current,
     isRecording: () => account?.recorder.isRecording() ?? false,
     getRecording: () => account?.recorder.state() ?? null,
+    /** The meeting being heard now, and how far in it is. */
+    hearing: () => account?.recorder.hearing() ?? null,
     async record(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
       await refreshAccount()
       if (account && !account.recorder.isSignedOut()) {
         const { recorder } = account
-        return withConsent(recorder, input.organizationId, () => recorder.start(input))
+        return withConsent(recorder, input.organizationId, (options) =>
+          recorder.start(input, options)
+        )
       }
       const session = await probeSession(deps.appSession(), deps.origin())
       return { ok: false, reason: session === 'invalid' ? 'signed_out' : 'offline' }
@@ -349,7 +375,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       if (!recorder || !recording) return { ok: false, reason: 'not_resumable' }
       if (recording.phase !== 'stopped') return recorder.resume()
       if (!recording.resumableUntil) return { ok: false, reason: 'not_resumable' }
-      return withConsent(recorder, recording.organizationId, () => recorder.resume())
+      return withConsent(recorder, recording.organizationId, (options) => recorder.resume(options))
     },
     pause: () => account?.recorder.pause(),
     stop: (notice: DesktopMeetingNotice | null = null) => account?.recorder.stop(notice),
@@ -371,6 +397,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       const { recorder, outbox } = account
       const ended = recorder.stop().then(() => outbox.saved())
       await Promise.race([ended, sleep(QUIT_MS)])
+      // Nothing can read it once this run is over.
+      await vault.discardAll()
     },
     /** The session is over, as it may be by itself: what is unsent stays for the person's return. */
     sessionEnded: forgetSession,
@@ -378,6 +406,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     async signOut(): Promise<void> {
       await forgetSession()
       await rm(outboxDir, { recursive: true, force: true })
+      await vault.discardAll()
+      await rm(audioDir, { recursive: true, force: true })
     },
   }
 }

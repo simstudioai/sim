@@ -1,12 +1,19 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { SessionPrincipal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  OrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
+import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import { linkStartingEvent } from '@/lib/meetings/application/calendar'
 import {
@@ -18,10 +25,24 @@ import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
+import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
 import * as recording from '@/lib/meetings/recording'
+import { type AudioReport, reportAudio } from '@/lib/meetings/refine/audio'
+import { mayRefine } from '@/lib/meetings/refine/gate'
+import type { DeclaredAudio } from '@/lib/meetings/refine/schedule'
+import { startRefinement } from '@/lib/meetings/refine/start'
+import { signAudioUploads } from '@/lib/meetings/refine/storage'
 import * as repository from '@/lib/meetings/repository'
+import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
-import { hasSTTService } from '@/lib/speech/realtime'
+import type { SpeakerTurn } from '@/lib/meetings/voice-names'
+import {
+  currentRealtimeSpeechModel,
+  hasSTTService,
+  isElevenLabsSpeech,
+} from '@/lib/speech/realtime'
+
+const logger = createLogger('MeetingUseCases')
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -55,9 +76,63 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<
-    MeetingInput & { lines: recording.TranscriptLine[]; speakers?: recording.LineSpeaker[] }
+    MeetingInput & {
+      lines: recording.TranscriptLine[]
+      speakers?: recording.LineSpeaker[]
+      speakerNames?: SpeakerName[]
+      speakerTurns?: SpeakerTurn[]
+    }
   >) {
     return recording.appendLines(await loadMeetingReader(context), input)
+  },
+})
+
+/** Authorizes keeping who Meet showed speaking as an upload to the recording it found. */
+const appendMeetSpeakers = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.append,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { turns: recording.ShownSpeaker[] }>) {
+    return recording.appendShownSpeakers(context, input)
+  },
+})
+
+/**
+ * Who Google Meet showed speaking, as the browser extension saw it, for the call its owner is
+ * recording now, and whether they still are. With no recording, or only a paused or abandoned one,
+ * nothing is kept and the extension stops sending. The browser's clock may be off, so each answer
+ * tells Sim's, which the extension puts its turns on.
+ *
+ * A Meet call left open beside the recorded one can show someone speaking too. Those turns only
+ * make the evidence less clear, as naming needs one name shown over most of a voice's speech, so
+ * they leave voices unnamed rather than misnamed.
+ */
+export const recordMeetSpeakers = defineAuthorizedCredentialUserUseCase({
+  operation: meetingOperations.recordMeetSpeakers,
+  async execute({
+    principal,
+    input,
+    request,
+  }: {
+    principal: SessionPrincipal
+    input: { turns: recording.ShownSpeaker[] }
+    request?: OrchestrationRequestContext
+  }) {
+    const now = Date.now()
+    const live = await recording.findLiveRecording(principal.userId)
+    if (!live) return { recording: false, now }
+    const recorded = await appendMeetSpeakers.execute({
+      principal,
+      request,
+      input: {
+        organizationId: live.organizationId,
+        meetingId: live.id,
+        turns: input.turns,
+      },
+    })
+    return { recording: recorded, now }
   },
 })
 
@@ -77,7 +152,11 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
       if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
       await recording.billRecordedTime(alive.id)
     }
-    return alive
+    // Only ElevenLabs takes key terms.
+    const keyterms = isElevenLabsSpeech() ? await readMeetingKeyterms(alive.id) : undefined
+    // Terms that would change what its sessions are billed as wait for its next session.
+    const billedAlike = currentRealtimeSpeechModel('meeting', keyterms) === alive.sttModel
+    return { ...alive, ...(billedAlike && { keyterms }) }
   },
 })
 
@@ -87,10 +166,47 @@ export const stopMeeting = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { capture: number }>) {
-    const stopped = await recording.stopRecording(context, input)
-    if (stopped.status === 'processing') startSummary(stopped.id)
-    return stopped
+  }: OrganizationUseCaseContext<
+    MeetingInput & { capture: number; audio?: { tracks: DeclaredAudio[] } }
+  >) {
+    const audio = input.audio?.tracks.length && (await mayRefine(context)) ? input.audio.tracks : []
+    const stopped = await recording.stopRecording(context, {
+      meetingId: input.meetingId,
+      capture: input.capture,
+      audio,
+    })
+    // A summary held back for audio starts once that is done, or at its backstop.
+    if (stopped.status === 'processing' && !stopped.refinement) startSummary(stopped.id)
+    const { refinement } = stopped
+    const uploads = refinement
+      ? await signAudioUploads(refinement.uploads).catch(async (error: unknown) => {
+          // Without URLs the recorder deletes its audio, so the summary goes on now without it.
+          logger.error('Could not sign meeting audio uploads', {
+            meetingId: stopped.id,
+            error: getErrorMessage(error),
+          })
+          const { abandonRefinement } = await import('@/lib/meetings/refine/run')
+          await abandonRefinement(
+            {
+              meetingId: stopped.id,
+              capture: stopped.capture,
+              summaryRequestId: refinement.summaryRequestId,
+            },
+            'not_signed'
+          )
+          return []
+        })
+      : null
+    return { ...stopped, uploads }
+  },
+})
+
+export const reportMeetingAudio = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.reportAudio,
+  async execute({ input, context }: OrganizationUseCaseContext<MeetingInput & AudioReport>) {
+    const { accepted, ready } = await reportAudio(context, input)
+    if (ready) startRefinement(ready)
+    return { accepted }
   },
 })
 
@@ -101,7 +217,8 @@ export const resumeMeeting = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<MeetingInput & { capture: number; deviceId: string }>) {
-    return recording.resumeRecording(await loadMeetingReader(context), input)
+    const resumed = await recording.resumeRecording(await loadMeetingReader(context), input)
+    return { ...resumed, ...(await recording.freeNumbers(resumed.id)) }
   },
 })
 
@@ -147,6 +264,18 @@ export const renameMeeting = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput & { title: string }>) {
     await repository.renameMeeting(context, input)
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+  },
+})
+
+export const nameMeetingSpeaker = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.nameSpeaker,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { label: string; name: string | null }>) {
+    await nameSpeaker(context, input)
     return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })

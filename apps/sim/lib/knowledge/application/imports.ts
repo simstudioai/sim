@@ -8,10 +8,7 @@ import type {
   V2CreateKnowledgeImportBody,
   V2KnowledgeImportStatus,
 } from '@/lib/api/contracts/v2/knowledge'
-import {
-  authorizeWorkspaceOperation,
-  capabilityGovernedPrincipalUserId,
-} from '@/lib/core/application'
+import { authorizeWorkspaceOperation, workspaceCapabilitySubject } from '@/lib/core/application'
 import { dispatchBackgroundTask } from '@/lib/core/async-jobs/background-task'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
@@ -36,7 +33,6 @@ import {
   runKnowledgeImport,
 } from '@/lib/knowledge/transfer/import-runner'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { requestOrigin } from '@/lib/uploads/upload-session/application'
 import {
   abortUploadSession,
@@ -157,18 +153,18 @@ function importedName(upload: UploadSessionRecord): string | undefined {
  * permission-group-enforced: knowledge.upload — an import creates a base, which
  * the operations' `knowledge.create` governs, but it also fills that base with
  * caller-supplied documents, which `knowledge.upload` governs everywhere else.
- * An operation names one capability, so the second is asserted here. Keyed to
- * the governed subject, which names nobody for an actorless run or an executor
- * delegation; a copilot delegation stays governed.
+ * An operation names one capability, so the second is asserted here, against
+ * the subject the funnel would judge: an API key is held to the workspace's
+ * group, an executor delegation is exempt.
  */
 async function assertImportedDocumentsAllowed(
   principal: Principal,
   workspaceId: string
 ): Promise<void> {
-  const actingUserId = capabilityGovernedPrincipalUserId(principal)
-  if (actingUserId)
-    await assertWorkspaceCapability(actingUserId, workspaceId, 'knowledge.upload', {
-      grants: principalHoldsGrants(principal, actingUserId),
+  const subject = workspaceCapabilitySubject(principal)
+  if (subject)
+    await assertWorkspaceCapability(subject.userId, workspaceId, 'knowledge.upload', {
+      grants: subject.grants,
     })
 }
 

@@ -13,13 +13,17 @@ import type { SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
+import { AudioUploader, type PutAudio } from '@/main/meetings/audio-uploader'
+import type { AudioVault } from '@/main/meetings/audio-vault'
 import {
   type MeetingClient,
   MeetingRequestError,
   type MeetingRequestFailure,
   type MeetingTarget,
+  type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
+import { cleanName } from '@/main/meetings/speaker-turns'
 import { MeetingUploader } from '@/main/meetings/uploader'
 import { type CaptureEvent, MEETING_TRACKS, type NoSpeechSession } from '@/shared/meeting-capture'
 import { MeetingClock } from '@/shared/meeting-clock'
@@ -40,6 +44,8 @@ const LONG_SLEEP_MS = 10 * MINUTE_MS
 const HELD_SOUND_MS = 30_000
 
 const HEARTBEAT_MS = 30_000
+/** How often who the meeting app showed speaking goes to Sim, which names from all of it each time. */
+const SPEAKER_TURNS_MS = 30_000
 const TICK_MS = 5_000
 const START_ATTEMPTS = 3
 const FLUSH_MS = 1_000
@@ -59,7 +65,8 @@ const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
 
 /** Hears the meeting. The way it captures sound is its own business. */
 export interface MeetingCapture {
-  start(elapsedMs: number): void
+  /** `keepAudio`: also encode what is heard, for the audio Sim transcribes again after Stop. */
+  start(elapsedMs: number, keepAudio: boolean): void
   /** Has what is being said right now reported. */
   flush(): Promise<void>
   /** Stops hearing, as {@link halt} does, but may well start again in a moment. */
@@ -71,12 +78,16 @@ export interface MeetingCapture {
   retry(track: DesktopMeetingTrack): void
   /** Hears the person through another microphone from now on; null is the Mac's default. */
   switchMicrophone(microphone: string | null): void
+  /** Has speech-to-text listen for these words from now on. */
+  updateKeyterms(terms: readonly string[]): void
 }
 
 interface RecorderDeps {
   client: MeetingClient
   outbox: MeetingOutbox
   capture: MeetingCapture
+  /** Where a meeting's audio waits until Sim has it, and how it is sent. */
+  audio: { vault: AudioVault; put: PutAudio }
   deviceId: string
   /** Whether the person really is signed out, when Sim says so. */
   isSignedOut(): Promise<boolean>
@@ -84,6 +95,8 @@ interface RecorderDeps {
   /** Sim has all of a meeting that is over, which need not be the one last recorded. */
   onSettled(meeting: MeetingTarget): void
   onTranscript(event: DesktopMeetingTranscriptEvent): void
+  /** Who the meeting app showed speaking since the last take; `final` ends those still open. */
+  takeSpeakerTurns(meetingId: string, final: boolean): SpeakerTurn[]
 }
 
 interface Meeting {
@@ -113,6 +126,12 @@ interface Meeting {
   speakers: Map<string, number>
   /** Who spoke each line, by that number. */
   speakerBySeq: Map<number, number>
+  /** What each person a speech-to-text session tells apart is called, as it last said. */
+  names: Map<string, string>
+  /** The name last kept for each number. */
+  nameByNumber: Map<number, string>
+  /** Whether its audio is kept until Sim has it, as the organization said before it started. */
+  keepsAudio: boolean
 }
 
 const OPENING: DesktopMeetingRecording['tracks'] = { me: 'starting', others: 'starting' }
@@ -139,7 +158,8 @@ export class MeetingRecorder {
   /** Sim answered as it should, answered that it cannot, or did not answer. */
   private connection: 'online' | 'failing' | 'offline' = 'online'
   private asleepSince: number | null = null
-  private disposed = false
+  /** Aborted once the account is let go of; an upload under way stops with it. */
+  private readonly disposal = new AbortController()
   private beating: Promise<void> = Promise.resolve()
   /** The last recording being heard out, which must be over before another is heard. */
   private ending: Promise<void> = Promise.resolve()
@@ -149,12 +169,32 @@ export class MeetingRecorder {
   private tickTimer: NodeJS.Timeout | null = null
   /** A start Sim may have accepted without this Mac hearing so; sent again under the same id. */
   private unansweredStart: { organizationId: string; id: string; at: number } | null = null
+  /** When who the meeting app showed speaking was last kept to send. */
+  private turnsTakenAt = 0
   private readonly uploader: MeetingUploader
+  private readonly audioUploader: AudioUploader
 
   constructor(private readonly deps: RecorderDeps) {
+    const { vault, put } = deps.audio
+    this.audioUploader = new AudioUploader({
+      vault,
+      report: (meeting, body) => deps.client.reportAudio(meeting, body),
+      put,
+      disposal: this.disposal.signal,
+    })
     this.uploader = new MeetingUploader({
       client: deps.client,
       outbox: deps.outbox,
+      audioOf: ({ id, capture }) => vault.tracksFor({ meetingId: id, capture }),
+      onAudio: (meeting, capture, uploads) => {
+        const done =
+          uploads.length > 0
+            ? this.audioUploader.upload(meeting, capture, uploads)
+            : vault.discard(meeting.id, capture)
+        void done.catch((error: unknown) =>
+          logger.error('Could not put away meeting audio', { error: getErrorMessage(error) })
+        )
+      },
       onRefused: (error, { meetingId, request, seqs }) =>
         this.handleRefusal(error, meetingId, request, seqs),
       onRenumbered: (meetingId, renumbered) => {
@@ -215,8 +255,20 @@ export class MeetingRecorder {
     return this.live() !== null
   }
 
-  async start(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
-    return this.begin(() => this.startMeeting(input))
+  /** The meeting being heard now, and how far in it is; null while paused or not recording. */
+  hearing(): { meetingId: string; ms: number } | null {
+    const meeting = this.live()
+    return meeting?.phase === 'recording'
+      ? { meetingId: meeting.id, ms: meeting.clock.now() }
+      : null
+  }
+
+  /** `keepAudio`: the organization has its meetings transcribed again after Stop. */
+  async start(
+    input: DesktopMeetingStart,
+    { keepAudio = false }: { keepAudio?: boolean } = {}
+  ): Promise<DesktopMeetingActionResult> {
+    return this.begin(() => this.startMeeting(input, keepAudio))
   }
 
   pause(notice: DesktopMeetingNotice | null = null): void {
@@ -229,8 +281,13 @@ export class MeetingRecorder {
     this.changed()
   }
 
-  /** Goes on after a pause, or after a Stop if that is still allowed. */
-  async resume(): Promise<DesktopMeetingActionResult> {
+  /**
+   * Goes on after a pause, or after a Stop if that is still allowed; `keepAudio` is for the
+   * capture a Stop's resume begins, as the organization says now.
+   */
+  async resume({
+    keepAudio = false,
+  }: { keepAudio?: boolean } = {}): Promise<DesktopMeetingActionResult> {
     const { meeting } = this
     if (meeting?.phase === 'paused') {
       meeting.phase = 'recording'
@@ -243,7 +300,7 @@ export class MeetingRecorder {
     if (meeting?.phase !== 'stopped' || !meeting.resumable) {
       return { ok: false, reason: 'not_resumable' }
     }
-    return this.begin(() => this.resumeMeeting(meeting))
+    return this.begin(() => this.resumeMeeting(meeting, keepAudio))
   }
 
   /** Ends the recording; its lines, and then the Stop itself, follow as Sim can be reached. */
@@ -318,10 +375,11 @@ export class MeetingRecorder {
 
   /** Lets go of the account at once. What the outbox holds is for the caller to keep or delete. */
   dispose(): void {
-    this.disposed = true
+    this.disposal.abort()
     this.stopTimers()
     this.uploader.dispose()
     this.deps.capture.abort()
+    void this.deps.audio.vault.discardAll()
     this.meeting = null
     this.deps.onState(null)
   }
@@ -331,7 +389,17 @@ export class MeetingRecorder {
     const { meeting } = this
     if (!meeting || this.disposed) return
     const meetingId = meeting.id
+    const target = { meetingId, capture: meeting.capture }
     switch (event.type) {
+      case 'audio':
+        if (meeting.keepsAudio) this.deps.audio.vault.packet(target, event)
+        break
+      case 'audio-span':
+        if (meeting.keepsAudio) this.deps.audio.vault.span(target, event)
+        break
+      case 'audio-failed':
+        this.deps.audio.vault.fail(target, event.track, event.reason)
+        break
       case 'line': {
         const { ref, ...line } = event.line
         const numbered = this.deps.outbox.addLine(meetingId, line)
@@ -360,6 +428,20 @@ export class MeetingRecorder {
           `${event.session}:${event.from}`,
           `${event.session}:${event.to}`
         )
+        break
+      case 'speaker-names':
+        this.nameSpeakers(meeting, event.session, event.names)
+        break
+      case 'speaker-stats': {
+        const { type: _type, ...stats } = event
+        logger.info('A speech-to-text session told speakers apart', { meetingId, ...stats })
+        break
+      }
+      case 'keyterms-rejected':
+        logger.warn('Speech-to-text kept its key terms', {
+          track: event.track,
+          reason: event.reason,
+        })
         break
       case 'track':
         if (meeting.phase !== 'recording') return
@@ -408,6 +490,10 @@ export class MeetingRecorder {
     }
   }
 
+  private get disposed(): boolean {
+    return this.disposal.signal.aborted
+  }
+
   private live(): Meeting | null {
     const { meeting } = this
     return meeting && isLivePhase(meeting.phase) ? meeting : null
@@ -433,7 +519,10 @@ export class MeetingRecorder {
     }
   }
 
-  private async startMeeting(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
+  private async startMeeting(
+    input: DesktopMeetingStart,
+    keepsAudio: boolean
+  ): Promise<DesktopMeetingActionResult> {
     const { organizationId } = input
     const unanswered =
       this.unansweredStart?.organizationId === organizationId ? this.unansweredStart : null
@@ -452,7 +541,7 @@ export class MeetingRecorder {
     if (this.disposed) return { ok: false, reason: 'signed_out' }
     if (!started.active) {
       // The earlier start went through, and Sim has since given up on that meeting.
-      return unanswered ? this.startMeeting(input) : { ok: false, reason: 'failed' }
+      return unanswered ? this.startMeeting(input, keepsAudio) : { ok: false, reason: 'failed' }
     }
     const { title, startedAt, capture, ageMs } = started
     const { id, at } = attempt
@@ -461,7 +550,7 @@ export class MeetingRecorder {
     const zeroAt = Date.now() - elapsedMs
     this.deps.outbox.add({ organizationId, id, title, startedAt, capture, zeroAt })
     const clock = new MeetingClock(elapsedMs)
-    this.record({ organizationId, id, title, startedAt, capture, clock })
+    this.record({ organizationId, id, title, startedAt, capture, clock, keepsAudio })
     return { ok: true }
   }
 
@@ -487,7 +576,10 @@ export class MeetingRecorder {
     }
   }
 
-  private async resumeMeeting(meeting: Meeting): Promise<DesktopMeetingActionResult> {
+  private async resumeMeeting(
+    meeting: Meeting,
+    keepsAudio: boolean
+  ): Promise<DesktopMeetingActionResult> {
     const { deviceId, client, outbox } = this.deps
     const { resumable } = meeting
     if (!resumable) return { ok: false, reason: 'not_resumable' }
@@ -496,10 +588,12 @@ export class MeetingRecorder {
       if (this.disposed) return { ok: false, reason: 'signed_out' }
       const { organizationId, id, startedAt, clock } = meeting
       const { title, capture } = resumed
-      const { nextSeq, nextSpeaker } = resumable
+      // Sim numbers lines of its own when it transcribes a capture again, past any this Mac gave.
+      const nextSeq = Math.max(resumable.nextSeq, resumed.nextSeq ?? 0)
+      const nextSpeaker = Math.max(resumable.nextSpeaker, resumed.nextSpeaker ?? 0)
       const zeroAt = Math.round(Date.now() - clock.now())
       outbox.add({ organizationId, id, title, startedAt, capture, zeroAt, nextSeq, nextSpeaker })
-      this.record({ organizationId, id, title, startedAt, capture, clock })
+      this.record({ organizationId, id, title, startedAt, capture, clock, keepsAudio })
       return { ok: true }
     } catch (error) {
       if (error instanceof MeetingRequestError && error.detail.reason === 'not_resumable') {
@@ -511,9 +605,13 @@ export class MeetingRecorder {
   }
 
   private record(
-    meeting: Pick<Meeting, 'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock'>
+    meeting: Pick<
+      Meeting,
+      'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock' | 'keepsAudio'
+    >
   ): void {
-    this.meeting = { ...this.idle(meeting), phase: 'recording', stoppedAtMs: null }
+    const { keepsAudio, ...rest } = meeting
+    this.meeting = { ...this.idle(rest), phase: 'recording', stoppedAtMs: null, keepsAudio }
     this.connection = 'online'
     this.stopTimers()
     this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_MS)
@@ -539,6 +637,9 @@ export class MeetingRecorder {
       seqByRef: new Map(),
       speakers: new Map(),
       speakerBySeq: new Map(),
+      names: new Map(),
+      nameByNumber: new Map(),
+      keepsAudio: false,
     }
   }
 
@@ -546,7 +647,7 @@ export class MeetingRecorder {
     const elapsedMs = meeting.clock.now()
     meeting.tracks = { ...OPENING }
     meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
-    this.deps.capture.start(elapsedMs)
+    this.deps.capture.start(elapsedMs, meeting.keepsAudio)
     this.changed()
   }
 
@@ -572,11 +673,13 @@ export class MeetingRecorder {
     const { id, capture } = meeting
     const status = meeting.phase === 'paused' ? 'paused' : 'recording'
     try {
-      const { title } = await this.deps.client.heartbeat(meeting, { capture, status })
+      const { title, keyterms } = await this.deps.client.heartbeat(meeting, { capture, status })
       if (this.disposed || this.live() !== meeting) return
       const before = this.connection
       this.connection = 'online'
       meeting.title = title
+      // Every time: a recorder page opened again learns them, and a session skips a repeat.
+      if (keyterms) this.deps.capture.updateKeyterms(keyterms)
       this.changed()
       if (before !== 'online') void this.uploader.sendNow()
     } catch (error) {
@@ -592,6 +695,10 @@ export class MeetingRecorder {
   private tick(): void {
     const meeting = this.live()
     if (!meeting) return
+    if (performance.now() - this.turnsTakenAt >= SPEAKER_TURNS_MS) {
+      this.turnsTakenAt = performance.now()
+      this.keepSpeakerTurns(meeting.id, false)
+    }
     if (meeting.clock.now() >= MAX_DURATION_MS) {
       void this.stop('time_limit')
       return
@@ -625,8 +732,33 @@ export class MeetingRecorder {
     const known = meeting.speakers.get(speaker)
     if (known !== undefined) return known
     const number = this.deps.outbox.numberSpeaker(meeting.id)
-    if (number !== null) meeting.speakers.set(speaker, number)
+    if (number === null) return null
+    meeting.speakers.set(speaker, number)
+    const name = meeting.names.get(speaker)
+    if (name !== undefined) this.nameNumber(meeting, number, name)
     return number
+  }
+
+  /**
+   * Names the people a session told apart, as it made out from what was said. One with no number
+   * yet takes the name once it has one: until it has spoken a line, there is nothing to name.
+   */
+  private nameSpeakers(meeting: Meeting, session: string, names: Record<string, string>): void {
+    for (const [speaker, name] of Object.entries(names)) {
+      const key = `${session}:${speaker}`
+      meeting.names.set(key, name)
+      const number = meeting.speakers.get(key)
+      if (number !== undefined) this.nameNumber(meeting, number, name)
+    }
+  }
+
+  private nameNumber(meeting: Meeting, number: number, said: string): void {
+    // One Sim refuses would cost the labels sent alongside.
+    const name = cleanName(said)
+    if (!name || meeting.nameByNumber.get(number) === name) return
+    meeting.nameByNumber.set(number, name)
+    this.deps.outbox.addSpeakerName(meeting.id, { label: `Speaker ${number}`, name })
+    this.uploader.schedule()
   }
 
   private label(meeting: Meeting, seq: number, speaker: number): void {
@@ -646,6 +778,11 @@ export class MeetingRecorder {
       if (number === merged) meeting.speakers.set(speaker, kept)
     }
     meeting.speakers.set(to, kept)
+    // The lines go to the kept number, so a name only the merged one had goes with them.
+    const name =
+      meeting.names.get(to) ??
+      (meeting.nameByNumber.has(kept) ? undefined : meeting.nameByNumber.get(merged))
+    if (name !== undefined) this.nameNumber(meeting, kept, name)
     if (kept === merged) return
     for (const [seq, number] of meeting.speakerBySeq) {
       if (number === merged) this.label(meeting, seq, kept)
@@ -663,6 +800,12 @@ export class MeetingRecorder {
     seqs: readonly number[] = []
   ): Promise<boolean> {
     const { outbox } = this.deps
+    // What Sim will no longer take for the meeting includes its audio.
+    const refusesAudio =
+      error.failure === 'gone' ||
+      error.failure === 'forbidden' ||
+      (error.failure === 'conflict' && request === 'stop')
+    if (refusesAudio) void this.deps.audio.vault.discard(meetingId)
     switch (error.failure) {
       case 'signed_out':
         if (!(await this.deps.isSignedOut())) return false
@@ -684,6 +827,8 @@ export class MeetingRecorder {
             meetingId,
             [...unsent.lines, ...unsent.speakers].map(({ seq }) => seq)
           )
+          outbox.dropSpeakerNames(meetingId, unsent.speakerNames)
+          outbox.dropSpeakerTurns(meetingId, unsent.speakerTurns)
           outbox.setStage(meetingId, 'stopping')
         } else {
           outbox.remove(meetingId)
@@ -717,6 +862,14 @@ export class MeetingRecorder {
     }
   }
 
+  /** Keeps who the meeting app showed speaking, to send with the labels. */
+  private keepSpeakerTurns(meetingId: string, final: boolean): void {
+    const turns = this.deps.takeSpeakerTurns(meetingId, final)
+    if (turns.length === 0) return
+    this.deps.outbox.addSpeakerTurns(meetingId, turns)
+    this.uploader.schedule()
+  }
+
   /** Says again what was said of lines under the numbers they used to have. */
   private tellRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void {
     const { lines = [], speakers = [] } = this.deps.outbox.get(meetingId) ?? {}
@@ -744,7 +897,13 @@ export class MeetingRecorder {
   }
 
   private async hearOut(meeting: Meeting, stage: 'stopping' | 'ended'): Promise<void> {
+    // Before anything waits, so that they go before the Stop.
+    this.keepSpeakerTurns(meeting.id, true)
     await this.deps.capture.halt()
+    // Whatever reached it, ended or not: a page gone during a long pause says nothing more.
+    const target = { meetingId: meeting.id, capture: meeting.capture }
+    if (stage === 'stopping') await this.deps.audio.vault.seal(target)
+    else await this.deps.audio.vault.discard(meeting.id, meeting.capture)
     if (this.disposed) return
     if (!this.deps.outbox.get(meeting.id)) {
       // Cut off while it was being heard out.
@@ -761,6 +920,9 @@ export class MeetingRecorder {
     const { meeting } = this
     if (!meeting || meeting.phase === 'stopped') return
     this.deps.capture.abort()
+    void this.deps.audio.vault.discard(meeting.id)
+    // Named, as it may have no audio yet, and what is still on its way must not be kept.
+    void this.deps.audio.vault.discard(meeting.id, meeting.capture)
     this.close(meeting, 'stopped', notice)
     void this.uploader.sendNow()
   }

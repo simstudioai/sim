@@ -10,6 +10,8 @@ import {
   meetingChat,
   meetingPassage,
   meetingSegment,
+  meetingSpeaker,
+  meetingSpeakerTurn,
   meetingSummary,
   organization,
   outboxEvent,
@@ -192,11 +194,17 @@ describe('transcript retention', () => {
       model: 'test',
       generatedAt: new Date(),
     })
-    for (const meetingId of [expired, kept])
+    for (const meetingId of [expired, kept]) {
       await db
         .insert(meetingPassage)
         .values({ meetingId, passage: 0, search: sql`to_tsvector('simple', 'said')` })
+      await db
+        .insert(meetingSpeaker)
+        .values({ meetingId, label: 'Speaker 1', inferredName: 'Dana', ownerName: 'Dana Kim' })
+    }
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 1, failed: 0 })
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, expired))).toBe(0)
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, kept))).toBe(1)
     expect(await lineCount(expired)).toBe(0)
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, expired))).toBe(0)
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, kept))).toBe(1)
@@ -236,6 +244,54 @@ describe('transcript retention', () => {
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0, failed: 0 })
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, gone))).toBe(0)
     expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, kept))).toBe(1)
+  })
+
+  it('removes the speaker names of a transcript deleted by a version without them', async () => {
+    const gone = await addMeeting(owner, { transcriptDeletedAt: new Date() })
+    const kept = await addMeeting(owner, {})
+    for (const meetingId of [gone, kept])
+      await db
+        .insert(meetingSpeaker)
+        .values({ meetingId, label: 'Speaker 1', inferredName: 'Dana' })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0, failed: 0 })
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, gone))).toBe(0)
+    expect(await db.$count(meetingSpeaker, eq(meetingSpeaker.meetingId, kept))).toBe(1)
+  })
+
+  it('removes who the meeting app showed speaking with an expired or deleted transcript', async () => {
+    const expired = await addMeeting(owner, {
+      startedAt: ago(DAY_MS + 1_000),
+      status: 'processing',
+    })
+    const deleted = await addMeeting(owner, {
+      transcriptDeletedAt: new Date(),
+      status: 'processing',
+    })
+    const kept = await addMeeting(owner, { status: 'processing' })
+    for (const meetingId of [expired, deleted, kept])
+      await db
+        .insert(meetingSpeakerTurn)
+        .values({ meetingId, kind: 'speaking', name: 'Dana', startMs: 0, endMs: 1_000 })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 1, failed: 0 })
+    for (const gone of [expired, deleted])
+      expect(await db.$count(meetingSpeakerTurn, eq(meetingSpeakerTurn.meetingId, gone))).toBe(0)
+    expect(await db.$count(meetingSpeakerTurn, eq(meetingSpeakerTurn.meetingId, kept))).toBe(1)
+  })
+
+  it('removes who the meeting app showed speaking once the notes are settled, and only then', async () => {
+    const written = await addMeeting(owner, { status: 'ready' })
+    const failed = await addMeeting(owner, { status: 'failed' })
+    const waiting = await addMeeting(owner, { status: 'processing' })
+    const recording = await addMeeting(owner, { status: 'recording' })
+    for (const meetingId of [written, failed, waiting, recording])
+      await db
+        .insert(meetingSpeakerTurn)
+        .values({ meetingId, kind: 'roster', name: 'Dana', startMs: 0, endMs: 1_000 })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ failed: 0 })
+    for (const gone of [written, failed])
+      expect(await db.$count(meetingSpeakerTurn, eq(meetingSpeakerTurn.meetingId, gone))).toBe(0)
+    for (const pending of [waiting, recording])
+      expect(await db.$count(meetingSpeakerTurn, eq(meetingSpeakerTurn.meetingId, pending))).toBe(1)
   })
 
   it('takes up a long transcript that an earlier run left part of', async () => {

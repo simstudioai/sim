@@ -7,7 +7,13 @@ import { permissionRank } from '@/lib/workspaces/access/workspace-access'
  * rules that decide access can be tested exhaustively without one.
  */
 
-export type ProjectionTargetKind = 'permission_group' | 'workspace' | 'org_role'
+/**
+ * The mapping targets a directory group can have. Legacy `permission_group` rows, kept until a
+ * data cleanup deletes them, are never read, so they grant and withdraw nothing.
+ */
+export const PROJECTION_TARGET_KINDS = ['workspace', 'org_role'] as const
+
+export type ProjectionTargetKind = (typeof PROJECTION_TARGET_KINDS)[number]
 
 /**
  * How the directory came to hold a grant: it created the access, or it found the
@@ -28,8 +34,7 @@ export interface ProjectionGrant {
 
 /** One `scim_group_mapping` row the user reaches through a group they belong to. */
 export interface MappingRow {
-  targetKind: string
-  permissionGroupId: string | null
+  targetKind: ProjectionTargetKind
   workspaceId: string | null
   permissionType: PermissionType | null
   role: string | null
@@ -42,8 +47,9 @@ function grantKey(grant: ProjectionGrant): string {
 /**
  * Collapses mapping rows into one grant per target.
  *
- * Two groups granting the same workspace resolve to the stronger level. Rows
- * whose target column is missing describe nothing and are dropped.
+ * Two groups granting the same workspace resolve to the stronger level. Rows of
+ * any other target kind, or whose target column is missing, describe nothing and
+ * are dropped.
  */
 export function resolveDesiredGrants(rows: readonly MappingRow[]): ProjectionGrant[] {
   const byKey = new Map<string, ProjectionGrant>()
@@ -62,9 +68,7 @@ export function resolveDesiredGrants(rows: readonly MappingRow[]): ProjectionGra
   }
 
   for (const row of rows) {
-    if (row.targetKind === 'permission_group' && row.permissionGroupId) {
-      offer({ targetKind: 'permission_group', targetId: row.permissionGroupId })
-    } else if (row.targetKind === 'workspace' && row.workspaceId && row.permissionType) {
+    if (row.targetKind === 'workspace' && row.workspaceId && row.permissionType) {
       offer({
         targetKind: 'workspace',
         targetId: row.workspaceId,

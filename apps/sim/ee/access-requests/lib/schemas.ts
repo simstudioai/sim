@@ -259,6 +259,12 @@ export const storedAccessRequestDecisionSchema = z.object({
         .describe(
           'What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.'
         ),
+      items: z
+        .array(z.string())
+        .optional()
+        .describe(
+          'The item keys this approval added to the grant: the requested item and each prerequisite it needs that the grant did not already hold. Absent for approvals recorded before this was kept.'
+        ),
     })
     .nullable()
     .default(null)

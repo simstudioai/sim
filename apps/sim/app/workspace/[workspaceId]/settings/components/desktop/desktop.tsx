@@ -104,6 +104,12 @@ export function Desktop() {
       setPreferences
     )
 
+  const { pending: speakerNamesPending, mutate: setSpeakerNames } = useDesktopPreferenceMutation(
+    async (bridge, enabled: boolean) => bridge.settings.setMeetingSpeakerNames?.(enabled),
+    'Could not update desktop settings',
+    setPreferences
+  )
+
   const { pending: meetingShortcutPending, mutate: setMeetingShortcut } =
     useDesktopPreferenceMutation(
       async (bridge, action: MeetingShortcutAction, shortcut: MeetingShortcut | null) =>
@@ -116,7 +122,7 @@ export function Desktop() {
     return null
   }
 
-  const { meetingShortcuts } = preferences
+  const { meetingShortcuts, meetingSpeakerNames } = preferences
 
   const notificationsDisabled =
     !preferences.notificationsEnabled || pendingPreference === 'notificationsEnabled'
@@ -189,6 +195,22 @@ export function Desktop() {
                 onChange={(shortcut) => void setMeetingShortcut(action, shortcut)}
               />
             ))}
+          {meetingSpeakerNames && (
+            <div className='flex flex-col gap-1'>
+              <PreferenceRow
+                id='desktop-meeting-speaker-names'
+                label='Name speakers from Zoom, Meet and Teams'
+                checked={meetingSpeakerNames.enabled}
+                disabled={speakerNamesPending}
+                onCheckedChange={(checked) => void setSpeakerNames(checked)}
+              />
+              <p className='text-sm text-[var(--text-muted)]'>
+                {meetingSpeakerNames.enabled && !meetingSpeakerNames.allowed
+                  ? 'Allow Sim under Privacy & Security, Accessibility in System Settings.'
+                  : 'Reads who is talking in the call to name them in the transcript.'}
+              </p>
+            </div>
+          )}
           {!updateState.disabledByPolicy && (
             <PreferenceRow
               id='desktop-auto-download-updates'

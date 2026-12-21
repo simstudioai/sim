@@ -40,6 +40,11 @@ const modules: { name: string; source: string; frameworks: string[] }[] = [
           source: 'native/audio-use.mm',
           frameworks: ['CoreAudio', 'Foundation'],
         },
+        {
+          name: 'meeting-speakers',
+          source: 'native/meeting-speakers.mm',
+          frameworks: ['AppKit', 'ApplicationServices', 'Foundation'],
+        },
       ]
     : []),
 ]

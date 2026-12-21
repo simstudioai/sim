@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { sentinelConfigSchema } from '@/lib/data-drains/destinations/sentinel-config'
-import { splunkConfigSchema } from '@/lib/data-drains/destinations/splunk-config'
+import { sentinelConfigSchema } from '@/ee/data-drains/lib/destinations/sentinel-config'
+import { splunkConfigSchema } from '@/ee/data-drains/lib/destinations/splunk-config'
 import {
   azureBlobConfigBodySchema,
   bigqueryConfigBodySchema,
@@ -18,7 +18,7 @@ import {
   snowflakeConfigBodySchema,
   updateDataDrainBodySchema,
   webhookConfigBodySchema,
-} from '@/lib/data-drains/validation'
+} from '@/ee/data-drains/lib/validation'
 
 const drainDestinationResponseSchema = z.discriminatedUnion('destinationType', [
   z.object({
@@ -79,12 +79,22 @@ export const dataDrainSchema = z.intersection(
   drainDestinationResponseSchema
 )
 
+/**
+ * A drain in the organization's list, which also says whether its latest runs all failed; optional
+ * while older instances serve the API.
+ */
+const listedDataDrainSchema = z.intersection(
+  dataDrainSchema,
+  z.object({ failing: z.boolean().optional() })
+)
+
 export type DataDrain = z.output<typeof dataDrainSchema>
+export type ListedDataDrain = z.output<typeof listedDataDrainSchema>
 export type CreateDataDrainBody = z.input<typeof createDataDrainBodySchema>
 export type UpdateDataDrainBody = z.input<typeof updateDataDrainBodySchema>
 
 const dataDrainListResponseSchema = z.object({
-  drains: z.array(dataDrainSchema),
+  drains: z.array(listedDataDrainSchema),
 })
 
 const dataDrainResponseSchema = z.object({

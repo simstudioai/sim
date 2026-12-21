@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 
 /**
- * Compare the usage cost rollup with the ledger before turning on reads from it (SIM-1695).
+ * Compare the usage cost rollup with the ledger before turning on reads from it (SIM-1695,
+ * SIM-1846).
  *
  * For the `--limit` payers with the most usage in the last 30 days, sums each one's two latest
- * Stripe periods and its last 30 days both ways, each comparison in one statement, and prints every
- * mismatch. Read-only. Exits 1 when the backfill is not complete, nothing was compared, or any
- * window differs, so only a clean run is followed by:
+ * Stripe periods, in total and week by week, and its last 30 days both ways, each comparison in one
+ * statement, and prints every mismatch. Read-only. Exits 1 when a backfill is not complete, nothing
+ * was compared, or any window differs, so only a clean run is followed by:
  *
- *   UPDATE usage_log_cost_rollup_state SET reads_enabled = true WHERE id = 'usage_log';
+ *   UPDATE usage_log_cost_rollup_state SET reads_enabled = true;
  *
  * Payers are chosen by summing the last 30 days of the ledger, and each comparison sums the
  * payer's ledger rows for the window, as reads did before the rollup, so run it off-peak with a

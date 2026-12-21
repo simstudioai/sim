@@ -1539,16 +1539,22 @@ function parseOptionalPrincipalActor(value: unknown): PrincipalActor | undefined
   throw new Error(`Invalid deployment outbox actor kind: ${kind}`)
 }
 
-/** The workflow run an executor delegation acted for, kept so its audit stays traceable. */
+/** The workflow run or chat a delegation acted for, kept so its audit stays traceable. */
 function parseOptionalActorRun(record: Record<string, unknown>): {
   workflowId?: string
   executionId?: string
+  chatId?: string
+  chatExecutionId?: string
 } {
   const workflowId = toStringOrNull(record.workflowId)
   const executionId = toStringOrNull(record.executionId)
+  const chatId = toStringOrNull(record.chatId)
+  const chatExecutionId = toStringOrNull(record.chatExecutionId)
   return {
     ...(workflowId ? { workflowId } : {}),
     ...(executionId ? { executionId } : {}),
+    ...(chatId ? { chatId } : {}),
+    ...(chatExecutionId ? { chatExecutionId } : {}),
   }
 }
 

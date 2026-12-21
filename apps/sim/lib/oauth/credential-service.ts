@@ -1,8 +1,10 @@
 import { createHash, createHmac, createSign } from 'crypto'
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { withLeaderLock } from '@/lib/concurrency/leader-lock'
@@ -49,6 +51,7 @@ import {
   parseTokenServiceAccountSecret,
   type TokenServiceAccountClientCredentialBlob,
 } from '@/lib/credentials/token-service-accounts/server'
+import type { DbTransaction } from '@/lib/db/types'
 import { CLEARED_REFRESH_REVOCATION, CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
   parseGitHubInstallationBinding,
@@ -91,6 +94,7 @@ import {
   installationFilter,
   isSlackProvider,
 } from '@/lib/oauth/slack'
+import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { getRecentTerminalError, markCredentialDead } from '@/lib/oauth/terminal-errors'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -103,10 +107,6 @@ import {
   ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_PROVIDER_ID,
 } from '@/lib/oauth/types'
-import {
-  loadSlackAppConfiguration,
-  slackBotCredentialVersion,
-} from '@/lib/slack-search/app-configuration'
 
 const logger = createLogger('OAuthCredentialService')
 const OAUTH_ACCESS_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000
@@ -489,7 +489,12 @@ export async function getSlackBotCredential(
   if (!blob.botToken) {
     return null
   }
-  const appConfiguration = row.slackAppId ? await loadSlackAppConfiguration(row.slackAppId) : null
+  /** Only a bot on a Slack app configured by an enterprise feature needs it, so load it then. */
+  const appConfiguration = row.slackAppId
+    ? await (
+        await import('@/ee/slack-search/lib/app-configuration')
+      ).loadSlackAppConfiguration(row.slackAppId)
+    : null
   if (row.slackAppId && !appConfiguration)
     throw new Error('Slack credential references a missing app configuration')
   const signingSecret = appConfiguration ? appConfiguration.signingSecret : blob.signingSecret
@@ -1286,8 +1291,8 @@ function chainRowsFilter(accountId: string, slackTeamId: string | null) {
  * that no writer touched since `chainVersion` was read: a refresh that lost a race to a reconnect
  * (which may keep the same refresh token) or a newer rotation matches nothing and cannot mark the
  * live chain revoked. Leaves `updated_at` alone, so it stays the chain version. Recording again
- * restarts the re-probe window. The owner's reconnect email is queued in the same transaction,
- * except on a re-probe of a revocation already announced.
+ * restarts the re-probe window. The owner's reconnect email and the audit entries are written in
+ * the same transaction, except on a re-probe of a revocation already announced or audited.
  */
 async function recordRefreshRevocation(
   scope: { accountId: string; slackTeamId: string | null },
@@ -1302,6 +1307,7 @@ async function recordRefreshRevocation(
         id: account.id,
         refreshToken: account.refreshToken,
         notifiedHash: account.refreshRevokedNotifiedHash,
+        recordedHash: account.refreshRevokedTokenHash,
       })
       .from(account)
       .where(
@@ -1337,8 +1343,48 @@ async function recordRefreshRevocation(
       kind: 'account',
       ids: revoked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
     })
+    await auditRefreshFailures(
+      tx,
+      revoked.flatMap((row) => (row.recordedHash === revokedTokenHash ? [] : [row.id]))
+    )
     return true
   })
+}
+
+/** Records, wherever a credential uses one of these accounts, that it now needs reconnecting. */
+async function auditRefreshFailures(tx: DbTransaction, accountIds: string[]): Promise<void> {
+  if (accountIds.length === 0) return
+  const affected = await tx
+    .select({
+      id: credential.id,
+      displayName: credential.displayName,
+      providerId: credential.providerId,
+      workspaceId: credential.workspaceId,
+      organizationId: credential.organizationId,
+    })
+    .from(credential)
+    .where(inArray(credential.accountId, accountIds))
+  for (const row of affected) {
+    await recordAuditOnce(
+      generateId(),
+      {
+        workspaceId: row.workspaceId,
+        actorId: null,
+        actorName: 'System',
+        detached: true,
+        action: AuditAction.CREDENTIAL_REFRESH_FAILED,
+        resourceType: AuditResourceType.CREDENTIAL,
+        resourceId: row.id,
+        resourceName: row.displayName,
+        description: `The provider refused to renew credential "${row.displayName}"`,
+        metadata: {
+          providerId: row.providerId,
+          ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+        },
+      },
+      tx
+    )
+  }
 }
 
 /**

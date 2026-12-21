@@ -11,6 +11,7 @@ import { DAY_MS } from '@/lib/api/contracts/api-keys'
 import { parseRequest } from '@/lib/api/server'
 import type { ApprovalGrant } from '@/lib/cli-auth/approval-store'
 import { completeApproval, pollApproval, releaseMint } from '@/lib/cli-auth/approval-store'
+import { cliHandoffRefusal } from '@/lib/cli-auth/authorization'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter/storage'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -64,7 +65,10 @@ function approvedExpiresAt(grant: ApprovalGrant): string | null {
  * with second precision it means something genuinely unexpected, and silently
  * accumulating near-identical rows would hide it.
  */
-async function mintForGrant(grant: ApprovalGrant): Promise<
+async function mintForGrant(
+  grant: ApprovalGrant,
+  request: NextRequest
+): Promise<
   | {
       ok: true
       key: { id: string; apiKey: string; name: string }
@@ -76,7 +80,7 @@ async function mintForGrant(grant: ApprovalGrant): Promise<
 
   if (grant.scope === 'copilot') {
     try {
-      const key = await generateCopilotApiKey(grant.userId, name)
+      const key = await generateCopilotApiKey(grant.userId, name, { source: 'cli', request })
       return { ok: true, key: { id: key.id, apiKey: key.apiKey, name } }
     } catch (error) {
       const status = error instanceof CopilotApiKeyError ? error.upstreamStatus : undefined
@@ -85,11 +89,9 @@ async function mintForGrant(grant: ApprovalGrant): Promise<
   }
 
   // `workspaceId` alone only names the terminal's default workspace; binding the
-  // key to it is a separate decision made at approval, where the session exists
-  // to check workspace-admin permission and the `api_keys.manage` capability.
-  // Nothing in the poll body can set it, so this branch can only be reached by
-  // an approval that already passed both. Access and lifetime come from the
-  // same approval, for the same reason.
+  // key to it is a separate decision made at approval and rechecked by
+  // `cliHandoffRefusal`. Nothing in the poll body can set it; access and lifetime
+  // come from the same approval.
   const settings = { access: grant.access, expiresAt: approvedExpiresAt(grant) }
   const result =
     grant.workspaceBound && grant.workspaceId
@@ -98,12 +100,14 @@ async function mintForGrant(grant: ApprovalGrant): Promise<
           userId: grant.userId,
           name,
           source: 'cli',
+          request,
           ...settings,
         })
       : await performCreatePersonalApiKey({
           userId: grant.userId,
           name,
           source: 'cli',
+          request,
           ...settings,
         })
 
@@ -146,7 +150,35 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     return NextResponse.json({ status: 'pending' })
   }
 
-  const minted = await mintForGrant(result)
+  /**
+   * {@link cliHandoffRefusal}. A refusal consumes the approval, since a retry would only be
+   * refused again; a check that fails to run releases the reservation so a later poll retries.
+   */
+  let refusal: Awaited<ReturnType<typeof cliHandoffRefusal>>
+  try {
+    refusal = await cliHandoffRefusal(result)
+  } catch (error) {
+    logger.error('Failed to recheck a CLI approval before minting', {
+      error,
+      userId: result.userId,
+    })
+    await releaseMint(requestId)
+    return NextResponse.json({ error: 'Could not check CLI access. Try again.' }, { status: 503 })
+  }
+  if (refusal) {
+    await completeApproval(requestId).catch((error) => {
+      logger.error('Failed to consume a refused CLI approval', { error, userId: result.userId })
+    })
+    logger.warn('CLI key mint refused on poll', {
+      userId: result.userId,
+      scope: result.scope,
+      workspaceId: result.workspaceId,
+      status: refusal.status,
+    })
+    return NextResponse.json({ error: refusal.error }, { status: refusal.status })
+  }
+
+  const minted = await mintForGrant(result, request)
   if (!minted.ok) {
     // Mint failed — release the reservation so a later poll can retry.
     await releaseMint(requestId)

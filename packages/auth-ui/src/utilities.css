@@ -4,6 +4,7 @@
 @source "../../../apps/sim/app";
 @source "../../../apps/sim/ee/sso/components/sso-auth.tsx";
 @source "../../../apps/sim/ee/sso/components/sso-form.tsx";
+@source "../../../apps/sim/ee/slack-search/components/slack-search-onboarding.tsx";
 @source "../../../apps/desktop/src/renderer";
 @theme {
   --spacing: 4px;

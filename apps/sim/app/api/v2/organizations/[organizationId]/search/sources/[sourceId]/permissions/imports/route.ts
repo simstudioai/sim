@@ -2,7 +2,7 @@ import { v2CreateSourcePermissionImportContract } from '@/lib/api/contracts/v2/s
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { searchSourcePermissionOperations } from '@/lib/knowledge/application/operations'
-import { createSearchSourcePermissionImport } from '@/lib/knowledge/application/source-permission-imports'
+import { createSearchSourcePermissionImport } from '@/ee/sim-search/application/source-permission-imports'
 
 export const POST = defineV2JsonRoute({
   contract: v2CreateSourcePermissionImportContract,

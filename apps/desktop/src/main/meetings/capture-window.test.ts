@@ -80,7 +80,7 @@ beforeEach(() => {
     microphone: () => chosen,
     onMicrophones: (found) => void microphones.push(found),
   })
-  capture.start(0)
+  capture.start(0, false)
 })
 
 afterEach(() => {
@@ -93,7 +93,7 @@ it.each(['pause', 'halt'] as const)(
   async (how) => {
     void capture.pause()
     await advance(SECOND)
-    capture.start(SECOND)
+    capture.start(SECOND, false)
     heardOut(0)
     await advance(13.5 * SECOND)
     let over = false
@@ -112,7 +112,7 @@ it.each(['pause', 'halt'] as const)(
 it('hears out a stop though the pause before it is heard out only now', async () => {
   void capture.pause()
   await advance(SECOND)
-  capture.start(SECOND)
+  capture.start(SECOND, false)
   await advance(0)
   let over = false
   void capture.halt().then(() => {
@@ -131,7 +131,7 @@ it('hears out a stop though the pause before it is heard out only now', async ()
 it('goes on hearing a meeting resumed before its pause was heard out', async () => {
   void capture.pause()
   await advance(SECOND)
-  capture.start(SECOND)
+  capture.start(SECOND, false)
   heardOut(0)
   await advance(60 * SECOND)
   expect(opened.pages[0].destroyed).toBe(false)
@@ -156,12 +156,12 @@ it('does not wait for ever for a page that never answers', async () => {
 
 it('hears through the microphone chosen, and hands the ones the page sees to the menu alone', async () => {
   chosen = 'usb'
-  capture.start(SECOND)
+  capture.start(SECOND, false)
   capture.switchMicrophone(null)
   await advance(0)
   const [page] = opened.pages
   expect(page.commands.slice(1)).toEqual([
-    { type: 'start', elapsedMs: SECOND, microphone: 'usb' },
+    { type: 'start', elapsedMs: SECOND, microphone: 'usb', keepAudio: false },
     { type: 'microphone', microphone: null },
   ])
   const found = [{ deviceId: 'usb', label: 'USB Mic' }]

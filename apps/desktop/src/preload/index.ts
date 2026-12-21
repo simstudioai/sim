@@ -252,6 +252,8 @@ const api: SimDesktopApi = {
       shortcut: MeetingShortcut | null
     ): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-meeting-shortcut', action, shortcut),
+    setMeetingSpeakerNames: (enabled: boolean): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-speaker-names', enabled),
     setBrowserSearchSuggestionsEnabled: (enabled: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>

@@ -18,7 +18,7 @@ Work through the checklist before real users arrive, then run the checks below. 
 
 **Secrets and data**
 
-- Every secret generated fresh and stored in a secret manager, with the encryption keys backed up apart from the database. See [Secrets](/platform/self-hosting/security#secrets). Installed from a Helm chart example older than 1.11.20? Those shipped literal placeholder secrets; rotate any you did not override.
+- Every secret generated fresh and stored in a secret manager, with the encryption keys backed up apart from the database. See [Secrets](/platform/self-hosting/security#secrets).
 - Object storage configured for uploads, with private buckets and CORS limited to your Sim origin. See [Object storage](/platform/self-hosting/storage#object-storage).
 - The database reachable only from the deployment, with a generated password. On Compose, see [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose). Use TLS to an external database (`sslMode: require` on Helm, `?sslmode=require` in the database URL on Compose); the bundled Compose database does not enable it.
 - Backups scheduled **and a restore rehearsed**. See [Upgrades and backups](/platform/self-hosting/upgrades#back-up).

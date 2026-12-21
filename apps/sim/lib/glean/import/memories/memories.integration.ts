@@ -175,6 +175,7 @@ const topic = (name: string, text: string): GleanMemoryItem => ({
   ownedByCaller: true,
   updatedAt: new Date(),
   entryId: 'entry',
+  name,
   text,
 })
 
@@ -311,6 +312,21 @@ describe('saving', () => {
       'An engineer': ['inference', 'Learned by Glean.'],
       Brief: ['inference', 'Saved by Cursor through Glean.'],
     })
+  })
+
+  it('sends the whole name of a memory, and no title for one without a name', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    const longName = 'n'.repeat(250)
+    glean.items = [
+      { ...topic(longName, 'Tea'), title: longName.slice(0, 200) },
+      { ...topic('Text', 'At 8'), title: 'At 8', name: null },
+    ]
+    await run(person)
+    const titles = memory.requests.flatMap((request) =>
+      request.action === 'save' ? [[request.document.content, request.document.title]] : []
+    )
+    expect(Object.fromEntries(titles)).toEqual({ Tea: longName, 'At 8': undefined })
+    expect(await item(person, 'Text')).toMatchObject({ status: 'imported', title: 'At 8' })
   })
 
   it.each([

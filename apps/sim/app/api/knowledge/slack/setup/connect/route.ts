@@ -6,7 +6,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { connectCustomSlackSearch } from '@/lib/knowledge/application/slack-search/setup'
+import { connectCustomSlackSearch } from '@/ee/slack-search/application/setup'
 
 export const POST = defineInternalJsonRoute({
   contract: connectCustomSlackSearchContract,
