@@ -527,6 +527,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
           /** Actorless: a fork's starter graph is seeded by the platform, not authored. */
           workspaceId: null,
           subjectUserId: null,
+          subjectHoldsGrants: false,
         },
         tx
       )

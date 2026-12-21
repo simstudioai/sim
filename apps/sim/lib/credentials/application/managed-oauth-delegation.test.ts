@@ -1,8 +1,8 @@
-import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
 import {
   authInternalDelegationMock,
   authInternalDelegationMockFns,
 } from '@sim/testing/mocks/auth-internal-delegation.mock'
+import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 

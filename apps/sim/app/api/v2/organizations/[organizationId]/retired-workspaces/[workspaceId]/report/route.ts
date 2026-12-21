@@ -18,7 +18,7 @@ export const GET = defineV2JsonRoute({
       name: workspace.name,
       memberUserId: workspace.memberUserId,
       retiredAt: workspace.retiredAt.toISOString(),
-      deletesAt: workspace.deletesAt.toISOString(),
+      deletesAt: workspace.deletesAt?.toISOString() ?? null,
       deletedAt: workspace.deletedAt?.toISOString() ?? null,
       counts,
     },

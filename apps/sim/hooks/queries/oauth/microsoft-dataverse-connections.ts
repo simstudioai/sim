@@ -103,11 +103,7 @@ export function useConnectMicrosoftDataverseOAuthService() {
 }
 
 type MicrosoftDataverseCredentialBindingState =
-  | 'not-dataverse'
-  | 'loading'
-  | 'legacy'
-  | 'bound'
-  | 'invalid'
+  'not-dataverse' | 'loading' | 'legacy' | 'bound' | 'invalid'
 
 interface UseMicrosoftDataverseCredentialBindingProps {
   isPending?: boolean

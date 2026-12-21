@@ -14,8 +14,8 @@ import { join } from 'node:path'
  * an undocumented binary format inside a TCC-protected container (reading it
  * would require Full Disk Access, a far broader grant than a Keychain prompt),
  * and its passwords are iCloud Keychain items with per-item ACLs rather than a
- * database — there is no key to derive and nothing to decrypt. The supported
- * path for Safari is a user-driven CSV export.
+ * database — there is no key to derive and nothing to decrypt. Sim has no
+ * Safari import today.
  */
 export interface BrowserSource {
   /** Stable, opaque identifier used to namespace profile ids. */

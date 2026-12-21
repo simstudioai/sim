@@ -22,6 +22,7 @@ export const executeSquareTool: InternalToolOperationHandler = async (request) =
 
   return executeSquareCreateCatalogImage(parsed.data, {
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
     requestId: request.requestId,
     signal: request.signal,
   })

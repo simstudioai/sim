@@ -157,6 +157,16 @@ export const v2SearchOrganizationContract = defineRouteContract({
               .array(z.string())
               .optional()
               .describe('Parts of the search that ran out of time.'),
+            reason: z
+              .literal('no_connected_sources')
+              .optional()
+              .describe(
+                'Why no connected source was searched: the caller has none here that the organization approved for Search. Connect one at `connectUrl`, then search again.'
+              ),
+            connectUrl: z
+              .string()
+              .optional()
+              .describe('With `reason`, the page where the caller connects their sources.'),
           })
           .describe('Whether every source answered.'),
         live: z

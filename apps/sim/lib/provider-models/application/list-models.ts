@@ -1,6 +1,7 @@
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { getBYOKKey } from '@/lib/api-key/byok'
 import {
   basetenUpstreamResponseSchema,
   fireworksUpstreamResponseSchema,
@@ -9,7 +10,6 @@ import {
   togetherUpstreamResponseSchema,
   vercelAIGatewayUpstreamResponseSchema,
 } from '@/lib/api/contracts/providers'
-import { getBYOKKey } from '@/lib/api-key/byok'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'

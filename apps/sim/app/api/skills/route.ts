@@ -7,7 +7,7 @@ import {
   upsertSkillsContract,
 } from '@/lib/api/contracts'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
-import { InternalUnauthenticatedError, internalSessionAuth } from '@/lib/api/server/routes'
+import { internalSessionAuth, InternalUnauthenticatedError } from '@/lib/api/server/routes'
 import {
   asOrchestrationError,
   messageForOrchestrationError,

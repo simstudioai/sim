@@ -41,6 +41,13 @@ export const cacheKey = `mcp:tools:workspace:env:server:${mcpServerId}`
 /** Every message published on `mcp:workflow_tools_changed`, parsed, in arrival order. */
 export const published: unknown[] = []
 /**
+ * Settles once `published` holds everything Redis accepted before this call: the subscriber
+ * connection carries its messages and this reply in the order Redis wrote them.
+ */
+export async function receivePublished(): Promise<void> {
+  await subscriber.ping()
+}
+/**
  * Holds the realtime server's reply to `slow-` workflow notifications until resolved; teardown
  * resolves it.
  */

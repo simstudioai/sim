@@ -118,7 +118,7 @@ export function PolicyChanges({ changes, impact, target, targetLabel }: PolicyCh
             <div className='flex flex-col gap-4 pt-4'>
               {impact.workspaceNames.length > 0 && (
                 <ChipModalField type='custom' title='Workspaces' flush>
-                  <p className='break-words text-[var(--text-body)] text-sm'>
+                  <p className='text-sm break-words text-[var(--text-body)]'>
                     {impact.workspaceNames.join(', ')}
                     {impact.truncated ? ' and more' : ''}
                   </p>
@@ -128,11 +128,11 @@ export function PolicyChanges({ changes, impact, target, targetLabel }: PolicyCh
                 <ChipModalField key={change.configKey} type='custom' title={change.label} flush>
                   <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm'>
                     <dt className='text-[var(--text-muted)]'>Before</dt>
-                    <dd className='whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                    <dd className='break-words whitespace-pre-wrap text-[var(--text-body)]'>
                       {describePolicyValue(change.before, change.configKey, target, targetLabel)}
                     </dd>
                     <dt className='text-[var(--text-muted)]'>After</dt>
-                    <dd className='whitespace-pre-wrap break-words text-[var(--text-body)]'>
+                    <dd className='break-words whitespace-pre-wrap text-[var(--text-body)]'>
                       {describePolicyValue(change.after, change.configKey, target, targetLabel)}
                     </dd>
                   </dl>

@@ -1,7 +1,7 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
-  SERVICENOW_CREDENTIAL_OAUTH,
   savedCredentialTokenParam,
+  SERVICENOW_CREDENTIAL_OAUTH,
 } from '@/tools/shared/saved-credentials'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 

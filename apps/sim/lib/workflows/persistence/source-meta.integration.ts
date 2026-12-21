@@ -50,7 +50,7 @@ const fetchId = generateId()
 const sendId = generateId()
 const cleanupId = generateId()
 const variableId = generateId()
-const governance = { workspaceId: null, subjectUserId: null }
+const governance = { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false }
 
 /** Identity does not depend on block types, so an empty catalog is enough to canonicalize. */
 const EMPTY_CATALOG: BlockCatalog = {

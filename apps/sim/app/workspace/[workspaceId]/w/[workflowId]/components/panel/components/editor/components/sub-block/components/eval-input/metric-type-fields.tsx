@@ -100,7 +100,7 @@ function TextListField({
       {items.map((item, index) => (
         <div key={index} className='flex items-center gap-2'>
           {numbered && (
-            <span className='w-4 text-right text-[var(--text-muted)] text-caption tabular-nums'>
+            <span className='w-4 text-right text-caption text-[var(--text-muted)] tabular-nums'>
               {index + 1}
             </span>
           )}

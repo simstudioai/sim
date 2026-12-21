@@ -9,8 +9,7 @@ import { logOperations } from '@/lib/logs/application/operations'
 import { type ListLogsParams, readLogs } from '@/lib/logs/list-logs'
 import {
   assertLogCostQueryAllowed,
-  logProjectionSubjectUserId,
-  resolveLogFieldProjection,
+  resolvePrincipalLogFieldProjection,
 } from '@/lib/logs/projection'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -27,11 +26,7 @@ const authorizedListLogsUseCase = defineAuthorizedWorkspaceUseCase({
      * `read-log-detail.ts`, resolved through the shared helper every other log
      * surface reads so the subject and the rule cannot drift apart here.
      */
-    const { hideCostInfo } = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const { hideCostInfo } = await resolvePrincipalLogFieldProjection(principal, context)
     /**
      * The list's own `sortBy=cost` and `costOperator`/`costValue` select on the
      * very figure the row above blanks, so they have to be refused rather than

@@ -190,9 +190,8 @@ export async function sendTrialNotStartedEmail(canceled: {
   ])
   if (!recipient) return
 
-  const { getTrialNotStartedSubject, renderTrialNotStartedEmail } = await import(
-    '@/components/emails'
-  )
+  const { getTrialNotStartedSubject, renderTrialNotStartedEmail } =
+    await import('@/components/emails')
   const { sendEmail } = await import('@/lib/messaging/email/mailer')
   const planName = getDisplayPlanName(canceled.plan)
   const html = await renderTrialNotStartedEmail({

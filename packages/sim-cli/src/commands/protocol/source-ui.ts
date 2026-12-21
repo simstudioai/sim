@@ -40,8 +40,7 @@ type WorkflowDiagnostic = ApplyWorkflowSourceResponse['data']['diagnostics'][num
 /** A workflow finding, or a workspace one: the same fields, over both code vocabularies. */
 export type Diagnostic = Omit<WorkflowDiagnostic, 'code'> & {
   code:
-    | WorkflowDiagnostic['code']
-    | ApplyWorkspaceSourceResponse['data']['diagnostics'][number]['code']
+    WorkflowDiagnostic['code'] | ApplyWorkspaceSourceResponse['data']['diagnostics'][number]['code']
 }
 
 /** The exit status of a refused write a script can branch on; any other refusal exits 1. */

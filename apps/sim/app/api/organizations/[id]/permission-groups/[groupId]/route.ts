@@ -44,7 +44,7 @@ export const PUT = defineInternalJsonRoute({
     changes: body,
   }),
   useCase: updatePermissionGroup,
-  present: (group) => ({ permissionGroup: presentPermissionGroup(group) }),
+  present: ({ group }) => ({ permissionGroup: presentPermissionGroup(group) }),
 })
 
 export const DELETE = defineInternalJsonRoute({

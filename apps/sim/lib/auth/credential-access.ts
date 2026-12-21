@@ -4,8 +4,8 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { type AuthResult, AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import {
-  type CredentialActorContext,
   canUseCredential,
+  type CredentialActorContext,
   getCredentialActorContext,
   resolveCredentialTokenIdentity,
 } from '@/lib/credentials/access'
@@ -17,7 +17,10 @@ export interface CredentialAccessResult {
   requesterUserId?: string
   credentialOwnerUserId?: string
   workspaceId?: string
+  /** What the token is loaded by: the provider account of an OAuth credential, else the credential. */
   resolvedCredentialId?: string
+  /** The workspace credential whose use was authorized; absent for an account none wraps. */
+  workspaceCredentialId?: string
   credentialType?: 'oauth' | 'managed_oauth' | 'service_account'
 }
 
@@ -149,6 +152,7 @@ export async function authorizeCredentialUseForAuth(
         credentialOwnerUserId: actingUserId,
         workspaceId: platformCredential.workspaceId,
         resolvedCredentialId: platformCredential.id,
+        workspaceCredentialId: platformCredential.id,
         credentialType: 'service_account',
       }
     }
@@ -170,6 +174,7 @@ export async function authorizeCredentialUseForAuth(
       credentialOwnerUserId: identity.userId,
       workspaceId: platformCredential.workspaceId,
       resolvedCredentialId: platformCredential.accountId,
+      workspaceCredentialId: platformCredential.id,
       credentialType: 'oauth',
     }
   }
@@ -219,6 +224,7 @@ export async function authorizeCredentialUseForAuth(
       credentialOwnerUserId: identity.userId,
       workspaceId: workspaceCredential.workspaceId,
       resolvedCredentialId: credentialId,
+      workspaceCredentialId: workspaceCredential.id,
       credentialType: 'oauth',
     }
   }

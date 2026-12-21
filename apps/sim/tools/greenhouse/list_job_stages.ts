@@ -89,15 +89,13 @@ export const greenhouseListJobStagesTool: ToolConfig<
             default_interviewer_users: (Array.isArray(i.default_interviewer_users)
               ? i.default_interviewer_users
               : []
-            ).map(
-              (u: Record<string, unknown>): GreenhouseUserRef => ({
-                id: (u.id as number) ?? 0,
-                first_name: (u.first_name as string) ?? '',
-                last_name: (u.last_name as string) ?? '',
-                name: (u.name as string) ?? '',
-                employee_id: (u.employee_id as string) ?? null,
-              })
-            ),
+            ).map((u: Record<string, unknown>): GreenhouseUserRef => ({
+              id: (u.id as number) ?? 0,
+              first_name: (u.first_name as string) ?? '',
+              last_name: (u.last_name as string) ?? '',
+              name: (u.name as string) ?? '',
+              employee_id: (u.employee_id as string) ?? null,
+            })),
             interview_kit: i.interview_kit
               ? {
                   id: ((i.interview_kit as Record<string, unknown>).id as number) ?? 0,

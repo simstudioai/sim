@@ -236,8 +236,9 @@ interface RouteAnswer {
 }
 
 /**
- * Sends `request` while another session holds `usage_log` exclusively, so no ledger sum can start,
- * and times how long the route took to answer.
+ * Sends `request` while another session holds the usage tables exclusively (the ledger, and the
+ * rollup that serves a Stripe period's total without reading it), so no usage sum can start, and
+ * times how long the route took to answer.
  */
 async function whileLedgerLocked(
   request: () => Promise<RouteAnswer>
@@ -245,7 +246,7 @@ async function whileLedgerLocked(
   const blocker = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => undefined })
   try {
     return await blocker.begin(async (tx) => {
-      await tx`LOCK TABLE usage_log IN ACCESS EXCLUSIVE MODE`
+      await tx`LOCK TABLE usage_log, usage_log_daily_cost, usage_log_cost_changes IN ACCESS EXCLUSIVE MODE`
       const startedAt = Date.now()
       const answer = await request()
       return { ...answer, elapsedMs: Date.now() - startedAt }
@@ -298,7 +299,7 @@ describe('organization billing summary usage', () => {
       const blocker = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => undefined })
       try {
         await blocker.begin(async (tx) => {
-          await tx`LOCK TABLE usage_log IN ACCESS EXCLUSIVE MODE`
+          await tx`LOCK TABLE usage_log, usage_log_daily_cost, usage_log_cost_changes IN ACCESS EXCLUSIVE MODE`
           const startedAt = Date.now()
           const { status, body } = await readSummary(organizationId)
 

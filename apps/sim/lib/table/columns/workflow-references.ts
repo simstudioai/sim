@@ -11,7 +11,7 @@
  */
 
 import { db } from '@sim/db'
-import { workflowBlocks, workflow as workflowTable } from '@sim/db/schema'
+import { workflow as workflowTable, workflowBlocks } from '@sim/db/schema'
 import { isRecordLike } from '@sim/utils/object'
 import { and, eq, isNull } from 'drizzle-orm'
 import {

@@ -862,9 +862,9 @@ describe('handleEditOperation nestedNodes merge', () => {
     expect(state.blocks['new-inner-agent']).toBeUndefined()
     expect(state.blocks['inner-agent'].subBlocks.systemPrompt.value).toBe('Updated prompt')
 
-    const helperBlock = Object.values(state.blocks).find((block: any) => block.name === 'Helper') as
-      | any
-      | undefined
+    const helperBlock = Object.values(state.blocks).find(
+      (block: any) => block.name === 'Helper'
+    ) as any | undefined
     expect(helperBlock).toBeDefined()
     expect(helperBlock?.data?.parentId).toBe('inner-loop')
   })

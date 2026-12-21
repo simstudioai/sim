@@ -6,8 +6,9 @@ import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validatio
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import {
   freshserviceHeaders,
@@ -33,6 +34,9 @@ type FreshserviceWriteInput = z.output<typeof freshserviceWriteInputSchema>
 
 interface FreshserviceOperationContext {
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -81,7 +85,7 @@ export async function executeFreshserviceWrite(
   let form: FormData | undefined
   if (files.length > 0) {
     const denials = await Promise.all(
-      files.map((file) => assertToolFileAccess(file.key, context.userId, context.requestId, logger))
+      files.map((file) => assertToolFileAccess(file.key, context, context.requestId, logger))
     )
     if (denials.some((denied) => denied !== null)) {
       return Response.json({ message: 'File not found' }, { status: 404 })
@@ -95,6 +99,7 @@ export async function executeFreshserviceWrite(
       let downloaded: Awaited<ReturnType<typeof downloadServableFileFromStorage>>
       try {
         downloaded = await downloadServableFileFromStorage(file, context.requestId, logger, {
+          reader: context.fileReader,
           maxBytes: remainingBytes,
           signal: context.signal,
         })

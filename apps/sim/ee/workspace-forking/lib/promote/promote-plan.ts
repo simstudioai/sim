@@ -10,9 +10,9 @@ import {
   scanWorkflowReferences,
 } from '@/lib/workflows/references/remap-references'
 import {
+  filterExistingForkTargets,
   type ForkCopyableLabel,
   type ForkCopyableSourceResource,
-  filterExistingForkTargets,
   getWorkspaceEnvKeys,
   listForkCopyableSourceResources,
   loadForkCopyableResourceLabels,

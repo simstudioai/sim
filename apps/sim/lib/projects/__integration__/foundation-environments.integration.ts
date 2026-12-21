@@ -477,7 +477,7 @@ describe('Project foundation at the database and application boundary', () => {
   )
 
   check(
-    'deletes a Project together with an environment added meanwhile, once its invitations settle',
+    'refuses deleting a Project an environment is added to meanwhile, and deletes both on a retry',
     async () => {
       const f = await fixture(false, 1)
       const addedId = generateId()
@@ -501,27 +501,26 @@ describe('Project foundation at the database and application boundary', () => {
           permissionType: 'admin',
         })
       })
-      const invitations = holdInvitationKeys([addedId])
       const addingPid = await adding.pid
-      const invitationsPid = await invitations.pid
       const deletion = removeProject(f).catch((error: unknown) => error)
       try {
         await waitUntilBlockedBy(addingPid, "lock='project'")
-        await adding.commit()
-        await waitUntilBlockedBy(invitationsPid, "lock='invitation_mutation'")
       } finally {
         await adding.commit()
-        await invitations.commit()
       }
 
-      expect(await deletion).toEqual({ id: f.projectId, archived: true })
+      expect(await deletion).toMatchObject({
+        code: 'conflict',
+        message: 'An environment was added to this project while it was being deleted. Try again.',
+      })
+      expect(await removeProject(f)).toEqual({ id: f.projectId, archived: true })
       const rows = await db.select().from(workspace).where(eq(workspace.projectId, f.projectId))
       expect(rows.map((row) => row.archivedAt)).toEqual([expect.any(Date), expect.any(Date)])
     }
   )
 
   check(
-    'deletes a Project someone is invited to meanwhile, cancelling the invitation',
+    'refuses deleting a Project someone is invited to meanwhile, and deletes it on a retry',
     async () => {
       const f = await fixture()
       const sending = holdSend(f, f.ids[1])
@@ -533,7 +532,11 @@ describe('Project foundation at the database and application boundary', () => {
         await sending.commit()
       }
 
-      expect(await deletion).toEqual({ id: f.projectId, archived: true })
+      expect(await deletion).toMatchObject({
+        code: 'conflict',
+        message: 'Someone was invited to this project while it was being deleted. Try again.',
+      })
+      expect(await removeProject(f)).toEqual({ id: f.projectId, archived: true })
       expect(
         await db
           .select({ status: invitation.status })
@@ -542,34 +545,6 @@ describe('Project foundation at the database and application boundary', () => {
       ).toEqual([{ status: 'cancelled' }])
     }
   )
-
-  check('refuses deleting a Project people keep being invited to', async () => {
-    const f = await fixture(false, 1)
-    let sending = holdSend(f, f.ids[0])
-    await sending.pid
-    const deletion = removeProject(f).catch((error: unknown) => error)
-    try {
-      /** Each send queues behind the attempt the one before it spoils, so every attempt meets one. */
-      for (let attempt = 1; attempt <= 5; attempt++) {
-        const deletionPid = await waitUntilBlockedBy(
-          await sending.pid,
-          "lock='invitation_mutation'"
-        )
-        const next = holdSend(f, f.ids[0])
-        await waitUntilBlockedBy(deletionPid)
-        await sending.commit()
-        sending = next
-      }
-      expect(await deletion).toMatchObject({
-        code: 'conflict',
-        message: 'Someone was invited to this project while it was being deleted. Try again.',
-      })
-    } finally {
-      await sending.commit()
-    }
-    const [record] = await db.select().from(project).where(eq(project.id, f.projectId))
-    expect(record.archivedAt).toBeNull()
-  })
 
   check(
     'refuses a caller who may not delete the Project without waiting for its invitations',

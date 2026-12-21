@@ -4,7 +4,7 @@ import { SEALED_JSON_CONTEXT, sealedJson } from '@sim/db/sealed-json'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { seal, unseal } from '@sim/security/encryption'
 import { generateId } from '@sim/utils/id'
-import { sql as dsql, eq } from 'drizzle-orm'
+import { eq, sql as dsql } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres, { type Sql } from 'postgres'
@@ -33,9 +33,6 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
 
   beforeAll(async () => {
     vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
-    vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', undefined)
-    /** These cases read legacy and hand-sealed JSON; sealing JSON writes is covered elsewhere. */
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     admin = postgres(databaseUrl, { max: 1, onnotice: () => undefined })
     await admin.unsafe(`CREATE SCHEMA "${schemaName}"`)
     for (const table of TABLES) {
@@ -123,33 +120,34 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
     })
   })
 
-  /** Read support ships one release before writes seal (SIM-1562). */
-  describe('columns that open sealed values but do not seal yet', () => {
-    const headers = { Authorization: 'Bearer header-secret', 'X-Env': '{{KEY}}' }
-    const oidcConfig = JSON.stringify({ clientId: 'client', clientSecret: 'oidc-secret' })
+  describe('mcp_servers.headers', () => {
+    const headers = { Authorization: 'Bearer header-secret', 'X-Env': '{{KEY}}', 'X-Empty': '' }
 
-    beforeEach(() => {
-      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
-      return () => vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
-    })
-
-    it('stores MCP headers as given, so an older process can still send them', async () => {
+    it('seals each written header value except env-reference-only and empty ones', async () => {
       const id = generateId()
       await db
         .insert(mcpServers)
         .values({ id, workspaceId: 'workspace', name: 'server', transport: 'http', headers })
 
-      const [stored] = await sql`SELECT headers FROM mcp_servers WHERE id = ${id}`
-      expect(stored.headers).toEqual(headers)
+      const [stored] = await sql`SELECT headers::text AS text FROM mcp_servers WHERE id = ${id}`
+      const storedHeaders = JSON.parse(stored.text)
+      const [read] = await db
+        .select({ headers: mcpServers.headers })
+        .from(mcpServers)
+        .where(eq(mcpServers.id, id))
+
+      expect(stored.text).not.toContain('header-secret')
+      expect(unseal(storedHeaders.Authorization, KEY, SEALED_JSON_CONTEXT)).toBe(
+        JSON.stringify(headers.Authorization)
+      )
+      expect(storedHeaders['X-Env']).toBe('{{KEY}}')
+      expect(storedHeaders['X-Empty']).toBe('')
+      expect(read.headers).toEqual(headers)
     })
 
-    it('opens the sealed values of MCP headers', async () => {
+    it('still reads headers stored in plaintext before writes sealed', async () => {
       const id = generateId()
-      const sealed = {
-        ...headers,
-        Authorization: seal(JSON.stringify(headers.Authorization), KEY, SEALED_JSON_CONTEXT),
-      }
-      await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(sealed)}::json)`
+      await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(headers)}::json)`
 
       const [read] = await db
         .select({ headers: mcpServers.headers })
@@ -157,8 +155,12 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
         .where(eq(mcpServers.id, id))
       expect(read.headers).toEqual(headers)
     })
+  })
 
-    it('stores an OIDC config as given and opens a sealed one', async () => {
+  describe('sso_provider.oidc_config', () => {
+    const oidcConfig = JSON.stringify({ clientId: 'client', clientSecret: 'oidc-secret' })
+
+    it('seals a written OIDC config for its column and reads it back', async () => {
       const id = generateId()
       await db.insert(ssoProvider).values({
         id,
@@ -168,11 +170,17 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
         userId: 'user',
         oidcConfig,
       })
-      const [stored] = await sql`SELECT oidc_config FROM sso_provider WHERE id = ${id}`
-      expect(stored.oidc_config).toBe(oidcConfig)
 
-      await sql`UPDATE sso_provider
-        SET oidc_config = ${seal(oidcConfig, KEY, 'sso_provider.oidc_config')} WHERE id = ${id}`
+      const [stored] = await sql`SELECT oidc_config FROM sso_provider WHERE id = ${id}`
+      const read = await db.query.ssoProvider.findFirst({ where: eq(ssoProvider.id, id) })
+      expect(unseal(stored.oidc_config, KEY, 'sso_provider.oidc_config')).toBe(oidcConfig)
+      expect(read?.oidcConfig).toBe(oidcConfig)
+    })
+
+    it('still reads an OIDC config stored in plaintext before writes sealed', async () => {
+      const id = generateId()
+      await sql`INSERT INTO sso_provider (id, oidc_config) VALUES (${id}, ${oidcConfig})`
+
       const read = await db.query.ssoProvider.findFirst({ where: eq(ssoProvider.id, id) })
       expect(read?.oidcConfig).toBe(oidcConfig)
     })
@@ -239,7 +247,7 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
       return row.providerConfig
     }
 
-    it('writes and reads a json config without double-encoding, legacy values unchanged', async () => {
+    it('writes and reads a json config without double-encoding, sealing only its secret keys', async () => {
       const id = generateId()
       await db.insert(webhook).values({
         id,
@@ -250,8 +258,10 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
 
       const [stored] = await sql`SELECT json_typeof(provider_config) AS kind,
         provider_config::text AS text FROM webhook WHERE id = ${id}`
+      const { botToken, ...rest } = JSON.parse(stored.text)
       expect(stored.kind).toBe('object')
-      expect(JSON.parse(stored.text)).toEqual(legacy)
+      expect(unseal(botToken, KEY, SEALED_JSON_CONTEXT)).toBe(JSON.stringify(legacy.botToken))
+      expect({ ...rest, botToken: legacy.botToken }).toEqual(legacy)
       expect(await readConfig(id)).toEqual(legacy)
     })
 

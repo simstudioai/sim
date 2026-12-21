@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   extractPiSearchRecords,
   normalizePiSearchRecords,
+  parsePiSearchArgs,
   PI_SEARCH_DEFAULT_RESULTS,
   PI_SEARCH_MAX_DATE_LENGTH,
   PI_SEARCH_MAX_ENVELOPE_BYTES,
@@ -10,7 +11,6 @@ import {
   PI_SEARCH_MAX_SNIPPET_LENGTH,
   PI_SEARCH_MAX_TITLE_LENGTH,
   PI_SEARCH_TRUNCATED_MESSAGE,
-  parsePiSearchArgs,
   serializePiSearchEnvelope,
 } from '@/executor/handlers/pi/search/normalize'
 

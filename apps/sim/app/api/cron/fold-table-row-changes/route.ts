@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
-  type FoldTableRowChangesResponse,
   foldTableRowChangesContract,
+  type FoldTableRowChangesResponse,
 } from '@/lib/api/contracts/tables'
 import { parseRequest } from '@/lib/api/server/validation'
 import { verifyCronAuth } from '@/lib/auth/internal'

@@ -5,14 +5,7 @@ export type LinqServiceType = 'iMessage' | 'SMS' | 'RCS'
 
 /** Tapback / reaction types supported by the Linq API. */
 type LinqReactionType =
-  | 'love'
-  | 'like'
-  | 'dislike'
-  | 'laugh'
-  | 'emphasize'
-  | 'question'
-  | 'custom'
-  | 'sticker'
+  'love' | 'like' | 'dislike' | 'laugh' | 'emphasize' | 'question' | 'custom' | 'sticker'
 
 /** A participant handle within a chat. */
 interface LinqChatHandle {

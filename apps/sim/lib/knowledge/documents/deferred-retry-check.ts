@@ -7,8 +7,8 @@ import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import {
-  type DeferredOutboxHandlerResult,
   deferOutboxHandler,
+  type DeferredOutboxHandlerResult,
   type OutboxHandler,
 } from '@/lib/core/outbox/service'
 import type { DeferredRetryCheckPayload } from '@/lib/knowledge/documents/processing-outbox-event'

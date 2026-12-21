@@ -42,14 +42,14 @@ import * as React from 'react'
 import { Eye, EyeOff, Loader, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
-import { Chip, type ChipProps } from '../chip/chip'
-import { chipContentIconClass, chipContentLabelClass } from '../chip/chrome'
 import { ChipCopyInput } from '../chip-copy-input/chip-copy-input'
 import { ChipDropdown, type ChipDropdownOption } from '../chip-dropdown/chip-dropdown'
 import { ChipEmailsInput, type ChipEmailsInputProps } from '../chip-emails-input/chip-emails-input'
 import { ChipInput } from '../chip-input/chip-input'
 import { ChipSwitch } from '../chip-switch/chip-switch'
 import { ChipTextarea } from '../chip-textarea/chip-textarea'
+import { Chip, type ChipProps } from '../chip/chip'
+import { chipContentIconClass, chipContentLabelClass } from '../chip/chrome'
 import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
 import { Modal, ModalContent, useModalDismissDisabled } from '../modal/modal'
@@ -267,7 +267,7 @@ export interface ChipModalDescriptionProps {
 /** Canonical message copy shared by web confirmations and native dialog hosts. */
 export function ChipModalDescription({ id, children }: ChipModalDescriptionProps) {
   return (
-    <p id={id} className='whitespace-pre-wrap break-words px-2 text-[var(--text-primary)] text-sm'>
+    <p id={id} className='px-2 text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
       {children}
     </p>
   )
@@ -457,7 +457,7 @@ const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
       data-chip-modal-body=''
       className={cn(
         'flex min-h-0 flex-1 flex-col',
-        fullBleed ? 'overflow-hidden' : 'gap-4 overflow-y-auto overflow-x-hidden px-2 pt-4 pb-4.5',
+        fullBleed ? 'overflow-hidden' : 'gap-4 overflow-x-hidden overflow-y-auto px-2 pt-4 pb-4.5',
         className
       )}
       {...props}
@@ -665,8 +665,7 @@ interface ChipModalFileFieldProps extends ChipModalFieldBaseProps {
  * surface so it stacks as a peer with `textarea` fields.
  */
 interface ChipModalEmailsFieldProps
-  extends ChipModalFieldBaseProps,
-    Omit<ChipEmailsInputProps, 'variant' | 'id'> {
+  extends ChipModalFieldBaseProps, Omit<ChipEmailsInputProps, 'variant' | 'id'> {
   type: 'emails'
   /**
    * External error (e.g. server-side submit failure), rendered in the inline
@@ -773,7 +772,7 @@ function ChipModalField(props: ChipModalFieldProps) {
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className='text-[var(--text-muted)] text-caption'>
+        <p id={hintId} className='text-caption text-[var(--text-muted)]'>
           {hint}
         </p>
       ) : null}
@@ -1116,7 +1115,7 @@ function ChipModalFileControl({
         if (isInteractive) emitFiles(event.dataTransfer.files)
       }}
       className={cn(
-        'flex w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-[var(--border-1)] border-dashed bg-[var(--surface-5)] px-2 py-2.5 text-center outline-hidden transition-colors hover-hover:border-[var(--surface-7)] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--surface-4)]',
+        'flex w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-2.5 text-center outline-hidden transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--surface-4)] hover-hover:border-[var(--surface-7)]',
         isDragging && 'border-[var(--surface-7)]'
       )}
     >
@@ -1137,10 +1136,10 @@ function ChipModalFileControl({
       <OverflowText
         label={isDragging ? 'Drop files here' : label}
         focusTarget='nearest-interactive'
-        className='max-w-full text-[var(--text-primary)] text-caption'
+        className='max-w-full text-caption text-[var(--text-primary)]'
       />
       {description ? (
-        <span className='text-[var(--text-tertiary)] text-xs'>{description}</span>
+        <span className='text-xs text-[var(--text-tertiary)]'>{description}</span>
       ) : null}
     </button>
   )
@@ -1744,7 +1743,7 @@ const ChipModalError = React.forwardRef<HTMLParagraphElement, ChipModalErrorProp
       <p
         ref={ref}
         role='alert'
-        className={cn('mt-1 px-2 text-[var(--text-error)] text-caption', className)}
+        className={cn('mt-1 px-2 text-caption text-[var(--text-error)]', className)}
         {...props}
       >
         {children}

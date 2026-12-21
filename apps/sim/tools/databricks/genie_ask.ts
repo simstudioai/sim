@@ -137,6 +137,7 @@ export const genieAskTool: ToolConfig<DatabricksGenieAskParams, DatabricksGenieA
       messageId,
     }
 
+    /* eslint-disable oxc/no-accumulating-spread -- early exits return result.output as-is; keys fixed, polling time-bounded */
     let message = result.output
 
     /**
@@ -176,6 +177,7 @@ export const genieAskTool: ToolConfig<DatabricksGenieAskParams, DatabricksGenieA
           }
         }
         message = { ...message, ...polled.output }
+        /* eslint-enable oxc/no-accumulating-spread */
       }
 
       if (message.status === 'FAILED' || message.status === 'CANCELLED') {

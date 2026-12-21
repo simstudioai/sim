@@ -68,7 +68,7 @@ export function OrganizationPersonConnections({ person }: OrganizationPersonConn
       aria-label='Connected accounts'
       className={cn(
         scrollFadeXClass,
-        'flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+        'flex min-w-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden'
       )}
       {...scrollFadeAttributes(edges)}
     >

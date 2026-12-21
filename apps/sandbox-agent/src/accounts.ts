@@ -86,7 +86,7 @@ export function planUserDirectories(
   const planned = new Set<string>()
   for (const directory of directories) {
     const missing: string[] = []
-    for (let current = directory; current !== '/' && !planned.has(current); ) {
+    for (let current = directory; current !== '/' && !planned.has(current);) {
       if (exists(current)) break
       missing.push(current)
       current = path.dirname(current)

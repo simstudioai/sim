@@ -9,8 +9,9 @@
  *   import whose every binding the barrel then exports (`export { X }`, or renamed with
  *   `export const Y = X`). A path that leaves the folder (`../x`,
  *   `./../x`), a side-effect import, and an import the barrel keeps for itself are all flagged.
- *   A verbatim Mothership contract copy in `lib/mothership/generated/` is exempt: its imports mirror
- *   the worker source it is synced from, so it cannot use the app's aliases.
+ *   A Mothership contract copy in `lib/mothership/generated/` is exempt: its imports mirror the
+ *   worker source it is synced from, except the imports `contracts:sync` rewrites to Sim's own
+ *   contract sources, so it cannot use the app's aliases.
  * - `text-size-literal` (`.claude/rules/sim-styling.md` "Tailwind" 3): an `apps/sim` string or
  *   template literal sets type size with `text-[Npx]` where the documented text scale has a token
  *   for that size (`text-[13px]` → `text-small`). The literal also drops the token's line-height.
@@ -596,7 +597,10 @@ const CONTRACT_COPY_DIR = 'apps/sim/lib/mothership/generated/'
 const CONTRACT_COPY_HEADER =
   '// GENERATED — do not edit. Source of truth: mothership worker packages/contracts/'
 
-/** A file `contracts:sync` copies byte for byte from the Mothership worker. */
+/**
+ * A file `contracts:sync` copies from the Mothership worker, byte for byte except the imports it
+ * rewrites to Sim's own contract sources.
+ */
 function isContractCopy(file: string, source: string): boolean {
   return file.startsWith(CONTRACT_COPY_DIR) && source.startsWith(CONTRACT_COPY_HEADER)
 }
@@ -736,8 +740,7 @@ class MessageResolver {
       }
     }
     const target = (current.type === 'AssignmentExpression' ? current.left : undefined) as
-      | Node
-      | undefined
+      Node | undefined
     if (target?.type === 'Identifier') this.reassigned.add(target.name as string)
     for (const [key, value] of Object.entries(current)) {
       if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
@@ -1023,21 +1026,19 @@ export function findViolations(file: string, source: string): Violation[] {
     inSim && !test && !isBarrel(file) && /\bexport\s*(?:type\s*)?(?:\*|\{)/.test(source)
   const wantsRouteAudit = isApi && source.includes('recordAudit')
   const wantsFanout = inSim && !test && /\buse(?:Suspense)?Queries\b/.test(source)
-  if (
-    !(
-      wantsRelative ||
-      wantsTextSize ||
-      wantsStyle ||
-      wantsDb ||
-      wantsRoute ||
-      wantsLogTag ||
-      wantsLru ||
-      wantsV2Response ||
-      wantsReExport ||
-      wantsRouteAudit ||
-      wantsFanout
-    )
-  ) {
+  if (!(
+    wantsRelative ||
+    wantsTextSize ||
+    wantsStyle ||
+    wantsDb ||
+    wantsRoute ||
+    wantsLogTag ||
+    wantsLru ||
+    wantsV2Response ||
+    wantsReExport ||
+    wantsRouteAudit ||
+    wantsFanout
+  )) {
     return []
   }
 
@@ -1193,8 +1194,9 @@ function main(): void {
     }
     writeFileSync(BASELINE, `${JSON.stringify(result.baseline, null, 2)}\n`)
     console.log(
-      `Wrote ${path.relative(ROOT, BASELINE)}: ` +
-        RULES.map((rule) => `${rule} ${total(result.baseline[rule])}`).join(', ')
+      `Wrote ${path.relative(ROOT, BASELINE)}: ${RULES.map(
+        (rule) => `${rule} ${total(result.baseline[rule])}`
+      ).join(', ')}`
     )
     process.exit(0)
   }

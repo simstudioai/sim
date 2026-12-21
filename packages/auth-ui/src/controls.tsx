@@ -92,12 +92,31 @@ export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(function A
   },
   ref
 ) {
+  const lane = useRef<HTMLDivElement>(null)
+  const hydratedValue = useRef(props.value)
+  /**
+   * Text typed or autofilled before hydration stays in the input, but React fires no change for it
+   * and would later overwrite it. Replaying it as an input event hands it to the caller's onChange.
+   * React skips an event whose value it already knows, so the text goes in past React's own setter.
+   * Setting the value moves the caret to the end and clears the browser's autofill highlight.
+   */
+  useEffect(() => {
+    const input = lane.current?.querySelector('input')
+    if (!input || hydratedValue.current === undefined) return
+    const early = input.value
+    const known = String(hydratedValue.current)
+    if (early === known) return
+    input.value = known
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, early)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }, [])
   const describedBy =
     [props['aria-describedby'], error && id ? `${id}-errors` : undefined]
       .filter(Boolean)
       .join(' ') || undefined
   return (
     <div
+      ref={lane}
       className={clsx(styles.inputLane, className)}
       data-disabled={disabled || undefined}
       data-invalid={error || undefined}
@@ -239,11 +258,10 @@ export function AuthReadonlyInput({
   )
 }
 
-interface AuthOTPProps
-  extends Omit<
-    InputHTMLAttributes<HTMLInputElement>,
-    'value' | 'onChange' | 'maxLength' | 'children'
-  > {
+interface AuthOTPProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange' | 'maxLength' | 'children'
+> {
   value?: string
   onChange?: (value: string) => void
   maxLength: number

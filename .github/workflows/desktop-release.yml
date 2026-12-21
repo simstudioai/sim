@@ -97,10 +97,18 @@ jobs:
       release_repository: ${{ steps.channel.outputs.release_repository }}
       token_kind: ${{ steps.channel.outputs.token_kind }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-source-only
           persist-credentials: false
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-source-only
 
       # Prerelease versions carry their environment in the tag: -dev.N is a
       # dev build, -staging.N a staging build. Legacy -alpha/-beta tags remain
@@ -175,7 +183,7 @@ jobs:
             exit 1
           fi
           if [ "$TOKEN_KIND" = stable ]; then
-            git fetch --depth=1 origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "refs/tags/${VERSION}:refs/tags/${VERSION}"
             TAG_COMMIT="$(git rev-parse "refs/tags/${VERSION}^{commit}")"
             HEAD_COMMIT="$(git rev-parse HEAD)"
             if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
@@ -218,7 +226,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
 
       - &setup-node
         name: Setup Node
@@ -317,7 +325,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
           no-cache: true
 
       - *setup-node
@@ -328,7 +336,8 @@ jobs:
 
       - name: Verify desktop source
         run: |
-          bun run --cwd apps/desktop lint:check
+          bun lint --no-script apps/desktop
+          bun fmt --check apps/desktop
           bun run --cwd apps/desktop type-check
           bun run --cwd apps/desktop test
 
@@ -609,7 +618,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
           no-cache: true
 
       - *setup-node
@@ -751,7 +760,8 @@ jobs:
           $semver = $env:VERSION -replace '^v', ''
           $files = @(
             "apps/desktop/release/Sim-$semver-x64.exe",
-            "apps/desktop/release/win-unpacked/$($env:PRODUCT_NAME).exe"
+            "apps/desktop/release/win-unpacked/$($env:PRODUCT_NAME).exe",
+            "apps/desktop/release/win-unpacked/resources/app.asar.unpacked/dist/native/SimHelper.exe"
           )
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature -FilePath $file

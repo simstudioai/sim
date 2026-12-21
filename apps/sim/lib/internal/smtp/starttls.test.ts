@@ -82,7 +82,12 @@ describe('SMTP security modes against a server without STARTTLS', () => {
         subject: 'Hello',
         body: 'Hello',
       },
-      { requestId: 'request-1', userId: 'user-1' }
+      {
+        requestId: 'request-1',
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+      }
     )
   }
 

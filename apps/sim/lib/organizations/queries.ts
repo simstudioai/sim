@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import {
-  type InvitationStatus,
   invitation,
+  type InvitationStatus,
   invitationWorkspaceGrant,
   member,
   organization,
@@ -12,11 +12,11 @@ import { and, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
   encodeKeyset,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   searchFilter,
   textKey,
@@ -26,6 +26,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { inactiveWorkspaceCutoff, isInactiveWorkspace } from '@/lib/workspaces/inactivity'
 import { isMemberWorkspace, isNotMemberWorkspace } from '@/lib/workspaces/member-workspaces/scope'
+import { keptForMember, retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 
 export interface OrganizationListOptions<SortBy extends string> {
   sortBy: SortBy
@@ -100,6 +101,7 @@ export const organizationMemberSelection = {
   userId: member.userId,
   organizationId: member.organizationId,
   role: member.role,
+  seatClass: member.seatClass,
   createdAt: member.createdAt,
   userName: user.name,
   userEmail: user.email,
@@ -196,6 +198,7 @@ interface OrganizationWorkspaceRow {
   memberUserId: string | null
   managedByOrganization: boolean
   retiredAt: Date | null
+  isKept: boolean
   archivedAt: Date | null
   memberName: string | null
   memberEmail: string | null
@@ -213,6 +216,11 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
     name: row.name,
     kind,
     retiredAt: row.retiredAt,
+    /** When the daily sweep deletes it; null while it is active or kept for its member. */
+    deletesAt:
+      row.retiredAt && (row.archivedAt || !row.isKept)
+        ? retiredWorkspaceDeletesAt(row.retiredAt)
+        : null,
     archivedAt: row.archivedAt,
     member:
       row.memberUserId !== null && row.memberName !== null && row.memberEmail !== null
@@ -228,9 +236,7 @@ type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
  * whose every row has it: `retired` or `deleted`, and `deleted`.
  */
 export type OrganizationWorkspaceListSortBy =
-  | OrganizationWorkspaceSortBy
-  | 'retiredAt'
-  | 'archivedAt'
+  OrganizationWorkspaceSortBy | 'retiredAt' | 'archivedAt'
 
 const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
 const workspaceSortKeys = {
@@ -277,6 +283,7 @@ export async function listOrganizationWorkspaceRecords(
       memberUserId: workspace.memberUserId,
       managedByOrganization: workspace.managedByOrganization,
       retiredAt: workspace.retiredAt,
+      isKept: keptForMember,
       archivedAt: workspace.archivedAt,
       memberName: user.name,
       memberEmail: user.email,
@@ -334,6 +341,7 @@ const invitationSelection = {
   organizationId: invitation.organizationId,
   email: invitation.email,
   role: invitation.role,
+  seatClass: invitation.seatClass,
   kind: invitation.kind,
   membershipIntent: invitation.membershipIntent,
   status: invitationStatus,

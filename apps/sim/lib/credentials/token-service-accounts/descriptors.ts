@@ -164,8 +164,7 @@ export const TOKEN_AUTH_METHOD = 'token' as const
 
 /** A token provider's sign-in modes: the pasted token (the default) or its client-credentials grant. */
 export type TokenServiceAccountAuthMethod =
-  | typeof TOKEN_AUTH_METHOD
-  | typeof CLIENT_CREDENTIALS_AUTH_METHOD
+  typeof TOKEN_AUTH_METHOD | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
 /** Whether a descriptor field belongs to the given sign-in mode. */
 export function tokenFieldBelongsToAuthMethod(

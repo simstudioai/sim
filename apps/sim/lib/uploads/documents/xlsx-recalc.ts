@@ -1,11 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import type JSZip from 'jszip'
 import { isDocSandboxEnabled } from '@/lib/core/config/env-flags'
 import { CodeLanguage } from '@/lib/execution/languages'
 import { executeInSandbox } from '@/lib/execution/remote-sandbox'
 import { openOfficeArchive } from '@/lib/file-parsers/office-archive'
 import { readXmlPart } from '@/lib/file-parsers/office-text'
-import { assertOoxmlArchiveWithinLimits, isZipShaped } from '@/lib/file-parsers/zip-guard'
+import { assertOoxmlArchiveWithinLimits } from '@/lib/file-parsers/zip-guard'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 
 const logger = createLogger('XlsxRecalc')
@@ -45,13 +46,18 @@ const FORMULA = /<f[\s/>]/
 const SAVED_VALUE = /<v>[^<]/
 const STRING_RESULT = /\st="str"/
 
+/** Opens an Office archive after checking its directory is within limits; throws when it is not one. */
+async function openWorkbook(workbook: Buffer): Promise<JSZip> {
+  assertOoxmlArchiveWithinLimits(workbook)
+  return openOfficeArchive(workbook)
+}
+
 /**
  * Whether any worksheet has a formula cell saved without its result. openpyxl writes such a cell
  * with an empty `<v></v>`; a formula whose result is empty text is marked `t="str"` instead.
  */
 async function hasUncalculatedFormulas(workbook: Buffer): Promise<boolean> {
-  assertOoxmlArchiveWithinLimits(workbook)
-  const zip = await openOfficeArchive(workbook)
+  const zip = await openWorkbook(workbook)
   const sheets = Object.keys(zip.files).filter((path) => /^xl\/worksheets\/[^/]+\.xml$/.test(path))
   for (const path of sheets) {
     const xml = (await readXmlPart(zip, path)) ?? ''
@@ -95,7 +101,9 @@ export async function withCalculatedFormulas(
       return buffer
     }
     const recalculated = Buffer.from(result.exportedFileContent, 'base64')
-    return isZipShaped(recalculated) ? recalculated : buffer
+    await openWorkbook(recalculated)
+    signal?.throwIfAborted()
+    return recalculated
   } catch (error) {
     if (signal?.aborted) throw error
     logger.warn('Workbook recalculation failed', { error: toError(error).message })

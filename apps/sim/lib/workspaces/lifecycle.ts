@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import {
   apiKey,
   document,
@@ -19,7 +20,6 @@ import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withLockTimeout } from '@/lib/db/advisory-locks'
-import { TransactionRetryRequestedError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   acquireInvitationMutationLocks,
@@ -27,7 +27,7 @@ import {
 } from '@/lib/invitations/locks'
 import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { mcpService } from '@/lib/mcp/service'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import {
   archiveProjectWithLastEnvironment,
   lockWorkspaceProjectExclusive,
@@ -70,6 +70,11 @@ interface ArchiveWorkspaceOptions {
    */
   retiredBefore?: Date
   /**
+   * Asked in the transaction before any project or workspace row is locked, so it may take a
+   * membership lock and hold its answer until commit; false archives nothing.
+   */
+  isStillDue?: (tx: DbTransaction) => Promise<boolean>
+  /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
    * the delivery; without it the runs stop on run control's next read.
@@ -82,32 +87,6 @@ interface ArchiveWorkspaceResult {
   workspaceName?: string
   /** The Project archived with its last active environment, for the caller's audit. */
   archivedProject?: { id: string; name: string }
-}
-
-const DELETION_ATTEMPTS = 5
-
-/** What a deletion must lock grew before it held all of it; a fresh attempt locks the new set. */
-export class DeletionLockSetChangedError extends TransactionRetryRequestedError {
-  constructor(message: string) {
-    super(message)
-    this.name = 'DeletionLockSetChangedError'
-  }
-}
-
-/**
- * The transaction a workspace or project deletion runs in. It starts over when what it must lock
- * grew meanwhile, and is refused with a conflict once that outlasts every attempt. A lock timeout
- * is a conflict at once, so nobody waits one out several times.
- */
-export async function withDeletionTransaction<T>(
-  fn: (tx: DbTransaction) => Promise<T>
-): Promise<T> {
-  try {
-    return await withTransactionRetry(fn, { attempts: DELETION_ATTEMPTS, label: 'deletion' })
-  } catch (error) {
-    if (!(error instanceof DeletionLockSetChangedError)) throw error
-    throw new OrchestrationError('conflict', error.message)
-  }
 }
 
 async function readPendingInvitationIds(
@@ -132,8 +111,7 @@ async function readPendingInvitationIds(
  * them, ahead of the project and workspace rows: acceptance holds its invitation while it waits for
  * the workspace, so cancelling that invitation with the row already held would deadlock. Sending an
  * invitation takes the workspace's key, so the set cannot grow once it is held; if it grew before
- * that, the new invitation's own lock would now be taken out of order, so
- * {@link withDeletionTransaction}, which the caller runs in, starts over.
+ * that, the deletion is refused, as the new invitation's own lock would now be taken out of order.
  */
 export async function lockPendingWorkspaceInvitations(
   tx: DbTransaction,
@@ -154,7 +132,8 @@ export async function lockPendingWorkspaceInvitations(
   }
   const current = await readPendingInvitationIds(tx, workspaceIds)
   if (current.some((id) => !locked.has(id)))
-    throw new DeletionLockSetChangedError(
+    throw new OrchestrationError(
+      'conflict',
       `Someone was invited to this ${deleting} while it was being deleted. Try again.`
     )
 }
@@ -172,8 +151,9 @@ export async function archiveWorkspace(
   /** Retrying deletion also archives children left active by an older or incomplete deletion. */
   const now = workspaceRecord.archivedAt ?? new Date()
 
-  const outcome = await withDeletionTransaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     await lockPendingWorkspaceInvitations(tx, [workspaceId], 'workspace')
+    if (options.isStillDue && !(await options.isStillDue(tx))) return null
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx

@@ -18,6 +18,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { hasFirecrawlParseModelInput } from '@/tools/firecrawl/model-input'
 
@@ -26,6 +27,9 @@ const logger = createLogger('FirecrawlParse')
 export interface FirecrawlOperationContext {
   headers: Headers
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -57,12 +61,7 @@ export async function executeFirecrawlParse(
     const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
     if (!userFile) return failureResponse('File input is required', 400)
 
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) return denied
     if (hasModelInput && !(await isModelSafeWorkspaceFileKey(userFile.key))) {
@@ -73,7 +72,7 @@ export async function executeFirecrawlParse(
       userFile,
       context.requestId,
       logger,
-      { maxBytes: MAX_BUFFERED_TRANSFER_BYTES, signal: context.signal }
+      { reader: context.fileReader, maxBytes: MAX_BUFFERED_TRANSFER_BYTES, signal: context.signal }
     )
     const formData = new FormData()
     formData.append(

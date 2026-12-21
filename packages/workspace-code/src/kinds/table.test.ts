@@ -5,8 +5,8 @@ import { refusalClass } from '../diagnostics'
 import { fingerprintOf } from '../fingerprint'
 import { WORKSPACE_SOURCE_LIMITS } from '../limits'
 import type { TableColumnDecl, TableDecl } from './table'
-import { testTableCodec } from './table.test-helpers'
 import { tableRowsFingerprint } from './table-rows'
+import { testTableCodec } from './table.test-helpers'
 
 const name = fc.stringMatching(/^[A-Za-z_][A-Za-z0-9_]{0,20}$/)
 const text = fc.string({ maxLength: 40 }).filter((value) => !/[\u0000\ud800-\udfff]/.test(value))

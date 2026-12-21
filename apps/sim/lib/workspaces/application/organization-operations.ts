@@ -14,6 +14,7 @@ export const organizationWorkspaceOperations = {
     id: 'organization.workspaces.create',
     contentDelivery: 'none',
     minimumRole: 'member',
+    requiresSeat: true,
     capability: 'workspace.create',
     principalKinds: ['organization_delegated'],
     delegationAudience: 'sim:workspaces',

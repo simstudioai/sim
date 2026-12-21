@@ -135,6 +135,7 @@ export const meetingOpenApiRoutes = [
                 kind: 'speech',
                 source: 'others',
                 speakerLabel: 'Speaker 2',
+                speakerName: 'Dana Kim',
                 text: 'Can we move the launch to June 15?',
                 startMs: 4200,
                 endMs: 6900,

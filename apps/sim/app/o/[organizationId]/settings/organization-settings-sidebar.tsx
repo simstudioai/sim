@@ -12,7 +12,7 @@ import {
   hasUsableSubscriptionAccess,
 } from '@/lib/billing/subscriptions/utils'
 import { hasDesktopSettings } from '@/lib/desktop'
-import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
+import { organizationRoutes, WORKSPACES_PATH } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   organizationSurfaceSettingsNavigation,
@@ -100,7 +100,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
           section
         )
       }
-      backHref={searchAccess.memberScoped ? routes.home : WORKSPACE_SETTINGS_PATH}
+      backHref={searchAccess.memberScoped ? routes.home : WORKSPACES_PATH}
     />
   )
 }

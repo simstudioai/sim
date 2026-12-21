@@ -16,8 +16,8 @@ import {
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
-import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import {
   workspaceFileSecretProvenanceMock,

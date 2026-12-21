@@ -110,6 +110,7 @@ describe('manual workflow execution application operations', () => {
     const delegated = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       subjectUserId: 'copilot-actor',
       workspaceId: context.workspaceId,
       audience: 'sim:workflows',
@@ -156,6 +157,7 @@ describe('manual workflow execution application operations', () => {
     const base = {
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'actor',
       workspaceId: context.workspaceId,
       audience: 'sim:workflows',
@@ -190,6 +192,7 @@ describe('manual workflow execution application operations', () => {
     const principal = {
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'actor',
       workspaceId: context.workspaceId,
       audience: 'sim:workflows',

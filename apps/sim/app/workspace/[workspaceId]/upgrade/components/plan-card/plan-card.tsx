@@ -1,5 +1,5 @@
 'use client'
-import { Check, Chip, ChipTag, Credit, chipVariants, cn, Info, RefreshCw } from '@sim/emcn'
+import { Check, Chip, ChipTag, chipVariants, cn, Credit, Info, RefreshCw } from '@sim/emcn'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /**
@@ -90,7 +90,7 @@ export function UpgradePlanCard({
             <span className='text-[20px] text-[var(--text-primary)] tabular-nums'>{price}</span>
             {discountLabel && <ChipTag variant='mono'>{discountLabel}</ChipTag>}
           </div>
-          <p className='text-[var(--text-muted)] text-base'>{priceSubtext ?? '\u00A0'}</p>
+          <p className='text-base text-[var(--text-muted)]'>{priceSubtext ?? '\u00A0'}</p>
         </div>
 
         <button
@@ -119,13 +119,13 @@ export function UpgradePlanCard({
           <div className='flex flex-col gap-1.5'>
             <div className='flex items-center gap-1.5'>
               <Credit className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <span className='text-[var(--text-body)] text-sm'>{credits}</span>
+              <span className='text-sm text-[var(--text-body)]'>{credits}</span>
               <Info>1 workflow run = 1 credit. Inference usage consumes credits separately.</Info>
             </div>
             {refresh && (
               <div className='flex items-center gap-1.5'>
                 <RefreshCw className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                <span className='text-[var(--text-body)] text-sm'>{refresh}</span>
+                <span className='text-sm text-[var(--text-body)]'>{refresh}</span>
               </div>
             )}
           </div>
@@ -137,7 +137,7 @@ export function UpgradePlanCard({
           {features.map((feature) => (
             <li key={feature} className='flex items-center gap-2'>
               <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-              <span className='text-[var(--text-body)] text-sm'>{feature}</span>
+              <span className='text-sm text-[var(--text-body)]'>{feature}</span>
             </li>
           ))}
         </ul>

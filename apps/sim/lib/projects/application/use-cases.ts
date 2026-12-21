@@ -24,7 +24,6 @@ import {
   lockProjectForArchive,
 } from '@/lib/projects/lifecycle'
 import { requireProjectApiEnabled } from '@/lib/projects/rollout.server'
-import { withDeletionTransaction } from '@/lib/workspaces/lifecycle'
 import {
   isManagedWorkspaceDeletionRefused,
   MANAGED_WORKSPACE_DELETION_REFUSED,
@@ -222,7 +221,7 @@ export const archiveProject: OperationUseCase<
       (tx) => authorizeProjectArchive(tx, principal, input, 'snapshot'),
       READ_SNAPSHOT
     )
-    const result = await withDeletionTransaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       await lockProjectForArchive(tx, input.projectId)
       const context = await authorizeProjectArchive(tx, principal, input, 'hold')
       const effects = await archiveProjectInTransaction(tx, context.record.id, {

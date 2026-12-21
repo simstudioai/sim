@@ -1,8 +1,8 @@
 /** Large directories: abandoned generations, credential rotation, and a large Entra hierarchy resume. */
 import { db } from '@sim/db'
 import {
-  peopleDirectoryEntry as entry,
   member,
+  peopleDirectoryEntry as entry,
   peopleDirectorySync as sync,
   user,
 } from '@sim/db/schema'

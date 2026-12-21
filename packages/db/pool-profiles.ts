@@ -16,4 +16,10 @@ export const DB_POOL_PROFILES = {
   billing: { primaryMax: 4, replicaMax: 0, appName: 'sim-billing' },
   /** Session, adapter, and API-key lookups that gate every authenticated request. */
   auth: { primaryMax: 3, replicaMax: 0, appName: 'sim-auth' },
+  /**
+   * Directory (SCIM) provisioning writes. An identity provider pushes thousands of users at
+   * once, each transaction waiting on its organization's locks; a pool of its own caps how
+   * many connections that burst can hold, so the rest of the app keeps its pool.
+   */
+  scim: { primaryMax: 3, replicaMax: 0, appName: 'sim-scim' },
 } as const

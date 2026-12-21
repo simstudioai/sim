@@ -16,9 +16,9 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
 import {
   CopilotCodeSecretAccessError,
+  materializeCopilotCodeSecrets,
   MAX_SECRET_MOUNT_NAME_LENGTH,
   MAX_SECRET_MOUNT_NAMES,
-  materializeCopilotCodeSecrets,
 } from '@/lib/mothership/tools/secret-mount-materializer.server'
 
 const { mockCheckWorkspaceAccess } = permissionsMockFns

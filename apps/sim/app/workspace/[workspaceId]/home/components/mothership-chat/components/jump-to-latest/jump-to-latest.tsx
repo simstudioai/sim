@@ -114,7 +114,7 @@ function JumpToLatestControl({
 
   return (
     <div className='relative h-0 shrink-0'>
-      <div className='-translate-x-1/2 fade-in-0 absolute bottom-6 left-1/2 animate-in duration-150 ease-out motion-reduce:animate-none'>
+      <div className='absolute bottom-6 left-1/2 -translate-x-1/2 animate-in duration-150 ease-out fade-in-0 motion-reduce:animate-none'>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Chip

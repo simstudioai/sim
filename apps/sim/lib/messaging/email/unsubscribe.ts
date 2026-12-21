@@ -1,8 +1,10 @@
-import { randomBytes } from 'crypto'
 import { db } from '@sim/db'
 import { settings, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { safeCompare } from '@sim/security/compare'
 import { sha256Hex } from '@sim/security/hash'
+import { hmacSha256Hex } from '@sim/security/hmac'
+import { generateRandomHex } from '@sim/utils/random'
 import { eq } from 'drizzle-orm'
 import { env } from '@/lib/core/config/env'
 import type { EmailType } from '@/lib/messaging/email/mailer'
@@ -16,44 +18,87 @@ export interface EmailPreferences {
   unsubscribeNotifications?: boolean
 }
 
-/**
- * Generate a secure unsubscribe token for an email address
- */
-export function generateUnsubscribeToken(email: string, emailType = 'marketing'): string {
-  const salt = randomBytes(16).toString('hex')
-  const hash = sha256Hex(`${email}:${salt}:${emailType}:${env.BETTER_AUTH_SECRET}`)
+/** How long an unsubscribe link works after it is sent: at least the 30 days CAN-SPAM requires. */
+const UNSUBSCRIBE_LINK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000
 
-  return `${salt}:${hash}:${emailType}`
+/** Tolerated clock difference between the server that mailed a link and the one verifying it. */
+const CLOCK_SKEW_MS = 5 * 60 * 1000
+
+/**
+ * Links mailed before issue times existed carry no date, so they all stop working at this one
+ * cutoff, whenever they were sent.
+ */
+const UNDATED_LINKS_EXPIRE_AT = Date.parse('2027-03-01T00:00:00Z')
+
+const TOKEN_VERSION = 'v2'
+
+type UnsubscribeTokenCheck =
+  { valid: true; emailType: string } | { valid: false; reason: 'invalid' | 'expired' }
+
+const INVALID: UnsubscribeTokenCheck = { valid: false, reason: 'invalid' }
+const EXPIRED: UnsubscribeTokenCheck = { valid: false, reason: 'expired' }
+
+function signUnsubscribeLink(email: string, emailType: string, issuedAt: string, nonce: string) {
+  return hmacSha256Hex(
+    `unsubscribe:${TOKEN_VERSION}:${email}:${emailType}:${issuedAt}:${nonce}`,
+    env.BETTER_AUTH_SECRET
+  )
 }
 
 /**
- * Verify an unsubscribe token for an email address and return email type
+ * Mints the token for an unsubscribe link: `v2:<issued at, unix seconds>:<email type>:<nonce>:<mac>`.
+ * The MAC binds the address, the email type and the issue time, so the link opts only that address
+ * out and stops working {@link UNSUBSCRIBE_LINK_LIFETIME_MS} after it was sent.
+ */
+export function generateUnsubscribeToken(
+  email: string,
+  emailType = 'marketing',
+  issuedAtMs = Date.now()
+): string {
+  const issuedAt = String(Math.floor(issuedAtMs / 1000))
+  const nonce = generateRandomHex(32)
+  const mac = signUnsubscribeLink(email, emailType, issuedAt, nonce)
+  return `${TOKEN_VERSION}:${issuedAt}:${emailType}:${nonce}:${mac}`
+}
+
+/** Checks a link minted before issue times existed: `salt:hash` (marketing) or `salt:hash:type`. */
+function verifyUndatedToken(email: string, parts: string[], now: number): UnsubscribeTokenCheck {
+  const [salt, expectedHash, emailType] = parts
+  const hash =
+    parts.length === 2
+      ? sha256Hex(`${email}:${salt}:${env.BETTER_AUTH_SECRET}`)
+      : sha256Hex(`${email}:${salt}:${emailType}:${env.BETTER_AUTH_SECRET}`)
+  if (!safeCompare(hash, expectedHash)) return INVALID
+  if (now >= UNDATED_LINKS_EXPIRE_AT) return EXPIRED
+  return { valid: true, emailType: emailType ?? 'marketing' }
+}
+
+/**
+ * Verifies an unsubscribe link's token for `email` and returns the email type it was sent for.
+ * A forged or altered token is `invalid`; a genuine one past its lifetime is `expired`.
  */
 export function verifyUnsubscribeToken(
   email: string,
-  token: string
-): { valid: boolean; emailType?: string } {
-  try {
-    const parts = token.split(':')
-    if (parts.length < 2) return { valid: false }
-
-    if (parts.length === 2) {
-      const [salt, expectedHash] = parts
-      const hash = sha256Hex(`${email}:${salt}:${env.BETTER_AUTH_SECRET}`)
-
-      return { valid: hash === expectedHash, emailType: 'marketing' }
-    }
-
-    const [salt, expectedHash, emailType] = parts
-    if (!salt || !expectedHash || !emailType) return { valid: false }
-
-    const hash = sha256Hex(`${email}:${salt}:${emailType}:${env.BETTER_AUTH_SECRET}`)
-
-    return { valid: hash === expectedHash, emailType }
-  } catch (error) {
-    logger.error('Error verifying unsubscribe token:', error)
-    return { valid: false }
+  token: string,
+  now = Date.now()
+): UnsubscribeTokenCheck {
+  const parts = token.split(':')
+  if (parts.some((part) => !part)) return INVALID
+  if (parts[0] !== TOKEN_VERSION) {
+    return parts.length === 2 || parts.length === 3
+      ? verifyUndatedToken(email, parts, now)
+      : INVALID
   }
+  if (parts.length !== 5) return INVALID
+
+  const [, issuedAt, emailType, nonce, mac] = parts
+  if (!/^\d{1,12}$/.test(issuedAt)) return INVALID
+  if (!safeCompare(signUnsubscribeLink(email, emailType, issuedAt, nonce), mac)) return INVALID
+
+  const issuedAtMs = Number(issuedAt) * 1000
+  if (issuedAtMs > now + CLOCK_SKEW_MS) return INVALID
+  if (now - issuedAtMs >= UNSUBSCRIBE_LINK_LIFETIME_MS) return EXPIRED
+  return { valid: true, emailType }
 }
 
 /**
@@ -101,7 +146,7 @@ export async function updateEmailPreferences(
       .limit(1)
 
     if (!userResult[0]) {
-      logger.warn(`User not found for email: ${email}`)
+      logger.warn('No user for unsubscribe address')
       return false
     }
 
@@ -138,7 +183,7 @@ export async function updateEmailPreferences(
         },
       })
 
-    logger.info(`Updated email preferences for user: ${email}`)
+    logger.info('Updated email preferences', { userId })
     return true
   } catch (error) {
     logger.error('Error updating email preferences:', error)

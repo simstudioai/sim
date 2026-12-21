@@ -33,7 +33,7 @@ export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
   const accessDenied = isApiClientError(error) && (error.status === 403 || error.status === 404)
   if (accessDenied || !data) {
     return (
-      <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-[var(--text-body)] text-small'>
+      <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-small text-[var(--text-body)]'>
         <p>This workspace is unavailable.</p>
         <Chip onClick={() => void refetch()}>Retry</Chip>
         <ChipLink href='/extension'>Choose another workspace</ChipLink>
@@ -42,7 +42,7 @@ export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
   }
   if (data.deployment?.chatEnabled === false) {
     return (
-      <main className='flex h-dvh items-center justify-center bg-[var(--bg)] p-6 text-[var(--text-muted)] text-small'>
+      <main className='flex h-dvh items-center justify-center bg-[var(--bg)] p-6 text-small text-[var(--text-muted)]'>
         Chat is not enabled.
       </main>
     )

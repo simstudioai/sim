@@ -28,7 +28,7 @@ function membershipTarget(target: StoredAccessRequestTarget): WorkspaceMembershi
  */
 export const workspaceMembershipKind: AccessRequestKindResolver = {
   label: 'workspace membership',
-  applyField: 'permission',
+  applyFields: ['permission'],
   prepare: async () => ({}),
   lock: (executor, row, target) => lockMembershipRequest(executor, row, membershipTarget(target)),
   assertMayResolve: assertNotPartyToRequest,

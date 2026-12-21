@@ -50,7 +50,7 @@ function DiscoveryProgress({ wait }: DiscoveryProgressProps) {
   const progress = useDiscoveryProgress(wait)
   return (
     <div className='flex items-center gap-2 px-2'>
-      <p role='status' className='text-[var(--text-muted)] text-caption'>
+      <p role='status' className='text-caption text-[var(--text-muted)]'>
         Discovering GitLab projects… {progress?.projects.toLocaleString()}
         {progress?.total !== undefined ? ` of ${progress.total.toLocaleString()}` : ''} listed. Keep
         this page open to finish saving.
@@ -69,8 +69,10 @@ export function GitLabPermissionUploads({ form, disabled }: GitLabPermissionFiel
       {form.discovery ? (
         <DiscoveryProgress wait={form.discovery} />
       ) : (
-        <p className='px-2 text-[var(--text-muted)] text-caption'>
+        <p className='px-2 text-caption text-[var(--text-muted)]'>
           Update these files when access changes. Confidential issues are excluded.
+          {form.filesOptional &&
+            ' Leave both empty to upload permissions later. Nobody gets access until then.'}
         </p>
       )}
       {form.mode === 'csv' &&
@@ -109,7 +111,7 @@ function GitLabCsvFile({ kind, form, disabled }: GitLabCsvFileProps) {
           Download template
         </Chip>
       }
-      required
+      required={!form.filesOptional}
       accept='.csv,text/csv'
       disabled={disabled}
       loading={selected?.loading}

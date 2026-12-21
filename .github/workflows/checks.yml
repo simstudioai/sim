@@ -2,15 +2,16 @@ name: checks
 
 on:
   workflow_call:
-    inputs:
-      base:
-        description: Optional comparison commit for a scoped manual check
-        type: string
-        required: false
+  # A manual run picks the suites the merge queue would for the branch's changes. On staging or main
+  # themselves, and whenever the comparison commit cannot be resolved, it runs everything.
   workflow_dispatch:
     inputs:
+      full:
+        description: Run every check, whatever changed
+        type: boolean
+        default: false
       base:
-        description: Compare to this full commit SHA (empty runs all checks)
+        description: Compare to this full commit SHA (empty compares with staging)
         type: string
         required: false
 
@@ -53,9 +54,16 @@ jobs:
       # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
       # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
       # was identical to a full checkout's.
+      #
+      # About 1 in 150 TLS handshakes with github.com stalls, and git waits out curl's 300 s connect
+      # timeout (git has no shorter setting; TCP keepalive cannot see the stall). Each plain checkout
+      # gets a time limit and one more attempt; a checkout that fails twice still fails the job.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-planner-paths
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -65,10 +73,17 @@ jobs:
             /scripts/
             **/package.json
             **/turbo.json
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-planner-paths
+      # Outside pull requests the cache rarely hits (a merge group's ref is new each time), and
+      # saving it held every job that needs this one back 2-4 s; downloading Bun takes under 1 s.
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
+          no-cache: ${{ github.event_name != 'pull_request' }}
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
@@ -84,14 +99,46 @@ jobs:
         env:
           BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
-          git fetch --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
+          .github/scripts/git-fetch.sh 30 --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
           echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
+      # GitHub names the merge base and how many commits the branch adds to it: fetching one more
+      # than that always reaches it, however far staging has moved on.
+      - name: Resolve what a manual run compares with
+        id: manual_base
+        if: >-
+          github.event_name == 'workflow_dispatch' && !inputs.full &&
+          (inputs.base != '' || (github.ref != 'refs/heads/staging' && github.ref != 'refs/heads/main'))
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.base || 'staging' }}
+        run: |
+          comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET...$GITHUB_SHA?per_page=1" \
+            --jq '[.merge_base_commit.sha, .ahead_by] | @tsv')
+          read -r base ahead <<< "$comparison"
+          .github/scripts/git-fetch.sh 30 --quiet --depth="$((ahead + 1))" origin "$GITHUB_SHA"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || steps.manual_base.outputs.sha }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Say what this manual run covers
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          REQUESTED: ${{ inputs.full }}
+        run: |
+          jq -r --arg requested "$REQUESTED" '
+            if $requested == "true" then "**Full run**, as requested."
+            elif .fallback then "**Full run**: \(.fallback)"
+            else "**Scoped run**: \(.files | length) files changed since `\(.base)`.",
+              "",
+              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes (lint and audits, docs-content, type-check)" else . end)",
+              "",
+              "E2E groups: \([.http[].group, (.production[] | .name)] | join("; ") | if . == "" then "none" else . end)"
+            end' "$RUNNER_TEMP/ci-plan.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Defer slow suites to the merge queue
         id: defer
         env:
@@ -190,9 +237,17 @@ jobs:
         name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      # Time limit and second attempt: see the changes job.
       - &checkout-plain
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - &checkout-plain-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Setup workspace
@@ -329,7 +384,11 @@ jobs:
 
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -347,25 +406,15 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
-      # WebKit is the only browser whose system packages the runner image lacks, and the Ubuntu
-      # mirror has stalled mid-download long enough to fail all three install attempts. Keeping
-      # apt's downloads in a cached folder means a stall only matters when the packages change.
-      # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
-      - name: Keep apt downloads in a cacheable folder
-        if: matrix.group == 'markdown-viewer-webkit'
-        run: |
-          mkdir -p "$HOME/apt-archives/partial"
-          printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
-            sudo tee /etc/apt/apt.conf.d/99-keep-archives > /dev/null
+      - name: Find the browser this group drives
+        id: browser
+        run: echo "engine=$(bash .github/scripts/http-e2e.sh "${{ matrix.group }}" --browser-engine)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore apt downloads
-        id: apt-cache
-        if: matrix.group == 'markdown-viewer-webkit'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+      - name: Install the browser's system packages
+        if: steps.browser.outputs.engine != ''
+        uses: ./.github/actions/apt-snapshot
         with:
-          path: ~/apt-archives/*.deb
-          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
-          restore-keys: apt-playwright-markdown-viewer-
+          set: ${{ steps.browser.outputs.engine }}
 
       # Installed here, inside the build wait below, instead of beside app startup in the suite step,
       # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
@@ -421,13 +470,6 @@ jobs:
         timeout-minutes: 11
         working-directory: apps/sim
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
-
-      - name: Save apt downloads
-        if: always() && matrix.group == 'markdown-viewer-webkit' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
-        with:
-          path: ~/apt-archives/*.deb
-          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
 
       - name: Upload acceptance timing and coverage reports
         if: always()
@@ -499,6 +541,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
 
       - name: Setup workspace
@@ -514,6 +557,13 @@ jobs:
       - name: Provision the database through migrations
         working-directory: packages/db
         run: bun run db:migrate
+
+      # WebKit runs from a container on Blacksmith.
+      - name: Install the browser's system packages
+        if: matrix.browser == 'chromium' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
+        uses: ./.github/actions/apt-snapshot
+        with:
+          set: ${{ matrix.browser }}
 
       - *download-e2e-build
       - *extract-e2e-build
@@ -634,6 +684,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -664,9 +715,7 @@ jobs:
       # Linux run does not use.
       - name: Install Electron with its libraries and bundle the shell while the build runs
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
-            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
+          bash .github/scripts/install-electron-libraries.sh
           cd apps/desktop
           bunx --no-install install-electron
           bun run scripts/build.ts
@@ -794,7 +843,16 @@ jobs:
           fetch-depth: 2
       - &checkout-plain-depth-2
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 2
+      - &checkout-plain-depth-2-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -870,31 +928,21 @@ jobs:
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --depth=1 origin "${{ github.base_ref }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "merge_group" ]; then
-            git fetch --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
             echo "ref=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            git fetch --depth=1 origin "${{ github.event.before }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.event.before }}"
             echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
           else
             echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
           fi
 
-      # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
-      # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
-      # groups, and pull requests into main check the whole tree.
       - name: Lint code
-        env:
-          LINT_BASE: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && steps.audit_base.outputs.ref || '' }}
-        run: |
-          if [ -n "$LINT_BASE" ]; then
-            bun run lint:changed "$LINT_BASE"
-          else
-            bun run lint:check
-          fi
+        run: bun run lint:check
 
       # Workflow syntax, expressions, `needs` references and runner labels. ShellCheck stays off
       # here: the existing run blocks carry info-level findings that are their own cleanup.
@@ -951,6 +999,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -981,6 +1030,7 @@ jobs:
     steps:
       - *checkout-mirror-depth-2
       - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1027,9 +1077,9 @@ jobs:
         run: bash .github/actions/docs-content-cache/prune.sh content
 
   # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
-  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files:
-  # lint's uncached apps/sim type-check alone takes ~35 s on this runner, so it gets its own job
-  # beside lint rather than a place in check:audits, which also runs on laptops. Gated like `test`.
+  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files
+  # in one `bun check`, so it gets its own job beside lint rather than a place in check:audits,
+  # which also runs on laptops. Gated like `test`.
   # On failure the compiler output and its exit status are uploaded, so a fix can shrink the
   # existing baseline from them (`--diagnostics <file> --update`) without a local compile; nothing
   # ever raises the baseline.
@@ -1039,11 +1089,12 @@ jobs:
     if: needs.changes.outputs.test_app == 'true'
     # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 8 # p95 4.0 min, slowest 5.2
+    timeout-minutes: 8
 
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1085,10 +1136,14 @@ jobs:
         with:
           fetch-depth: 2
       - name: Checkout code
+        id: checkout
         if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1115,10 +1170,21 @@ jobs:
           folder=$(bun scripts/vitest-cache-folder.ts .vitest-cache)
           echo "folder=$folder" >> "$GITHUB_OUTPUT"
 
-      # cloud-review-tools.test.ts runs the real helper on the runner, which shells
-      # out to rg. Blacksmith's image ships it, GitHub's doesn't.
+      # executor/handlers/pi/cloud/review/tools.test.ts runs the real helper, which shells out to rg.
+      # Blacksmith's image ships it, GitHub's doesn't. Shard 0 runs no app tests.
       - name: Install ripgrep
-        run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
+        if: matrix.shard != 0
+        env:
+          RIPGREP_VERSION: 14.1.0
+          RIPGREP_SHA256: f84757b07f425fe5cf11d87df6644691c644a5cd2348a2c670894272999d3ba7
+        run: |
+          if command -v rg; then exit 0; fi
+          release="ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl"
+          archive="$RUNNER_TEMP/ripgrep.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}/${release}.tar.gz"
+          echo "${RIPGREP_SHA256}  ${archive}" | sha256sum -c -
+          sudo tar -xzf "$archive" -C /usr/local/bin --strip-components=1 "$release/rg"
 
       - name: Verify shell placeholder compilation in Bash
         if: matrix.shard == 0 && needs.changes.outputs.test_app == 'true'
@@ -1197,6 +1263,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1255,6 +1322,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1328,9 +1396,16 @@ jobs:
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-gate-paths
           sparse-checkout: .github/scripts
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-gate-paths
       - name: Require every check to pass
         env:
           NEEDS: ${{ toJSON(needs) }}

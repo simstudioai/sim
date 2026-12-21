@@ -7,7 +7,6 @@ import {
   credentialGroupGrantSpansSites,
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
-import { liveSearchSavedMemberProvider } from '@/lib/sim-search/live/source-catalog'
 import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
 import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
 import {
@@ -23,6 +22,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { liveSearchSavedMemberProvider } from '@/ee/sim-search/live/source-catalog'
 import {
   useConnectOrganizationAccount,
   useReconnectPersonalOrganizationAccount,
@@ -191,7 +191,7 @@ export function IntegrationDetail({
                 <SettingsField label='Sites'>
                   <ul className='flex flex-col gap-1'>
                     {sitesOf(selected).map((site) => (
-                      <li key={site.url} className='break-all text-[var(--text-body)] text-sm'>
+                      <li key={site.url} className='text-sm break-all text-[var(--text-body)]'>
                         {site.name}{' '}
                         <span className='text-[var(--text-muted)]'>{siteHost(site.url)}</span>
                       </li>

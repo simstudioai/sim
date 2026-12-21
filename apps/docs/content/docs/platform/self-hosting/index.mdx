@@ -46,14 +46,16 @@ The editor and execution engine run inside your deployment. These features need 
 
 ## Services
 
-| Service | Image | Port | Required |
+Compose service names are in parentheses where they differ. Compose publishes only the app and realtime ports on the host.
+
+| Service | Image | Container port | Required |
 | --- | --- | --- | --- |
-| **app** | `ghcr.io/simstudioai/simstudio` | 3000 | Yes |
+| **app** (`simstudio`) | `ghcr.io/simstudioai/simstudio` | 3000 | Yes |
 | **realtime** | `ghcr.io/simstudioai/realtime` | 3002 | Yes |
 | **migrations** | `ghcr.io/simstudioai/migrations` | None | Yes, once per release |
-| **postgresql** | `pgvector/pgvector:pg17` | 5432 | Yes |
+| **postgresql** (`db`) | `pgvector/pgvector:pg17` | 5432 | Yes |
 | **redis** | `redis:7-alpine` | 6379 | Yes |
-| **scheduler** | `ghcr.io/simstudioai/cron` | None | For scheduled work |
+| **scheduler** (`cron`) | `ghcr.io/simstudioai/cron` | None | For scheduled work |
 | **pii** | `ghcr.io/simstudioai/pii` | 5001 | Optional |
 | **ollama** | `ollama/ollama` | 11434 | Optional |
 

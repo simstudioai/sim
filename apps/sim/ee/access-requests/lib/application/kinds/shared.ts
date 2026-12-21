@@ -47,6 +47,9 @@ export function decisionFromPreview(
     currentLimitCredits: preview.currentLimitCredits,
     newLimitCredits: null,
     fingerprint: preview.fingerprint,
+    ...(preview.resolutionKind === 'permission'
+      ? { outcome: preview.outcome, grant: preview.grant }
+      : {}),
     ...applied,
   })
 }

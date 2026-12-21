@@ -3,13 +3,11 @@ import { isSealingTarget, runSealingTarget, SEALING_TARGETS } from '@sim/db/seal
 import { createLogger } from '@sim/logger'
 import postgres from 'postgres'
 
-const logger = createLogger('WorkflowSecretSealing', { enabled: true, logLevel: 'INFO' })
-const REQUIRED_ACK = 'sealed-readers-deployed'
+const logger = createLogger('SecretSealing', { enabled: true, logLevel: 'INFO' })
 
 const { values } = parseArgs({
   options: {
     target: { type: 'string' },
-    unseal: { type: 'boolean', default: false },
     'dry-run': { type: 'boolean', default: false },
     'expect-key-id': { type: 'string' },
     'after-id': { type: 'string' },
@@ -24,7 +22,7 @@ if (!isSealingTarget(targetName)) {
 }
 if (!values['dry-run'] && !values['expect-key-id']) {
   throw new Error(
-    'Pass --expect-key-id with the key id a dry run prints, which the fleet also logs at startup (`Workflow secret sealing`)'
+    'Pass --expect-key-id with the key id a dry run prints, which the fleet also logs at startup (`Secret sealing`)'
   )
 }
 
@@ -39,16 +37,6 @@ const maxBatchMb = positiveInteger('--max-batch-mb', values['max-batch-mb'])
 
 const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL
 if (!url) throw new Error('Missing MIGRATION_DATABASE_URL or DATABASE_URL')
-if (
-  !values['dry-run'] &&
-  !values.unseal &&
-  process.env.WORKFLOW_SECRET_SEALING_ACK !== REQUIRED_ACK
-) {
-  throw new Error(
-    `Set WORKFLOW_SECRET_SEALING_ACK=${REQUIRED_ACK} only once every app, realtime, and background ` +
-      'task deployment runs a release that reads sealed workflow secrets'
-  )
-}
 /**
  * The pass reads and writes unqualified tables, so the path is pinned with `pg_temp` last (a
  * session's temporary tables are otherwise searched first), and `options` is dropped because
@@ -75,16 +63,15 @@ try {
     )
   }
   const result = await runSealingTarget(sql, targetName, {
-    mode: values.unseal ? 'unseal' : 'seal',
     expectedKeyId: values['expect-key-id'],
     dryRun: values['dry-run'],
     afterId: values['after-id'],
     batchSize,
     maxBatchBytes: maxBatchMb === undefined ? undefined : maxBatchMb * 1024 * 1024,
-    statementTimeout: '120s',
+    statementTimeout: '5min',
     stopOnTimeout: true,
   })
-  logger.info('Workflow secret sealing finished', result)
+  logger.info('Secret sealing finished', result)
 } finally {
   await sql.end()
 }

@@ -15,7 +15,6 @@ import {
   outboxEvent,
   permissionAccessRequest,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   scimConnection,
@@ -63,7 +62,7 @@ import {
 } from '@/ee/access-requests/lib/application/review'
 import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
-import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
 const { sendEmail, readInvitationApproval } = vi.hoisted(() => ({
   sendEmail: vi.fn(),
@@ -449,7 +448,7 @@ async function mapTargetThroughDirectory() {
     workspaceId: f.workspaceIds.main,
     permissionType: 'read',
   })
-  await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
+  await addGroupMembers(db, { groupId: group.id, scimUserIds: [managed.id] })
 }
 
 async function fileForTarget() {
@@ -1102,17 +1101,16 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await deadlocks()).toBe(deadlocksBefore)
   })
 
-  it('deletes a workspace someone is invited to meanwhile, cancelling the invitation', async () => {
+  it('refuses deleting a workspace someone is invited to meanwhile, and deletes it on a retry', async () => {
     await setGroupConfig({})
     const gate = await holdWorkspaceRow()
     const sending = invite('orgAdmin', ['outsider'])
-    let deletion: ReturnType<typeof archiveWorkspace> | undefined
+    const remove = () =>
+      archiveWorkspace(f.workspaceIds.main, { requestId: 'fixture', actor: { kind: 'system' } })
+    let deletion: ReturnType<typeof remove> | undefined
     try {
       const sendingPid = await waitForBlockedBy(gate.pid)
-      deletion = archiveWorkspace(f.workspaceIds.main, {
-        requestId: 'fixture',
-        actor: { kind: 'system' },
-      })
+      deletion = remove()
       await waitForBlockedBy(sendingPid)
     } finally {
       await gate.release()
@@ -1120,7 +1118,8 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
 
     const [sendingOutcome, deletionOutcome] = await Promise.allSettled([sending, deletion])
     expect(sendingOutcome).toMatchObject({ value: { successful: [emailOf('outsider')] } })
-    expect(deletionOutcome).toMatchObject({ status: 'fulfilled', value: { archived: true } })
+    expect(deletionOutcome).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
+    await expect(remove()).resolves.toMatchObject({ archived: true })
     expect(
       await db
         .select({ status: invitation.status })
@@ -1553,7 +1552,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
   })
 
   it('withholds a grant from an inviter who has since left the organization', async () => {
-    /** Approval comes from a group the inviter is a member of; the organization default is open. */
+    /** Approval comes from the group governing the workspace; the organization default is open. */
     await setGroupConfig({})
     await db.insert(permissionGroup).values({
       id: f.openGroupId,
@@ -1568,22 +1567,13 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       workspaceId: f.workspaceIds.main,
       organizationId: f.orgId,
     })
-    await db.insert(permissionGroupMember).values(
-      (['wsAdmin', 'wsAdmin2'] as const).map((name) => ({
-        id: generateId(),
-        permissionGroupId: f.openGroupId,
-        organizationId: f.orgId,
-        userId: f.users[name],
-      }))
-    )
     const sent = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
       { workspaceId: f.workspaceIds.main, permission: 'write' },
     ])
-    /** Leaving removes the inviter's membership, group memberships and workspace access. */
+    /** Leaving removes the inviter's membership and workspace access. */
     await db
       .delete(member)
       .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.users.wsAdmin)))
-    await db.delete(permissionGroupMember).where(eq(permissionGroupMember.userId, f.users.wsAdmin))
     await db.delete(permissions).where(eq(permissions.userId, f.users.wsAdmin))
 
     const accepted = await acceptInvitation({

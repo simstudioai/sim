@@ -34,13 +34,6 @@ vi.mock('@/lib/core/async-jobs/region', () => asyncJobsRegionMock)
  */
 const envSnapshot = { ...env }
 
-afterAll(() => {
-  for (const key of Object.keys(env)) {
-    delete (env as Record<string, unknown>)[key]
-  }
-  Object.assign(env, envSnapshot)
-})
-
 import { processDocumentsWithQueue } from '@/lib/knowledge/documents/service'
 
 const mockResolveTriggerRegion = asyncJobsRegionMockFns.mockResolveTriggerRegion
@@ -72,7 +65,13 @@ beforeAll(() => {
   setEnvFlags({ isTriggerDevEnabled: true })
 })
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  for (const key of Object.keys(env)) {
+    delete (env as Record<string, unknown>)[key]
+  }
+  Object.assign(env, envSnapshot)
+})
 
 describe('processDocumentsWithQueue billing attribution', () => {
   beforeEach(() => {

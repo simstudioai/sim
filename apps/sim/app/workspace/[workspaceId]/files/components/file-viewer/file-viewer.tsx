@@ -40,8 +40,9 @@ import { ImagePreview } from './image-preview'
 import { PptxPreview } from './pptx-preview'
 import { PreviewPanel } from './preview-panel'
 import {
+  FILE_LOAD_FAILED,
   PREVIEW_LOADING_OVERLAY,
-  PreviewEmpty,
+  PreviewEmptyFile,
   PreviewError,
   PreviewErrorBoundary,
   PreviewLoadingFrame,
@@ -54,6 +55,7 @@ import { XlsxPreview } from './xlsx-preview'
 
 const PdfViewerCore = dynamic(() => import('./pdf-viewer').then((m) => m.PdfViewerCore), {
   ssr: false,
+  loading: () => <PreviewLoadingFrame className='flex-1' tone='surface' />,
 })
 
 const RichMarkdownEditor = dynamic(
@@ -62,11 +64,14 @@ const RichMarkdownEditor = dynamic(
 )
 
 /** Formats whose viewer renders the fetched bytes, so a file holding none never renders. */
-const DOCUMENT_CATEGORIES: ReadonlySet<FileCategory> = new Set<FileCategory>([
+const BINARY_CATEGORIES: ReadonlySet<FileCategory> = new Set<FileCategory>([
   'pdf-previewable',
   'docx-previewable',
   'pptx-previewable',
   'xlsx-previewable',
+  'image-previewable',
+  'audio-previewable',
+  'video-previewable',
 ])
 
 interface FileViewerProps {
@@ -175,7 +180,7 @@ function FileViewerContent({
   if (category === 'text-editable') {
     if (isCsvStreamOnly(file)) {
       return readOnly ? (
-        <UnsupportedPreview name={file.name} />
+        <UnsupportedPreview name={file.name} reason={TEXT_PREVIEW_SIZE_MESSAGE} />
       ) : (
         <CsvTablePreview key={file.id} file={file} workspaceId={workspaceId} />
       )
@@ -253,8 +258,8 @@ function FileViewerContent({
    * without it. A file the agent is writing, or has not stored yet (no key), keeps its viewer's
    * loading state.
    */
-  if (DOCUMENT_CATEGORIES.has(category) && file.size === 0 && file.key && !isAgentEditing) {
-    return <PreviewEmpty />
+  if (BINARY_CATEGORIES.has(category) && file.size === 0 && file.key && !isAgentEditing) {
+    return <PreviewEmptyFile />
   }
 
   if (category === 'pdf-previewable') {
@@ -314,7 +319,7 @@ const UnknownTypePreview = memo(function UnknownTypePreview({
   const sampleError = resolvePreviewError(kind.error, null)
   if (sampleError) return <PreviewError label='file' error={sampleError} />
   if (kind.isLoading) {
-    return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
+    return <PreviewLoadingFrame className='min-h-0 flex-1' />
   }
   if (kind.data === 'text' && file.size <= MAX_TEXT_PREVIEW_BYTES) {
     return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
@@ -347,8 +352,7 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
 
   const resolvedError = resolvePreviewError((error as Error | null) ?? null, null)
   if (resolvedError) return <PreviewError label='file' error={resolvedError} />
-  if (isLoading || content == null)
-    return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
+  if (isLoading || content == null) return <PreviewLoadingFrame className='min-h-0 flex-1' />
 
   if (resolvePreviewType(file.type, file.name)) {
     return (
@@ -392,9 +396,7 @@ const PdfPreview = memo(function PdfPreview({
   const error = resolvePreviewError(preview.error, null)
   if (error) return <PreviewError label='PDF' error={error} />
 
-  if (!preview.data) {
-    return <div className='relative flex flex-1 overflow-hidden'>{PREVIEW_LOADING_OVERLAY}</div>
-  }
+  if (!preview.data) return <PreviewLoadingFrame className='flex-1' tone='surface' />
 
   return (
     <PreviewErrorBoundary key={bufferId} label='PDF'>
@@ -495,7 +497,7 @@ function StreamedMediaPlayer({
     )
   }
   if (status === 'unavailable') {
-    return <PreviewError label={kind} error='Failed to fetch file content' />
+    return <PreviewError label={kind} error={FILE_LOAD_FAILED} />
   }
 
   return (
@@ -566,7 +568,7 @@ function MediaPlayer({
           <p className='text-[14px] text-[var(--text-primary)]'>{file.name}</p>
         </div>
         {src && (
-          // biome-ignore lint/a11y/useMediaCaption: audio from workspace files
+          // eslint-disable-next-line jsx-a11y/media-has-caption -- audio from workspace files
           <audio
             ref={mediaRef}
             src={src}
@@ -584,7 +586,7 @@ function MediaPlayer({
   return (
     <div className='relative flex h-full items-center justify-center bg-[var(--surface-1)]'>
       {src && (
-        // biome-ignore lint/a11y/useMediaCaption: video from workspace files
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- video from workspace files
         <video
           ref={mediaRef}
           src={src}

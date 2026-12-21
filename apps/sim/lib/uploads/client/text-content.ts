@@ -1,4 +1,5 @@
 import { PASTE_LIMITS } from '@sim/utils/paste'
+import { detectBomlessUtf16 } from '@/lib/file-parsers/utils'
 
 export const MAX_TEXT_PREVIEW_BYTES = PASTE_LIMITS.TEXT_EDITOR_BYTES
 
@@ -39,8 +40,15 @@ export function restoreByteOrderMark(text: string, encoding: FileTextEncoding | 
   return encoding === 'utf-8-bom' ? BYTE_ORDER_MARK + text : text
 }
 
-/** Decodes the whole file at once, so a character split between chunks is never read as invalid. */
+/**
+ * Decodes the whole file at once, so a character split between chunks is never read as invalid.
+ * UTF-16 without a byte order mark can pass for UTF-8, and the server refuses to change it as such.
+ */
 function decodeFileText(bytes: Uint8Array): FileText {
+  const unmarkedUtf16 = detectBomlessUtf16(bytes)
+  if (unmarkedUtf16) {
+    return { text: new TextDecoder(unmarkedUtf16).decode(bytes), encoding: 'unsupported' }
+  }
   try {
     return splitByteOrderMark(
       new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -71,7 +79,7 @@ export const TEXT_SAMPLE_BYTES = 8192
  * Whether a file's first bytes are text, by the rule git uses: binary data almost always holds a NUL
  * byte within its first 8 KB, and text never does unless it is UTF-16, which starts with its byte
  * order mark. Text in a legacy encoding counts, since {@link readFileText} shows it legibly; UTF-16
- * without a mark does not, since it cannot be decoded for display.
+ * without a mark does not, since its NUL bytes look like binary data.
  */
 function isTextSample(sample: Uint8Array): boolean {
   if ((sample[0] === 0xff && sample[1] === 0xfe) || (sample[0] === 0xfe && sample[1] === 0xff)) {

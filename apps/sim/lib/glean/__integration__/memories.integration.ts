@@ -298,13 +298,21 @@ describe('what is taken for deleted', () => {
   })
 
   it('cuts a long topic name to what Sim can keep', async () => {
-    glean.memories = [saved(`**${'n'.repeat(250)}**. Text.`)]
-    const [{ refs }] = await listAll(openSession())
-    expect(refs[0].title).toHaveLength(200)
+    const name = 'n'.repeat(250)
+    glean.memories = [saved(`**${name}**. Text.`), fromTool('t1', { content: 'x'.repeat(250) })]
+    const session = openSession()
+    const [{ refs }] = await listAll(session)
+    expect(refs.map(({ title }) => title)).toEqual(['n'.repeat(200), `${'x'.repeat(80)}...`])
+    // The name itself stays whole, and a title made of the text is no name.
+    expect(await session.read(refs[0])).toMatchObject({ item: { name } })
+    expect(await session.read(refs[1])).toMatchObject({ item: { name: null } })
   })
 
-  it('refuses a text longer than Sim keeps, and only that one', async () => {
-    glean.memories = [fromTool('long', { content: 'x'.repeat(100_001) }), fromTool('t1')]
+  it.each([
+    ['text', fromTool('long', { content: 'x'.repeat(100_001) })],
+    ['topic name', saved(`**${'n'.repeat(100_001)}**. Text.`)],
+  ])('refuses a %s longer than Sim keeps, and only that memory', async (_, long) => {
+    glean.memories = [long, fromTool('t1')]
     const session = openSession()
     const [{ refs }] = await listAll(session)
 

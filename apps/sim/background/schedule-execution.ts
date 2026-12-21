@@ -712,7 +712,6 @@ async function runWorkflowExecution({
       []
     )
 
-    let executionResult
     if (
       payload.deploymentVersionId &&
       !(await isScheduleDeploymentVersionActive(payload.workflowId, payload.deploymentVersionId))
@@ -748,7 +747,7 @@ async function runWorkflowExecution({
     }
 
     workflowCoreStarted = true
-    executionResult = await executeWorkflowCore({
+    const executionResult = await executeWorkflowCore({
       snapshot,
       callbacks: {},
       loggingSession,

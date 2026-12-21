@@ -33,6 +33,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('SftpOperations')
@@ -40,6 +41,9 @@ const MAX_SFTP_UPLOAD_BYTES = 100 * 1024 * 1024
 
 export interface SftpOperationContext {
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -450,18 +454,17 @@ export async function executeSftpUpload(
         for (const file of userFiles) {
           context.signal?.throwIfAborted()
           try {
-            const denied = await assertToolFileAccess(
-              file.key,
-              context.userId,
-              context.requestId,
-              logger
-            )
+            const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
             if (denied) return denied
             const { buffer } = await downloadServableFileFromStorage(
               file,
               context.requestId,
               logger,
-              { maxBytes: MAX_SFTP_UPLOAD_BYTES - resolvedTotal, signal: context.signal }
+              {
+                reader: context.fileReader,
+                maxBytes: MAX_SFTP_UPLOAD_BYTES - resolvedTotal,
+                signal: context.signal,
+              }
             )
             resolvedTotal += buffer.length
             const safeName = sanitizeFileName(file.name)

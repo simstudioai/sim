@@ -621,7 +621,12 @@ describe('validation lifecycle purposes', () => {
   it('checks original payer, current scope, and the original payer spend', async () => {
     const response = await POST(request(body, attributedHeaders))
     expect(response.status).toBe(200)
-    expect(mockAuthorizeCallback).toHaveBeenCalledWith({ ...body, delegationId: requestId })
+    expect(mockAuthorizeCallback).toHaveBeenCalledWith({
+      ...body,
+      organizationId: undefined,
+      userIsActing: true,
+      delegationId: requestId,
+    })
     expect(mockCheckContinuationBilling).toHaveBeenCalledWith({
       kind: 'attributed',
       attribution: ATTRIBUTION,
@@ -808,7 +813,12 @@ describe('validation lifecycle purposes', () => {
     }
     const headers = { ...attributedHeaders, 'x-sim-billing-attribution': encode(attribution) }
     expect((await POST(request(orgBody, headers))).status).toBe(200)
-    expect(mockAuthorizeCallback).toHaveBeenCalledWith({ ...orgBody, delegationId: requestId })
+    expect(mockAuthorizeCallback).toHaveBeenCalledWith({
+      ...orgBody,
+      workspaceId: undefined,
+      userIsActing: true,
+      delegationId: requestId,
+    })
     expect(mockCheckContinuationBilling).toHaveBeenCalledWith({ kind: 'attributed', attribution })
     expect((await POST(request({ ...orgBody, organizationId: 'other-org' }, headers))).status).toBe(
       400

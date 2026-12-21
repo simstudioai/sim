@@ -442,12 +442,14 @@ describe('member workspaces in PostgreSQL', () => {
     await addMembers(memberIds)
     await setEnabled(true)
 
+    /* eslint-disable oxc/no-accumulating-spread -- runBackfill still holds the previous payload; patch keys are fixed */
     let payload: Record<string, unknown> = { organizationId }
     let runs = 0
     for (;;) {
       runs++
       const result = await runBackfill(payload, async (patch) => {
         payload = { ...payload, ...patch }
+        /* eslint-enable oxc/no-accumulating-spread */
       })
       if (!result) break
       expect(result.outcome).toBe('deferred')

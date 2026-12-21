@@ -20,16 +20,9 @@ import type { DbOrTx } from '@/lib/db/types'
 const logger = createLogger('ForkBackgroundWork')
 
 export type BackgroundWorkKind =
-  | 'deployment_side_effects'
-  | 'fork_content_copy'
-  | 'fork_sync'
-  | 'fork_rollback'
+  'deployment_side_effects' | 'fork_content_copy' | 'fork_sync' | 'fork_rollback'
 export type BackgroundWorkStatusValue =
-  | 'pending'
-  | 'processing'
-  | 'completed'
-  | 'completed_with_warnings'
-  | 'failed'
+  'pending' | 'processing' | 'completed' | 'completed_with_warnings' | 'failed'
 
 /** Statuses surfaced as recent jobs - active, completed, or a recent issue. */
 const SURFACED_STATUSES: BackgroundWorkStatusValue[] = [

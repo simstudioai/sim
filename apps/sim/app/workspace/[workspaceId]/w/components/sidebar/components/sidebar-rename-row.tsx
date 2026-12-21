@@ -1,8 +1,10 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { chipVariants } from '@sim/emcn'
 
-interface SidebarRenameRowProps
-  extends Omit<ComponentPropsWithRef<'input'>, 'children' | 'className' | 'type'> {
+interface SidebarRenameRowProps extends Omit<
+  ComponentPropsWithRef<'input'>,
+  'children' | 'className' | 'type'
+> {
   leadingAdornment?: ReactNode
 }
 
@@ -18,7 +20,7 @@ export function SidebarRenameRow({
       {leadingAdornment}
       <input
         type='text'
-        className='w-full min-w-0 border-0 bg-transparent p-0 text-[var(--text-body)] text-sm outline-hidden focus:outline-hidden focus:ring-0 focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0'
+        className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
         maxLength={100}
         autoComplete='off'
         autoCorrect='off'

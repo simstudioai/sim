@@ -1,11 +1,34 @@
 import { document, outboxEvent } from '@sim/db/schema'
-import { and, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, isNotNull, isNull, lt, lte, not, or, sql } from 'drizzle-orm'
+import { KNOWLEDGE_DOCUMENT_PROCESSING_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-events'
 import { DOCUMENT_PROCESSING_STALE_THRESHOLD_MS } from '@/lib/knowledge/documents/processing-timeouts.server'
 import {
   MAX_PROCESSING_ATTEMPTS,
   QUEUED_DISPATCH_GRACE_MS,
   RECOVERY_WINDOW_MS,
 } from '@/lib/knowledge/documents/types'
+
+/** The document's current processing generation is an outbox event not yet delivered. */
+function undeliveredProcessingGenerationCondition() {
+  return sql`EXISTS (
+      SELECT 1 FROM ${outboxEvent}
+      WHERE ${outboxEvent.id} = ${document.processingQueueToken}
+        AND ${outboxEvent.status} IN ('pending', 'processing')
+    )`
+}
+
+/**
+ * An undelivered dispatch event names this document. An upload enqueues one before any generation
+ * is stamped on the row, so the row alone cannot show it is waiting on the outbox.
+ */
+function undeliveredProcessingDispatchCondition() {
+  return sql`EXISTS (
+      SELECT 1 FROM ${outboxEvent}
+      WHERE ${outboxEvent.eventType} = ${KNOWLEDGE_DOCUMENT_PROCESSING_OUTBOX_EVENT}
+        AND ${outboxEvent.status} IN ('pending', 'processing')
+        AND ${outboxEvent.payload}->>'documentId' = ${document.id}
+    )`
+}
 
 /** One eligibility predicate is rechecked under the lifecycle locks before replacing a generation. */
 export function documentProcessingRecoveryCondition(
@@ -17,11 +40,7 @@ export function documentProcessingRecoveryCondition(
   return and(
     sql`${document.processingStatus} IN ('pending', 'processing', 'failed')`,
     isNotNull(document.connectorId),
-    sql`NOT EXISTS (
-      SELECT 1 FROM ${outboxEvent}
-      WHERE ${outboxEvent.id} = ${document.processingQueueToken}
-        AND ${outboxEvent.status} IN ('pending', 'processing')
-    )`,
+    not(undeliveredProcessingGenerationCondition()),
     isNotNull(document.contentHash),
     isNotNull(document.storageKey),
     eq(document.userExcluded, false),
@@ -70,4 +89,37 @@ export function activeDocumentProcessingCondition(now: Date) {
       )
     )
   )
+}
+
+/**
+ * Whether a document still reads `pending` or `processing` although nothing visible can still
+ * finish it, so a reader shows it as failed with Retry instead of waiting on it. Selected rather
+ * than re-derived on the client because both windows depend on server configuration.
+ *
+ * - `processing`: started before {@link DOCUMENT_PROCESSING_STALE_THRESHOLD_MS}, or never. Every
+ *   Trigger attempt re-stamps `processingStartedAt` when it claims the row
+ *   (`processDocumentAsync`), and the task's `maxDuration` is `KB_CONFIG_MAX_DURATION`, while the
+ *   threshold is at least 1.5 × that duration × `KB_CONFIG_MAX_ATTEMPTS`
+ *   (`resolveStaleProcessingMinutes`), so a live attempt cannot outlast it.
+ * - `pending`: past {@link QUEUED_DISPATCH_GRACE_MS}, with no undelivered dispatch event and no
+ *   queue generation stamped. A stamped generation means Trigger.dev accepted a run, and the
+ *   `knowledge-process-document` trigger sets no `ttl`, so a queued run never expires and nothing
+ *   bounds how long it may wait: such a row stays in progress, as it always did.
+ */
+export function stalledDocumentProcessingSelection(now: Date) {
+  const queuedCutoff = new Date(now.getTime() - QUEUED_DISPATCH_GRACE_MS)
+  const processingCutoff = new Date(now.getTime() - DOCUMENT_PROCESSING_STALE_THRESHOLD_MS)
+  const stalled = or(
+    and(
+      eq(document.processingStatus, 'processing'),
+      or(isNull(document.processingStartedAt), lt(document.processingStartedAt, processingCutoff))
+    ),
+    and(
+      eq(document.processingStatus, 'pending'),
+      isNull(document.processingQueueToken),
+      sql`COALESCE(${document.processingDeferredUntil}, ${document.processingQueuedAt}, ${document.uploadedAt}) < ${sql.param(queuedCutoff, document.processingQueuedAt)}`,
+      not(undeliveredProcessingDispatchCondition())
+    )
+  )
+  return sql<boolean>`COALESCE((${stalled}), false)`
 }

@@ -1,4 +1,4 @@
-import { type SQLWrapper, sql } from 'drizzle-orm'
+import { sql, type SQLWrapper } from 'drizzle-orm'
 import type { CompiledFileSearchPattern } from '@/lib/workspace-files/search/pattern'
 
 export function buildMatchExpression(

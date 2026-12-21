@@ -1,7 +1,7 @@
 import { task } from '@trigger.dev/sdk'
-import { runQueuedDrain } from '@/lib/data-drains/enqueue'
-import { DATA_DRAIN_LIMITS } from '@/lib/data-drains/limits'
-import type { RunTrigger } from '@/lib/data-drains/types'
+import { runQueuedDrain } from '@/ee/data-drains/lib/enqueue'
+import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
+import type { RunTrigger } from '@/ee/data-drains/lib/types'
 
 interface RunDataDrainPayload {
   drainId: string

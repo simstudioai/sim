@@ -35,12 +35,12 @@ import {
   type BaseResource,
   fingerprintOf,
   isWorkspaceKind,
-  type ResourceFingerprint,
   resourceAddress,
+  type ResourceFingerprint,
 } from '@sim/workspace-code'
 import {
-  type WorkflowDecl,
   workflowCodec,
+  type WorkflowDecl,
   workflowFolder,
   workflowSourceBase,
 } from '@sim/workspace-code/kinds/workflow'
@@ -53,9 +53,9 @@ import { deleteWorkflow } from '@/lib/workflows/application/delete-workflow'
 import { listWorkflows } from '@/lib/workflows/application/list-workflows'
 import { requireMutableWorkflow } from '@/lib/workflows/application/mutability'
 import {
-  type ReadWorkflowSourceResult,
   readDraftFingerprint,
   readWorkflowSource,
+  type ReadWorkflowSourceResult,
   readWorkflowSources,
 } from '@/lib/workflows/application/read-workflow-source'
 import type { SourceDiffSummary } from '@/lib/workflows/application/source-diff'

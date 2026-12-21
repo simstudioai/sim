@@ -346,6 +346,10 @@ describe('executeToolForCaller', () => {
       expect(result).toMatchObject({ status: 'succeeded', output: { files: [{ id: 'file-1' }] } })
       const [, params, options] = mocks.executeRegistryTool.mock.calls[0]
       expect(options.operationContext.callerPrincipal).toBe(caller)
+      expect(options.operationContext).toMatchObject({
+        governedUserId: caller.userId,
+        governedSubjectHoldsGrants: true,
+      })
       expect(options.operationContext.workflowId).toBe('')
       expect(options.operationContext.executorDelegationOrigin).toBeUndefined()
       expect(params).not.toHaveProperty('callerPrincipal')
@@ -380,6 +384,7 @@ describe('executeToolForCaller', () => {
       'no secret actor resolves no reference',
       {
         secretActorUserId: null,
+        userIsActing: false,
         secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
       },
       'off',
@@ -389,6 +394,7 @@ describe('executeToolForCaller', () => {
       'a selected mount policy bounds every reference',
       {
         secretActorUserId: 'user-1',
+        userIsActing: true,
         secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['MOUNTED'] },
       },
       'explicit',
@@ -402,7 +408,7 @@ describe('executeToolForCaller', () => {
         MOUNTED: 'mounted',
       })
       const copilot = createCopilotChatPrincipal(
-        { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+        { userIsActing: true, userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
         TOOL_EXECUTION_DELEGATION_AUDIENCE
       )
       markCopilotWorkspaceInvocation(copilot, authority)

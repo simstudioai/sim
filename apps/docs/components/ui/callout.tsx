@@ -23,7 +23,7 @@ export function Callout({
     <aside
       {...props}
       className={cn(
-        'my-6 flex min-w-0 items-start gap-3 py-1 text-[var(--docs-text)] text-docs-table',
+        'my-6 flex min-w-0 items-start gap-3 py-1 text-docs-table text-[var(--docs-text)]',
         inset && 'gap-2 rounded-lg bg-[var(--docs-surface)] p-4',
         className
       )}

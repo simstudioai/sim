@@ -9,8 +9,8 @@
       "task": "ci:e2e-cli"
     },
     {
-      "group": "stop-after",
-      "task": "ci:e2e-stop-after"
+      "group": "workflow-stop-after",
+      "task": "ci:e2e-workflow-stop-after"
     },
     {
       "group": "desktop-inbox",
@@ -67,6 +67,10 @@
     {
       "group": "sign-in-lockout",
       "task": "ci:e2e-sign-in-lockout"
+    },
+    {
+      "group": "sso-oidc",
+      "task": "ci:e2e-sso-oidc"
     }
   ],
   "production": [

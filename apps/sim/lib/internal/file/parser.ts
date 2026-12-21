@@ -1,7 +1,7 @@
-import { createReadStream } from 'node:fs'
 import { Buffer, isUtf8 } from 'buffer'
 import { createHash } from 'crypto'
 import fsPromises from 'fs/promises'
+import { createReadStream } from 'node:fs'
 import path from 'path'
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
@@ -24,14 +24,14 @@ import {
   type ExecutionMaterializationContext,
 } from '@/lib/execution/payloads/materialization.server'
 import {
-  RESOLVED_SECRET_PROVENANCE_METADATA_V1,
   requestsPrivateToolMetadata,
+  RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import { isSupportedFileType, parseBuffer } from '@/lib/file-parsers'
 import { isFileParserError } from '@/lib/file-parsers/errors'
 import {
-  type FileContentProvenanceSource,
   fileContentJsonResponse,
+  type FileContentProvenanceSource,
   getFileContentProvenance,
 } from '@/lib/internal/file/operations'
 import { isUsingCloudStorage, StorageService } from '@/lib/uploads'
@@ -182,7 +182,7 @@ export async function executeFileParserOperation(
     }
     const includePrivateProvenance = Boolean(
       context.headers &&
-        requestsPrivateToolMetadata(context.headers, RESOLVED_SECRET_PROVENANCE_METADATA_V1)
+      requestsPrivateToolMetadata(context.headers, RESOLVED_SECRET_PROVENANCE_METADATA_V1)
     )
     const contentResponse = async (body: Record<string, unknown>, init?: ResponseInit) =>
       fileContentJsonResponse(

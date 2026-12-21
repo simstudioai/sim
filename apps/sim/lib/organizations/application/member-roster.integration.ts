@@ -14,8 +14,8 @@ async function loadRuntime() {
   const [
     { db },
     schema,
-    { eq, inArray },
-    { readOrganizationRoster },
+    { eq, inArray, sql },
+    { readOrganizationRoster, readOrganizationRosterMember },
     { rosterMemberWorkspaceAccess },
   ] = await Promise.all([
     import('@sim/db'),
@@ -24,7 +24,16 @@ async function loadRuntime() {
     import('@/lib/organizations/application/member-roster'),
     import('@/lib/organizations/application/member-roster-schema'),
   ])
-  return { db, schema, eq, inArray, readOrganizationRoster, rosterMemberWorkspaceAccess }
+  return {
+    db,
+    schema,
+    eq,
+    inArray,
+    sql,
+    readOrganizationRoster,
+    readOrganizationRosterMember,
+    rosterMemberWorkspaceAccess,
+  }
 }
 
 describe('organization roster with member workspaces in PostgreSQL', () => {
@@ -177,6 +186,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
         permission: 'admin',
         roleSource: 'owner',
         isBilledAccount: true,
+        isOwnMemberWorkspace: true,
       },
     ])
     expect(byUser.get(memberId)).toEqual(
@@ -187,6 +197,7 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
           permission: 'admin',
           roleSource: 'owner',
           isBilledAccount: false,
+          isOwnMemberWorkspace: true,
         },
         {
           workspaceId: sharedId,
@@ -384,5 +395,495 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
         isBilledAccount: false,
       },
     ])
+  })
+  async function rosterPage(
+    organizationId: string,
+    userId: string,
+    page: {
+      limit: number
+      cursorKeys?: Array<string | number>
+      search?: string
+      workspaceId?: string
+    }
+  ) {
+    return rt.readOrganizationRoster.execute({
+      principal: { kind: 'session', userId, sessionId: generateId() },
+      input: { organizationId, ...page },
+    })
+  }
+
+  /** Every page of the roster, following its cursor, plus whatever `between` does between pages. */
+  async function walkRoster(
+    organizationId: string,
+    userId: string,
+    limit: number,
+    between: (pageIndex: number) => Promise<void> = async () => {}
+  ) {
+    const pages = []
+    let cursorKeys: Array<string | number> | undefined
+    for (let pageIndex = 0; pageIndex < 50; pageIndex++) {
+      const page = await rosterPage(organizationId, userId, { limit, cursorKeys })
+      pages.push(page)
+      if (!page.nextCursorKeys) return pages
+      cursorKeys = page.nextCursorKeys
+      await between(pageIndex)
+    }
+    throw new Error('roster paging did not end')
+  }
+
+  async function seedPagedOrganization(memberCount: number) {
+    const names = Array.from({ length: memberCount }, (_, index) => `Person ${index}`)
+    const userIds = await seedUsers(names)
+    const [ownerId, adminId, ...memberIds] = userIds
+    const organizationId = await seedOrganization(true)
+    await rt.db.insert(rt.schema.member).values([
+      { id: generateId(), organizationId, userId: ownerId, role: 'owner' },
+      { id: generateId(), organizationId, userId: adminId, role: 'admin' },
+      ...memberIds.map((userId) => ({
+        id: generateId(),
+        organizationId,
+        userId,
+        role: 'member',
+      })),
+    ])
+    const [teamId] = await seedWorkspaces(organizationId, ownerId, [{ name: 'Team' }])
+    const externalIds = await seedUsers(['Outside A', 'Outside B'])
+    for (const externalId of externalIds) await grant(externalId, teamId, 'write')
+    await grant(adminId, teamId, 'write')
+    return { organizationId, ownerId, adminId, memberIds, externalIds, teamId }
+  }
+
+  it('pages every member and outside collaborator exactly once, in email order', async () => {
+    const seeded = await seedPagedOrganization(11)
+    const everyone = [seeded.ownerId, seeded.adminId, ...seeded.memberIds, ...seeded.externalIds]
+
+    const pages = await walkRoster(seeded.organizationId, seeded.ownerId, 3)
+    const listed = pages.flatMap((page) => page.members)
+
+    expect(pages.length).toBe(Math.ceil(everyone.length / 3))
+    expect(pages.every((page) => page.members.length <= 3)).toBe(true)
+    expect(listed.map((row) => row.userId).sort()).toEqual([...everyone].sort())
+    expect(new Set(listed.map((row) => row.userId)).size).toBe(listed.length)
+    const emails = listed.map((row) => row.email)
+    expect(emails).toEqual([...emails].sort(compareStrings))
+    expect(pages[0].memberTotal).toBe(everyone.length)
+    expect(pages[1].memberTotal).toBeUndefined()
+    expect(pages[0].viewer).toEqual({ role: 'owner', isRoleDirectoryManaged: false })
+    /** Sections ride on the first page; later pages carry only people. */
+    expect(pages[0].workspaces.map((row) => row.id)).toEqual([seeded.teamId])
+    expect(pages.slice(1).every((page) => page.workspaces.length === 0)).toBe(true)
+    /** An admin's team grant stays off their own list on whichever page they land. */
+    const admin = listed.find((row) => row.userId === seeded.adminId)
+    expect(admin?.workspaces).toEqual([])
+    expect(listed.filter((row) => seeded.externalIds.includes(row.userId))).toEqual(
+      expect.arrayContaining(
+        seeded.externalIds.map((userId) =>
+          expect.objectContaining({
+            userId,
+            role: 'external',
+            workspaces: [expect.objectContaining({ workspaceId: seeded.teamId })],
+          })
+        )
+      )
+    )
+  })
+
+  it('keeps its order stable while people join between pages', async () => {
+    const seeded = await seedPagedOrganization(9)
+    const original = [seeded.ownerId, seeded.adminId, ...seeded.memberIds, ...seeded.externalIds]
+    const joined: string[] = []
+
+    const pages = await walkRoster(seeded.organizationId, seeded.ownerId, 2, async () => {
+      /** One joiner sorts before every cursor, one after: neither may shift the walk. */
+      for (const prefix of ['000', 'zzz']) {
+        const id = generateId()
+        joined.push(id)
+        userIds.push(id)
+        await rt.db.insert(rt.schema.user).values({
+          id,
+          name: 'Joiner',
+          email: `${prefix}-${id}@member-roster.test`,
+          emailVerified: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        await rt.db.insert(rt.schema.member).values({
+          id: generateId(),
+          organizationId: seeded.organizationId,
+          userId: id,
+          role: 'member',
+        })
+      }
+    })
+    const listed = pages.flatMap((page) => page.members.map((row) => row.userId))
+
+    expect(new Set(listed).size).toBe(listed.length)
+    expect(listed).toEqual(expect.arrayContaining(original))
+    const emails = pages.flatMap((page) => page.members.map((row) => row.email))
+    expect(emails).toEqual([...emails].sort(compareStrings))
+    /** Joiners after the cursor are reached; joiners before it are not replayed. */
+    expect(listed.filter((id) => joined.includes(id)).length).toBeGreaterThan(0)
+  })
+
+  it('searches people and invitations on the server', async () => {
+    const seeded = await seedPagedOrganization(5)
+    const [target] = seeded.memberIds
+    await rt.db
+      .update(rt.schema.user)
+      .set({ name: 'Findable Person' })
+      .where(rt.eq(rt.schema.user.id, target))
+
+    const page = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 10,
+      search: 'findable',
+    })
+
+    expect(page.members.map((row) => row.userId)).toEqual([target])
+    expect(page.nextCursorKeys).toBeNull()
+  })
+
+  it('walks a search across several pages, each person once, and counts the matches', async () => {
+    const seeded = await seedPagedOrganization(8)
+    const matching = seeded.memberIds.slice(0, 5)
+    await rt.db
+      .update(rt.schema.user)
+      .set({ name: 'Paged Match' })
+      .where(rt.inArray(rt.schema.user.id, matching))
+
+    const listed: string[] = []
+    let cursorKeys: Array<string | number> | undefined
+    let pageCount = 0
+    do {
+      const page = await rosterPage(seeded.organizationId, seeded.ownerId, {
+        limit: 2,
+        search: 'paged match',
+        cursorKeys,
+      })
+      if (pageCount === 0) expect(page.memberTotal).toBe(matching.length)
+      listed.push(...page.members.map((row) => row.userId))
+      cursorKeys = page.nextCursorKeys ?? undefined
+      pageCount++
+    } while (cursorKeys && pageCount < 10)
+
+    expect(pageCount).toBe(3)
+    expect(listed).toHaveLength(matching.length)
+    expect([...listed].sort()).toEqual([...matching].sort())
+  })
+
+  it('refuses a cursor that does not fit the roster order as a validation error', async () => {
+    const seeded = await seedPagedOrganization(2)
+
+    await expect(
+      rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: [42] })
+    ).rejects.toMatchObject({ code: 'validation' })
+    await expect(
+      rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: ['a', 'b'] })
+    ).rejects.toMatchObject({ code: 'validation' })
+  })
+
+  it('names one account per invitation when two accounts fold to its address', async () => {
+    const seeded = await seedPagedOrganization(2)
+    const shared = `${generateId()}@member-roster.test`
+    const [firstId, secondId] = [generateId(), generateId()]
+    userIds.push(firstId, secondId)
+    await rt.db.insert(rt.schema.user).values([
+      {
+        id: firstId,
+        name: 'First Account',
+        email: shared,
+        emailVerified: true,
+        createdAt: new Date(Date.now() - 60_000),
+        updatedAt: new Date(),
+      },
+      {
+        id: secondId,
+        name: 'Second Account',
+        email: ` ${shared.toUpperCase()}`,
+        emailVerified: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ])
+    const invitationId = generateId()
+    await rt.db.insert(rt.schema.invitation).values({
+      id: invitationId,
+      organizationId: seeded.organizationId,
+      email: shared,
+      inviterId: seeded.ownerId,
+      role: 'member',
+      status: 'pending',
+      token: generateId(),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+
+    const result = await roster(seeded.organizationId, seeded.ownerId)
+    const named = result.pendingInvitations.filter((row) => row.id === invitationId)
+
+    expect(named).toEqual([expect.objectContaining({ inviteeName: 'First Account' })])
+  })
+
+  it('lists only members, without outsiders or invitations, to a plain member', async () => {
+    const seeded = await seedPagedOrganization(4)
+    const page = await rosterPage(seeded.organizationId, seeded.memberIds[0], { limit: 50 })
+
+    expect(page.members.map((row) => row.userId).sort()).toEqual(
+      [seeded.ownerId, seeded.adminId, ...seeded.memberIds].sort()
+    )
+    expect(page.members.every((row) => row.workspaces.length === 0)).toBe(true)
+    expect(page.pendingInvitations).toEqual([])
+    expect(page.workspaces).toEqual([])
+    expect(page.memberTotal).toBe(4)
+    expect(page.viewer).toEqual({ role: 'member' })
+  })
+
+  it('reads without writing: a lapsed invitation is hidden, not expired', async () => {
+    const seeded = await seedPagedOrganization(3)
+    const lapsedId = generateId()
+    await rt.db.insert(rt.schema.invitation).values({
+      id: lapsedId,
+      organizationId: seeded.organizationId,
+      email: `lapsed-${lapsedId}@member-roster.test`,
+      inviterId: seeded.ownerId,
+      role: 'member',
+      status: 'pending',
+      token: generateId(),
+      expiresAt: new Date(Date.now() - 60_000),
+    })
+    const rowVersion = async () => {
+      const result = await rt.db.execute(
+        rt.sql`select xmin::text as version, status from invitation where id = ${lapsedId}`
+      )
+      return result[0]
+    }
+    const before = await rowVersion()
+
+    const unpaged = await roster(seeded.organizationId, seeded.ownerId)
+    const paged = await rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2 })
+
+    expect(await rowVersion()).toEqual(before)
+    expect(before).toMatchObject({ status: 'pending' })
+    expect(unpaged.pendingInvitations.map((row) => row.id)).not.toContain(lapsedId)
+    expect(paged.pendingInvitations.map((row) => row.id)).not.toContain(lapsedId)
+  })
+
+  it('names an invitee whose invitation spells their email with other case and spacing', async () => {
+    const seeded = await seedPagedOrganization(2)
+    const [inviteeId] = await seedUsers(['Invitee Name'])
+    const invitationId = generateId()
+    await rt.db.insert(rt.schema.invitation).values({
+      id: invitationId,
+      organizationId: seeded.organizationId,
+      email: ` ${inviteeId.toUpperCase()}@MEMBER-ROSTER.TEST `,
+      inviterId: seeded.ownerId,
+      role: 'member',
+      status: 'pending',
+      token: generateId(),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+
+    const result = await roster(seeded.organizationId, seeded.ownerId)
+
+    expect(result.pendingInvitations.find((row) => row.id === invitationId)).toMatchObject({
+      inviteeName: 'Invitee Name',
+    })
+  })
+
+  async function invite(
+    organizationId: string,
+    inviterId: string,
+    role: 'admin' | 'member',
+    grantOn?: string,
+    kind: 'organization' | 'workspace' = 'organization'
+  ) {
+    const id = generateId()
+    await rt.db.insert(rt.schema.invitation).values({
+      id,
+      kind,
+      organizationId,
+      email: `invite-${id}@member-roster.test`,
+      inviterId,
+      role,
+      status: 'pending',
+      token: generateId(),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+    if (grantOn)
+      await rt.db.insert(rt.schema.invitationWorkspaceGrant).values({
+        id: generateId(),
+        invitationId: id,
+        workspaceId: grantOn,
+        permission: 'read',
+      })
+    return id
+  }
+
+  async function memberDetail(organizationId: string, viewerId: string, userId: string) {
+    return rt.readOrganizationRosterMember.execute({
+      principal: { kind: 'session', userId: viewerId, sessionId: generateId() },
+      input: { organizationId, userId },
+    })
+  }
+
+  async function seedScopedOrganization() {
+    const [ownerId, adminId, grantedId, plainId, outsideInId, outsideOutId] = await seedUsers([
+      'Owner',
+      'Admin',
+      'Granted',
+      'Plain',
+      'Outside In',
+      'Outside Out',
+    ])
+    const organizationId = await seedOrganization(true)
+    await rt.db.insert(rt.schema.member).values([
+      { id: generateId(), organizationId, userId: ownerId, role: 'owner' },
+      { id: generateId(), organizationId, userId: adminId, role: 'admin' },
+      { id: generateId(), organizationId, userId: grantedId, role: 'member' },
+      { id: generateId(), organizationId, userId: plainId, role: 'member' },
+    ])
+    const [teamId, otherTeamId, ownId, retiredId] = await seedWorkspaces(organizationId, ownerId, [
+      { name: 'Team' },
+      { name: 'Other team' },
+      { name: 'Own', memberUserId: grantedId },
+      { name: 'Retired', memberUserId: plainId, retiredAt: new Date() },
+    ])
+    await grant(grantedId, teamId, 'write')
+    await grant(grantedId, ownId, 'admin')
+    await grant(outsideInId, teamId, 'write')
+    await grant(outsideOutId, otherTeamId, 'write')
+    await grant(grantedId, retiredId, 'write')
+    return {
+      organizationId,
+      ownerId,
+      adminId,
+      grantedId,
+      plainId,
+      outsideInId,
+      outsideOutId,
+      teamId,
+      otherTeamId,
+      ownId,
+      retiredId,
+    }
+  }
+
+  it('scopes the roster to one workspace: its grantees, and owners and admins on team workspaces only', async () => {
+    const seeded = await seedScopedOrganization()
+    const adminInviteId = await invite(seeded.organizationId, seeded.ownerId, 'admin')
+    const teamInviteId = await invite(
+      seeded.organizationId,
+      seeded.ownerId,
+      'member',
+      seeded.teamId
+    )
+    await invite(seeded.organizationId, seeded.ownerId, 'member', seeded.otherTeamId)
+    /** Inviting an admin through another workspace still makes them admin of this one. */
+    const workspaceAdminInviteId = await invite(
+      seeded.organizationId,
+      seeded.ownerId,
+      'admin',
+      seeded.otherTeamId,
+      'workspace'
+    )
+    const listed = (page: { members: Array<{ userId: string }> }) =>
+      page.members.map((row) => row.userId).sort()
+
+    const team = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 50,
+      workspaceId: seeded.teamId,
+    })
+    const own = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 50,
+      workspaceId: seeded.ownId,
+    })
+
+    expect(listed(team)).toEqual(
+      [seeded.ownerId, seeded.adminId, seeded.grantedId, seeded.outsideInId].sort()
+    )
+    expect(team.workspaces).toEqual([
+      {
+        id: seeded.teamId,
+        name: 'Team',
+        team: { ownerId: seeded.ownerId, billedAccountUserId: seeded.ownerId },
+      },
+    ])
+    expect(team.pendingInvitations.map((row) => row.id).sort()).toEqual(
+      [adminInviteId, teamInviteId, workspaceAdminInviteId].sort()
+    )
+    expect(team.memberTotal).toBeUndefined()
+    expect(listed(own)).toEqual([seeded.grantedId])
+    expect(own.workspaces).toEqual([{ id: seeded.ownId, name: 'Own' }])
+    expect(own.pendingInvitations).toEqual([])
+  })
+
+  it('refuses a workspace scope to a plain member', async () => {
+    const seeded = await seedScopedOrganization()
+
+    await expect(
+      rosterPage(seeded.organizationId, seeded.plainId, { limit: 50, workspaceId: seeded.teamId })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('lists the collaborators who keep access to a retired member workspace', async () => {
+    const seeded = await seedScopedOrganization()
+
+    const retired = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 50,
+      workspaceId: seeded.retiredId,
+    })
+
+    expect(retired.members.map((row) => row.userId)).toEqual([seeded.grantedId])
+    expect(retired.workspaces).toEqual([{ id: seeded.retiredId, name: 'Retired' }])
+  })
+
+  it('walks a workspace-scoped roster across pages, each person once', async () => {
+    const seeded = await seedPagedOrganization(5)
+    const pages = []
+    let cursorKeys: Array<string | number> | undefined
+    do {
+      const page = await rosterPage(seeded.organizationId, seeded.ownerId, {
+        limit: 3,
+        cursorKeys,
+        workspaceId: seeded.teamId,
+      })
+      pages.push(page)
+      cursorKeys = page.nextCursorKeys ?? undefined
+    } while (cursorKeys && pages.length < 10)
+
+    const listed = pages.flatMap((page) => page.members.map((row) => row.userId))
+    expect(pages).toHaveLength(2)
+    expect(listed).toHaveLength(new Set(listed).size)
+    expect([...listed].sort()).toEqual(
+      [seeded.ownerId, seeded.adminId, ...seeded.externalIds].sort()
+    )
+  })
+
+  it('reads one person with every workspace they can open, as the roster would show them', async () => {
+    const seeded = await seedScopedOrganization()
+
+    const admin = await memberDetail(seeded.organizationId, seeded.ownerId, seeded.adminId)
+    const granted = await memberDetail(seeded.organizationId, seeded.ownerId, seeded.grantedId)
+
+    expect(admin.member).toMatchObject({ userId: seeded.adminId, role: 'admin' })
+    expect(admin.workspaces.map((row) => [row.workspaceName, row.roleSource])).toEqual([
+      ['Other team', 'org-admin'],
+      ['Team', 'org-admin'],
+    ])
+    expect(admin.teamWorkspaces.map((row) => row.id).sort()).toEqual(
+      [seeded.teamId, seeded.otherTeamId].sort()
+    )
+    expect(granted.workspaces.map((row) => [row.workspaceName, row.permission])).toEqual([
+      ['Own', 'admin'],
+      ['Retired', 'write'],
+      ['Team', 'write'],
+    ])
+    await expect(
+      memberDetail(seeded.organizationId, seeded.ownerId, generateId())
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      memberDetail(seeded.organizationId, seeded.plainId, seeded.outsideInId)
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      memberDetail(seeded.organizationId, seeded.ownerId, seeded.outsideInId)
+    ).resolves.toMatchObject({ member: { role: 'external' } })
   })
 })

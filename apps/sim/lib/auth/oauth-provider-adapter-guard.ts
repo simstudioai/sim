@@ -108,7 +108,7 @@ export function guardOAuthProviderWrites(
             error_description: 'OAuth tokens require a user.',
           })
         }
-        if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use')) {
+        if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
           throw new APIError('BAD_REQUEST', {
             error: 'invalid_grant',
             error_description: capabilityRefusal('oauth_apps.use'),

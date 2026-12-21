@@ -1,6 +1,5 @@
 import { folder, workflow, workflowExecutionLogs } from '@sim/db/schema'
 import { and, eq, gt, gte, inArray, lt, lte, ne, type SQL, sql } from 'drizzle-orm'
-import { z } from 'zod'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
 interface FilterValues {
@@ -29,28 +28,26 @@ export function hasActiveFilters(filters: FilterValues): boolean {
 }
 
 /**
- * Shared schema for log filter parameters.
- * Used by both the logs list API and export API.
+ * The logs page's filters as the list, stats and export reads take them, already parsed by the
+ * route contract: comma-separated id lists, ISO dates, and cost and duration comparisons.
  */
-export const LogFilterParamsSchema = z.object({
-  workspaceId: z.string(),
-  level: z.string().optional(),
-  workflowIds: z.string().optional(),
-  folderIds: z.string().optional(),
-  triggers: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  search: z.string().optional(),
-  workflowName: z.string().optional(),
-  folderName: z.string().optional(),
-  executionId: z.string().optional(),
-  costOperator: z.enum(['=', '>', '<', '>=', '<=', '!=']).optional(),
-  costValue: z.coerce.number().optional(),
-  durationOperator: z.enum(['=', '>', '<', '>=', '<=', '!=']).optional(),
-  durationValue: z.coerce.number().optional(),
-})
-
-export type LogFilterParams = z.infer<typeof LogFilterParamsSchema>
+export interface LogFilterParams {
+  workspaceId: string
+  level?: string
+  workflowIds?: string
+  folderIds?: string
+  triggers?: string
+  startDate?: string
+  endDate?: string
+  search?: string
+  workflowName?: string
+  folderName?: string
+  executionId?: string
+  costOperator?: ComparisonOperator
+  costValue?: number
+  durationOperator?: ComparisonOperator
+  durationValue?: number
+}
 
 /**
  * Calculates start date from a time range string.

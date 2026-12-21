@@ -73,6 +73,7 @@ describe('Assistant discovery for legacy account setup', () => {
         schemaSurface: 'copilot',
         organizationId,
         personalAccountsOnly: true,
+        grants: true,
       })
     ).toEqual([])
   })
@@ -144,6 +145,7 @@ describe('Assistant account and tool discovery', () => {
       toRecord(
         JSON.parse(
           await loadCopilotSearchIntegrations({
+            userIsActing: true,
             organizationId,
             userId: ownerId,
             chatId,

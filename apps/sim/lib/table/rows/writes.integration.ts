@@ -4,7 +4,7 @@
  * everywhere; the `rows_version` cases also need the deferred trigger and skip without it.
  */
 import { db } from '@sim/db'
-import { userTableDefinitions, userTableRowSecretProvenance, userTableRows } from '@sim/db/schema'
+import { userTableDefinitions, userTableRows, userTableRowSecretProvenance } from '@sim/db/schema'
 import { captureStatements } from '@sim/db/testing/statements'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
@@ -296,6 +296,7 @@ describe('table row writes against real PostgreSQL', () => {
           tableId: table.id,
           workspaceId,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           secretProvenance: undefined,
         }
         const write = async (note: string) => {
@@ -315,6 +316,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { note },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               'noop-provenance'
             )
@@ -371,7 +373,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows: [{ key: 'kept', note: 'new' }],
           allowDelete: true,
         },
-        { userId, capabilityGovernedUserId: null },
+        { userId, capabilityGovernedUserId: null, capabilityGovernedHoldsGrants: false },
         'keyed-timeout'
       )
       expect(written).toMatchObject({ inserted: 0, updated: 1, deleted: 1 })
@@ -415,6 +417,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: { email },
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         'unique-race'
@@ -455,6 +458,7 @@ describe('table row writes against real PostgreSQL', () => {
             data: { score },
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-race'
@@ -499,6 +503,7 @@ describe('table row writes against real PostgreSQL', () => {
                 rows: [{ email: 'x@example.test' }, { email: 'dup@example.test' }],
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -538,6 +543,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { email: 'dup@example.test' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -641,6 +647,7 @@ describe('table row writes against real PostgreSQL', () => {
                 rows,
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -667,6 +674,7 @@ describe('table row writes against real PostgreSQL', () => {
             ],
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-race'
@@ -732,6 +740,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { email: 'dup@example.test' } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-update'
@@ -773,6 +782,7 @@ describe('table row writes against real PostgreSQL', () => {
                 executionsPatch: { written: completed, cleared: null },
               })),
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'batch-update-statements'
@@ -861,6 +871,7 @@ describe('table row writes against real PostgreSQL', () => {
             { rowId: `${table.id}-b`, data: { email: 'a@example.test' } },
           ],
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         'unique-batch-swap'
@@ -893,6 +904,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { email: 'c@example.test' } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-outside'
@@ -918,6 +930,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { score: 2 } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-kept'
@@ -945,6 +958,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { email: 'dup@example.test' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -963,6 +977,7 @@ describe('table row writes against real PostgreSQL', () => {
                   { rowId: `${table.id}-b`, data: { email: 'dup@example.test' } },
                 ],
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -993,6 +1008,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { meta: { y: 2, x: 1 } } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-update'
@@ -1014,6 +1030,7 @@ describe('table row writes against real PostgreSQL', () => {
             data: { meta },
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'json-unique'
@@ -1048,6 +1065,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows,
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         })
 
         await expect(insertMeta(table, { b: 2, a: 1 })).rejects.toThrow(/must be unique/)
@@ -1078,6 +1096,7 @@ describe('table row writes against real PostgreSQL', () => {
             conflictTarget: 'meta',
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'json-unique'
@@ -1104,6 +1123,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { meta: { a: 1, b: 2 } } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'json-unique'
@@ -1325,6 +1345,7 @@ describe('table row writes against real PostgreSQL', () => {
       rows: data,
       secretProvenance: undefined,
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     })
 
     /**
@@ -1342,6 +1363,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', ...row },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1384,6 +1406,7 @@ describe('table row writes against real PostgreSQL', () => {
               conflictTarget: 'key',
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1400,6 +1423,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: row,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1414,6 +1438,7 @@ describe('table row writes against real PostgreSQL', () => {
               workspaceId,
               updates: [{ rowId: `${table.id}-2`, data: row }],
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1429,6 +1454,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: row,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             'stale-schema'
           ),
@@ -1444,6 +1470,7 @@ describe('table row writes against real PostgreSQL', () => {
               limit: 1,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             'stale-schema'
           ),
@@ -1519,6 +1546,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { out: null },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1533,6 +1561,7 @@ describe('table row writes against real PostgreSQL', () => {
               workspaceId,
               updates: [{ rowId, data: { out: null } }],
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1602,6 +1631,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', ...row },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1618,6 +1648,7 @@ describe('table row writes against real PostgreSQL', () => {
               conflictTarget: 'key',
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1643,6 +1674,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: row,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1657,6 +1689,7 @@ describe('table row writes against real PostgreSQL', () => {
               workspaceId,
               updates: [{ rowId: `${table.id}-2`, data: row }],
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1715,6 +1748,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows: [{ key: 'k3', note: 'n' }],
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         stale,
         'stale-schema'
@@ -1744,6 +1778,7 @@ describe('table row writes against real PostgreSQL', () => {
           limit: 10,
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         'prototype-key'
       )
@@ -1768,6 +1803,7 @@ describe('table row writes against real PostgreSQL', () => {
           limit: 10,
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         'prototype-key'
       )
@@ -1812,6 +1848,7 @@ describe('table row writes against real PostgreSQL', () => {
             conflictTarget: 'constructor',
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'prototype-key'
@@ -1834,6 +1871,7 @@ describe('table row writes against real PostgreSQL', () => {
             data: { email: 'same@example.test' },
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           'stale-schema'
         )
@@ -1857,6 +1895,7 @@ describe('table row writes against real PostgreSQL', () => {
             conflictTarget: 'key',
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'stale-schema'
@@ -1936,6 +1975,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', email: 'c@example.test' },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'long-schema-change'
@@ -1952,6 +1992,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { email: 'c@example.test' },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'long-schema-change'
@@ -2003,6 +2044,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', email: 'dup@example.test' },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -2036,6 +2078,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { key: 'a', name: 'a' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-insert'
@@ -2054,6 +2097,7 @@ describe('table row writes against real PostgreSQL', () => {
                 ],
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-batch-insert'
@@ -2070,6 +2114,7 @@ describe('table row writes against real PostgreSQL', () => {
                 conflictTarget: 'key',
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-upsert'
@@ -2086,6 +2131,7 @@ describe('table row writes against real PostgreSQL', () => {
                 conflictTarget: 'key',
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-upsert-existing'
@@ -2102,6 +2148,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { name: 'a2' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-update'
@@ -2118,6 +2165,7 @@ describe('table row writes against real PostgreSQL', () => {
                 limit: 10,
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               'held-update-by-filter'
             ),
@@ -2176,6 +2224,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: { name },
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           ...placement,
         },
         table,
@@ -2189,6 +2238,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows: names.map((name) => ({ name })),
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         'lockless-batch'
@@ -2233,6 +2283,7 @@ describe('table row writes against real PostgreSQL', () => {
                 conflictTarget: 'key',
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'lockless-upsert'
@@ -2245,7 +2296,12 @@ describe('table row writes against real PostgreSQL', () => {
               table,
               [{ name: 'extra', type: 'string' }],
               [{ name: 'h', extra: 'x' }],
-              { workspaceId, requestId: 'lockless-import', capabilityGovernedUserId: null }
+              {
+                workspaceId,
+                requestId: 'lockless-import',
+                capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
+              }
             ),
         ],
       ]
@@ -2429,6 +2485,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: { name: 'edited' },
           secretProvenance: { complete: true, columns: {} },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: {
             'group-1': {
               status: 'completed',
@@ -2462,6 +2519,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: {},
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: {
             'group-1': {
               status: 'running',

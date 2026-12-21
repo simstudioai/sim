@@ -14,6 +14,7 @@ import type { SSHConnectionConfig } from '@/lib/internal/ssh/client'
 import type { Message } from '@/executor/handlers/agent/types'
 import type { PiEvent, PiRunTotals } from '@/executor/handlers/pi/core/events'
 import type { PiSearchProvider } from '@/executor/handlers/pi/core/keys'
+import type { ExecutionContext } from '@/executor/types'
 import type { PiSupportedProvider } from '@/providers/pi-provider-configs'
 
 /** A conversation message seeded into the Pi run (subset of the Agent block's message). */
@@ -79,6 +80,8 @@ interface PiRunBaseParams {
   task: string
   thinkingLevel?: string
   search?: PiSearchConfig
+  /** The workflow run the agent works for, named in the audit trail of what it writes to GitHub. */
+  auditRun?: ExecutionContext
 }
 
 interface PiContextualRunParams extends PiRunBaseParams {

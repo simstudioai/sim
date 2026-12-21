@@ -12,8 +12,8 @@ export function OrganizationAccessDenied() {
           <CircleAlert className='size-[18px] text-[var(--text-icon)]' aria-hidden />
         </div>
         <div className='space-y-1'>
-          <h1 className='text-[var(--text-primary)] text-lg'>Organization access denied</h1>
-          <p className='text-[var(--text-muted)] text-sm'>
+          <h1 className='text-lg text-[var(--text-primary)]'>Organization access denied</h1>
+          <p className='text-sm text-[var(--text-muted)]'>
             You are not a member of this organization. Ask an organization admin to add you.
           </p>
         </div>

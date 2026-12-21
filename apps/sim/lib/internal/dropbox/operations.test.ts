@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -59,7 +59,12 @@ describe('executeDropboxUpload', () => {
     )
     const response = await executeDropboxUpload(
       { accessToken: 'token', path: '/file.pdf', file: rawFile },
-      { userId: 'user-1', requestId: 'request-1' }
+      {
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
 
     expect(response.status).toBe(404)

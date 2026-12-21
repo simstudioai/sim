@@ -39,7 +39,7 @@ export function windowsSystem32(env: NodeJS.ProcessEnv): string {
 }
 
 /** The Windows PowerShell 5.1 every Windows ships. */
-export function windowsPowerShellPath(env: NodeJS.ProcessEnv): string {
+function windowsPowerShellPath(env: NodeJS.ProcessEnv): string {
   return win32.join(windowsSystem32(env), 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 }
 

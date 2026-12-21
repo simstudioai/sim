@@ -105,15 +105,16 @@ export async function deleteWorkspaceFixture(
     const owned = fixtureProjects.get(database)
     const projectIds = rows.map((row) => row.projectId).filter((id) => owned?.has(id))
     if (projectIds.length)
-      await tx
-        .delete(project)
-        .where(
-          and(
-            inArray(project.id, projectIds),
-            notExists(
-              tx.select({ one: sql`1` }).from(workspace).where(eq(workspace.projectId, project.id))
-            )
+      await tx.delete(project).where(
+        and(
+          inArray(project.id, projectIds),
+          notExists(
+            tx
+              .select({ one: sql`1` })
+              .from(workspace)
+              .where(eq(workspace.projectId, project.id))
           )
         )
+      )
   })
 }

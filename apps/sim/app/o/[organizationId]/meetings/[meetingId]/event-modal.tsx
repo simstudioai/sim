@@ -37,7 +37,7 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
       <ChipModalBody>
         {calendarEvent && (
           <ChipModalField type='custom' title='Time'>
-            <p className='text-[var(--text-body)] text-sm'>{formatEventTime(calendarEvent)}</p>
+            <p className='text-sm text-[var(--text-body)]'>{formatEventTime(calendarEvent)}</p>
           </ChipModalField>
         )}
         {attendees.length > 0 && (
@@ -49,17 +49,17 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
                   <div className='flex min-w-0 flex-1 flex-col'>
                     <OverflowText
                       label={name ?? email}
-                      className='text-[var(--text-body)] text-sm'
+                      className='text-sm text-[var(--text-body)]'
                     />
                     {name && (
                       <OverflowText
                         label={email}
-                        className='text-[var(--text-muted)] text-caption'
+                        className='text-caption text-[var(--text-muted)]'
                       />
                     )}
                   </div>
                   {isOrganizer && (
-                    <span className='text-[var(--text-muted)] text-caption'>Organizer</span>
+                    <span className='text-caption text-[var(--text-muted)]'>Organizer</span>
                   )}
                 </li>
               ))}

@@ -14,8 +14,10 @@ import {
  * - `pausedSnapshot`: a paused run (`{ snapshot: '<JSON>' }`), whose serialized workflow lists
  *   `blocks: [{ metadata: { id: <type> }, config: { params } }]`.
  * - `webhookConfig`: a trigger's provider config, keyed by its fields.
+ * - `mcpHeaders`: an MCP server's request headers (`{ [name]: value }`), each one a secret position.
  */
-export type SecretLeafShape = 'subBlocks' | 'workflowState' | 'pausedSnapshot' | 'webhookConfig'
+export type SecretLeafShape =
+  'subBlocks' | 'workflowState' | 'pausedSnapshot' | 'webhookConfig' | 'mcpHeaders'
 
 /**
  * Seals one value; given a string that is already an envelope the column can open, it returns that
@@ -264,5 +266,9 @@ export function sealSecretLeaves(
       return sealPausedSnapshot(value, sealLeaf)
     case 'webhookConfig':
       return sealWebhookConfig(value, sealLeaf)
+    case 'mcpHeaders':
+      return isRecordLike(value)
+        ? mapChanged(value, (_, header) => sealIfLiteral(header, sealLeaf))
+        : value
   }
 }

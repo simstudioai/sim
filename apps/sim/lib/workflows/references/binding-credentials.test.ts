@@ -33,7 +33,7 @@ it.each(['sim:workspaces', 'sim:workflows'])(
   async (audience) => {
     const principal = {
       ...createCopilotChatPrincipal(
-        { userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
+        { userIsActing: true, userId: 'actor', workspaceId: 'workspace', chatId: 'chat' },
         audience
       ),
     }
@@ -55,6 +55,7 @@ it.each(['unbranded', 'wrong-workspace', 'wrong-audience', 'expired'])(
     const principal = {
       ...createCopilotChatPrincipal(
         {
+          userIsActing: true,
           userId: 'actor',
           workspaceId: kind === 'wrong-workspace' ? 'other' : 'workspace',
           chatId: 'chat',

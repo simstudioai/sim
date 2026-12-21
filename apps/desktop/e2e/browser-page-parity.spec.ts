@@ -9,8 +9,8 @@ import {
   type FixtureServer,
   focusFirstWindow,
   serve,
-  ToolAuthorizer,
   test,
+  ToolAuthorizer,
 } from './harness'
 
 /**

@@ -374,6 +374,7 @@ export const organizationOpenApiRoutes = [
                 name: 'Example Member',
                 email: 'member@example.com',
                 role: 'member',
+                seatClass: 'platform',
                 joinedAt: TIMESTAMP,
               },
             ],
@@ -389,11 +390,11 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.updateMember,
       operationId: 'updateOrganizationMember',
       summary: 'Update organization member',
-      description: `Change a member’s organization role. Requires organization Admin access. The owner’s role and memberships managed by an identity provider cannot be changed here. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Change a member’s organization role, seat class, or both together. Requires organization Admin access. The owner, and the role of a member managed by an identity provider, cannot be changed here. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
-        description: 'The member with the updated organization role.',
+        description: 'The updated member.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -409,14 +410,14 @@ export const organizationOpenApiRoutes = [
         v2UpdateOrganizationMemberContract.body,
         'UpdateOrganizationMemberBody',
         'Update organization member body',
-        'The new organization role for this member.',
+        'Organization role or seat class to change; at least one is required.',
         [{ role: 'admin' }]
       ),
       response: documentedSchema(
         v2UpdateOrganizationMemberContract.response.schema,
         'UpdateOrganizationMemberResponse',
         'Update organization member response',
-        'The member with the updated organization role.',
+        'The updated member.',
         [
           {
             data: {
@@ -424,6 +425,7 @@ export const organizationOpenApiRoutes = [
               name: 'Example Member',
               email: 'member@example.com',
               role: 'admin',
+              seatClass: 'platform',
               joinedAt: TIMESTAMP,
             },
           },
@@ -502,6 +504,7 @@ export const organizationOpenApiRoutes = [
                 organizationId: 'org-123',
                 email: 'member@example.com',
                 role: 'member',
+                seatClass: 'platform',
                 kind: 'organization',
                 membershipIntent: 'internal',
                 status: 'pending',
@@ -521,7 +524,7 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.createInvitation,
       operationId: 'createOrganizationInvitation',
       summary: 'Create organization invitation',
-      description: `Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan and available seat are required when billing is enabled. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns \`409\`. Use Resend organization invitation to send a pending invitation again. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan is required when billing is enabled, and an available seat unless the invitee joins Search-only. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns \`409\`. Use Resend organization invitation to send a pending invitation again. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -556,6 +559,7 @@ export const organizationOpenApiRoutes = [
               organizationId: 'org-123',
               email: 'member@example.com',
               role: 'member',
+              seatClass: 'platform',
               kind: 'organization',
               membershipIntent: 'internal',
               status: 'pending',
@@ -601,6 +605,7 @@ export const organizationOpenApiRoutes = [
               organizationId: 'org-123',
               email: 'member@example.com',
               role: 'member',
+              seatClass: 'platform',
               kind: 'organization',
               membershipIntent: 'internal',
               status: 'pending',
@@ -696,6 +701,7 @@ export const organizationOpenApiRoutes = [
               organizationId: 'org-123',
               email: 'member@example.com',
               role: 'member',
+              seatClass: 'platform',
               kind: 'organization',
               membershipIntent: 'internal',
               status: 'pending',
@@ -1055,7 +1061,7 @@ export const organizationOpenApiRoutes = [
       operationId: 'askOrganizationAssistant',
       summary: 'Ask organization Assistant',
       description:
-        'Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most three minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.',
+        'Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most five minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.',
       tags: ['Organizations'],
       errors: [...RESOURCE_CONFLICT_ERRORS, 'UsageLimitExceeded'],
       success: {

@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
 import { dispatchBackgroundTask } from '@/lib/core/async-jobs/background-task'
-import { isTriggerDevEnabled } from '@/lib/core/config/env-flags'
+import { isTriggerAvailable } from '@/lib/core/config/trigger-availability'
 import { GLEAN_IMPORT_TASK_ID } from '@/lib/glean/import/events'
 import type { gleanImportTask } from '@/background/glean-import'
 
@@ -63,7 +63,7 @@ async function startWork(runId: string, resumeAt?: Date): Promise<void> {
  */
 export async function dispatchRun(runId: string, resumeAt?: Date): Promise<void> {
   try {
-    const waitMs = resumeAt && !isTriggerDevEnabled ? resumeAt.getTime() - Date.now() : 0
+    const waitMs = resumeAt && !isTriggerAvailable() ? resumeAt.getTime() - Date.now() : 0
     if (waitMs > 0) setTimeout(() => void dispatchRun(runId), waitMs + 1_000).unref()
     else await startWork(runId, resumeAt)
   } catch (error) {

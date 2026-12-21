@@ -10,9 +10,9 @@
 import { writeFileSync } from 'node:fs'
 import { db } from '@sim/db'
 import { account, user } from '@sim/db/schema'
-import { encrypt, type SecretDecryptionFailure, seal } from '@sim/security/encryption'
+import { encrypt, seal, type SecretDecryptionFailure } from '@sim/security/encryption'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
-import { getAllMockLoggers } from '@sim/testing/mocks/logger.mock'
+import { getAllLoggedCalls, getAllMockLoggers } from '@sim/testing/mocks/logger.mock'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { NextRequest, NextResponse } from 'next/server'
@@ -142,16 +142,10 @@ function routeReading(flow: FailureCase['flow'], stored: string) {
  * logger writes them (message, stack, cause), which plain `JSON.stringify` would drop.
  */
 function loggedText(): string {
-  return JSON.stringify(
-    getAllMockLoggers().flatMap((logger) =>
-      Object.values(logger).flatMap((method) =>
-        vi.isMockFunction(method) ? method.mock.calls : []
-      )
-    ),
-    (_, value: unknown) =>
-      value instanceof Error
-        ? { name: value.name, message: value.message, stack: value.stack, cause: value.cause }
-        : value
+  return JSON.stringify(getAllLoggedCalls(), (_, value: unknown) =>
+    value instanceof Error
+      ? { name: value.name, message: value.message, stack: value.stack, cause: value.cause }
+      : value
   )
 }
 

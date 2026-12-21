@@ -1,6 +1,7 @@
+import { readWorkspaceFileContentMock } from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { readWorkspaceFileMetadataMock } from '@sim/testing/mocks/read-workspace-file-metadata.mock'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { generateId } from '@sim/utils/id'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
@@ -40,9 +41,10 @@ vi.mock('@/lib/workspace-files/application/create-workspace-file', () => ({
 vi.mock('@/lib/workspace-files/application/delete-workspace-file', () => ({
   deleteWorkspaceFileOperation: { execute: vi.fn() },
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: vi.fn() },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 vi.mock(
   '@/lib/workspace-files/application/read-workspace-file-metadata',
   () => readWorkspaceFileMetadataMock
@@ -134,7 +136,7 @@ describe('prepared file write across tool invocations', () => {
     const applyContext = { ...prepareContext, toolCallId: 'apply' }
     const applied = await editContentServerTool.execute({ content }, applyContext)
     expect(applied.success, applied.message).toBe(true)
-    expect(extractResourcesFromToolResult('apply_file_edit', { content }, applied)).toEqual([
+    expect(extractResourcesFromToolResult('apply_file_edit', applied)).toEqual([
       { type: 'file', id: created.id, title: created.name },
     ])
     expect(executeFileUseCase).toHaveBeenNthCalledWith(

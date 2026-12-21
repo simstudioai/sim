@@ -1,8 +1,8 @@
 import type {
   SourceImportExtraObject,
+  sourceImportItem,
   SourceImportItemStatus,
   SourceImportObjectRef,
-  sourceImportItem,
 } from '@sim/db/schema'
 import type { DbTransaction } from '@/lib/db/types'
 import {

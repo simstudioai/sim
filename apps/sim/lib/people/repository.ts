@@ -16,8 +16,8 @@ import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
 import {
   type CursorKey,
-  type KeysetPage,
   keysetOrderBy,
+  type KeysetPage,
   keysetPage,
   preciseTimestampKey,
   preciseTimestampText,
@@ -52,9 +52,7 @@ const FILTERED_FIELDS = [
   'division',
 ] as const
 type TextField =
-  | (typeof SEARCHED_FIELDS)[number]
-  | (typeof FILTERED_FIELDS)[number]
-  | 'employeeType'
+  (typeof SEARCHED_FIELDS)[number] | (typeof FILTERED_FIELDS)[number] | 'employeeType'
 /** Each text field's column on `people p`. */
 const PEOPLE_COLUMNS: Record<TextField, SQL> = {
   name: sql`p.name`,

@@ -48,9 +48,8 @@ describe('Organization SSO administration through API credentials', () => {
     const { presentSsoProvider } = await import('@/lib/api/server/sso-presenters')
     const domainSettings = await import('@/lib/organizations/application/domain-settings')
     const keyCrypto = await import('@/lib/api-key/crypto')
-    const apiProviders = await import(
-      '@/app/api/v2/organizations/[organizationId]/sso/providers/route'
-    )
+    const apiProviders =
+      await import('@/app/api/v2/organizations/[organizationId]/sso/providers/route')
     return {
       db,
       schema,
@@ -678,6 +677,7 @@ describe('Organization SSO administration through API credentials', () => {
         principal: {
           kind: 'organization_delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           organizationId,
           subjectUserId: userId,
           delegationId: generateId(),
@@ -770,12 +770,10 @@ describe('Organization SSO administration through API credentials', () => {
   })
 
   it('executes primary selection and domain verification through the real CLI and HTTP routes', async () => {
-    const apiPrimary = await import(
-      '@/app/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary/route'
-    )
-    const apiDomainVerification = await import(
-      '@/app/api/v2/organizations/[organizationId]/domains/[domainId]/verify/route'
-    )
+    const apiPrimary =
+      await import('@/app/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary/route')
+    const apiDomainVerification =
+      await import('@/app/api/v2/organizations/[organizationId]/domains/[domainId]/verify/route')
     await runtime.saveSsoProvider.execute({ principal, input: config() })
     const { db, schema, eq } = runtime
     const [claim] = await db

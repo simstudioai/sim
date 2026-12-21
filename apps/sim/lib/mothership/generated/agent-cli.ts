@@ -14,7 +14,7 @@ import { z } from "zod";
 import { FileOperationOwner } from "./file-owner";
 import { ArtifactObservations } from "./observations";
 import { ResourceChanges } from "./resources";
-import { fileCopyDestinationSchema, fileCopySourceSchema } from "./sim-file-copy.generated";
+import { fileCopyDestinationSchema, fileCopySourceSchema } from "@/lib/api/contracts/file-copy-input";
 
 /** Relative sink paths resolve under the chat workbench home. */
 export const AgentCliSandboxFileSink = z.object({

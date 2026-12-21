@@ -104,7 +104,7 @@ const cleanOnlyGate: ContentDeliveryGate = {
 
 function copilotPrincipal() {
   const copilot = createCopilotChatPrincipal(
-    { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
+    { userIsActing: true, userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
     WORKSPACE_FILES_DELEGATION_AUDIENCE
   )
   markCopilotWorkspaceInvocation(copilot, NO_SECRET_AUTHORITY)

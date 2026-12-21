@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { meeting, outboxEvent } from '@sim/db/schema'
+import { meeting, meetingSummary, outboxEvent } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, notExists, type SQL, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { MEETING_SUMMARY_EVENT, type SummaryRequest } from '@/lib/meetings/summary/event'
@@ -27,18 +27,25 @@ interface RequestOptions {
   delayMs?: number
   /** See {@link SummaryRequest}. */
   isNotesRerun?: boolean
+  /** See {@link SummaryRequest}. */
+  replacesVersion?: number
+}
+
+interface AgainOptions extends RequestOptions {
+  /** Writes over the summary as it stands now, its owner's edits included. */
+  replacesEdits?: boolean
 }
 
 /**
- * Asks for a summary in the transaction that leaves the meeting `processing`. A meeting has one
- * request at a time: asking again replaces it, and what was begun for an older one can no longer
- * finish or fail the meeting.
+ * Asks for a summary in the transaction that leaves the meeting `processing`, and returns the
+ * request's ID. A meeting has one request at a time: asking again replaces it, and what was begun
+ * for an older one can no longer finish or fail the meeting.
  */
 export async function requestSummary(
   tx: DbTransaction,
   { id: meetingId, capture, endedAt }: EndedMeeting,
-  { delayMs = 0, isNotesRerun }: RequestOptions = {}
-): Promise<void> {
+  { delayMs = 0, isNotesRerun, replacesVersion }: RequestOptions = {}
+): Promise<string> {
   if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
   await tx
     .delete(outboxEvent)
@@ -57,19 +64,21 @@ export async function requestSummary(
     capture,
     endedAt: endedAt.toISOString(),
     ...(isNotesRerun ? { isNotesRerun } : {}),
+    ...(replacesVersion === undefined ? {} : { replacesVersion }),
   }
   await enqueueOutboxEvent(tx, MEETING_SUMMARY_EVENT, request, {
     id,
     availableAt: new Date(Date.now() + delayMs),
     maxAttempts: MAX_STARTS,
   })
+  return id
 }
 
 /** Puts the matching meeting back to `processing` and asks for its summary. */
 async function summarizeAgainTx(
   tx: DbTransaction,
   where: SQL | undefined,
-  options?: RequestOptions
+  { replacesEdits, ...options }: AgainOptions = {}
 ): Promise<boolean> {
   const [requested] = await tx
     .update(meeting)
@@ -77,12 +86,32 @@ async function summarizeAgainTx(
     .where(and(where, isNull(meeting.deletedAt)))
     .returning({ id: meeting.id, capture: meeting.capture, endedAt: meeting.endedAt })
   if (!requested) return false
+  if (replacesEdits) {
+    // Read under the meeting's lock, which every edit takes, so no edit falls between.
+    const [current] = await tx
+      .select({ version: meetingSummary.version })
+      .from(meetingSummary)
+      .where(eq(meetingSummary.meetingId, requested.id))
+    options.replacesVersion = current?.version
+  }
   await requestSummary(tx, requested, options)
   return true
 }
 
+/** Matches a meeting whose summary its owner has not edited, so writing it again loses nothing. */
+export function withoutOwnerEdits(): SQL {
+  return notExists(
+    db
+      .select({ meetingId: meetingSummary.meetingId })
+      .from(meetingSummary)
+      .where(
+        and(eq(meetingSummary.meetingId, meeting.id), isNotNull(meetingSummary.editedByOwnerAt))
+      )
+  )
+}
+
 /** {@link summarizeAgainTx} on its own. */
-export function summarizeAgain(where: SQL | undefined, options?: RequestOptions): Promise<boolean> {
+export function summarizeAgain(where: SQL | undefined, options?: AgainOptions): Promise<boolean> {
   return db.transaction((tx) => summarizeAgainTx(tx, where, options))
 }
 
@@ -110,5 +139,6 @@ export async function summarizeNewMaterial(
   await summarizeAgain(awaitingSummary(request), {
     delayMs: SETTLE_MS,
     isNotesRerun: request.isNotesRerun || reason === 'notes_changed',
+    replacesVersion: request.replacesVersion,
   })
 }

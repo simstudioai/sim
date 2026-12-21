@@ -9,8 +9,8 @@ import {
   chipVariants,
   cn,
   OverflowText,
-  POPOVER_ANIMATION_CLASSES,
   Popover,
+  POPOVER_ANIMATION_CLASSES,
   PopoverAnchor,
   PopoverContent,
   PopoverDivider,
@@ -304,7 +304,7 @@ function ViewRow({ label, isActive, onSelect, defaultState, actions }: ViewRowPr
                 className={cn(
                   'pointer-events-none opacity-0 transition-[background-color,color,opacity] group-focus-within/view:pointer-events-auto group-hover/view:pointer-events-auto',
                   action.disabledReason
-                    ? 'cursor-default hover-hover:bg-transparent group-focus-within/view:opacity-40 group-hover/view:opacity-40'
+                    ? 'cursor-default group-focus-within/view:opacity-40 group-hover/view:opacity-40 hover-hover:bg-transparent'
                     : 'group-focus-within/view:opacity-100 group-hover/view:opacity-100'
                 )}
               >

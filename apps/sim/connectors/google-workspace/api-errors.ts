@@ -2,8 +2,8 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import {
   attachRetryHeaders,
   isRetryableError,
-  type RetryOptions,
   resolveRetryDelayMs,
+  type RetryOptions,
 } from '@/lib/knowledge/documents/utils'
 import { ConnectorSourceError, type ConnectorSourceReasonState } from '@/connectors/source-error'
 import { readBodyWithLimit } from '@/connectors/utils'

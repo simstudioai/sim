@@ -1,23 +1,20 @@
-import { createLogger } from '@sim/logger'
-import { generateId } from '@sim/utils/id'
 import { type NextRequest, NextResponse } from 'next/server'
 import { deleteTableRowsAsyncContract } from '@/lib/api/contracts/tables'
 import { parseRequest } from '@/lib/api/server'
 import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
-import { dispatchBackgroundTask } from '@/lib/core/async-jobs/background-task'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import type { Filter } from '@/lib/table'
-import { markTableDeleteFailed, runTableDelete } from '@/lib/table/delete-runner'
 import { TableQueryValidationError } from '@/lib/table/errors'
-import { markTableJobRunning, releaseJobClaim } from '@/lib/table/jobs/service'
 import { assertRowDelete } from '@/lib/table/mutation-locks'
+import { startTableRowsDelete } from '@/lib/table/orchestration/delete-rows'
 import { toLegacyFilter } from '@/lib/table/query-builder/converters'
-import type { TableDeleteJobPayload } from '@/lib/table/types'
-import { accessError, checkAccess, tableFilterError } from '@/app/api/table/utils'
-import type { tableDeleteTask } from '@/background/table-delete'
-
-const logger = createLogger('TableDeleteAsync')
+import {
+  accessError,
+  checkAccess,
+  tableFilterError,
+  userTableAccessPrincipal,
+} from '@/app/api/table/utils'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -61,7 +58,7 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
     throw error
   }
 
-  const access = await checkAccess(tableId, { kind: 'user', userId }, 'write')
+  const access = await checkAccess(tableId, userTableAccessPrincipal(authResult, userId), 'write')
   if (!access.ok) return accessError(access, requestId, tableId)
   const { table } = access
 
@@ -81,56 +78,19 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
   const filterError = tableFilterError(wireFilter, table.schema.columns)
   if (filterError) return filterError
 
-  // Rows inserted after this instant are spared (created_at <= cutoff in the worker).
-  const cutoff = new Date()
-
-  // Atomically claim the job slot — one background job per table, so this also blocks while an
-  // import is in flight (and vice versa). The scope is persisted to the job's payload so read
-  // paths can mask the doomed rows while the job runs (see `pendingDeleteMask`).
-  const jobId = generateId()
-  const payload: TableDeleteJobPayload = {
+  const jobId = await startTableRowsDelete({
+    table,
+    userId,
     filter,
     excludeRowIds,
-    cutoff: cutoff.toISOString(),
-    // Clamp the client's display estimate to reality so a stale/bogus value
-    // can't drive counts negative or hide more than the table holds.
-    ...(estimatedCount != null ? { doomedCount: Math.min(estimatedCount, table.rowCount) } : {}),
-  }
-  const claimed = await markTableJobRunning(tableId, jobId, 'delete', payload)
-  if (!claimed) {
+    estimatedCount,
+  })
+  if (!jobId) {
     return NextResponse.json(
       { error: 'A job is already in progress for this table' },
       { status: 409 }
     )
   }
 
-  // Trigger.dev may retry the delete — safe: the keyset + cutoff walk just deletes whatever remains.
-  try {
-    await dispatchBackgroundTask<typeof tableDeleteTask>(
-      'table-delete',
-      { jobId, tableId, workspaceId, filter, excludeRowIds, cutoff: cutoff.toISOString() },
-      {
-        runInProcess: (payload) =>
-          runTableDelete({ ...payload, cutoff }).catch(async (error) => {
-            // No retry machinery on the detached path — fail the job immediately.
-            await markTableDeleteFailed(tableId, jobId, error)
-            throw error
-          }),
-        trigger: { tags: [`tableId:${tableId}`, `jobId:${jobId}`] },
-      }
-    )
-  } catch (error) {
-    // A failed dispatch must not leave a ghost `running` job holding the
-    // table's one-write-job slot until the stale-job janitor fires.
-    await releaseJobClaim(tableId, jobId).catch(() => {})
-    throw error
-  }
-
-  logger.info('Async row delete started', {
-    tableId,
-    jobId,
-    hasFilter: Boolean(filter),
-    excluded: excludeRowIds?.length ?? 0,
-  })
   return NextResponse.json({ success: true, data: { tableId, jobId } })
 })

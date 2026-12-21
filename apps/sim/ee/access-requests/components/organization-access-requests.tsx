@@ -171,7 +171,7 @@ export function OrganizationAccessRequests({
             >
               Previous
             </Chip>
-            <span className='text-[var(--text-muted)] text-sm'>Page {page + 1}</span>
+            <span className='text-sm text-[var(--text-muted)]'>Page {page + 1}</span>
             <Chip
               disabled={!requests.data?.hasMore || requests.isFetching}
               onClick={() => void setParams({ 'request-page': page + 1 })}

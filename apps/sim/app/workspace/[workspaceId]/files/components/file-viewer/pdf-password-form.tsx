@@ -19,7 +19,7 @@ export function PdfPasswordForm({ isIncorrect, onSubmit }: PdfPasswordFormProps)
   if (status === 'cancelled') {
     return (
       <div className='flex flex-col items-center gap-3'>
-        <p className='text-[var(--text-primary)] text-sm'>This PDF is password-protected</p>
+        <p className='text-sm text-[var(--text-primary)]'>This PDF is password-protected</p>
         <Chip autoFocus variant='border' onClick={() => setStatus('reopened')}>
           Enter password
         </Chip>
@@ -41,7 +41,7 @@ export function PdfPasswordForm({ isIncorrect, onSubmit }: PdfPasswordFormProps)
 
   return (
     <form onSubmit={handleSubmit} className='flex w-[280px] max-w-full flex-col gap-3'>
-      <label htmlFor={inputId} className='text-[var(--text-primary)] text-sm'>
+      <label htmlFor={inputId} className='text-sm text-[var(--text-primary)]'>
         This PDF is password-protected
       </label>
       <ChipInput
@@ -58,7 +58,7 @@ export function PdfPasswordForm({ isIncorrect, onSubmit }: PdfPasswordFormProps)
         onChange={(event) => setPassword(event.target.value)}
       />
       {showsError && (
-        <p id={errorId} role='alert' className='text-[var(--text-error)] text-caption'>
+        <p id={errorId} role='alert' className='text-caption text-[var(--text-error)]'>
           Incorrect password
         </p>
       )}

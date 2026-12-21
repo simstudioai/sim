@@ -16,7 +16,7 @@ const mockBaseUrl = urlsMockFns.mockGetInternalApiBaseUrl
 vi.mock('@/lib/auth/internal', () => authInternalMock)
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 
-import { maskPIIBatchViaHttp } from '@/lib/guardrails/mask-client'
+import { maskPIIBatchViaHttp, PiiMaskMemo } from '@/lib/guardrails/mask-client'
 import { POST as maskBatchRoute } from '@/app/api/guardrails/mask-batch/route'
 
 const mockSleep = utilsHelpersMockFns.mockSleep
@@ -80,16 +80,17 @@ describe('maskPIIBatchViaHttp', () => {
     const CONCURRENCY = 64
     /**
      * Fills every concurrent slot with chunks the service fails, then queues two more
-     * chunks (`'queued'`) that it would mask if they were ever sent.
+     * chunks (`'queued…'`) that it would mask if they were ever sent. Every string is
+     * distinct, since repeated strings are sent once.
      */
     const failingThenQueued = () => [
-      ...Array.from({ length: CHUNK_SIZE * CONCURRENCY }, () => 'failing'),
-      ...Array.from({ length: CHUNK_SIZE + 1 }, () => 'queued'),
+      ...Array.from({ length: CHUNK_SIZE * CONCURRENCY }, (_, i) => `failing${i}`),
+      ...Array.from({ length: CHUNK_SIZE + 1 }, (_, i) => `queued${i}`),
     ]
     const serviceFailingWith = (status: number) =>
       fetchMock.mockImplementation(async (_url: string, init: { body: string }) => {
         const { texts } = JSON.parse(init.body) as { texts: string[] }
-        if (texts[0] !== 'queued') return new Response('failed', { status })
+        if (!texts[0].startsWith('queued')) return new Response('failed', { status })
         return Response.json({ masked: texts.map((t) => `M(${t})`) })
       })
 
@@ -111,7 +112,9 @@ describe('maskPIIBatchViaHttp', () => {
       })
 
       expect(masked.slice(0, CHUNK_SIZE * CONCURRENCY).every((v) => v === PLACEHOLDER)).toBe(true)
-      expect(masked.slice(CHUNK_SIZE * CONCURRENCY).every((v) => v === 'M(queued)')).toBe(true)
+      expect(masked.slice(CHUNK_SIZE * CONCURRENCY).every((v, i) => v === `M(queued${i})`)).toBe(
+        true
+      )
     })
   })
 
@@ -123,6 +126,60 @@ describe('maskPIIBatchViaHttp', () => {
     await expect(maskPIIBatchViaHttp(['a'], [])).rejects.toThrow(/unexpected result/)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(mockSleep).not.toHaveBeenCalled()
+  })
+
+  it('sends each distinct string once and returns its result at every occurrence', async () => {
+    const { masked } = await maskPIIBatchViaHttp(['a', 'b', 'a', 'a', 'b'], [])
+
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).texts)).toEqual([
+      ['a', 'b'],
+    ])
+    expect(masked).toEqual(['M(a)', 'M(b)', 'M(a)', 'M(a)', 'M(b)'])
+  })
+
+  it('counts every occurrence of a scrubbed string', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('rejected', { status: 422 }))
+
+    const { masked, scrubbedCount } = await maskPIIBatchViaHttp(
+      ['a', 'a', 'a'],
+      [],
+      undefined,
+      undefined,
+      { failedChunkPlaceholder: '[FAILED]' }
+    )
+
+    expect(masked).toEqual(['[FAILED]', '[FAILED]', '[FAILED]'])
+    expect(scrubbedCount).toBe(3)
+  })
+
+  describe('with a memo', () => {
+    it('reuses earlier results without sending them, and records new ones', async () => {
+      const memo = new PiiMaskMemo()
+      await maskPIIBatchViaHttp(['a'], [], undefined, undefined, { memo })
+
+      const { masked } = await maskPIIBatchViaHttp(['a', 'b'], [], undefined, undefined, { memo })
+      await maskPIIBatchViaHttp(['b'], [], undefined, undefined, { memo })
+
+      expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).texts)).toEqual([
+        ['a'],
+        ['b'],
+      ])
+      expect(masked).toEqual(['M(a)', 'M(b)'])
+    })
+
+    it('never records a scrubbed string, so the next call masks it', async () => {
+      const memo = new PiiMaskMemo()
+      fetchMock.mockResolvedValueOnce(new Response('rejected', { status: 422 }))
+      await maskPIIBatchViaHttp(['a'], [], undefined, undefined, {
+        failedChunkPlaceholder: '[FAILED]',
+        memo,
+      })
+
+      const { masked } = await maskPIIBatchViaHttp(['a'], [], undefined, undefined, { memo })
+
+      expect(masked).toEqual(['M(a)'])
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
   })
 
   describe('through the real mask-batch route', () => {
@@ -193,9 +250,8 @@ describe('maskPIIBatchViaHttp with PII_MASK_CHUNK_CONCURRENCY set', () => {
     )
     setEnv({ PII_MASK_CHUNK_CONCURRENCY: '8' })
     vi.resetModules()
-    const { maskPIIBatchViaHttp: maskWithConfiguredConcurrency } = await import(
-      '@/lib/guardrails/mask-client'
-    )
+    const { maskPIIBatchViaHttp: maskWithConfiguredConcurrency } =
+      await import('@/lib/guardrails/mask-client')
 
     const { masked } = await maskWithConfiguredConcurrency(['a', 'b'], [])
 

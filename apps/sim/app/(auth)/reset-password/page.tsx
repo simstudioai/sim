@@ -3,6 +3,7 @@ import ResetPasswordPage from '@/app/(auth)/reset-password/reset-password-conten
 
 export const metadata: Metadata = {
   title: 'Reset Password',
+  referrer: 'no-referrer',
 }
 
 export const dynamic = 'force-dynamic'

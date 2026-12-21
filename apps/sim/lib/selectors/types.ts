@@ -144,8 +144,7 @@ export type SelectorExecutionResult =
  * before retrying it; every other failure stays opaque.
  */
 export type SelectorDetailOutcome =
-  | { id: string; item: SafeSelectorOption | null }
-  | { id: string; failed: true; status?: 429 }
+  { id: string; item: SafeSelectorOption | null } | { id: string; failed: true; status?: 429 }
 
 export interface SelectorDetailsResult {
   kind: 'details'

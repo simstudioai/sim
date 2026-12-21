@@ -1,6 +1,6 @@
 {
   "name": "simstudio",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -18,14 +18,12 @@
     "test:setup": "bun run --cwd packages/sim-setup test",
     "test:integration": "bun --no-env-file scripts/test-integration.ts",
     "test:search-performance": "KNOWLEDGE_SEARCH_PERFORMANCE_TEST=true bun --no-env-file scripts/test-integration.ts search-latency",
-    "format": "biome format --write scripts && turbo run format",
-    "format:check": "biome format scripts && turbo run format:check",
-    "lint": "biome check --write --unsafe scripts && turbo run lint",
-    "lint:check": "biome check scripts && turbo run lint:check",
-    "lint:changed": "bun run scripts/lint-changed.ts",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "lint": "bun scripts/require-bun.ts && bun lint --no-script --fix && bun run format",
+    "lint:check": "bun lint --no-script --report-unused-disable-directives-severity=error && bun run format:check",
     "lint:helm": "helm lint helm/sim --strict --values helm/sim/ci/default-values.yaml",
     "lint:all": "bun run lint && bun run lint:helm",
-    "check": "bun run format:check",
     "check:egress-boundary": "bun run scripts/check-egress-boundary.ts",
     "check:organization-egress": "bun run scripts/check-organization-egress.ts",
     "check:boundaries": "bun run scripts/check-monorepo-boundaries.ts",
@@ -45,6 +43,8 @@
     "check:workflow-sdk-embedded-text": "bun run packages/workflow-sdk/scripts/generate-embedded-text.ts --check",
     "generate:v2-route-table": "bun run scripts/generate-v2-route-table.ts",
     "check:v2-route-table": "bun run scripts/generate-v2-route-table.ts --check",
+    "generate:route-families": "bun run scripts/generate-route-families.ts",
+    "check:route-families": "bun run scripts/generate-route-families.ts --check",
     "check:canonical-index": "bun run scripts/check-canonical-index-surface.ts",
     "check:crontab": "bun run scripts/check-crontab.ts",
     "check:api-validation:strict": "bun run scripts/check-api-validation-contracts.ts --check --enforce-boundary-baseline",
@@ -56,6 +56,7 @@
     "check:permission-group-enforcement": "bun run scripts/check-permission-group-enforcement.ts",
     "check:integration-access": "bun run scripts/check-integration-access.ts",
     "check:capability-subject": "bun run scripts/check-capability-subject.ts",
+    "check:audit-coverage": "bun run scripts/check-audit-coverage.ts",
     "check:principal-kind-parity": "bun run scripts/check-principal-kind-parity.ts",
     "check:application-graph": "bun run scripts/check-application-graph.ts",
     "generate:block-display": "bun run scripts/generate-block-display.ts",
@@ -88,6 +89,7 @@
     "check:source-text": "bun run scripts/check-source-text.ts",
     "check:comment-hygiene": "bun run scripts/check-comment-hygiene.ts",
     "check:site-urls": "bun run scripts/check-site-urls.ts",
+    "check:public-repo": "bun run scripts/check-public-repo.ts",
     "check:spec-example-ids": "bun run scripts/check-spec-example-ids.ts",
     "check:script-tests": "bun run scripts/check-script-test-coverage.ts",
     "check:test-patterns": "bun run scripts/check-test-patterns.ts",
@@ -131,6 +133,8 @@
     "check:integration-catalog": "bun run scripts/check-integration-catalog.ts",
     "mship-tools:generate": "bun run scripts/sync-tool-catalog.ts",
     "mship-tools:check": "bun run scripts/sync-tool-catalog.ts --check",
+    "generate:audit-events-docs": "bun run scripts/generate-audit-events-docs.ts",
+    "check:audit-events-docs": "bun run scripts/generate-audit-events-docs.ts --check",
     "generate:docs-manifest": "bun run scripts/sync-docs-manifest.ts",
     "check:docs-manifest": "bun run scripts/sync-docs-manifest.ts --check",
     "skills:sync": "bun run scripts/sync-skills.ts",
@@ -144,7 +148,7 @@
     "prepare": "bun husky",
     "test:workflow-sync": "bun --no-env-file scripts/test-integration.ts lib/workspaces/__integration__",
     "type-check": "bun run type-check:scripts:esm && turbo run type-check",
-    "type-check:scripts:esm": "tsc --project scripts/tsconfig.mts.json",
+    "type-check:scripts:esm": "bun check --no-script -p scripts/tsconfig.mts.json",
     "release": "bun run scripts/create-single-release.ts",
     "test:scripts": "vitest run --config scripts/vitest.config.ts",
     "check:agent-cli-boundary": "bun run scripts/check-agent-cli-boundary.ts"
@@ -201,10 +205,9 @@
   },
   "devDependencies": {
     "@babel/parser": "7.29.9",
-    "@biomejs/biome": "2.0.6",
     "@octokit/rest": "^22.0.1",
     "@sim/utils": "workspace:*",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@typescript/typescript6": "^6.0.2",
     "ajv": "8.20.0",
     "commander": "^15.1.0",
@@ -212,8 +215,6 @@
     "glob": "14.0.6",
     "husky": "9.1.7",
     "knip": "6.44.1",
-    "lint-staged": "16.4.0",
-    "oxlint": "1.97.0",
     "pdf-lib": "1.17.1",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
@@ -222,11 +223,6 @@
     "unist-util-visit": "5.2.0",
     "vitest": "^5.1.0",
     "zod": "4.3.6"
-  },
-  "lint-staged": {
-    "*.{js,jsx,ts,tsx,json,css,scss}": [
-      "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
-    ]
   },
   "trustedDependencies": [
     "isolated-vm"

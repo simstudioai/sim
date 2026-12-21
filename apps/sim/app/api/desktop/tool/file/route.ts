@@ -8,9 +8,9 @@ import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { parseRequest } from '@/lib/api/server'
 import {
   defineInternalBinaryRoute,
-  InternalUnauthenticatedError,
   internalRateLimits,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { withRequestId } from '@/lib/api/server/routes/request-id'
 import {

@@ -1,4 +1,5 @@
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
   organizationMembershipMock,
   organizationMembershipMockFns,
@@ -8,6 +9,7 @@ import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-group
 import { resetUrlsMock, urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
@@ -25,7 +27,11 @@ const resource = 'https://sim.example/api/mcp/search/organizations/one'
 const credentials = { clientId: 'search-client', method: 'none' as const }
 const scopes = ['search:read', 'offline_access']
 
-function queueGrant(target: string | null, grantedScopes = scopes) {
+function queueGrant(
+  target: string | null,
+  grantedScopes = scopes,
+  presented: { revoked?: Date; expiresAt?: Date } = {}
+) {
   const client = {
     ...credentials,
     clientSecret: null,
@@ -50,6 +56,7 @@ function queueGrant(target: string | null, grantedScopes = scopes) {
     familyId: 'family-1',
     familyConsentId: 'consent-1',
     generation: 0,
+    ...presented,
   }
   queueTableRows(schemaMock.oauthClient, [client])
   queueTableRows(schemaMock.oauthClient, [client])
@@ -163,5 +170,45 @@ describe('OAuth refresh audience binding', () => {
     })
     expect(escalated).toMatchObject({ success: false, error: 'invalid_scope' })
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('OAuth refresh token reuse', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    auditMockFns.mockRecordAudit.mockClear()
+  })
+
+  const past = new Date(Date.now() - 60_000)
+
+  it.each([
+    { presented: 'a used token', token: { revoked: past }, recorded: 1 },
+    { presented: 'an expired token', token: { expiresAt: past }, recorded: 0 },
+    {
+      presented: 'a used token whose grant has expired',
+      token: { revoked: past, expiresAt: past },
+      recorded: 0,
+    },
+  ])('reports $presented $recorded time(s), against its owner', async ({ token, recorded }) => {
+    queueGrant(null, ['api:read', 'offline_access'], token)
+    queueTableRows(schemaMock.user, [{ id: 'user-1', name: 'Owner', email: 'owner@example.com' }])
+    queueTableRows(schemaMock.member, [{ organizationId: 'org-1' }])
+
+    const result = await rotateOAuthRefreshToken({
+      credentials,
+      refreshToken: 'sim_ort_original',
+    })
+
+    expect(result).toMatchObject({ success: false, error: 'invalid_grant' })
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(recorded)
+    if (recorded) {
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'auth.refresh_token_reused',
+          actorId: null,
+          metadata: expect.objectContaining({ organizationId: 'org-1', targetUserId: 'user-1' }),
+        })
+      )
+    }
   })
 })

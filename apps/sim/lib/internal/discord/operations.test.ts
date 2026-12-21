@@ -1,5 +1,5 @@
-import { fileUtilsMock } from '@sim/testing/mocks/file-utils.mock'
 import { fileUtilsServerMock } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock } from '@sim/testing/mocks/file-utils.mock'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -34,6 +34,8 @@ describe('executeDiscordSendMessage', () => {
           requestId: 'request-1',
           signal: controller.signal,
           userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
         }
       )
     ).resolves.toEqual({

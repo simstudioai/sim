@@ -14,8 +14,8 @@ import {
   Split,
   ThumbsDown,
   ThumbsUp,
-  Tooltip,
   toast,
+  Tooltip,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'

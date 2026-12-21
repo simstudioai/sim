@@ -382,10 +382,10 @@ export function ImportCsvDialog({
             <ChipModalField type='custom' title='File'>
               <div className='flex items-center justify-between gap-3 rounded-sm border border-[var(--border)] p-2'>
                 <div className='flex min-w-0 flex-col'>
-                  <span className='truncate text-[var(--text-primary)] text-caption'>
+                  <span className='truncate text-caption text-[var(--text-primary)]'>
                     {parsed.file.name}
                   </span>
-                  <span className='text-[var(--text-tertiary)] text-xs'>
+                  <span className='text-xs text-[var(--text-tertiary)]'>
                     {parsed.headers.length} columns
                   </span>
                 </div>
@@ -443,7 +443,7 @@ export function ImportCsvDialog({
                                   {header}
                                 </span>
                                 {sample && (
-                                  <span className='truncate text-[var(--text-tertiary)] text-xs'>
+                                  <span className='truncate text-xs text-[var(--text-tertiary)]'>
                                     {sample}
                                   </span>
                                 )}
@@ -468,7 +468,7 @@ export function ImportCsvDialog({
                   </Table>
                 </div>
               </div>
-              <span className='text-[var(--text-tertiary)] text-xs'>
+              <span className='text-xs text-[var(--text-tertiary)]'>
                 {mappedCount} mapped
                 {createCount > 0
                   ? ` · ${createCount} new column${createCount === 1 ? '' : 's'}`

@@ -1,12 +1,11 @@
-import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { db } from '@sim/db'
 /**
  * The member sync scheduler's reclaim against real PostgreSQL: a members-mode connector whose
  * member lease went stale is put back on the failure ladder, and a connector in any other access
  * mode is left exactly as it is, whatever its member columns say.
  */
-
-import { db } from '@sim/db'
 import { knowledgeConnector, organization, user, workspace } from '@sim/db/schema'
+import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'

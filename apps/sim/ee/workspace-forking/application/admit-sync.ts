@@ -31,6 +31,7 @@ export async function admitForkSync(
     targetWorkspaceId: string
     direction: 'push' | 'pull'
     userId: string
+    userHoldsGrants: boolean
     result: Omit<PromoteForkResult, 'operation' | 'replayed'>
     targetIds: string[]
     undeployEventIds: string[]
@@ -89,6 +90,7 @@ export async function admitForkSync(
     promoteRunId: result.promoteRunId,
     needsConfigurationIds: params.needsConfigurationIds,
     userId: params.userId,
+    userHoldsGrants: params.userHoldsGrants,
     requestId: admission.requestId,
     workspaceOperationId: report.operationId,
   })
