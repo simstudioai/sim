@@ -292,8 +292,11 @@ function readScoopFilters(input: ZoomInfoToolInput): Record<string, unknown> {
   return filters
 }
 
-function readCompanyMatch(input: ZoomInfoToolInput): Record<string, unknown> {
-  const match = readFields(input, COMPANY_MATCH)
+function readCompanyMatch(
+  input: ZoomInfoToolInput,
+  kinds: FieldKinds = COMPANY_MATCH
+): Record<string, unknown> {
+  const match = readFields(input, kinds)
   if (Object.keys(match).length === 0) {
     throw new ZoomInfoInputError('Provide companyId, companyName, or companyWebsite')
   }
@@ -480,8 +483,7 @@ const REQUEST_BUILDERS: Readonly<Record<string, (input: ZoomInfoToolInput) => Zo
     )
   },
   zoominfo_enrich_scoops: (input) => {
-    const match = readCompanyMatch(input)
-    if (match.companyId !== undefined) match.companyId = String(match.companyId)
+    const match = readCompanyMatch(input, { ...COMPANY_MATCH, companyId: 'text' })
     return post(
       '/data/v1/scoops/enrich',
       'ScoopEnrich',
