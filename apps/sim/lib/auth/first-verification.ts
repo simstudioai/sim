@@ -1,6 +1,8 @@
-import { account, user } from '@sim/db/schema'
-import { and, eq, ne } from 'drizzle-orm'
+import { account, ssoProvider, twoFactor, user } from '@sim/db/schema'
+import { and, desc, eq, exists, inArray, ne, or } from 'drizzle-orm'
+import { SIGN_IN_PROVIDER_IDS } from '@/lib/auth/constants'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { DbOrTx } from '@/lib/db/types'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import {
@@ -9,11 +11,49 @@ import {
 } from '@/lib/organizations/members/revocation'
 
 /**
+ * Names the unverified account whose password this browser just set or entered. An emailed code
+ * proves the mailbox, not the password, so verifying without a session keeps the password only
+ * when it comes with this. Signed, and kept a day so a late resend still counts. On https it takes
+ * the `__Host-` prefix, so no other subdomain can set it.
+ */
+export function passwordProofCookie(): { name: string; secure: boolean } {
+  const secure = getBaseUrl().startsWith('https://')
+  return { name: `${secure ? '__Host-' : ''}sim.password_proof`, secure }
+}
+
+interface SignedCookieWriter {
+  context: { secret: string }
+  setSignedCookie: (
+    name: string,
+    value: string,
+    secret: string,
+    options: Record<string, unknown>
+  ) => unknown
+}
+
+/** Records that this browser proved the password of `userId`; see {@link passwordProofCookie}. */
+export async function rememberPasswordProof(
+  ctx: SignedCookieWriter,
+  userId: string
+): Promise<void> {
+  const { name, secure } = passwordProofCookie()
+  await ctx.setSignedCookie(name, userId, ctx.context.secret, {
+    path: '/',
+    maxAge: 24 * 60 * 60,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+  })
+}
+
+/**
  * What proved an account's email the first time it is verified.
- * - `sign-in`: a new sign-in through `providerId` (none for an emailed sign-in code). The account
- *   may have been made by someone else under this address, so only that sign-in stays.
- * - `session`: a code or link used from the account's own session, which therefore already holds
- *   it. Its other sessions end; its sign-in methods are its own.
+ * - `sign-in`: a new sign-in through `providerId`: a provider's callback, a code entered in the
+ *   browser that proved the password (`credential`), or none for any other emailed code. The account may have been
+ *   made by someone else under this address, so of its sign-in methods only that one stays.
+ * - `session`: a code or link used from the account's own session. An unverified account can only
+ *   be entered by a method it was made with, so its sign-in methods are its own; its other
+ *   sessions end.
  */
 export type FirstVerificationProof =
   | { kind: 'sign-in'; providerId: string | null; keepSessionId?: string }
@@ -43,14 +83,36 @@ export async function revokeAccessBeforeFirstVerification(
     await revokeUserSessionsTx(tx, { userId, spareSessionId: proof.sessionId ?? undefined })
     return true
   }
+  /** The row this sign-in just linked or refreshed, not an older one of the same provider. */
+  const [proving] = proof.providerId
+    ? await tx
+        .select({ id: account.id })
+        .from(account)
+        .where(and(eq(account.userId, userId), eq(account.providerId, proof.providerId)))
+        .orderBy(desc(account.updatedAt))
+        .limit(1)
+    : []
+  /** Sign-in methods only: connected integrations hold no way into the account. */
+  const isSignInMethod = or(
+    inArray(account.providerId, ['credential', ...SIGN_IN_PROVIDER_IDS]),
+    exists(
+      tx
+        .select({ id: ssoProvider.id })
+        .from(ssoProvider)
+        .where(eq(ssoProvider.providerId, account.providerId))
+    )
+  )
   await tx
     .delete(account)
     .where(
       and(
         eq(account.userId, userId),
-        proof.providerId ? ne(account.providerId, proof.providerId) : undefined
+        isSignInMethod,
+        proving ? ne(account.id, proving.id) : undefined
       )
     )
+  await tx.delete(twoFactor).where(eq(twoFactor.userId, userId))
+  await tx.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, userId))
   await revokeUserSessionsTx(tx, { userId, spareSessionId: proof.keepSessionId })
   await revokeUserOAuthGrants(userId, tx)
   await revokePersonalApiKeysTx(tx, { userId })

@@ -13,6 +13,7 @@ import {
   createAuthMiddleware,
   getOAuthState,
   getSessionFromCtx,
+  isAPIError,
   setShouldSkipSessionRefresh,
 } from 'better-auth/api'
 import { deleteSessionCookie, setSessionCookie } from 'better-auth/cookies'
@@ -54,6 +55,7 @@ import {
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
+import { rememberPasswordProof } from '@/lib/auth/first-verification'
 import {
   type AuthenticationSecurityAuditSnapshot,
   captureAuthenticationSecurityAudit,
@@ -737,6 +739,10 @@ export const auth = betterAuth({
             })
           }
 
+          if (account.providerId === 'credential' && context?.path === '/sign-up/email') {
+            await rememberPasswordProof(context, account.userId)
+          }
+
           try {
             await handleNewSignInAccount(account, context)
           } catch (error) {
@@ -1336,6 +1342,18 @@ export const auth = betterAuth({
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path === '/sign-in/email' && ctx.context.newSession) {
         await clearFailedSignIns(ctx.context.newSession.user.email)
+      }
+
+      /** Better Auth refuses an unverified account only once its password matched. */
+      const returned = ctx.context.returned
+      if (
+        ctx.path === '/sign-in/email' &&
+        isAPIError(returned) &&
+        returned.body?.code === 'EMAIL_NOT_VERIFIED' &&
+        typeof ctx.body?.email === 'string'
+      ) {
+        const found = await ctx.context.internalAdapter.findUserByEmail(ctx.body.email)
+        if (found) await rememberPasswordProof(ctx, found.user.id)
       }
 
       if (

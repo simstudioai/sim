@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm'
 import { getAuthPool, runWithAuthDatabase } from '@/lib/auth/database-context'
 import {
   type FirstVerificationProof,
+  passwordProofCookie,
   revokeAccessBeforeFirstVerification,
 } from '@/lib/auth/first-verification'
 import {
@@ -59,8 +60,10 @@ function throttleSessionSlides(adapter: BetterAuthAdapter): BetterAuthAdapter {
 
 /**
  * How the request marking `userId` verified proved the address. An emailed sign-in code and a
- * provider's callback are new sign-ins; anything else was done from the session its cookie names,
- * when that session is the account's own.
+ * provider's callback are new sign-ins. Anything else was done from the account's own session when
+ * the request carries one. Without one it is a new sign-in by email: the password stays only when
+ * this browser just proved it ({@link passwordProofCookie}), since an unverified account's
+ * password sign-in makes no session.
  */
 async function readFirstVerificationProof(
   database: AuthDatabase,
@@ -73,18 +76,19 @@ async function readFirstVerificationProof(
   if (path.includes('/callback/') && typeof providerId === 'string') {
     return { kind: 'sign-in', providerId }
   }
-  const token = context
-    ? await context
-        .getSignedCookie?.(context.context.authCookies.sessionToken.name, context.context.secret)
-        .catch(() => null)
-    : null
-  if (!token) return { kind: 'session', sessionId: null }
-  const [current] = await database
-    .select({ id: schema.session.id })
-    .from(schema.session)
-    .where(and(eq(schema.session.token, token), eq(schema.session.userId, userId)))
-    .limit(1)
-  return { kind: 'session', sessionId: current?.id ?? null }
+  const readSigned = (name: string) =>
+    context?.getSignedCookie?.(name, context.context.secret).catch(() => null) ?? null
+  const token = context ? await readSigned(context.context.authCookies.sessionToken.name) : null
+  const [current] = token
+    ? await database
+        .select({ id: schema.session.id })
+        .from(schema.session)
+        .where(and(eq(schema.session.token, token), eq(schema.session.userId, userId)))
+        .limit(1)
+    : []
+  if (current) return { kind: 'session', sessionId: current.id }
+  const provenPassword = (await readSigned(passwordProofCookie().name)) === userId
+  return { kind: 'sign-in', providerId: provenPassword ? 'credential' : null }
 }
 
 /**
