@@ -13,6 +13,11 @@ import type {
 import { needsToolInput } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import { type ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 
+/** An answered wait: its card recaps what the user typed to answer it, which no message row shows. */
+function isAnsweredWait(tool: ToolCallData): boolean {
+  return tool.toolName === WAIT_FOR_USER_TOOL && tool.status === ToolCallStatus.success
+}
+
 /** Keep answers and interactions in the transcript, outside collapsible tool history. */
 function isStandaloneItem(item: AgentGroupItem, standaloneToolIds?: ReadonlySet<string>): boolean {
   return (
@@ -20,8 +25,7 @@ function isStandaloneItem(item: AgentGroupItem, standaloneToolIds?: ReadonlySet<
     standaloneToolIds?.has(item.data.id) ||
     needsToolInput(item.data) ||
     item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID ||
-    /** Its card recaps what the user typed to answer it, which no message row shows. */
-    (item.data.toolName === WAIT_FOR_USER_TOOL && item.data.status === ToolCallStatus.success)
+    isAnsweredWait(item.data)
   )
 }
 
@@ -30,6 +34,7 @@ function canHoldIndicator(tool: ToolCallData, standaloneToolIds?: ReadonlySet<st
   return (
     !standaloneToolIds?.has(tool.id) &&
     !needsToolInput(tool) &&
+    !isAnsweredWait(tool) &&
     tool.toolName !== RETIRED_BROWSER_REQUEST_TAKEOVER_ID
   )
 }
@@ -69,7 +74,7 @@ export function splitMainLane(
 }
 
 /**
- * Moves nested approvals and receipts out of their agents' collapsible history into `lifted`;
+ * Moves nested approvals, receipts and answers out of their agents' collapsible history into `lifted`;
  * `includeOwn` also takes the ones at this level, which the main lane places itself.
  */
 export function liftNestedActions(
@@ -78,9 +83,12 @@ export function liftNestedActions(
   includeOwn: boolean,
   lifted: ToolCallData[]
 ): AgentGroupItem[] {
-  if (!ids.size) return items
   return items.flatMap((item): AgentGroupItem[] => {
-    if (item.type === 'tool' && includeOwn && ids.has(item.data.id)) {
+    if (
+      item.type === 'tool' &&
+      includeOwn &&
+      (ids.has(item.data.id) || isAnsweredWait(item.data))
+    ) {
       lifted.push(item.data)
       return []
     }

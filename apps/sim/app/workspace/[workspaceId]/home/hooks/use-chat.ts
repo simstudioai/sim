@@ -5575,7 +5575,7 @@ export function useChat(
     isReconnecting,
     error:
       error ??
-      (chatHistoryError && !isChatHistoryLoadError
+      (chatHistoryError && (!isChatHistoryLoadError || messages.length > 0)
         ? 'Failed to load chat history. Refresh to try again.'
         : null),
     resolvedChatId,
