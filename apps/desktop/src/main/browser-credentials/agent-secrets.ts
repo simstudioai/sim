@@ -56,7 +56,9 @@ interface Entry {
   contents: WebContents
   /** Whether requests from its page are checked now. */
   guardsRequests: () => boolean
-  /** Whether its tab's address has carried it, which going back can bring back from any site. */
+  /** Whether the user typed it, so it never refuses a request. */
+  typed: boolean
+  /** Whether it was typed and its tab's address has carried it, which going back can bring back. */
   inAddress: boolean
 }
 
@@ -131,9 +133,9 @@ function decodings(text: string): string[] {
  * a popup that tab opened, since the page could have chosen what was in the
  * field, and so cannot strike chosen words from every other site.
  * Each one lives as long as the page it was entered in stays on that origin,
- * which is as long as the field can hold it, or as long as its tab once the
- * tab's address has carried it. Clearing the field, or newer passwords taking
- * its place, ends it sooner.
+ * which is as long as the field can hold it; a typed one its tab's address has
+ * carried lives as long as the tab. Clearing the field, or newer passwords
+ * taking its place, ends it sooner.
  */
 export class AgentSecrets {
   /** What every check reads, rebuilt only when either list changes. */
@@ -165,8 +167,9 @@ export class AgentSecrets {
     origin: string,
     { agentReaches, field }: RememberOptions = {}
   ): void {
+    const typed = field !== undefined
     const values = [...new Set([secret, secret.replace(/\s+/g, ' ').trim()])].filter(Boolean)
-    const encoded = field === undefined || secret.length <= MAX_ENCODED_TYPED_LENGTH
+    const encoded = !typed || secret.length <= MAX_ENCODED_TYPED_LENGTH
     const forms = new Set<string>()
     const cuts = new Set<string>()
     for (const value of values) {
@@ -190,9 +193,9 @@ export class AgentSecrets {
         if (encoded) cuts.add(escaped)
       }
     }
-    const byUser = agentReaches !== undefined || field !== undefined
+    const byUser = typed || agentReaches !== undefined
     const list = byUser ? this.userEntries : this.entries
-    const entryKey = field === undefined ? `${contents.id}:${secret}` : fieldKey(contents, field)
+    const entryKey = typed ? fieldKey(contents, field) : `${contents.id}:${secret}`
     if (byUser && !list.has(entryKey)) {
       const onPage = [...list.rkeys()].filter((oldest) => list.peek(oldest)?.contents === contents)
       if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) list.delete(onPage[0])
@@ -204,7 +207,7 @@ export class AgentSecrets {
         .sort((left, right) => right.length - left.length)
         .map((form) => {
           const read = secret.trim().length >= MIN_READ_LENGTH
-          const refuse = field === undefined
+          const refuse = !typed
           if (secret.length >= MIN_FREE_MATCH_LENGTH)
             return { form, whole: null, word: null, read, refuse }
           const pattern = escapeRegExp(form)
@@ -219,7 +222,8 @@ export class AgentSecrets {
       cuts: [...cuts],
       origin,
       contents,
-      guardsRequests: field === undefined ? (agentReaches ?? ALWAYS) : NEVER,
+      guardsRequests: typed ? NEVER : (agentReaches ?? ALWAYS),
+      typed,
       inAddress: false,
     })
     this.derived = null
@@ -227,8 +231,8 @@ export class AgentSecrets {
   }
 
   /**
-   * A page that leaves for another origin takes its passwords out of the list, except those its
-   * address has carried; one that closes takes them all.
+   * A page that leaves for another origin takes its passwords out of the list, except typed ones
+   * its address has carried; one that closes takes them all.
    */
   private watch(contents: WebContents): void {
     if (this.watched.has(contents)) return
@@ -241,11 +245,13 @@ export class AgentSecrets {
       }
     }
     const noteAddress = (url: string) => {
+      const typed = [...this.userEntries.values()].filter(
+        (entry) => entry.typed && entry.contents === contents
+      )
+      if (!typed.length) return
       const addresses = [url, ...decodings(url)]
-      for (const entry of this.userEntries.values()) {
-        if (entry.contents !== contents || entry.inAddress) continue
-        entry.inAddress = addresses.some((address) => this.readMatches(address, entry))
-      }
+      for (const entry of typed)
+        entry.inAddress ||= addresses.some((address) => this.readMatches(address, entry))
     }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {

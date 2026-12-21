@@ -282,6 +282,16 @@ describe('passwords the user entered', () => {
     expect(secrets.redact(url, contents)).toBe(url)
   })
 
+  it('are forgotten with their site when filled, so they never refuse what another site sends', () => {
+    const secrets = new AgentSecrets()
+    const { contents, fire } = page()
+    secrets.remember('admin1', contents, 'https://example.com', { agentReaches: () => true })
+    fire('did-navigate', {}, 'https://example.com/u/admin1')
+    expect(secrets.watches(contents)).toBe(true)
+    fire('did-navigate', {}, 'https://other.example/')
+    expect(secrets.watches(contents)).toBe(false)
+  })
+
   it('strike a long pasted password as entered', () => {
     const secrets = new AgentSecrets()
     const { contents } = page()
