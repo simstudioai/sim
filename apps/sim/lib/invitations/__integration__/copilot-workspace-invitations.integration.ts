@@ -36,7 +36,7 @@ function inviteFromChat(userId: string, emails: string[]) {
     userId,
     workspaceId,
     chatId: generateId(),
-    secretAuthority: NO_SECRET_AUTHORITY,
+    secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing: true },
   })
   return withWorkspaceInvocationScope({ workspaceId, organizationId }, () =>
     transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/invitations`, {

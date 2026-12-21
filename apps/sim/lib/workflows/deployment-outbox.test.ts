@@ -610,9 +610,7 @@ describe('versioned deployment preparation outbox', () => {
       ...payload(),
       auditActor: resolvePrincipalAuditAttribution(principal),
     })
-    const queued = JSON.parse(
-      JSON.stringify(outboxServiceMockFns.mockEnqueueOutboxEvent.mock.calls[0][2])
-    )
+    const queued = structuredClone(outboxServiceMockFns.mockEnqueueOutboxEvent.mock.calls[0][2])
     mockIsDeploymentOperationCurrent.mockResolvedValue(true)
     mockGetDeploymentOperation.mockResolvedValue(operation({ status: 'active', completedAt: NOW }))
     queueTableRows(schemaMock.workflow, [
