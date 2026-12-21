@@ -32,7 +32,6 @@ import {
   Integration,
   MoreHorizontal,
   PanelLeft,
-  Pin,
   Plus,
   Rss,
   Search,
@@ -57,6 +56,7 @@ import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
+import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
 import { CONNECT_MODE } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
@@ -262,12 +262,6 @@ const SidebarChatItem = memo(function SidebarChatItem({
 }) {
   const dragGhostRef = useRef<HTMLElement | null>(null)
 
-  /**
-   * The trailing slot fits one glyph: a run in progress, then an unread reply elsewhere, then
-   * the pin, which is persistent and already conveyed by the row sorting to the top of the list.
-   */
-  const isUnreadElsewhere = !isCurrentRoute && isUnread
-
   function handleDragStart(e: React.DragEvent) {
     e.dataTransfer.effectAllowed = 'copyMove'
     e.dataTransfer.setData(
@@ -318,16 +312,9 @@ const SidebarChatItem = memo(function SidebarChatItem({
             indicator={
               desktopActivity ? (
                 <DesktopActivityIndicator activity={desktopActivity} />
-              ) : isActive ? (
-                <Spinner />
-              ) : isUnreadElsewhere ? (
-                <span
-                  aria-hidden='true'
-                  className='size-[6px] rounded-full bg-[var(--brand-accent)]'
-                />
-              ) : isPinned ? (
-                <Pin aria-hidden='true' className='size-[12px] text-[var(--text-icon)]' />
-              ) : undefined
+              ) : (
+                chatStatusIndicator({ isActive, isUnread: isUnread && !isCurrentRoute, isPinned })
+              )
             }
           >
             <SidebarRowAction

@@ -65,6 +65,33 @@ export function splitMainLane(
   return entries
 }
 
+/**
+ * Moves nested approvals and receipts out of their agents' collapsible history into `lifted`;
+ * `includeOwn` also takes the ones at this level, which the main lane places itself.
+ */
+export function liftNestedActions(
+  items: AgentGroupItem[],
+  ids: ReadonlySet<string>,
+  includeOwn: boolean,
+  lifted: ToolCallData[]
+): AgentGroupItem[] {
+  if (!ids.size) return items
+  return items.flatMap((item): AgentGroupItem[] => {
+    if (item.type === 'tool' && includeOwn && ids.has(item.data.id)) {
+      lifted.push(item.data)
+      return []
+    }
+    if (item.type === 'agent_group')
+      return [
+        {
+          ...item,
+          group: { ...item.group, items: liftNestedActions(item.group.items, ids, true, lifted) },
+        },
+      ]
+    return [item]
+  })
+}
+
 export interface ActiveBrowserTakeover {
   id: string
   reason: string
@@ -113,7 +140,7 @@ export function hasPendingInteraction(
 }
 
 /** The lane, or a lane nested in it, is waiting on the user rather than on work. */
-function isLaneAwaitingUser(
+export function isLaneAwaitingUser(
   items: AgentGroupItem[],
   reviewedToolIds?: ReadonlySet<string>
 ): boolean {

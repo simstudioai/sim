@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { cn, OverflowText, Spinner } from '@sim/emcn'
+import { cn, OverflowText } from '@sim/emcn'
+import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 
 interface ConversationListItemProps {
   title: string
@@ -21,14 +22,7 @@ export function ConversationListItem({
   return (
     <div className={cn('flex w-full min-w-0 items-center gap-2', className)}>
       <OverflowText label={title} className={cn('flex-1', titleClassName)} />
-      {isActive ? (
-        <Spinner />
-      ) : isUnread ? (
-        <span
-          aria-hidden='true'
-          className='size-[6px] shrink-0 rounded-full bg-[var(--brand-accent)]'
-        />
-      ) : null}
+      {chatStatusIndicator({ isActive, isUnread })}
       {actions && <div className='ml-auto flex shrink-0 items-center'>{actions}</div>}
     </div>
   )

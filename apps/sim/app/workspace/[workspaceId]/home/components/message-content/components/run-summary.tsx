@@ -5,9 +5,12 @@ import { formatDuration } from '@sim/utils/formatting'
 import { ACTIVITY_LABEL_CLASS } from '@/components/ui/activity-status'
 import { ActivityDisclosure } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-disclosure'
 
-/** The current instant, ticking each second while `active`, and taken once more as it stops. */
-function useClock(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
+/** How far this clock may trail the stored end before it is a late notice, not transport delay. */
+const LATE_NOTICE_MS = 5_000
+
+/** The current instant while `active`, then the instant it stopped; absent if it never ran. */
+function useClock(active: boolean): number | undefined {
+  const [now, setNow] = useState(() => (active ? Date.now() : undefined))
   useEffect(() => {
     if (!active) return
     setNow(Date.now())
@@ -20,21 +23,34 @@ function useClock(active: boolean): number {
   return now
 }
 
-function getRunLabel(running: boolean, startedAt: number | undefined, end: number | undefined) {
-  const elapsed =
-    startedAt !== undefined && end !== undefined
-      ? formatDuration(Math.max(1_000, end - startedAt))
-      : null
-  if (running) return elapsed ? `Working for ${elapsed}` : 'Working…'
-  return elapsed ? `Worked for ${elapsed}` : 'Worked'
-}
-
-interface RunSummaryProps {
+interface RunTiming {
   running: boolean
   /** Epoch ms of the message this turn answers. */
   startedAt?: number
   /** Epoch ms the reply was stored, which is when it finished. */
   endedAt?: number
+}
+
+/**
+ * The run's label, ticking on its own so nothing around it renders each second. A turn seen
+ * running here ends when this clock stopped, so the figure holds still when the stored reply
+ * replaces the live one, unless this device noticed late (it slept, or reconnected): then the
+ * stored end is the true one.
+ */
+function RunLabel({ running, startedAt, endedAt }: RunTiming) {
+  const now = useClock(running)
+  const noticedLate =
+    !running && now !== undefined && endedAt !== undefined && now - endedAt > LATE_NOTICE_MS
+  const end = noticedLate ? endedAt : (now ?? endedAt)
+  const elapsed = startedAt !== undefined && end !== undefined ? end - startedAt : 0
+  /** A turn stored whole has no measurable length, so under a second reads without one. */
+  const duration = elapsed >= 1_000 ? formatDuration(elapsed) : null
+
+  if (running) return duration ? `Working for ${duration}` : 'Working…'
+  return duration ? `Worked for ${duration}` : 'Worked'
+}
+
+interface RunSummaryProps extends RunTiming {
   expanded: boolean
   onToggle: () => void
   /** The turn's activity, which the header expands; absent when it has none. */
@@ -45,25 +61,11 @@ interface RunSummaryProps {
  * The line every reply opens with, above the turn's rule: "Working for …" while it runs, then
  * "Worked for 2m 42s". With activity it is a disclosure over the turn's steps.
  */
-export function RunSummary({
-  running,
-  startedAt,
-  endedAt,
-  expanded,
-  onToggle,
-  children,
-}: RunSummaryProps) {
-  const now = useClock(running)
-  /**
-   * A turn seen running here ends when this clock stopped, so the figure holds still when the
-   * stored reply replaces the live one; a turn loaded finished ends when it was stored.
-   */
-  const [watched, setWatched] = useState(running)
-  if (running && !watched) setWatched(true)
+export function RunSummary({ expanded, onToggle, children, ...timing }: RunSummaryProps) {
   const header = (
     <span className={ACTIVITY_LABEL_CLASS}>
-      <span className='tabular-nums'>
-        {getRunLabel(running, startedAt, running || watched ? now : endedAt)}
+      <span className='tabular-nums select-none'>
+        <RunLabel {...timing} />
       </span>
     </span>
   )
@@ -75,7 +77,7 @@ export function RunSummary({
           header={header}
           expanded={expanded}
           onToggle={onToggle}
-          isStreaming={running}
+          isStreaming={timing.running}
           unbounded
         >
           <div className='flex min-w-0 flex-col gap-2'>{children}</div>

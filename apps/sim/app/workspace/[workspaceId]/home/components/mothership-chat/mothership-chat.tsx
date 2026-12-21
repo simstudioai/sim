@@ -37,6 +37,7 @@ import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import {
   CopyMessageButton,
+  MESSAGE_HOVER_REVEAL_CLASS,
   MessageActions,
   MessageTime,
 } from '@/app/workspace/[workspaceId]/components/message-actions'
@@ -159,8 +160,8 @@ interface MothershipChatProps {
  * blended number would over/under-shoot both and drift the scrollbar more.
  */
 const ROW_HEIGHT_ESTIMATE = {
-  'mothership-view': { user: 64, assistant: 280 },
-  'copilot-view': { user: 48, assistant: 180 },
+  'mothership-view': { user: 84, assistant: 280 },
+  'copilot-view': { user: 80, assistant: 180 },
 } as const
 
 /**
@@ -213,6 +214,9 @@ const LAYOUT_STYLES = {
 } as const
 
 const EMPTY_BLOCKS: ContentBlock[] = []
+
+/** Expandable content still animating shut: closed, but not yet hidden. */
+const COLLAPSING_CONTENT = '[data-state="closed"] > [data-state="closed"]:not([hidden])'
 
 /** Epoch ms of a message's stored instant, if it has a readable one. */
 function getMessageTime(message: ChatMessage | undefined): number | undefined {
@@ -344,12 +348,12 @@ const UserMessageRow = memo(function UserMessageRow({
       <div className={bubbleClassName} data-chat-find-content>
         <UserMessageContent content={content} contexts={contexts} />
       </div>
-      <div className='flex h-[26px] items-center'>
+      <div className='flex h-[26px] items-center pointer-coarse:h-[44px]'>
         {sentAt !== undefined && <MessageTime sentAt={sentAt} />}
         {content.trim() && (
           <CopyMessageButton
             getContent={() => content}
-            className='transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/msg:opacity-100 [@media(hover:hover)]:group-hover/msg:opacity-100'
+            className={cn('transition-[opacity,background-color]', MESSAGE_HOVER_REVEAL_CLASS)}
           />
         )}
       </div>
@@ -882,6 +886,7 @@ export function MothershipChat({
     const header = scroller.querySelector(`[data-index="${item.index}"] [data-run-summary]`)
     return (
       header !== null &&
+      header.querySelector(COLLAPSING_CONTENT) !== null &&
       header.getBoundingClientRect().bottom < scroller.getBoundingClientRect().top
     )
   }

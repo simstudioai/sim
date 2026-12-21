@@ -1,16 +1,10 @@
 'use client'
 
-import {
-  chipVariants,
-  cn,
-  OverflowText,
-  RowActions,
-  rowActionsGroupClass,
-  Spinner,
-} from '@sim/emcn'
-import { MoreHorizontal, Pin, Task } from '@sim/emcn/icons'
+import { chipVariants, cn, OverflowText, RowActions, rowActionsGroupClass } from '@sim/emcn'
+import { MoreHorizontal, Task } from '@sim/emcn/icons'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationChatActions } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chat-actions'
+import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import {
   ChatNavigationLink,
   ChatsPlaceholder,
@@ -48,12 +42,6 @@ function ChatRow({
   onMorePointerDown,
   onMoreClick,
 }: ChatRowProps) {
-  /**
-   * The trailing slot fits one glyph: a run in progress, then an unread reply elsewhere, then
-   * the pin, which is persistent and already conveyed by the row sorting to the top of the list.
-   */
-  const isUnreadElsewhere = !isCurrentRoute && Boolean(chat.isUnread)
-
   return (
     <ChatNavigationLink
       href={chat.href}
@@ -69,15 +57,11 @@ function ChatRow({
       <OverflowText label={chat.name} className='flex-1 text-[var(--text-body)]' />
       <RowActions
         open={isMenuOpen}
-        indicator={
-          chat.isActive ? (
-            <Spinner />
-          ) : isUnreadElsewhere ? (
-            <span aria-hidden='true' className='size-[6px] rounded-full bg-[var(--brand-accent)]' />
-          ) : chat.isPinned ? (
-            <Pin aria-hidden='true' className='size-[12px] text-[var(--text-icon)]' />
-          ) : undefined
-        }
+        indicator={chatStatusIndicator({
+          isActive: chat.isActive,
+          isUnread: chat.isUnread && !isCurrentRoute,
+          isPinned: chat.isPinned,
+        })}
       >
         <SidebarRowAction
           aria-label='Chat options'

@@ -3116,7 +3116,9 @@ try {
         assert.equal(chat.workspace_id, null)
         assert.equal(toRecord(chat.config).conversationMode, 'assistant')
         await expect(
-          frame().getByRole('button', { name: 'Copy message', exact: true })
+          frame()
+            .locator('[data-quote-role="assistant"]')
+            .getByRole('button', { name: 'Copy message', exact: true })
         ).toBeVisible({ timeout: 120_000 })
         await screenshot('organization-assistant-response')
       } else await shell.unroute('**/api/mothership/chat')

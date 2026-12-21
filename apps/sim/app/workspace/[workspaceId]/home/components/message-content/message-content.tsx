@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { cn } from '@sim/emcn'
 import { CircleStop } from '@sim/emcn/icons'
-import { isPlainRecord } from '@sim/utils/object'
+import { isPlainRecord, omit } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { PrepareFileEdit, Read as ReadTool } from '@/lib/mothership/generated/tool-catalog-v1'
@@ -36,7 +36,8 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group-content'
 import {
   getTurnLiveIndicators,
-  hasPendingInteraction,
+  isLaneAwaitingUser,
+  liftNestedActions,
   ownsTurnWait,
   splitMainLane,
   type TurnLiveIndicators,
@@ -903,13 +904,13 @@ interface TurnLayout {
 }
 
 /**
- * Splits a turn between its run header and the transcript below it. Main-lane interaction and
- * action cards leave the header, so collapsing it never hides one; a subagent's stay in their
- * lane, which holds the header open while they wait.
+ * Splits a turn between its run header and the transcript below it. Main-lane interactions and
+ * every action's approval or receipt leave the header, so collapsing it never hides one; a
+ * subagent's other interactions stay in their lane, which holds the header open while they wait.
  */
 function layoutTurn(
   segments: MessageSegment[],
-  { standaloneToolIds, reviewedToolIds }: Partial<ReturnType<typeof useAssistantActionLayout>> = {}
+  { standaloneToolIds, reviewedToolIds }: ReturnType<typeof useAssistantActionLayout>
 ): TurnLayout {
   const layout: TurnLayout = { activity: [], visible: [], isLaneAwaitingUser: false }
   for (const [streamIndex, segment] of segments.entries()) {
@@ -918,25 +919,35 @@ function layoutTurn(
       layout.visible.push({ ...segment, streamIndex })
       continue
     }
-    if (!segment.error && !segment.items.some(hasAgentGroupItemContent)) continue
-    if (segment.agentName !== 'mothership') {
-      layout.activity.push(segment)
-      layout.isLaneAwaitingUser ||= hasPendingInteraction(segment.items, true, reviewedToolIds)
-      continue
+    const isMainLane = segment.agentName === 'mothership'
+    const lifted: ToolCallData[] = []
+    let steps = liftNestedActions(segment.items, standaloneToolIds, !isMainLane, lifted)
+    const cards = lifted.map((data): AgentGroupItem => ({ type: 'tool', data }))
+    if (isMainLane) {
+      const items = steps
+      steps = []
+      for (const entry of splitMainLane(items, standaloneToolIds)) {
+        if (entry.type === 'item') cards.push(entry.item)
+        else for (const data of entry.run.tools) steps.push({ type: 'tool', data })
+      }
+    } else {
+      layout.isLaneAwaitingUser ||= isLaneAwaitingUser(steps, reviewedToolIds)
     }
-    const entries = splitMainLane(segment.items, standaloneToolIds)
-    const cards = entries.flatMap((entry) => (entry.type === 'item' ? [entry.item] : []))
-    if (cards.length === 0) {
-      layout.activity.push(segment)
-      continue
+    if (segment.error || steps.some(hasAgentGroupItemContent)) {
+      /** Judged with its cards: steps before a pending approval must not claim the activity is done. */
+      const activity =
+        segment.activity && !isAgentGroupResolved(segment.items)
+          ? omit(segment.activity, ['completedTitle'])
+          : segment.activity
+      layout.activity.push({ ...segment, activity, items: steps })
     }
-    const steps = entries.flatMap((entry) =>
-      entry.type === 'run'
-        ? entry.run.tools.map((data): AgentGroupItem => ({ type: 'tool', data }))
-        : []
-    )
-    if (steps.length > 0) layout.activity.push({ ...segment, items: steps })
-    layout.visible.push({ ...segment, id: `${segment.id}-cards`, items: cards, streamIndex })
+    if (cards.length > 0) {
+      layout.visible.push({
+        ...createAgentGroupSegment('mothership', `${segment.id}-cards`),
+        items: cards,
+        streamIndex,
+      })
+    }
   }
   return layout
 }

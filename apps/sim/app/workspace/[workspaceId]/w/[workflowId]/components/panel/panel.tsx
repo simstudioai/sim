@@ -64,6 +64,7 @@ import { useAutoLayout } from '@/app/workspace/[workspaceId]/w/[workflowId]/hook
 import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-current-workflow'
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
+import { ChatsPlaceholder } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/chats-placeholder'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
 import {
@@ -354,9 +355,12 @@ export const Panel = memo(function Panel() {
   const copilotDraftWorkflowId = activeWorkflowId ?? scopedWorkflowId ?? undefined
   const copilotDraftScopeKey = copilotDraftKey(workspaceId, copilotDraftWorkflowId, copilotChatId)
 
-  const { data: copilotChatList = EMPTY_COPILOT_CHATS } = useCopilotChats(
-    isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined
-  )
+  const {
+    data: copilotChatList = EMPTY_COPILOT_CHATS,
+    isLoading: isCopilotChatListLoading,
+    isLoadingError: isCopilotChatListFailed,
+    refetch: refetchCopilotChatList,
+  } = useCopilotChats(isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined)
   const [isCopilotHistoryOpen, setIsCopilotHistoryOpen] = useState(false)
 
   const copilotChatTitle = useMemo(
@@ -1095,8 +1099,12 @@ export const Panel = memo(function Panel() {
                         sideOffset={8}
                         className='max-h-[280px] w-[220px]'
                       >
-                        {copilotChatList.length === 0 ? (
-                          <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
+                        {isCopilotChatListLoading ? null : copilotChatList.length === 0 ? (
+                          <ChatsPlaceholder
+                            failed={isCopilotChatListFailed}
+                            onRetry={refetchCopilotChatList}
+                            inMenu
+                          />
                         ) : (
                           <>
                             <DropdownMenuLabel>Recent</DropdownMenuLabel>

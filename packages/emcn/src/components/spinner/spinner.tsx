@@ -6,7 +6,7 @@ export function Spinner() {
   return (
     <span
       aria-hidden='true'
-      className='size-[14px] shrink-0 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--text-primary)] [animation-duration:800ms] motion-reduce:animate-none'
+      className='block size-[14px] shrink-0 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--text-primary)] [animation-duration:800ms] motion-reduce:animate-none'
     />
   )
 }
