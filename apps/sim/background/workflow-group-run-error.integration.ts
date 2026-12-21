@@ -181,6 +181,7 @@ describe('a workflow cell whose run fails with a resolved secret in its error', 
       executionTimeoutMs: 60_000,
       triggeredByUserId: ownerId,
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
       billingAttribution: await resolveBillingAttribution({ actorUserId: ownerId, workspaceId }),
     })
 
@@ -196,7 +197,7 @@ describe('a workflow cell whose run fails with a resolved secret in its error', 
     expect(JSON.stringify(cell)).not.toContain(SECRET)
     expect(cell?.error).toMatch(/^request: /)
     expect(cell?.error).toContain('{{API_KEY}}')
-    expect((cell?.blockErrors as Record<string, string>).request).toContain('{{API_KEY}}')
+    expect(cell?.blockErrors).toEqual({ request: expect.stringContaining('{{API_KEY}}') })
 
     expect(captured.tableEvents.length).toBeGreaterThan(0)
     expect(JSON.stringify(captured.tableEvents)).not.toContain(SECRET)
