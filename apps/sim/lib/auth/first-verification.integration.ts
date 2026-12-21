@@ -540,9 +540,11 @@ describe('the first verification of an account email', () => {
             headers: { 'content-type': 'application/json', cookie: earlier.cookieHeader() },
             body: JSON.stringify({ name: 'First verification fixture' }),
           })
-          creating = workspaceId
-            ? createWorkspaceKey(request, { params: Promise.resolve({ id: workspaceId }) })
-            : createKey(request, { params: Promise.resolve({}) })
+          creating = Promise.resolve(
+            workspaceId
+              ? createWorkspaceKey(request, { params: Promise.resolve({ id: workspaceId }) })
+              : createKey(request, { params: Promise.resolve({}) })
+          )
           await waitForLockWaits(2)
         } finally {
           await held.release()
