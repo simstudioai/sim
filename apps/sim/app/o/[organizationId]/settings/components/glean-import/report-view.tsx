@@ -182,15 +182,21 @@ export function ReportView({
     const counts = report.sections.find((row) => row.section === section)
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })
-  const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
-  const retryableInPart = sections.reduce((total, { counts }) => total + counts.retryableInPart, 0)
+  const total = (count: (counts: (typeof sections)[number]['counts']) => number) =>
+    sections.reduce((sum, { counts }) => sum + count(counts), 0)
+  const retryable = total((counts) => counts.retryable)
   /** Retries everything, so it sits on a section whose rows it retries, and on one only. */
   const retryAll = onRetry && retryable > 1 && (
     <Chip onClick={() => onRetry()} disabled={!canRetry}>
       Retry all
     </Chip>
   )
-  const retryAllOn = retryable > retryableInPart ? 'problems' : UNFINISHED.filter
+  const retryAllOn =
+    total((counts) => counts.retryableLeftOut) > 0
+      ? 'problems'
+      : total((counts) => counts.retryableInPart) > 0
+        ? UNFINISHED.filter
+        : null
   const problems = sections.flatMap(({ section, counts }) =>
     // A type that is blocked whole says why on its own row, not again for every item.
     PROBLEMS.filter(

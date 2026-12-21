@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { folder, sourceImportItem } from '@sim/db/schema'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { GleanImportReport } from '@/lib/api/contracts/glean-import'
 import {
   itemCameInPart,
@@ -49,6 +49,7 @@ const NONE = {
   importedSelected: 0,
   deletedInSim: 0,
   retryable: 0,
+  retryableLeftOut: 0,
   retryableInPart: 0,
   notSynced: 0,
   keptSimEdit: 0,
@@ -99,6 +100,9 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         importedSelected: tally(and(sourceImportItem.selected, itemInSim)),
         deletedInSim: tally(and(sourceImportItem.selected, itemDeletedInSim)),
         retryable: tally(itemRetryable),
+        retryableLeftOut: tally(
+          and(itemRetryable, or(itemFailed, eq(sourceImportItem.status, 'skipped')))
+        ),
         retryableInPart: tally(and(itemRetryable, itemCameInPart)),
         notSynced: tally(
           and(
