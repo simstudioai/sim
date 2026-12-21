@@ -187,8 +187,6 @@ interface DataTableProps {
   tabs?: TableTabs
   /** The toolbar's search, one width on every page, as a control bar's is. */
   search?: ReactNode
-  /** What follows the search, such as a breadcrumb trail, taking what is left of its line. */
-  trail?: ReactNode
   /** Persistent trailing controls, after any selection actions. */
   toolbarEnd?: ReactNode
   selection?: TableSelection
@@ -626,7 +624,6 @@ export function DataTable({
   control,
   tabs,
   search,
-  trail,
   toolbarEnd,
   selection,
   locale = 'en-US',
@@ -677,12 +674,11 @@ export function DataTable({
   ) : undefined
   const content = (
     <div className={styles.body}>
-      {(search || trail || toolbarEnd || selection) && (
+      {(search || toolbarEnd || selection) && (
         <div className={styles.toolbar}>
-          {(search || trail) && (
+          {search && (
             <div className={styles.toolbarControls}>
-              {search && <div className={styles.toolbarSearch}>{search}</div>}
-              {trail && <div className={styles.toolbarTrail}>{trail}</div>}
+              <div className={styles.toolbarSearch}>{search}</div>
             </div>
           )}
           {(selection || toolbarEnd) && (

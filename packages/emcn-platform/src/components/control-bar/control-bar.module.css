@@ -23,15 +23,6 @@
 .search {
   composes: search from "@sim/emcn/data-display/toolbar.shared.module.css";
 }
-/* A trail keeps its own length beside the search and takes what is left of the line. */
-.leading[data-trail] {
-  flex: 1 1 auto;
-}
-.trail {
-  display: flex;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
 .actions {
   composes: actions from "@sim/emcn/data-display/toolbar.shared.module.css";
 }

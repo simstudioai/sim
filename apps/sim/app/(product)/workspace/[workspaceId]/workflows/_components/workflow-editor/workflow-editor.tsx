@@ -1,7 +1,6 @@
 'use client'
 
 import { type RefObject, useRef } from 'react'
-import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { ReactFlowProvider } from '@xyflow/react'
 import { WorkflowCanvas } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas'
 import {
@@ -9,12 +8,15 @@ import {
   useRegisterGlobalCommands,
 } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { useWorkflowListOperations } from '@/app/(product)/_components/workspace/workflows/workflows-route/operations'
-import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { WorkspaceRecordPage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import {
   createCommand,
   useUserPermissionsContext,
+  useWorkflowMap,
   WorkflowScopeProvider,
 } from '@/app/(product)/_lib/data/workflows'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import {
   RightPanel,
   useRightPanelTab,
@@ -28,8 +30,8 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/editor-commands'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/workflow-editor.module.css'
 import {
-  WorkflowActions,
-  WorkflowTrail,
+  WorkflowSubject,
+  workflowListHref,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-header/workflow-header'
 
 interface WorkflowEditorProps {
@@ -69,12 +71,26 @@ function EditorCommands({ workspaceId }: { workspaceId: string }) {
 }
 
 /**
- * The Workflows tab's editor: the workspace heading, tabs and the workflow's control bar (where it
- * sits, its commands, Run), then the canvas across the pane with the right panel beside it. The
- * terminal's slot is beneath the canvas in `.stage`.
+ * The Workflows tab's editor, a details page: Back to the workflow's folder, the workflow as its
+ * subject row (its commands, Deploy, Run), then the canvas across the pane with the right panel
+ * beside it. The terminal's slot is beneath the canvas in `.stage`.
  */
 export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps) {
   const toolbarRef = useRef<ToolbarRef>(null)
+  const hrefFor = usePlatformHref()
+  const workflows = useWorkflowMap(workspaceId)
+  const folderId = workflows.data?.[workflowId]?.folderId ?? undefined
+  const read: WorkspaceRead =
+    workflows.status === 'error'
+      ? {
+          status: 'error',
+          message: 'This workflow could not be loaded.',
+          retrying: workflows.isFetching,
+          onRetry: () => void workflows.refetch(),
+        }
+      : workflows.status === 'pending'
+        ? { status: 'pending' }
+        : { status: 'ready' }
   return (
     <WorkflowScopeProvider workspaceId={workspaceId} workflowId={workflowId}>
       <ReactFlowProvider>
@@ -82,17 +98,12 @@ export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps)
           <ToolbarSearchCommand toolbarRef={toolbarRef} />
           <EditorCommands workspaceId={workspaceId} />
           <BlockErrorChatHandoff />
-          <LiveWorkspacePage
-            workspaceId={workspaceId}
-            current='workflows'
+          <WorkspaceRecordPage
+            back={{ href: hrefFor(workflowListHref(workspaceId, folderId)) }}
+            subject={<WorkflowSubject workspaceId={workspaceId} workflowId={workflowId} />}
+            controls={null}
+            read={read}
             layout='canvas'
-            controls={
-              <ControlBar
-                trail={<WorkflowTrail workspaceId={workspaceId} workflowId={workflowId} />}
-              >
-                <WorkflowActions workspaceId={workspaceId} workflowId={workflowId} />
-              </ControlBar>
-            }
           >
             <div className={styles.workspace}>
               <div className={styles.stage}>
@@ -101,7 +112,7 @@ export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps)
               </div>
               <RightPanel toolbarRef={toolbarRef} variables={<VariablesPanel />} />
             </div>
-          </LiveWorkspacePage>
+          </WorkspaceRecordPage>
         </GlobalCommandsProvider>
       </ReactFlowProvider>
     </WorkflowScopeProvider>

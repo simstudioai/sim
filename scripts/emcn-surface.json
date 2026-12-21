@@ -502,7 +502,7 @@
         "params": {}
       },
       "./breadcrumbs": {
-        "names": ["BreadcrumbItem", "Breadcrumbs"],
+        "names": ["Breadcrumbs"],
         "props": {
           "Breadcrumbs": {
             "items": {
@@ -2799,7 +2799,6 @@
             "title": ["‹string›"],
             "titleHidden": ["false", "true"],
             "toolbarEnd": ["‹ReactNode›"],
-            "trail": ["‹ReactNode›"],
             "virtualized": {
               "keepRowId": ["‹string›"],
               "onRowsInView": {
@@ -8152,8 +8151,7 @@
         "toolbar": "9d53fedc68c0",
         "toolbarControls": "b278e5ddc789",
         "toolbarEnd": "c7de591a06dd",
-        "toolbarSearch": "8eebbdaf9943",
-        "toolbarTrail": "b0cbc1b8cd1f"
+        "toolbarSearch": "8eebbdaf9943"
       },
       "src/components/data-display/toolbar.shared.module.css": {
         "actions": "c60ac3b6924b",
@@ -8392,7 +8390,7 @@
       "src/components/brand/provider-icon.tsx": "3cc21f1ba9ef",
       "src/components/brand/wordmark.tsx": "a53f5d267c65",
       "src/components/breadcrumbs/breadcrumbs.module.css": "7aadce40c8cf",
-      "src/components/breadcrumbs/breadcrumbs.tsx": "8b8611d791dc",
+      "src/components/breadcrumbs/breadcrumbs.tsx": "7144b2f584ab",
       "src/components/button/button-row.shared.module.css": "89654c107f34",
       "src/components/button/button.module.css": "e2d3fbbcb640",
       "src/components/button/button.shared.module.css": "be73b209a44a",
@@ -8412,8 +8410,8 @@
       "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
       "src/components/command-palette/command-palette.module.css": "49daef1df7c4",
       "src/components/command-palette/command-palette.tsx": "45a3acd0228f",
-      "src/components/data-display/data-display.module.css": "2e054a5aaa4f",
-      "src/components/data-display/data-display.tsx": "14751a269d9e",
+      "src/components/data-display/data-display.module.css": "5a9540fad02e",
+      "src/components/data-display/data-display.tsx": "f71edea0d849",
       "src/components/data-display/toolbar.shared.module.css": "7b3f7a6a064f",
       "src/components/dialog/dialog.module.css": "2050922db4d6",
       "src/components/dialog/dialog.tsx": "71d881b2b79f",
@@ -10126,8 +10124,7 @@
           "ControlBar": {
             "children": ["‹ReactNode›"],
             "leading": ["‹ReactNode›"],
-            "search": ["‹ReactNode›"],
-            "trail": ["‹ReactNode›"]
+            "search": ["‹ReactNode›"]
           }
         },
         "params": {}
@@ -10959,9 +10956,8 @@
       "src/components/control-bar/control-bar.module.css": {
         "actions": "675d6c22f242",
         "controls": "7355574c06f4",
-        "leading": "d5006746b3a2",
-        "search": "8af072856e35",
-        "trail": "73895a4d9b6c"
+        "leading": "5863ec2e85b4",
+        "search": "8af072856e35"
       },
       "src/components/destination-tabs/destination-tabs.module.css": {
         "destinations": "5ba614835e8b"
@@ -10995,8 +10991,8 @@
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",
       "src/components/composer-input/suggestions.module.css": "42c3d79d3568",
       "src/components/composer-input/suggestions.tsx": "da5c6d623ad8",
-      "src/components/control-bar/control-bar.module.css": "c5bdab814fc5",
-      "src/components/control-bar/control-bar.tsx": "0531127d087b",
+      "src/components/control-bar/control-bar.module.css": "cc35233fc836",
+      "src/components/control-bar/control-bar.tsx": "a510934ce66d",
       "src/components/destination-tabs/destination-tabs.module.css": "5ba614835e8b",
       "src/components/destination-tabs/destination-tabs.tsx": "4ffc1dd99c62",
       "src/components/execution-steps/execution-steps.module.css": "fafe098ee69a",

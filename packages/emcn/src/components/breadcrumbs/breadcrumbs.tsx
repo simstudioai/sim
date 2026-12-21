@@ -7,7 +7,7 @@ import { Icon } from '#emcn/components/icon/icon'
 import { Menu, type MenuAction } from '#emcn/components/menu/menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
-export interface BreadcrumbItem {
+interface BreadcrumbItem {
   id: string
   label: string
   /** Where an ancestor leads. The last item is the current location and never links. */

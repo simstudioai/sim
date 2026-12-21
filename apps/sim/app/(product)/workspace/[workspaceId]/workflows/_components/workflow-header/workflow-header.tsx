@@ -2,8 +2,8 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
+import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -11,6 +11,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
+import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { CANVAS_VIEWPORT_OPTIONS } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas-constants'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -42,17 +43,17 @@ import {
   useWorkspaceUsageGate,
 } from '@/app/(product)/_lib/data/workflows'
 import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
 
 const logger = createLogger('WorkflowHeader')
 
-/** The list's folder parameter, which the breadcrumbs use for each ancestor folder. */
+/** The list's folder parameter, where Back and a deleted workflow return to. */
 const FOLDER_PARAM = 'folderId'
 
-function listHref(workspaceId: string, folderId?: string) {
+/** The Workflows list, or the folder holding a workflow. */
+export function workflowListHref(workspaceId: string, folderId?: string) {
   const path = `/workspace/${encodeURIComponent(workspaceId)}/workflows`
   return folderId ? `${path}?${FOLDER_PARAM}=${encodeURIComponent(folderId)}` : path
 }
@@ -63,11 +64,12 @@ interface WorkflowHeaderProps {
 }
 
 /**
- * The legacy panel header's workflow commands, as Platform chrome: the workflow's own commands
- * (rename, duplicate, export, download as code, delete) on its crumb, beneath Workflows and its
- * folders.
+ * The workflow as the editor's subject row (docs/platform-brief.md L407): its name and description,
+ * then the legacy panel header's commands as Platform chrome. The editor's actions (auto layout,
+ * Variables, the lock) and the workflow's own commands (rename, duplicate, export, download as
+ * code, delete) share its one "…" menu, then Deploy and Run end the row.
  */
-export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) {
+export function WorkflowSubject({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const { data: workflows = {} } = useWorkflowMap(workspaceId)
@@ -119,9 +121,10 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
     hrefFor,
   ])
 
-  const actions: MenuAction[] = [
+  const commands: MenuAction[] = [
     {
       id: 'rename',
+      separatorBefore: true,
       label: 'Rename',
       icon: 'I036',
       disabled: !canMutateWorkflow,
@@ -162,19 +165,22 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
     },
   ]
 
-  const items: BreadcrumbItem[] = [
-    { id: 'workflows', label: 'Workflows', href: hrefFor(listHref(workspaceId)) },
-    ...folderChain(folders, workflow?.folderId).map((folder) => ({
-      id: folder.id,
-      label: folder.name,
-      href: hrefFor(listHref(workspaceId, folder.id)),
-    })),
-    ...(workflow ? [{ id: workflowId, label: workflow.name, actions }] : []),
-  ]
-
   return (
     <>
-      <Breadcrumbs label='Location' items={items} />
+      {workflow && (
+        <DirectorySubject
+          leading={<Icon name='I118' />}
+          title={workflow.name}
+          detail={workflow.description || undefined}
+          actions={
+            <WorkflowActions
+              workspaceId={workspaceId}
+              workflowId={workflowId}
+              commands={commands}
+            />
+          }
+        />
+      )}
       <RenameDialog
         target={renaming && workflow ? { id: workflowId, name: workflow.name } : null}
         noun='workflow'
@@ -192,18 +198,24 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
         pendingLabel='Deleting…'
         onConfirm={async () => {
           await deleteWorkflow.mutateAsync({ workspaceId, workflowId })
-          router.push(hrefFor(listHref(workspaceId, workflow?.folderId ?? undefined)))
+          router.push(hrefFor(workflowListHref(workspaceId, workflow?.folderId ?? undefined)))
         }}
       />
     </>
   )
 }
 
+interface WorkflowActionsProps extends WorkflowHeaderProps {
+  /** The workflow's own commands, after the editor's actions in the one "…" menu. */
+  commands: readonly MenuAction[]
+}
+
 /**
- * The legacy Run button and more menu: Run (Mod+Enter) or Stop, gated by the workspace's usage
- * limit as in legacy, then auto-layout, Variables and the workflow lock.
+ * The legacy Run button and more menu: auto-layout, Variables and the workflow lock with the
+ * workflow's commands, Deploy, then Run (Mod+Enter) or Stop, gated by the workspace's usage limit
+ * as in legacy.
  */
-export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps) {
+function WorkflowActions({ workspaceId, workflowId, commands }: WorkflowActionsProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
@@ -340,10 +352,15 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
 
   return (
     <>
-      <Menu label='Workflow actions' actions={menu} icon='I108' align='end' />
+      <Menu
+        label='Workflow options'
+        icon='I108'
+        triggerSize='default'
+        align='end'
+        actions={[...menu, ...commands]}
+      />
       <DeployButton workspaceId={workspaceId} workflowId={workflowId} />
       <Button
-        size='sm'
         iconLeft={isExecuting ? 'I035' : undefined}
         disabled={runDisabled}
         onClick={() => void (isExecuting ? handleCancelExecution() : run())}

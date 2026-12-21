@@ -131,7 +131,6 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
     <>
       <span onPointerEnter={prefetch} onFocus={prefetch}>
         <Button
-          size='sm'
           disabled={isRegistryLoading || isDisabled}
           disabledReason={isRegistryLoading ? 'Workflow is still loading' : reason}
           onClick={() => void deploy()}

@@ -5,8 +5,6 @@ import { PageOverflow } from '#platform/components/page-column/page-column'
 interface ControlBarProps {
   /** The page's search, one width on every page, as a data table's is. */
   search?: ReactNode
-  /** Where the reader is: the breadcrumb trail, to the right of search. */
-  trail?: ReactNode
   /** What the content is narrowed to, such as applied filters as chips, scrolling on the leading edge. */
   leading?: ReactNode
   /** Filters, sort, status text and actions, toward the trailing edge. */
@@ -19,14 +17,13 @@ interface ControlBarProps {
  * of quiet buttons. Its controls' surfaces reach `--padding-control` past the text edge, as rows'
  * do, so the search icon and every label sit on the page's text edge.
  */
-export function ControlBar({ search, trail, leading, children }: ControlBarProps) {
+export function ControlBar({ search, leading, children }: ControlBarProps) {
   return (
     <PageOverflow>
       <div className={styles.controls}>
-        {(search || trail || leading) && (
-          <div className={styles.leading} data-trail={trail ? '' : undefined}>
+        {(search || leading) && (
+          <div className={styles.leading}>
             {search && <div className={styles.search}>{search}</div>}
-            {trail && <div className={styles.trail}>{trail}</div>}
             {leading}
           </div>
         )}

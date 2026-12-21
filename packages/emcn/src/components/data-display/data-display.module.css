@@ -77,8 +77,7 @@
   gap: var(--gap-icon);
   margin-inline: calc(-1 * var(--padding-control));
 }
-/* The search and what follows it, such as a breadcrumb trail, which takes what is left, up to the
- * toolbar's widest. */
+/* The search, up to the toolbar's widest. */
 .toolbarControls {
   display: flex;
   align-items: center;
@@ -89,11 +88,6 @@
 }
 .toolbarSearch {
   composes: search from "./toolbar.shared.module.css";
-}
-.toolbarTrail {
-  display: flex;
-  flex: 1 1 auto;
-  min-inline-size: 0;
 }
 .toolbarEnd {
   composes: actions from "./toolbar.shared.module.css";
