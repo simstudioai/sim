@@ -200,6 +200,7 @@ describe('durable Sim tool ownership', () => {
       expect(dbChainMockFns.returning).toHaveBeenCalledWith({
         id: copilotRuns.id,
         status: copilotRuns.status,
+        streamId: copilotRuns.streamId,
       })
       expect(dbChainMockFns.set).toHaveBeenCalledWith(
         expect.objectContaining({ status, toolAdmissionClosedAt: expect.anything() })

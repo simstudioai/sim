@@ -7,6 +7,7 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { resolveOrganizationBillingAttribution } from '@/lib/billing/core/attribution'
+import { closeSearchAnswer, openSearchAnswer } from '@/lib/billing/search-requests/record'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -184,6 +185,14 @@ export async function runSlackSearchAssistant(
     await checkAccess()
     await persistSlackSearchQuestion(chat.id, userId, messageId, job.message.query)
     questionPersisted = true
+    await openSearchAnswer(messageId, {
+      organizationId: installation.organizationId,
+      userId,
+      surface: 'slack',
+      authKind: principal.kind,
+      chatId: chat.id,
+      startedAt: new Date(job.receivedAt),
+    })
     recordMemberActivity({
       userId,
       surface: 'slack',
@@ -390,13 +399,14 @@ export async function runSlackSearchAssistant(
         ? new AggregateError([failure, error], 'Slack turn and history persistence failed')
         : toError(error)
     } finally {
+      let cancelled = false
       if (runId) {
         /**
          * This turn admitted its own run, so it records the one terminal status no other
          * path will, after its outcome and response were saved: any failure, including
          * a failed save, ends it as an error unless its user stopped it.
          */
-        let cancelled = failed && isExplicitStopReason(controller.signal.reason)
+        cancelled = failed && isExplicitStopReason(controller.signal.reason)
         if (failed && !cancelled) {
           try {
             cancelled = await wasSlackSearchTurnStopped(turnId, leaseId)
@@ -415,6 +425,7 @@ export async function runSlackSearchAssistant(
             : toError(error)
         }
       }
+      await closeSearchAnswer(messageId, !failure ? 'success' : cancelled ? 'cancelled' : 'error')
       unregisterActiveStream(messageId)
       await releasePendingChatStream(chat.id, messageId)
       await cleanupAbortMarker(messageId)

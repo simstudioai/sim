@@ -36,6 +36,7 @@ import {
   CumulativeUsagePeriodLimitError,
   recordCumulativeUsage,
 } from '@/lib/billing/core/usage-log'
+import { recordSearchAnswerCost } from '@/lib/billing/search-requests/record'
 import {
   checkAndBillOverageThreshold,
   checkAndBillPayerOverageThreshold,
@@ -440,6 +441,8 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       ...(rolloverSubscriptionId ? { payerSubscriptionId: rolloverSubscriptionId } : {}),
     })
     const billed = result.billed
+    if (idempotencyKey && billingAttribution?.organizationId && !billingAttribution.workspaceId)
+      await recordSearchAnswerCost(idempotencyKey, cost)
     logger.info('Cumulative cost top-up', {
       userId,
       billingPayer: billingContext?.billingEntity ?? { type: 'user', id: userId },

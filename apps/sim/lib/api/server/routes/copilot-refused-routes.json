@@ -371,6 +371,11 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/usage/search-requests",
+    "operation": "organization_usage.search_requests.read"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/usage/summary",
     "operation": "organization_usage.summary.read"
   },

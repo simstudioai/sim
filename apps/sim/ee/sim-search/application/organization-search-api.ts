@@ -1,6 +1,7 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { z } from 'zod'
 import type { liveSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
+import { trackSearchRequest } from '@/lib/billing/search-requests/track'
 import type { OperationUseCase } from '@/lib/core/application'
 import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import { organizationForms } from '@/lib/knowledge/application/operations'
@@ -34,21 +35,29 @@ export const searchOrganization: OperationUseCase<
       { principal, organizationId, operation, tool: 'search', request },
       async () => {
         const registry = new ResolvedSecretTraceRegistry()
-        const result = await searchOrganizationSources({
-          principal,
-          organizationId,
-          input: search,
-          registry,
-          signal: request?.signal ?? new AbortController().signal,
-          request,
-          surface: 'api',
-        })
+        const signal = request?.signal ?? new AbortController().signal
+        const result = await trackSearchRequest(
+          { principal, organizationId, type: 'search', surface: 'api', signal },
+          async () =>
+            projectOrganizationToolResult(
+              await searchOrganizationSources({
+                principal,
+                organizationId,
+                input: search,
+                registry,
+                signal,
+                request,
+                surface: 'api',
+              }),
+              registry
+            ).value
+        )
         recordMemberActivity({
           userId: requirePrincipalSubjectUserId(principal),
           surface: 'api',
           scope: { kind: 'organization', organizationId },
         })
-        return projectOrganizationToolResult(result, registry).value
+        return result
       }
     ),
 }

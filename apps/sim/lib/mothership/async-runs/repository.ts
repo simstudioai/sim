@@ -563,7 +563,11 @@ export async function updateRunStatus(
               : undefined
           )
         )
-        .returning({ id: copilotRuns.id, status: copilotRuns.status })
+        .returning({
+          id: copilotRuns.id,
+          status: copilotRuns.status,
+          streamId: copilotRuns.streamId,
+        })
       return run ?? null
     }
   )
