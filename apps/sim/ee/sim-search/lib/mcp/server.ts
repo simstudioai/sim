@@ -1,11 +1,15 @@
 import { type CallToolResult, McpServer, type ServerContext } from '@modelcontextprotocol/server'
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
+import { generateId } from '@sim/utils/id'
 import { parseRetryAfter } from '@sim/utils/retry'
 import type { NextRequest } from 'next/server'
 import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
+import { recordSearchRequest } from '@/lib/billing/search-requests/record'
+import { searchRequester } from '@/lib/billing/search-requests/track'
+import { SEARCH_TOOL_REQUEST_TYPES } from '@/lib/billing/search-requests/types'
 import { admitsPersonalApiKey, type ApplicationOperation } from '@/lib/core/application'
 import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -52,7 +56,9 @@ type KnowledgeMcpToolRunner = (
      * Admits further operations for a call whose size is known only once it runs, before it does
      * that work. Resolves to the rate-limit message when the budget cannot cover them.
      */
-    charge: (cost: number) => Promise<string | undefined>
+    charge: (cost: number) => Promise<string | undefined>,
+    /** The call's Search request, which an answer keeps open while it is written. */
+    requestId: string
   ) => Promise<CallToolResult>,
   /** Operations the call performs for the rate limit, such as each document a batched read reads. */
   cost?: number
@@ -97,6 +103,8 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
 
   const execute: KnowledgeMcpToolRunner = async (toolName, operation, toolSignal, run, cost) => {
     const startedAt = performance.now()
+    const requestedAt = new Date()
+    const requestId = generateId()
     const signal = AbortSignal.any([request.signal, toolSignal])
     let outcome: SearchMcpActivityInput['outcome'] = 'error'
     let resultChars: number | undefined
@@ -108,7 +116,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         outcome = 'rate_limited'
         return toolError(rateLimitMessage(limited))
       }
-      const result = await run(new ResolvedSecretTraceRegistry(), signal, async (more) => {
+      const charge = async (more: number) => {
         if (more <= 0) return undefined
         signal.throwIfAborted()
         const rejected = await v2RateLimits.publicApi.enforce(request, auth, operation, more)
@@ -116,7 +124,8 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         if (!rejected) return undefined
         outcome = 'rate_limited'
         return rateLimitMessage(rejected)
-      })
+      }
+      const result = await run(new ResolvedSecretTraceRegistry(), signal, charge, requestId)
       outcome = signal.aborted ? 'cancelled' : result.isError ? 'error' : 'success'
       resultChars = resultCharacters(result)
       return result
@@ -148,6 +157,15 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         resultChars,
       })
       afterResponse(() => recordOrganizationSearchMcpActivity(activity))
+      await recordSearchRequest({
+        id: requestId,
+        ...searchRequester(principal),
+        organizationId,
+        type: SEARCH_TOOL_REQUEST_TYPES[toolName],
+        surface: 'mcp',
+        startedAt: requestedAt,
+        outcome,
+      })
     }
   }
 
@@ -232,7 +250,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
           'chat',
           organizationSearchChatOperation,
           ctx.mcpReq.signal,
-          async (registry, signal) => {
+          async (registry, signal, _charge, requestId) => {
             const { organizationSearchChat } = await import('@/ee/sim-search/application/chat')
             const result = await organizationSearchChat.execute({
               principal,
@@ -240,6 +258,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
                 organizationId,
                 query,
                 chatId,
+                requestId,
                 filters,
                 resultSecretRegistry: registry,
                 signal,

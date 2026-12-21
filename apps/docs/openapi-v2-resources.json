@@ -16099,6 +16099,179 @@
         }
       }
     },
+    "/api/v2/organizations/{organizationId}/usage/search-requests": {
+      "get": {
+        "operationId": "getOrganizationSearchRequests",
+        "summary": "Get organization Search requests",
+        "description": "Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed, cancelled, refused and rate-limited requests are included. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organization_usage.search_requests.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "description": "Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days.",
+            "schema": {
+              "default": "30d",
+              "description": "Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days.",
+              "type": "string",
+              "enum": ["current-period", "previous-period", "7d", "30d", "custom"]
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "First calendar date included, in the selected timezone. Requires preset=custom.",
+            "schema": {
+              "description": "First calendar date included, in the selected timezone. Requires preset=custom.",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "description": "Last calendar date included, in the selected timezone. Requires preset=custom.",
+            "schema": {
+              "description": "Last calendar date included, in the selected timezone. Requires preset=custom.",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "description": "IANA timezone for calendar boundaries; defaults to UTC.",
+            "schema": {
+              "default": "UTC",
+              "description": "IANA timezone for calendar boundaries; defaults to UTC.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "What to count requests by: the person, request type, surface, or outcome.",
+            "schema": {
+              "default": "member",
+              "description": "What to count requests by: the person, request type, surface, or outcome.",
+              "type": "string",
+              "enum": ["member", "type", "surface", "outcome"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "description": "Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search requests by group, those with the most requests first.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOrganizationSearchRequestsResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "groupBy": "member",
+                        "window": {
+                          "start": "2026-12-01T00:00:00.000Z",
+                          "end": "2026-12-31T00:00:00.000Z"
+                        },
+                        "rows": [
+                          {
+                            "id": "user-123",
+                            "label": "Example Member",
+                            "requests": 42,
+                            "succeeded": 40,
+                            "pending": 0,
+                            "cost": "1.25"
+                          }
+                        ],
+                        "truncated": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/organizations/{organizationId}/usage/events": {
       "get": {
         "operationId": "listOrganizationUsageEvents",
@@ -36992,6 +37165,125 @@
                 "tokens": 0
               },
               "totalCredits": 200
+            }
+          }
+        ]
+      },
+      "V2OrganizationSearchRequests": {
+        "type": "object",
+        "properties": {
+          "groupBy": {
+            "type": "string",
+            "enum": ["member", "type", "surface", "outcome"],
+            "description": "What the rows are grouped by."
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "Inclusive reporting-window start."
+              },
+              "end": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "Exclusive reporting-window end."
+              }
+            },
+            "required": ["start", "end"],
+            "additionalProperties": false,
+            "description": "Resolved reporting window. A request counts in the window it began in."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The group: a user ID, request type, surface, or outcome. Null for requests no person could be identified for."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "The person’s name, or the group itself."
+                },
+                "requests": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Requests made, however they ended."
+                },
+                "succeeded": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Requests that succeeded."
+                },
+                "pending": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Assistant answers still being written."
+                },
+                "cost": {
+                  "type": "string",
+                  "description": "Recorded model cost of the Assistant answers in US dollars, as a decimal string. It is already charged as credits."
+                }
+              },
+              "required": ["id", "label", "requests", "succeeded", "pending", "cost"],
+              "additionalProperties": false
+            },
+            "description": "Groups, those with the most requests first."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether the limit left groups out."
+          }
+        },
+        "required": ["groupBy", "window", "rows", "truncated"],
+        "additionalProperties": false
+      },
+      "GetOrganizationSearchRequestsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2OrganizationSearchRequests"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get organization Search requests response",
+        "description": "Search requests by group, those with the most requests first.",
+        "examples": [
+          {
+            "data": {
+              "groupBy": "member",
+              "window": {
+                "start": "2026-12-01T00:00:00.000Z",
+                "end": "2026-12-31T00:00:00.000Z"
+              },
+              "rows": [
+                {
+                  "id": "user-123",
+                  "label": "Example Member",
+                  "requests": 42,
+                  "succeeded": 40,
+                  "pending": 0,
+                  "cost": "1.25"
+                }
+              ],
+              "truncated": false
             }
           }
         ]

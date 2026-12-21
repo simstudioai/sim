@@ -14,6 +14,7 @@ import {
   createAttributedBillingRequestEnvelope,
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
+import { closeSearchAnswer, linkSearchAnswerCost } from '@/lib/billing/search-requests/record'
 import { env } from '@/lib/core/config/env'
 import { isCopilotToolPermissionsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withFileOwnerContext } from '@/lib/mothership/application/file-owner-context'
@@ -597,6 +598,13 @@ export async function runCopilotLifecycle(
       // turn ends here with the upgrade card, before usage is read or the backend dispatched.
       const chatPlanRequired =
         admittedAttribution !== undefined && !(await payerHasChatAccess(admittedAttribution))
+      if (
+        hostedBillingRequest &&
+        context.messageId &&
+        organizationId &&
+        requestMode === 'assistant'
+      )
+        await linkSearchAnswerCost(context.messageId, hostedBillingRequest.billingRequestId)
       const admission =
         admittedAttribution && !chatPlanRequired
           ? await checkAttributedUsageLimits(admittedAttribution)
@@ -676,6 +684,15 @@ export async function runCopilotLifecycle(
         !turnWasAborted &&
         context.completionStatus === MothershipStreamV1CompletionStatus.error &&
         context.errors.length === 0
+
+      /** The worker ends a run at its usage limit with the upgrade card as its answer. */
+      if (
+        succeeded &&
+        execContext.requestMode === 'assistant' &&
+        context.messageId &&
+        context.accumulatedContent.includes('<usage_upgrade>')
+      )
+        await closeSearchAnswer(context.messageId, 'refused')
 
       const result: OrchestratorResult = {
         success: succeeded,

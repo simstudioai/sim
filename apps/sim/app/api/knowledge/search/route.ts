@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/server/routes'
 import { internalKnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { searchFromSearchPage } from '@/lib/knowledge/live/search-page'
 
 export const POST = defineInternalJsonRoute({
   contract: searchWorkspaceKnowledgeContract,
@@ -17,12 +17,13 @@ export const POST = defineInternalJsonRoute({
       'Provider limits apply independently to each user grant; requests have bounded fanout and deadlines',
   }),
   errorPolicy: internalKnowledgeErrorPolicies.search,
-  mapInput: ({ body }, { request }) => ({
-    ...body,
+  mapInput: ({ body: { reopened, ...search } }, { request }) => ({
+    ...search,
+    reopened,
     signal: request.signal,
     surface: 'dashboard' as const,
     activitySurface: 'search' as const,
   }),
-  useCase: searchLiveKnowledge,
+  useCase: searchFromSearchPage,
   present: (data) => ({ success: true as const, data }),
 })

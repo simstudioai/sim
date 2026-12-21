@@ -9,6 +9,7 @@ import {
   v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
+  v2GetOrganizationSearchRequestsContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2GetOrganizationWorkspaceBudgetContract,
@@ -482,6 +483,60 @@ export const organizationUsageOpenApiRoutes = [
               ],
               other: { credits: 0, events: 0, rowCount: 0, tokens: 0 },
               totalCredits: 200,
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2GetOrganizationSearchRequestsContract,
+    {
+      applicationOperation: organizationUsageOperations.readSearchRequests,
+      operationId: 'getOrganizationSearchRequests',
+      summary: 'Get organization Search requests',
+      description: `Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed, cancelled, refused and rate-limited requests are included. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description: 'Search requests by group, those with the most requests first.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2GetOrganizationSearchRequestsContract.params,
+        'GetOrganizationSearchRequestsParams',
+        'Get organization Search requests parameters',
+        'Organization identifier.'
+      ),
+      query: documentedSchema(
+        v2GetOrganizationSearchRequestsContract.query,
+        'GetOrganizationSearchRequestsQuery',
+        'Get organization Search requests query',
+        'Reporting window, grouping, and result limit.'
+      ),
+      response: documentedSchema(
+        v2GetOrganizationSearchRequestsContract.response.schema,
+        'GetOrganizationSearchRequestsResponse',
+        'Get organization Search requests response',
+        'Search requests by group, those with the most requests first.',
+        [
+          {
+            data: {
+              groupBy: 'member',
+              window: { start: '2026-12-01T00:00:00.000Z', end: '2026-12-31T00:00:00.000Z' },
+              rows: [
+                {
+                  id: 'user-123',
+                  label: 'Example Member',
+                  requests: 42,
+                  succeeded: 40,
+                  pending: 0,
+                  cost: '1.25',
+                },
+              ],
+              truncated: false,
             },
           },
         ]

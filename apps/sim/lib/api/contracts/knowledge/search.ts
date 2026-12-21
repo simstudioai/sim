@@ -200,6 +200,8 @@ const workspaceKnowledgeSearchBodySchema = resourceOwnerSchema
     query: z.string().trim().max(2000, 'Query is too long').default(''),
     topK: z.number().int().min(1).max(50).optional().default(20),
     nativeQueries: nativeSearchQueriesSchema.optional(),
+    /** Loads the results of a search saved in a chat again, which is not a new search request. */
+    reopened: z.boolean().optional(),
   })
   .superRefine((body, ctx) => {
     const { modifiedAfter, modifiedBefore, startDate, endDate, sortBy } = body.filters ?? {}

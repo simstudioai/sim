@@ -7542,6 +7542,59 @@ export const usageLogSourceEnum = pgEnum('usage_log_source', [
   'meeting',
 ])
 
+/**
+ * One row for each Sim Search request a person or workflow made, on any surface. Searches the
+ * Assistant runs to write an answer belong to that answer and have no row. Holds no question,
+ * result or answer.
+ */
+export const organizationSearchRequest = pgTable(
+  'organization_search_request',
+  {
+    /** The answer's message ID, or a generated ID; writing one request twice keeps one row. */
+    id: text('id').primaryKey(),
+    /** No foreign key, like `usage_log`: a billing record outlives its organization. */
+    organizationId: text('organization_id').notNull(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    requestType: text('request_type').notNull(),
+    surface: text('surface').notNull(),
+    authKind: text('auth_kind'),
+    /** Declared by the client, so it describes a request but never authorizes one. */
+    clientName: text('client_name'),
+    /** `pending` until an answer ends. */
+    outcome: text('outcome')
+      .$type<'pending' | 'success' | 'error' | 'cancelled' | 'rate_limited' | 'refused'>()
+      .notNull(),
+    durationMs: integer('duration_ms'),
+    chatId: text('chat_id'),
+    executionId: text('execution_id'),
+    /** Ties an answer to the cost callbacks of its model run. */
+    billingRequestId: text('billing_request_id'),
+    /** Dollars an answer's model run cost, as `usage_log` charged it; null when none was reported. */
+    cost: decimal('cost'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => ({
+    organizationCreatedAtIdx: index('organization_search_request_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    userIdx: index('organization_search_request_user_idx').on(table.userId),
+    billingRequestUnique: uniqueIndex('organization_search_request_billing_request_unique')
+      .on(table.billingRequestId)
+      .where(sql`${table.billingRequestId} IS NOT NULL`),
+    /** Serves the sweep that ends answers left open. */
+    pendingIdx: index('organization_search_request_pending_idx')
+      .on(table.createdAt)
+      .where(sql`${table.outcome} = 'pending'`),
+    outcomeCheck: check(
+      'organization_search_request_outcome_check',
+      sql`${table.outcome} IN ('pending', 'success', 'error', 'cancelled', 'rate_limited', 'refused')`
+    ),
+  })
+)
+
 /** MCP tool attempts, separate from successful Search invocations and billable usage. */
 export const organizationSearchMcpInvocation = pgTable(
   'organization_search_mcp_invocation',

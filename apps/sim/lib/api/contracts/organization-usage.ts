@@ -2,6 +2,7 @@ import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { SEARCH_REQUEST_GROUPINGS } from '@/lib/billing/search-requests/types'
 import { BILLING_USAGE_LOG_SOURCES, INTERNAL_USAGE_LOG_SOURCES } from '@/lib/billing/usage-sources'
 
 /**
@@ -340,6 +341,31 @@ export const getOrganizationUsageBreakdownContract = defineRouteContract({
   params: z.object({ id: organizationIdSchema }),
   query: organizationUsageBreakdownQuerySchema,
   response: { mode: 'json', schema: organizationUsageBreakdownViewSchema },
+})
+
+const organizationSearchRequestsResponseSchema = z.object({
+  groupBy: z.enum(SEARCH_REQUEST_GROUPINGS),
+  window: z.object({ start: z.string(), end: z.string() }),
+  rows: z.array(
+    z.object({
+      id: z.string().nullable(),
+      label: z.string(),
+      requests: z.number(),
+      succeeded: z.number(),
+      pending: z.number(),
+      cost: z.string(),
+    })
+  ),
+  truncated: z.boolean(),
+})
+export type OrganizationSearchRequests = z.output<typeof organizationSearchRequestsResponseSchema>
+
+export const getOrganizationSearchRequestsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/usage/search-requests',
+  params: z.object({ id: organizationIdSchema }),
+  query: organizationUsageWindowQuerySchema.extend({ groupBy: z.enum(SEARCH_REQUEST_GROUPINGS) }),
+  response: { mode: 'json', schema: organizationSearchRequestsResponseSchema },
 })
 
 export const listOrganizationUsageEventsContract = defineRouteContract({

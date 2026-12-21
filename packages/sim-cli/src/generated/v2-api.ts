@@ -9129,6 +9129,41 @@ export type GetOrganizationMemberUsageLimitResponse = {
   data: GetOrganizationMemberUsageLimitResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/usage/search-requests` */
+export type GetOrganizationSearchRequestsParams = {
+  organizationId: string
+}
+
+export type GetOrganizationSearchRequestsQuery = {
+  preset?: 'current-period' | 'previous-period' | '7d' | '30d' | 'custom'
+  startDate?: string
+  endDate?: string
+  timezone?: string
+  groupBy?: 'member' | 'type' | 'surface' | 'outcome'
+  limit?: number
+}
+
+type GetOrganizationSearchRequestsResponseRef0 = {
+  groupBy: 'member' | 'type' | 'surface' | 'outcome'
+  window: {
+    start: string
+    end: string
+  }
+  rows: Array<{
+    id: string | null
+    label: string
+    requests: number
+    succeeded: number
+    pending: number
+    cost: string
+  }>
+  truncated: boolean
+}
+
+export type GetOrganizationSearchRequestsResponse = {
+  data: GetOrganizationSearchRequestsResponseRef0
+}
+
 /** `GET /api/v2/organizations/[organizationId]/usage/breakdown` */
 export type GetOrganizationUsageBreakdownParams = {
   organizationId: string
@@ -26862,6 +26897,50 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Get organization member credit limit',
     workspaceKeyUnsupported: true,
+  },
+  getOrganizationSearchRequests: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/usage/search-requests',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Get organization Search requests',
+    workspaceKeyUnsupported: true,
+    query: {
+      preset: {
+        kind: 'enum',
+        values: ['current-period', 'previous-period', '7d', '30d', 'custom'] as const,
+        default: '30d',
+        describe:
+          'Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days.',
+      },
+      startDate: {
+        kind: 'string',
+        describe: 'First calendar date included, in the selected timezone. Requires preset=custom.',
+      },
+      endDate: {
+        kind: 'string',
+        describe: 'Last calendar date included, in the selected timezone. Requires preset=custom.',
+      },
+      timezone: {
+        kind: 'string',
+        default: 'UTC',
+        describe: 'IANA timezone for calendar boundaries; defaults to UTC.',
+      },
+      groupBy: {
+        kind: 'enum',
+        values: ['member', 'type', 'surface', 'outcome'] as const,
+        default: 'member',
+        describe: 'What to count requests by: the person, request type, surface, or outcome.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+    },
   },
   getOrganizationUsageBreakdown: {
     method: 'GET',

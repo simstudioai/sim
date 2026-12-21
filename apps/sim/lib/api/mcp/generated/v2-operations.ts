@@ -176,6 +176,7 @@ import {
   v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
+  v2GetOrganizationSearchRequestsContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2GetOrganizationWorkspaceBudgetContract,
@@ -1702,6 +1703,17 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route').then(
+        (route) => route.GET
+      ),
+  },
+  getOrganizationSearchRequests: {
+    contract: v2GetOrganizationSearchRequestsContract,
+    summary: 'Get organization Search requests',
+    description:
+      'Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed, cancelled, refused and rate-limited requests are included. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/usage/search-requests/route').then(
         (route) => route.GET
       ),
   },

@@ -1490,6 +1490,10 @@ blocks you add from it.`,
     command: 'organizations usage breakdown',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationSearchRequests: {
+    command: 'organizations usage search-requests',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   listOrganizationUsageEvents: {
     command: 'organizations usage events',
     pathFlags: ORGANIZATION_FLAG,
