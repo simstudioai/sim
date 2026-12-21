@@ -53,12 +53,12 @@ interface ToolActivityPresentation extends ActivityStatusProps {
 
 /** Every state but done is named beside the row, so a reader never takes it for finished. */
 const TOOL_STATUS_TAGS: Partial<Record<ToolCallStatus, ActivityStatusTag>> = {
-  executing: { label: 'Running', variant: 'blue' },
-  error: { label: 'Failed', variant: 'red' },
-  cancelled: { label: 'Stopped', variant: 'gray' },
-  skipped: { label: 'Skipped', variant: 'gray' },
-  rejected: { label: 'Rejected', variant: 'amber' },
-  interrupted: { label: 'Interrupted', variant: 'amber' },
+  executing: { label: 'Running', intent: 'info' },
+  error: { label: 'Failed', intent: 'danger' },
+  cancelled: { label: 'Stopped', intent: 'neutral' },
+  skipped: { label: 'Skipped', intent: 'neutral' },
+  rejected: { label: 'Rejected', intent: 'warning' },
+  interrupted: { label: 'Interrupted', intent: 'warning' },
 }
 
 function stringParam(params: Record<string, unknown> | undefined, key: string): string {

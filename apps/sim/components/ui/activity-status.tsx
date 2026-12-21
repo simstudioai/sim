@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Badge, cn, OverflowText } from '@sim/emcn'
+import { cn, OverflowText } from '@sim/emcn'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 
 /** The icon column every activity row shares, sized for the default 14px icon. */
@@ -8,14 +8,28 @@ export const ACTIVITY_ICON_SLOT_CLASS = 'flex size-[14px] shrink-0 items-center 
 /** An activity row: the icon column, then the text column one `gap-2` to its right. */
 export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 
+/** Muted activity text: lighter than the answer, so steps never compete with it. */
+const ACTIVITY_MUTED_CLASS =
+  'text-[var(--text-muted)] dark:text-[var(--text-icon)] [--shimmer-rest:var(--text-muted)] dark:[--shimmer-rest:var(--text-icon)]'
+
 /** Activity label text, muted until the row is hovered. */
-export const ACTIVITY_LABEL_CLASS =
-  'text-[var(--text-tertiary)] text-base leading-5 group-hover/agent:text-[var(--text-body)]'
+export const ACTIVITY_LABEL_CLASS = cn(
+  ACTIVITY_MUTED_CLASS,
+  'text-sm leading-5 group-hover/agent:text-[var(--text-body)]'
+)
 
 /** A state named at the row's end, such as "Running" or "Failed". */
 export interface ActivityStatusTag {
   label: string
-  variant: 'blue' | 'red' | 'gray' | 'amber'
+  intent: 'info' | 'danger' | 'warning' | 'neutral'
+}
+
+/** Each intent's ink, over a tenth of itself, as the platform's status tags are set. */
+const TAG_INTENT_CLASS: Record<ActivityStatusTag['intent'], string> = {
+  info: 'text-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_10%,transparent)]',
+  danger: 'text-[var(--text-error)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)]',
+  warning: 'text-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)]',
+  neutral: 'text-[var(--text-muted)] bg-[var(--surface-5)]',
 }
 
 export interface ActivityStatusProps {
@@ -42,14 +56,17 @@ export function ActivityStatus({ label, isActive, icon, tag }: ActivityStatusPro
         className={ACTIVITY_LABEL_CLASS}
         focusTarget='nearest-interactive'
       >
-        {isActive ? (
-          <ShimmerText className='[--shimmer-rest:var(--text-tertiary)]'>{label}</ShimmerText>
-        ) : undefined}
+        {isActive ? <ShimmerText>{label}</ShimmerText> : undefined}
       </OverflowText>
       {tag && (
-        <Badge variant={tag.variant} size='sm' className='ml-auto shrink-0'>
+        <span
+          className={cn(
+            'ml-auto shrink-0 rounded-[6px] px-2 text-sm leading-5',
+            TAG_INTENT_CLASS[tag.intent]
+          )}
+        >
           {tag.label}
-        </Badge>
+        </span>
       )}
     </span>
   )

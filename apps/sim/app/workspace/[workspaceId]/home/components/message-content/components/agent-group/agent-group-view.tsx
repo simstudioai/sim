@@ -330,9 +330,7 @@ export function AgentGroupView({
           {activity}
         </ActivityStream>
       )}
-      {error && (
-        <p className='text-caption text-[var(--text-tertiary)]'>{error}</p>
-      )}
+      {error && <p className='text-caption text-[var(--text-tertiary)]'>{error}</p>}
       {activeBrowserTakeover && (
         <div key={activeBrowserTakeover.id} className='animate-stream-fade-in'>
           {renderBrowserTakeover?.(activeBrowserTakeover.reason)}

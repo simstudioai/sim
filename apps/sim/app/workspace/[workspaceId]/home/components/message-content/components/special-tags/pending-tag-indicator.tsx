@@ -1,3 +1,4 @@
+import { ACTIVITY_LABEL_CLASS } from '@/components/ui/activity-status'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 
 interface PendingTagIndicatorProps {
@@ -11,9 +12,7 @@ interface PendingTagIndicatorProps {
 export function PendingTagIndicator({ label }: PendingTagIndicatorProps) {
   return (
     <div role='status' className='animate-stream-fade-in'>
-      <ShimmerText className='text-base leading-5 [--shimmer-rest:var(--text-tertiary)]'>
-        {label}
-      </ShimmerText>
+      <ShimmerText className={ACTIVITY_LABEL_CLASS}>{label}</ShimmerText>
     </div>
   )
 }
