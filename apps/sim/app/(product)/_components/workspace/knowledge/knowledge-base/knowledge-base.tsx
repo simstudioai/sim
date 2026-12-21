@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
+import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -18,6 +18,7 @@ import {
   usePageCommands,
 } from '@/app/(product)/_components/command-menu/page-commands'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
+import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { AddConnectorModal } from '@/app/(product)/_components/workspace/knowledge/add-connector-modal/add-connector-modal'
 import { AddDocumentsModal } from '@/app/(product)/_components/workspace/knowledge/add-documents-modal/add-documents-modal'
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
@@ -47,9 +48,9 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import {
-  LiveWorkspacePage,
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
@@ -70,7 +71,6 @@ import {
   useDebouncedSearchSetter,
   useDeleteDocument,
   useDeleteKnowledgeBase,
-  useFolderMap,
   useKnowledgeBase,
   useKnowledgeBaseDocuments,
   useKnowledgeBaseRecord,
@@ -86,8 +86,8 @@ import {
   useConnectorList,
   useOAuthReturnForKBConnectors,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const DOCUMENTS_PER_PAGE = 50
@@ -211,7 +211,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const total = list.pagination.total
   const pageCount = Math.max(1, Math.ceil(total / DOCUMENTS_PER_PAGE))
   const tagDefinitions = useTagDefinitionsQuery(knowledgeBaseId).data ?? []
-  const folders = useFolderMap(workspaceId, 'knowledge_base').data
 
   const updateDocument = useUpdateDocument()
   const deleteDocument = useDeleteDocument()
@@ -467,7 +466,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     onSelect: () => setBulkDeleting(true),
   })
 
-  const name = knowledgeBase?.name
   const canDeleteBase = Boolean(
     knowledgeBase && canEdit && (!knowledgeBase.isSearchIndex || access.canAdmin)
   )
@@ -515,16 +513,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       onSelect: () => setDeletingBase(true),
     })
 
-  const trail: BreadcrumbItem[] = [
-    { id: 'root', label: 'Knowledge bases', href: knowledgeListHref(workspaceId, null, hrefFor) },
-    ...folderChain(folders, knowledgeBase?.folderId).map((folder) => ({
-      id: folder.id,
-      label: folder.name,
-      href: knowledgeListHref(workspaceId, folder.id, hrefFor),
-    })),
-    ...(name ? [{ id: knowledgeBaseId, label: name, actions: baseActions }] : []),
-  ]
-
   const sortActions: MenuAction[] = SORTS.flatMap((group) =>
     (group.column === 'filename' ? (['asc', 'desc'] as const) : (['desc', 'asc'] as const)).map(
       (direction, index) => ({
@@ -551,14 +539,10 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           onValueChange={setSearch}
         />
       }
-      trail={
-        <div className={styles.trail}>
-          <Breadcrumbs label='Location' items={trail} />
-        </div>
-      }
     >
       <Menu
         label='Status'
+        triggerSize='default'
         options={STATUS_OPTIONS}
         value={enabled}
         onValueChange={(value) => {
@@ -580,32 +564,50 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           }}
         />
       )}
-      <Menu label='Sort documents' icon='I050' actions={sortActions} />
-      {canExport && (
-        <Button
-          size='sm'
-          iconLeft='I049'
-          onClick={() => downloadKnowledgeBaseExport(knowledgeBaseId)}
-        >
-          Export
-        </Button>
-      )}
-      {canAddConnector && canEdit && (
-        <Button
-          size='sm'
-          iconLeft='I074'
-          disabled={!knowledgeBase}
-          onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
-        >
-          New connector
-        </Button>
-      )}
-      {canUploadDocuments && canEdit && (
-        <Button size='sm' iconLeft='I117' onClick={() => setUploading(true)}>
-          New documents
-        </Button>
-      )}
+      <Menu label='Sort documents' icon='I050' triggerSize='default' actions={sortActions} />
     </ControlBar>
+  )
+
+  const subject = knowledgeBase && (
+    <DirectorySubject
+      leading={<Icon name='I082' />}
+      title={knowledgeBase.name}
+      detail={
+        knowledgeBase.docCount === undefined
+          ? undefined
+          : plural(knowledgeBase.docCount, 'document')
+      }
+      actions={
+        <>
+          {canExport && (
+            <Button iconLeft='I049' onClick={() => downloadKnowledgeBaseExport(knowledgeBaseId)}>
+              Export
+            </Button>
+          )}
+          {canAddConnector && canEdit && (
+            <Button
+              iconLeft='I074'
+              onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
+            >
+              New connector
+            </Button>
+          )}
+          {canUploadDocuments && canEdit && (
+            <Button iconLeft='I117' onClick={() => setUploading(true)}>
+              New documents
+            </Button>
+          )}
+          {baseActions.length > 0 && (
+            <Menu
+              label='Knowledge base options'
+              icon='I108'
+              triggerSize='default'
+              actions={baseActions}
+            />
+          )}
+        </>
+      }
+    />
   )
 
   const documentsRead = list.error ? (
@@ -633,12 +635,12 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
 
   return (
     <>
-      <LiveWorkspacePage
-        workspaceId={workspaceId}
-        current='knowledge'
-        layout='fill'
+      <WorkspaceRecordPage
+        back={{ href: knowledgeListHref(workspaceId, knowledgeBase?.folderId ?? null, hrefFor) }}
+        subject={subject}
         controls={controls}
         read={record.read}
+        layout='fill'
       >
         <div className={styles.frame}>
           <div className={styles.split}>
@@ -708,7 +710,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
             )}
           </div>
         </div>
-      </LiveWorkspacePage>
+      </WorkspaceRecordPage>
 
       <BaseTagsModal
         open={tagsOpen}

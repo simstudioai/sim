@@ -21,17 +21,6 @@
   padding-inline: var(--ui-page-inline-gutter);
   border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
 }
-.runStatus {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-action-gap);
-}
-.runCount {
-  padding-inline: var(--spacing-4);
-  color: var(--ui-secondary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .actionBar {
   position: absolute;
   inset-block-end: var(--spacing-24);

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, type ReactNode, useContext, useMemo } from 'react'
+import { type ComponentProps, createContext, type ReactNode, useContext, useMemo } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
@@ -8,7 +8,10 @@ import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { PageColumn } from '@sim/emcn-platform/page-column'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
-import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
+import {
+  DirectoryBack,
+  DirectoryHeading,
+} from '@/app/(product)/_components/resource-directory/resource-directory'
 import styles from '@/app/(product)/_components/workspace/workspace-page/workspace-page.module.css'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import {
@@ -192,6 +195,95 @@ export function WorkspacePage({
           {toolbar}
           {content}
         </div>
+      </main>
+    </PageColumn>
+  )
+}
+
+interface WorkspaceRecordPageProps {
+  /**
+   * Where Back goes, the list or folder holding the record, and what runs first, such as asking
+   * before unsaved changes are lost. A chat panel tab draws no Back.
+   */
+  back: Extract<ComponentProps<typeof DirectoryBack>, { href: string }>
+  /** The record as a read-only `DirectorySubject`, its actions on the right. */
+  subject: ReactNode
+  /** The record's control bar, beneath the subject: filters, sort and the content's own actions. */
+  controls: ReactNode
+  /** The record's read; the subject, controls and content paint together once it is ready. */
+  read: WorkspaceRead
+  /**
+   * `fill` bounds the content to the space below the controls, in the column; `canvas` does the
+   * same across the pane's full width, for a working surface such as a table grid.
+   */
+  layout: 'fill' | 'canvas'
+  children: ReactNode
+}
+
+/**
+ * A workspace record (a table, a knowledge base, a document) as a details page, as Connect's are
+ * (docs/platform-brief.md L405–407): Back at page-y where a tab's heading sits, so nothing above
+ * the content moves between a list and its record, then the record's subject row and its control
+ * bar, `--gap-block` apart, then its content. The subject, controls and content paint together
+ * when the read settles, so the controls never shift down under a late subject.
+ */
+export function WorkspaceRecordPage({
+  back,
+  subject,
+  controls,
+  read,
+  layout,
+  children,
+}: WorkspaceRecordPageProps) {
+  const embedded = useEmbeddedWorkspacePage()
+  const ready = read.status === 'ready'
+  const content =
+    read.status === 'error' ? (
+      <FailureNotice message={read.message} retrying={read.retrying} onRetry={read.onRetry} />
+    ) : (
+      ready && children
+    )
+  if (embedded)
+    return (
+      <div className={styles.embedded}>
+        {ready && (
+          <div className={styles.embeddedControls}>
+            {subject}
+            {controls}
+          </div>
+        )}
+        <div
+          className={
+            layout === 'canvas'
+              ? styles.embeddedContent
+              : `${styles.embeddedContent} ${styles.embeddedInset}`
+          }
+        >
+          {content}
+        </div>
+      </div>
+    )
+  const chrome = (
+    <>
+      <DirectoryBack href={back.href} onNavigate={back.onNavigate} />
+      {ready && subject}
+      {ready && controls}
+    </>
+  )
+  if (layout === 'canvas')
+    return (
+      <main className={styles.canvasPage}>
+        <PageColumn>
+          <div className={styles.canvasChrome}>{chrome}</div>
+        </PageColumn>
+        <div className={styles.canvasContent}>{content}</div>
+      </main>
+    )
+  return (
+    <PageColumn>
+      <main className={styles.page} data-bounded=''>
+        {chrome}
+        <div className={styles.fillContent}>{content}</div>
       </main>
     </PageColumn>
   )

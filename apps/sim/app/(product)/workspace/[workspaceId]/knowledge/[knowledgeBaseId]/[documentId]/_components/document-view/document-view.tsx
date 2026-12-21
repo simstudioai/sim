@@ -2,8 +2,8 @@
 
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
+import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -15,12 +15,12 @@ import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
+import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { DocumentTagsModal } from '@/app/(product)/_components/workspace/knowledge/document-tags-modal/document-tags-modal'
 import {
   documentHref,
   formatTokenCount,
   knowledgeBaseHref,
-  knowledgeListHref,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
 import {
   type ResourceColumn,
@@ -28,7 +28,7 @@ import {
   ResourceTable,
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { WorkspaceRecordPage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   type ChunkData,
@@ -46,13 +46,11 @@ import {
   useDocumentChunkSearchQuery,
   useDocumentChunks,
   useDocumentRecord,
-  useFolderMap,
   useKnowledgeBase,
   useUpdateChunk,
   useUpdateDocument,
   useUrlSort,
 } from '@/app/(product)/_lib/data/knowledge'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import {
@@ -143,7 +141,6 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   const knowledgeBase = base.knowledgeBase
   const document = useDocument(knowledgeBaseId, documentId).document
   const record = useDocumentRecord(knowledgeBaseId, documentId)
-  const folders = useFolderMap(workspaceId, 'knowledge_base').data
   const list = useDocumentChunks(
     knowledgeBaseId,
     documentId,
@@ -424,60 +421,6 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     })
   }
 
-  const name = document?.filename
-  const trail: BreadcrumbItem[] = [
-    { id: 'root', label: 'Knowledge bases', href: knowledgeListHref(workspaceId, null, hrefFor) },
-    ...folderChain(folders, knowledgeBase?.folderId).map((folder) => ({
-      id: folder.id,
-      label: folder.name,
-      href: knowledgeListHref(workspaceId, folder.id, hrefFor),
-    })),
-    ...(knowledgeBase
-      ? [
-          {
-            id: knowledgeBaseId,
-            label: knowledgeBase.name,
-            href: knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
-          },
-        ]
-      : []),
-    ...(name
-      ? [
-          editing
-            ? {
-                id: documentId,
-                label: name,
-                href: documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor),
-              }
-            : {
-                id: documentId,
-                label: name,
-                actions: canEdit
-                  ? [
-                      { id: 'rename', label: 'Rename', onSelect: () => setRenaming(true) },
-                      { id: 'tags', label: 'Tags', onSelect: () => setTagging(true) },
-                      {
-                        id: 'delete',
-                        label: 'Delete',
-                        destructive: true,
-                        separatorBefore: true,
-                        onSelect: () => setDeletingDocument(true),
-                      },
-                    ]
-                  : undefined,
-              },
-        ]
-      : []),
-    ...(editing && name
-      ? [
-          {
-            id: 'chunk',
-            label: creating ? 'New chunk' : openChunk ? `Chunk #${openChunk.chunkIndex}` : '…',
-          },
-        ]
-      : []),
-  ]
-
   const editorSaveLabel = (() => {
     const current = creating ? createStatus : saveStatus
     if (current === 'saving') return creating ? 'Creating…' : 'Saving…'
@@ -513,19 +456,13 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   ]
 
   /**
-   * A crumb that leaves the route takes an unsaved chunk with it, so it asks first. The guard
-   * catches clicks on the trail's links before Next navigates.
+   * Back from an open or new chunk closes the editor in place; with unsaved edits it asks first, so
+   * the chunk is never lost to a click.
    */
-  const trailGuard = (event: MouseEvent) => {
-    if (!editing || !dirty) return
-    const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-    if (!link) return
+  const closeEditorBack = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!editing) return
     event.preventDefault()
-    const href = link.getAttribute('href') ?? ''
-    guard(() => {
-      if (href === documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor)) closeEditor()
-      else router.push(href)
-    })
+    guard(closeEditor)
   }
 
   const controls = (
@@ -540,11 +477,6 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
             onValueChange={setSearch}
           />
         ) : undefined
-      }
-      trail={
-        <div className={styles.trail} onClickCapture={trailGuard}>
-          <Breadcrumbs label='Location' items={trail} />
-        </div>
       }
     >
       {editing ? (
@@ -567,7 +499,6 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           )}
           {(creating || editable) && (
             <Button
-              size='sm'
               disabled={!dirty || (creating ? createStatus : saveStatus) === 'saving'}
               onClick={() => void save().catch(() => {})}
             >
@@ -579,6 +510,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         <>
           <Menu
             label='Status'
+            triggerSize='default'
             options={STATUS_OPTIONS}
             value={enabled}
             onValueChange={(value) => {
@@ -589,13 +521,53 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               })
             }}
           />
-          <Menu label='Sort chunks' icon='I050' actions={sortActions} />
-          <Button size='sm' iconLeft='I074' disabled={newChunkDisabled} onClick={startNewChunk}>
-            New chunk
-          </Button>
+          <Menu label='Sort chunks' icon='I050' triggerSize='default' actions={sortActions} />
         </>
       )}
     </ControlBar>
+  )
+
+  const subject = document && (
+    <DirectorySubject
+      leading={<Icon name='I015' />}
+      title={document.filename}
+      detail={
+        editing
+          ? creating
+            ? 'New chunk'
+            : openChunk
+              ? `Chunk #${openChunk.chunkIndex}`
+              : undefined
+          : chunks(document.chunkCount)
+      }
+      actions={
+        !editing && (
+          <>
+            <Button iconLeft='I074' disabled={newChunkDisabled} onClick={startNewChunk}>
+              New chunk
+            </Button>
+            {canEdit && (
+              <Menu
+                label='Document options'
+                icon='I108'
+                triggerSize='default'
+                actions={[
+                  { id: 'rename', label: 'Rename', onSelect: () => setRenaming(true) },
+                  { id: 'tags', label: 'Tags', onSelect: () => setTagging(true) },
+                  {
+                    id: 'delete',
+                    label: 'Delete',
+                    destructive: true,
+                    separatorBefore: true,
+                    onSelect: () => setDeletingDocument(true),
+                  },
+                ]}
+              />
+            )}
+          </>
+        )
+      }
+    />
   )
 
   const listViewport = useRef<HTMLDivElement | null>(null)
@@ -758,15 +730,20 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
 
   return (
     <>
-      <LiveWorkspacePage
-        workspaceId={workspaceId}
-        current='knowledge'
-        layout='fill'
+      <WorkspaceRecordPage
+        back={{
+          href: editing
+            ? documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor)
+            : knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
+          onNavigate: closeEditorBack,
+        }}
+        subject={subject}
         controls={controls}
         read={record.read}
+        layout='fill'
       >
         {content}
-      </LiveWorkspacePage>
+      </WorkspaceRecordPage>
       <AlertDialog
         target={pendingAction}
         onClose={() => setPendingAction(null)}

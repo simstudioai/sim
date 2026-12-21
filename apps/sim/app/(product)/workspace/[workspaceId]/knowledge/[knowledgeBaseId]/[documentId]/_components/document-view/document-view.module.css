@@ -17,10 +17,3 @@
   justify-content: flex-end;
   padding-block-start: var(--gap-form);
 }
-/* The trail takes the width the controls leave it; a long chunk trail never widens the page. */
-.trail {
-  display: flex;
-  flex: 1;
-  min-inline-size: 0;
-  contain: inline-size;
-}

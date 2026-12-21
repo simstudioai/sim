@@ -10959,7 +10959,7 @@
       "src/components/control-bar/control-bar.module.css": {
         "actions": "675d6c22f242",
         "controls": "7355574c06f4",
-        "leading": "3ee624d253b0",
+        "leading": "d5006746b3a2",
         "search": "8af072856e35",
         "trail": "73895a4d9b6c"
       },
@@ -10995,7 +10995,7 @@
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",
       "src/components/composer-input/suggestions.module.css": "42c3d79d3568",
       "src/components/composer-input/suggestions.tsx": "da5c6d623ad8",
-      "src/components/control-bar/control-bar.module.css": "8a860d90e079",
+      "src/components/control-bar/control-bar.module.css": "c5bdab814fc5",
       "src/components/control-bar/control-bar.tsx": "0531127d087b",
       "src/components/destination-tabs/destination-tabs.module.css": "5ba614835e8b",
       "src/components/destination-tabs/destination-tabs.tsx": "4ffc1dd99c62",

@@ -49,7 +49,6 @@ export {
   useKnowledgeBaseDocuments,
 } from '@/hooks/kb/use-knowledge'
 export { KnowledgeUploadError, useKnowledgeUpload } from '@/hooks/knowledge/use-knowledge-upload'
-export { useFolderMap } from '@/hooks/queries/folders'
 export {
   type DocumentTagFilter,
   downloadKnowledgeBaseExport,

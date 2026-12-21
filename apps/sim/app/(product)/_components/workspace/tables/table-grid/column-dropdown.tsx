@@ -1,11 +1,11 @@
 'use client'
 
 import { Icon } from '@sim/emcn/icon'
-import { Menu, type MenuAction } from '@sim/emcn/menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
 import styles from '@/app/(product)/_components/workspace/tables/table-grid/table-grid.module.css'
 import { prefetchWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
-import { type ColumnDefinition, LOCK_TOOLTIPS } from '@/app/(product)/_lib/data/tables'
+import type { ColumnDefinition } from '@/app/(product)/_lib/data/tables'
 
 interface NewColumnActionsInput {
   columns: readonly ColumnDefinition[]
@@ -87,45 +87,5 @@ export function NewColumnHeader({ disabled, onOpen }: NewColumnHeaderProps) {
         </button>
       </div>
     </th>
-  )
-}
-
-interface ColumnDropdownProps {
-  columns: readonly ColumnDefinition[]
-  /** A schema lock disables the action and explains why on hover or focus. */
-  blocked: boolean
-  onPickType: (type: ColumnDefinition['type']) => void
-  onPickWorkflow: () => void
-  onPickEnrichment: () => void
-}
-
-/** New column in the control bar, the page's create action, opening the same menu as the header. */
-export function ColumnDropdown({
-  columns,
-  blocked,
-  onPickType,
-  onPickWorkflow,
-  onPickEnrichment,
-}: ColumnDropdownProps) {
-  return (
-    <Menu
-      label='New column'
-      triggerSize='sm'
-      triggerVariant='outline'
-      disabled={blocked}
-      disabledReason={blocked ? LOCK_TOOLTIPS.schema : undefined}
-      actions={() =>
-        newColumnActions({
-          columns,
-          blockedReason: undefined,
-          onPickType,
-          onPickWorkflow,
-          onPickEnrichment,
-        })
-      }
-      onOpenChange={(open) => {
-        if (open) prefetchWorkflowPanel()
-      }}
-    />
   )
 }

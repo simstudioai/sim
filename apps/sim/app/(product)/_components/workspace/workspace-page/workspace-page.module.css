@@ -80,8 +80,12 @@
   gap: var(--gap-icon);
   padding-block-start: var(--gap-icon);
 }
+/* A record's subject row sits over its controls there, `--gap-icon` apart as tabs and controls are. */
 .embeddedControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
+  gap: var(--gap-icon);
   padding-inline: calc(var(--padding-control) + var(--padding-control));
 }
 .embeddedContent {

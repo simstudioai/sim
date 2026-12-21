@@ -1,0 +1,8 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The chips sit `--gap-item` apart as the
+ * control bar's buttons do, on one line that scrolls rather than wrapping. */
+.chips {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+  inline-size: max-content;
+}

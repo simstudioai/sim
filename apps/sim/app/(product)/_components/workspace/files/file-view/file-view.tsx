@@ -1,12 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Icon, type IconName } from '@sim/emcn/icon'
-import type { MenuAction } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
@@ -37,9 +35,9 @@ import { FileAccess } from '@/app/(product)/_components/workspace/files/file-acc
 import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
 import {
-  LiveWorkspacePage,
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
   type FileDownloadSource,
@@ -64,9 +62,8 @@ import {
   type WorkspaceFileRecord,
   workspaceFileRecordState,
 } from '@/app/(product)/_lib/data/files'
-import { useResourceListAccess, useWorkspaceFileFolders } from '@/app/(product)/_lib/data/folders'
+import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 
 interface FileViewProps {
   workspaceId: string
@@ -90,6 +87,11 @@ function fileIcon(file: WorkspaceFileRecord): IconName {
   return 'I015'
 }
 
+/** The file's kind and size, under its name in the subject row. */
+function fileDetail(file: WorkspaceFileRecord) {
+  return `${fileBrowserTypeLabel(file.type, file.name)} · ${formatFileSize(file.size, { includeBytes: true })}`
+}
+
 /** Edit → Split → Preview for a previewable text file, a two-way toggle otherwise. */
 function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
   const streamOnly = isCsvStreamOnly(file)
@@ -98,15 +100,14 @@ function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
   const inlineMarkdown = isMarkdownFile(file)
   const simPage = file.type === SIM_PAGE_CONTENT_TYPE
   if (canEditText && canPreview && !inlineMarkdown && !simPage) {
-    if (mode === 'editor') return { label: 'Split', icon: 'I038' as const, next: 'split' as const }
-    if (mode === 'split')
-      return { label: 'Preview', icon: 'eye' as const, next: 'preview' as const }
-    return { label: 'Edit', icon: 'I036' as const, next: 'editor' as const }
+    if (mode === 'editor') return { label: 'Split', next: 'split' as const }
+    if (mode === 'split') return { label: 'Preview', next: 'preview' as const }
+    return { label: 'Edit', next: 'editor' as const }
   }
   if (canPreview && !inlineMarkdown && !simPage) {
     return mode === 'preview'
-      ? { label: 'Edit', icon: 'I036' as const, next: 'editor' as const }
-      : { label: 'Preview', icon: 'eye' as const, next: 'preview' as const }
+      ? { label: 'Edit', next: 'editor' as const }
+      : { label: 'Preview', next: 'preview' as const }
   }
   return null
 }
@@ -132,7 +133,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const [{ fileTab }, setFileView] = useQueryStates(fileViewParams, fileViewUrlKeys)
   /** `?new=1` is read once: it opens the editor for a file just created, then leaves the URL. */
   const [composing] = useState(isNewFile)
-  const { data: folders } = useWorkspaceFileFolders(workspaceId)
   const deriveTitle = useDeriveFileTitle(workspaceId)
   const addToChat = useAddToChat()
   const deleteFile = useDeleteWorkspaceFile()
@@ -214,97 +214,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     void copy(fileAbsoluteHref(workspaceId, fileId))
   }, [copy, workspaceId, fileId])
 
-  const folderById = useMemo(
-    () => Object.fromEntries((folders ?? []).map((folder) => [folder.id, folder])),
-    [folders]
-  )
-
-  const trail = useMemo((): BreadcrumbItem[] => {
-    const commands: MenuAction[] = [
-      { id: 'download', label: 'Download', icon: 'I049', onSelect: () => void download() },
-      { id: 'copy-link', label: 'Copy link', icon: 'link', onSelect: copyLink },
-      ...(access.canEdit
-        ? [
-            {
-              id: 'rename',
-              label: 'Rename',
-              icon: 'I036' as const,
-              onSelect: () => setDialog('rename'),
-            },
-            ...(canShare
-              ? [
-                  {
-                    id: 'share',
-                    label: 'Share',
-                    icon: 'I030' as const,
-                    onSelect: () => setDialog('share'),
-                  },
-                ]
-              : []),
-            {
-              id: 'delete',
-              label: 'Delete',
-              destructive: true,
-              separatorBefore: true,
-              onSelect: () => setDialog('delete'),
-            },
-          ]
-        : []),
-    ]
-    return [
-      { id: 'files', label: 'Files', href: filesListHref(workspaceId, null) },
-      ...folderChain(folderById, file?.folderId).map((folder) => ({
-        id: folder.id,
-        label: folder.name,
-        href: filesListHref(workspaceId, folder.id),
-      })),
-      ...(file ? [{ id: file.id, label: file.name, actions: commands }] : []),
-    ]
-  }, [workspaceId, folderById, file, access.canEdit, canShare, download, copyLink])
-
   const modeAction = file ? nextModeAction(file, previewMode) : null
-
-  const controls = (
-    <ControlBar trail={<Breadcrumbs label='Location' items={trail} />}>
-      {file && (
-        <>
-          <FileDocAvatars />
-          {modeAction && (
-            <Button
-              size='sm'
-              iconLeft={modeAction.icon}
-              onClick={() => setChosenMode(modeAction.next)}
-            >
-              {modeAction.label}
-            </Button>
-          )}
-          <Button size='sm' iconLeft={linkCopied ? 'I072' : 'link'} onClick={copyLink}>
-            {linkCopied ? 'Copied' : 'Copy link'}
-          </Button>
-          <Button size='sm' iconLeft='I049' onClick={() => void download()}>
-            Download
-          </Button>
-          {access.canEdit && (
-            <>
-              {canShare && (
-                <Button size='sm' iconLeft='I030' onClick={() => setDialog('share')}>
-                  Share
-                </Button>
-              )}
-              <Button
-                variant='destructive'
-                size='sm'
-                iconLeft='I061'
-                onClick={() => setDialog('delete')}
-              >
-                Delete
-              </Button>
-            </>
-          )}
-        </>
-      )}
-    </ControlBar>
-  )
 
   if (recordState === 'missing' && !embedded && !leaving) notFound()
   if (recordState === 'missing' && embedded)
@@ -356,14 +266,32 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     </>
   )
 
+  const modeButton = modeAction && (
+    <Button onClick={() => setChosenMode(modeAction.next)}>{modeAction.label}</Button>
+  )
+
   return (
     <FileDocRoomProvider>
       {embedded ? (
-        <LiveWorkspacePage
-          workspaceId={workspaceId}
-          current='files'
+        <WorkspaceRecordPage
+          back={{ href: filesListHref(workspaceId, file?.folderId) }}
+          subject={
+            file && (
+              <DirectorySubject
+                leading={<Icon name={fileIcon(file)} />}
+                title={file.name}
+                detail={fileDetail(file)}
+                actions={
+                  <>
+                    <FileDocAvatars />
+                    {subjectActions}
+                  </>
+                }
+              />
+            )
+          }
+          controls={modeButton && <ControlBar>{modeButton}</ControlBar>}
           layout='fill'
-          controls={controls}
           read={
             recordState === 'failed'
               ? {
@@ -378,7 +306,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           }
         >
           {viewer}
-        </LiveWorkspacePage>
+        </WorkspaceRecordPage>
       ) : (
         <DirectoryPage>
           <DirectoryBack href={filesListHref(workspaceId, file?.folderId)} />
@@ -394,7 +322,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
               <DirectorySubject
                 leading={<Icon name={fileIcon(file)} />}
                 title={file.name}
-                detail={`${fileBrowserTypeLabel(file.type, file.name)} · ${formatFileSize(file.size, { includeBytes: true })}`}
+                detail={fileDetail(file)}
                 actions={subjectActions}
               />
               <Tabs
@@ -405,11 +333,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
                   fileTab === 'details' && (
                     <>
                       <FileDocAvatars />
-                      {modeAction && (
-                        <Button onClick={() => setChosenMode(modeAction.next)}>
-                          {modeAction.label}
-                        </Button>
-                      )}
+                      {modeButton}
                     </>
                   )
                 }

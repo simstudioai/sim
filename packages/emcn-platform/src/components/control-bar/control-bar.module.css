@@ -8,10 +8,12 @@
   justify-content: space-between;
   gap: var(--gap-icon);
 }
+/* The leading edge takes the line's free space, so what it holds (chips) scrolls with the edge fade
+ * before the bar wraps; it wraps onto its own line only below a menu's width. */
 .leading {
   display: flex;
   align-items: center;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-inline-size: min(var(--size-menu), 100%);
   gap: var(--gap-item);
 }

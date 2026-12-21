@@ -1,11 +1,4 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). */
-/* The trail takes the width the controls leave it, its crumbs fading rather than overflowing. */
-.trail {
-  display: flex;
-  flex: 1;
-  min-inline-size: 0;
-  contain: inline-size;
-}
 /* The documents and the connectors rail share DetailSplit's frame: each scrolls beside the other. */
 .frame {
   display: flex;

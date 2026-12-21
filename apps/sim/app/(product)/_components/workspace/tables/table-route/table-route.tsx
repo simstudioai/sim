@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { AvatarGroup } from '@sim/emcn/avatar'
-import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
+import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import dynamic from 'next/dynamic'
@@ -14,7 +14,7 @@ import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
-import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
+import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
   type ColumnConfig,
   ColumnConfigPanel,
@@ -25,8 +25,8 @@ import { EnrichmentsPanel } from '@/app/(product)/_components/workspace/tables/e
 import { ExecutionDetailsPanel } from '@/app/(product)/_components/workspace/tables/execution-details/execution-details'
 import { LockSettingsModal } from '@/app/(product)/_components/workspace/tables/lock-settings/lock-settings'
 import { RowModal } from '@/app/(product)/_components/workspace/tables/row-modal/row-modal'
+import { TableChips } from '@/app/(product)/_components/workspace/tables/table-chips/table-chips'
 import { TableFilter } from '@/app/(product)/_components/workspace/tables/table-filter/table-filter'
-import { ColumnDropdown } from '@/app/(product)/_components/workspace/tables/table-grid/column-dropdown'
 import {
   type SelectionSnapshot,
   TableGrid,
@@ -43,11 +43,11 @@ import {
 import { loadWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
 import type { WorkflowConfig } from '@/app/(product)/_components/workspace/tables/workflow-panel/workflow-panel'
 import {
-  LiveWorkspacePage,
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
+import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useSocket } from '@/app/(product)/_lib/data/realtime'
 import {
@@ -85,8 +85,8 @@ import {
   withCellValueFilter,
 } from '@/app/(product)/_lib/data/tables'
 import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
@@ -526,13 +526,6 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const handleAddColumnOfType = (type: ColumnDefinition['type']) => {
     onOpenColumnConfig({ mode: 'create', proposedName: generateColumnName(columns), type })
   }
-  const handleAddWorkflowColumn = () => {
-    onOpenWorkflowConfig({
-      mode: 'create',
-      kind: 'manual',
-      proposedName: generateColumnName(columns),
-    })
-  }
 
   /** Explains a refused table mutation, with a way to the settings for admins. */
   const showBlockedToast = useCallback(
@@ -621,9 +614,6 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         : workspacePath(workspaceId, 'tables')
     )
 
-  const { data: folderMap } = useFolderMap(workspaceId, 'table')
-  const chain = folderChain(folderMap, tableData?.folderId)
-
   const tableActions: MenuAction[] = tableData
     ? [
         {
@@ -655,16 +645,6 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         },
       ]
     : []
-
-  const trail = (
-    <Breadcrumbs
-      label='Location'
-      items={[
-        ...folderTrail({ rootLabel: 'Tables', chain, hrefFor: tablesHref }),
-        ...(tableData ? [{ id: tableData.id, label: tableData.name, actions: tableActions }] : []),
-      ]}
-    />
-  )
 
   const canMutateSchema = canEdit && !tableData?.locks.schemaLocked
   const activeRuleCount = effectiveFilter ? countRules(effectiveFilter) : 0
@@ -706,68 +686,71 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     ]
   }
 
-  const controls = (
-    <ControlBar trail={trail}>
-      {presenceUsers.length > 0 && (
-        <AvatarGroup
-          label='Viewing this table'
-          people={presenceUsers.map((user) => ({
-            name: user.userName,
-            src: user.avatarUrl ?? undefined,
-          }))}
-        />
-      )}
-      {running && (
-        <span className={styles.runStatus}>
-          <span className={styles.runCount} data-type='T052'>
-            {selection.hasRunningCell ? `${selection.totalRunning} running` : 'Queueing'}
-          </span>
-          {canEdit && (
-            <Button
-              size='sm'
-              iconLeft='I035'
-              disabled={cancelRunsMutation.isPending}
-              onClick={onStopAll}
-            >
+  const runStatus =
+    running && (selection.hasRunningCell ? `${selection.totalRunning} running` : 'Queueing')
+
+  const subject = tableData && (
+    <DirectorySubject
+      leading={<Icon name='I033' />}
+      title={tableData.name}
+      detail={[plural(tableData.rowCount, 'row'), runStatus].filter(Boolean).join(' · ')}
+      actions={
+        <>
+          {presenceUsers.length > 0 && (
+            <AvatarGroup
+              label='Viewing this table'
+              people={presenceUsers.map((user) => ({
+                name: user.userName,
+                src: user.avatarUrl ?? undefined,
+              }))}
+            />
+          )}
+          {running && canEdit && (
+            <Button iconLeft='I035' disabled={cancelRunsMutation.isPending} onClick={onStopAll}>
               {cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}
             </Button>
           )}
-        </span>
-      )}
+          {canExport && (
+            <Button iconLeft='I049' disabled={tableData.rowCount === 0} onClick={exportTableCsv}>
+              Export CSV
+            </Button>
+          )}
+          <Menu label='Table options' icon='I108' triggerSize='default' actions={tableActions} />
+        </>
+      }
+    />
+  )
+
+  const controls = (
+    <ControlBar
+      leading={
+        (activeRuleCount > 0 || sortColumn) && (
+          <TableChips
+            columns={columns}
+            filter={effectiveFilter}
+            onFilterChange={replaceFilter}
+            onEditFilter={() => setFilterOpen(true)}
+            sort={sortColumn ? { column: sortColumn, direction: sortDirection } : null}
+            onSortChange={handleSortColumn}
+            onClearSort={handleClearSort}
+          />
+        )
+      }
+    >
       <Button
-        size='sm'
         iconLeft='filter'
         selected={filterOpen}
         onClick={() => setFilterOpen((open) => !open)}
       >
-        {activeRuleCount > 0 ? `Filter ${activeRuleCount}` : 'Filter'}
+        Filter
       </Button>
-      <Menu label='Sort' triggerSize='sm' actions={sortActions} />
       <ColumnsMenu
         columns={columns}
         workflowGroups={tableWorkflowGroups}
         hiddenColumns={effectiveHiddenColumns}
         onChange={handleHiddenColumnsChange}
       />
-      {canExport && (
-        <Button
-          size='sm'
-          iconLeft='I049'
-          disabled={!tableData || tableData.rowCount === 0}
-          onClick={exportTableCsv}
-        >
-          Export CSV
-        </Button>
-      )}
-      {canEdit && (
-        <ColumnDropdown
-          columns={columns}
-          blocked={!canMutateSchema}
-          onPickType={handleAddColumnOfType}
-          onPickWorkflow={handleAddWorkflowColumn}
-          onPickEnrichment={onOpenEnrichments}
-        />
-      )}
+      <Menu label='Sort' icon='I050' triggerSize='default' actions={sortActions} />
     </ControlBar>
   )
 
@@ -789,12 +772,12 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     )
 
   return (
-    <LiveWorkspacePage
-      workspaceId={workspaceId}
-      current='tables'
-      layout='canvas'
+    <WorkspaceRecordPage
+      back={{ href: tablesHref(tableData?.folderId ?? null) }}
+      subject={subject}
       controls={controls}
       read={record.read}
+      layout='canvas'
     >
       <div className={styles.workspace}>
         <div className={styles.main}>
@@ -1073,7 +1056,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           locks={tableData.locks}
         />
       )}
-    </LiveWorkspacePage>
+    </WorkspaceRecordPage>
   )
 }
 

@@ -7,7 +7,7 @@ interface ControlBarProps {
   search?: ReactNode
   /** Where the reader is: the breadcrumb trail, to the right of search. */
   trail?: ReactNode
-  /** A choice or label on the leading edge, at its text width as Home's period is. */
+  /** What the content is narrowed to, such as applied filters as chips, scrolling on the leading edge. */
   leading?: ReactNode
   /** Filters, sort, status text and actions, toward the trailing edge. */
   children?: ReactNode
