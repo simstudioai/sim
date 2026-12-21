@@ -76,6 +76,7 @@ SCIM's production app uses a `sim.ai` fixture hostname mapped to loopback, since
 - Public routes are plain HTTP, independent of browser and viewport. Their complete suite runs once in the public-routes job, instead of repeating in each of four mobile shards.
 - The MCP suite retains host isolation, ownership challenge, discovery, API catalogs, and unknown-page and API 404 behavior; the root and its redirects belong to the public-routes job.
 - CLI CI uses one cold/warm-up iteration and one measured iteration instead of three identical measured repetitions. Both retain run completion, selected output, file-reference size, trace, and omitted-workflow-snapshot assertions. The standalone benchmark keeps its configurable sample size.
+- The CLI group also locks what 14 hot API requests answer and how many Postgres round trips each costs (`apps/sim/scripts/test-api-contract-e2e.ts`). Its app reaches Postgres through a relay that counts them. An intended change copies the new values from the report's `observed` into `apps/sim/scripts/fixtures/api-contract.json`.
 - A precompiled Electron app needs no route-compilation warm-up, which repeated read/import/chat-switch/Stop flows before each shard. The actual acceptance tests still exercise those behaviors.
 
 The long-import and lease-expiration checks remain: they prove distinct survival/uncertain-outcome behavior across real process failure. Likewise, the two integration provision paths remain because migrations create constraints/triggers that schema push does not.

@@ -60,7 +60,12 @@ const connectionInput = {
   privateKey: null,
   passphrase: null,
 }
-const context = { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
+const context = {
+  userId: 'user-1',
+  workspaceId: 'workspace-1',
+  fileReader: () => null,
+  requestId: 'request-1',
+}
 
 describe('SFTP operations', () => {
   beforeEach(() => {

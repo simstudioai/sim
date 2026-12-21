@@ -154,11 +154,12 @@ async function cancelInvitationWithActor({
   })
   const inv = result.invitation
   const scoped = input.workspaceId
+  const attribution = resolvePrincipalAuditAttribution(principal)
   recordAudit({
     workspaceId: scoped ?? inv.grants[0]?.workspaceId ?? null,
-    actorId,
-    actorName: actor?.name ?? undefined,
-    actorEmail: actor?.email ?? undefined,
+    actorId: attribution.actorId,
+    actorName: attribution.actorId ? (actor?.name ?? undefined) : attribution.actorName,
+    actorEmail: attribution.actorId ? (actor?.email ?? undefined) : undefined,
     action:
       scoped || inv.kind === 'workspace'
         ? AuditAction.INVITATION_REVOKED
@@ -174,7 +175,7 @@ async function cancelInvitationWithActor({
     metadata: scoped
       ? {
           operation: operation.id,
-          actor: resolvePrincipalAuditAttribution(principal).actor,
+          actor: attribution.actor,
           invitationId: input.invitationId,
           targetEmail: inv.email,
           workspaceId: scoped,
@@ -182,7 +183,7 @@ async function cancelInvitationWithActor({
         }
       : {
           operation: operation.id,
-          actor: resolvePrincipalAuditAttribution(principal).actor,
+          actor: attribution.actor,
           invitationId: input.invitationId,
           targetEmail: inv.email,
           targetRole: inv.role,
@@ -219,9 +220,11 @@ async function resendInvitationWithActor({
     actorHoldsGrants: principalHoldsGrants(principal, actorId),
     assertedOrganizationId: input.organizationId,
   })
+  const attribution = resolvePrincipalAuditAttribution(principal)
   recordAudit({
     workspaceId: inv.grants[0]?.workspaceId ?? null,
-    actorId,
+    actorId: attribution.actorId,
+    actorName: attribution.actorName,
     action:
       inv.kind === 'workspace' ? AuditAction.INVITATION_RESENT : AuditAction.ORG_INVITATION_RESENT,
     resourceType:
@@ -230,7 +233,7 @@ async function resendInvitationWithActor({
     description: `Resent ${inv.kind} invitation to ${inv.email}`,
     metadata: {
       operation: operation.id,
-      actor: resolvePrincipalAuditAttribution(principal).actor,
+      actor: attribution.actor,
       invitationId: inv.id,
       targetEmail: inv.email,
       targetRole: inv.role,

@@ -67,6 +67,8 @@ interface BuildPayloadParams {
   workspaceId?: string
   organizationId?: string
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   /** The caller's principal — lets the request carry a workspace inventory read under the caller's own authorization. */
   principal?: Principal
   userMessageId: string
@@ -497,6 +499,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     const { names } = await executeOrganizationSecretUseCase(
       {
         userId,
+        userIsActing: params.userIsActing,
         organizationId: params.organizationId,
         chatId,
         toolCallId: userMessageId,

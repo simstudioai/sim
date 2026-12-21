@@ -441,6 +441,7 @@ describe('buildCopilotRequestPayload', () => {
       const payload = await buildCopilotRequestPayload({
         message: 'Show my dashboard',
         userId: 'actor',
+        userIsActing: true,
         userMessageId: 'message-1',
         workspaceId: 'workspace-1',
         principal,
@@ -473,6 +474,7 @@ describe('buildCopilotRequestPayload', () => {
       const payload = await buildCopilotRequestPayload({
         message: 'Build it',
         userId: 'actor',
+        userIsActing: true,
         userMessageId: 'message-1',
         organizationId: 'org-1',
         principal: { kind: 'session' as const, userId: 'actor' },
@@ -497,6 +499,7 @@ describe('buildCopilotRequestPayload', () => {
       const payload = await buildCopilotRequestPayload({
         message: 'Find the document',
         userId: 'actor',
+        userIsActing: true,
         userMessageId: '11111111-1111-4111-8111-111111111111',
         chatId: '22222222-2222-4222-8222-222222222222',
         mode: 'assistant',
@@ -552,6 +555,7 @@ describe('buildCopilotRequestPayload', () => {
       const payload = await buildCopilotRequestPayload({
         message: 'Use the service',
         userId: 'actor',
+        userIsActing: true,
         userMessageId: 'message',
         chatId: 'chat',
         organizationId: 'org',
@@ -587,6 +591,7 @@ describe('buildCopilotRequestPayload', () => {
     const attachmentParams = {
       message: 'hi',
       userId: 'mallory',
+      userIsActing: true,
       userMessageId: 'msg-1',
       mode: 'agent',
       model: 'claude-opus-4-8',
@@ -689,6 +694,7 @@ describe('buildCopilotRequestPayload', () => {
     const payload = await buildCopilotRequestPayload({
       message: 'debug workspace',
       userId: 'user-1',
+      userIsActing: true,
       userMessageId: '00000000-0000-4000-8000-000000000001',
       mode: 'agent',
       model: 'claude-opus-4-8',
@@ -826,6 +832,7 @@ describe('Assistant payload', () => {
     const payload = await buildCopilotRequestPayload({
       message: '',
       userId: 'user-1',
+      userIsActing: true,
       userMessageId: 'message-1',
       organizationId: 'org-1',
       mode: 'assistant',
@@ -844,6 +851,7 @@ describe('Assistant payload', () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Find the policy',
       userId: 'user-1',
+      userIsActing: true,
       userMessageId: 'message-1',
       organizationId: 'org-1',
       mode: 'assistant',
@@ -865,6 +873,7 @@ describe('Assistant payload', () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Find it and update it',
       userId: 'user-1',
+      userIsActing: true,
       userMessageId: 'assistant-message',
       mode: 'assistant',
       model: '',
@@ -907,6 +916,7 @@ describe('desktop request capabilities', () => {
         message: 'Use Notes',
         workspaceId: 'workspace',
         userId: 'user',
+        userIsActing: true,
         principal: { kind: 'session', userId: 'user', sessionId: 'session' },
         userMessageId: 'message',
         mode: 'agent',
@@ -928,6 +938,7 @@ describe('desktop request capabilities', () => {
         message: 'Add my sprint reminders',
         workspaceId: 'workspace',
         userId: 'user',
+        userIsActing: true,
         principal: { kind: 'session', userId: 'user', sessionId: 'session' },
         userMessageId: 'message',
         mode: 'agent',
@@ -951,6 +962,7 @@ describe('desktop request capabilities', () => {
         message: 'Sign me in to the dashboard',
         workspaceId: 'workspace',
         userId: 'user',
+        userIsActing: true,
         principal: { kind: 'session', userId: 'user', sessionId: 'session' },
         userMessageId: 'message',
         mode: 'agent',
@@ -969,6 +981,7 @@ describe('desktop request capabilities', () => {
       message: 'Sign me in, then open Notes',
       workspaceId: 'workspace',
       userId: 'user',
+      userIsActing: true,
       principal: { kind: 'session', userId: 'user', sessionId: 'session' },
       userMessageId: 'message',
       mode: 'agent',
@@ -987,6 +1000,7 @@ describe('desktop request capabilities', () => {
       message: 'Inspect my local page',
       workspaceId: 'workspace',
       userId: 'user',
+      userIsActing: true,
       userMessageId: 'message',
       mode: 'ask',
       model: 'gpt-6-astra',
@@ -1017,6 +1031,7 @@ describe('desktop request capabilities', () => {
       organizationId: 'org-files',
       chatId: 'org-chat',
       userId: 'user',
+      userIsActing: true,
       userMessageId: 'message',
       mode: 'ask',
       model: 'gpt-6-astra',
@@ -1038,6 +1053,7 @@ describe('desktop request capabilities', () => {
       message: 'Hello',
       workspaceId: 'workspace',
       userId: 'user',
+      userIsActing: true,
       userMessageId: 'message',
       mode: 'ask',
       model: 'gpt-6-astra',
@@ -1056,6 +1072,7 @@ it.each(['assistant', 'agent', 'plan'] as const)(
     const payload = await buildCopilotRequestPayload({
       message: 'Use my tools',
       userId: 'user-org',
+      userIsActing: true,
       userMessageId: 'message-org',
       organizationId: 'org-catalog',
       chatId: 'chat-org',

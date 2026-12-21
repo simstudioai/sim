@@ -22,7 +22,7 @@ const ANTHROPIC_THINKING_OUTPUT_HEADROOM = 4096
 
 /**
  * Checks if a model supports adaptive thinking (thinking.type: "adaptive").
- * Fable 5, Fable 5.1, Fable 5.2, and Opus 5.5 support ONLY adaptive thinking (always on; type: "disabled" is rejected).
+ * Fable 5, Fable 5.1, Fable 5.2, Opus 5.5, Opus 5.6, and Sonnet 5.6 support ONLY adaptive thinking (always on; type: "disabled" and "between_tools" are rejected).
  * Sonnet 5.5 is adaptive by default and rejects type: "disabled"; its lowest setting is "between_tools".
  * Sonnet 5 supports ONLY adaptive thinking (manual budget_tokens returns a 400 error).
  * Haiku 5.5 supports adaptive thinking and rejects manual budget_tokens.
@@ -54,7 +54,7 @@ function supportsAdaptiveThinking(modelId: string): boolean {
 /**
  * Builds the thinking configuration for a Claude model based on its catalog capability and level.
  *
- * - Fable 5.2, Fable 5.1, Fable 5, Sonnet 5.5, Sonnet 5, Opus 5.5, Opus 5, Opus 4.8, Opus 4.7: Uses adaptive thinking only (no extended thinking support)
+ * - Fable 5.2, Fable 5.1, Fable 5, Sonnet 5.6, Sonnet 5.5, Sonnet 5, Opus 5.6, Opus 5.5, Opus 5, Opus 4.8, Opus 4.7: Uses adaptive thinking only (no extended thinking support)
  * - Opus 4.6, Sonnet 4.6: Uses adaptive thinking with effort parameter
  * - Other models: Uses budget_tokens-based extended thinking
  *

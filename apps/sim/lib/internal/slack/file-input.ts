@@ -4,6 +4,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 export interface SlackResolvedFile {
@@ -19,6 +20,8 @@ export interface SlackFileInputContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 /** Resolves and consumes one Slack attachment at a time under one aggregate byte cap. */
@@ -52,7 +55,7 @@ export async function forEachSlackAttachmentFile(
       file,
       context.requestId,
       context.logger,
-      { maxBytes: remainingBytes, signal: context.signal }
+      { reader: context.fileReader, maxBytes: remainingBytes, signal: context.signal }
     )
     context.signal?.throwIfAborted()
     remainingBytes -= downloaded.buffer.length

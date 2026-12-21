@@ -18,12 +18,13 @@ files:
 
 asar: true
 
-# Native modules cannot be dlopen'd from inside an asar. The macOS native addons
+# Native modules cannot be dlopen'd, nor programs run, from inside an asar. The macOS native addons
 # are already universal; `scripts/ensure-pty-prebuilds.ts` guarantees the host
 # platform's pty prebuilds are present before packaging.
 asarUnpack:
   - "**/node_modules/@lydell/node-pty-*/prebuilds/**"
   - "**/dist/native/*.node"
+  - "**/dist/native/SimHelper.exe"
 
 # Space-free regardless of productName ("Sim Dev" etc.): GitHub rewrites
 # asset names containing spaces, which would desync the electron-updater

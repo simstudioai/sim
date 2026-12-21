@@ -65,6 +65,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile, type RawFileInput } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { cleanHtmlContent, isNumericConfluenceSpaceId } from '@/tools/confluence/utils'
 import { parseAtlassianErrorMessage } from '@/tools/jira/utils'
@@ -77,6 +78,8 @@ export interface ConfluenceOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 type Connection = { domain: string; accessToken: string; cloudId?: string }
@@ -393,6 +396,7 @@ export async function executeConfluenceUploadAttachment(
   let contentType: string
   try {
     const servable = await downloadServableFileFromStorage(userFile, 'confluence-upload', logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
     })
     fileBuffer = servable.buffer

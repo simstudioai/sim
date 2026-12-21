@@ -9,6 +9,7 @@ import {
   AGENT_STREAM_PROTOCOL_V1,
   CHAT_OUTPUT_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
+import { VerifyEmailRequired } from '@/app/(auth)/components'
 import {
   ChatErrorState,
   ChatHeader,
@@ -332,6 +333,10 @@ export default function ChatClient({ identifier }: { identifier: string }) {
         <ChatErrorState error={CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
       </InterfacesShell>
     )
+  }
+
+  if (chatConfigResult?.kind === 'verify_email') {
+    return <VerifyEmailRequired {...chatConfigResult.step} returnTo={`/chat/${identifier}`} />
   }
 
   if (authRequired) {

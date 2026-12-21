@@ -9,6 +9,7 @@ import { sendSmtpMessage } from '@/lib/internal/smtp/client'
 import { SmtpOperationError } from '@/lib/internal/smtp/errors'
 import type { SmtpSendInput } from '@/lib/internal/smtp/schema'
 import { getSmtpEhloName } from '@/lib/messaging/email/ehlo'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 const MAX_ATTACHMENT_TOTAL_BYTES = 25 * 1024 * 1024
 
@@ -17,6 +18,8 @@ export interface SmtpOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 function sizeError(observedBytes: number): SmtpOperationError {

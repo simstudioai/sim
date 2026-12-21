@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { ServiceNowOperationError } from '@/lib/internal/servicenow/errors'
 import { executeServiceNowUploadAttachment } from '@/lib/internal/servicenow/operations'
 import { serviceNowUploadAttachmentInputSchema } from '@/lib/internal/servicenow/schema'
@@ -53,6 +54,7 @@ export const executeServiceNowTool: InternalToolOperationHandler = async (reques
       signal: request.signal,
       userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

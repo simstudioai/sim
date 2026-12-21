@@ -77,23 +77,34 @@ export const listTablesUseCase = defineAuthorizedTableUseCase({
   resolveContext: ({ input }: { input: ListTablesInput }) =>
     resolveTableWorkspaceContext(input.workspaceId),
   async execute({ input, context }) {
-    const folderIndex = await loadActiveFolderPathIndex(context.workspaceId, 'table', undefined, {
-      maxRows: MAX_FOLDERS_PER_WORKSPACE,
-    })
+    const loadFolders = () =>
+      loadActiveFolderPathIndex(context.workspaceId, 'table', undefined, {
+        maxRows: MAX_FOLDERS_PER_WORKSPACE,
+      })
+    const loadPage = (folderId?: string | null) =>
+      queryTables(context.workspaceId, {
+        scope: input.scope,
+        folderId,
+        search: input.search,
+        sortBy: input.sortBy,
+        sortOrder: input.sortOrder,
+        limit: input.limit,
+        after: input.after,
+      })
+
+    /**
+     * Only a folder filter makes the page depend on the folders, so without one both load at once.
+     * The folders are awaited first, so their error is still the one a caller sees.
+     */
+    const unfilteredPage = input.folderPath === undefined ? loadPage() : null
+    unfilteredPage?.catch(() => undefined)
+    const folderIndex = await loadFolders()
     const folderFilter = resolveFolderPathFilter(folderIndex, input.folderPath)
     if (folderFilter.kind === 'noMatch') {
       return { tables: [], nextKeys: null, sortBy: input.sortBy, sortOrder: input.sortOrder }
     }
-
-    const { tables, nextKeys } = await queryTables(context.workspaceId, {
-      scope: input.scope,
-      folderId: folderFilter.kind === 'folder' ? folderFilter.folderId : undefined,
-      search: input.search,
-      sortBy: input.sortBy,
-      sortOrder: input.sortOrder,
-      limit: input.limit,
-      after: input.after,
-    })
+    const { tables, nextKeys } = await (unfilteredPage ??
+      loadPage(folderFilter.kind === 'folder' ? folderFilter.folderId : undefined))
 
     return {
       tables: tables.map((table) => ({

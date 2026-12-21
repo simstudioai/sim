@@ -5,6 +5,7 @@ import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { ClickUpOperationError } from '@/lib/internal/clickup/errors'
 import { executeClickUpUploadAttachment } from '@/lib/internal/clickup/operations'
 import { clickupUploadAttachmentInputSchema } from '@/lib/internal/clickup/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('ClickUpToolExecution')
@@ -51,6 +52,7 @@ export const executeClickUpTool: InternalToolOperationHandler = async (request) 
       signal: request.signal,
       userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

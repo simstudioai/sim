@@ -760,7 +760,8 @@ jobs:
           $semver = $env:VERSION -replace '^v', ''
           $files = @(
             "apps/desktop/release/Sim-$semver-x64.exe",
-            "apps/desktop/release/win-unpacked/$($env:PRODUCT_NAME).exe"
+            "apps/desktop/release/win-unpacked/$($env:PRODUCT_NAME).exe",
+            "apps/desktop/release/win-unpacked/resources/app.asar.unpacked/dist/native/SimHelper.exe"
           )
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature -FilePath $file

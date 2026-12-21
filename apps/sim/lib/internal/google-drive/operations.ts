@@ -23,6 +23,7 @@ import {
 } from '@/lib/internal/google-drive/resumable'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { GoogleDriveFile, GoogleDriveRevision } from '@/tools/google_drive/types'
 import {
   ALL_FILE_FIELDS,
@@ -45,6 +46,8 @@ export interface GoogleDriveOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 interface GoogleDriveRevisionsResponse {

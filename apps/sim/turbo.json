@@ -21,6 +21,9 @@
         "!**/*.live.test.ts",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
+        "!scripts/fixtures/api-contract.json",
+        "!scripts/postgres-round-trips.ts",
+        "!scripts/test-api-contract-e2e.ts",
         "!scripts/test-cli-run-latency-e2e.ts",
         "!scripts/test-desktop-inbox-e2e.ts",
         "!scripts/test-assistant-actions-e2e.ts",
@@ -118,6 +121,9 @@
     "ci:e2e-cli": {
       "dependsOn": ["ci:server", "sim#ci:runtime"],
       "inputs": [
+        "scripts/fixtures/api-contract.json",
+        "scripts/postgres-round-trips.ts",
+        "scripts/test-api-contract-e2e.ts",
         "scripts/test-cli-run-latency-e2e.ts",
         "scripts/test-mcp-host-e2e.ts",
         "scripts/test-mcp-publishing-e2e.ts",
@@ -206,6 +212,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.integration.ts",
+        "!scripts/fixtures/api-contract.json",
+        "!scripts/postgres-round-trips.ts",
+        "!scripts/test-api-contract-e2e.ts",
         "!scripts/test-cli-run-latency-e2e.ts",
         "!scripts/test-desktop-inbox-e2e.ts",
         "!scripts/test-assistant-actions-e2e.ts",

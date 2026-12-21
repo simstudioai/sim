@@ -14,6 +14,8 @@ import { TerminalService } from '@/main/terminal'
 import { spawnTerminalPty } from '@/main/terminal/pty'
 import { buildShellLaunch, detectShell } from '@/main/terminal/shell-integration'
 
+vi.mock('@/main/windows-helper', () => import('@/test/windows-helper-mock'))
+
 /**
  * The agent terminal against the real Windows shells: node-pty's ConPTY, the PowerShell and Git
  * Bash integration, and the Windows Stop path, nothing stubbed. Runs only on Windows, and each
@@ -96,12 +98,11 @@ Start-Process -WindowStyle Hidden -FilePath (Join-Path $PSHOME 'powershell.exe')
 Start-Sleep -Seconds 120
 `
 
-/** Uses what the scripts above and Stop's process lookup do, so their files are read too. */
+/** Uses what the scripts above do, so their files are read too. */
 const FIRST_LAUNCH_SCRIPT = `[Console]::TreatControlCAsInput = $true
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'first-launch') -Value $PID
 Test-Path -LiteralPath $PSScriptRoot | Out-Null
 (Get-Date).AddSeconds(1) | Out-Null
-Get-CimInstance -ClassName Win32_Process | ForEach-Object { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } | Out-Null
 Start-Process -Wait -WindowStyle Hidden -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Milliseconds 1'
 `
 

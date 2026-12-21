@@ -6,6 +6,7 @@ import {
 import { sendSendGridMail } from '@/lib/internal/sendgrid/client'
 import { SendGridOperationError } from '@/lib/internal/sendgrid/errors'
 import type { SendGridSendInput } from '@/lib/internal/sendgrid/schema'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 const MAX_ATTACHMENT_TOTAL_BYTES = 30 * 1024 * 1024
 
@@ -15,6 +16,8 @@ export interface SendGridOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 function sizeError(observedBytes: number): SendGridOperationError {

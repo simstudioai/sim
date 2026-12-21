@@ -207,7 +207,6 @@ async function projectOrganizationByokKey(
 
 function recordOrganizationByokAudit(params: {
   organizationId: string
-  actorUserId: string
   principal: Principal
   operationId: string
   action:
@@ -225,9 +224,10 @@ function recordOrganizationByokAudit(params: {
       : params.action === AuditAction.BYOK_KEY_UPDATED
         ? 'Updated'
         : 'Removed'
+  const { actor, ...named } = resolvePrincipalAuditAttribution(params.principal)
   recordAudit({
     workspaceId: null,
-    actorId: params.actorUserId,
+    ...named,
     action: params.action,
     resourceType: AuditResourceType.BYOK_KEY,
     resourceId: params.keyId,
@@ -240,7 +240,7 @@ function recordOrganizationByokAudit(params: {
       ...(params.keyId ? { keyId: params.keyId } : {}),
       ...(params.deletedKeyIds ? { deletedKeyIds: params.deletedKeyIds } : {}),
       operation: params.operationId,
-      actor: resolvePrincipalAuditAttribution(params.principal).actor,
+      actor,
     },
     request: params.request,
   })
@@ -352,7 +352,6 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
 
       recordOrganizationByokAudit({
         organizationId: context.organizationId,
-        actorUserId: context.actorUserId,
         principal,
         operationId: byokKeyOperations.saveOrganization.id,
         action: AuditAction.BYOK_KEY_UPDATED,
@@ -429,7 +428,6 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
 
     recordOrganizationByokAudit({
       organizationId: context.organizationId,
-      actorUserId: context.actorUserId,
       principal,
       operationId: byokKeyOperations.saveOrganization.id,
       action: AuditAction.BYOK_KEY_CREATED,
@@ -492,7 +490,6 @@ export const deleteOrganizationByokKey = defineAuthorizedOrganizationByokUseCase
 
     recordOrganizationByokAudit({
       organizationId: context.organizationId,
-      actorUserId: context.actorUserId,
       principal,
       operationId: byokKeyOperations.deleteOrganization.id,
       action: AuditAction.BYOK_KEY_DELETED,

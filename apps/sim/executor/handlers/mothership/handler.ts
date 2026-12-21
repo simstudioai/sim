@@ -25,6 +25,7 @@ import {
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { resolveMothershipConversation } from '@/lib/mothership/conversation-id'
@@ -816,6 +817,7 @@ async function buildMothershipFileAttachments(
       allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
       requestId,
       logger,
+      reader: createToolFileReader(ctx),
       maxBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
       maxSourceBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
     })

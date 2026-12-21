@@ -38,6 +38,7 @@ const context = {
   signal: new AbortController().signal,
   userId: 'user-1',
   workspaceId: 'workspace-1',
+  fileReader: () => null,
 }
 
 describe('Google Drive operations', () => {

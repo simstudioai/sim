@@ -4,6 +4,7 @@ import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { windowsHelperPath } from '@/main/windows-helper'
 
 const logger = createLogger('DesktopManagedPreferences')
 
@@ -18,6 +19,9 @@ const ROOT_PREFERENCE_DIRECTORIES = {
 }
 
 const PLUTIL_TIMEOUT_MS = 2_000
+
+/** Startup waits for the helper, which takes well under a second; past this, no policy is assumed. */
+const POLICY_TIMEOUT_MS = 5_000
 
 /** The boolean at `key` in a plist, or null when the file, the key, or a boolean value is missing. */
 function readPlistBoolean(file: string, key: string): boolean | null {
@@ -38,9 +42,26 @@ function readPlistBoolean(file: string, key: string): boolean | null {
   }
 }
 
+/** The DWORD (1 or 0) at `key` in a Windows policy for `domain`, or null when none sets it. */
+function readWindowsPolicyBoolean(domain: string, key: string): boolean | null {
+  try {
+    const value = execFileSync(windowsHelperPath(), ['policy', domain, key], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: POLICY_TIMEOUT_MS,
+      windowsHide: true,
+    }).trim()
+    return value === '' ? null : value === 'true'
+  } catch (error) {
+    logger.warn('Could not read a Windows policy', { domain, key, error: getErrorMessage(error) })
+    return null
+  }
+}
+
 /**
- * A boolean an administrator sets for `domain` (the app's bundle identifier), or null when no
- * root-writable preference sets it to a boolean. Unlike `systemPreferences.getUserDefault`, which
+ * A boolean an administrator sets for `domain` (the app's bundle identifier), or null when none is
+ * set. On Windows that is a DWORD under `Software\Policies\<domain>`, the machine's before the
+ * user's. On macOS it is a root-writable preference. Unlike `systemPreferences.getUserDefault`, which
  * reads the whole NSUserDefaults search list, this never sees a value the user wrote with
  * `defaults write`. A per-user profile wins over a computer-wide one, as in NSUserDefaults, and
  * either wins over `/Library/Preferences`.
@@ -50,6 +71,7 @@ export function readManagedBoolean(
   key: string,
   directories = ROOT_PREFERENCE_DIRECTORIES
 ): boolean | null {
+  if (process.platform === 'win32') return readWindowsPolicyBoolean(domain, key)
   const files = [
     join(directories.managed, `${domain}.plist`),
     join(directories.computer, `${domain}.plist`),

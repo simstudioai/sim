@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { requestUptimeRobotPsp } from '@/lib/internal/uptimerobot/client'
 import { appendUptimeRobotPspImage } from '@/lib/internal/uptimerobot/file-input'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type {
   UptimeRobotCreatePspParams,
   UptimeRobotPspResponse,
@@ -12,6 +13,8 @@ const logger = createLogger('UptimeRobotOperations')
 export interface UptimeRobotOperationContext {
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -53,6 +56,7 @@ async function executePspOperation(args: {
       file: input.logo,
       userId: context.userId,
       workspaceId: context.workspaceId,
+      fileReader: context.fileReader,
       requestId: context.requestId,
       logger,
       signal: context.signal,
@@ -65,6 +69,7 @@ async function executePspOperation(args: {
       file: input.icon,
       userId: context.userId,
       workspaceId: context.workspaceId,
+      fileReader: context.fileReader,
       requestId: context.requestId,
       logger,
       signal: context.signal,

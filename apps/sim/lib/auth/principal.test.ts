@@ -1,6 +1,7 @@
 import {
   parsePrincipal,
   parsePrincipalFields,
+  type Principal,
   PrincipalSubjectUserRequiredError,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
@@ -11,6 +12,7 @@ import {
   serializePrincipal,
   serializePrincipalFields,
   toPrincipalActor,
+  type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { describe, expect, it } from 'vitest'
 import { admitsPersonalApiKey } from '@/lib/core/application/oauth-authorization'
@@ -549,6 +551,71 @@ describe('principal actors', () => {
       },
       actorId: null,
       actorName: 'person@example.com',
+    })
+  })
+
+  describe('a Chat turn answering someone Sim could not identify', () => {
+    const turn = {
+      subjectUserId: 'user-1',
+      delegationId: 'delegation-1',
+      audience: 'sim:test',
+      issuedAt: new Date('2026-01-01T00:00:00Z'),
+      expiresAt: new Date('2026-01-01T00:05:00Z'),
+    }
+    const chatTurn = (userIsActing: boolean) => ({
+      ...turn,
+      kind: 'delegated' as const,
+      serviceId: 'copilot' as const,
+      workspaceId: 'workspace-1',
+      userIsActing,
+    })
+    const run = (
+      startedBy: WorkflowExecutionPrincipal | undefined,
+      holdsGrants?: boolean
+    ): Principal => ({
+      ...turn,
+      kind: 'delegated',
+      serviceId: 'executor',
+      workspaceId: 'workspace-1',
+      delegationContext: {
+        kind: 'workflow_execution',
+        workflowId: 'workflow-1',
+        ...(startedBy ? { principal: startedBy } : {}),
+        ...(holdsGrants === undefined
+          ? {}
+          : { governedSubject: { userId: 'user-1', holdsGrants } }),
+      },
+    })
+    const organizationTurn = (userIsActing: boolean): Principal => ({
+      ...turn,
+      kind: 'organization_delegated',
+      serviceId: 'copilot',
+      organizationId: 'org-1',
+      resourceScope: { chatId: 'chat-1' },
+      userIsActing,
+    })
+    /** A carrier that dropped the bit beside the principal, as the integration catalog's does. */
+    const restoredWithoutBit = parsePrincipal(serializePrincipal(chatTurn(true)))
+
+    it.each<[string, Principal]>([
+      ['its own operations', chatTurn(false)],
+      ['its organization operations', organizationTurn(false)],
+      ['a run it started', run(chatTurn(false))],
+      ['a tool call bound to no run', run(undefined, false)],
+    ])('names no one for %s', (_label, principal) => {
+      expect(resolvePrincipalAuditAttribution(principal)).toMatchObject({
+        actorId: null,
+        actorName: 'Unattributed chat turn',
+      })
+    })
+
+    it.each<[string, Principal]>([
+      ['their own turn', organizationTurn(true)],
+      ['a run they started', run(chatTurn(true), false)],
+      ['a run decided as theirs, restored without the bit', run(restoredWithoutBit, true)],
+      ['a run bound without a decision', run(undefined)],
+    ])('still names the person for %s', (_label, principal) => {
+      expect(resolvePrincipalAuditAttribution(principal).actorId).toBe('user-1')
     })
   })
 

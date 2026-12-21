@@ -42,6 +42,7 @@
     "test:workflow-stop-after:e2e": "bun --no-env-file scripts/test-workflow-stop-after-e2e.ts",
     "test:workflow-pinned-execute:e2e": "bun --no-env-file scripts/test-workflow-pinned-execute-e2e.ts",
     "test:desktop-inbox:e2e": "bun --no-env-file scripts/test-desktop-inbox-e2e.ts",
+    "test:api-contract:e2e": "bun --no-env-file scripts/test-api-contract-e2e.ts",
     "test:cli-run-latency:e2e": "bun --no-env-file scripts/test-cli-run-latency-e2e.ts",
     "test:mcp-protocol-eras:e2e": "bun --no-env-file scripts/test-mcp-protocol-eras-e2e.ts",
     "test:watch": "vitest",

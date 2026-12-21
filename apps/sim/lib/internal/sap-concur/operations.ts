@@ -19,6 +19,7 @@ import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('SapConcurOperations')
@@ -56,6 +57,8 @@ export interface SapConcurOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 export interface SapConcurOperationErrorBody {
@@ -228,6 +231,7 @@ async function resolveUploadFile(
 
   try {
     const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes,
       signal: context.signal,
     })

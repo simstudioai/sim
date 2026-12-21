@@ -14,6 +14,7 @@ import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('LinqOperations')
@@ -25,6 +26,8 @@ export interface LinqOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -80,7 +83,7 @@ export async function executeLinqCreateAttachment(
         userFile,
         context.requestId,
         logger,
-        { maxBytes: MAX_SIZE_BYTES, signal: context.signal }
+        { reader: context.fileReader, maxBytes: MAX_SIZE_BYTES, signal: context.signal }
       )
       buffer = downloaded.buffer
       if (!filename) filename = userFile.name

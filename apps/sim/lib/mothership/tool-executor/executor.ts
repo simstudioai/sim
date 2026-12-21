@@ -286,6 +286,7 @@ async function executeGatedTool(
             ...(context.executionId ? { executionId: context.executionId } : {}),
           },
           copilotToolExecution: context.copilotToolExecution,
+          userIsActing: runHoldsGrants(context),
           copilotInteractionMode: context.copilotInteractionMode,
           requestMode: context.requestMode,
           billingAttribution: context.billingAttribution,
