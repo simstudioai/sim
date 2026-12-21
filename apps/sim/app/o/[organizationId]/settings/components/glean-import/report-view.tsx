@@ -183,6 +183,14 @@ export function ReportView({
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })
   const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
+  const retryableInPart = sections.reduce((total, { counts }) => total + counts.retryableInPart, 0)
+  /** Retries everything, so it sits on a section whose rows it retries, and on one only. */
+  const retryAll = onRetry && retryable > 1 && (
+    <Chip onClick={() => onRetry()} disabled={!canRetry}>
+      Retry all
+    </Chip>
+  )
+  const retryAllOn = retryable > retryableInPart ? 'problems' : UNFINISHED.filter
   const problems = sections.flatMap(({ section, counts }) =>
     // A type that is blocked whole says why on its own row, not again for every item.
     PROBLEMS.filter(
@@ -256,7 +264,11 @@ export function ReportView({
       />
 
       {toLookAt.map(({ problem, rows }) => (
-        <SettingsSection key={problem.filter} label={problem.heading}>
+        <SettingsSection
+          key={problem.filter}
+          label={problem.heading}
+          action={retryAllOn === problem.filter && retryAll}
+        >
           <ul className='flex flex-col'>
             {rows.map((section) => (
               <ProblemItems
@@ -274,17 +286,7 @@ export function ReportView({
       ))}
 
       {problems.length > 0 && (
-        <SettingsSection
-          label="Didn't come over"
-          action={
-            onRetry &&
-            retryable > 1 && (
-              <Chip onClick={() => onRetry()} disabled={!canRetry}>
-                Retry all
-              </Chip>
-            )
-          }
-        >
+        <SettingsSection label="Didn't come over" action={retryAllOn === 'problems' && retryAll}>
           <ul className='flex flex-col'>
             {problems.map(({ section, problem }) => (
               <ProblemItems
