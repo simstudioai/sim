@@ -1417,17 +1417,17 @@ export const TRIGGER_SECRET_IDS: Readonly<Record<string, readonly string[]>> = {
 }
 
 /**
- * The secret fields declared by the triggers of blocks with no field to pick a trigger. A draft of
- * such a block may record no trigger at all.
+ * The secret fields of each trigger whose block has, or once had, no field to pick a trigger, one set
+ * per distinct trigger. A draft of such a block may record no trigger at all.
  */
-export const SELECTORLESS_TRIGGER_SECRET_IDS: readonly string[] = [
-  'apiKey',
-  'appSecret',
-  'authToken',
-  'botToken',
-  'secret',
-  'signingSecret',
-  'token',
-  'verificationToken',
-  'webhookSecret',
+export const SELECTORLESS_TRIGGER_SECRET_IDS: readonly (readonly string[])[] = [
+  ['apiKey'],
+  ['apiKey', 'secret'],
+  ['appSecret', 'verificationToken'],
+  ['authToken'],
+  ['botToken'],
+  ['botToken', 'signingSecret'],
+  ['hmacSecret'],
+  ['token'],
+  ['webhookSecret'],
 ]

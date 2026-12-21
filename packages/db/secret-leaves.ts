@@ -301,8 +301,9 @@ function declaredSecretIds(triggerId: unknown): readonly string[] | undefined {
  * The secret fields a person could have typed into `config`, the trigger config a block keeps: the
  * ones declared by the trigger the block runs, and by the trigger the config names when it names one.
  *
- * A block with no trigger recorded and no field to pick one runs its only trigger. With such a field
- * left blank the trigger is unknown, so nothing counts as typed. Neither does a config holding a
+ * A block with no trigger recorded and no field to pick one runs its only trigger, so its config must
+ * fit what one such trigger declares. With such a field left blank the trigger is unknown, so nothing
+ * counts as typed. Neither does a config holding a
  * secret its trigger does not declare: a registration, or another trigger, wrote that config.
  */
 function typedConfigSecretIds(
@@ -315,13 +316,12 @@ function typedConfigSecretIds(
   const declared =
     declaredSecretIds(fieldValue('selectedTriggerId')) ??
     declaredSecretIds(fieldValue('triggerId')) ??
-    named ??
-    (hasSelector ? [] : SELECTORLESS_TRIGGER_SECRET_IDS)
+    named
+  const held = Object.keys(config).filter((key) => WEBHOOK_KEYS.has(key) && !isBlank(config[key]))
+  const holdsOnly = (ids: readonly string[]) => held.every((key) => ids.includes(key))
+  if (!declared) return hasSelector ? [] : (SELECTORLESS_TRIGGER_SECRET_IDS.find(holdsOnly) ?? [])
   const typed = named ? declared.filter((id) => named.includes(id)) : declared
-  const holdsOther = Object.entries(config).some(
-    ([key, value]) => WEBHOOK_KEYS.has(key) && !isBlank(value) && !typed.includes(key)
-  )
-  return holdsOther ? [] : typed
+  return holdsOnly(typed) ? typed : []
 }
 
 /**

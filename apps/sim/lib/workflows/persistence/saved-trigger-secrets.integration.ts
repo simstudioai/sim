@@ -58,6 +58,7 @@ const TYPED = {
   slackSigningSecret: 'typed-slack-signing-secret',
   slackBotToken: 'typed-slack-bot-token',
   githubSecret: 'typed-github-secret',
+  teamsSecret: 'typed-teams-secret',
 }
 
 /** A block as the database holds it, whose field values are wider than the editor's types. */
@@ -163,10 +164,14 @@ const older = {
     { selectedTriggerId: null, triggerId: 'github_webhook' },
     { triggerId: 'github_webhook', webhookSecret: TYPED.githubSecret }
   ),
+  /** Saved before the block had a field to pick its trigger. */
+  beforePicker: triggerBlock('microsoft_teams', {}, { hmacSecret: TYPED.teamsSecret }),
 }
 /** No trigger was picked, so nothing says who supplied the secret. */
 const unpicked = triggerBlock('attio', { selectedTriggerId: null }, { webhookSecret: ISSUED })
-const storedBlocks = [...Object.values(stored), ...Object.values(older), unpicked]
+/** Nothing records the trigger, and no single trigger takes both of these secrets. */
+const mixed = triggerBlock('vercel', {}, { apiKey: TYPED.apiToken, webhookSecret: ISSUED })
+const storedBlocks = [...Object.values(stored), ...Object.values(older), unpicked, mixed]
 const graph = (blocks: StoredBlock[]) => ({
   blocks: Object.fromEntries(blocks.map((block) => [block.id, block])),
   edges: [],
@@ -325,7 +330,7 @@ describe('reading a workflow whose blocks hold copied trigger secrets', () => {
       })
       .from(workflowBlocks)
       .where(eq(workflowBlocks.workflowId, workflowId))
-    expect(copies).toBe(8)
+    expect(copies).toBe(9)
   })
 
   it.each(Object.keys(FULL_READS))(

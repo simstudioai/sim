@@ -103,13 +103,19 @@ async function loadTriggerSecretIds(): Promise<Record<string, string[]>> {
   )
 }
 
+/** Triggers whose block gained a field to pick one later; an older draft of it has no such field. */
+const FORMERLY_SELECTORLESS_TRIGGER_IDS = ['microsoftteams_webhook']
+
 /** The triggers of blocks that have no field to pick one, so their drafts may not record it. */
 function selectorlessTriggerIds(registry: Record<string, RegistryBlock>): string[] {
-  return Object.entries(registry).flatMap(([blockType, { category, subBlocks, triggers }]) => {
-    if (category === 'triggers') return [blockType]
-    if (!triggers?.enabled || subBlocks?.some(({ id }) => id === 'selectedTriggerId')) return []
-    return triggers.available.slice(0, 1)
-  })
+  const triggerIds = Object.entries(registry).flatMap(
+    ([blockType, { category, subBlocks, triggers }]) => {
+      if (category === 'triggers') return [blockType]
+      if (!triggers?.enabled || subBlocks?.some(({ id }) => id === 'selectedTriggerId')) return []
+      return triggers.available.slice(0, 1)
+    }
+  )
+  return [...triggerIds, ...FORMERLY_SELECTORLESS_TRIGGER_IDS]
 }
 
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort()
@@ -119,7 +125,7 @@ export async function buildSecretFields(): Promise<{
   unambiguousSecretIds: string[]
   webhookConfigKeys: string[]
   triggerSecretIds: Record<string, string[]>
-  selectorlessTriggerSecretIds: string[]
+  selectorlessTriggerSecretIds: string[][]
 }> {
   const registry = await loadRegistry()
   const triggerSecretIds = await loadTriggerSecretIds()
@@ -172,8 +178,11 @@ export async function buildSecretFields(): Promise<{
   if (unsafe.length > 0) {
     throw new Error(`Secret positions SQL reads by path: ${unsafe.join(', ')}`)
   }
-  const selectorlessTriggerSecretIds = sorted(
-    selectorlessTriggerIds(registry).flatMap((id) => triggerSecretIds[id] ?? [])
+  const selectorlessSets = selectorlessTriggerIds(registry)
+    .map((id) => triggerSecretIds[id] ?? [])
+    .filter((ids) => ids.length > 0)
+  const selectorlessTriggerSecretIds = sorted(selectorlessSets.map((ids) => ids.join())).map(
+    (ids) => ids.split(',')
   )
   return {
     blocks,
@@ -239,10 +248,12 @@ ${triggers}
 }
 
 /**
- * The secret fields declared by the triggers of blocks with no field to pick a trigger. A draft of
- * such a block may record no trigger at all.
+ * The secret fields of each trigger whose block has, or once had, no field to pick a trigger, one set
+ * per distinct trigger. A draft of such a block may record no trigger at all.
  */
-export const SELECTORLESS_TRIGGER_SECRET_IDS: readonly string[] = ${list(manifest.selectorlessTriggerSecretIds)}
+export const SELECTORLESS_TRIGGER_SECRET_IDS: readonly (readonly string[])[] = [
+${manifest.selectorlessTriggerSecretIds.map((ids) => `  ${list(ids)},`).join('\n')}
+]
 `
 }
 
