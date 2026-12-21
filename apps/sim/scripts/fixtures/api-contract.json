@@ -163,7 +163,9 @@
               "expected": "number",
               "code": "invalid_type",
               "received": "NaN",
-              "path": ["limit"],
+              "path": [
+                "limit"
+              ],
               "message": "limit must be a number"
             }
           ],
@@ -294,7 +296,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 20
+      "roundTrips": 19
     },
     "workspaceKey": {
       "status": 200,
@@ -358,7 +360,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 18
+      "roundTrips": 17
     },
     "outsider": {
       "status": 404,
@@ -406,7 +408,9 @@
             {
               "expected": "number",
               "code": "invalid_type",
-              "path": ["limit"],
+              "path": [
+                "limit"
+              ],
               "message": "Limit must be a number"
             }
           ],
@@ -478,7 +482,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 20
+      "roundTrips": 19
     },
     "workspaceKey": {
       "status": 200,
@@ -542,7 +546,7 @@
         ],
         "nextCursor": "<nextCursor>"
       },
-      "roundTrips": 18
+      "roundTrips": 17
     },
     "outsider": {
       "status": 404,
@@ -599,7 +603,7 @@
           "operation": "update"
         }
       },
-      "roundTrips": 42
+      "roundTrips": 39
     },
     "workspaceKey": {
       "status": 200,
@@ -623,7 +627,7 @@
           "operation": "update"
         }
       },
-      "roundTrips": 40
+      "roundTrips": 37
     },
     "outsider": {
       "status": 404,
@@ -810,7 +814,9 @@
             {
               "expected": "string",
               "code": "invalid_type",
-              "path": ["workspaceId"],
+              "path": [
+                "workspaceId"
+              ],
               "message": "Workspace ID is required"
             }
           ],
