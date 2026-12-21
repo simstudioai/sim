@@ -5,7 +5,7 @@ import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
-import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
+import { filterUndefined, isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import type { FunctionExecuteBody } from '@/lib/api/contracts'
@@ -99,6 +99,11 @@ import {
   type InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
 import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
+import {
+  getRetryAfterMs,
+  type HeaderReader,
+  resolveRetryDelayMs,
+} from '@/lib/knowledge/documents/utils'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
 import {
   assistantConnectedAccountTokenParam,
@@ -113,6 +118,7 @@ import {
   filterSecretNamesByMountPolicy,
   type SecretMountPolicy,
 } from '@/lib/mothership/secret-mount-policy'
+import { SOURCE_READ_TOOLS } from '@/lib/mothership/sources/read-tools'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
 import {
@@ -1416,6 +1422,12 @@ function createTransformedErrorFromErrorInfo(errorInfo?: ErrorInfo, extractorId?
   return transformed
 }
 
+/** Keeps the wait a rate-limited provider asked for, which {@link ToolResponse} then carries. */
+function withRetryAfter(failure: Error, headers: HeaderReader): Error {
+  const retryAfterMs = resolveRetryDelayMs(headers)
+  return retryAfterMs === undefined ? failure : Object.assign(failure, { retryAfterMs })
+}
+
 /**
  * Store declared file outputs using the trusted workflow or Copilot context.
  * Uses dynamic imports to avoid client-side bundling issues
@@ -1873,7 +1885,9 @@ async function runToolCall(
     options.operationContext?.resolvedSecretTraceRegistry
   const privateMetadataPolicy = getPrivateToolMetadataPolicy(toolId)
   if (!parentRegistry || !privateMetadataPolicy) {
-    return executeToolImplementation(toolId, params, options)
+    const result = await executeToolImplementation(toolId, params, options)
+    if (result.success) noteSourceRead(toolId, params, result.output)
+    return result
   }
   if (privateMetadataPolicy.incomplete === 'propagate') {
     return executeToolImplementation(toolId, params, options)
@@ -1917,6 +1931,33 @@ async function runToolCall(
 
   parentRegistry.mergeToolCallRegistry(toolRegistry)
   return result
+}
+
+/** Reads noted at once at most; one past that is let go, since the next listing finds it anyway. */
+const MAX_SOURCE_READS_NOTED = 8
+let sourceReadsNoted = 0
+
+/**
+ * Lets the assistant's sources know what a successful read showed, after the caller has its answer.
+ * Only reads through a crawling-bound connection count, and nothing is kept of any other.
+ */
+function noteSourceRead(
+  toolId: string,
+  params: Record<string, unknown>,
+  output: Record<string, unknown>
+): void {
+  if (typeof window !== 'undefined' || !Object.hasOwn(SOURCE_READ_TOOLS, toolId)) return
+  const credentialId = params.oauthCredential || params.credential || params.credentialId
+  if (typeof credentialId !== 'string' || sourceReadsNoted >= MAX_SOURCE_READS_NOTED) return
+  sourceReadsNoted++
+  void import('@/lib/mothership/sources/read-hook')
+    .then(({ recordSourceRead }) => recordSourceRead({ toolId, credentialId, params, output }))
+    .catch((error) =>
+      logger.warn('A source read could not be recorded', { toolId, error: describeError(error) })
+    )
+    .finally(() => {
+      sourceReadsNoted--
+    })
 }
 
 /** Executes a tool through its declared in-process or external boundary. */
@@ -2937,6 +2978,7 @@ async function executeToolImplementation(
       }),
       error: errorMessage,
       ...(responseData?.retryable === false ? { retryable: false } : {}),
+      ...filterUndefined({ retryAfterMs: getRetryAfterMs(error) }),
       // Sim's own status (hosted-key 429/503) survives the flattening from a
       // thrown error into a result object; an upstream provider's status stays
       // on `output` where it cannot be mistaken for ours.
@@ -3168,9 +3210,18 @@ async function executeDeclaredInternalOperation({
     !context.workspaceId &&
     !context.workflowId &&
     Boolean(tool.assistant && tool.oauth?.required)
+  const organizationSourceRead =
+    context?.organizationSourceRead === true &&
+    Boolean(context.organizationId && context.userId) &&
+    !context.workspaceId &&
+    !context.workflowId &&
+    tool.effect === 'read'
   if (
     !context ||
-    (!context.workspaceId && !organizationScratch && !organizationAssistantIntegration) ||
+    (!context.workspaceId &&
+      !organizationScratch &&
+      !organizationAssistantIntegration &&
+      !organizationSourceRead) ||
     (!context.executorDelegationOrigin && !context.userId && !context.copilotToolExecution)
   ) {
     throw new Error('Internal tool execution requires trusted execution scope')
@@ -3369,9 +3420,12 @@ async function executeDeclaredInternalOperation({
     } catch {
       errorData = errorText
     }
-    throw createInternalOperationFailure(
-      { status: response.status, statusText: response.statusText, data: errorData },
-      tool.errorExtractor
+    throw withRetryAfter(
+      createInternalOperationFailure(
+        { status: response.status, statusText: response.statusText, data: errorData },
+        tool.errorExtractor
+      ),
+      response.headers
     )
   }
 
@@ -3719,7 +3773,10 @@ async function executeToolRequest(
         data: errorData,
       }
 
-      const errorToTransform = createExternalHttpFailure(errorInfo, tool.errorExtractor)
+      const errorToTransform = withRetryAfter(
+        createExternalHttpFailure(errorInfo, tool.errorExtractor),
+        response.headers
+      )
       const hasStructuredErrorPayload =
         isRecordLike(errorData) && ('error' in errorData || 'message' in errorData)
 

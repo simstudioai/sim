@@ -95,6 +95,12 @@ const FEATURE_FLAGS = {
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
     fallback: 'AGENT_MEMORY_HISTORY',
   },
+  'assistant-document-memory': {
+    description:
+      "Bind the assistant's crawler to members' connected accounts, unless they opt out: crawling, " +
+      'reader access tokens and document refreshes. Organization targeting only; disabled by default.',
+    fallback: 'ASSISTANT_DOCUMENT_MEMORY',
+  },
   'zoom-search': {
     description:
       'Enable Zoom Search setup, personal authorization and retrieval. Organization targeting only; disabled by default. Standard workflow Zoom OAuth is unchanged.',

@@ -1,0 +1,280 @@
+import { db } from '@sim/db'
+import { assistantSourceAccount, assistantSourceItem } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { and, asc, eq } from 'drizzle-orm'
+import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
+import { type DocumentLink, parseDocumentLinks } from '@/lib/knowledge/live/links'
+import { accountStanding, type SourceAccountRow } from '@/lib/mothership/sources/accounts'
+import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
+import { SourceDeliveryError } from '@/lib/mothership/sources/delivery'
+import { saveDocument, SourcePausedError } from '@/lib/mothership/sources/item-refresh'
+import {
+  claimItem,
+  expediteItem,
+  findActiveItem,
+  finishItems,
+  loadObservers,
+  makeItemReadAgain,
+  recordNodes,
+} from '@/lib/mothership/sources/items'
+import { SOURCE_PROVIDERS, sourceProvider } from '@/lib/mothership/sources/providers'
+import { openSourceSession } from '@/lib/mothership/sources/session'
+import { seePlace, witnessOf } from '@/lib/mothership/sources/sightings'
+import {
+  type DocumentSource,
+  GLOBAL_TENANT,
+  inheritsAccess,
+  keepsDocuments,
+  SourceCallError,
+  type SourceDocument,
+  type SourceProvider,
+  type SourceRef,
+} from '@/lib/mothership/sources/types'
+
+const logger = createLogger('AssistantSourceRefresh')
+
+export type SourceRefreshStatus = 'refreshed' | 'unchanged' | 'not_available'
+
+interface Named extends SourceRef {
+  provider: SourceProvider
+  tenant?: string
+}
+
+/** A document that can be refreshed: one of a source that keeps documents. */
+interface Target extends Named {
+  provider: DocumentSource
+}
+
+/** The document a pasted link names. A Linear link has an issue's key, which Linear takes too. */
+function linkTarget(link: DocumentLink): Named | null {
+  if ('blob' in link) return null
+  switch (link.provider) {
+    case 'linear':
+      return {
+        provider: SOURCE_PROVIDERS.linear,
+        tenant: GLOBAL_TENANT,
+        type: 'issue',
+        externalId: link.issueKey,
+      }
+    case 'jira':
+      return {
+        provider: SOURCE_PROVIDERS.jira,
+        tenant: link.host,
+        type: 'issue',
+        externalId: link.reference.id,
+      }
+    case 'confluence':
+      return link.reference.kind === 'page'
+        ? {
+            provider: SOURCE_PROVIDERS.confluence,
+            tenant: link.host,
+            type: 'page',
+            externalId: link.reference.id,
+          }
+        : null
+    case 'google_drive':
+      return {
+        provider: SOURCE_PROVIDERS['google-drive'],
+        tenant: GLOBAL_TENANT,
+        type: 'file',
+        externalId: link.reference.id,
+      }
+    /** GitHub numbers issues and pull requests together, and reads either by its number. */
+    case 'github':
+      return link.reference.kind === 'issues'
+        ? {
+            provider: SOURCE_PROVIDERS.github,
+            tenant: GLOBAL_TENANT,
+            type: 'issue',
+            externalId: `${link.reference.container}#${link.reference.id}`,
+          }
+        : null
+    default:
+      return null
+  }
+}
+
+/** A document named as `<provider>:<type>:<external id>`, or by its address at the provider. */
+function parseTargets(ref: string): Target[] {
+  const links = parseDocumentLinks(ref)
+  const [key, type, ...rest] = ref.split(':')
+  const provider = sourceProvider(key)
+  const named: Named[] = links
+    ? links.flatMap((link) => linkTarget(link) ?? [])
+    : provider && rest.length
+      ? [{ provider, type, externalId: rest.join(':') }]
+      : []
+  /** A source that keeps only places has nothing to refresh: its items are read when asked. */
+  return named.flatMap((target) => {
+    const { provider: source } = target
+    return keepsDocuments(source) && target.externalId && source.documents.includes(target.type)
+      ? [{ ...target, provider: source }]
+      : []
+  })
+}
+
+/** The tenants a document could be in: the one named, else those where one by that id is known. */
+async function tenantsOf(target: Target, account: SourceAccountRow): Promise<string[]> {
+  if (target.tenant) return [target.tenant]
+  const known = await db
+    .selectDistinct({ tenant: assistantSourceItem.tenant })
+    .from(assistantSourceItem)
+    .where(
+      and(
+        eq(assistantSourceItem.organizationId, account.organizationId),
+        eq(assistantSourceItem.provider, target.provider.key),
+        eq(assistantSourceItem.externalId, target.externalId),
+        eq(assistantSourceItem.type, target.type)
+      )
+    )
+  const tenants = known.map((row) => row.tenant)
+  return [...new Set([...tenants, subjectTokenTenant(account.accountToken), GLOBAL_TENANT])]
+}
+
+/**
+ * Reads one document now, with the account of the person asking, and saves it as the crawler would.
+ * Someone who cannot open it, and someone asking for what does not exist, get the same answer, and
+ * neither leaves a trace.
+ */
+export async function refreshDocumentFor(
+  person: { userId: string; organizationId: string },
+  ref: string,
+  signal?: AbortSignal
+): Promise<SourceRefreshStatus> {
+  const { organizationId, userId } = person
+  const targets = parseTargets(ref.trim())
+  if (!targets.length || !(await isSourcesEnabled(organizationId))) return 'not_available'
+  const accounts = await db
+    .select()
+    .from(assistantSourceAccount)
+    .where(
+      and(
+        eq(assistantSourceAccount.organizationId, organizationId),
+        eq(assistantSourceAccount.userId, userId),
+        eq(assistantSourceAccount.status, 'active')
+      )
+    )
+    .orderBy(asc(assistantSourceAccount.id))
+  return withResourceOutboundScope({ organizationId }, async () => {
+    for (const target of targets)
+      for (const account of accounts) {
+        if (account.provider !== target.provider.key) continue
+        if ((await accountStanding(account)) !== 'ready') continue
+        const observedAt = new Date().toISOString()
+        const read = await readAs(account, target, signal)
+        if (!read) continue
+        if (!read.document) {
+          await recheck(account, target, read.unkept)
+          continue
+        }
+        const saved = await save(account, target.provider, read.document, observedAt)
+        if (saved) return saved
+      }
+    return 'not_available'
+  })
+}
+
+/**
+ * The document as the account reads it, or the tenants where the account could open it but nothing
+ * of it may be kept. Null when the account could not read it.
+ */
+async function readAs(
+  account: SourceAccountRow,
+  target: Target,
+  signal?: AbortSignal
+): Promise<{ document?: SourceDocument; unkept: string[] } | null> {
+  const { userId, credentialId, organizationId, accountToken } = account
+  if (!userId || !credentialId) return null
+  try {
+    const session = await openSourceSession(
+      target.provider,
+      { userId, credentialId, organizationId, accountToken },
+      signal
+    )
+    const unkept: string[] = []
+    for (const tenant of await tenantsOf(target, account)) {
+      const document = await target.provider
+        .read(session, {
+          type: target.type,
+          externalId: target.externalId,
+          tenant,
+        })
+        .catch((error: unknown) => {
+          if (error instanceof SourceCallError && error.kind === 'gone') return undefined
+          throw error
+        })
+      if (document) return { document, unkept }
+      if (document === null) unkept.push(tenant)
+    }
+    return { unkept }
+  } catch (error) {
+    if (!(error instanceof SourceCallError)) throw error
+    logger.info('A document could not be refreshed', { kind: error.kind })
+    return null
+  }
+}
+
+/**
+ * Has the crawler look again, soon, at a copy it keeps of what an account could open but may not
+ * be kept now, such as a Jira issue just given a security level, so that it goes.
+ */
+async function recheck(account: SourceAccountRow, target: Target, tenants: string[]) {
+  for (const tenant of tenants) {
+    const scope = {
+      organizationId: account.organizationId,
+      provider: target.provider.key,
+      tenant,
+    }
+    const row = await findActiveItem(scope, target)
+    if (row?.deliveredParts) await makeItemReadAgain(row.id)
+  }
+}
+
+/** Null when the document is not in a place a listing found. */
+async function save(
+  account: SourceAccountRow,
+  provider: SourceProvider,
+  document: SourceDocument,
+  observedAt: string
+): Promise<SourceRefreshStatus | null> {
+  const { organizationId } = account
+  const { node } = document
+  const scope = { organizationId, provider: provider.key, tenant: node.tenant }
+  const place =
+    inheritsAccess(provider) && node.parent && (await findActiveItem(scope, node.parent))
+  if (inheritsAccess(provider) && !place) return null
+  const itemId = await db.transaction(async (tx) => {
+    const { ids } = await recordNodes(
+      tx,
+      { organizationId, provider, account: witnessOf(account) },
+      [node]
+    )
+    if (place) await seePlace(tx, provider, account, place.id)
+    return ids[0]
+  })
+  const row = await claimItem(itemId)
+  /** A worker has it and is reading it now, or is about to. */
+  if (!row) {
+    await expediteItem(db, itemId)
+    return 'refreshed'
+  }
+  try {
+    const observers = (await loadObservers(provider, [row])).get(itemId) ?? []
+    const saved = await saveDocument(provider, row, document, observers, observedAt)
+    /** Something newer was already there, so the crawler reads it again rather than take this. */
+    if (saved?.outcomes.includes('stale')) {
+      await finishItems([row], new Date())
+      return 'unchanged'
+    }
+    await finishItems([row], saved ? saved.next : row.refreshAt, saved?.changes)
+    if (!saved || saved.outcomes.includes('refused')) return 'not_available'
+    return saved.outcomes.includes('applied') ? 'refreshed' : 'unchanged'
+  } catch (error) {
+    /** The crawler takes it up from here. */
+    await finishItems([row], new Date())
+    if (error instanceof SourceDeliveryError || error instanceof SourcePausedError)
+      return 'not_available'
+    throw error
+  }
+}

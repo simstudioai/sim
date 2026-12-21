@@ -1,0 +1,81 @@
+import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
+import { TOKEN_PATTERNS } from '@sim/workflow-code/token-patterns'
+
+/** The most text the assistant's memory keeps in one part. */
+const PART_LENGTH = 100_000
+/** A document is kept up to this many full parts' worth of text, and says where it was cut. */
+const MAX_PARTS = 10
+const CUT_NOTE = '\n[The rest is too long to keep]'
+const REDACTED = '[REDACTED]'
+
+/** Each shape a credential can have by itself, wherever in a sentence it was pasted. */
+const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, REDACTED],
+  ...TOKEN_PATTERNS.map(({ source, flags }): [RegExp, string] => [
+    new RegExp(source, `${flags}g`),
+    REDACTED,
+  ]),
+  [/\b((?:proxy-)?authorization[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)\S+/gi, `$1${REDACTED}`],
+  /** A variable that names its value a secret, as in a pasted `.env` file. */
+  [
+    /\b(?=[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|KEY|CREDENTIALS?))([A-Z0-9_]+[ \t]*[=:][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|\S+)/g,
+    `$1${REDACTED}`,
+  ],
+  /** The same in a snake_case name, as in a config file: `db_password`, `aws_secret_access_key`. */
+  [
+    /\b(?=[a-z0-9]*_)(?=(?:[a-z0-9]+_)*(?:password|passwd|pwd|secret|token|key|credentials?)(?![a-z0-9]))([a-z0-9_]+[ \t]*[=:][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s"',}]+)/gi,
+    `$1${REDACTED}`,
+  ],
+  /** A quoted key, as in JSON or YAML: `"token": "…"`. */
+  [
+    /((["'])(?=[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|credentials?))[a-z0-9_-]+\2[ \t]*:[ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,}\]]+)/gi,
+    `$1${REDACTED}`,
+  ],
+  [
+    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*[=:][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s"'&]+)/gi,
+    `$1${REDACTED}`,
+  ],
+  /** The password in an address: `postgres://user:…@host`. */
+  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${REDACTED}@`],
+  [/([?&](?:token|key|sig|signature|secret|code)=)[^\s&#]+/gi, `$1${REDACTED}`],
+]
+
+/**
+ * Takes credentials out of text before any of it leaves for the assistant's memory, and leaves the
+ * rest readable, unlike the redaction of logs, which would rather lose a sentence.
+ */
+export function withoutSecrets(text: string): string {
+  return SECRETS.reduce((left, [pattern, replacement]) => left.replace(pattern, replacement), text)
+}
+
+/** How far past the cut text is still read for credentials, so one the cut runs through is found whole. */
+const CUT_MARGIN = 10_000
+/** Past this much text, reading a document further adds nothing that is kept. */
+export const MAX_READ_CHARACTERS = PART_LENGTH * MAX_PARTS + CUT_MARGIN
+
+/**
+ * The text the memory is given of a document: without credentials, and in parts. Text past what is
+ * kept is dropped first, so a large file costs no more than what is kept of it.
+ */
+export function partsOf(text: string): string[] {
+  const kept = truncateAtCodePoint(text, MAX_READ_CHARACTERS, '')
+  return splitContent(withoutSecrets(sanitizeForJsonb(kept)))
+}
+
+/** Cuts text into parts at line ends where it can, and never through a character. */
+function splitContent(text: string): string[] {
+  const whole = truncateAtCodePoint(text, PART_LENGTH * MAX_PARTS - CUT_NOTE.length, CUT_NOTE)
+  const parts: string[] = []
+  for (let start = 0; start < whole.length;) {
+    const window = whole.slice(start, start + PART_LENGTH)
+    const isLast = start + PART_LENGTH >= whole.length
+    const line = isLast ? -1 : window.lastIndexOf('\n')
+    const part =
+      line > PART_LENGTH / 2
+        ? window.slice(0, line + 1)
+        : truncateAtCodePoint(whole.slice(start, start + PART_LENGTH + 1), PART_LENGTH, '')
+    parts.push(part)
+    start += part.length
+  }
+  return parts.filter((part) => part.trim())
+}

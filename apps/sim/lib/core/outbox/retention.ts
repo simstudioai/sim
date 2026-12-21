@@ -23,6 +23,7 @@ import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-r
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import { SOURCE_DELIVERY_EVENT } from '@/lib/mothership/sources/delivery-event'
 import {
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
   ORGANIZATION_WEBHOOK_DRAIN_EVENT,
@@ -70,6 +71,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
   MEMORY_CLEANUP_EVENT,
+  SOURCE_DELIVERY_EVENT,
   CHAT_BACKEND_CLEANUP_EVENT,
   CHAT_INLINE_IMAGE_CLEANUP_EVENT,
   CONNECTION_REQUEST_EMAIL_EVENT,

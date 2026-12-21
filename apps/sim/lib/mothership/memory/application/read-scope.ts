@@ -1,4 +1,6 @@
 import type { DelegatedPrincipal, OrganizationDelegatedPrincipal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -7,6 +9,9 @@ import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/conte
 import { isMemorySpacesEnabled } from '@/lib/mothership/feature-flags'
 import type { MemoryScopeRequest } from '@/lib/mothership/generated/memory-scope'
 import { requireOwnedMemorySpace } from '@/lib/mothership/memory/spaces'
+import { resolveReaderTokens } from '@/lib/mothership/sources/reader-tokens'
+
+const logger = createLogger('MemoryScope')
 
 export const MEMORY_SCOPE_AUDIENCE = 'sim:copilot-memory'
 export const readMemoryScopeOperation = defineWorkspaceOperation({
@@ -60,12 +65,23 @@ export const readMemoryScope = defineAuthorizedChatUseCase({
         context.memorySpaceId
       )
     }
+    const workspaceId = context.workspaceId ?? null
+    /** Documents are an addition: what goes wrong with them leaves the turn its private memory. */
+    const tokens = enabled
+      ? await resolveReaderTokens(context.userId, { organizationId, workspaceId }).catch(
+          (error: unknown) => {
+            logger.error('Document access could not be resolved', { error: getErrorMessage(error) })
+            return undefined
+          }
+        )
+      : undefined
     return {
       enabled,
       ...(context.memorySpaceId ? { spaceId: context.memorySpaceId } : {}),
       userId: context.userId,
-      organizationId: context.organizationId ?? context.workspaceOrganizationId ?? null,
-      workspaceId: context.workspaceId ?? null,
+      organizationId,
+      workspaceId,
+      ...(tokens && { access: { tokens } }),
     }
   },
 })

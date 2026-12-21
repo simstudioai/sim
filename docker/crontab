@@ -77,6 +77,12 @@ SHELL=/bin/sh
 # people-directory-sync: Refreshes connected People directories and delivers pending SCIM changes
 */5 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/people-directory-sync"
 
+# assistant-access-sync: Lists what the accounts the assistant's crawler is bound to can see, and takes in new ones (hosted Sim only; does nothing elsewhere)
+*/15 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/assistant-access-sync"
+
+# assistant-node-refresh: Refreshes the assistant's copies of changed documents (hosted Sim only; does nothing elsewhere)
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/assistant-node-refresh"
+
 # scim-reconcile: Re-applies SCIM directory group mappings
 17 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/scim-reconcile"
 

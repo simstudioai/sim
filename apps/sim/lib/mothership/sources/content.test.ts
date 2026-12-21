@@ -1,0 +1,71 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+import { partsOf, withoutSecrets } from '@/lib/mothership/sources/content'
+
+describe('withoutSecrets', () => {
+  it.each([
+    ['DB_PASSWORD=hunter2', 'DB_PASSWORD=[REDACTED]'],
+    ['export API_KEY="abc def"', 'export API_KEY=[REDACTED]'],
+    ['MY_TOKEN = abc and more', 'MY_TOKEN = [REDACTED] and more'],
+    /** A name that is no secret's must not hide the one after it on the same line. */
+    ['FOO=KEY=secret', 'FOO=KEY=[REDACTED]'],
+    ['FOO=bar KEY=x', 'FOO=bar KEY=[REDACTED]'],
+    ['API_KEY: banana', 'API_KEY: [REDACTED]'],
+    ['db_password=hunter2', 'db_password=[REDACTED]'],
+    ['aws_secret_access_key = wJalrXUtnFEMI', 'aws_secret_access_key = [REDACTED]'],
+    ['secret_key: abc123', 'secret_key: [REDACTED]'],
+    ['"secret": "s3cr3t"', '"secret": [REDACTED]'],
+    ['{"token": "abc"}', '{"token": [REDACTED]}'],
+    ['password = "hunter 2"', 'password = [REDACTED]'],
+    ['postgres://user:hunter2@db:5432/x', 'postgres://user:[REDACTED]@db:5432/x'],
+  ])('takes the value out of %s', (text, expected) => {
+    expect(withoutSecrets(text)).toBe(expected)
+  })
+
+  it.each([
+    'KEYS are here',
+    'keyboard=1',
+    'The KEY point is clarity.',
+    'primary_keyboard=1',
+    '{"key": "ENG-1"}',
+    'https://example.com:8080/path',
+  ])('leaves %s as it is', (text) => {
+    expect(withoutSecrets(text)).toBe(text)
+  })
+
+  /**
+   * A long run of capitals that names a secret but has no value once took time in the square of its
+   * length: seconds for this one, hours for a large file, and a timeout cannot stop it.
+   */
+  it.each([
+    'KEY'.repeat(50_000),
+    'key_'.repeat(40_000),
+    '"a'.repeat(80_000),
+    'x://a:'.repeat(30_000),
+  ])('takes time in proportion to the text, however it is made', (text) => {
+    const startedAt = performance.now()
+    expect(withoutSecrets(text)).toBe(text)
+    expect(performance.now() - startedAt).toBeLessThan(1_000)
+  })
+})
+
+describe('partsOf', () => {
+  const token = `github_pat_${'A'.repeat(60)}`
+
+  it('cuts a long document into parts at line ends, and says where it was cut short', () => {
+    const line = `${'x'.repeat(999)}\n`
+    const parts = partsOf(line.repeat(1_500))
+    expect(parts.every((part) => part.length <= 100_000)).toBe(true)
+    expect(parts.slice(0, -1).every((part) => part.endsWith('\n'))).toBe(true)
+    expect(parts.join('').length).toBeLessThanOrEqual(1_000_000)
+    expect(parts.at(-1)).toMatch(/\[The rest is too long to keep\]$/)
+  })
+
+  /** Read only up to the cut, the first characters of a key there would be kept as text. */
+  it('finds a credential the cut runs through', () => {
+    const text = `${'x'.repeat(999_950)} ${token} and more`
+    expect(partsOf(text).join('')).not.toContain('github_pat_')
+  })
+})
