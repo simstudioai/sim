@@ -160,6 +160,33 @@ describe('microsoftTeamsHandler formatInput (outgoing webhook channelData)', () 
   })
 })
 
+/** Creates a chat subscription, with Microsoft Graph answering through `respond`. */
+async function createChatSubscription(
+  providerConfig: Record<string, unknown>,
+  respond: () => Response
+) {
+  authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValueOnce({
+    accountId: 'account-1',
+    usedCredentialTable: true,
+  })
+  queueTableRows(account, [{ userId: 'user-1' }])
+  authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValueOnce('graph-token')
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => respond())
+  vi.stubGlobal('fetch', fetchMock)
+  const result = await microsoftTeamsHandler.createSubscription?.({
+    webhook: {
+      id: WEBHOOK_ID,
+      path: 'abc',
+      providerConfig: { ...providerConfig, credentialId: 'credential-1' },
+    },
+    workflow: {},
+    userId: 'user-1',
+    requestId: 'test-req',
+    request: makeRequest('{}'),
+  })
+  return { result, bodies: fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body))) }
+}
+
 describe('microsoftTeamsHandler createSubscription', () => {
   it('subscribes to the chat entered in the trigger', async () => {
     const chatField = microsoftTeamsChatSubscriptionTrigger.subBlocks.find(
@@ -180,32 +207,9 @@ describe('microsoftTeamsHandler createSubscription', () => {
     )
     expect(missingFields).toEqual([])
 
-    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValueOnce({
-      accountId: 'account-1',
-      usedCredentialTable: true,
-    })
-    queueTableRows(account, [{ userId: 'user-1' }])
-    authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValueOnce('graph-token')
-    const bodies: Array<Record<string, unknown>> = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        bodies.push(JSON.parse(String(init?.body)))
-        return jsonResponse({ id: 'sub-1', expirationDateTime: '2030-01-01T00:00:00Z' })
-      })
+    const { result, bodies } = await createChatSubscription(providerConfig, () =>
+      jsonResponse({ id: 'sub-1', expirationDateTime: '2030-01-01T00:00:00Z' })
     )
-
-    const result = await microsoftTeamsHandler.createSubscription?.({
-      webhook: {
-        id: WEBHOOK_ID,
-        path: 'abc',
-        providerConfig: { ...providerConfig, credentialId: 'credential-1' },
-      },
-      workflow: {},
-      userId: 'user-1',
-      requestId: 'test-req',
-      request: makeRequest('{}'),
-    })
 
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).toMatchObject({
@@ -213,5 +217,17 @@ describe('microsoftTeamsHandler createSubscription', () => {
       clientState: WEBHOOK_ID,
     })
     expect(result?.providerConfigUpdates).toMatchObject({ externalSubscriptionId: 'sub-1' })
+  })
+
+  it.each([
+    [403, 'Teams error: Subscription limit reached.'],
+    [401, /reconnect your Microsoft Teams account/],
+  ])('explains a %i from Microsoft Graph', async (status, message) => {
+    await expect(
+      createChatSubscription(
+        { triggerId: 'microsoftteams_chat_subscription', triggerChatId: '19:abc@thread.v2' },
+        () => jsonResponse({ error: { message: 'Subscription limit reached.' } }, status)
+      )
+    ).rejects.toThrow(message)
   })
 })

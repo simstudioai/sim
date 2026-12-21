@@ -791,7 +791,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
         })
 
         let userFriendlyMessage = 'Failed to create Teams subscription'
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
           userFriendlyMessage =
             'Authentication failed. Please reconnect your Microsoft Teams account and ensure you have the necessary permissions.'
         } else if (res.status === 404) {
