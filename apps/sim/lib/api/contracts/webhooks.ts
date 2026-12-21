@@ -16,9 +16,12 @@ const webhookProviderConfigSchema = z.record(z.string(), z.unknown())
 const webhookDataSchema = z
   .object({
     id: z.string(),
-    path: z.string().optional(),
-    providerConfig: webhookProviderConfigSchema.optional(),
+    /** Null for shared-app providers (native Slack, TikTok), which route by `routingKey`. */
+    path: z.string().nullable().optional(),
+    providerConfig: webhookProviderConfigSchema.nullable().optional(),
     isActive: z.boolean().optional(),
+    /** Stored as written; read it through `readWebhookDisableReason`. */
+    disabledReason: z.string().nullable().optional(),
   })
   .passthrough()
 

@@ -62,6 +62,7 @@ function context(lastSeenGuids: string[] = []): PollWebhookContext {
     isActive: true,
     failedCount: 0,
     lastFailedAt: null,
+    disabledReason: null,
     archivedAt: null,
     createdAt: SUBSCRIBED_AT,
     updatedAt: new Date(LAST_CHECKED_AT),

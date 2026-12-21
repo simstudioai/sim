@@ -53,6 +53,7 @@ async function readWebhook(id: string) {
       isActive: webhook.isActive,
       failedCount: webhook.failedCount,
       providerConfig: webhook.providerConfig,
+      disabledReason: webhook.disabledReason,
     })
     .from(webhook)
     .where(eq(webhook.id, id))
@@ -136,7 +137,11 @@ describe('auto-disable', () => {
     await recordPollSourceFailure(webhookData, Date.now(), revoked, 'poll failed', logger)
     await recordPollSourceFailure(webhookData, Date.now(), revoked, 'poll failed', logger)
 
-    expect(await readWebhook(id)).toMatchObject({ isActive: false, failedCount: 1 })
+    expect(await readWebhook(id)).toMatchObject({
+      isActive: false,
+      failedCount: 1,
+      disabledReason: 'credential_revoked',
+    })
     expect(mockNotifyWebhookAutoDisabled).toHaveBeenCalledTimes(1)
     expect(mockNotifyWebhookAutoDisabled).toHaveBeenCalledWith({
       webhookId: id,
@@ -149,16 +154,38 @@ describe('auto-disable', () => {
 
     await markWebhookFailed(id, logger)
     expect(mockNotifyWebhookAutoDisabled).not.toHaveBeenCalled()
+    expect(await readWebhook(id)).toMatchObject({ isActive: true, disabledReason: null })
 
     await markWebhookFailed(id, logger)
     await markWebhookFailed(id, logger)
 
-    expect(await readWebhook(id)).toMatchObject({ isActive: false })
+    expect(await readWebhook(id)).toMatchObject({
+      isActive: false,
+      disabledReason: 'consecutive_failures',
+    })
     expect(mockNotifyWebhookAutoDisabled).toHaveBeenCalledTimes(1)
     expect(mockNotifyWebhookAutoDisabled).toHaveBeenCalledWith({
       webhookId: id,
       reason: 'consecutive_failures',
       failedCount: MAX_CONSECUTIVE_FAILURES,
+    })
+  })
+
+  it('keeps the reason Sim recorded when the turned-off webhook reaches the failure limit later', async () => {
+    const id = await insertWebhook({ failedCount: MAX_CONSECUTIVE_FAILURES - 1 })
+    await recordPollSourceFailure(
+      { id, providerConfig: CONFIG },
+      Date.now(),
+      revoked,
+      'poll failed',
+      logger
+    )
+
+    await markWebhookFailed(id, logger)
+
+    expect(await readWebhook(id)).toMatchObject({
+      isActive: false,
+      disabledReason: 'credential_revoked',
     })
   })
 })

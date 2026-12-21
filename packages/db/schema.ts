@@ -1640,6 +1640,12 @@ export const webhook = pgTable(
     /** Track consecutive failures */
     failedCount: integer('failed_count').default(0),
     lastFailedAt: timestamp('last_failed_at'),
+    /**
+     * Why Sim turned the trigger off (a `WebhookDisableReason`). Null when a
+     * person turned it off; read it through `readWebhookDisableReason`, which
+     * ignores it unless `isActive` is false.
+     */
+    disabledReason: text('disabled_reason'),
     archivedAt: timestamp('archived_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
