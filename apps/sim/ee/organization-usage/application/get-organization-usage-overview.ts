@@ -9,6 +9,7 @@ import {
   truncateToBucket,
   type UsageBucket,
   usageBucketTimestamps,
+  usageDaysCost,
   usageWindowBounds,
   type UsageWindowPreset,
 } from '@/lib/billing/core/usage-analytics'
@@ -155,11 +156,7 @@ export const getOrganizationUsageOverview = defineAuthorizedOrganizationUsageUse
       bucket,
       totals: { credits: series.reduce((sum, point) => sum + point.credits, 0) },
       previousTotals: previousDays
-        ? {
-            credits: dollarsToCredits(
-              previousDays.flatMap(([, rows]) => rows).reduce((sum, row) => sum + row.cost, 0)
-            ),
-          }
+        ? { credits: dollarsToCredits(usageDaysCost(previousDays)) }
         : null,
       limitCredits: limit && limit.limit > 0 ? dollarsToCredits(limit.limit) : null,
       series,

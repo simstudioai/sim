@@ -1,15 +1,15 @@
 import type { UsagePeriodSource } from '@/lib/billing/core/reporting-period'
 import {
-  buildUsageAnalyticsScope,
   densifyUsageSeries,
   resolvePreviousPeriod,
   resolveUsageAnalyticsWindow,
   resolveUsageBucket,
   type UsageBucket,
+  usageDaysCost,
   usageWindowBounds,
   type UsageWindowPreset,
 } from '@/lib/billing/core/usage-analytics'
-import { readUsageTimeSeries, readUsageTotals } from '@/lib/billing/core/usage-analytics-queries'
+import { readUsageDays } from '@/lib/billing/core/usage-analytics-queries'
 import { apportionCredits, dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { defineAuthorizedOrganizationUsageUseCase } from '@/ee/organization-usage/application/authorized-organization-usage-use-case'
 import { requireBoundedUsageWindow } from '@/ee/organization-usage/application/limits'
@@ -35,9 +35,12 @@ export interface OrganizationUsageSummaryResult {
 }
 
 /**
- * Everything above the fold in one round trip: headline totals, the delta, and the
- * trend series. Every read here is index-covered, so this is cheap enough to be what
- * first paint waits on — the breakdowns, which are not, are fetched separately.
+ * Headline totals, the delta, and the trend series.
+ *
+ * All of them are summed from the source dimension's days, which the Insights overview
+ * reads too: over a range or a reporting period, settled days come from the usage segment
+ * cache (see `readUsageDays`), so a large organization pays for its whole window only on the
+ * first read. A Stripe period is still summed from the ledger each time.
  */
 export const getOrganizationUsageSummary = defineAuthorizedOrganizationUsageUseCase({
   operation: organizationUsageOperations.readSummary,
@@ -52,7 +55,12 @@ export const getOrganizationUsageSummary = defineAuthorizedOrganizationUsageUseC
     })
     requireBoundedUsageWindow(window, input.maxWindowDays)
     const bucket = resolveUsageBucket(window)
-    const scope = buildUsageAnalyticsScope(context.billingEntity, window, input.workspaceId)
+    const read = {
+      entity: context.billingEntity,
+      timezone: input.timezone,
+      workspaceId: input.workspaceId,
+      dimension: 'source' as const,
+    }
 
     /**
      * The comparison window only exists when it is exactly derivable.
@@ -69,16 +77,9 @@ export const getOrganizationUsageSummary = defineAuthorizedOrganizationUsageUseC
       input.preset === 'current-period' ? resolvePreviousPeriod(context.period) : null
     const comparison = previousPeriod ? { kind: 'period' as const, period: previousPeriod } : null
 
-    const [totals, seriesRows, previous] = await Promise.all([
-      readUsageTotals(scope),
-      readUsageTimeSeries(scope, bucket, input.timezone),
-      comparison
-        ? readUsageTotals(
-            // Same narrowing as the current window, or the delta would compare one
-            // workspace against the whole organization.
-            buildUsageAnalyticsScope(context.billingEntity, comparison, input.workspaceId)
-          )
-        : Promise.resolve(null),
+    const [days, previousDays] = await Promise.all([
+      readUsageDays({ ...read, window }),
+      comparison ? readUsageDays({ ...read, window: comparison }) : Promise.resolve(null),
     ])
 
     const bounds = usageWindowBounds(window)
@@ -93,7 +94,7 @@ export const getOrganizationUsageSummary = defineAuthorizedOrganizationUsageUseC
      *
      * Same routine, and the same reasoning, as the breakdown's rows-plus-remainder.
      */
-    const densified = densifyUsageSeries(seriesRows, window, bucket, input.timezone)
+    const densified = densifyUsageSeries(days, window, bucket, input.timezone)
     const apportioned = apportionCredits(
       densified.map((point, index) => ({ key: `b:${index}` as const, dollars: point.cost }))
     )
@@ -110,8 +111,10 @@ export const getOrganizationUsageSummary = defineAuthorizedOrganizationUsageUseC
         source: window.kind === 'range' ? 'range' : window.period.source,
       },
       bucket,
-      totals: { credits: dollarsToCredits(totals.cost) },
-      previousTotals: previous ? { credits: dollarsToCredits(previous.cost) } : null,
+      totals: { credits: dollarsToCredits(usageDaysCost(days)) },
+      previousTotals: previousDays
+        ? { credits: dollarsToCredits(usageDaysCost(previousDays)) }
+        : null,
       series: bucketCredits.map((point) => ({
         timestamp: point.timestamp,
         credits: point.credits,
