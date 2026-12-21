@@ -8,7 +8,6 @@ import { filterUndefined } from '@sim/utils/object'
 import { randomFloat } from '@sim/utils/random'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { env, envNumber } from '@/lib/core/config/env'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { captureOutboundScope } from '@/lib/core/network/context.server'
 import {
@@ -263,8 +262,6 @@ interface PendingExecution {
 
 interface WorkerInfo {
   process: IsolatedVMWorkerProcess
-  /** {@link workerTargetKey} of the target this worker was opened on. */
-  targetKey: string
   ready: boolean
   readyPromise: Promise<void> | null
   activeExecutions: number
@@ -348,50 +345,21 @@ let lastSpawnFailureAt = 0
 let awaitingOpeningSpawns = false
 /** Why the current failure run's last spawn failed, for the log when the run ends. */
 let lastSpawnFailureError: unknown
-/** Spawns still opening, by {@link workerTargetKey}: only the current target's decide its runs. */
-const spawnsOpeningByTarget = new Map<string, number>()
 /** No new remote connection before this (epoch ms): the backoff before a retry. */
 let nextSpawnAt = 0
 let spawnRetryTimeout: ReturnType<typeof setTimeout> | null = null
 
 /**
- * Where workers run: connections to the dedicated worker host
- * (`isolated-vm-host.cjs`) when `IVM_REMOTE_WORKER_URL` is set, otherwise
- * local child processes. The `isolated-vm-local-workers` kill switch forces
- * local workers during rollout.
+ * Where workers run, fixed for the process: connections to the dedicated worker
+ * host (`isolated-vm-host.cjs`) when `IVM_REMOTE_WORKER_URL` is set, otherwise
+ * local child processes.
  */
 type WorkerTarget = { kind: 'local' } | { kind: 'remote'; url: string; token: string }
 
-const LOCAL_WORKER_TARGET: WorkerTarget = { kind: 'local' }
-let workerTarget: WorkerTarget = LOCAL_WORKER_TARGET
-
-function workerTargetKey(target: WorkerTarget): string {
-  return target.kind === 'remote' ? `remote:${target.url}` : 'local'
-}
-
-async function resolveWorkerTarget(): Promise<WorkerTarget> {
-  const url = env.IVM_REMOTE_WORKER_URL?.trim()
-  if (!url || (await isFeatureEnabled('isolated-vm-local-workers'))) return LOCAL_WORKER_TARGET
-  return { kind: 'remote', url, token: env.IVM_REMOTE_WORKER_TOKEN ?? '' }
-}
-
-/**
- * Switches where new workers open. Workers on the previous target retire: they
- * finish what they are running and take no new work, so a flag change moves
- * every subsequent execution without interrupting one in flight.
- */
-function activateWorkerTarget(target: WorkerTarget) {
-  const key = workerTargetKey(target)
-  if (key === workerTargetKey(workerTarget)) return
-  logger.info('Isolated-vm worker target changed', { from: workerTarget.kind, to: target.kind })
-  workerTarget = target
-  resetSpawnFailures()
-  for (const [workerId, workerInfo] of workers) {
-    if (workerInfo.targetKey === key || workerInfo.retiring) continue
-    workerInfo.retiring = true
-    if (workerInfo.activeExecutions === 0) cleanupWorker(workerId)
-  }
-}
+const remoteWorkerUrl = env.IVM_REMOTE_WORKER_URL?.trim()
+const workerTarget: WorkerTarget = remoteWorkerUrl
+  ? { kind: 'remote', url: remoteWorkerUrl, token: env.IVM_REMOTE_WORKER_TOKEN ?? '' }
+  : { kind: 'local' }
 
 function hasLiveWorker(): boolean {
   for (const w of workers.values()) {
@@ -404,16 +372,12 @@ function inUnavailableWindow(): boolean {
   return Date.now() < targetUnavailableUntil
 }
 
-function spawnsOpeningOnCurrentTarget(): number {
-  return spawnsOpeningByTarget.get(workerTargetKey(workerTarget)) ?? 0
-}
-
 /**
- * Ends a wait on opening spawns once none is left on the current target, whatever settled last:
- * the run failed, so the target is unavailable.
+ * Ends a wait on opening spawns once none is left, whatever settled last: the run failed, so the
+ * target is unavailable.
  */
 function reconcileAwaitingSpawns() {
-  if (awaitingOpeningSpawns && spawnsOpeningOnCurrentTarget() === 0) {
+  if (awaitingOpeningSpawns && spawnInProgress === 0) {
     markTargetUnavailable(lastSpawnFailureError)
   }
 }
@@ -440,8 +404,8 @@ function resetSpawnFailures() {
  * second one once the run has lasted {@link REMOTE_SPAWN_FAILURE_BUDGET_MS}, provided no other
  * spawn is still opening; until then queued work retries after a backoff.
  */
-function recordSpawnFailure(targetKey: string, startedAt: number, error: unknown) {
-  if (targetKey !== workerTargetKey(workerTarget) || inUnavailableWindow()) return
+function recordSpawnFailure(startedAt: number, error: unknown) {
+  if (inUnavailableWindow()) return
   // A run nobody retried (its executions ended) says nothing about this failure.
   if (startedAt - lastSpawnFailureAt > REMOTE_SPAWN_FAILURE_BUDGET_MS) consecutiveSpawnFailures = 0
   if (consecutiveSpawnFailures === 0) spawnFailureRunStartedAt = startedAt
@@ -454,7 +418,7 @@ function recordSpawnFailure(targetKey: string, startedAt: number, error: unknown
       lastSpawnFailureAt - spawnFailureRunStartedAt >= REMOTE_SPAWN_FAILURE_BUDGET_MS)
   if (exhausted) {
     // Spawns opened alongside this one may reach a healthy host behind the same address.
-    if (spawnsOpeningOnCurrentTarget() > 0) {
+    if (spawnInProgress > 0) {
       awaitingOpeningSpawns = true
       return
     }
@@ -1411,9 +1375,6 @@ function spawnWorker(): Promise<WorkerInfo> {
   spawnInProgress++
   let spawnSettled = false
   let childProcess: IsolatedVMWorkerProcess | null = null
-  const target = workerTarget
-  const targetKey = workerTargetKey(target)
-  spawnsOpeningByTarget.set(targetKey, (spawnsOpeningByTarget.get(targetKey) ?? 0) + 1)
 
   const settleSpawnInProgress = () => {
     if (spawnSettled) {
@@ -1421,9 +1382,6 @@ function spawnWorker(): Promise<WorkerInfo> {
     }
     spawnSettled = true
     spawnInProgress--
-    const opening = (spawnsOpeningByTarget.get(targetKey) ?? 1) - 1
-    if (opening > 0) spawnsOpeningByTarget.set(targetKey, opening)
-    else spawnsOpeningByTarget.delete(targetKey)
     return true
   }
 
@@ -1441,13 +1399,12 @@ function spawnWorker(): Promise<WorkerInfo> {
     idleTimeout: null,
     maxAgeTimeout: null,
     id: workerId,
-    targetKey,
     lifetimeExecutions: 0,
     retiring: false,
   }
 
   workerInfo.readyPromise = new Promise<void>((resolve, reject) => {
-    openWorkerProcess(target)
+    openWorkerProcess(workerTarget)
       .then((proc) => {
         childProcess = proc
 
@@ -1482,13 +1439,11 @@ function spawnWorker(): Promise<WorkerInfo> {
               return
             }
             workerInfo.ready = true
-            // The target changed while this worker was starting, so it takes no work.
-            workerInfo.retiring = workerInfo.targetKey !== workerTargetKey(workerTarget)
             clearTimeout(startTimeout)
             proc.off('message', readyHandler)
             workers.set(workerId, workerInfo)
             resetWorkerIdleTimeout(workerId)
-            if (target.kind === 'remote' && !workerInfo.retiring) {
+            if (workerTarget.kind === 'remote') {
               workerInfo.maxAgeTimeout = setTimeout(
                 () => retireWorker(workerId, 'max_age'),
                 REMOTE_WORKER_MAX_AGE_MS * (1 - randomFloat() * REMOTE_WORKER_MAX_AGE_JITTER)
@@ -1525,7 +1480,7 @@ function spawnWorker(): Promise<WorkerInfo> {
 
           cleanupWorker(
             workerId,
-            target.kind === 'remote'
+            workerTarget.kind === 'remote'
               ? 'Code execution was interrupted because the connection to its sandbox host closed. Please try again.'
               : undefined
           )
@@ -1540,15 +1495,15 @@ function spawnWorker(): Promise<WorkerInfo> {
 
   return workerInfo.readyPromise.then(
     () => {
-      if (targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+      resetSpawnFailures()
       reconcileAwaitingSpawns()
       return workerInfo
     },
     (error: unknown) => {
-      if (target.kind === 'remote') {
+      if (workerTarget.kind === 'remote') {
         // A busy refusal comes after authentication: the host is reachable and takes the token.
-        if (!childProcess?.hostBusy) recordSpawnFailure(targetKey, startedAt, error)
-        else if (targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+        if (!childProcess?.hostBusy) recordSpawnFailure(startedAt, error)
+        else resetSpawnFailures()
       }
       reconcileAwaitingSpawns()
       throw error
@@ -1628,10 +1583,9 @@ function dispatchToWorker(
     return
   }
 
-  // A target change can retire (or retire and remove) the worker between its selection and this
-  // dispatch; the execution then waits for a worker on the current target.
+  // The worker can retire or close between its selection and this dispatch; the execution then
+  // waits for another.
   if (workers.get(workerInfo.id) !== workerInfo || workerInfo.retiring) {
-    if (workerInfo.retiring && workerInfo.activeExecutions === 0) cleanupWorker(workerInfo.id)
     enqueueExecution(ownerState, req, resolve, state, brokers)
     return
   }
@@ -1884,10 +1838,7 @@ function drainQueue() {
       const currentPoolSize = activeWorkerCount + spawnInProgress
       if (currentPoolSize < POOL_SIZE) {
         spawnWorker()
-          .then((spawned) => {
-            if (spawned.retiring && spawned.activeExecutions === 0) cleanupWorker(spawned.id)
-            drainQueue()
-          })
+          .then(() => drainQueue())
           .catch((err) => {
             logger.error('Failed to spawn worker during drain', { err })
             scheduleDrainRetry()
@@ -1953,10 +1904,6 @@ export async function executeInIsolatedVM(
       }
     }
   }
-
-  // After the checks above, so a cancelled or misconfigured call returns without waiting on the
-  // flag read behind the target.
-  activateWorkerTarget(await resolveWorkerTarget())
 
   const distributedLeaseId = `${req.requestId}:${Date.now()}:${randomFloat().toString(36).slice(2, 10)}`
   const leaseAcquireResult = await tryAcquireDistributedLease(
