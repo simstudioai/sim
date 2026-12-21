@@ -1232,7 +1232,8 @@ async function isTabClosing(contents: WebContents, signal?: AbortSignal): Promis
  * Clicks at viewport coordinates. An already-aborted `signal` rejects before any input is sent.
  * During a press-and-hold it ends the hold early: the click rejects with the abort reason and the
  * button is released at once, so a cancelled or timed-out click cannot stay held into the next
- * action. That release can still activate the control under the pointer.
+ * action. That release can still activate the control under the pointer. While a failed release
+ * waits to learn whether its tab is closing, an abort ends that wait with the abort reason too.
  */
 export async function clickAt(
   contents: WebContents,
