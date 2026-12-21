@@ -32,6 +32,7 @@ import postgres from 'postgres'
 import { chatContextsSchema } from '@/lib/api/contracts/mothership-chat-context'
 import { MOTHERSHIP_CHAT_ID_HEADER } from '@/lib/mothership/constants'
 import { dropOnChat } from '@/scripts/browser-extension-e2e/chat-file-drop'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /** Authenticated packaged-browser acceptance against a real local Sim app and disposable Postgres. */
 const logger = createLogger('BrowserExtensionAppE2E')
@@ -44,23 +45,14 @@ type FixtureRequestOptions = Omit<
   'method'
 >
 
-/**
- * A fixture API call through `context`'s request context (its cookies, so its session), always on
- * a connection of its own: `next start` on Node 24 destroys a keep-alive socket idle for 6s
- * (keepAliveTimeout plus its 1s buffer), and a request reusing that socket as it closes hangs up
- * (ECONNRESET). Every fixture call goes through here, so none can forget the header.
- */
+/** A fixture API call through `context`'s session; every fixture call goes through here. */
 function fixtureRequest(
   context: BrowserContext,
   method: 'GET' | 'POST' | 'PATCH',
   url: string,
   options: FixtureRequestOptions = {}
 ) {
-  return context.request.fetch(url, {
-    ...options,
-    method,
-    headers: { ...options.headers, Connection: 'close' },
-  })
+  return requestOnOwnConnection(context.request, url, { ...options, method })
 }
 function required(name: string): string {
   const value = process.env[name]
