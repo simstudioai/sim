@@ -319,8 +319,9 @@ function compileOn(worker: Worker, request: PageCompileRequest): Promise<Compile
 }
 
 /**
- * Compiles pages on one worker thread per core, up to {@link MAX_COMPILE_WORKERS}. A full rebuild is about a thousand pages of
- * CPU-bound MDX parsing, which one thread takes minutes over on a busy runner.
+ * Compiles pages on one worker thread per core, up to {@link MAX_COMPILE_WORKERS}. A full rebuild
+ * is about a thousand pages of CPU-bound MDX parsing, which one thread takes minutes over on a busy
+ * runner.
  */
 async function compilePages(requests: PageCompileRequest[]): Promise<CompiledDocument[]> {
   const results: CompiledDocument[] = []
