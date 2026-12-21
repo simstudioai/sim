@@ -13,10 +13,10 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { DocxParser } from '@/lib/file-parsers/docx-parser'
 import { PdfParser } from '@/lib/file-parsers/pdf-parser'
-import { readDrive, readGmail } from '@/lib/sim-search/live/google'
-import { createNativeClient, NativeSearchError } from '@/lib/sim-search/live/http'
-import { createPolicyVerifier } from '@/lib/sim-search/live/policy'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
+import { readDrive, readGmail } from '@/lib/knowledge/live/google'
+import { createNativeClient, NativeSearchError } from '@/lib/knowledge/live/http'
+import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 
 /**
  * Exercises Drive content reads over a real loopback HTTP server with real document parsers.
@@ -486,12 +486,9 @@ try {
     'The launch owner is the synthetic research team.',
   ])
   const wordBody = await docx(
-    paragraph('The synthetic decision is to launch on Tuesday.') +
-      '<w:tbl><w:tr><w:tc>' +
-      paragraph('Synthetic table budget') +
-      '</w:tc><w:tc>' +
-      paragraph('Seventy credits') +
-      '</w:tc></w:tr></w:tbl>'
+    `${paragraph('The synthetic decision is to launch on Tuesday.')}<w:tbl><w:tr><w:tc>${paragraph(
+      'Synthetic table budget'
+    )}</w:tc><w:tc>${paragraph('Seventy credits')}</w:tc></w:tr></w:tbl>`
   )
   fixtures.set('pdf', { mimeType: PDF_MIME, body: pdfBody })
   fixtures.set('docx', { mimeType: DOCX_MIME, body: wordBody })
@@ -587,8 +584,9 @@ try {
   fixtures.set('docx-structural-complexity', {
     mimeType: DOCX_MIME,
     body: await docx(
-      paragraph('Synthetic body before excessive structural elements.') +
-        `<w:p><w:r>${'<w:tab/>'.repeat(50_001)}</w:r></w:p>`
+      `${paragraph(
+        'Synthetic body before excessive structural elements.'
+      )}<w:p><w:r>${'<w:tab/>'.repeat(50_001)}</w:r></w:p>`
     ),
   })
   for (const id of ['docx-amplified-note', 'docx-structural-complexity']) {

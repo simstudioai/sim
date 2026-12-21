@@ -155,6 +155,7 @@ describe('writeWorkflowGroupState', () => {
         cancellationGuard: { groupId: GROUP.id, executionId: CONTEXT.executionId },
         /** A cell result carries no acting person down to the write layer. */
         capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
         secretProvenance,
       },
       TABLE,

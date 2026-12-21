@@ -1,3 +1,4 @@
+import { type AuditChange, auditChanges } from '@sim/audit'
 import { db } from '@sim/db'
 import { type DataRetentionSettings, organization } from '@sim/db/schema'
 import { filterUndefined } from '@sim/utils/object'
@@ -15,7 +16,12 @@ export async function saveDataRetention(
   organizationId: string,
   changes: UpdateOrganizationDataRetentionBody,
   { meetingsEnabled }: { meetingsEnabled: boolean }
-): Promise<{ organizationName: string; settings: DataRetentionSettings }> {
+): Promise<{
+  organizationName: string
+  settings: DataRetentionSettings
+  /** What the save changed, for its audit entry. */
+  auditedChanges: AuditChange[]
+}> {
   const setsMeetings =
     changes.meetingTranscriptRetentionHours !== undefined ||
     changes.deletedMeetingRetentionHours !== undefined
@@ -39,6 +45,10 @@ export async function saveDataRetention(
       .update(organization)
       .set({ dataRetentionSettings: settings, updatedAt: new Date() })
       .where(eq(organization.id, organizationId))
-    return { organizationName: current.name, settings }
+    return {
+      organizationName: current.name,
+      settings,
+      auditedChanges: auditChanges({ ...current.settings }, { ...changes }),
+    }
   })
 }

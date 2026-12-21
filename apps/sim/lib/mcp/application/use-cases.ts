@@ -232,8 +232,7 @@ export const discoverMcpServerToolsUseCase = defineAuthorizedWorkspaceUseCase({
 })
 
 export type GetMcpServerInput = { serverId: string } & (
-  | { workspaceId: string; organizationId?: never }
-  | { workspaceId?: never; organizationId: string }
+  { workspaceId: string; organizationId?: never } | { workspaceId?: never; organizationId: string }
 )
 
 export const getMcpServerUseCase = defineAuthorizedWorkspaceUseCase({

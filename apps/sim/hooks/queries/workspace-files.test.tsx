@@ -15,6 +15,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,6 +39,7 @@ import {
   useReloadWorkspaceFileContent,
   useRenameWorkspaceFile,
   useUpdateWorkspaceFileContent,
+  useUploadWorkspaceFileBatch,
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceFileFolderSizes,
@@ -51,8 +53,13 @@ import {
 } from '@/hooks/queries/workspace-files'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
+const { mockUploadSession } = vi.hoisted(() => ({ mockUploadSession: vi.fn() }))
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
+vi.mock('@sim/emcn', () => emcnMock)
+vi.mock('@/lib/uploads/client/session-upload', () => ({
+  uploadWorkspaceFileSession: mockUploadSession,
+}))
 
 let fetchCount = 0
 
@@ -237,9 +244,7 @@ describe('useReloadWorkspaceFileContent', () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw: false })
         ).rejects.toThrow(
-          status === 404
-            ? 'File content is no longer at the requested storage key'
-            : 'Failed to fetch file content'
+          status === 404 ? 'This file is no longer available.' : 'Failed to fetch file content'
         )
       })
       expect(fetch).toHaveBeenCalledTimes(status === 404 ? 2 : 1)
@@ -980,5 +985,79 @@ describe('workspaceFileRecordState', () => {
   it('keeps a record in hand found though its refetch failed, and waits on a first read', () => {
     expect(workspaceFileRecordState({ data: fileRecord('a'), isError: true })).toBe('found')
     expect(workspaceFileRecordState({ data: undefined, isError: false })).toBe('loading')
+  })
+})
+
+describe('useUploadWorkspaceFileBatch', () => {
+  it('refetches folder sizes once per batch, after the last upload, even when that upload fails', async () => {
+    let folderSizeReads = 0
+    mockRequestJson.mockImplementation(async (_contract, input) => {
+      const { parentIds } = (input as { query: { parentIds: string[] } }).query
+      folderSizeReads += 1
+      return {
+        success: true,
+        folders: parentIds.map((folderId) => ({ folderId, fileCount: 1, sizeBytes: 1 })),
+      }
+    })
+    const uploadsStarted: string[] = []
+    mockUploadSession.mockImplementation(async ({ file }: { file: File }) => {
+      uploadsStarted.push(file.name)
+      if (file.name === 'c.txt') throw new Error('Upload failed')
+      return { id: `id-${file.name}`, name: file.name, key: file.name, size: 1, type: 'text/plain' }
+    })
+    const hook = mountHook(() => ({
+      sizes: useWorkspaceFileFolderSizes('ws-1', ['folder-1']),
+      uploadBatch: useUploadWorkspaceFileBatch(),
+    }))
+    try {
+      await vi.waitFor(() => expect(hook.result().sizes.size).toBe(1))
+      const readsBeforeBatch = folderSizeReads
+      let readsBeforeLastUpload = -1
+
+      const results = await act(() =>
+        hook.result().uploadBatch({
+          workspaceId: 'ws-1',
+          files: ['a.txt', 'b.txt', 'c.txt'].map((name) => new File(['x'], name)),
+          onFileSettled: (index) => {
+            if (index === 1) readsBeforeLastUpload = folderSizeReads
+          },
+        })
+      )
+      await vi.waitFor(() => expect(folderSizeReads).toBe(readsBeforeBatch + 1))
+      await flushMacrotask()
+
+      expect(uploadsStarted).toEqual(['a.txt', 'b.txt', 'c.txt'])
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
+      expect(readsBeforeLastUpload).toBe(readsBeforeBatch)
+      expect(folderSizeReads).toBe(readsBeforeBatch + 1)
+    } finally {
+      hook.unmount()
+    }
+  })
+
+  it('leaves reporting a batch to its caller, with no toast per file', async () => {
+    mockUploadSession.mockImplementation(async ({ file }: { file: File }) => {
+      if (file.name === 'b.txt') throw new Error('Upload failed')
+      return { id: `id-${file.name}`, name: file.name, key: file.name, size: 1, type: 'text/plain' }
+    })
+    const { mockToast } = emcnMockFns
+    mockToast.success.mockClear()
+    mockToast.error.mockClear()
+    const hook = mountHook(() => useUploadWorkspaceFileBatch())
+    try {
+      const results = await act(() =>
+        hook.result()({
+          workspaceId: 'ws-1',
+          files: ['a.txt', 'b.txt'].map((name) => new File(['x'], name)),
+        })
+      )
+      await flushMacrotask()
+
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected'])
+      expect(mockToast.success).not.toHaveBeenCalled()
+      expect(mockToast.error).not.toHaveBeenCalled()
+    } finally {
+      hook.unmount()
+    }
   })
 })

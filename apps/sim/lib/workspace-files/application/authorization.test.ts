@@ -83,6 +83,7 @@ describe('file operation authorization', () => {
       {
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-1',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -138,6 +139,7 @@ describe('file operation authorization', () => {
     const base = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'delegation-1',

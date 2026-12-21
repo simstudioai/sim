@@ -141,7 +141,8 @@ class Slice {
     for (const kindImport of ofOrganization ? organizationKinds : kinds) {
       const { kind } = kindImport
       if (this.progress.done.includes(kind)) continue
-      const available = await kindImport.isAvailable(this.held.person.organizationId)
+      const { organizationId, userId } = this.held.person
+      const available = await kindImport.isAvailable(organizationId, userId)
       const readable = this.capabilities.readable[kind].ok
       // A person is told of each kind they cannot read. An admin looks for nothing else.
       if (available && !readable && ofOrganization) throw new GleanPermissionError()
@@ -284,7 +285,7 @@ class Slice {
   /** Imports what is due of a kind, going round again for what was left unfinished. */
   private async bring(kindImport: GleanKindImport): Promise<void> {
     const { kind, isAvailable } = kindImport
-    const { organizationId } = this.held.person
+    const { organizationId, userId } = this.held.person
     const { inWorkspace } = GLEAN_LANDINGS[kind]
     const workspaceId = inWorkspace ? await findMemberWorkspace(this.held.person) : null
     if (inWorkspace && workspaceId === null) {
@@ -293,17 +294,15 @@ class Slice {
     }
     const isWithoutFiles = async () =>
       workspaceId !== null &&
-      (await isWorkspaceCapabilityWithheld(
-        this.held.person.userId,
-        workspaceId,
-        'files.use',
-        organizationId
-      ))
+      (await isWorkspaceCapabilityWithheld(this.held.person.userId, workspaceId, 'files.use', {
+        grants: true,
+        organizationId,
+      }))
     let waitsInARow = 0
-    for (let afterId = '', unfinished = 0; ; ) {
+    for (let afterId = '', unfinished = 0; ;) {
       this.checkTime()
       // Turned off since: what is left stays due, for when it is turned on again.
-      if (!(await isAvailable(organizationId))) return
+      if (!(await isAvailable(organizationId, userId))) return
       if (await isWithoutFiles()) {
         await this.putOffRest(kind, 'files_off')
         return
@@ -352,7 +351,7 @@ class Slice {
   private async takeOut(kindImport: GleanRemoteKind): Promise<void> {
     const { kind } = kindImport
     const missingSince = await readMissingSince(this.held, kind)
-    for (let afterId = '', unanswered = 0; unanswered < MAX_UNANSWERED_REMOVALS; ) {
+    for (let afterId = '', unanswered = 0; unanswered < MAX_UNANSWERED_REMOVALS;) {
       this.checkTime()
       const page = { afterId, limit: MAX_UNANSWERED_REMOVALS }
       const rows = await readTakeOuts(this.held, kind, missingSince, page)
@@ -368,7 +367,7 @@ class Slice {
 
   /** Leaves everything still due of a kind to a later run, saying why. */
   private async putOffRest(kind: GleanItemKind, reason: GleanWaitReason): Promise<void> {
-    for (let afterId = ''; ; ) {
+    for (let afterId = ''; ;) {
       this.checkTime()
       const rows = await readQueue(this.held, this.progress, kind, {
         afterId,

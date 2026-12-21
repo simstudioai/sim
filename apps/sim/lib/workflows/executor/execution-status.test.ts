@@ -32,7 +32,7 @@ const input = {
   selectedOutputs: [],
   workspaceId: 'workspace-1',
   /** No governing subject: field projection has its own suite next door. */
-  viewerUserId: undefined,
+  viewer: undefined,
 }
 
 describe('getWorkflowExecutionStatus queue projection', () => {

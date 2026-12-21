@@ -33,7 +33,10 @@ const organizationWorkspaceDirectoryEntrySchema = z.object({
   /** The member a member workspace belongs to; null for other workspaces and once their account is deleted. */
   member: z.object({ userId: z.string(), name: z.string(), email: z.string() }).nullable(),
   retiredAt: z.string().nullable(),
-  /** When the daily sweep deletes a retired workspace still retired by then. */
+  /**
+   * When the daily sweep deletes a retired workspace still retired by then; null for one kept for a
+   * member who is now Search-only.
+   */
   deletesAt: z.string().nullable(),
   /** When a retired workspace was deleted; set only in the `deleted` group. */
   deletedAt: z.string().nullable(),

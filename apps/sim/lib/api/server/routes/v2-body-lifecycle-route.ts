@@ -14,15 +14,15 @@ import type {
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
+  type v2ApiKeyAuth,
   type V2ErrorPolicy,
   type V2RateLimitPolicy,
   V2RouteInfrastructureError,
-  type v2ApiKeyAuth,
 } from '@/lib/api/server/routes/v2-json-route'
 import {
   type ParsedRequest,
-  type ParseRequestOptions,
   parseRequest,
+  type ParseRequestOptions,
 } from '@/lib/api/server/validation'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -45,13 +45,21 @@ interface V2BodyLifecycleContext<C extends JsonApiRouteContract, A> {
   admission: A
 }
 
-interface V2BodyLifecycleInputContext<C extends JsonApiRouteContract, A, B>
-  extends V2BodyLifecycleContext<C, A> {
+interface V2BodyLifecycleInputContext<
+  C extends JsonApiRouteContract,
+  A,
+  B,
+> extends V2BodyLifecycleContext<C, A> {
   body: B
 }
 
-interface V2BodyLifecycleSuccessContext<C extends JsonApiRouteContract, A, B, I, R>
-  extends V2BodyLifecycleInputContext<C, A, B> {
+interface V2BodyLifecycleSuccessContext<
+  C extends JsonApiRouteContract,
+  A,
+  B,
+  I,
+  R,
+> extends V2BodyLifecycleInputContext<C, A, B> {
   input: I
   result: R
 }

@@ -28,5 +28,5 @@ export const PUT = defineV2JsonRoute({
   parseOptions: { maxBodyBytes: 10 * 1024 * 1024 },
   mapInput: ({ params, body }) => ({ ...params, ...body }),
   useCase: updateWorkspaceForkMappings,
-  present: (result) => ({ data: result }),
+  present: ({ updated }) => ({ data: { updated } }),
 })

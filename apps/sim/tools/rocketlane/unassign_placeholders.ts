@@ -4,10 +4,10 @@ import {
   PLACEHOLDER_MAPPING_OUTPUT_PROPERTIES,
   PROJECT_OUTPUT_PROPERTIES,
   ROCKETLANE_API_BASE,
-  type RocketlaneProjectPlaceholdersResponse,
-  type RocketlaneUnassignPlaceholdersParams,
   rocketlaneError,
   rocketlaneHeaders,
+  type RocketlaneProjectPlaceholdersResponse,
+  type RocketlaneUnassignPlaceholdersParams,
 } from '@/tools/rocketlane/types'
 import { ROCKETLANE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'

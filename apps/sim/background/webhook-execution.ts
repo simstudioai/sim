@@ -391,7 +391,9 @@ async function requeueWebhookExecutionAfterSetupFailure(
       correlation,
       infraRetryCount: retryAttempt,
     }
-    const jobId = await (await getJobQueue()).enqueue('webhook-execution', retryPayload, {
+    const jobId = await (
+      await getJobQueue()
+    ).enqueue('webhook-execution', retryPayload, {
       delayMs,
       metadata: {
         workflowId: payload.workflowId,

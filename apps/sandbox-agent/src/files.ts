@@ -155,7 +155,7 @@ export async function writeFileAtomically(
     if (body) {
       for await (const chunk of body) {
         // A write may take fewer bytes than offered; the rest follows until the chunk is done.
-        for (let offset = 0; offset < chunk.byteLength; ) {
+        for (let offset = 0; offset < chunk.byteLength;) {
           const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset)
           if (bytesWritten === 0) throw new Error('File write made no progress')
           offset += bytesWritten

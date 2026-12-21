@@ -18,7 +18,7 @@ import {
   readItemGeometry,
 } from '@/lib/file-parsers/pdf-lines'
 import { openPdfDocument } from '@/lib/file-parsers/pdfjs-server'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { sanitizeTextForUTF8, truncationNotice } from '@/lib/file-parsers/utils'
 
 const logger = createLogger('PdfParser')

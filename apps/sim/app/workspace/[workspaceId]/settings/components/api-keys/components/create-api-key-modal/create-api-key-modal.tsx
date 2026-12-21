@@ -26,9 +26,9 @@ import type { ApiKeyAccessLevel } from '@/lib/api/contracts/api-keys'
 import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components/api-key-created-modal'
 import {
   DEFAULT_EXPIRY,
+  expiresAtFor,
   EXPIRY_OPTIONS,
   type ExpiryOption,
-  expiresAtFor,
   keyScopeOptions,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { type CreatedApiKey, useCreateApiKey } from '@/hooks/queries/api-keys'
@@ -249,7 +249,7 @@ export function CreateApiKeyModal({
             name='fakeusernameremembered'
             autoComplete='username'
             aria-hidden='true'
-            className='-left-[9999px] pointer-events-none absolute opacity-0'
+            className='pointer-events-none absolute -left-[9999px] opacity-0'
             tabIndex={-1}
             readOnly
           />

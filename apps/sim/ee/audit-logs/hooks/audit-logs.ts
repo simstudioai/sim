@@ -6,6 +6,12 @@ import type { TimeRange } from '@/stores/logs/filters/types'
 
 const AUDIT_LOG_LIST_STALE_TIME = 30 * 1000
 
+/**
+ * The settings feed and its export show everyone who acted on the organization, not only its current
+ * members: former members, external workspace members, and Sim staff.
+ */
+export const AUDIT_LOG_INCLUDE_DEPARTED = 'true'
+
 const auditLogKeys = {
   all: ['audit-logs'] as const,
   lists: () => [...auditLogKeys.all, 'list'] as const,
@@ -75,6 +81,7 @@ async function fetchAuditLogs(
   const page = await requestJson(listAuditLogsContract, {
     query: {
       organizationId,
+      includeDeparted: AUDIT_LOG_INCLUDE_DEPARTED,
       limit: '50',
       search: filters.search,
       action: filters.action,

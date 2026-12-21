@@ -45,7 +45,7 @@ const operation = defineForkUseCase({
 })
 function principal(mark = true) {
   const value = createCopilotChatPrincipal(
-    { userId: 'actor', workspaceId: 'source', chatId: 'chat' },
+    { userIsActing: true, userId: 'actor', workspaceId: 'source', chatId: 'chat' },
     'sim:workspaces'
   )
   if (mark) markCopilotWorkspaceInvocation(value, NO_SECRET_AUTHORITY)

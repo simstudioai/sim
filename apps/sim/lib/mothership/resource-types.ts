@@ -1,12 +1,5 @@
 type MothershipResourceType =
-  | 'table'
-  | 'file'
-  | 'dashboard'
-  | 'workflow'
-  | 'knowledgebase'
-  | 'folder'
-  | 'task'
-  | 'generic'
+  'table' | 'file' | 'dashboard' | 'workflow' | 'knowledgebase' | 'folder' | 'task' | 'generic'
 
 export interface MothershipResource {
   type: MothershipResourceType

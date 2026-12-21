@@ -4,8 +4,8 @@ import { dirname } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
-import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/sim-search/live/hubspot-mcp'
-import { createManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
+import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/knowledge/live/hubspot-mcp'
+import { createManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 
 /**
  * Read-only real HubSpot acceptance using the current member grant. Run from apps/sim:
@@ -73,7 +73,7 @@ const client = () =>
     config.credentialId,
     'hubspot',
     AbortSignal.timeout(30_000),
-    4
+    { searches: 4 }
   )
 const ids = (documents: { id: string }[]) =>
   documents.map((document) => document.id.split(':').at(-1)!).sort()

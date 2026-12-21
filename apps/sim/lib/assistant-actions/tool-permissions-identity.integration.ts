@@ -263,8 +263,7 @@ describe('Managed account identity across Assistant approvals', () => {
       }
 
       let pending:
-        | { call: Awaited<ReturnType<typeof prepare>>; proposalVersion: string }
-        | undefined
+        { call: Awaited<ReturnType<typeof prepare>>; proposalVersion: string } | undefined
       if (scenario.provider === 'jira') {
         const call = await prepare('jira_write', {
           credential: jiraCredentialId,

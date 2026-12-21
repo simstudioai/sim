@@ -58,6 +58,7 @@ export const GET = defineV2JsonRoute({
         status.error ? classifyRecordedExecutionError(status.error, status.failedBlock) : null,
         status.rerunFromBlockId
       ),
+      ...(status.notices?.length ? { notices: status.notices } : {}),
       output: status.finalOutput,
       blockOutputs: status.blockOutputs,
       files: status.files,

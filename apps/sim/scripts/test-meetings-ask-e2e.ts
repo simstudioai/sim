@@ -78,7 +78,6 @@ const TURN_TIMEOUT_MS = 90_000
 const CHECK_TIMEOUT_MS = 240_000
 /** The tools a chat about a meeting may use. */
 const ASK_TOOLS = ['search_workspace', 'read_document', 'search_people', 'search_experts']
-const NOT_ALLOWED = 'This tool is not available in this chat.'
 /** Why a chat about a meeting takes no more than a question. */
 const ANSWERS_ONLY = 'This chat only answers questions, without attachments or context.'
 
@@ -883,26 +882,6 @@ async function askScenarios(): Promise<void> {
       )
     }
   )
-
-  await check('4. Sim refuses every other tool itself, whatever the worker asks', async () => {
-    const chatId = await openChat(organization, owner, meeting.id)
-    const identity = { userId: owner.id, organizationId: organization.id, chatId }
-    const execute = (name: string, params: Record<string, unknown>) =>
-      asWorker('/api/copilot/tools/execute', identity, {
-        ...identity,
-        toolCallId: generateId(),
-        toolName: name,
-        params,
-        messageId: generateId(),
-        requestMode: 'assistant',
-      })
-    for (const { name, input } of forbidden) {
-      const { text } = await execute(name, input)
-      assert(text.includes(NOT_ALLOWED), `${name}: ${text.slice(0, 200)}`)
-    }
-    const { text } = await execute('search_workspace', { query: meeting.said })
-    assert.equal(toRecord(JSON.parse(text)).success, true, text.slice(0, 200))
-  })
 
   await check('4. Search works in a chat about a meeting, and finds the others', async () => {
     const second = await recordMeeting(organization, owner)

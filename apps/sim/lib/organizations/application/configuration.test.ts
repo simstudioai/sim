@@ -27,6 +27,7 @@ const hoisted = vi.hoisted(() => ({
   invalidateSession: vi.fn(),
 }))
 
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/retention', () => ({
   getForeignWorkspaceTargetsReason: hoisted.foreignTargets,
@@ -63,6 +64,7 @@ function delegated(): OrganizationDelegatedPrincipal {
   return {
     kind: 'organization_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'actor',
     organizationId: 'org',
     delegationId: 'tool-call',

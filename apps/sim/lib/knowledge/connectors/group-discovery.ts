@@ -14,9 +14,9 @@ import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import type { GitLabGroupScope } from '@/connectors/gitlab/group'
 import {
+  discoveryKey,
   type DiscoveryReference,
   type DiscoveryState,
-  discoveryKey,
   readGroupListing,
 } from '@/connectors/gitlab/permission-config/discovery'
 import {
@@ -177,7 +177,9 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
       state.userId,
       state.organizationId,
       'admin',
-      'knowledge.use'
+      'knowledge.use',
+      /** The admin who started discovery, continuing their own request. */
+      true
     )
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
     const token = await resolveToken(request, state)

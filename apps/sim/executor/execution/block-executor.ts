@@ -15,6 +15,7 @@ import { redactApiKeys } from '@/lib/core/security/redaction'
 import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { compactBlockOutput } from '@/lib/execution/payloads/serializer'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-values'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
 import {
@@ -393,6 +394,7 @@ export class BlockExecutor {
           allowLargeValueWorkflowScope: blockCtx.allowLargeValueWorkflowScope,
           userId: blockCtx.userId,
           principal: blockCtx.principal,
+          reader: createToolFileReader(blockCtx),
           maxBytes: blockCtx.base64MaxBytes,
           preserveLargeValueMetadata: true,
         })) as NormalizedBlockOutput

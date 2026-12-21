@@ -10,13 +10,13 @@ import {
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
 import { projectInternalError } from '@/lib/api/server/routes'
 import { getSession } from '@/lib/auth'
-import { exportOrganizationAdoption } from '@/lib/billing/application/organization-usage/get-organization-adoption'
 import { enforceUserRateLimit } from '@/lib/core/rate-limiter/route-helpers'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { adoptionStateOf, type GleanAdoptionMember } from '@/lib/glean/import/adoption'
 import type { GleanAdoptionState } from '@/lib/glean/import/ledger'
 import { organizationUsageErrorPolicy } from '@/app/api/organizations/[id]/usage/error-policy'
+import { exportOrganizationAdoption } from '@/ee/organization-usage/application/get-organization-adoption'
 
 const logger = createLogger('OrganizationAdoptionExportAPI')
 

@@ -1,30 +1,20 @@
-import {
-  isUserCredentialPrincipal,
-  type OAuthAccessTokenPrincipal,
-  type PersonalApiKeyPrincipal,
-} from '@sim/auth/principal'
+import { isUserCredentialPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
-import type { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 import { v2ChatContract } from '@/lib/api/contracts/v2/chat'
 import { parseRequest } from '@/lib/api/server'
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
-  V2RouteInfrastructureError,
   v2ApiKeyAuth,
   v2RateLimits,
+  V2RouteInfrastructureError,
 } from '@/lib/api/server/routes'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
-import {
-  ForbiddenOperationError,
-  forbiddenErrorDetails,
-  PersonalApiKeysDisabledError,
-  requireUserCredentialCapabilities,
-  type WorkspaceAuthorizationContext,
-} from '@/lib/core/application'
+import { forbiddenErrorDetails, userCredentialRefusalError } from '@/lib/core/application'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getPersonalAndWorkspaceEnv } from '@/lib/environment/utils'
@@ -91,35 +81,6 @@ function deriveConversationTitle(message: string): string | undefined {
   const normalized = message.replace(/\s+/g, ' ').trim()
   if (!normalized) return undefined
   return truncate(normalized, CHAT_TITLE_MAX_LENGTH)
-}
-
-/**
- * The two user-credential checks `authorizeWorkspaceOperation` applies, for
- * the one route that never reaches it, or `null` when the credential may
- * proceed.
- *
- * The group half runs through the same {@link requireUserCredentialCapabilities} the
- * funnel and the billing reads call, so a third wording of the same refusal
- * cannot drift in. Its error is projected rather than thrown because this route
- * renders its own v2 envelope, and the detail code is read off the error so the
- * column refusal and the group refusal answer with one code.
- */
-async function userCredentialPolicyRefusal(
-  principal: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
-  context: WorkspaceAuthorizationContext
-): Promise<NextResponse | null> {
-  const refuse = (error: ForbiddenOperationError) =>
-    v2Error('FORBIDDEN', error.message, { details: forbiddenErrorDetails(error) })
-
-  if (!context.allowPersonalApiKeys) return refuse(new PersonalApiKeysDisabledError())
-
-  try {
-    await requireUserCredentialCapabilities(principal, context)
-  } catch (error) {
-    if (error instanceof ForbiddenOperationError) return refuse(error)
-    throw error
-  }
-  return null
 }
 
 function isAbortError(error: unknown): boolean {
@@ -226,12 +187,16 @@ export const POST = withRouteHandler(
        * it, and answering later only ever conceals more: a caller with no reach
        * into the workspace is refused without learning how it is configured.
        */
-      const credentialRefusal = await userCredentialPolicyRefusal(principal, {
+      const credentialRefusal = await userCredentialRefusalError(principal, {
         workspaceId,
         workspaceOrganizationId: workspaceAccess.workspace?.organizationId ?? null,
         allowPersonalApiKeys: workspaceAccess.workspace?.allowPersonalApiKeys ?? false,
       })
-      if (credentialRefusal) return credentialRefusal
+      if (credentialRefusal) {
+        return v2Error('FORBIDDEN', credentialRefusal.message, {
+          details: forbiddenErrorDetails(credentialRefusal),
+        })
+      }
 
       /**
        * permission-group-enforced: copilot.use — read off the operation so this
@@ -252,7 +217,7 @@ export const POST = withRouteHandler(
       const sendCapability = chatOperations.send.capability
       if (
         sendCapability !== 'none' &&
-        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability))
+        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability, { grants: true }))
       ) {
         return v2Error('FORBIDDEN', capabilityRefusal(sendCapability), {
           details: { code: CAPABILITY_RULES[sendCapability].detailCode },
@@ -399,6 +364,7 @@ export const POST = withRouteHandler(
           billingAttribution,
           ...(userPermission ? { userPermission } : {}),
           secretActorUserId: userId,
+          userIsActing: true,
           secretMountPolicy,
           environmentContext,
           onEvent,

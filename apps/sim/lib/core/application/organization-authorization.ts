@@ -6,7 +6,8 @@ import {
   type PersonalApiKeyPrincipal,
   type Principal,
 } from '@sim/auth/principal'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import type { MemberSeatClass } from '@sim/db/schema'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -22,17 +23,18 @@ import {
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   OrganizationAdminRequiredError,
-  readOrganizationRole,
+  readOrganizationStanding,
 } from '@/lib/core/application/organization-role'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getUserPermissionConfigForOrganization,
-  resolveSearchApiAccess,
+  resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
@@ -45,6 +47,17 @@ export class OrganizationMembershipNotFoundError extends OrchestrationError {
 export class OrganizationDelegationAuthorizationError extends OrchestrationError {
   constructor() {
     super('forbidden', 'Organization delegation is no longer valid')
+  }
+}
+
+/** The member is Search-only and the operation is not part of Sim Search; an admin can change that. */
+class PlatformSeatRequiredError extends ForbiddenOperationError {
+  constructor() {
+    super(
+      'PLATFORM_SEAT_REQUIRED',
+      'Your access to this organization is Search-only. Ask an organization admin for Platform access.'
+    )
+    this.name = 'PlatformSeatRequiredError'
   }
 }
 
@@ -66,6 +79,9 @@ export interface OrganizationAuthorizationContext {
 export interface OrganizationMembershipContext extends OrganizationAuthorizationContext {
   userId: string
   role: OrganizationRole
+  seatClass: MemberSeatClass
+  /** Whether `userId` is the person acting, so their access grants count. */
+  grants: boolean
 }
 
 /**
@@ -89,6 +105,8 @@ export interface OrganizationAuthorizationOptions {
    * organization can turn those off for everyone and still approve a few people.
    */
   searchApi?: boolean
+  /** Refuses a Search-only member, as {@link OrganizationOperation.requiresSeat} asks. */
+  requiresSeat?: boolean
 }
 
 /** Rechecks routed organization membership; owning a workspace is irrelevant to this grant. */
@@ -107,40 +125,49 @@ export async function requireOrganizationMembership(
     organizationId,
     minimumRole,
     capability,
+    true,
     isUserCredentialPrincipal(principal) ? principal : undefined,
     options
   )
 }
 
-/** Rechecks membership for a subject whose principal and delegation were already validated. */
+/**
+ * Rechecks membership for a subject whose principal and delegation were already validated.
+ * `grants` says whether the subject is the person acting, so their access grants count.
+ */
 export async function requireOrganizationSubjectMembership(
   userId: string,
   organizationId: string,
   minimumRole: 'member' | 'admin',
   capability: OperationDeclarableCapability | 'none',
+  grants: boolean,
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
-  const role = await readOrganizationRole(userId, organizationId, {
+  const standing = await readOrganizationStanding(userId, organizationId, {
     executor: options.executor,
     lock: options.forUpdate ? 'update' : options.forShare ? 'share' : undefined,
   })
-  if (!role) throw new OrganizationMembershipNotFoundError()
+  if (!standing) throw new OrganizationMembershipNotFoundError()
+  const { role, seatClass } = standing
   if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
+  if (options.requiresSeat && isSearchOnlySeat(seatClass)) throw new PlatformSeatRequiredError()
   const searchApi =
     options.searchApi && userCredential?.kind === 'personal_api_key'
-      ? await resolveSearchApiAccess(userId, organizationId, options.executor)
+      ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
       : null
   const config = searchApi
     ? searchApi.config
     : capability === 'none' && !userCredential
       ? null
-      : options.executor
-        ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
-        : await getUserPermissionConfigForOrganization(organizationId)
+      : await getUserPermissionConfigForOrganization(
+          organizationId,
+          grants ? userId : null,
+          options.executor
+        )
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
-      if (!searchApi.granted) throw new SearchApiNotGrantedError()
+      if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
     } else if (capabilityDeniedBy('personal_api_key.use', config)) {
       refuseCapability('personal_api_key.use')
     }
@@ -154,7 +181,7 @@ export async function requireOrganizationSubjectMembership(
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role }
+  return { organizationId, userId, role, seatClass, grants }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */
@@ -241,6 +268,7 @@ async function authorizeOrganizationMember(
   options: OrganizationAuthorizationOptions
 ): Promise<OrganizationMembershipContext> {
   requireAllowedOrganizationPrincipal(principal, operation)
+  const requiresSeat = operation.requiresSeat ?? false
   if (principal.kind === 'organization_delegated') {
     const now = Date.now()
     if (
@@ -260,8 +288,9 @@ async function authorizeOrganizationMember(
       context.organizationId,
       operation.minimumRole,
       operation.capability,
+      principalHoldsGrants(principal, principal.subjectUserId),
       undefined,
-      options
+      { ...options, requiresSeat }
     )
   }
   return requireOrganizationMembership(
@@ -269,6 +298,6 @@ async function authorizeOrganizationMember(
     context.organizationId,
     operation.minimumRole,
     operation.capability,
-    { ...options, searchApi: usesSearchApi(operation) }
+    { ...options, requiresSeat, searchApi: usesSearchApi(operation) }
   )
 }

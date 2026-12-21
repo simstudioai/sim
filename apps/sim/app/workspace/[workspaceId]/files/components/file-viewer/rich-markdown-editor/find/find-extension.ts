@@ -159,8 +159,7 @@ export function stepFindMatch(editor: Editor, delta: number): void {
 
 function stopUndoCapture(editor: Editor): void {
   const state = yUndoPluginKey.getState(editor.state) as
-    | { undoManager?: { stopCapturing: () => void } }
-    | undefined
+    { undoManager?: { stopCapturing: () => void } } | undefined
   state?.undoManager?.stopCapturing()
 }
 

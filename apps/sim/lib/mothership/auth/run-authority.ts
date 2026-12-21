@@ -7,19 +7,27 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 
 /**
- * The secret authority a run's tool context grants. A context that names no secret actor acts for
- * its own user, as {@link TurnSecretAuthority} defaults it everywhere else.
+ * The authority a run's tool context grants. A context that names no secret actor acts for its own
+ * user, as {@link TurnSecretAuthority} defaults it everywhere else; one that does not say its user
+ * is acting counts no grants.
  */
 export function runSecretAuthority(context: {
   userId: string
   secretActorUserId?: string | null
   secretMountPolicy?: SecretMountPolicy
+  userIsActing?: boolean
 }): TurnSecretAuthority {
   return {
     secretActorUserId:
       context.secretActorUserId === undefined ? context.userId : context.secretActorUserId,
     secretMountPolicy: normalizeSecretMountPolicy(context.secretMountPolicy),
+    userIsActing: context.userIsActing === true,
   }
+}
+
+/** Whether the run's user's access grants count: they are the person acting, not a stand-in. */
+export function runHoldsGrants(context: Parameters<typeof runSecretAuthority>[0]): boolean {
+  return runSecretAuthority(context).userIsActing
 }
 
 /**

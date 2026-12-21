@@ -1814,8 +1814,7 @@ interface SalesforceCustomFieldMetadataParams {
 }
 
 export interface SalesforceCreateCustomFieldParams
-  extends BaseSalesforceParams,
-    SalesforceCustomFieldMetadataParams {
+  extends BaseSalesforceParams, SalesforceCustomFieldMetadataParams {
   objectName: string
   fieldName: string
 }
@@ -1830,8 +1829,7 @@ export interface SalesforceCreateCustomFieldResponse extends ToolResponse {
 }
 
 export interface SalesforceUpdateCustomFieldParams
-  extends BaseSalesforceParams,
-    SalesforceCustomFieldMetadataParams {
+  extends BaseSalesforceParams, SalesforceCustomFieldMetadataParams {
   fieldId: string
 }
 

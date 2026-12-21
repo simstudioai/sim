@@ -39,9 +39,9 @@ import { transferAdminOrganizationOwnership } from '@/lib/admin/organizations/ap
 import { removeAdminWorkspaceMemberByUser } from '@/lib/admin/workspaces/members'
 import {
   getOrganizationMemberUsageLimit,
-  type UpdateOrganizationMemberUsageLimitInput,
   updateOrganizationDefaultMemberUsageLimit,
   updateOrganizationMemberUsageLimit,
+  type UpdateOrganizationMemberUsageLimitInput,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
 import { checkActorUsageCaps } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
@@ -67,7 +67,7 @@ import { removeWorkspaceMember } from '@/lib/workspaces/application/remove-membe
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { POST as transferOwnershipRoute } from '@/app/api/organizations/[id]/transfer-ownership/route'
-import { reconcileUserProjection } from '@/ee/scim/lib/projection/reconcile-user'
+import { reconcileUsersProjection } from '@/ee/scim/lib/projection/reconcile-user'
 
 vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
@@ -245,7 +245,11 @@ async function withdrawByDirectory(workspaceId: string) {
     permissionType: 'write',
   })
   await db.transaction((tx) =>
-    reconcileUserProjection(tx, { connectionId, organizationId: f.orgId, scimUserId })
+    reconcileUsersProjection(tx, {
+      connectionId,
+      organizationId: f.orgId,
+      scimUserIds: [scimUserId],
+    })
   )
 }
 

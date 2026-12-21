@@ -5,7 +5,7 @@ import {
   FUNCTIONAL_OUTPUTS_UNAVAILABLE_MESSAGE,
   FunctionalOutputsUnavailableError,
 } from '@/lib/logs/execution/functional-outputs'
-import { logProjectionSubjectUserId } from '@/lib/logs/projection'
+import { logProjectionViewer } from '@/lib/logs/projection'
 import { admitRunFiles } from '@/lib/workflows/application/admit-run-files'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { resolveActiveWorkflowRunApplicationContext } from '@/lib/workflows/application/context'
@@ -73,10 +73,9 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
     await admitContent(principal, [])
     try {
       /**
-       * The projection subject, not an attribution: a workspace API key
-       * authorizes as the workspace and represents no user, so it resolves to
-       * `undefined` and reads the run whole. Substituting the key's creator would
-       * apply a bystander's group to every caller of a shared credential.
+       * The projection subject, not an attribution: a workspace API key is held
+       * to its workspace's group alone. Substituting the key's creator would
+       * apply a bystander's grants to every caller of a shared credential.
        */
       const projected = await getProjectedWorkflowExecutionStatus({
         workflowId: context.workflowId,
@@ -85,7 +84,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         selectedOutputs: input.selectedOutputs,
         workspaceId: context.workspaceId,
         workspaceOrganizationId: context.workspaceOrganizationId,
-        viewerUserId: logProjectionSubjectUserId(principal),
+        viewer: logProjectionViewer(principal),
       })
       if (!projected) throw new OrchestrationError('not_found', 'Run not found')
       const {
@@ -96,6 +95,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         failedBlock,
         overrides,
         placeholderBlockIds,
+        notices,
       } = projected
 
       /**
@@ -199,6 +199,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
         rerunFromBlockId,
         overrides,
         placeholderBlockIds,
+        notices,
         /** Whether the viewer's group withheld `blockOutputs` and `finalOutput`. */
         outputsHidden: projection.hideTraceSpans,
       }

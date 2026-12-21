@@ -26,8 +26,10 @@
 import * as React from 'react'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
 
-interface SecretInputProps
-  extends Omit<ChipInputProps, 'type' | 'value' | 'onChange' | 'defaultValue'> {
+interface SecretInputProps extends Omit<
+  ChipInputProps,
+  'type' | 'value' | 'onChange' | 'defaultValue'
+> {
   /** Current value. Rendered as bullets when the input is not focused. */
   value: string
   /** Called with the new value on every real edit (focused-only). */

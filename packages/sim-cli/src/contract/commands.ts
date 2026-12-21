@@ -3,9 +3,10 @@ import type { CliContract, ColumnSpec, CommandVariantSpec } from './types'
 const ORGANIZATION_FLAG = {
   organizationId: { name: 'organization', describe: 'Organization identifier' },
 } as const
-const PERMISSION_GROUP_MEMBER_FLAGS = {
+
+const ACCESS_GRANT_FLAGS = {
   ...ORGANIZATION_FLAG,
-  groupId: { name: 'group', describe: 'Permission group identifier' },
+  grantId: { name: 'grant', describe: 'Access grant identifier' },
 } as const
 
 const DEFAULT_FLAG = {
@@ -1489,6 +1490,10 @@ blocks you add from it.`,
     command: 'organizations usage breakdown',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationSearchRequests: {
+    command: 'organizations usage search-requests',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   listOrganizationUsageEvents: {
     command: 'organizations usage events',
     pathFlags: ORGANIZATION_FLAG,
@@ -1755,6 +1760,61 @@ blocks you add from it.`,
   updateTableView: {
     flags: { isDefault: { ...DEFAULT_FLAG.isDefault, renamedFrom: ['is-default'] } },
   },
+  listAccessGrants: {
+    command: 'grants list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'people', path: 'memberCount' },
+      { header: 'ends', path: 'endsAt', format: 'timestamp' },
+    ],
+  },
+  getAccessGrant: {
+    command: 'grants get',
+    pathFlags: ACCESS_GRANT_FLAGS,
+  },
+  createAccessGrant: {
+    command: 'grants create',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateAccessGrant: {
+    command: 'grants update',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    flags: { endsAt: { nullable: true }, directoryGroupId: { nullable: true } },
+  },
+  deleteAccessGrant: {
+    command: 'grants delete',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    confirm:
+      'This permanently deletes the grant; its people lose what it gave at their next request.',
+  },
+  addAccessGrantMembers: {
+    command: 'grants members add',
+    pathFlags: ACCESS_GRANT_FLAGS,
+  },
+  updateAccessGrantMember: {
+    command: 'grants members update',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    flags: { endsAt: { nullable: true } },
+  },
+  removeAccessGrantMember: {
+    command: 'grants members remove',
+    pathFlags: ACCESS_GRANT_FLAGS,
+    confirm: 'This takes the person off the grant; they lose what it gave at their next request.',
+  },
+  listAccessItemHolders: {
+    command: 'grants holders',
+    pathFlags: ORGANIZATION_FLAG,
+    /** `--all-workspaces` reads the account-level answer, outside any workspace. */
+    allWorkspaces: true,
+  },
+  getMemberEffectiveAccess: {
+    command: 'organizations members effective-access',
+    pathFlags: ORGANIZATION_FLAG,
+    /** `--all-workspaces` reads the account-level answer, outside any workspace. */
+    allWorkspaces: true,
+  },
   listPermissionGroups: {
     command: 'permission-groups list',
     pathFlags: ORGANIZATION_FLAG,
@@ -1782,43 +1842,7 @@ blocks you add from it.`,
   deletePermissionGroup: {
     command: 'permission-groups delete',
     pathFlags: ORGANIZATION_FLAG,
-    confirm: 'This permanently deletes the permission group and its member assignments.',
-  },
-  listPermissionGroupMembers: {
-    command: 'permission-groups members list',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    columns: [
-      { header: 'user', path: 'userId' },
-      { header: 'name', path: 'userName' },
-      { header: 'email', path: 'userEmail' },
-    ],
-  },
-  addPermissionGroupMember: {
-    command: 'permission-groups members add',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    flags: { userId: { name: 'user' } },
-  },
-  removePermissionGroupMember: {
-    command: 'permission-groups members remove',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    confirm:
-      'This removes the member assignment and changes which permission groups apply to the user.',
-  },
-  bulkAddPermissionGroupMembers: {
-    command: 'permission-groups members batch-add',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    flags: {
-      userIds: {
-        name: 'user',
-        list: true,
-        describe: 'User IDs to add; cannot be combined with --all-members',
-      },
-      addAllOrganizationMembers: {
-        name: 'all-members',
-        boolean: true,
-        describe: 'Add every current organization member; cannot be combined with --user',
-      },
-    },
+    confirm: 'This permanently deletes the permission group.',
   },
   listCustomTools: {
     columns: [

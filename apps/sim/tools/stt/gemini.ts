@@ -93,20 +93,21 @@ export const geminiSttTool: InternalToolConfig<SttParams, SttResponse> = {
       success: true,
       output: {
         transcript: data.transcript,
-        segments: data.segments,
         language: data.language,
-        duration: data.duration,
-        confidence: data.confidence,
       },
     }
   },
 
   outputs: {
     transcript: { type: 'string', description: 'Full transcribed text' },
-    segments: { type: 'array', description: 'Timestamped segments' },
+    segments: { type: 'array', description: 'Timestamped segments', hiddenFromDisplay: true },
     language: { type: 'string', description: 'Detected or specified language' },
-    duration: { type: 'number', description: 'Audio duration in seconds' },
-    confidence: { type: 'number', description: 'Overall confidence score' },
+    duration: { type: 'number', description: 'Audio duration in seconds', hiddenFromDisplay: true },
+    confidence: {
+      type: 'number',
+      description: 'Overall confidence score',
+      hiddenFromDisplay: true,
+    },
   },
 }
 

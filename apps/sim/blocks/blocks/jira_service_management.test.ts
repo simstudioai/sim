@@ -9,8 +9,8 @@ import {
   jsmQueuesBodySchema,
   jsmRequestsBodySchema,
   jsmRequestTypesToolBodySchema,
-  jsmServiceDeskScopedBodySchema,
   jsmServiceDesksBodySchema,
+  jsmServiceDeskScopedBodySchema,
 } from '@/lib/api/contracts/tools/jsm'
 import { JiraServiceManagementBlock } from '@/blocks/blocks/jira_service_management'
 import {

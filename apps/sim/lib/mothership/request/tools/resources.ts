@@ -125,13 +125,13 @@ export async function handleResourceSideEffects(
           result.resources && result.resources.length > 0
             ? result.resources
             : isResourceToolName(toolName)
-              ? extractResourcesFromToolResult(toolName, params, result.output)
+              ? extractResourcesFromToolResult(toolName, result.output)
               : []
         const projectedResources =
           result.resources && result.resources.length > 0
             ? (projectedResult.resources ?? [])
             : isResourceToolName(toolName)
-              ? extractResourcesFromToolResult(toolName, params, projectedResult.output)
+              ? extractResourcesFromToolResult(toolName, projectedResult.output)
               : []
         const paired =
           projectedResources.length === rawResources.length

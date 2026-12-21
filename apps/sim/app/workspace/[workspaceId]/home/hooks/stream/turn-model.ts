@@ -42,13 +42,7 @@ export const MAIN_SPAN = 'main'
  * terminal (tool `result`, span `end`) or propagated from the turn terminal.
  */
 export type NodeStatus =
-  | 'running'
-  | 'awaiting_approval'
-  | 'success'
-  | 'error'
-  | 'cancelled'
-  | 'skipped'
-  | 'rejected'
+  'running' | 'awaiting_approval' | 'success' | 'error' | 'cancelled' | 'skipped' | 'rejected'
 
 /** Turn-level status. Terminal values come from the wire `complete`/`error`. */
 export type TurnStatus = 'streaming' | 'complete' | 'error' | 'cancelled'

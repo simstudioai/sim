@@ -1,4 +1,4 @@
-import { type V2ListToolsQuery, v2ListToolsContract } from '@/lib/api/contracts/v2/catalog'
+import { v2ListToolsContract, type V2ListToolsQuery } from '@/lib/api/contracts/v2/catalog'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'

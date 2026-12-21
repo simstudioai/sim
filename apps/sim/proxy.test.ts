@@ -47,6 +47,20 @@ describe('browser extension frame boundary', () => {
   )
 })
 
+describe('chat embed policy', () => {
+  afterEach(() => setEnv({ NEXT_PUBLIC_POSTHOG_HOST: undefined }))
+
+  it('lets any site frame a chat and reach the runtime PostHog edge from it', async () => {
+    setEnv({ NEXT_PUBLIC_POSTHOG_HOST: 'https://e.sim.test' })
+    const response = await proxy(new NextRequest('https://app.sim.test/chat/support'))
+    const policy = response.headers.get('Content-Security-Policy') ?? ''
+    expect(policy).toContain('frame-ancestors *')
+    expect(policy).toMatch(/connect-src[^;]* https:\/\/e\.sim\.test/)
+    expect(policy).toMatch(/script-src[^;]* https:\/\/appsforoffice\.microsoft\.com/)
+    expect(response.headers.has('X-Frame-Options')).toBe(false)
+  })
+})
+
 const EXPOSED_HEADERS =
   'Retry-After, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id, X-Run-Id'
 
@@ -262,7 +276,7 @@ describe('API request bodies past the proxy limit', () => {
   })
 })
 
-describe('signed-in login with an OAuth authorize callback', () => {
+describe('login callbacks with a session cookie', () => {
   function signedInLogin(callbackUrl: string) {
     const url = new URL('https://app.sim.test/login')
     url.searchParams.set('callbackUrl', callbackUrl)
@@ -270,6 +284,16 @@ describe('signed-in login with an OAuth authorize callback', () => {
       headers: { cookie: 'better-auth.session_token=session-token.signature' },
     })
   }
+
+  it('preserves the Zoom install callback when an expired session leaves a cookie', async () => {
+    const response = await proxy(signedInLogin('/marketplace/zoom'))
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('keeps the signed-in redirect for other Marketplace destinations', async () => {
+    const response = await proxy(signedInLogin('/marketplace/zoom/other'))
+    expect(response.headers.get('location')).toBe('https://app.sim.test/home')
+  })
 
   it('shows the form so an OAuth client can reauthenticate its user', async () => {
     const response = await proxy(
@@ -475,5 +499,47 @@ describe('cookie-authenticated API mutations from other origins', () => {
       })
     )
     expect(response.status).toBe(200)
+  })
+})
+
+describe('unsubscribe links', () => {
+  const LINK = `/unsubscribe?${new URLSearchParams({ token: 'v2:1:marketing:nonce:mac', email: 'person@example.com' })}`
+  const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+
+  it('sends a one-click POST from a mail provider to the unsubscribe API, signed out', () => {
+    const response = proxy(
+      new NextRequest(`https://app.sim.test${LINK}`, {
+        method: 'POST',
+        headers: {
+          cookie: `theme=dark; ${SESSION_COOKIE}`,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: 'List-Unsubscribe=One-Click',
+      })
+    )
+    const rewrite = new URL(response.headers.get('x-middleware-rewrite') ?? '')
+    expect(rewrite.pathname).toBe('/api/users/me/settings/unsubscribe')
+    expect(rewrite.search).toBe(new URL(`https://app.sim.test${LINK}`).search)
+    expect(response.headers.get('x-middleware-request-cookie')).toBe('theme=dark')
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it('renders the preferences page for a browser opening the link', () => {
+    const response = proxy(new NextRequest(`https://app.sim.test${LINK}`))
+    expect(response.headers.has('x-middleware-rewrite')).toBe(false)
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it.each([
+    '/reset-password?token=abc',
+    '/invite/inv-1?token=abc',
+    '/offers/claim/offer-1?token=abc',
+    '/enterprise/claim/offer-1?token=abc',
+    '/login?callbackUrl=%2Finvite%2Finv-1%3Ftoken%3Dabc&invite_flow=true',
+    '/signup?callbackUrl=%2Foffers%2Fclaim%2Foffer-1%3Ftoken%3Dabc&invite_flow=true',
+  ])('keeps the token in %s out of the Referer header', (path) => {
+    expect(
+      proxy(new NextRequest(`https://app.sim.test${path}`)).headers.get('Referrer-Policy')
+    ).toBe('no-referrer')
   })
 })

@@ -36,8 +36,16 @@ function configuredAdapter(): RealtimeSpeechAdapter | null {
  * The model a session for `purpose` runs on now, for a client that speaks every protocol, or
  * ElevenLabs' when nothing is configured: what a record names before its first session corrects it.
  */
-export function currentRealtimeSpeechModel(purpose: RealtimeSpeechPurpose): string {
-  return (configuredAdapter() ?? getRealtimeSpeechAdapter('elevenlabs')).model(purpose)
+export function currentRealtimeSpeechModel(
+  purpose: RealtimeSpeechPurpose,
+  keyterms?: readonly string[]
+): string {
+  return (configuredAdapter() ?? getRealtimeSpeechAdapter('elevenlabs')).model(purpose, keyterms)
+}
+
+/** Whether this deployment's speech goes to ElevenLabs, whose batch API can transcribe a meeting again. */
+export function isElevenLabsSpeech(): boolean {
+  return configuredAdapter()?.protocol === 'elevenlabs-realtime'
 }
 
 /** Whether this deployment can transcribe speech at all, for a client that speaks every protocol. */

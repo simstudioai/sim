@@ -5,6 +5,7 @@ import {
   executeFreshserviceWrite,
   freshserviceWriteInputSchema,
 } from '@/lib/internal/freshservice/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('FreshserviceToolExecution')
@@ -22,6 +23,8 @@ export const executeFreshserviceTool: InternalToolOperationHandler = async (requ
   try {
     return await executeFreshserviceWrite(request.toolId, input.data, {
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       requestId: request.requestId,
       signal: request.signal,
     })

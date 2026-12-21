@@ -9,7 +9,7 @@ import { getSession } from '@/lib/auth'
 import { materializeInlineExecutionValue } from '@/lib/execution/payloads/inline-materialization.server'
 import type { ExecutionMaterializationContext } from '@/lib/execution/payloads/materialization.server'
 import { stampWorkspaceLastRun } from '@/lib/workspaces/inactivity'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 import type { ExecutionResult } from '@/executor/types'
 
 const logger = createLogger('WorkflowUtils')
@@ -140,23 +140,20 @@ export async function resolveWorkflowIdForUser(
     }
   }
 
-  const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId, 'all')
-  const workspaceIdList = accessibleRows.map((row) => row.workspace.id)
-  const allowedWorkspaceIds = workspaceId
-    ? workspaceIdList.filter((candidateWorkspaceId) => candidateWorkspaceId === workspaceId)
-    : workspaceIdList
-  if (allowedWorkspaceIds.length === 0) {
-    return {
-      status: 'not_found',
-      message: 'No workflows found. Create a workflow first or provide a valid workflowId.',
-    }
-  }
-
   const workflowRows = await db
-    .select()
+    .select({
+      id: workflowTable.id,
+      name: workflowTable.name,
+      workspaceId: workflowTable.workspaceId,
+      folderId: workflowTable.folderId,
+    })
     .from(workflowTable)
     .where(
-      and(inArray(workflowTable.workspaceId, allowedWorkspaceIds), isNull(workflowTable.archivedAt))
+      and(
+        inArray(workflowTable.workspaceId, accessibleWorkspaceIdsQuery(userId, 'all')),
+        workspaceId ? eq(workflowTable.workspaceId, workspaceId) : undefined,
+        isNull(workflowTable.archivedAt)
+      )
     )
     .orderBy(asc(workflowTable.sortOrder), asc(workflowTable.createdAt), asc(workflowTable.id))
 

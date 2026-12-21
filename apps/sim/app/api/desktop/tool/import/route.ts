@@ -5,8 +5,8 @@ import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { parseRequest } from '@/lib/api/server'
 import { desktopExecutorRateLimit } from '@/lib/api/server/routes/desktop-executor'
 import {
-  InternalUnauthenticatedError,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes/internal-json-route'
 import { withRequestId } from '@/lib/api/server/routes/request-id'
 import { foreignSessionMutationResponse, isForeignSessionMutation } from '@/lib/core/security/csrf'

@@ -11,8 +11,8 @@ import {
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import {
   convertSponsorship,
-  type EnterpriseConversionTerms,
   endSponsorship,
+  type EnterpriseConversionTerms,
   extendSponsorship,
   type SponsorshipAdminActor,
 } from '@/lib/billing/sponsorships/lifecycle'

@@ -3,8 +3,9 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
+import { formatElapsed } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { formatOffset } from '@/lib/meetings/offset'
+import type { TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
   lineKey,
   type TranscriptRow,
@@ -21,30 +22,40 @@ function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
     case 'resumed':
       return 'Resumed'
     case 'gap':
-      return `Not transcribed, ${formatOffset(row.line.startMs)} to ${formatOffset(row.line.endMs)}`
+      return `Not transcribed, ${formatElapsed(row.line.startMs)} to ${formatElapsed(row.line.endMs)}`
     case 'full':
-      return `Transcript full, not kept after ${formatOffset(row.atMs)}`
+      return `Transcript full, not kept after ${formatElapsed(row.atMs)}`
   }
 }
+
+/** Draws a speaker's name as something the reader can act on; null where it is only read. */
+type RenderSpeaker = (speaker: string, line: TranscriptLine) => ReactNode
 
 interface TranscriptRowContentProps {
   row: TranscriptRow
   search: string
   selected: boolean
   onSelect: (seq: number) => void
+  renderSpeaker?: RenderSpeaker
 }
 
-function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRowContentProps) {
+function TranscriptRowContent({
+  row,
+  search,
+  selected,
+  onSelect,
+  renderSpeaker,
+}: TranscriptRowContentProps) {
   if (row.kind !== 'speech')
     return (
-      <div className='flex items-center gap-3 px-4 py-3 text-[var(--text-muted)] text-caption'>
-        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
+      <div className='flex items-center gap-3 px-4 py-3 text-caption text-[var(--text-muted)]'>
+        <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
         {dividerText(row)}
-        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
+        <span aria-hidden className='flex-1 border-t border-[var(--border)]' />
       </div>
     )
   const { line, speaker } = row
-  const time = formatOffset(line.startMs)
+  const time = formatElapsed(line.startMs)
   return (
     <div
       className={cn(
@@ -55,15 +66,19 @@ function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRow
     >
       <Button
         variant='ghost-secondary'
-        className='w-12 shrink-0 justify-start self-start p-0 text-caption tabular-nums leading-5 focus-visible:underline'
+        className='w-12 shrink-0 justify-start self-start p-0 text-caption leading-5 tabular-nums focus-visible:underline'
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >
         {time}
       </Button>
       <div className='min-w-0 flex-1'>
-        {speaker && <p className='text-[var(--text-muted)] text-caption leading-5'>{speaker}</p>}
-        <p className='break-words text-[var(--text-body)] text-sm leading-5'>
+        {speaker && (
+          <div className='flex text-caption leading-5 text-[var(--text-muted)]'>
+            {renderSpeaker?.(speaker, line) ?? speaker}
+          </div>
+        )}
+        <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
           {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
         </p>
       </div>
@@ -81,6 +96,7 @@ interface TranscriptListProps {
   isLoadingMore: boolean
   /** Keeps to the latest line, until the reader scrolls up to read another. */
   follow?: boolean
+  renderSpeaker?: RenderSpeaker
   /** What is being said after the last line. */
   children?: ReactNode
 }
@@ -93,6 +109,7 @@ export function TranscriptList({
   loadMoreRef,
   isLoadingMore,
   follow = false,
+  renderSpeaker,
   children,
 }: TranscriptListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -194,6 +211,7 @@ export function TranscriptList({
                   search={search}
                   selected={item.index === selectedIndex}
                   onSelect={selectLine}
+                  renderSpeaker={renderSpeaker}
                 />
               </div>
             ))}

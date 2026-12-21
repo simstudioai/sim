@@ -6,8 +6,8 @@ import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/a
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { searchResourceMatchesOwner } from '@/lib/mothership/resources/search'
 import {
-  type ChatResourceChange,
   changeStoredChatResources,
+  type ChatResourceChange,
 } from '@/lib/mothership/resources/store'
 import { requireProjectApiEnabled } from '@/lib/projects/rollout.server'
 

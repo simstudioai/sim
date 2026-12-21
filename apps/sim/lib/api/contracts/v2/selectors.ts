@@ -3,7 +3,7 @@ import { noInputSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives
 import { selectorContextSchema, selectorOptionSchema } from '@/lib/api/contracts/selectors/execute'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { v2DataResponse } from '@/lib/api/contracts/v2/shared'
-import { type ServerSelectorKey, selectorManifest } from '@/lib/selectors/manifest'
+import { selectorManifest, type ServerSelectorKey } from '@/lib/selectors/manifest'
 
 const INTERNAL_CATALOG_SELECTORS = new Set([
   'workspace.credentialProviders',

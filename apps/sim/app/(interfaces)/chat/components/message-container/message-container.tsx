@@ -44,8 +44,8 @@ export function ChatMessageContainer({
           {messages.length === 0 ? (
             <div className='flex flex-col items-center justify-center py-10'>
               <div className='space-y-2 text-center'>
-                <h3 className='text-[var(--text-primary)] text-lg'>How can I help you today?</h3>
-                <p className='text-[var(--text-muted)] text-sm'>
+                <h3 className='text-lg text-[var(--text-primary)]'>How can I help you today?</h3>
+                <p className='text-sm text-[var(--text-muted)]'>
                   {chatConfig?.description || 'Ask me anything.'}
                 </p>
               </div>
@@ -73,7 +73,7 @@ export function ChatMessageContainer({
       </div>
 
       {showScrollButton && (
-        <div className='-translate-x-1/2 absolute bottom-4 left-1/2 z-20 md:bottom-16'>
+        <div className='absolute bottom-4 left-1/2 z-20 -translate-x-1/2 md:bottom-16'>
           <Button
             onClick={scrollToBottom}
             size='sm'

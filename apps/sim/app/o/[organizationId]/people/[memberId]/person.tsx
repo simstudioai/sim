@@ -32,7 +32,7 @@ const SOURCE_NAMES = {
   okta: 'Okta',
   entra: 'Microsoft Entra ID',
 } as const
-const NOT_RECORDED = <p className='text-[var(--text-muted)] text-sm'>Not recorded</p>
+const NOT_RECORDED = <p className='text-sm text-[var(--text-muted)]'>Not recorded</p>
 
 const START_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -162,7 +162,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
             <div className='grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2'>
               <SettingsField label='Email'>
                 <a
-                  className='break-all text-[var(--text-body)] text-sm hover:underline'
+                  className='text-sm break-all text-[var(--text-body)] hover:underline'
                   href={`mailto:${data.person.email}`}
                 >
                   {data.person.email}
@@ -171,7 +171,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
               <SettingsField label='Department'>
                 {data.person.department ? (
                   <Link
-                    className='break-all text-[var(--text-body)] text-sm hover:underline'
+                    className='text-sm break-all text-[var(--text-body)] hover:underline'
                     href={serializePeopleView(routes.people, {
                       ...origin,
                       view: 'directory',

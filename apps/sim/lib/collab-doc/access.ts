@@ -24,7 +24,11 @@ export async function authorizeFileDocAccess(
   if (!authorization.allowed || !authorization.workspaceId) return authorization
 
   // permission-group-enforced: files.use — the document room carries the file's content both ways.
-  if (await isWorkspaceCapabilityWithheld(userId, authorization.workspaceId, 'files.use')) {
+  if (
+    await isWorkspaceCapabilityWithheld(userId, authorization.workspaceId, 'files.use', {
+      grants: true,
+    })
+  ) {
     return {
       allowed: false,
       status: 403,

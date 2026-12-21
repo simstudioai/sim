@@ -18,10 +18,6 @@ docs/
 # Environment and config
 **/.env*
 !**/.env.example
-.prettierrc
-.prettierignore
-.eslintrc*
-.eslintignore
 
 # CI/CD and DevOps
 .github

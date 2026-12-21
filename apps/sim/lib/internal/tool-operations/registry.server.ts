@@ -1444,12 +1444,30 @@ const AZURE_DATA_EXPLORER_TOOL_IDS = [
 ] as const
 
 const ZOOMINFO_TOOL_IDS = [
+  'zoominfo_ask_account_question',
   'zoominfo_enrich_companies',
   'zoominfo_enrich_contacts',
+  'zoominfo_enrich_corporate_hierarchy',
+  'zoominfo_enrich_hashtags',
+  'zoominfo_enrich_intent',
+  'zoominfo_enrich_news',
+  'zoominfo_enrich_org_chart',
+  'zoominfo_enrich_scoops',
+  'zoominfo_enrich_technologies',
+  'zoominfo_find_similar_companies',
+  'zoominfo_find_similar_contacts',
+  'zoominfo_get_account_summary',
+  'zoominfo_get_company_insights',
+  'zoominfo_get_usage',
+  'zoominfo_lookup_data',
+  'zoominfo_lookup_enrich_fields',
+  'zoominfo_lookup_search_fields',
+  'zoominfo_recommend_contacts',
   'zoominfo_search_companies',
   'zoominfo_search_contacts',
   'zoominfo_search_intent',
   'zoominfo_search_news',
+  'zoominfo_search_scoops',
 ] as const
 
 const SAP_CONCUR_TOOL_IDS = [
@@ -2138,8 +2156,7 @@ registerFamily(handlerLoaders, PIPEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/pipedrive/execute-tool')).executePipedriveTool
 })
 registerFamily(handlerLoaders, ORGANIZATION_SEARCH_TOOL_IDS, async () => {
-  return (await import('@/lib/internal/organization-search/execute-tool'))
-    .executeOrganizationSearchTool
+  return (await import('@/ee/sim-search/internal/execute-tool')).executeOrganizationSearchTool
 })
 registerFamily(handlerLoaders, MEMORY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/memory/execute-tool')).executeMemoryTool

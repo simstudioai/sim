@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import type { PrincipalActor } from '@sim/auth/principal'
-import { db, workflowDeploymentVersion, workflow as workflowTable } from '@sim/db'
+import { db, workflow as workflowTable, workflowDeploymentVersion } from '@sim/db'
 import { outboxEvent, workspaceOperationReceipt } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
@@ -10,14 +10,14 @@ import { NextRequest } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import {
   continueOutboxHandler,
-  type DeferredOutboxHandlerResult,
   deferOutboxHandler,
+  type DeferredOutboxHandlerResult,
   enqueueOutboxEvent,
   type OutboxEventContext,
   type OutboxHandler,
   type OutboxHandlerRegistry,
-  type ProcessSingleOutboxResult,
   processOutboxEventById,
+  type ProcessSingleOutboxResult,
 } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getBaseUrl, getSocketServerUrl } from '@/lib/core/utils/urls'
@@ -1539,16 +1539,22 @@ function parseOptionalPrincipalActor(value: unknown): PrincipalActor | undefined
   throw new Error(`Invalid deployment outbox actor kind: ${kind}`)
 }
 
-/** The workflow run an executor delegation acted for, kept so its audit stays traceable. */
+/** The workflow run or chat a delegation acted for, kept so its audit stays traceable. */
 function parseOptionalActorRun(record: Record<string, unknown>): {
   workflowId?: string
   executionId?: string
+  chatId?: string
+  chatExecutionId?: string
 } {
   const workflowId = toStringOrNull(record.workflowId)
   const executionId = toStringOrNull(record.executionId)
+  const chatId = toStringOrNull(record.chatId)
+  const chatExecutionId = toStringOrNull(record.chatExecutionId)
   return {
     ...(workflowId ? { workflowId } : {}),
     ...(executionId ? { executionId } : {}),
+    ...(chatId ? { chatId } : {}),
+    ...(chatExecutionId ? { chatExecutionId } : {}),
   }
 }
 

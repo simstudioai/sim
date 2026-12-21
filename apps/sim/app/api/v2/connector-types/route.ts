@@ -1,6 +1,6 @@
 import {
-  type V2ListConnectorTypesQuery,
   v2ListConnectorTypesContract,
+  type V2ListConnectorTypesQuery,
 } from '@/lib/api/contracts/v2/catalog'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'

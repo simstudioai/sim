@@ -12,12 +12,13 @@ const WORKSPACE_ID = 'workspace-1'
 
 const RUN_AUTHORITY: TurnSecretAuthority = {
   secretActorUserId: 'user-1',
+  userIsActing: true,
   secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
 }
 
 function copilotPrincipal({ admitted = true, authority = RUN_AUTHORITY } = {}) {
   const principal = createCopilotChatPrincipal(
-    { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+    { userIsActing: true, userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
     'sim:chat-deployments'
   )
   if (admitted) markCopilotWorkspaceInvocation(principal, authority)
@@ -61,12 +62,17 @@ describe('resolveCopilotSecretReference', () => {
   it.each([
     [
       'a run with no secret actor',
-      { secretActorUserId: null, secretMountPolicy: RUN_AUTHORITY.secretMountPolicy },
+      {
+        secretActorUserId: null,
+        secretMountPolicy: RUN_AUTHORITY.secretMountPolicy,
+        userIsActing: false,
+      },
     ],
     [
       'a name outside the run mount policy',
       {
         secretActorUserId: 'user-1',
+        userIsActing: true,
         secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['OTHER'] },
       },
     ],
@@ -87,6 +93,7 @@ describe('resolveCopilotSecretReference', () => {
     environment({ CHAT_PW: 'value' })
     const authority = {
       secretActorUserId: 'user-1',
+      userIsActing: true,
       secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['CHAT_PW'] },
     }
     await expect(

@@ -82,7 +82,7 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
                             {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
                           </ChipTag>
                         ))}
-                        <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                        <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                           {formatApiKeyCaption(apiKey)}
                         </span>
                       </span>

@@ -16,8 +16,8 @@ import {
   subscription,
   user,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -291,9 +291,8 @@ describe('Project file content against PostgreSQL and the local object store', (
     'compound copy remaps selected page assets before staging and bills the actual rendered source bytes',
     async () => {
       const { copyFileItems } = await import('@/lib/workspace-files/application/copy-file-items')
-      const { createWorkspaceFileFromBuffer } = await import(
-        '@/lib/workspace-files/application/create-workspace-file'
-      )
+      const { createWorkspaceFileFromBuffer } =
+        await import('@/lib/workspace-files/application/create-workspace-file')
       const { readProjectFileArtifact } = await import('@/lib/projects/files/application/artifacts')
       const f = await fixture()
       const image = Buffer.from(
@@ -361,12 +360,10 @@ describe('Project file content against PostgreSQL and the local object store', (
     'compound recursive copy preserves bytes and provenance under new owner and creator attribution',
     async () => {
       const { copyFileItems } = await import('@/lib/workspace-files/application/copy-file-items')
-      const { createWorkspaceFileFromBuffer } = await import(
-        '@/lib/workspace-files/application/create-workspace-file'
-      )
-      const { createWorkspaceFileFolderOperation } = await import(
-        '@/lib/workspace-files/application/folders'
-      )
+      const { createWorkspaceFileFromBuffer } =
+        await import('@/lib/workspace-files/application/create-workspace-file')
+      const { createWorkspaceFileFolderOperation } =
+        await import('@/lib/workspace-files/application/folders')
       const f = await fixture()
       const sourceOwner = { entityType: 'workspace' as const, entityId: f.workspaceId }
       const destinationOwner = { entityType: 'project' as const, entityId: f.projectId }
@@ -444,15 +441,12 @@ describe('Project file content against PostgreSQL and the local object store', (
     'compound copy rejects source changes after staging without committing folders, files, or extra billing',
     async () => {
       const { copyFileItems } = await import('@/lib/workspace-files/application/copy-file-items')
-      const { createWorkspaceFile, createWorkspaceFileFromBuffer } = await import(
-        '@/lib/workspace-files/application/create-workspace-file'
-      )
-      const { updateWorkspaceFileContent } = await import(
-        '@/lib/workspace-files/application/update-workspace-file-content'
-      )
-      const { createWorkspaceFileFolderOperation } = await import(
-        '@/lib/workspace-files/application/folders'
-      )
+      const { createWorkspaceFile, createWorkspaceFileFromBuffer } =
+        await import('@/lib/workspace-files/application/create-workspace-file')
+      const { updateWorkspaceFileContent } =
+        await import('@/lib/workspace-files/application/update-workspace-file-content')
+      const { createWorkspaceFileFolderOperation } =
+        await import('@/lib/workspace-files/application/folders')
       const f = await fixture()
       const directory = await createWorkspaceFileFolderOperation.execute({
         principal: f.principal,
@@ -523,12 +517,10 @@ describe('Project file content against PostgreSQL and the local object store', (
     'compound copy quota failure atomically rolls back the whole destination tree and releases staged bytes',
     async () => {
       const { copyFileItems } = await import('@/lib/workspace-files/application/copy-file-items')
-      const { createWorkspaceFile } = await import(
-        '@/lib/workspace-files/application/create-workspace-file'
-      )
-      const { createWorkspaceFileFolderOperation } = await import(
-        '@/lib/workspace-files/application/folders'
-      )
+      const { createWorkspaceFile } =
+        await import('@/lib/workspace-files/application/create-workspace-file')
+      const { createWorkspaceFileFolderOperation } =
+        await import('@/lib/workspace-files/application/folders')
       const f = await fixture()
       const directory = await createWorkspaceFileFolderOperation.execute({
         principal: f.principal,
@@ -595,6 +587,7 @@ describe('Project archive download and Markdown snapshot export', () => {
     const principal: Principal = {
       kind: 'resource_delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: f.editorId,
       audience: 'sim:project-files',
       delegationId: generateId(),
@@ -629,9 +622,8 @@ describe('Project archive download and Markdown snapshot export', () => {
 
   for (const phase of ['before-read', 'before-delivery'] as const) {
     check(`Project archive opaque admission refuses ${phase}`, async () => {
-      const { downloadProjectFileItems } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { downloadProjectFileItems } =
+        await import('@/lib/projects/files/application/downloads')
       const f = await fixture()
       const { file } = await createProjectFile.execute({
         principal: f.principal,
@@ -640,6 +632,7 @@ describe('Project archive download and Markdown snapshot export', () => {
       const principal: Principal = {
         kind: 'resource_delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: f.editorId,
         audience: 'sim:project-files',
         delegationId: generateId(),
@@ -673,9 +666,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project recursive download retains nested paths, deduplicates selections, and excludes archived or foreign items',
     async () => {
-      const { downloadProjectFileItems } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { downloadProjectFileItems } =
+        await import('@/lib/projects/files/application/downloads')
       const { archiveProjectFileItems } = await import('@/lib/projects/files/application/lifecycle')
       const f = await fixture()
       const other = await fixture()
@@ -733,9 +725,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project recursive download enforces expanded file counts and actual aggregate bytes despite understated metadata',
     async () => {
-      const { downloadProjectFileItems } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { downloadProjectFileItems } =
+        await import('@/lib/projects/files/application/downloads')
       const f = await fixture()
       const fileIds: string[] = []
       for (let index = 0; index < 3; index++) {
@@ -782,9 +773,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project recursive download rechecks source, descendant membership, and current access after object IO',
     async () => {
-      const { downloadProjectFileItems } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { downloadProjectFileItems } =
+        await import('@/lib/projects/files/application/downloads')
       for (const change of ['source', 'selection', 'access'] as const) {
         const f = await fixture()
         const directory = await createProjectFileFolder.execute({
@@ -845,9 +835,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project recursive download aggregates bulk-download policy across accessible environments while retaining single-file reads',
     async () => {
-      const { downloadProjectFileItems } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { downloadProjectFileItems } =
+        await import('@/lib/projects/files/application/downloads')
       const f = await fixture()
       const directory = await createProjectFileFolder.execute({
         principal: f.principal,
@@ -881,7 +870,6 @@ describe('Project archive download and Markdown snapshot export', () => {
           organizationId: f.organizationId,
           createdBy: f.ownerId,
           name: 'Restricted downloads',
-          membershipMode: 'inherit',
           config: { disableBulkFileDownload: true },
         })
         await db.insert(permissionGroupWorkspace).values({
@@ -916,9 +904,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project Markdown snapshot export packages only same-owner images, preserves source fidelity, and delivers joined provenance without persisting edits',
     async () => {
-      const { exportProjectFileSnapshot } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { exportProjectFileSnapshot } =
+        await import('@/lib/projects/files/application/downloads')
       const f = await fixture()
       const other = await fixture()
       const secret = {
@@ -1017,9 +1004,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project Markdown snapshot export never collapses admitted control-bearing names into ZIP traversal segments',
     async () => {
-      const { exportProjectFileSnapshot } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { exportProjectFileSnapshot } =
+        await import('@/lib/projects/files/application/downloads')
       const f = await fixture()
       const image = await createProjectFile.execute({
         principal: f.principal,
@@ -1059,9 +1045,8 @@ describe('Project archive download and Markdown snapshot export', () => {
   check(
     'Project Markdown snapshot export refuses an asset revision changed after its actual bytes were read',
     async () => {
-      const { exportProjectFileSnapshot } = await import(
-        '@/lib/projects/files/application/downloads'
-      )
+      const { exportProjectFileSnapshot } =
+        await import('@/lib/projects/files/application/downloads')
       const f = await fixture()
       const image = await createProjectFile.execute({
         principal: f.principal,

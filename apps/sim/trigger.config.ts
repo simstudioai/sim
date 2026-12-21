@@ -1,3 +1,4 @@
+import daytonaSdkManifest from '@daytona/sdk/package.json'
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -227,10 +228,8 @@ export default defineConfig({
       createLogger('TriggerInit').error('Could not distrust compromised CA roots', tlsTrust)
     }
     markInsideTriggerRun()
-    const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
-    reportAccountTokenSealing()
-    const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
-    reportWorkflowSecretSealing()
+    const { reportSecretSealing } = await import('@sim/db/sealed-text')
+    reportSecretSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
   },
@@ -254,7 +253,6 @@ export default defineConfig({
       // Same reason `next.config.ts` keeps these in `serverExternalPackages`.
       'e2b',
       '@e2b/code-interpreter',
-      '@daytona/sdk',
       // Loaded only by the Kubernetes sandbox provider, which refuses to run inside a worker
       // before importing it; external so its lazy chunk stays out of the worker bundle.
       '@kubernetes/client-node',
@@ -298,7 +296,10 @@ export default defineConfig({
           '@earendil-works/pi-ai',
           '@earendil-works/pi-coding-agent',
           '@e2b/code-interpreter',
-          '@daytona/sdk',
+          // Bundled, not external: the CLI can't read this SDK's version, so it skips the package
+          // in `external` and installs `latest` here unless the version is spelled out. The install
+          // supplies `form-data` and `busboy`, which the bundled SDK requires at run time.
+          `@daytona/sdk@${daytonaSdkManifest.version}`,
           'pdfjs-dist',
           '@napi-rs/canvas',
           'sharp',

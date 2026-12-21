@@ -18,8 +18,8 @@ import {
   Duplicate,
   Layout,
   MoreHorizontal,
-  Trash,
   toast,
+  Trash,
 } from '@sim/emcn'
 import { BubbleChatDelay, Code as CodeIcon, Download, Lock, Plus, Unlock, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -30,7 +30,6 @@ import { VariableIcon } from '@/components/icons'
 import { ThinkingLoader } from '@/components/ui'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
-import { getWorkflowNormalizedStateContract } from '@/lib/api/contracts/workflows'
 import { useSession } from '@/lib/auth/client'
 import { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -68,8 +67,8 @@ import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workf
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
 import {
-  REQUESTED_BY_ANOTHER_ADMIN,
   RequestAccessModal,
+  REQUESTED_BY_ANOTHER_ADMIN,
 } from '@/ee/access-requests/components/request-access-action'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
@@ -93,15 +92,13 @@ import { useVariablesModalStore } from '@/stores/modals/variables/store'
 import type { ChatContext, PanelTab } from '@/stores/panel'
 import { usePanelStore } from '@/stores/panel'
 import { useVariablesStore } from '@/stores/variables/store'
-import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
-import { captureBaselineSnapshot } from '@/stores/workflow-diff/utils'
 import { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/store'
 import { getWorkflowWithValues } from '@/stores/workflows'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
-import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('Panel')
+
 const EMPTY_COPILOT_CHATS: readonly CopilotChatListItem[] = []
 
 /**
@@ -447,32 +444,6 @@ export const Panel = memo(function Panel() {
     ]
   )
 
-  const handleCopilotToolResult = useCallback(
-    (toolName: string, success: boolean, _output: unknown) => {
-      if (toolName !== 'edit_workflow' || !success) return
-      const workflowId = activeWorkflowId || useWorkflowRegistry.getState().activeWorkflowId
-      if (!workflowId) return
-
-      const baselineWorkflow = captureBaselineSnapshot(workflowId)
-
-      requestJson(getWorkflowNormalizedStateContract, { params: { id: workflowId } })
-        .then((freshState) => {
-          const diffStore = useWorkflowDiffStore.getState()
-          return diffStore.setProposedChanges(freshState as WorkflowState, undefined, {
-            baselineWorkflow,
-            skipPersist: true,
-          })
-        })
-        .catch((err) => {
-          logger.error('Failed to fetch/apply edit_workflow state', {
-            error: toError(err).message,
-            workflowId,
-          })
-        })
-    },
-    [activeWorkflowId]
-  )
-
   const {
     messages: copilotMessages,
     isSending: copilotIsSending,
@@ -493,7 +464,6 @@ export const Panel = memo(function Panel() {
     getWorkflowCopilotUseChatOptions({
       workflowId: activeWorkflowId || undefined,
       onTitleUpdate: loadCopilotChats,
-      onToolResult: handleCopilotToolResult,
       onRequestStarted: ({ requestId, userMessageId }) => {
         captureEvent(posthogRef.current, 'task_request_started', {
           workspace_id: workspaceId,
@@ -794,9 +764,7 @@ export const Panel = memo(function Panel() {
   }, [collaborativeBatchToggleLocked])
 
   const canRun = userPermissions.canRead
-  const isLoadingPermissions = userPermissions.isLoading
-  const isButtonDisabled =
-    !isExecuting && (isUsageGateLoading || (!canRun && !isLoadingPermissions))
+  const isButtonDisabled = !isExecuting && (isUsageGateLoading || !canRun)
 
   /**
    * Register global keyboard shortcuts using the central commands registry.
@@ -869,7 +837,7 @@ export const Panel = memo(function Panel() {
       >
         <div
           className={cn(
-            'flex h-full flex-col border-[var(--border)] border-l pt-3.5 max-md:pt-1',
+            'flex h-full flex-col border-l border-[var(--border)] pt-3.5 max-md:pt-1',
             isSearchingEditor && 'max-md:pt-0'
           )}
         >
@@ -879,7 +847,7 @@ export const Panel = memo(function Panel() {
               isSearchingEditor && 'max-md:hidden'
             )}
           >
-            <span className='text-[var(--text-body)] text-sm'>Workflow</span>
+            <span className='text-sm text-[var(--text-body)]'>Workflow</span>
             <Button
               variant='ghost'
               size='icon'
@@ -1097,7 +1065,7 @@ export const Panel = memo(function Panel() {
               >
                 {/* Copilot Header */}
                 <div className='mx-[-1px] flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-                  <h2 className='min-w-0 flex-1 truncate text-[var(--text-primary)] text-sm'>
+                  <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                     {copilotChatTitle || 'New Chat'}
                   </h2>
                   <div className='flex items-center gap-2'>

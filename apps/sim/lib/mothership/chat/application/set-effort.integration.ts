@@ -10,7 +10,7 @@ import { setChatEffort } from '@/lib/mothership/chat/application/set-effort'
 import { getAccessibleCopilotChatWithMessages } from '@/lib/mothership/chat/lifecycle'
 import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
 
-const benchmarkFlag = vi.hoisted(() => {
+const planFlag = vi.hoisted(() => {
   const previous = process.env.MOTHERSHIP_BENCHMARK_ENABLED
   process.env.MOTHERSHIP_BENCHMARK_ENABLED = 'true'
   return previous
@@ -77,9 +77,8 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  if (benchmarkFlag === undefined)
-    Reflect.deleteProperty(process.env, 'MOTHERSHIP_BENCHMARK_ENABLED')
-  else process.env.MOTHERSHIP_BENCHMARK_ENABLED = benchmarkFlag
+  if (planFlag === undefined) Reflect.deleteProperty(process.env, 'MOTHERSHIP_BENCHMARK_ENABLED')
+  else process.env.MOTHERSHIP_BENCHMARK_ENABLED = planFlag
   await db.delete(copilotChats).where(eq(copilotChats.workspaceId, workspaceId))
   await db.delete(settings).where(eq(settings.userId, ownerId))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))

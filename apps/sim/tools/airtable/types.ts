@@ -13,13 +13,7 @@ interface AirtableBase {
   id: string
   name: string
   permissionLevel:
-    | 'none'
-    | 'read'
-    | 'comment'
-    | 'edit'
-    | 'create'
-    | 'interfaceOnly'
-    | 'permissionSetOnly'
+    'none' | 'read' | 'comment' | 'edit' | 'create' | 'interfaceOnly' | 'permissionSetOnly'
 }
 
 interface AirtableFieldOption {

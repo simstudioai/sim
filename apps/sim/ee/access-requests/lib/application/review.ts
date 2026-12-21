@@ -23,12 +23,14 @@ import {
   type StoredAccessRequest,
 } from '@/ee/access-requests/lib/repository'
 import {
+  type AccessRequestApplyOutcome,
   type AccessRequestDecision,
   storedAccessRequestDecisionSchema,
   storedAccessRequestTargetSchema,
 } from '@/ee/access-requests/lib/schemas'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 import type {
+  AccessRequestOutcomeChoice,
   AccessRequestPreview,
   AccessRequestRecord,
   ResolveAccessRequestDecision,
@@ -40,8 +42,17 @@ interface ReviewInput {
   organizationId: string
   requestId: string
 }
+interface PreviewInput extends ReviewInput {
+  /** For a permission request: preview giving the requester a grant, or changing the group. */
+  outcome?: AccessRequestApplyOutcome
+}
 interface ResolveInput extends ReviewInput {
   decision: ResolveAccessRequestDecision
+}
+
+/** What a preview or an apply chose for a permission request; `policy` unless it says otherwise. */
+function outcomeChoice(input: { outcome?: AccessRequestApplyOutcome }): AccessRequestOutcomeChoice {
+  return { outcome: input.outcome ?? 'policy' }
 }
 const organizationScope = (input: ReviewInput): AccessRequestScope => ({
   kind: 'organization',
@@ -85,7 +96,7 @@ function prepareReview(row: StoredAccessRequest) {
 
 export const previewAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.preview,
-  scope: organizationScope,
+  scope: (input: PreviewInput) => organizationScope(input),
   prepare: async ({ input }) =>
     prepareReview(await loadStoredAccessRequest(db, input.organizationId, input.requestId)),
   async execute({ input, actor, executor, prepared }) {
@@ -93,7 +104,9 @@ export const previewAccessRequest = defineAuthorizedAccessRequestAdministrationU
     const target = readAccessRequestTarget(row)
     const kind = accessRequestKindFor(target)
     if (isFulfilledSnapshot(row)) return presentFulfilledPreview(executor, row, kind)
-    return (await kind.review({ executor, row, target, actor, prepared })).preview
+    return (
+      await kind.review({ executor, row, target, actor, prepared, choice: outcomeChoice(input) })
+    ).preview
   },
 })
 
@@ -116,6 +129,8 @@ const APPLY_FIELD_NAMES: Record<AccessRequestApplyField, string> = {
   newLimitCredits: 'A credit limit',
   permission: 'A workspace permission',
   newWorkspaceLimitCredits: 'A workspace credit budget',
+  outcome: 'An outcome',
+  endsAt: 'An end date',
 }
 
 /** Refuses a field another kind takes, so a client hears so instead of having it ignored. */
@@ -124,7 +139,7 @@ function refuseOtherKindsApplyFields(
   decision: AccessRequestApplyDecision
 ) {
   for (const field of Object.keys(APPLY_FIELD_NAMES) as AccessRequestApplyField[]) {
-    if (field !== kind.applyField && decision[field] !== undefined)
+    if (!kind.applyFields.includes(field) && decision[field] !== undefined)
       throw new OrchestrationError(
         'validation',
         `${APPLY_FIELD_NAMES[field]} cannot be applied to a ${kind.label} request`
@@ -153,8 +168,9 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
   /**
    * A kind's apply may need locks the platform ranks ahead of the organization mutation lock,
    * such as a membership request's workspace access locks, and rows it must hold before the
-   * workspace row, such as the approver's and requester's memberships. A request's target and
-   * workspace never change, so the row is read unlocked to choose them.
+   * workspace row, such as the approver's and requester's memberships, which the kind locks after
+   * taking the organization mutation lock itself. A request's target and workspace never change,
+   * so the row is read unlocked to choose them.
    */
   async lock({ input, executor, principal }) {
     if (input.decision.action !== 'apply') return undefined
@@ -203,6 +219,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       target,
       actor,
       prepared,
+      choice: outcomeChoice(input.decision),
       lockingTx: executor,
       locked,
     })

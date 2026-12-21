@@ -333,7 +333,8 @@ Run at minimum:
 
 ```bash
 bun run --cwd apps/sim test <focused test files>
-bunx biome check <changed source and test files>
+bun lint --no-script <changed source and test files>
+bun fmt --check <changed source and test files>
 bunx turbo run type-check --filter=@sim/app --filter=@sim/auth
 bun run check:audits
 git diff --check

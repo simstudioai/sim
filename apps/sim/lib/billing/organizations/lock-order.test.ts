@@ -217,6 +217,9 @@ describe('workspace payer-change transaction lock ordering', () => {
         leftJoin() {
           return chain
         },
+        innerJoin() {
+          return chain
+        },
         where() {
           return chain
         },

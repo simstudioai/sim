@@ -499,9 +499,9 @@ function isTopDocument(
   try {
     return Boolean(
       frame &&
-        frame.parent === null &&
-        frame.frameTreeNodeId === contents.mainFrame.frameTreeNodeId &&
-        frame.origin === origin
+      frame.parent === null &&
+      frame.frameTreeNodeId === contents.mainFrame.frameTreeNodeId &&
+      frame.origin === origin
     )
   } catch {
     return false

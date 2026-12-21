@@ -5,12 +5,12 @@
 import { db } from '@sim/db'
 import { userTableRows } from '@sim/db/schema'
 import {
-  type UncoercibleValuePolicy as CellUncoercibleValuePolicy,
   cellOf as cellAt,
-  uniqueValueKey as cellUniqueValueKey,
   coerceRowCells,
   rowCellErrors,
   scanBatchUniqueValues,
+  type UncoercibleValuePolicy as CellUncoercibleValuePolicy,
+  uniqueValueKey as cellUniqueValueKey,
 } from '@sim/table-cells/rows'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'
@@ -485,8 +485,9 @@ export async function checkUniqueConstraintsDb(
 /**
  * Runs `check` on the caller's open transaction with seq scans penalized, then puts back the
  * transaction's previous setting. Unique checks run inside write transactions, and leaving the
- * flag off for the rest of the transaction slowed the position and INSERT statements that follow. Reading the previous value and setting the new one
- * in one statement keeps it one round trip each way; a caller that set the flag itself keeps it.
+ * flag off for the rest of the transaction slowed the position and INSERT statements that follow.
+ * Neither statement binds a parameter, so each is one round trip; a caller that set the flag itself
+ * keeps it.
  */
 async function withSeqscanOffOn(
   executor: UniqueCheckExecutor,
@@ -496,7 +497,9 @@ async function withSeqscanOffOn(
     SELECT current_setting('enable_seqscan') AS previous, set_config('enable_seqscan', 'off', true)
   `)
   await check()
-  await executor.execute(sql`SELECT set_config('enable_seqscan', ${previous}, true)`)
+  await executor.execute(
+    previous === 'off' ? sql`SET LOCAL enable_seqscan = off` : sql`SET LOCAL enable_seqscan = on`
+  )
 }
 
 /**

@@ -130,6 +130,8 @@ export const organizationBillingDataSchema = z
     billingInterval: z.enum(['month', 'year']),
     cancelAtPeriodEnd: z.boolean(),
     totalSeats: z.number(),
+    /** Seats committed members use, without Search-only members; `usedSeats` adds pending invitations. */
+    memberSeats: z.number().optional(),
     usedSeats: z.number(),
     seatsCount: z.number(),
     totalCurrentUsage: z.number(),

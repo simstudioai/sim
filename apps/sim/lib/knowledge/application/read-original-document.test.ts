@@ -75,7 +75,7 @@ const runAsChat = () =>
   observeContentDelivery(secretFreeGate, () =>
     readOriginalKnowledgeDocument.execute({
       principal: createCopilotChatPrincipal(
-        { userId: 'reader', workspaceId: 'workspace', chatId: 'chat' },
+        { userIsActing: true, userId: 'reader', workspaceId: 'workspace', chatId: 'chat' },
         KNOWLEDGE_DELEGATION_AUDIENCE
       ),
       input,

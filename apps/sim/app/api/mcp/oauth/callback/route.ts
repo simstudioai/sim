@@ -30,9 +30,9 @@ import {
   clearVerifier,
   loadOauthRowByState,
   loadPreregisteredClient,
-  type McpOauthCallbackReason,
   makeTimedStep,
   mcpAuthGuarded,
+  type McpOauthCallbackReason,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import { mcpService } from '@/lib/mcp/service'
@@ -259,7 +259,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       await timedStep('clearState(provider_error)', 10_000, () =>
         clearState(initialRow.id, 'callback:provider_error')
       ).catch(() => {})
-    return respond(`Authorization failed: ${errorParam}`, false, 'provider_error', stateRowServerId)
+    return respond(
+      `Authorization failed: ${errorParam}`,
+      false,
+      errorParam === 'access_denied' ? 'provider_denied' : 'provider_error',
+      stateRowServerId
+    )
   }
   if (!state || !code) {
     return respond(

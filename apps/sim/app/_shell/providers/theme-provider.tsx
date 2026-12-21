@@ -1,8 +1,8 @@
 'use client'
 
-import { usePathname } from 'next/navigation'
 import type { ThemeProviderProps } from 'next-themes'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
+import { usePathname } from 'next/navigation'
 
 /**
  * First path segments whose pages pin the light token layer in their own

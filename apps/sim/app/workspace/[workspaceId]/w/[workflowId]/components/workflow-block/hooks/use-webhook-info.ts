@@ -5,6 +5,7 @@ import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-gr
 import { useReactivateWebhook, useWebhookQuery } from '@/hooks/queries/webhooks'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 const logger = createLogger('useWebhookInfo')
 
@@ -80,7 +81,11 @@ export function useWebhookInfo(
   const webhookId = isWebhookConfigured ? webhook?.id : undefined
 
   const { data: permissions } = useUserPermissionConfig(isDisabled ? workspaceId : undefined)
-  const canReactivate = !capabilityDeniedBy('triggers.webhook', permissions?.config ?? null)
+  const canReactivate =
+    !isGenericWebhookTrigger({
+      provider: webhookProvider,
+      triggerId: webhook?.providerConfig?.triggerId,
+    }) || !capabilityDeniedBy('triggers.webhook', permissions?.config ?? null)
 
   const reactivateMutation = useReactivateWebhook()
   const reactivateWebhook = useCallback(

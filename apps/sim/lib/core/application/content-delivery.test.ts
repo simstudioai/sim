@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { DelegatedServiceId, Principal } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import { describe, expect, it, vi } from 'vitest'
 import {
   admitContent,
@@ -25,11 +25,11 @@ import {
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 import { PROVENANCE_MAX_ENTRIES } from '@/lib/execution/provenance-limits'
 
-function delegated(serviceId: DelegatedServiceId): Principal {
+function delegated(serviceId: 'copilot' | 'executor'): Principal {
   const now = Date.now()
   return {
     kind: 'delegated',
-    serviceId,
+    ...(serviceId === 'copilot' ? { serviceId, userIsActing: true } : { serviceId }),
     subjectUserId: 'user-1',
     workspaceId: 'workspace-1',
     delegationId: 'delegation-1',
@@ -43,6 +43,7 @@ const CHAT = delegated('copilot')
 const PROJECT_CHAT: Principal = {
   kind: 'resource_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'user-1',
   audience: 'sim:project-files',
   delegationId: 'delegation-1',

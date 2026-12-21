@@ -32,9 +32,9 @@ import type { ManagedMcpAccountIdentity } from '@/lib/credential-groups/mcp-acco
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const MANAGED_MCP_TOKEN_SET_TYPE = 'managed-mcp-oauth-token-set' as const

@@ -1,40 +1,29 @@
 import { resolveEmbeddedCliCommand, type V2OperationName } from 'sim/embed'
 import { AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
-import {
-  CallIntegrationTool,
-  CancelWorkflowRun,
-  DeleteWorkspaceMcpServer,
-  DeployAsApi,
-  DeployAsChat,
-  DeployAsMcp,
-  PromoteToLive,
-  RunWorkflow,
-  TOOL_CATALOG,
-  type ToolCatalogEntry,
-} from '@/lib/mothership/generated/tool-catalog-v1'
+import { TOOL_CATALOG } from '@/lib/mothership/generated/tool-catalog-v1'
 
 /**
- * The catalog tool whose capability each v2 operation is. The worker retired these
- * tools in favour of `sim_cli`, so a command that calls one of these operations answers
- * to that tool's approval flag: one policy, whichever name the capability arrives under.
- * The deploy tools gate undeploy as well, so both directions map to them; rollback runs
- * the same use case as activating a version.
+ * The v2 operations a `sim_cli` command must hold for the user's decision: promoting or
+ * rolling back a deployed version, deploying or undeploying a workflow as an API, chat or
+ * MCP tool, deleting a workflow MCP server, running, resuming or cancelling a workflow
+ * run, and executing an integration tool. Undeploy is gated with deploy, and rollback with
+ * activating a version, because each pair runs the same use case.
  */
-const CATALOG_TOOL_BY_OPERATION: Partial<Record<V2OperationName, ToolCatalogEntry>> = {
-  activateWorkflowVersion: PromoteToLive,
-  rollbackWorkflow: PromoteToLive,
-  deployWorkflow: DeployAsApi,
-  undeployWorkflow: DeployAsApi,
-  replaceWorkflowChatDeployment: DeployAsChat,
-  deleteWorkflowChatDeployment: DeployAsChat,
-  deployWorkflowMcpTool: DeployAsMcp,
-  undeployWorkflowMcpTool: DeployAsMcp,
-  deleteWorkflowMcpServer: DeleteWorkspaceMcpServer,
-  executeWorkflow: RunWorkflow,
-  resumeWorkflow: RunWorkflow,
-  cancelWorkflowRun: CancelWorkflowRun,
-  executeTool: CallIntegrationTool,
-}
+const APPROVAL_GATED_OPERATIONS: ReadonlySet<V2OperationName> = new Set<V2OperationName>([
+  'activateWorkflowVersion',
+  'rollbackWorkflow',
+  'deployWorkflow',
+  'undeployWorkflow',
+  'replaceWorkflowChatDeployment',
+  'deleteWorkflowChatDeployment',
+  'deployWorkflowMcpTool',
+  'undeployWorkflowMcpTool',
+  'deleteWorkflowMcpServer',
+  'executeWorkflow',
+  'resumeWorkflow',
+  'cancelWorkflowRun',
+  'executeTool',
+])
 
 /**
  * Whether a `sim_cli` call must be held for the user's decision. Its argv is resolved by
@@ -50,11 +39,7 @@ export function cliRequestRequiresApproval(request: unknown): boolean {
   if (invocation.kind !== 'cli') return false
   const command = resolveEmbeddedCliCommand(invocation.argv)
   if (command === undefined) return true
-  return (
-    command?.operations.some(
-      (operation) => CATALOG_TOOL_BY_OPERATION[operation]?.requiresApproval === true
-    ) === true
-  )
+  return command?.operations.some((operation) => APPROVAL_GATED_OPERATIONS.has(operation)) === true
 }
 
 /**

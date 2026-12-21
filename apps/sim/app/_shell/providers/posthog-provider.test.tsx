@@ -67,6 +67,8 @@ afterEach(() => {
   consent.isResolved = false
   consent.measurement = false
   mockPostHog.__loaded = false
+  mockInit.mockClear()
+  setEnv({ NEXT_PUBLIC_POSTHOG_HOST: undefined })
   localStorage.clear()
   sessionStorage.clear()
 })
@@ -144,4 +146,34 @@ describe('PostHogProvider request paths', () => {
       'https://sim.ai/ingest/static/recorder.js?v=1'
     )
   })
+})
+
+describe('PostHogProvider transport', () => {
+  async function initConfig() {
+    consent.isResolved = true
+    consent.measurement = true
+    render()
+    await vi.waitFor(() => expect(mockInit).toHaveBeenCalledTimes(1))
+    return mockInit.mock.calls[0][1]
+  }
+
+  it('sends to the edge origin the deployment names, at PostHog paths', async () => {
+    setEnv({ NEXT_PUBLIC_POSTHOG_HOST: 'https://e.example.com/' })
+    const config = await initConfig()
+
+    expect(config.api_host).toBe('https://e.example.com')
+    expect(config.rewriteRequestPath).toBeUndefined()
+    expect(config.ui_host).toBe('https://us.posthog.com')
+  })
+
+  it.each([undefined, 'https://e.example.com/ph'])(
+    'keeps the app /ingest route when the edge host is %j',
+    async (value) => {
+      setEnv({ NEXT_PUBLIC_POSTHOG_HOST: value })
+      const config = await initConfig()
+
+      expect(config.api_host).toBe('/ingest')
+      expect(config.rewriteRequestPath).toBeTypeOf('function')
+    }
+  )
 })

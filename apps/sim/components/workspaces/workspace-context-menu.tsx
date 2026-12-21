@@ -1,21 +1,20 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import type { Workspace } from '@/lib/api/contracts/workspaces'
+import type { WorkspaceSummary } from '@/lib/api/contracts/workspaces'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 
-interface WorkspaceContextMenuProps
-  extends Omit<
-    ComponentProps<typeof ContextMenu>,
-    | 'disableRename'
-    | 'disableDelete'
-    | 'disableUploadLogo'
-    | 'showLeave'
-    | 'showUploadLogo'
-    | 'showPin'
-    | 'showRename'
-  > {
-  workspace?: Workspace | null
+interface WorkspaceContextMenuProps extends Omit<
+  ComponentProps<typeof ContextMenu>,
+  | 'disableRename'
+  | 'disableDelete'
+  | 'disableUploadLogo'
+  | 'showLeave'
+  | 'showUploadLogo'
+  | 'showPin'
+  | 'showRename'
+> {
+  workspace?: WorkspaceSummary | null
   workspaceCount: number
   sessionUserId?: string
 }

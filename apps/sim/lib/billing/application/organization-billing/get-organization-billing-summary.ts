@@ -2,8 +2,8 @@ import { db, dbReplica } from '@sim/db'
 import {
   enterpriseSeatTrueUp,
   organization,
-  subscriptionSponsorship,
   subscription as subscriptionTable,
+  subscriptionSponsorship,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'

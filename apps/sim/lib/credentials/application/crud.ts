@@ -41,6 +41,7 @@ import type { KeylessCredentialRefusedError } from '@/lib/credentials/workload-i
 import { createIntegrationCredentialVisibility } from '@/lib/integrations/credential-visibility.server'
 import { allowedIntegrationTypes } from '@/lib/integrations/principal-scope.server'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
@@ -214,12 +215,10 @@ export const createWorkspaceCredential = defineAuthorizedWorkspaceUseCase({
      * against the type actually being created.
      */
     if (PERSONAL_SCOPE_CREDENTIAL_TYPES.has(input.type)) {
-      await assertWorkspaceCapability(
-        userId,
-        context.workspaceId,
-        'credentials.personal',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(userId, context.workspaceId, 'credentials.personal', {
+        grants: principalHoldsGrants(principal, userId),
+        organizationId: context.workspaceOrganizationId,
+      })
     }
     if (input.type === 'personal_token') {
       const [allowedIntegrations, blockVisibility] = await Promise.all([

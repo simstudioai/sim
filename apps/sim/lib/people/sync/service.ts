@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
-  peopleDirectoryScimChange as change,
   peopleDirectoryEntry as entry,
   peopleDirectoryIssue as issue,
-  scimConnection,
+  peopleDirectoryScimChange as change,
   peopleDirectorySync as sync,
+  scimConnection,
 } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq, sql } from 'drizzle-orm'

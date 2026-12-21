@@ -11,11 +11,9 @@ import {
   isIntegrationDeploymentAvailableForVisibility,
   isOAuthServiceDeploymentAvailable,
 } from '@/lib/integrations/availability.server'
+import { isAccessControlAllowlistRow } from '@/lib/permission-groups/block-access'
 import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
-import {
-  resolveAccessControlBlockType,
-  toAccessControlAllowlist,
-} from '@/lib/permission-groups/integration-allowlist'
+import { toAccessControlAllowlist } from '@/lib/permission-groups/integration-allowlist'
 import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { getBlockRegistry } from '@/blocks/registry'
 import { isHiddenUnder } from '@/blocks/visibility/context'
@@ -33,7 +31,8 @@ import { filterBlacklistedModels } from '@/providers/utils'
 import { getToolMetadata } from '@/tools/metadata'
 
 export interface AccessRequestCatalogContext {
-  userId: string
+  /** The person the catalog is shown to; absent for an organization API key. */
+  userId?: string
   organizationId: string
   workspaceId: string | null
 }
@@ -59,7 +58,7 @@ export async function loadAccessRequestRegistryCatalog(
   const [visibility, credentialGroupsAvailable] = needsBlocks
     ? await Promise.all([
         getBlockVisibility({
-          userId: context.userId,
+          ...(context.userId ? { userId: context.userId } : {}),
           orgId: context.organizationId,
           workspaceId: context.workspaceId,
         }),
@@ -86,10 +85,8 @@ export async function loadAccessRequestRegistryCatalog(
   for (const block of needsBlocks ? Object.values(getBlockRegistry()) : []) {
     if (
       block.type.startsWith('custom_block_') ||
-      block.type === 'start_trigger' ||
-      block.hideFromToolbar ||
+      !isAccessControlAllowlistRow(block.type) ||
       (visibility && isHiddenUnder(visibility, block)) ||
-      resolveAccessControlBlockType(block.type) !== block.type ||
       (block.type === 'credential_group' && !credentialGroupsAvailable) ||
       (allowedIntegrations !== null && !allowedIntegrations.has(block.type)) ||
       (visibility && !isIntegrationDeploymentAvailableForVisibility(block.type, visibility))

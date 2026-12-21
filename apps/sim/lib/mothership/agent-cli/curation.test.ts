@@ -120,7 +120,9 @@ describe('curateBlockDetail', () => {
     }
     const result = await curateBlockDetail(ok(JSON.stringify(original)), viewer)
     const detail = mothershipBlockDetailSchema.parse(JSON.parse(result.stdout))
-    const types = (detail.inputSchema[0]?.valueSchema?.items as { anyOf: unknown[] }).anyOf.map(
+    const metrics = detail.inputSchema[0]?.valueSchema?.items
+    if (!metrics) throw new Error('the Evaluator metrics lost their value schema')
+    const types = (metrics as { anyOf: unknown[] }).anyOf.map(
       (metric) => (metric as { properties: { type?: { const: string } } }).properties.type?.const
     )
 

@@ -292,11 +292,10 @@ const PopoverTrigger = PopoverPrimitive.Trigger
  */
 const PopoverAnchor = PopoverPrimitive.Anchor
 
-interface PopoverContentProps
-  extends Omit<
-    React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>,
-    'side' | 'align' | 'sideOffset' | 'alignOffset' | 'collisionPadding'
-  > {
+interface PopoverContentProps extends Omit<
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>,
+  'side' | 'align' | 'sideOffset' | 'alignOffset' | 'collisionPadding'
+> {
   /**
    * Renders content inline instead of in a portal.
    * Useful inside dialogs where portals interfere with scroll locking.

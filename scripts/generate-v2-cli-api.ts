@@ -26,12 +26,12 @@
  *   bun run scripts/generate-v2-cli-api.ts --check      # fail if it is stale
  */
 
-import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { pascal, schemaToTypeScript } from '../apps/sim/lib/api/contracts/typescript'
+import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CONTRACTS_DIR = path.join(ROOT, 'apps/sim/lib/api/contracts/v2')
@@ -281,14 +281,7 @@ function pathParamDocs(schema: z.ZodType | undefined): Record<string, string> {
  * only accept as JSON.
  */
 type FieldKind =
-  | 'string'
-  | 'number'
-  | 'integer'
-  | 'boolean'
-  | 'enum'
-  | 'array'
-  | 'object'
-  | 'unknown'
+  'string' | 'number' | 'integer' | 'boolean' | 'enum' | 'array' | 'object' | 'unknown'
 
 /** A string literal's values: `z.literal('a')` or `z.enum([...])`, else null. */
 function stringValues(schema: JsonSchema): string[] | null {
@@ -667,41 +660,14 @@ export function render(operations: Operation[], docs: Map<string, OperationDoc>)
   return out.join('\n')
 }
 
-/**
- * Runs the emitted source through Biome so the generated file is a fixed point
- * of the repo's formatter.
- *
- * Without this the file is rewritten on the way into a commit: lint-staged runs
- * `biome check --write` on explicit paths, which bypasses the `files.includes`
- * exclusion in biome.json. The result was a generated file that no longer
- * matched its generator, so `--check` failed in CI complaining about contract
- * drift that had not happened. Formatting here means the hook has nothing left
- * to change.
- */
-function format(source: string): string {
-  const result = spawnSync(
-    path.join(ROOT, 'node_modules/.bin/biome'),
-    ['format', `--stdin-file-path=${OUTPUT}`],
-    { input: source, encoding: 'utf8' }
-  )
-
-  if (result.status !== 0 || !result.stdout) {
-    // Fail loudly: silently emitting unformatted output would reintroduce the
-    // exact hook-rewrites-generated-file loop this exists to close.
-    throw new Error(
-      `biome failed to format the generated output (status ${result.status}): ${result.stderr ?? ''}`
-    )
-  }
-
-  return result.stdout
-}
-
 async function main() {
   const args = new Set(process.argv.slice(2))
   const operations = await collectOperations()
 
-  const generated = format(
-    render(operations, await loadSummaries(await loadWorkspaceKeyDenialMarkers()))
+  const generated = formatGeneratedSource(
+    render(operations, await loadSummaries(await loadWorkspaceKeyDenialMarkers())),
+    OUTPUT,
+    ROOT
   )
 
   if (args.has('--check')) {

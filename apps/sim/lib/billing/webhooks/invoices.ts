@@ -2,8 +2,8 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   member,
-  subscriptionSponsorship,
   subscription as subscriptionTable,
+  subscriptionSponsorship,
   user,
   userStats,
 } from '@sim/db/schema'
@@ -80,9 +80,7 @@ const METADATA_SUBSCRIPTION_INVOICE_TYPES = new Set<string>([
 ])
 
 type InvoiceSubscriptionResolutionSource =
-  | 'parent.subscription_details.subscription'
-  | 'metadata.subscriptionId'
-  | 'none'
+  'parent.subscription_details.subscription' | 'metadata.subscriptionId' | 'none'
 
 interface InvoiceSubscriptionContext {
   invoiceType: string | null

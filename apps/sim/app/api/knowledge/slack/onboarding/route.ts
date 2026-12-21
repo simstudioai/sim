@@ -8,7 +8,7 @@ import {
 import {
   getSlackSearchOnboarding,
   slackSearchOnboardingOperations,
-} from '@/lib/knowledge/application/slack-search/onboarding'
+} from '@/ee/slack-search/application/onboarding'
 
 export const GET = defineInternalJsonRoute({
   contract: getSlackSearchOnboardingContract,

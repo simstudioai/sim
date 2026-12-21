@@ -660,9 +660,8 @@ try {
     assert.equal(snapshot?.metadata.projectPermissions.rowCount, grantRows)
     const { db } = await import('@sim/db')
     try {
-      const { hasConnectorPermissionGrant, readConnectorPermissionGrants } = await import(
-        '@/lib/knowledge/connectors/permission-store'
-      )
+      const { hasConnectorPermissionGrant, readConnectorPermissionGrants } =
+        await import('@/lib/knowledge/connectors/permission-store')
       assert.equal(await hasConnectorPermissionGrant(source, 'project', `u:${nextEmail}`), true)
       assert.equal(await hasConnectorPermissionGrant(source, 'project', `u:${initialEmail}`), false)
       assert.equal(

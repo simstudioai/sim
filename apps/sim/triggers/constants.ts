@@ -6,8 +6,8 @@
  * trigger field subblocks, which are compared separately — comparing the
  * aggregate too would double-count them.
  *
- * It is also a write guard: `edit_workflow` rejects writes to these ids, which
- * is what stops the copilot resurrecting the modal-era aggregate. Do not remove
+ * It is also a write guard: the workflow edit operations reject writes to these
+ * ids, which is what stops an agent resurrecting the modal-era aggregate. Do not remove
  * an entry here on the grounds that the comparison no longer needs it.
  */
 export const TRIGGER_RUNTIME_SUBBLOCK_IDS: string[] = [
@@ -20,7 +20,7 @@ export const TRIGGER_RUNTIME_SUBBLOCK_IDS: string[] = [
 /**
  * Synthesized read-only field exposing a webhook trigger block's public URL in the
  * copilot's read view of workflow state (see sanitizeForCopilot). The URL is derived
- * at read time — it is never persisted — and edit_workflow rejects writes to it.
+ * at read time — it is never persisted — and the workflow edit operations reject writes to it.
  *
  * Deliberately NOT 'webhookUrl': that id is a real user-editable subblock on some
  * action blocks (e.g. Vercel's create_webhook target URL).
@@ -80,4 +80,26 @@ export const INTERNAL_TRIGGER_PROVIDERS = new Set(['credential-group', 'sim', 't
 
 export function isInternalTriggerProvider(provider: string | null): boolean {
   return provider !== null && INTERNAL_TRIGGER_PROVIDERS.has(provider)
+}
+
+/**
+ * The Generic Webhook trigger: a URL anyone holding it can call to start a run. It is the one
+ * trigger a permission group's `disableWebhookTriggers` withholds, on deploy and on resume alike;
+ * provider triggers (Slack, GitHub), polling triggers and internal triggers are not governed by it.
+ */
+const GENERIC_WEBHOOK_TRIGGER_ID = 'generic_webhook'
+const GENERIC_WEBHOOK_PROVIDER = 'generic'
+
+/**
+ * Whether a trigger is the Generic Webhook trigger, from whichever identity the caller holds: the
+ * trigger id a block deploys as, or the provider and stored trigger id of its webhook row.
+ */
+export function isGenericWebhookTrigger(trigger: {
+  triggerId?: unknown
+  provider?: string | null
+}): boolean {
+  return (
+    trigger.triggerId === GENERIC_WEBHOOK_TRIGGER_ID ||
+    trigger.provider === GENERIC_WEBHOOK_PROVIDER
+  )
 }

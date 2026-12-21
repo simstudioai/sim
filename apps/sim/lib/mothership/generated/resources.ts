@@ -7,7 +7,7 @@ import {
   nativeSearchQueriesSchema,
   workspaceKnowledgeSearchDataSchema,
   workspaceSearchFiltersSchema,
-} from "./sim-assistant-tools.generated";
+} from "@/lib/api/contracts/mothership-assistant-tools";
 
 export const ResourceType = z.enum([
   "search",

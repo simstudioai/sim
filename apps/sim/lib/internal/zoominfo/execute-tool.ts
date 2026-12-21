@@ -4,19 +4,10 @@ import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { ZoomInfoOperationError } from '@/lib/internal/zoominfo/client'
-import { executeZoomInfoOperation } from '@/lib/internal/zoominfo/operations'
+import { executeZoomInfoOperation, isZoomInfoToolId } from '@/lib/internal/zoominfo/operations'
 import { zoomInfoToolInputSchema } from '@/lib/internal/zoominfo/schema'
 
 const logger = createLogger('ZoomInfoToolExecution')
-
-const TOOL_IDS = new Set([
-  'zoominfo_enrich_companies',
-  'zoominfo_enrich_contacts',
-  'zoominfo_search_companies',
-  'zoominfo_search_contacts',
-  'zoominfo_search_intent',
-  'zoominfo_search_news',
-])
 
 function exceedsInputCap(input: unknown): boolean {
   try {
@@ -28,7 +19,7 @@ function exceedsInputCap(input: unknown): boolean {
 
 export const executeZoomInfoTool: InternalToolOperationHandler = async (request) => {
   request.signal?.throwIfAborted()
-  if (!TOOL_IDS.has(request.toolId)) {
+  if (!isZoomInfoToolId(request.toolId)) {
     return Response.json(
       { success: false, error: `Unsupported ZoomInfo tool: ${request.toolId}` },
       { status: 500 }

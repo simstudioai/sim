@@ -398,8 +398,7 @@ export async function downloadFromBlob(
       )
     } catch (error) {
       const stream = downloadBlockBlobResponse.readableStreamBody as
-        | { destroy?: (error?: Error) => void }
-        | undefined
+        { destroy?: (error?: Error) => void } | undefined
       stream?.destroy?.(error instanceof Error ? error : undefined)
       throw error
     }

@@ -42,6 +42,7 @@ import { InvalidManagedOAuthDelegationError } from '@/lib/credentials/applicatio
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { resolveCredentialAccessToken } from '@/lib/oauth/token-resolution'
 import type { OAuthService } from '@/lib/oauth/types'
+import { resolveToolCallAuditAttribution } from '@/lib/tool-execution/audit-attribution'
 import { getToolMetadata } from '@/tools/metadata'
 
 const mockGetToolMetadata = vi.mocked(getToolMetadata)
@@ -123,6 +124,69 @@ describe('resolveCredentialAccessToken for plain credentials', () => {
         }),
       })
     )
+  })
+
+  it('records the credential by its own id, with the provider account beside it', async () => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'user-1',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+      workspaceCredentialId: 'cred-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'google' })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: false })
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'user-1',
+      credentialId: 'account-1',
+    })
+
+    expect(result).toMatchObject({ ok: true, token: { credentialId: 'cred-1' } })
+    expect(auditMockFns.mockRecordAuditRollup.mock.calls[0][0].params).toMatchObject({
+      resourceId: 'cred-1',
+      metadata: { accountId: 'account-1' },
+    })
+  })
+
+  it('names the chat visitor who started a run, not the billed account it authorizes as', async () => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'billed-account',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+      workspaceCredentialId: 'cred-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'google' })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: false })
+
+    await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'billed-account',
+      credentialId: 'cred-1',
+      auditAttribution: resolveToolCallAuditAttribution({
+        userId: 'billed-account',
+        executorDelegationOrigin: {
+          workflowId: 'wf-1',
+          principal: {
+            kind: 'system',
+            serviceId: 'chat',
+            workspaceId: 'ws-1',
+            workflowId: 'wf-1',
+            subject: { kind: 'authenticated_email', email: 'visitor@example.com' },
+          },
+        },
+      }),
+    })
+
+    expect(auditMockFns.mockRecordAuditRollup.mock.calls[0][0].params).toMatchObject({
+      actorId: null,
+      actorName: 'System: chat',
+      metadata: { actor: { subject: { email: 'visitor@example.com' } } },
+    })
   })
 
   it.each([

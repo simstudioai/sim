@@ -12,8 +12,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import {
-  RUN_CONTROL_AUDIENCE,
   readRunControl,
+  RUN_CONTROL_AUDIENCE,
 } from '@/lib/mothership/request/application/read-control'
 
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
@@ -29,7 +29,13 @@ const mocks = {
 const input = { chatId: 'chat-1', streamId: 'stream-1' }
 function principal() {
   return createTrustedOrganizationCopilotPrincipal(
-    { userId: 'actor', organizationId: 'org-1', chatId: 'chat-1', delegationId: 'control-1' },
+    {
+      userIsActing: true,
+      userId: 'actor',
+      organizationId: 'org-1',
+      chatId: 'chat-1',
+      delegationId: 'control-1',
+    },
     { audience: RUN_CONTROL_AUDIENCE, ttlMs: 60_000 }
   )
 }

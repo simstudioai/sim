@@ -12,6 +12,10 @@ import {
 } from '@sim/testing'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
 import { isolatedVmMock, isolatedVmMockFns } from '@sim/testing/mocks/isolated-vm.mock'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { remoteSandboxMock, remoteSandboxMockFns } from '@sim/testing/mocks/remote-sandbox.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
@@ -129,13 +133,10 @@ vi.mock(
   () => workspaceFileReferenceMock
 )
 
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: {
-    execute: vi.fn(async () => ({
-      content: await workspaceFileManagerMockFns.mockFetchWorkspaceFileBuffer(),
-    })),
-  },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 
 vi.mock('@/lib/uploads', () => uploadsMock)
 
@@ -269,6 +270,9 @@ const MOUNT_REF = {
 describe('Function execution request', () => {
   beforeEach(() => {
     resetDbChainMock()
+    readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent.mockImplementation(async () => ({
+      content: await workspaceFileManagerMockFns.mockFetchWorkspaceFileBuffer(),
+    }))
     mockWithCalculatedFormulas.mockImplementation(async (buffer: Buffer) => buffer)
     mockMountContributors.mockReturnValue(undefined)
     mockUnprovenancedMountCount.mockReturnValue(0)

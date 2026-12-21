@@ -6,6 +6,7 @@ import type { BrexMatchReceiptInput, BrexUploadReceiptInput } from '@/lib/intern
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('BrexReceiptOperations')
@@ -13,6 +14,9 @@ const MAX_BREX_RECEIPT_BYTES = 50 * 1024 * 1024
 
 export interface BrexReceiptOperationContext {
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -30,13 +34,14 @@ async function executeReceipt(
   const userFile = userFiles[0]
   if (!userFile) return failureResponse('Invalid file input', 400)
 
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) return denied
 
   let fileBuffer: Buffer
   try {
     const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BREX_RECEIPT_BYTES,
       signal: context.signal,
     })

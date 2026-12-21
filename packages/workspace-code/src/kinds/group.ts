@@ -1,4 +1,4 @@
-import { diagnostic, type WorkspaceDiagnostic, wholeFile } from '../diagnostics'
+import { diagnostic, wholeFile, type WorkspaceDiagnostic } from '../diagnostics'
 import type { GroupedPaths } from '../kind'
 import { isResourceKey, RESOURCE_KEY_HINT } from '../layout'
 

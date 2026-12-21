@@ -312,6 +312,8 @@ async function recoverStreamRun(context: StreamRunContext, admission?: AbortSign
               secretActorUserId: secretAuthority.secretActorUserId,
             }
           : {}),
+        /** An interactive stream answers the person in the chat; an unattended one keeps its record. */
+        userIsActing: unattended ? (secretAuthority?.userIsActing ?? false) : true,
         recovery: {
           ...config.data,
           streamId: run.streamId,

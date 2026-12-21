@@ -2,8 +2,8 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import PageLoading from '@/app/o/[organizationId]/meetings/loading'
 import { Meetings } from '@/app/o/[organizationId]/meetings/meetings'
@@ -24,7 +24,8 @@ export default async function MeetingsPage({ params }: MeetingsPageProps) {
         isInviteFlow: false,
       })
     )
-  if (!(await isMeetingsEnabled(organizationId))) notFound()
+  const context = await getOrganizationSurfaceContext(organizationId, session.user.id)
+  if (!context?.meetingsAvailable) notFound()
   return (
     <Suspense fallback={<PageLoading />}>
       <Meetings organizationId={organizationId} />

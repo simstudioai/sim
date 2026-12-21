@@ -713,7 +713,7 @@ export function createValidatedEdge(
 ): boolean {
   if (!modifiedState.blocks[targetBlockId]) {
     // The target doesn't exist yet. It may be created by a later operation in
-    // this batch or by a future edit_workflow call. Record the connection as
+    // this batch or by a later batch. Record the connection as
     // pending on the source block (persisted in block.data) so it is resolved
     // automatically once the target appears, instead of being silently dropped.
     const pendingSource = modifiedState.blocks[sourceBlockId]

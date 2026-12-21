@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { copilotChats, workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   createWorkflowCopilotChatContract,
@@ -10,11 +10,11 @@ import {
 } from '@/lib/api/contracts/copilot'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 import {
   authenticateCopilotRequestSessionOnly,
   createBadRequestResponse,
@@ -26,7 +26,7 @@ import {
   assertActiveWorkspaceAccess,
   isWorkspaceAccessDeniedError,
 } from '@/lib/workspaces/permissions/utils'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 const logger = createLogger('CopilotChatsListAPI')
 
@@ -43,20 +43,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     if (!parsed.success) return parsed.response
     const { limit, workspaceOnly } = parsed.data.query
 
-    // Active accessible workspaces (explicit + org-derived). Using the active
-    // scope keeps the archived-workspace exclusion the old join-based query had.
-    const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId)
-    const accessibleWorkspaceIds = accessibleRows.map((row) => row.workspace.id)
-    const inAccessibleWorkspace =
-      accessibleWorkspaceIds.length > 0
-        ? or(
-            inArray(workflow.workspaceId, accessibleWorkspaceIds),
-            and(
-              isNull(copilotChats.workflowId),
-              inArray(copilotChats.workspaceId, accessibleWorkspaceIds)
-            )
-          )
-        : undefined
+    // Active accessible workspaces (explicit + org-derived), which keeps the archived-workspace
+    // exclusion. A workflow chat belongs to its workflow's workspace, so the set is read once.
+    const inAccessibleWorkspace = inArray(
+      sql`CASE WHEN ${copilotChats.workflowId} IS NULL THEN ${copilotChats.workspaceId} ELSE ${workflow.workspaceId} END`,
+      accessibleWorkspaceIdsQuery(userId)
+    )
 
     const visibleChatsQuery = db
       .select({

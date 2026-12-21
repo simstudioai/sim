@@ -13,8 +13,8 @@ import {
   skillMember,
   tableViews,
   userTableDefinitions,
-  userTableRowSecretProvenance,
   userTableRows,
+  userTableRowSecretProvenance,
   workflowMcpServer,
   workspaceFiles,
 } from '@sim/db/schema'

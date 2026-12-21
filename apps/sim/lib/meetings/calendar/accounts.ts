@@ -72,7 +72,8 @@ export interface CalendarReading {
 async function isAllowed(actor: MeetingActor, provider: CalendarProvider): Promise<boolean> {
   const { providerId, toolId } = CALENDARS[provider]
   try {
-    await requireAssistantToolAccess(actor, providerId, toolId)
+    /** The person reading their own calendar. */
+    await requireAssistantToolAccess({ ...actor, grants: true }, providerId, toolId)
     return true
   } catch (error) {
     if (error instanceof OrchestrationError && error.code === 'forbidden') return false

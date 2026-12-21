@@ -7,7 +7,7 @@ import type { BlockState } from '@sim/workflow-types/workflow'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { listWorkspaceMcpServers } from '@/lib/mcp/queries'
 import { createMcpToolId } from '@/lib/mcp/utils'
-import { type JudgeVerdict, judgeRubric } from '@/lib/workflow-tests/judge'
+import { judgeRubric, type JudgeVerdict } from '@/lib/workflow-tests/judge'
 import {
   createMockChannel,
   type MockChannel,
@@ -28,9 +28,9 @@ import {
   type WorkflowTestVersion,
 } from '@/lib/workflows/application/run-workflow-for-test'
 import {
-  type SideEffectsSummary,
   sampleBlockOutput,
   sampleToolOutput,
+  type SideEffectsSummary,
 } from '@/lib/workflows/dry-run'
 import {
   loadDeployedWorkflowState,

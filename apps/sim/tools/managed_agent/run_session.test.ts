@@ -11,6 +11,13 @@ import type { ManagedAgentRunSessionParams } from '@/tools/managed_agent/types'
 let runManagedAgentSession: MockInstance<typeof runSessionModule.runManagedAgentSession>
 beforeEach(() => {
   runManagedAgentSession = vi.spyOn(runSessionModule, 'runManagedAgentSession')
+  runManagedAgentSession.mockResolvedValue({
+    ok: true,
+    content: 'hello',
+    sessionId: 'sess_1',
+    inputTokens: 12,
+    outputTokens: 3,
+  })
 })
 
 afterAll(() => {
@@ -26,16 +33,6 @@ const run = (params: Partial<ManagedAgentRunSessionParams>) =>
     userMessage: 'hi',
     ...params,
   } as ManagedAgentRunSessionParams)
-
-beforeEach(() => {
-  runManagedAgentSession.mockResolvedValue({
-    ok: true,
-    content: 'hello',
-    sessionId: 'sess_1',
-    inputTokens: 12,
-    outputTokens: 3,
-  })
-})
 
 describe('executeManagedAgentRunSessionOperation', () => {
   it('fails closed when vaults are selected without acknowledgement', async () => {

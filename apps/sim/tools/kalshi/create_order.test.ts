@@ -1,8 +1,8 @@
 import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
 import {
-  type KalshiCreateOrderV2Params,
   kalshiCreateOrderTool,
+  type KalshiCreateOrderV2Params,
   kalshiCreateOrderV2Tool,
 } from '@/tools/kalshi/create_order'
 

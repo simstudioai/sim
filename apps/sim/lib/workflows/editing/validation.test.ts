@@ -925,8 +925,7 @@ describe('preValidateCredentialInputs (hosted-tool blocks)', () => {
     const result = await preValidateCredentialInputs(operations, ctx)
 
     const nested = result.filteredOperations[0]?.params?.nestedNodes as
-      | Record<string, { inputs?: Record<string, unknown> }>
-      | undefined
+      Record<string, { inputs?: Record<string, unknown> }> | undefined
     expect(nested?.['video-child']?.inputs?.apiKey).toBeUndefined()
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]).toMatchObject({ blockId: 'video-child', field: 'apiKey' })

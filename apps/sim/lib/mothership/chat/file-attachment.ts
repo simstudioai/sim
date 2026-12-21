@@ -17,13 +17,14 @@ export async function resolveFileAttachment(
   resource: z.infer<typeof mothershipResourceAttachmentSchema>,
   scope: {
     userId: string
+    userIsActing: boolean
     workspaceId?: string
     organizationId?: string
     chatId?: string
     requestMode?: string
   }
 ): Promise<{ context: ChatContextItem; tab?: z.infer<typeof mothershipResourceSchema> }> {
-  const { userId, workspaceId, organizationId, chatId, requestMode } = scope
+  const { userId, userIsActing, workspaceId, organizationId, chatId, requestMode } = scope
   if (resource.viewId || resource.currentView) throw new Error('Invalid file resource target')
   const usesWorkspace = !resource.owner || !isOwnerScopedFile(resource.owner)
   const assertedWorkspaceId = usesWorkspace
@@ -34,7 +35,7 @@ export async function resolveFileAttachment(
   const target = usesWorkspace
     ? organizationId || assertedWorkspaceId
       ? await resolveInvocationWorkspace(
-          { userId, workspaceId, organizationId, chatId },
+          { userId, userIsActing, workspaceId, organizationId, chatId },
           assertedWorkspaceId
         )
       : workspaceId
@@ -48,7 +49,13 @@ export async function resolveFileAttachment(
   const readContext = () =>
     resolveOwnedFileContext(
       { owner, fileId: resource.id },
-      { userId, workspaceId: target?.workspaceId ?? workspaceId, chatId, requestMode }
+      {
+        userId,
+        userIsActing,
+        workspaceId: target?.workspaceId ?? workspaceId,
+        chatId,
+        requestMode,
+      }
     )
   const ctx = target
     ? await withWorkspaceInvocationScope(

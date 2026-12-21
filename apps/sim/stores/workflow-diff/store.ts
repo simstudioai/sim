@@ -2,26 +2,22 @@ import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
-import { stripWorkflowDiffMarkers, WorkflowDiffEngine } from '@/lib/workflows/diff'
+import { stripWorkflowDiffMarkers } from '@/lib/workflows/diff'
 import { enqueueReplaceWorkflowState } from '@/lib/workflows/operations/socket-operations'
 import { validateWorkflowState } from '@/lib/workflows/sanitization/validation'
-import { Serializer } from '@/serializer'
 import { useWorkflowRegistry } from '../workflows/registry/store'
 import { mergeSubblockState } from '../workflows/utils'
 import { useWorkflowStore } from '../workflows/workflow/store'
 import { deriveDiffFlags, type WorkflowDiffActions, type WorkflowDiffState } from './types'
 import {
   applyWorkflowStateToStores,
-  captureBaselineSnapshot,
   cloneWorkflowState,
   createBatchedUpdater,
-  getLatestUserMessageId,
   persistWorkflowStateToServer,
   WORKFLOW_DIFF_SETTLED_EVENT,
 } from './utils'
 
 const logger = createLogger('WorkflowDiffStore')
-const diffEngine = new WorkflowDiffEngine()
 
 /**
  * Canonical state patch that clears the diff overlay back to `none`: the
@@ -34,34 +30,7 @@ const RESET_DIFF_STATE = {
   diffAnalysis: null,
   diffMetadata: null,
   diffError: null,
-  _triggerMessageId: null,
 } as const
-
-/**
- * Detects when a diff contains no meaningful changes.
- */
-function isEmptyDiffAnalysis(
-  diffAnalysis?: {
-    new_blocks?: string[]
-    edited_blocks?: string[]
-    deleted_blocks?: string[]
-    field_diffs?: Record<string, { changed_fields: string[] }>
-    edge_diff?: { new_edges?: string[]; deleted_edges?: string[] }
-  } | null
-): boolean {
-  if (!diffAnalysis) return false
-  const hasBlockChanges =
-    (diffAnalysis.new_blocks?.length || 0) > 0 ||
-    (diffAnalysis.edited_blocks?.length || 0) > 0 ||
-    (diffAnalysis.deleted_blocks?.length || 0) > 0
-  const hasEdgeChanges =
-    (diffAnalysis.edge_diff?.new_edges?.length || 0) > 0 ||
-    (diffAnalysis.edge_diff?.deleted_edges?.length || 0) > 0
-  const hasFieldChanges = Object.values(diffAnalysis.field_diffs || {}).some(
-    (diff) => (diff?.changed_fields?.length || 0) > 0
-  )
-  return !hasBlockChanges && !hasEdgeChanges && !hasFieldChanges
-}
 
 function notifyDiffSettled(workflowId: string | null | undefined): void {
   if (!workflowId || typeof window === 'undefined') return
@@ -84,157 +53,7 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
         remoteUpdateVersions: {},
         reconcilingWorkflows: {},
         reconciliationErrors: {},
-        _triggerMessageId: null,
         _batchedStateUpdate: batchedUpdate,
-
-        setProposedChanges: async (proposedState, diffAnalysis, options) => {
-          const activeWorkflowId = useWorkflowRegistry.getState().activeWorkflowId
-          if (!activeWorkflowId) {
-            logger.error('Cannot apply diff without an active workflow')
-            throw new Error('No active workflow found')
-          }
-
-          // Capture baseline if needed (synchronous, fast)
-          let baselineWorkflow = get().baselineWorkflow
-          let baselineWorkflowId = get().baselineWorkflowId
-          let capturedBaseline = false
-
-          if (
-            options?.baselineWorkflow &&
-            (!baselineWorkflow || baselineWorkflowId !== activeWorkflowId)
-          ) {
-            baselineWorkflow = cloneWorkflowState(options.baselineWorkflow)
-            baselineWorkflowId = activeWorkflowId
-            capturedBaseline = true
-            logger.info('Using provided baseline snapshot for diff workflow', {
-              workflowId: activeWorkflowId,
-              blockCount: Object.keys(baselineWorkflow.blocks || {}).length,
-            })
-          } else if (!baselineWorkflow || baselineWorkflowId !== activeWorkflowId) {
-            baselineWorkflow = captureBaselineSnapshot(activeWorkflowId)
-            baselineWorkflowId = activeWorkflowId
-            capturedBaseline = true
-            logger.info('Captured baseline snapshot for diff workflow', {
-              workflowId: activeWorkflowId,
-              blockCount: Object.keys(baselineWorkflow.blocks || {}).length,
-            })
-          }
-
-          // Create diff (this is fast, just computes the diff)
-          const diffResult = await diffEngine.createDiffFromWorkflowState(
-            proposedState,
-            diffAnalysis,
-            baselineWorkflow ?? undefined
-          )
-
-          if (!diffResult.success || !diffResult.diff) {
-            const errorMessage = diffResult.errors?.join(', ') || 'Failed to create diff'
-            logger.error(errorMessage)
-            throw new Error(errorMessage)
-          }
-
-          const diffAnalysisResult = diffResult.diff.diffAnalysis || null
-          if (isEmptyDiffAnalysis(diffAnalysisResult)) {
-            logger.info('No workflow diff detected; skipping diff view')
-            diffEngine.clearDiff()
-            batchedUpdate(RESET_DIFF_STATE)
-            return
-          }
-
-          const candidateState = diffResult.diff.proposedState
-
-          logger.info('[WorkflowDiff] Applying proposed state', {
-            blockCount: Object.keys(candidateState.blocks || {}).length,
-            edgeCount: candidateState.edges?.length ?? 0,
-            hasLoops: !!candidateState.loops,
-            hasParallels: !!candidateState.parallels,
-          })
-
-          // Validate proposed workflow using serializer round-trip
-          const serializer = new Serializer()
-          const serialized = serializer.serializeWorkflow(
-            candidateState.blocks,
-            candidateState.edges,
-            candidateState.loops,
-            candidateState.parallels,
-            false
-          )
-          serializer.deserializeWorkflow(serialized)
-
-          // Set diff status BEFORE applying state so that the very first
-          // React render after the store update already sees diff mode active.
-          // This prevents a flash frame where blocks render without diff colors.
-          set({
-            ...deriveDiffFlags('showing'),
-            baselineWorkflow: baselineWorkflow,
-            baselineWorkflowId,
-            diffAnalysis: diffAnalysisResult,
-            diffMetadata: diffResult.diff.metadata,
-            diffError: null,
-            _triggerMessageId: get()._triggerMessageId ?? null,
-          })
-
-          // Now apply the proposed state to stores — React will batch this
-          // with the diff flag update above into a single render.
-          applyWorkflowStateToStores(activeWorkflowId, candidateState)
-          logger.info('[WorkflowDiff] Applied state to stores with diff flags already active')
-
-          // Resolve trigger message ID in the background (non-blocking)
-          if (capturedBaseline && !get()._triggerMessageId) {
-            getLatestUserMessageId().then((msgId) => {
-              if (msgId) set({ _triggerMessageId: msgId })
-            })
-          }
-
-          logger.info('Workflow diff applied optimistically', {
-            workflowId: activeWorkflowId,
-            blocks: Object.keys(candidateState.blocks || {}).length,
-            edges: candidateState.edges?.length || 0,
-          })
-
-          // When skipPersist is set, the server tool (edit_workflow) already
-          // saved to DB. Both the Socket.IO broadcast and HTTP persist would
-          // race with subsequent edit_workflow calls and overwrite newer state,
-          // causing block IDs to thrash.
-          if (!options?.skipPersist) {
-            const cleanState = stripWorkflowDiffMarkers(cloneWorkflowState(candidateState))
-
-            enqueueReplaceWorkflowState({
-              workflowId: activeWorkflowId,
-              state: cleanState,
-            }).catch((error) => {
-              logger.warn('Failed to broadcast workflow state (non-blocking)', { error })
-            })
-
-            persistWorkflowStateToServer(activeWorkflowId, candidateState)
-              .then((persisted) => {
-                if (!persisted) {
-                  logger.warn('Failed to persist copilot edits (state already applied locally)')
-                } else {
-                  logger.info('Workflow diff persisted to database', {
-                    workflowId: activeWorkflowId,
-                  })
-                }
-              })
-              .catch((error) => {
-                logger.warn('Failed to persist workflow state (non-blocking)', { error })
-              })
-          }
-
-          // Emit event for undo/redo recording
-          if (!options?.skipRecording) {
-            window.dispatchEvent(
-              new CustomEvent('record-diff-operation', {
-                detail: {
-                  type: 'apply-diff',
-                  baselineSnapshot: baselineWorkflow,
-                  proposedState: candidateState,
-                  diffAnalysis: diffResult.diff.diffAnalysis,
-                },
-              })
-            )
-          }
-        },
 
         clearDiff: ({ restoreBaseline = true } = {}) => {
           const { baselineWorkflow, baselineWorkflowId } = get()
@@ -248,8 +67,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
           ) {
             applyWorkflowStateToStores(baselineWorkflowId, baselineWorkflow)
           }
-
-          diffEngine.clearDiff()
 
           set(RESET_DIFF_STATE)
           notifyDiffSettled(baselineWorkflowId ?? activeWorkflowId)
@@ -305,9 +122,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
           // Clear diff state FIRST to prevent flash of colors
           // This must happen synchronously before applying the cleaned state
           set(RESET_DIFF_STATE)
-
-          // Clear the diff engine
-          diffEngine.clearDiff()
 
           // Now apply the cleaned state
           applyWorkflowStateToStores(activeWorkflowId, stateToApply)
@@ -365,9 +179,6 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
 
           // Clear diff state FIRST for instant UI feedback
           set(RESET_DIFF_STATE)
-
-          // Clear the diff engine
-          diffEngine.clearDiff()
 
           // Apply baseline state locally
           applyWorkflowStateToStores(baselineWorkflowId, baselineWorkflow)

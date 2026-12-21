@@ -489,8 +489,7 @@ async function executeCopilotRun(params: {
 
 function defineTriggerRunUseCase<I extends TriggerCopilotRunInput & { stopAfterBlockId?: string }>(
   operation:
-    | typeof workflowOperations.runFromCopilot
-    | typeof workflowOperations.runUntilFromCopilot
+    typeof workflowOperations.runFromCopilot | typeof workflowOperations.runUntilFromCopilot
 ) {
   return defineAuthorizedWorkflowUseCase({
     operation,

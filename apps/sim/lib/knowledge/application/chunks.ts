@@ -1,7 +1,8 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { recordContentUse } from '@/lib/content-use/record'
-import { ContentRefusedError } from '@/lib/core/application'
+import { ContentRefusedError, type WorkspaceUseCaseAuditEntry } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -105,6 +106,34 @@ function requireChunkWritable(context: ActiveKnowledgeDocumentContext): void {
       'CONNECTOR_MANAGED_RESOURCE_READ_ONLY',
       'Chunks from connector-synced documents are read-only'
     )
+  }
+}
+
+/** A change to the text search reads from a document. Never the text itself. */
+function chunkChangeAudit(
+  context: ActiveKnowledgeDocumentContext,
+  op:
+    | 'add_chunk'
+    | 'update_chunk'
+    | 'delete_chunk'
+    | `bulk_${BulkKnowledgeChunksInput['operation']}_chunks`,
+  chunkCount: number,
+  metadata: { chunkId?: string; updatedFields?: string[]; enabled?: boolean } = {}
+): WorkspaceUseCaseAuditEntry {
+  const { filename } = context.document
+  return {
+    action: AuditAction.DOCUMENT_UPDATED,
+    resourceType: AuditResourceType.DOCUMENT,
+    resourceId: context.documentId,
+    resourceName: filename,
+    description: `Changed ${chunkCount} chunk(s) of document "${filename}" in knowledge base "${context.knowledgeBase.name}"`,
+    metadata: {
+      op,
+      chunkCount,
+      knowledgeBaseId: context.knowledgeBaseId,
+      knowledgeBaseName: context.knowledgeBase.name,
+      ...metadata,
+    },
   }
 }
 
@@ -248,6 +277,8 @@ export const createKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
       userId,
     }
   },
+  projectAudit: ({ context, result }) =>
+    chunkChangeAudit(context, 'add_chunk', 1, { chunkId: result.chunk.id }),
 })
 
 export const updateKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
@@ -291,6 +322,15 @@ export const updateKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
     await requireAdmittedChunk(principal, context.documentId, chunk, { written: true })
     return { chunk, workspaceId: context.workspaceId, documentId: context.documentId }
   },
+  projectAudit: ({ input, context }) =>
+    chunkChangeAudit(context, 'update_chunk', 1, {
+      chunkId: context.chunkId,
+      updatedFields: [
+        ...(input.content !== undefined ? ['content'] : []),
+        ...(input.enabled !== undefined ? ['enabled'] : []),
+      ],
+      ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+    }),
 })
 
 export const deleteKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
@@ -303,6 +343,8 @@ export const deleteKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
     await deleteChunk(context.chunkId, context.documentId, generateRequestId())
     return { deleted: true as const }
   },
+  projectAudit: ({ context }) =>
+    chunkChangeAudit(context, 'delete_chunk', 1, { chunkId: context.chunkId }),
 })
 
 export const bulkUpdateKnowledgeChunks = defineAuthorizedKnowledgeUseCase({
@@ -330,4 +372,8 @@ export const bulkUpdateKnowledgeChunks = defineAuthorizedKnowledgeUseCase({
       errors: result.errors,
     }
   },
+  projectAudit: ({ context, result }) =>
+    result.successCount > 0
+      ? chunkChangeAudit(context, `bulk_${result.operation}_chunks`, result.successCount)
+      : [],
 })

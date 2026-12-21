@@ -73,7 +73,7 @@ import {
   rehomeWorkflows,
   type StoppedWorkflowWork,
 } from '@/lib/workspaces/retirement/move/workflows'
-import { type RetiredItemActor, recordItemOutcomesTx } from '@/lib/workspaces/retirement/outcomes'
+import { recordItemOutcomesTx, type RetiredItemActor } from '@/lib/workspaces/retirement/outcomes'
 
 /** Bounds a move that meets more work than expected, so it never holds its locks for long. */
 const MOVE_STATEMENT_TIMEOUT = '60s'

@@ -19,7 +19,7 @@ interface AccessWatchDeps {
    * the session's organization when it was just read.
    */
   readOrganizationId(sessionOrganizationId?: string | null): Promise<string | null>
-  client: Pick<MeetingClient, 'readConsentReminder'>
+  client: Pick<MeetingClient, 'readRecordingPolicy'>
   isRecording(): boolean
   onChange(access: MeetingAccess | null): void
 }
@@ -74,7 +74,7 @@ export class AccessWatch {
   /** Null when there is no telling. */
   private async ask(organizationId: string): Promise<boolean | null> {
     try {
-      await this.deps.client.readConsentReminder(organizationId)
+      await this.deps.client.readRecordingPolicy(organizationId)
       return true
     } catch (error) {
       return error instanceof MeetingRequestError && !error.transient ? false : null

@@ -35,8 +35,9 @@ const teamSub = {
   stripeSubscriptionId: 'stripe_sub',
 }
 
-/** Queues the two in-transaction reads: locked subscription, then member count. */
+/** Queues the unlocked plan read, then the two in-transaction reads: locked subscription, then member count. */
 function queueReconcileReads(subscriptionRows: unknown[], memberCountRows: unknown[] = []) {
+  queueTableRows(schemaMock.subscription, subscriptionRows)
   queueTableRows(schemaMock.subscription, subscriptionRows)
   queueTableRows(schemaMock.member, memberCountRows)
 }

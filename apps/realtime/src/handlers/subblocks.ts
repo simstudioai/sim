@@ -8,6 +8,7 @@ import { ROOM_TYPES } from '@sim/realtime-protocol/rooms'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isWorkflowBlockProtected } from '@sim/workflow-types/workflow'
 import { and, eq } from 'drizzle-orm'
+import { recordWorkflowEdit } from '@/database/edit-audit'
 import type { AuthenticatedSocket } from '@/middleware/auth'
 import { checkWorkflowOperationPermission } from '@/middleware/permissions'
 import { type IRoomManager, workflowRoom as wf } from '@/rooms'
@@ -22,6 +23,8 @@ type PendingSubblock = {
   timeout: NodeJS.Timeout
   // Map operationId -> socketId to emit confirmations/failures to correct clients
   opToSocket: Map<string, string>
+  /** Most recent writer, used as the audit actor when the coalesced update is persisted. */
+  actorId: string
 }
 
 // Keyed by `${workflowId}:${blockId}:${subblockId}`
@@ -193,6 +196,7 @@ export function setupSubblocksHandlers(socket: AuthenticatedSocket, roomManager:
       if (existing) {
         clearTimeout(existing.timeout)
         existing.latest = { blockId, subblockId, value, timestamp }
+        existing.actorId = session.userId
         if (operationId) existing.opToSocket.set(operationId, socket.id)
         existing.timeout = setTimeout(async () => {
           await flushSubblockUpdate(workflowId, existing, roomManager)
@@ -212,6 +216,7 @@ export function setupSubblocksHandlers(socket: AuthenticatedSocket, roomManager:
           latest: { blockId, subblockId, value, timestamp },
           timeout,
           opToSocket,
+          actorId: session.userId,
         })
       }
     } catch (error) {
@@ -242,18 +247,20 @@ async function flushSubblockUpdate(
   pending: PendingSubblock,
   roomManager: IRoomManager
 ) {
+  /** Read with the value, since another writer can take over `pending` while this one saves. */
+  const { actorId } = pending
   const { blockId, subblockId, value, timestamp } = pending.latest
   const io = roomManager.io
 
   try {
     // Verify workflow still exists
-    const workflowExists = await db
-      .select({ id: workflow.id })
+    const [workflowRow] = await db
+      .select({ name: workflow.name, workspaceId: workflow.workspaceId })
       .from(workflow)
       .where(eq(workflow.id, workflowId))
       .limit(1)
 
-    if (workflowExists.length === 0) {
+    if (!workflowRow) {
       pending.opToSocket.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
@@ -347,6 +354,14 @@ async function flushSubblockUpdate(
     })
 
     if (updateSuccessful) {
+      recordWorkflowEdit({
+        workflowId,
+        workflowName: workflowRow.name,
+        workspaceId: workflowRow.workspaceId,
+        actorId,
+        counts: { fieldsUpdated: 1 },
+      })
+
       // Broadcast to room excluding all senders (works cross-pod via Redis adapter)
       const senderSocketIds = [...pending.opToSocket.values()]
       const broadcastPayload = {

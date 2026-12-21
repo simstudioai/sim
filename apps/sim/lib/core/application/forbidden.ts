@@ -37,6 +37,8 @@ export const FORBIDDEN_DETAIL_CODES = [
   'ORGANIZATION_MEMBERSHIP_REQUIRED',
   /** The caller is a member of the organization but not an admin or owner. */
   'ORGANIZATION_ADMIN_REQUIRED',
+  /** The caller is a Search-only member of the organization; an admin can give them Platform access. */
+  'PLATFORM_SEAT_REQUIRED',
   /** The organization has no usable enterprise subscription. */
   'ENTERPRISE_PLAN_REQUIRED',
   /** Single sign-on is switched off for this deployment. */

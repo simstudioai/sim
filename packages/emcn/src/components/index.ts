@@ -5,12 +5,7 @@ export { BulkActionButton } from './bulk-action-button/bulk-action-button'
 export { Button } from './button/button'
 export { Checkbox, checkboxIconVariants, checkboxVariants } from './checkbox/checkbox'
 export { ChipChevronDown } from './chip/chevron'
-export {
-  Chip,
-  ChipLink,
-  type ChipProps,
-  chipVariants,
-} from './chip/chip'
+export { Chip, ChipLink, type ChipProps, chipVariants } from './chip/chip'
 export {
   cellIconNodeClass,
   chipActiveSurfaceClass,
@@ -28,10 +23,7 @@ export {
   chipRadiusClass,
   disclosureChevronClass,
 } from './chip/chrome'
-export {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
-} from './chip-button-group/chip-button-group'
+export { ChipButtonGroup, ChipButtonGroupItem } from './chip-button-group/chip-button-group'
 export { ChipCombobox } from './chip-combobox/chip-combobox'
 export { ChipCopyInput } from './chip-copy-input/chip-copy-input'
 export { ChipDatePicker } from './chip-date-picker/chip-date-picker'
@@ -61,12 +53,7 @@ export { ChipTag, chipTagVariants } from './chip-tag/chip-tag'
 export { ChipTextarea } from './chip-textarea/chip-textarea'
 /** @public The documented time sibling of `ChipDatePicker`; consumers import it from the barrel. */
 export { ChipTimePicker } from './chip-time-picker/chip-time-picker'
-export {
-  CODE_LINE_HEIGHT_PX,
-  Code,
-  calculateGutterWidth,
-  getCodeEditorProps,
-} from './code/code'
+export { CODE_LINE_HEIGHT_PX, Code, calculateGutterWidth, getCodeEditorProps } from './code/code'
 export { CopyCodeButton } from './code/copy-code-button'
 export { highlight, languages } from './code/prism'
 export { CollapsibleCard } from './collapsible-card/collapsible-card'
@@ -101,11 +88,7 @@ export { MENU_STYLES } from './dropdown-menu/styles'
 export { Expandable, ExpandableContent } from './expandable/expandable'
 export { DashedDividerLine, FieldDivider } from './field-divider/field-divider'
 export { Info } from './info/info'
-export {
-  InfoCard,
-  InfoCardItem,
-  InfoCardList,
-} from './info-card/info-card'
+export { InfoCard, InfoCardItem, InfoCardList } from './info-card/info-card'
 export { Input } from './input/input'
 export { Label } from './label/label'
 export { Lightbox } from './lightbox/lightbox'
@@ -146,10 +129,7 @@ export { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from './sim-wordmark/paths'
 export { SimWordmark } from './sim-wordmark/sim-wordmark'
 export { Skeleton } from './skeleton/skeleton'
 export { Slider } from './slider/slider'
-export {
-  LogoPage,
-  StatusPageContent,
-} from './status-page/status-page'
+export { LogoPage, StatusPageContent } from './status-page/status-page'
 export { Switch } from './switch/switch'
 export { TabStripAction } from './tab-strip/action'
 export {
@@ -159,14 +139,7 @@ export {
   type TabStripSelectionSource,
   tabStripItemSelector,
 } from './tab-strip/tab-strip'
-export {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './table/table'
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table/table'
 export { TagInput } from './tag-input/tag-input'
 export { Textarea } from './textarea/textarea'
 export { TimePicker } from './time-picker/time-picker'

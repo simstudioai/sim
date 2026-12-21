@@ -30,8 +30,8 @@ import {
   generateSecret,
   LATE_REQUIRED_SECRET_KEYS,
   parseEnv,
-  ROOT,
   rejectEmptyExports,
+  ROOT,
   upsertEnv,
   writeEnvFile,
 } from './env-files'

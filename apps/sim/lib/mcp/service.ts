@@ -179,8 +179,7 @@ type DiscoveryOutcome =
  * exactly as a slow failure can clobber a recent success.
  */
 type ServerStatusUpdate = { discoveryStartedAt?: Date } & (
-  | { outcome: 'connected'; toolCount: number }
-  | { outcome: 'failed'; error: string }
+  { outcome: 'connected'; toolCount: number } | { outcome: 'failed'; error: string }
 )
 
 function isOauthAuthorizationError(error: unknown, authType: McpServerConfig['authType']): boolean {

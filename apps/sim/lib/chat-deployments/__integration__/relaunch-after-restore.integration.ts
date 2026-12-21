@@ -18,6 +18,7 @@ import { updateChatDeployment } from '@/lib/chat-deployments/application/update-
 import { readWorkflowChatDeploymentStatus } from '@/lib/chat-deployments/application/workflow-chat-deployment'
 import { archiveWorkflow, restoreWorkflow } from '@/lib/workflows/lifecycle'
 import { performChatDeploy } from '@/lib/workflows/orchestration/chat-deploy'
+import { admitAnyGraph } from '@/lib/workflows/orchestration/deploy'
 import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -86,11 +87,16 @@ async function workflowWithLiveChat() {
     createdAt: now,
     updatedAt: now,
   })
-  const admitted = await admitWorkflowState(graph(), { subjectUserId: userId, workspaceId })
+  const admitted = await admitWorkflowState(graph(), {
+    subjectUserId: userId,
+    subjectHoldsGrants: true,
+    workspaceId,
+  })
   await db.transaction((tx) => saveAdmittedWorkflowState(tx, workflowId, admitted))
 
   const identifier = `relaunch-${generateId().slice(0, 8)}`
   const deployed = await performChatDeploy({
+    admitDraft: admitAnyGraph,
     workflowId,
     userId,
     workspaceId,
@@ -184,6 +190,7 @@ describe('relaunching the chat of a restored workflow', () => {
     await deleteAndRestore(workflowId, chatId)
 
     const redeployed = await performChatDeploy({
+      admitDraft: admitAnyGraph,
       workflowId,
       userId,
       workspaceId,

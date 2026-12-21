@@ -16,8 +16,8 @@ interface SeatRowProps {
 function SeatRow({ label, value }: SeatRowProps) {
   return (
     <div className='flex items-center justify-between gap-3'>
-      <span className='text-[var(--text-body)] text-small'>{label}</span>
-      <span className='text-[var(--text-muted)] text-small'>{value}</span>
+      <span className='text-small text-[var(--text-body)]'>{label}</span>
+      <span className='text-small text-[var(--text-muted)]'>{value}</span>
     </div>
   )
 }

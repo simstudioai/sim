@@ -45,7 +45,7 @@ import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOrderedWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
+import { useOrderedWorkspacesQuery, type WorkspaceSummary } from '@/hooks/queries/workspace'
 
 export interface AddResourceDropdownProps {
   workspaceId?: string
@@ -286,7 +286,7 @@ export function ResourceMenuSections({
                   >
                     {config.renderDropdownItem({ item })}
                     {typeof item.workspaceName === 'string' && (
-                      <span className='ml-auto text-[var(--text-muted)] text-xs'>
+                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
                         {item.workspaceName}
                       </span>
                     )}
@@ -380,7 +380,7 @@ function ResourceMenuSearch({
                 >
                   {config.renderDropdownItem({ item })}
                   {typeof item.workspaceName === 'string' && (
-                    <span className='ml-auto text-[var(--text-muted)] text-xs'>
+                    <span className='ml-auto text-xs text-[var(--text-muted)]'>
                       {item.workspaceName}
                     </span>
                   )}
@@ -388,7 +388,7 @@ function ResourceMenuSearch({
               )
             })
           ) : (
-            <div className='px-2 py-1.5 text-center text-[var(--text-tertiary)] text-caption'>
+            <div className='px-2 py-1.5 text-center text-caption text-[var(--text-tertiary)]'>
               {isHydrating ? 'Loading resources' : 'No results'}
             </div>
           )
@@ -461,7 +461,7 @@ function WorkspaceResourceMenuContent({
 }
 
 interface WorkspaceResourceSubmenuProps {
-  workspace: Pick<Workspace, 'id' | 'name' | 'logoUrl'>
+  workspace: Pick<WorkspaceSummary, 'id' | 'name' | 'logoUrl'>
   /** Must be referentially stable (a module constant) — it keys the group memo. */
   excludeTypes?: readonly MothershipResourceType[]
   selectFolders?: boolean
@@ -470,7 +470,7 @@ interface WorkspaceResourceSubmenuProps {
    * Offers the workspace itself as the first entry, the way a folder submenu
    * offers its folder, for pickers that can attach a whole workspace.
    */
-  onSelectWorkspace?: (workspace: Pick<Workspace, 'id' | 'name'>) => void
+  onSelectWorkspace?: (workspace: Pick<WorkspaceSummary, 'id' | 'name'>) => void
   subContentClassName?: string
 }
 

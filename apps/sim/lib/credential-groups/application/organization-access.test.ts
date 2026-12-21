@@ -89,6 +89,7 @@ const input = {
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   organizationId: 'org-1',
   subjectUserId: 'real-actor',
   delegationId: 'settings-call',

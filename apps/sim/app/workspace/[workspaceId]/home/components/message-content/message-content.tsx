@@ -102,11 +102,7 @@ interface TaskSegment {
 }
 
 type MessageSegment =
-  | TextSegment
-  | AgentGroupSegment
-  | OptionsSegment
-  | StoppedSegment
-  | TaskSegment
+  TextSegment | AgentGroupSegment | OptionsSegment | StoppedSegment | TaskSegment
 
 function getAgentGroupActivityKey(items: AgentGroupItem[]): string {
   return items

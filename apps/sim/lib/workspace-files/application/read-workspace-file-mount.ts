@@ -78,7 +78,8 @@ export const readWorkspaceFileMount = defineAuthorizedWorkspaceFileUseCase({
               signal: input.signal,
             }).catch((error) => {
               if (!isPayloadSizeLimitError(error)) throw error
-              throw new Error(
+              throw new OrchestrationError(
+                'payload_too_large',
                 `Input file "${input.mountPath}" renders to more than the ${MAX_INLINE_MOUNT_FILE_BYTES / 1024 / 1024}MB per-file mount limit, or than the mount budget left. Mount fewer or smaller files.`
               )
             })

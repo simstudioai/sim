@@ -39,7 +39,7 @@ The command reads Compose/Helm configuration, resolves the installer, and prints
 npx sim-setup desktop --url https://sim.example.com --no-open
 ```
 
-`--url` skips discovery. Without the CLI, open `https://<your-sim-origin>/api/desktop/update/download` in a browser.
+`--url` skips discovery; it is required when your configurations name more than one origin. Without the CLI, open `https://<your-sim-origin>/api/desktop/update/download` in a browser.
 
 </Step>
 <Step>
@@ -83,31 +83,14 @@ Your deployment exposes two public endpoints:
 
 | Endpoint | Response |
 | --- | --- |
-| `/api/desktop/update/download` | `302` to the newest official installer for the deployment channel. |
+| `/api/desktop/update/download` | `302` to the newest official installer. |
 | `/api/desktop/update/latest-mac.yml` | `200` with a `text/yaml` update manifest. |
 
-Both resolve the newest stable release from Sim's official GitHub releases and cache lookups for five minutes. They return `404` when no release is found and `502` when GitHub lookup fails or candidates lack valid desktop artifacts.
-
-The server serves release selection and the manifest; clients download installers from GitHub. These endpoints cannot distribute your custom artifacts. Set `GITHUB_TOKEN` on the Sim server if its shared egress IP reaches GitHub's unauthenticated 60-requests/hour limit; authenticated user-token requests typically allow 5,000/hour. See [GitHub rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
-
-### Deployment channel [#which-channel-your-deployment-serves]
-
-Leave `APPCONFIG_ENVIRONMENT` unset. With it unset, your deployment serves the stable desktop app. The values `dev` and `staging` select Sim's internal prerelease channels, which self-hosted deployments should not serve.
+Both resolve the newest stable release from Sim's GitHub releases; clients download installers from GitHub, so these endpoints cannot distribute custom builds. If the server's shared egress IP reaches GitHub's unauthenticated [rate limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), set `GITHUB_TOKEN` on the Sim server.
 
 ### Unavailable update feed [#what-an-installed-app-does-when-the-feed-fails]
 
-A feed `404` with the no-release header means no update is available. For `502`, timeout, or connection failure:
-
-- A stable build eligible for self-update falls back to Sim's packaged GitHub feed.
-- Other builds receive no update offer until the deployment feed answers again.
-
-Self-update requires a Developer ID build installed in **Applications**. Other packaged builds can offer manual downloads when the feed works. Release selection therefore follows your deployment only while its feed answers; an eligible stable app can use the fallback during an outage.
-
-## CLI discovery and probe failures
-
-The installer probe is required: failure exits `1`. Update-feed failure is a warning and still exits `0` if the installer resolved, so read both results before relying on updates.
-
-If detected configurations name different `NEXT_PUBLIC_APP_URL` origins, the command lists them and requires `--url`; there is no interactive selection. If none names an origin, it defaults to `http://localhost:3000`. `--url` also avoids the Docker/Helm discovery calls.
+If the deployment's feed is down, an installed stable app checks Sim's GitHub releases instead; other builds get no update offer until the feed answers. Self-update requires a Developer ID build installed in **Applications**.
 
 ## Build a custom shell [#building-your-own-shell]
 
@@ -118,14 +101,14 @@ cd apps/desktop
 SIM_DESKTOP_DEFAULT_ORIGIN=https://sim.example.com bun run package:mac
 ```
 
-The default origin applies to fresh installs; the server picker remains available. The macOS target builds a universal binary. Output files are `apps/desktop/release/Sim-<version>-universal.dmg` and `.zip`. Pass `-c.appId=com.example.sim` to choose a bundle identifier.
+The default origin applies to fresh installs; the server picker remains available. The macOS target builds a universal binary. Output files are `apps/desktop/release/Sim-<version>-universal.dmg`, `.zip`, and `.pkg`. Pass `-c.appId=com.example.sim` to choose a bundle identifier.
 
 The baked default determines the app's identity, data directory, and single-instance lock. A loopback default (`localhost`, `127.0.0.1`, or `::1`) produces a separate Local app; a default on your own domain produces the standard Sim app. A Local build can still be pointed at another HTTPS server, but changing servers does not turn it into a standard build or change its update eligibility.
 
 `package:share` instead writes `apps/desktop/release/<channel-slug>/<channel-slug>-<version>-<arch>.<ext>` and disables trusted timestamps. Use `package:mac` for notarized distribution.
 
 <Callout type="warn">
-  Your custom build needs your own signing and notarization. Set `CSC_LINK` and `CSC_KEY_PASSWORD` for Developer ID signing. Set `APPLE_API_KEY` to the absolute path of the App Store Connect `.p8` file, plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. A leading `~` is not expanded. `package:share` passes `-c.mac.timestamp=none`; Apple notarization requires a secure timestamp, so that output cannot be notarized even with credentials configured.
+  Your custom build needs your own signing and notarization. Set `CSC_LINK` and `CSC_KEY_PASSWORD` for Developer ID signing, and `CSC_INSTALLER_LINK` and `CSC_INSTALLER_KEY_PASSWORD` for a Developer ID Installer certificate to sign the `.pkg`. Set `APPLE_API_KEY` to the absolute path of the App Store Connect `.p8` file, plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and `APPLE_TEAM_ID`. A leading `~` is not expanded. `package:share` passes `-c.mac.timestamp=none`; Apple notarization requires a secure timestamp, so that output cannot be notarized even with credentials configured.
 </Callout>
 
 ### Runtime override [#overriding-the-server-at-runtime]

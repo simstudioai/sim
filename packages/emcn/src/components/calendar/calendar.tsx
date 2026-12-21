@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react'
 import { z } from 'zod'
 import { ChevronLeft, ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
+import { ChipTimePicker } from '../chip-time-picker/chip-time-picker'
 import { Chip, chipVariants } from '../chip/chip'
 import { chipContentLabelClass } from '../chip/chrome'
-import { ChipTimePicker } from '../chip-time-picker/chip-time-picker'
 import { CalendarDayCell } from './day-cell'
 
 const MONTHS = [
@@ -352,7 +352,7 @@ function WeekdayRow() {
       {WEEKDAYS.map((weekday) => (
         <div
           key={weekday}
-          className='flex h-[28px] items-center justify-center text-[var(--text-muted)] text-caption'
+          className='flex h-[28px] items-center justify-center text-caption text-[var(--text-muted)]'
         >
           {weekday}
         </div>
@@ -440,7 +440,7 @@ function SingleCalendarView({
 
       {showTime && (
         <div className='mt-1 flex items-center gap-2'>
-          <span className='shrink-0 text-[var(--text-muted)] text-caption'>{timeLabel}</span>
+          <span className='shrink-0 text-caption text-[var(--text-muted)]'>{timeLabel}</span>
           <ChipTimePicker value={timeOfDay?.slice(0, 5)} onChange={handleTimeChange} fullWidth />
         </div>
       )}
@@ -567,7 +567,7 @@ function RangeCalendarView({
       {showTime && (
         <div className='mt-1 flex items-center gap-2'>
           <ChipTimePicker value={startTime} onChange={setStartTime} fullWidth />
-          <span className='shrink-0 text-[var(--text-muted)] text-caption'>to</span>
+          <span className='shrink-0 text-caption text-[var(--text-muted)]'>to</span>
           <ChipTimePicker value={endTime} onChange={setEndTime} fullWidth />
         </div>
       )}

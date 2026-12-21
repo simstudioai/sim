@@ -755,7 +755,7 @@ Validate Copilot configuration
 {{- define "sim.copilot.validate" -}}
 {{- if .Values.copilot.enabled -}}
   {{- if not (include "sim.imagePinned" .Values.copilot.server.image) -}}
-    {{- fail "copilot.server.image.tag (or copilot.server.image.digest) is required when copilot.enabled=true: the copilot (Mothership) image is versioned separately from this chart, so pin the main-<commit> tag or the digest from the Mothership release notes. The image is a private Docker Hub repository: create a docker-registry Secret for docker.io with username simstudioai and the Sim-issued registry token, and list it in copilot.server.imagePullSecrets." -}}
+    {{- fail "copilot.server.image.tag (or copilot.server.image.digest) is required when copilot.enabled=true: the copilot (Mothership) image is versioned separately from this chart, so pin the release's vX.Y.Z tag or its digest from the Mothership release notes. The image is a private Docker Hub repository: create a docker-registry Secret for docker.io with username simstudioai and the Sim-issued registry token, and list it in copilot.server.imagePullSecrets." -}}
   {{- end -}}
   {{- /* Names the Go service read; the TypeScript image ignores them and would refuse to start. */ -}}
   {{- $renamed := dict "SIM_AGENT_API_KEY" "COPILOT_INBOUND_API_KEY" "SIM_BASE_URL" "SIM_ENDPOINT" "OPENAI_API_KEY_1" "OPENAI_API_KEY" -}}
@@ -1417,7 +1417,7 @@ Kubernetes sandbox provider: the agent init container's limit for a resource
 Usage: {{ include "sim.sandbox.agentInitLimit" "memory" }}
 */}}
 {{- define "sim.sandbox.agentInitLimit" -}}
-{{- get (dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi") . -}}
+{{- get (dict "cpu" "100m" "memory" "320Mi" "ephemeralStorage" "32Mi") . -}}
 {{- end }}
 
 {{/*

@@ -1,5 +1,5 @@
 import { ROOM_TYPES, type RoomType } from '@sim/realtime-protocol/rooms'
-import { isPermissionType, type PermissionType, permissionSatisfies } from './predicates'
+import { isPermissionType, permissionSatisfies, type PermissionType } from './predicates'
 
 /**
  * Realtime room membership policy: which workspace permission a user must hold to

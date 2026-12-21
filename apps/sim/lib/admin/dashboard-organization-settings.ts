@@ -7,7 +7,7 @@ import {
 } from '@/lib/admin/dashboard'
 import { adminDashboardOperations } from '@/lib/admin/dashboard-operations'
 import { updateDashboardExternalCollaboratorUsageLimit } from '@/lib/admin/external-collaborators'
-import { type AdminUseCaseArgs, adminMutated, defineAdminUseCase } from '@/lib/admin/operation'
+import { adminMutated, type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 interface OrganizationInput {
