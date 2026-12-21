@@ -5,7 +5,7 @@ import {
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { type OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   asOrchestrationError,

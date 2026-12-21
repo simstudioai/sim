@@ -79,8 +79,14 @@ export const dataDrainSchema = z.intersection(
   drainDestinationResponseSchema
 )
 
-/** A drain in the organization's list, which also says whether its latest runs all failed. */
-const listedDataDrainSchema = z.intersection(dataDrainSchema, z.object({ failing: z.boolean() }))
+/**
+ * A drain in the organization's list, which also says whether its latest runs all failed; optional
+ * while older instances serve the API.
+ */
+const listedDataDrainSchema = z.intersection(
+  dataDrainSchema,
+  z.object({ failing: z.boolean().optional() })
+)
 
 export type DataDrain = z.output<typeof dataDrainSchema>
 export type ListedDataDrain = z.output<typeof listedDataDrainSchema>

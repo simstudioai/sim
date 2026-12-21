@@ -606,9 +606,7 @@ export async function verifyProviderAuth(
   foundWorkflow: WorkflowRecord,
   request: NextRequest,
   rawBody: string,
-  requestId: string,
-  /** Whether other webhooks are offered this request too, so refusing it may only mean it is theirs. */
-  sharesPath = false
+  requestId: string
 ): Promise<NextResponse | null> {
   if (!foundWebhook.provider) {
     return NextResponse.json({ error: 'Webhook provider is missing' }, { status: 500 })
@@ -657,12 +655,7 @@ export async function verifyProviderAuth(
     requestId,
     providerConfig,
   })
-  if (authResult) {
-    if (authResult.status === 401 || authResult.status === 403) {
-      if (!sharesPath) recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request)
-    }
-    return authResult
-  }
+  if (authResult) return authResult
 
   if (unresolvedReads.size > 0) {
     logger.warn('Webhook auth rejected: it read config fields with unresolved env vars', {
@@ -670,15 +663,17 @@ export async function verifyProviderAuth(
       webhookId: foundWebhook.id,
       fields: [...unresolvedReads],
     })
-    if (!sharesPath) recordRejectedWebhookRequest(foundWebhook, foundWorkflow, request)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   return null
 }
 
-/** Records a request whose signature, token, or address the webhook's provider check refused. */
-function recordRejectedWebhookRequest(
+/**
+ * Records a delivery whose signature, token, or address the webhook refused. Only for one that every
+ * webhook on the path refused: each is offered all of them, and refuses those meant for another.
+ */
+export function recordRejectedWebhookRequest(
   { id, provider }: WebhookRecord,
   { id: workflowId, workspaceId }: WorkflowRecord,
   request: NextRequest

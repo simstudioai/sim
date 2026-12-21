@@ -20,6 +20,7 @@ import {
   handleProviderChallenges,
   handleProviderReachabilityTest,
   parseWebhookBody,
+  recordRejectedWebhookRequest,
   verifyProviderAuth,
   type WebhookDispatchResult,
 } from '@/lib/webhooks/processor'
@@ -152,6 +153,11 @@ function notDeliverableResponse(method: string): NextResponse {
     : methodNotAllowedResponse()
 }
 
+/** Whether a webhook turned the delivery away, rather than being unable to check it. */
+function isRefusal({ status }: NextResponse): boolean {
+  return status === 401 || status === 403
+}
+
 async function handleWebhookDelivery(
   request: NextRequest,
   requestId: string,
@@ -238,6 +244,14 @@ async function handleWebhookDelivery(
     )
   }
 
+  /** One target refusing a delivery meant for another is ordinary; all of them refusing it is not. */
+  let isRefusedByAll = true
+  const recordIfRefusedByAll = () => {
+    if (!isRefusedByAll) return
+    const [{ webhook, workflow }] = webhooksForPath
+    recordRejectedWebhookRequest(webhook, workflow, request)
+  }
+
   let authenticatedLegacySlackAlias = false
   let firstLegacySlackAuthError: NextResponse | null = null
   const legacySlackDispatchResults: WebhookDispatchResult[] = []
@@ -250,6 +264,7 @@ async function handleWebhookDelivery(
     })
     if (authError) {
       firstLegacySlackAuthError ??= authError
+      if (!isRefusal(authError)) isRefusedByAll = false
       continue
     }
 
@@ -261,6 +276,7 @@ async function handleWebhookDelivery(
       receivedAt,
     })
     authenticatedLegacySlackAlias = true
+    isRefusedByAll = false
     legacySlackDispatchResults.push(...dispatchResults)
   }
 
@@ -269,6 +285,7 @@ async function handleWebhookDelivery(
     !authenticatedLegacySlackAlias &&
     directWebhooksForPath.length === 0
   ) {
+    recordIfRefusedByAll()
     return (
       firstLegacySlackAuthError ??
       new NextResponse('Unauthorized - Invalid Slack signature', { status: 401 })
@@ -304,6 +321,7 @@ async function handleWebhookDelivery(
   } of directWebhooksForPath) {
     const provider = foundWebhook.provider
     if (!provider) {
+      isRefusedByAll = false
       const missingProviderResponse = NextResponse.json(
         { error: 'Webhook provider is missing' },
         { status: 500 }
@@ -322,16 +340,18 @@ async function handleWebhookDelivery(
       foundWorkflow,
       request,
       rawBody,
-      requestId,
-      webhooksForPath.length > 1
+      requestId
     )
     if (authError) {
+      if (!isRefusal(authError)) isRefusedByAll = false
       if (dispatchTargetCount > 1) {
         logger.warn(`Auth failed for webhook ${foundWebhook.id}, continuing to next`, { requestId })
         continue
       }
+      recordIfRefusedByAll()
       return authError
     }
+    isRefusedByAll = false
 
     const reachabilityResponse = handleProviderReachabilityTest({ provider }, body, requestId)
     if (reachabilityResponse) {
@@ -380,6 +400,8 @@ async function handleWebhookDelivery(
 
     responses.push(dispatchResult.response)
   }
+
+  recordIfRefusedByAll()
 
   if (responses.length === 0) {
     if (failures.length > 0) {

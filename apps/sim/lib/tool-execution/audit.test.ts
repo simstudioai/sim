@@ -177,24 +177,28 @@ describe('the audit trail of a refused tool call', () => {
     mockAssertPermissionsAllowed.mockReset()
   })
 
-  it('names what started the run, never the account it bills', async () => {
+  it('names what started the run, never the account it bills, and keeps the run itself off repeats', async () => {
     mockAssertPermissionsAllowed.mockRejectedValue(new MockToolNotAllowedError('crm_create'))
     const result = await executeTool('crm_create', {}, { executionContext: scheduledRun() })
 
     expect(result.success).toBe(false)
     expect(mockRecordAccessDenied).toHaveBeenCalledOnce()
-    expect(mockRecordAccessDenied.mock.calls[0][0].params).toMatchObject({
+    const { params, occurrenceMetadata } = mockRecordAccessDenied.mock.calls[0][0]
+    expect(params).toMatchObject({
       workspaceId: 'ws-1',
       actorId: null,
       actorName: 'System: schedule',
       action: 'access.denied',
       resourceId: 'crm_create',
-      metadata: {
-        toolId: 'crm_create',
-        reason: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-        workflowId: 'wf-1',
-        executionId: 'exec-1',
-      },
+    })
+    expect(params.metadata).toEqual({
+      toolId: 'crm_create',
+      reason: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      workflowId: 'wf-1',
+    })
+    expect(occurrenceMetadata).toMatchObject({
+      executionId: 'exec-1',
+      actor: { kind: 'system', serviceId: 'schedule' },
     })
     expect(JSON.stringify(mockRecordAccessDenied.mock.calls)).not.toContain('billed-account')
   })

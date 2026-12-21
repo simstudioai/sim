@@ -68,7 +68,7 @@ The **HTTPS webhook** destination posts each chunk as `application/x-ndjson`, si
 
 ## Record shape
 
-Every destination receives the same source rows, apart from fields left out of [oversized rows](/platform/enterprise/data-drains#oversized-rows). Each row is one JSON object with an `id`. Timestamps are ISO 8601 strings.
+Every destination receives the same source rows, apart from fields left out of [oversized rows](/platform/enterprise/data-drains#oversized-rows) and the [optional audit log columns](/platform/enterprise/data-drains#google-bigquery) a BigQuery table does not define. Each row is one JSON object with an `id`. Timestamps are ISO 8601 strings.
 
 | Source | Fields |
 | --- | --- |
