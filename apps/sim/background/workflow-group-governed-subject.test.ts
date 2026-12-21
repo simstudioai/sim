@@ -61,6 +61,7 @@ vi.mock('@/lib/table/cell-write', () => ({
 }))
 vi.mock('@/lib/table/workflow-cell-result', () => ({
   classifyWorkflowCellTerminalResult: () => ({ status: 'completed', error: null }),
+  readableCellRunError: vi.fn(),
 }))
 vi.mock('@/lib/table/events', () => tableEventsMock)
 vi.mock('@/lib/table/dispatcher', () => ({

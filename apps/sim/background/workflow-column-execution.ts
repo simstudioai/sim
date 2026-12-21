@@ -55,6 +55,7 @@ import type {
   UpdateRowData,
   WorkflowGroup,
 } from '@/lib/table/types'
+import type { WorkflowCellRunStage } from '@/lib/table/workflow-cell-result'
 import {
   buildWorkflowGroupExecutionCorrelation,
   type QueuedWorkflowGroupCellPayload,
@@ -496,7 +497,7 @@ async function runWorkflowAndWriteTerminal(
         writeWorkflowGroupState,
         markWorkflowGroupPickedUp,
       } = await import('@/lib/table/cell-write')
-      const { classifyWorkflowCellTerminalResult } =
+      const { classifyWorkflowCellTerminalResult, readableCellRunError } =
         await import('@/lib/table/workflow-cell-result')
       const { stashCellContextForResume } = await import('@/lib/table/workflow-columns')
 
@@ -835,6 +836,7 @@ async function runWorkflowAndWriteTerminal(
       }
 
       let progressWriter: ReturnType<typeof createWorkflowCellProgressWriter> | null = null
+      let stage: WorkflowCellRunStage = 'starting'
 
       try {
         const [workflowRecord] = await db
@@ -1141,6 +1143,7 @@ async function runWorkflowAndWriteTerminal(
           },
         })
 
+        stage = 'running'
         const result: Awaited<ReturnType<typeof executeWorkflow>> = await executeWorkflow(
           {
             id: workflowRecord.id,
@@ -1187,6 +1190,7 @@ async function runWorkflowAndWriteTerminal(
           executionId
         )
 
+        stage = 'saving'
         await progressWriter.finish()
         const eventOutputs = progressWriter.getEventOutputs()
         const pendingDataPatch = progressWriter.getPendingDataPatch()
@@ -1268,7 +1272,11 @@ async function runWorkflowAndWriteTerminal(
             executionId,
             jobId: null,
             workflowId,
-            error: message,
+            error: await readableCellRunError(err, stage, {
+              timedOut: timeoutController.isTimedOut(),
+              timeoutMs: timeoutController.timeoutMs,
+              stopReason: timeoutController.signal.reason,
+            }),
             runningBlockIds: [],
             blockErrors: progressWriter?.getBlockErrors() ?? {},
           })
