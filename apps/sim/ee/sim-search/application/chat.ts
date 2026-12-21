@@ -66,7 +66,7 @@ import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secr
 
 const logger = createLogger('OrganizationSearchChat')
 const MAX_RESULT_BYTES = 1024 * 1024
-const SEARCH_CHAT_TIMEOUT_MS = 180_000
+const SEARCH_CHAT_TIMEOUT_MS = 5 * 60 * 1000
 
 export interface OrganizationSearchChatInput {
   organizationId: string
