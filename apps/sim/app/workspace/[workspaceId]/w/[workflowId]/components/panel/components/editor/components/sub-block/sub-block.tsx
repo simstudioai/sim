@@ -181,8 +181,7 @@ const getRequiredValues = ({
   subBlockValues,
   dependencyContext,
 }: Pick<SubBlockProps, 'isPreview' | 'subBlockValues' | 'dependencyContext'>):
-  | Record<string, unknown>
-  | undefined => {
+  Record<string, unknown> | undefined => {
   if (!isPreview && dependencyContext) return dependencyContext
   return subBlockValues ? buildSubBlockValues(subBlockValues) : undefined
 }

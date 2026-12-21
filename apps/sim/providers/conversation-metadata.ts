@@ -6,7 +6,6 @@ import type { Message } from '@/providers/types'
 
 const messageSources = new WeakMap<object, object>()
 const historyNotices = new WeakSet<object>()
-const executionRecords = new WeakSet<object>()
 
 const nativeMessages = new WeakMap<object, NativeConversationMessage>()
 const encryptedMessages = new WeakMap<object, string>()
@@ -28,19 +27,6 @@ export function markConversationHistoryNotice(message: object): void {
 
 export function isConversationHistoryNotice(message: object): boolean {
   return historyNotices.has(getConversationMessageSource(message))
-}
-
-/** A tool exchange kept as text has the user role, though no user wrote it. */
-export function markConversationExecutionRecord(message: object): void {
-  executionRecords.add(getConversationMessageSource(message))
-}
-
-/** Whether a user-role message is history the runtime wrote: a notice or an execution record. */
-export function isRuntimeHistoryMessage(message: object): boolean {
-  return (
-    isConversationHistoryNotice(message) ||
-    executionRecords.has(getConversationMessageSource(message))
-  )
 }
 
 export function setEncryptedConversationMessage(message: object, encrypted: string): void {

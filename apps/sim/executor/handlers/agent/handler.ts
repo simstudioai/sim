@@ -136,7 +136,6 @@ import {
 import {
   copyNativeConversationMessage,
   isConversationHistoryNotice,
-  isRuntimeHistoryMessage,
 } from '@/providers/conversation-metadata'
 import { promptUnansweredReplies } from '@/providers/conversation-turns'
 import { currentDateLine } from '@/providers/current-date'
@@ -1762,7 +1761,7 @@ export class AgentBlockHandler implements BlockHandler {
      */
     if (
       normalizeFileInput(inputs.files)?.length &&
-      !messages.some((m) => m.role === 'user' && !isRuntimeHistoryMessage(m))
+      !messages.some((m) => m.role === 'user' && !isConversationHistoryNotice(m))
     ) {
       const filesMessage: Message = { role: 'user', content: FILES_ONLY_MESSAGE }
       promptUnansweredReplies(messages, 'assistant', filesMessage)

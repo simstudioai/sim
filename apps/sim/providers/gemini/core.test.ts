@@ -9,15 +9,12 @@ import {
 } from '@sim/testing/mocks/providers-conversation-history.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
-import { renderConversationExecutionRecord } from '@/lib/memory/execution-record'
 import type { StreamingExecution } from '@/executor/types'
-import { bindConversationGenerationContextWindow } from '@/providers/conversation-generation'
-import { markConversationHistoryNotice } from '@/providers/conversation-metadata'
 import { executeGeminiRequest } from '@/providers/gemini/core'
-import type { Message, ProviderRequest, ProviderResponse } from '@/providers/types'
+import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 
 providersMock.MAX_TOOL_ITERATIONS = 5
 const mockCapture = providersConversationHistoryMockFns.mockCaptureProviderConversationStep
@@ -396,10 +393,6 @@ describe('Gemini block cost with implicit prompt caching', () => {
 })
 
 describe('Gemini request with no user content', () => {
-  afterEach(() => {
-    providersConversationHistoryMockFns.mockGetConversationRequestContext.mockReset()
-  })
-
   it.each([
     ['the system prompt field', { systemPrompt: 'Write a haiku.', messages: [] }],
     [
@@ -411,7 +404,7 @@ describe('Gemini request with no user content', () => {
         ],
       },
     ],
-  ])('sends a prompt that is only %s once, as the user message', async (_label, request) => {
+  ])('sends a prompt that is only %s as the user message', async (_label, request) => {
     const generateContent = vi.fn().mockResolvedValue(textTurn())
 
     await expect(run('vertex/gemini-2.5-flash', generateContent, request)).resolves.toMatchObject({
@@ -423,122 +416,19 @@ describe('Gemini request with no user content', () => {
     expect(sent.config?.systemInstruction).toBeUndefined()
   })
 
-  const prompt = { role: 'user', parts: [{ text: 'Write a haiku.' }] }
-  const earlierRun = { role: 'user', parts: [{ text: 'Earlier run.' }] }
-  const reply: Message = { role: 'assistant', content: 'First haiku' }
-  const replyTurn = { role: 'model', parts: [{ text: 'First haiku' }] }
-  const notice: Message = { role: 'user', content: 'Older records were left out.' }
-  markConversationHistoryNotice(notice)
-  const noticeTurn = { role: 'user', parts: [{ text: notice.content }] }
-  const toolCall: Message[] = [
-    {
-      role: 'assistant',
-      content: null,
-      tool_calls: [
-        { id: 'call-1', type: 'function', function: { name: 'season', arguments: '{}' } },
-      ],
-    },
-    { role: 'tool', tool_call_id: 'call-1', name: 'season', content: '"spring"' },
-  ]
-  const toolCallTurns = [
-    { role: 'model', parts: [{ functionCall: { id: 'call-1', name: 'season', args: {} } }] },
-    {
-      role: 'user',
-      parts: [
-        { functionResponse: { id: 'call-1', name: 'season', response: { value: 'spring' } } },
-      ],
-    },
-  ]
-  const record = renderConversationExecutionRecord(toolCall)
-  const recordTurn = { role: 'user', parts: [{ text: record.content }] }
-
-  /** A turn written to memory also requires its user message to reach the request. */
-  function keepTurnHistory() {
-    providersConversationHistoryMockFns.mockGetConversationRequestContext.mockReturnValue({
-      agentConversation: {},
-      agentMemoryContext: {},
-    })
-  }
-
-  it.each([
-    ['a reply', [reply], [earlierRun, replyTurn, prompt]],
-    ['a reply and a notice', [reply, notice], [earlierRun, replyTurn, noticeTurn, prompt]],
-    ['a tool call to finish', toolCall, [prompt, ...toolCallTurns]],
-    [
-      'a reply and two tool calls to finish',
-      [reply, ...toolCall, ...toolCall],
-      [earlierRun, replyTurn, prompt, ...toolCallTurns, ...toolCallTurns],
-    ],
-  ])('sends the prompt once, after a history of only %s', async (_label, history, contents) => {
-    keepTurnHistory()
+  it('leaves a request that has a user message as it was', async () => {
     const generateContent = vi.fn().mockResolvedValue(textTurn())
 
     await run('vertex/gemini-2.5-flash', generateContent, {
       messages: [
         { role: 'system', content: 'Write a haiku.' },
-        ...history,
-        { role: 'user', content: '' },
+        { role: 'user', content: 'About spring.' },
       ],
     })
 
     const sent = generateContent.mock.calls[0][0] as GenerateContentParameters
-    expect(sent.contents).toEqual(contents)
-    expect(sent.config?.systemInstruction).toBeUndefined()
-  })
-
-  it.each([
-    [
-      'a record, a reply and a notice',
-      [record, reply, notice],
-      [recordTurn, replyTurn, noticeTurn],
-    ],
-    ['only a notice', [notice], [noticeTurn]],
-    ['a record with no reply', [record], [recordTurn]],
-  ])(
-    'leaves a retried tool call that follows %s as it was',
-    async (_label, history, historyTurns) => {
-      keepTurnHistory()
-      const generateContent = vi.fn().mockResolvedValue(textTurn())
-
-      await run('vertex/gemini-2.5-flash', generateContent, {
-        messages: [{ role: 'system', content: 'Write a haiku.' }, ...history, ...toolCall],
-      })
-
-      const sent = generateContent.mock.calls[0][0] as GenerateContentParameters
-      expect(sent.contents).toEqual([...historyTurns, ...toolCallTurns])
-      expect(sent.config?.systemInstruction).toEqual({ parts: [{ text: 'Write a haiku.' }] })
-    }
-  )
-
-  it('keeps the prompt, not the words before older replies, when the context window is full', async () => {
-    keepTurnHistory()
-    const generateContent = vi.fn().mockResolvedValue(textTurn())
-    const [call, result] = toolCall
-    const longResult = { ...result, content: JSON.stringify('spring '.repeat(2000)) }
-    const request: ProviderRequest = {
-      model: 'vertex/gemini-2.5-flash',
-      apiKey: 'test-key',
-      maxTokens: 100,
-      messages: [
-        { role: 'system', content: 'Write a haiku.' },
-        reply,
-        reply,
-        call,
-        longResult,
-        ...toolCall,
-      ],
-    }
-    bindConversationGenerationContextWindow(request, 1000)
-
-    await executeGeminiRequest({
-      ai: { models: { generateContent, generateContentStream: vi.fn() } } as never,
-      model: 'gemini-2.5-flash',
-      providerType: 'vertex',
-      request,
-    })
-
-    const sent = generateContent.mock.calls[0][0] as GenerateContentParameters
-    expect(sent.contents).toEqual([prompt, ...toolCallTurns])
+    expect(sent.contents).toEqual([{ role: 'user', parts: [{ text: 'About spring.' }] }])
+    expect(sent.config?.systemInstruction).toEqual({ parts: [{ text: 'Write a haiku.' }] })
   })
 
   it.each([

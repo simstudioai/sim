@@ -14,19 +14,11 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type { IterationToolCall, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
-import {
-  bindConversationGenerationPrompt,
-  prepareConversationGeneration,
-} from '@/providers/conversation-generation'
+import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
 } from '@/providers/conversation-history'
-import {
-  isRuntimeHistoryMessage,
-  retainConversationMessageSource,
-} from '@/providers/conversation-metadata'
-import { promptUnansweredReplies } from '@/providers/conversation-turns'
 import { isCurrentDateLine } from '@/providers/current-date'
 import { applyGeminiResponseFormat } from '@/providers/gemini/config'
 import { createGeminiStreamingToolLoopStream } from '@/providers/gemini/streaming-tool-loop'
@@ -55,7 +47,6 @@ import { enrichLastModelSegment } from '@/providers/trace-enrichment'
 import {
   EmptyProviderInputError,
   type FunctionCallResponse,
-  type Message,
   type ProviderRequest,
   type ProviderResponse,
   type TimeSegment,
@@ -448,49 +439,6 @@ function createStreamingResult(
   }
 }
 
-/** Stands for the message an earlier run sent, which memory does not keep. */
-const EARLIER_RUN_MESSAGE = 'Earlier run.'
-
-/** Whether a turn holds only the results of tool calls, which Gemini sends with the user role. */
-function isToolResults(content: Content | undefined): boolean {
-  return Boolean(content?.parts?.length && content.parts.every((part) => part.functionResponse))
-}
-
-/** Whether a user wrote this turn, unlike tool results and history the runtime added. */
-function isUserMessage(content: Content): boolean {
-  return content.role === 'user' && !isToolResults(content) && !isRuntimeHistoryMessage(content)
-}
-
-/**
- * Sends the system prompt as the user message of a conversation that has none, which Gemini
- * refuses. The prompt goes last, or before the tool calls whose results the model has yet to read,
- * and {@link EARLIER_RUN_MESSAGE} before each reply that answers nothing. Returns `false`, with
- * nothing changed, when those tool calls already follow a user-role turn: Gemini takes the
- * conversation as it is.
- */
-function sendPromptAsUserMessage(
-  request: ProviderRequest,
-  contents: Content[],
-  prompt: string
-): boolean {
-  let callsStart = contents.length
-  while (callsStart > 1 && isToolResults(contents[callsStart - 1])) callsStart -= 2
-  if (callsStart < contents.length && contents[callsStart - 1]?.role === 'user') return false
-
-  const message: Message = { role: 'user', content: prompt }
-  bindConversationGenerationPrompt(request, message)
-  const pendingCalls = contents.splice(callsStart)
-  promptUnansweredReplies(contents, 'model', {
-    role: 'user',
-    parts: [{ text: EARLIER_RUN_MESSAGE }],
-  })
-  contents.push(
-    retainConversationMessageSource<Content>(message, { role: 'user', parts: [{ text: prompt }] }),
-    ...pendingCalls
-  )
-  return true
-}
-
 /**
  * Configuration for executing a Gemini request
  */
@@ -536,14 +484,11 @@ export async function executeGeminiRequest(
   try {
     const { contents, tools, ...converted } = convertToGeminiFormat(request, providerType)
     let { systemInstruction } = converted
-    const systemText = systemInstruction?.parts?.[0]?.text?.trim()
-    const prompt = systemText && !isCurrentDateLine(systemText) ? systemText : undefined
-    if (contents.length === 0 && !prompt) throw new EmptyProviderInputError()
-    if (
-      prompt &&
-      !contents.some(isUserMessage) &&
-      sendPromptAsUserMessage(request, contents, prompt)
-    ) {
+    /** Gemini refuses a request with no contents, so a system prompt alone is sent as the user message. */
+    if (contents.length === 0) {
+      const prompt = systemInstruction?.parts?.[0]?.text?.trim()
+      if (!prompt || isCurrentDateLine(prompt)) throw new EmptyProviderInputError()
+      contents.push({ role: 'user', parts: [{ text: prompt }] })
       systemInstruction = undefined
     }
 
