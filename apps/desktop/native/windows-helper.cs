@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -25,15 +24,15 @@ static class WindowsHelper
 
     /// <summary>
     /// One "pid parentPid createdAtEpochMs" line per process. A process this user may not query is
-    /// left out: it is not one Sim could end.
+    /// left out: it is not one Sim could end. Fails, rather than listing nothing, when Windows will not say.
     /// </summary>
     static int PrintProcesses()
     {
         IntPtr snapshot = CreateToolhelp32Snapshot(SnapshotProcesses, 0);
-        if (snapshot == InvalidHandle) throw new Win32Exception();
         ProcessEntry entry = new ProcessEntry();
         entry.Size = (uint)Marshal.SizeOf(typeof(ProcessEntry));
-        for (bool found = Process32First(snapshot, ref entry); found; found = Process32Next(snapshot, ref entry))
+        if (snapshot == InvalidHandle || !Process32First(snapshot, ref entry)) return 1;
+        do
         {
             IntPtr process = OpenProcess(QueryLimitedInformation, false, entry.ProcessId);
             if (process == IntPtr.Zero) continue;
@@ -45,6 +44,7 @@ static class WindowsHelper
             }
             CloseHandle(process);
         }
+        while (Process32Next(snapshot, ref entry));
         return 0;
     }
 
@@ -83,21 +83,21 @@ static class WindowsHelper
         public string ExeFile;
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll")]
     static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
 
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")]
     static extern bool Process32First(IntPtr snapshot, ref ProcessEntry entry);
 
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")]
     static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry entry);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll")]
     static extern IntPtr OpenProcess(uint access, bool inheritHandle, uint processId);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll")]
     static extern bool GetProcessTimes(IntPtr process, out long created, out long exited, out long kernel, out long user);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll")]
     static extern bool CloseHandle(IntPtr handle);
 }

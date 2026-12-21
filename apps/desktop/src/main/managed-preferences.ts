@@ -20,7 +20,7 @@ const ROOT_PREFERENCE_DIRECTORIES = {
 
 const PLUTIL_TIMEOUT_MS = 2_000
 
-/** Startup waits for this, so it is long enough only for a busy machine to start the helper. */
+/** Startup waits for the helper, which takes well under a second; past this, no policy is assumed. */
 const POLICY_TIMEOUT_MS = 5_000
 
 /** The boolean at `key` in a plist, or null when the file, the key, or a boolean value is missing. */

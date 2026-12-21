@@ -167,16 +167,21 @@ test('packaged app obeys a Windows policy that turns updates off', async () => {
     ({ appId }) => `HKLM\\Software\\Policies\\${appId}`
   )
   const reg = (...args: string[]) => execFileSync('reg.exe', args, { stdio: 'ignore' })
-  for (const key of keys) {
-    reg('add', key, '/v', 'disableAutoUpdates', '/t', 'REG_DWORD', '/d', '1', '/f')
-  }
-  const { child, userDataPath } = launchPackagedApp()
+  let app: ReturnType<typeof launchPackagedApp> | undefined
   try {
+    for (const key of keys) {
+      reg('add', key, '/v', 'disableAutoUpdates', '/t', 'REG_DWORD', '/d', '1', '/f')
+    }
+    const { userDataPath } = (app = launchPackagedApp())
     await expect
       .poll(() => hasRecorded(userDataPath, 'update_disabled_by_policy'), { timeout: 30_000 })
       .toBe(true)
   } finally {
-    await stopAndRemoveProfile(child, userDataPath)
-    for (const key of keys) reg('delete', key, '/v', 'disableAutoUpdates', '/f')
+    for (const key of keys) {
+      try {
+        reg('delete', key, '/v', 'disableAutoUpdates', '/f')
+      } catch {}
+    }
+    if (app) await stopAndRemoveProfile(app.child, app.userDataPath)
   }
 })
