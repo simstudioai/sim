@@ -155,7 +155,6 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           chatId={chat.resolvedChatId}
           messages={chat.messages}
           isSending={chat.isSending}
-          isReconnecting={chat.isReconnecting}
           isLoading={
             Boolean(selectedChatId) && chat.messages.length === 0 && chat.isChatHistoryPending
           }

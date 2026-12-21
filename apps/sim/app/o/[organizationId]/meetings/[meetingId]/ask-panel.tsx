@@ -121,7 +121,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
   const [asking, setAsking] = useState(false)
   const lastQuestion = useRef('')
   const live = isRecording(meeting.status)
-  const answering = chat.isSending || chat.isReconnecting
+  const answering = chat.isSending
 
   const ask = async (text: string) => {
     const message = text.trim()
@@ -177,7 +177,6 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
         SearchConnectionComponent={SearchIntegrationConnection}
         messages={messages}
         isSending={chat.isSending}
-        isReconnecting={chat.isReconnecting}
         isLoading={messages.length === 0 && chat.isChatHistoryPending}
         onRetryLoad={chat.retryChatHistory}
         onSubmit={(text) => void ask(text)}

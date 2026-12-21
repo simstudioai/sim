@@ -139,7 +139,6 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     retryChatHistory,
     error,
     isSending,
-    isReconnecting,
     sendMessage,
     stopGeneration,
     resolvedChatId,
@@ -461,7 +460,6 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
             workspaceId={workspaceId}
             messages={messages}
             isSending={isSending}
-            isReconnecting={isReconnecting}
             isLoading={showChatSkeleton}
             onRetryLoad={retryChatHistory}
             onSubmit={handleSubmit}

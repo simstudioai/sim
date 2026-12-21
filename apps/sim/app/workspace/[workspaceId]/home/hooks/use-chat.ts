@@ -308,7 +308,6 @@ export interface UseChatReturn {
   /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
   retryChatHistory?: () => void
   isSending: boolean
-  isReconnecting: boolean
   /** Why a send, stop, reconnect or later history read failed. */
   error: string | null
   resolvedChatId: string | undefined
@@ -795,7 +794,6 @@ export function useChat(
     setCompletedTurn(turn)
   }, [])
   const [isSending, setIsSending] = useState(false)
-  const [isReconnecting, setIsReconnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resolvedChatId, setResolvedChatId] = useState<string | undefined>(initialChatId)
   const onChatIdResolvedRef = useRef(options?.onChatIdResolved)
@@ -1143,19 +1141,11 @@ export function useChat(
   const setTransportIdle = useCallback(() => {
     sendingRef.current = false
     setIsSending(false)
-    setIsReconnecting(false)
   }, [])
 
   const setTransportStreaming = useCallback(() => {
     sendingRef.current = true
     setIsSending(true)
-    setIsReconnecting(false)
-  }, [])
-
-  const setTransportReconnecting = useCallback(() => {
-    sendingRef.current = true
-    setIsSending(true)
-    setIsReconnecting(true)
   }, [])
 
   const cancelActiveStreamRecovery = useCallback(() => {
@@ -2388,7 +2378,7 @@ export function useChat(
       abortControllerRef.current = abortController
       streamIdRef.current = activeStreamId
       attachActiveTurn(chatHistory, activeStreamId)
-      setTransportReconnecting()
+      setTransportStreaming()
 
       // Load-time reconnects always rebuild the live turn from the Redis
       // replay buffer (seq 0): the buffer is the source of truth for an
@@ -2444,7 +2434,7 @@ export function useChat(
     recoverPendingClientWorkflowTools,
     seedPreviewSessions,
     setTransportIdle,
-    setTransportReconnecting,
+    setTransportStreaming,
     updateCompletedTurn,
   ])
 
@@ -2861,7 +2851,7 @@ export function useChat(
       let streamStatus = opts.initialBatch?.status ?? 'unknown'
       let suppressedSeedWorkflowToolStartIds = getReplayCompletedWorkflowToolCallIds(seedEvents)
 
-      setTransportReconnecting()
+      setTransportStreaming()
       setError(null)
 
       try {
@@ -2968,7 +2958,7 @@ export function useChat(
             return { error: false, aborted: true }
           }
 
-          setTransportReconnecting()
+          setTransportStreaming()
 
           latestCursor = lastCursorRef.current || latestCursor
 
@@ -3008,13 +2998,6 @@ export function useChat(
         }
         throw err
       } finally {
-        if (streamGenRef.current === expectedGen) {
-          if (sendingRef.current) {
-            setIsReconnecting(false)
-          } else {
-            setTransportIdle()
-          }
-        }
       }
     },
     [
@@ -3022,7 +3005,7 @@ export function useChat(
       fetchStreamBatch,
       seedStreamBatchPreviewSessions,
       setTransportIdle,
-      setTransportReconnecting,
+      setTransportStreaming,
       setTransportStreaming,
     ]
   )
@@ -3154,7 +3137,7 @@ export function useChat(
 
           if (isStaleReconnect()) return true
 
-          setTransportReconnecting()
+          setTransportStreaming()
           try {
             await sleepWithAbort(delayMs, abortControllerRef.current?.signal)
           } catch (err) {
@@ -3163,11 +3146,6 @@ export function useChat(
             }
           }
           if (isStaleReconnect()) {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
         }
@@ -3183,19 +3161,9 @@ export function useChat(
             ...(shouldContinue ? { shouldContinue } : {}),
           })
           if (streamGenRef.current !== gen) {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
           if (abortControllerRef.current?.signal.aborted) {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
           if (!sendingRef.current) {
@@ -3204,11 +3172,6 @@ export function useChat(
           }
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
           if (isStreamGoneError(err)) {
@@ -3256,7 +3219,6 @@ export function useChat(
          * server turn is still running, the visibility/online recovery path
          * re-attaches on the next pageshow/visible/online event.
          */
-        setIsReconnecting(false)
         setError(RECONNECT_TAIL_ERROR)
         /**
          * The tab may stay visible (no pageshow/visible/online event will ever
@@ -3274,7 +3236,7 @@ export function useChat(
       }
       return false
     },
-    [resumeOrFinalize, setTransportIdle, setTransportReconnecting]
+    [resumeOrFinalize, setTransportIdle, setTransportStreaming]
   )
   retryReconnectRef.current = retryReconnect
 
@@ -3353,7 +3315,7 @@ export function useChat(
         const previousStreamId = streamIdRef.current ?? activeTurnRef.current?.userMessageId
         const afterCursor = previousStreamId === streamId ? lastCursorRef.current || '0' : '0'
         streamGenRef.current = recoveryGen
-        setTransportReconnecting()
+        setTransportStreaming()
         streamIdRef.current = streamId
         if (previousStreamId !== streamId) {
           attachActiveTurn(
@@ -3445,7 +3407,7 @@ export function useChat(
         }
       }
     },
-    [getActiveStreamIdForChat, queryClient, resumeOrFinalize, setTransportReconnecting]
+    [getActiveStreamIdForChat, queryClient, resumeOrFinalize, setTransportStreaming]
   )
   recoverActiveStreamRef.current = recoverActiveStreamFromRedis
 
@@ -5638,7 +5600,6 @@ export function useChat(
     isChatHistoryPending,
     retryChatHistory: isChatHistoryLoadError ? () => void refetchChatHistory() : undefined,
     isSending,
-    isReconnecting,
     error:
       error ??
       (chatHistoryError && (!isChatHistoryLoadError || messages.length > 0)

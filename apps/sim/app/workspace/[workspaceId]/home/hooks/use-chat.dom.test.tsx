@@ -1381,7 +1381,6 @@ describe('useChat remount send recovery', () => {
     })
     expect(getResult().error).toBe('Fast Search is unavailable for this request')
     expect(getResult().isSending).toBe(false)
-    expect(getResult().isReconnecting).toBe(false)
     expect(
       getResult()
         .messages.filter((message) => message.role === 'user')
