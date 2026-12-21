@@ -103,6 +103,7 @@ export function DatabricksMcpConnectorModal({
             <ChipModalField
               type='input'
               title='Name'
+              placeholder='Enter a name'
               value={name}
               onChange={setNameInput}
               disabled={pending}
@@ -122,6 +123,7 @@ export function DatabricksMcpConnectorModal({
             <ChipModalField
               type='input'
               title='OAuth Client ID'
+              placeholder='Enter client ID'
               value={clientId}
               onChange={setClientIdInput}
               autoComplete='off'

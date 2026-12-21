@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildLines,
+  countWords,
   type HeardLine,
   inSpokenOrder,
   isClearlyWorse,
@@ -11,7 +12,7 @@ import {
 import type { BatchWord } from '@/lib/speech/batch/elevenlabs'
 
 const word = (text: string, start: number, end = start + 0.3, speakerId: string | null = null) =>
-  ({ text, start, end, speakerId }) satisfies BatchWord
+  ({ text, spaced: true, start, end, speakerId }) satisfies BatchWord
 
 /** Paused at 10 s of file for a minute, then the Mac slept for 30 s after 20 s of file. */
 const TIMELINE = [
@@ -62,10 +63,27 @@ describe('buildLines', () => {
     expect(lines).toEqual([{ track: 'me', text: 'one two', startMs: 0, endMs: 700, voice: null }])
   })
 
+  it('puts a space only where the provider heard one', () => {
+    const characters = [...'今日の会議'].map((text, index) => ({
+      ...word(text, index * 0.2, index * 0.2 + 0.2),
+      spaced: false,
+    }))
+    const [line] = buildLines([...characters, word('Sim', 1.1)], 'me', [])
+    expect(line.text).toBe('今日の会議 Sim')
+  })
+
   it('starts a new line before one grows past what a line may hold', () => {
     const long = 'x'.repeat(2_500)
     const lines = buildLines([word(long, 0), word(long, 0.4)], 'me', [])
     expect(lines).toHaveLength(2)
+  })
+})
+
+describe('countWords', () => {
+  it('counts words however the language separates them', () => {
+    expect(countWords([{ text: "Today, we're" }, { text: 'discussing the launch.' }])).toBe(5)
+    const japanese = '今日の会議では、新しい製品の発売日について話し合います。'
+    expect(countWords([{ text: japanese }])).toBeGreaterThan(8)
   })
 })
 

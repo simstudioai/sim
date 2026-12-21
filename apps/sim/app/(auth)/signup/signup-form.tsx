@@ -476,6 +476,7 @@ function SignupFormContent({
               <PasswordInput
                 id='password'
                 name='password'
+                placeholder='Enter your password'
                 autoCapitalize='none'
                 autoComplete='new-password'
                 aria-describedby='password-hint'

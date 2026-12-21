@@ -48,6 +48,7 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
         <ChipModalField
           type='input'
           title='Title'
+          placeholder='Enter a title'
           value={title}
           onChange={setTitle}
           maxLength={200}
@@ -68,6 +69,7 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
         <ChipModalField
           type='textarea'
           title='Why this version'
+          placeholder='Enter a reason'
           value={bumpReason}
           onChange={setBumpReason}
           rows={3}

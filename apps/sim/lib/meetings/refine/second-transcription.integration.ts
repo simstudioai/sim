@@ -870,7 +870,7 @@ describe('the audio sweep', () => {
     await stop(young)
     const youngKey = await putAudio(young, 'me')
 
-    await deleteStaleMeetingAudio()
+    await deleteStaleMeetingAudio(AbortSignal.timeout(MINUTE_MS))
     expect(await stored(oldKey)).toBe(false)
     expect((await audioRows(old)).every(({ objectDeletedAt }) => objectDeletedAt !== null)).toBe(
       true
@@ -892,7 +892,7 @@ describe('the audio sweep', () => {
       .set({ createdAt: ago(MEETING_AUDIO_MAX_AGE_MS + MINUTE_MS) })
       .where(eq(meetingAudio.meetingId, id))
 
-    await deleteStaleMeetingAudio()
+    await deleteStaleMeetingAudio(AbortSignal.timeout(MINUTE_MS))
     expect(await stored(lateKey)).toBe(false)
     expect((await audioRows(id)).every(({ objectDeletedAt }) => objectDeletedAt !== null)).toBe(
       true

@@ -1,4 +1,4 @@
-import { toWellFormed } from '@sim/utils/string'
+import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
 import type { SpeakerTurn } from '@/main/meetings/client'
 import type { CallView } from '@/main/meetings/speaker-apps'
 
@@ -14,9 +14,10 @@ const NAME_MAX_LENGTH = 100
 
 type Kind = SpeakerTurn['kind']
 
-/** A name as Sim takes it, or null for none. */
-function cleanName(name: string): string | null {
-  const clean = toWellFormed(name.replaceAll('\u0000', '').trim().slice(0, NAME_MAX_LENGTH)).trim()
+/** A name as Sim takes it, or null for none: Sim drops NULs, and refuses an empty name. */
+export function cleanName(name: string): string | null {
+  const trimmed = name.replaceAll('\u0000', '').trim()
+  const clean = toWellFormed(truncateAtCodePoint(trimmed, NAME_MAX_LENGTH, '')).trim()
   return clean || null
 }
 

@@ -184,8 +184,8 @@ async function replaceCaptureLines(
   const liveSpeech = (track: Track) =>
     live.filter((line) => line.kind === 'speech' && line.track === track)
   const used = refined.filter(({ track, lines }) => {
-    const heardWords = lines.reduce((total, line) => total + countWords(line.text), 0)
-    const liveWords = liveSpeech(track).reduce((total, line) => total + countWords(line.text), 0)
+    const heardWords = countWords(lines)
+    const liveWords = countWords(liveSpeech(track))
     const worse = isClearlyWorse(heardWords, liveWords)
     if (worse) {
       logger.warn('Kept live lines: the second transcription heard far less', {

@@ -59,27 +59,29 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
         </div>
       </SettingsSection>
       <SettingsSection label='Recording'>
-        <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='meeting-consent-reminder'>
-            Remind people to let others know before recording
-          </Label>
-          <Switch
-            id='meeting-consent-reminder'
-            checked={settings.consentReminder}
-            onCheckedChange={(consentReminder) => void save({ consentReminder })}
-            disabled={update.isPending}
-          />
-        </div>
-        <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='meeting-transcript-refinement'>
-            Transcribe meetings again after they end, for a more accurate transcript
-          </Label>
-          <Switch
-            id='meeting-transcript-refinement'
-            checked={settings.transcriptRefinement}
-            onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
-            disabled={update.isPending}
-          />
+        <div className='flex flex-col gap-4'>
+          <div className='flex items-center justify-between gap-3'>
+            <Label htmlFor='meeting-consent-reminder'>
+              Remind people to let others know before recording
+            </Label>
+            <Switch
+              id='meeting-consent-reminder'
+              checked={settings.consentReminder}
+              onCheckedChange={(consentReminder) => void save({ consentReminder })}
+              disabled={update.isPending}
+            />
+          </div>
+          <div className='flex items-center justify-between gap-3'>
+            <Label htmlFor='meeting-transcript-refinement'>
+              Transcribe meetings again after they end, for a more accurate transcript
+            </Label>
+            <Switch
+              id='meeting-transcript-refinement'
+              checked={settings.transcriptRefinement}
+              onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
+              disabled={update.isPending}
+            />
+          </div>
         </div>
       </SettingsSection>
     </SettingsPanel>

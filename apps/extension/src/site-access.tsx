@@ -51,6 +51,7 @@ export function PageAccessButton({ allowed, onAccessGranted }: PageAccessButtonP
 /** On while the person has turned it on and Chrome still grants access to Meet. */
 function MeetSpeakersSwitch() {
   const [on, setOn] = useState<boolean>()
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let revision = 0
@@ -87,20 +88,28 @@ function MeetSpeakersSwitch() {
   }, [])
 
   async function change(next: boolean) {
+    setFailed(false)
     // Chrome asks only from the click itself, so the request comes before anything is awaited.
     if (next && !(await chrome.permissions.request({ origins: MEET_ORIGINS }))) return
     await chrome.storage.local.set({ [MEET_SPEAKERS_KEY]: next })
   }
 
   return (
-    <div className='flex items-center justify-between gap-3'>
-      <Label htmlFor='meet-speakers'>Name Meet speakers in Sim meeting notes</Label>
-      <Switch
-        id='meet-speakers'
-        checked={on === true}
-        disabled={on === undefined}
-        onCheckedChange={(next) => void change(next).catch(() => undefined)}
-      />
+    <div className='flex flex-col gap-1'>
+      <div className='flex items-center justify-between gap-3'>
+        <Label htmlFor='meet-speakers'>Name Meet speakers in Sim meeting notes</Label>
+        <Switch
+          id='meet-speakers'
+          checked={on === true}
+          disabled={on === undefined}
+          onCheckedChange={(next) => void change(next).catch(() => setFailed(true))}
+        />
+      </div>
+      {failed && (
+        <span role='status' className='text-caption text-[var(--text-error)]'>
+          Could not change this setting. Try again.
+        </span>
+      )}
     </div>
   )
 }

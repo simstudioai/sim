@@ -51,8 +51,8 @@ describe('parseBatchTranscript', () => {
       })
     )
     expect(transcript.words).toEqual([
-      { text: 'Hi', start: 0, end: 0.2, speakerId: 'speaker_0' },
-      { text: 'you', start: 0.6, end: 0.6, speakerId: null },
+      { text: 'Hi', spaced: false, start: 0, end: 0.2, speakerId: 'speaker_0' },
+      { text: 'you', spaced: true, start: 0.6, end: 0.6, speakerId: null },
     ])
     expect(transcript.speakerNames).toEqual({ speaker_0: 'Dana Kim', speaker_1: 'Lee' })
     expect(transcript.fields).toEqual(['speaker_names', 'speakers', 'text', 'words'])

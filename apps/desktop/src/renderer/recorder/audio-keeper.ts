@@ -75,7 +75,8 @@ export class AudioKeeper {
 
   /**
    * Hands on everything encoded so far; it may go on afterwards, as after a pause. The encoder
-   * pads its last packet, so what follows a pause lands up to one packet (20 ms) late in the file.
+   * pads its last packet, so what follows lands up to one packet (20 ms) late in the file for each
+   * pause this page lived through; a longer pause closes the page, and the next one starts afresh.
    */
   async flush(): Promise<void> {
     if (!this.encoder || this.failed) return

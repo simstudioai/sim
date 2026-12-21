@@ -457,6 +457,7 @@ function ClaimCard({
             <AuthField htmlFor='aws-marketplace-contact-email' label='Contact email'>
               <AuthInput
                 id='aws-marketplace-contact-email'
+                placeholder='Enter your work email'
                 type='email'
                 autoComplete='email'
                 value={contactEmail}
@@ -467,6 +468,7 @@ function ClaimCard({
             <AuthField htmlFor='aws-marketplace-company' label='Company (optional)'>
               <AuthInput
                 id='aws-marketplace-company'
+                placeholder='Enter your company name'
                 autoComplete='organization'
                 value={companyName}
                 onChange={(event) => setCompanyName(event.target.value)}

@@ -292,6 +292,7 @@ export function AccessRequestReview({
                     <ChipModalField
                       type='input'
                       title='New member credit limit'
+                      placeholder='Enter credits'
                       inputMode='numeric'
                       value={newLimit}
                       onChange={setNewLimit}
@@ -335,6 +336,7 @@ export function AccessRequestReview({
                     <ChipModalField
                       type='input'
                       title='New monthly budget'
+                      placeholder='Enter credits'
                       inputMode='numeric'
                       value={newLimit}
                       onChange={setNewLimit}
@@ -409,6 +411,7 @@ export function AccessRequestReview({
               <ChipModalField
                 type='textarea'
                 title='Reason for declining'
+                placeholder='Enter a reason'
                 value={decisionReason}
                 onChange={setDecisionReason}
                 maxLength={1000}
