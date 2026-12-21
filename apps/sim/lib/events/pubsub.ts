@@ -178,7 +178,10 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
     this.pub.on('error', noop)
     this.sub.on('error', noop)
 
-    this.sub.unsubscribe().catch(noop)
+    // A subscriber has nothing to send, and a QUIT queued without a reachable Redis would keep it
+    // reconnecting, and the process alive, forever. The count ignores a subscribe this aborts.
+    this.closedConnections += 1
+    this.sub.disconnect()
     // On a connection still starting, ioredis sends QUIT at once and drops what it has queued, so
     // the publications go first. Without a reachable Redis they never settle; disconnecting does.
     const drain = setTimeout(() => this.pub.disconnect(), DISPOSE_DRAIN_MS)
@@ -186,7 +189,6 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
       .then(() => this.pub.quit())
       .catch(noop)
       .finally(() => clearTimeout(drain))
-    this.sub.quit().catch(noop)
     logger.info(`${this.config.label} Redis pub/sub disposed`)
   }
 }
