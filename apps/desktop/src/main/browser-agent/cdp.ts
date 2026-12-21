@@ -86,7 +86,7 @@ async function send<T = unknown>(
 /** Told of each pointer input the agent sends, and of its typing, before the page gets it. */
 export interface AgentInputObserver {
   pointer: (contents: WebContents, x: number, y: number, press: boolean) => void
-  typing: () => void
+  typing: (contents: WebContents) => void
 }
 let inputObserver: AgentInputObserver | null = null
 
@@ -99,9 +99,15 @@ function notifyInputObserver(
   method: string,
   { type, x, y }: Record<string, unknown>
 ): void {
-  if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText') inputObserver?.typing()
-  else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
-    inputObserver?.pointer(contents, x, y, type === 'mousePressed')
+  try {
+    if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
+      inputObserver?.typing(contents)
+    else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
+      inputObserver?.pointer(contents, x, y, type === 'mousePressed')
+  } catch (error) {
+    // What the user is shown must never cost the agent its input.
+    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
+  }
 }
 
 async function sendInput(

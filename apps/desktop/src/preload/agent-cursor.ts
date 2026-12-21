@@ -6,8 +6,8 @@ import {
 } from '@/shared/agent-cursor'
 
 /**
- * Animates the agent cursor's own page. The motion matches the Mac helper's
- * `native/computer-use/AgentCursor.swift`; change both together.
+ * Animates the agent cursor's own page. The motion matches the cursor the Mac helper draws over
+ * native apps; change both together.
  */
 
 const SAMPLES = 30

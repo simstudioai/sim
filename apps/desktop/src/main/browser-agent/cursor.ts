@@ -36,41 +36,57 @@ export class AgentCursor {
 
   constructor(private readonly deps: AgentCursorDeps) {}
 
-  /** Points at viewport coordinates of `contents`, in CSS pixels. */
+  /** Points at viewport coordinates of `contents`, in CSS pixels. Input to a page off screen shows nothing. */
   show(contents: WebContents, x: number, y: number, press: boolean): void {
-    const page = this.deps.visiblePage()
-    if (!page || page.view.webContents !== contents) return this.hide()
-    const generation = ++this.generation
+    const page = this.visible(contents)
+    if (!page) return
+    // Showing a window can raise Sim over the app the user is in, so it waits until Sim is in front.
+    if (!this.shown && !BrowserWindow.getFocusedWindow()) return
     const { window: parent, view } = page
     const overlay = this.open(parent)
+    const generation = ++this.generation
     const zoom = contents.getZoomFactor()
-    void overlay.loaded.then(() => {
-      if (generation !== this.generation || overlay.window.isDestroyed()) return
-      if (!this.shown) {
-        const content = parent.getContentBounds()
-        const bounds = view.getBounds()
-        overlay.window.setBounds({ ...bounds, x: content.x + bounds.x, y: content.y + bounds.y })
-        overlay.window.showInactive()
-        this.shown = true
-      }
-      this.send({ x: x * zoom, y: y * zoom, press })
-    })
+    overlay.loaded
+      .then(() => {
+        if (generation !== this.generation || overlay.window.isDestroyed() || parent.isDestroyed())
+          return
+        if (!this.shown) {
+          const content = parent.getContentBounds()
+          const bounds = view.getBounds()
+          overlay.window.setBounds({ ...bounds, x: content.x + bounds.x, y: content.y + bounds.y })
+          overlay.window.showInactive()
+          this.shown = true
+        }
+        this.send({ x: x * zoom, y: y * zoom, press })
+      })
+      .catch((error: unknown) => {
+        // Closing a window that is still loading fails its load too.
+        if (this.overlay !== overlay) return
+        logger.warn('Could not show the agent cursor', { error: getErrorMessage(error) })
+        this.dispose()
+      })
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.hide(), LINGER_MS)
   }
 
-  /** Fades out: the agent is typing, or the page moved, hid or changed. */
+  /** Steps aside while the agent types into the page on screen. */
+  typing(contents: WebContents): void {
+    if (this.visible(contents)) this.hide()
+  }
+
+  /** Fades out, as when the page moves, hides or changes. */
   hide(): void {
     this.generation++
-    if (!this.shown) return
+    if (!this.overlay) return
+    const fade = this.shown ? AGENT_CURSOR_FADE_MS : 0
+    if (this.shown) this.send(null)
     this.shown = false
-    this.send(null)
     clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       if (this.overlay && !this.overlay.window.isDestroyed()) this.overlay.window.hide()
       // Its page costs a process, so a browser the agent has left does not keep one.
       this.timer = setTimeout(() => this.dispose(), LINGER_MS)
-    }, AGENT_CURSOR_FADE_MS)
+    }, fade)
   }
 
   dispose(): void {
@@ -80,6 +96,11 @@ export class AgentCursor {
     const window = this.overlay?.window
     this.overlay = null
     if (window && !window.isDestroyed()) window.destroy()
+  }
+
+  private visible(contents: WebContents): ReturnType<AgentCursorDeps['visiblePage']> {
+    const page = this.deps.visiblePage()
+    return page?.view.webContents === contents ? page : null
   }
 
   private send(target: AgentCursorTarget): void {
@@ -119,14 +140,15 @@ export class AgentCursor {
     window.webContents.on('will-navigate', (event) => event.preventDefault())
     // Drawn again with the next action.
     window.webContents.on('render-process-gone', () => this.dispose())
-    const loaded = window.loadURL(localPageUrl('agent-cursor.html')).catch((error: unknown) => {
-      logger.warn('Could not load the agent cursor', { error: getErrorMessage(error) })
-    })
+    const loaded = window.loadURL(localPageUrl('agent-cursor.html'))
     // On Windows a child window does not move with its parent.
     const follow = () => this.hide()
+    const close = () => this.dispose()
     parent.on('move', follow)
+    parent.once('closed', close)
     window.on('closed', () => {
-      if (!parent.isDestroyed()) parent.off('move', follow)
+      parent.off('move', follow)
+      parent.off('closed', close)
     })
     this.overlay = { window, parent, loaded }
     return this.overlay

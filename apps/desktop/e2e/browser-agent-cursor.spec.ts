@@ -100,6 +100,11 @@ test('the agent cursor shows where the agent acts without touching the page', as
     const elementId = async (name: string) =>
       refFor(((await execute('browser_snapshot')) as { outline: string }).outline, name)
 
+    await test.step('a hover alone brings the cursor in', async () => {
+      await execute('browser_hover', { elementId: await elementId('Add') })
+      await expect.poll(async () => (await cursor())?.visible ?? false).toBe(true)
+    })
+
     await test.step('a click lands, and the cursor settles on the button', async () => {
       await execute('browser_click', { elementId: await elementId('Add') })
       await expect.poll(title).toBe('clicks:1')

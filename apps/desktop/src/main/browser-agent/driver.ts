@@ -882,7 +882,7 @@ export function initDriver(
   })
   cdp.observeAgentInput({
     pointer: (contents, x, y, press) => agentCursor.show(contents, x, y, press),
-    typing: () => agentCursor.hide(),
+    typing: (contents) => agentCursor.typing(contents),
   })
   session.initSession(
     {
