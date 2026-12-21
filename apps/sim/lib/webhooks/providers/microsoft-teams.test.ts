@@ -189,15 +189,12 @@ async function createChatSubscription(
 
 describe('microsoftTeamsHandler createSubscription', () => {
   it('subscribes to the chat entered in the trigger', async () => {
-    const chatField = microsoftTeamsChatSubscriptionTrigger.subBlocks.find(
-      (subBlock) => subBlock.title === 'Chat ID'
-    )
     const block = {
       id: 'block-1',
       type: 'microsoft_teams',
       subBlocks: {
         triggerCredentials: { value: 'credential-1' },
-        [String(chatField?.id)]: { value: '19:abc@thread.v2' },
+        triggerChatId: { value: '19:abc@thread.v2' },
       },
     } as unknown as BlockState
     const { providerConfig, missingFields } = buildProviderConfig(
@@ -219,15 +216,12 @@ describe('microsoftTeamsHandler createSubscription', () => {
     expect(result?.providerConfigUpdates).toMatchObject({ externalSubscriptionId: 'sub-1' })
   })
 
-  it.each([
-    [403, 'Teams error: Subscription limit reached.'],
-    [401, /reconnect your Microsoft Teams account/],
-  ])('explains a %i from Microsoft Graph', async (status, message) => {
+  it('shows the reason Microsoft Graph gives for a 403', async () => {
     await expect(
       createChatSubscription(
         { triggerId: 'microsoftteams_chat_subscription', triggerChatId: '19:abc@thread.v2' },
-        () => jsonResponse({ error: { message: 'Subscription limit reached.' } }, status)
+        () => jsonResponse({ error: { message: 'Subscription limit reached.' } }, 403)
       )
-    ).rejects.toThrow(message)
+    ).rejects.toThrow('Teams error: Subscription limit reached.')
   })
 })

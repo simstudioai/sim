@@ -160,6 +160,19 @@ describe('migrateSubblockIds', () => {
       expect(blocks.b1.subBlocks).not.toHaveProperty('chatId')
     })
 
+    it('moves on a block that names its trigger only in the older triggerId field', () => {
+      const { blocks } = migrateSubblockIds({
+        b1: teamsBlock(true, '', {
+          triggerId: {
+            id: 'triggerId',
+            type: 'short-input',
+            value: 'microsoftteams_chat_subscription',
+          },
+        }),
+      })
+      expect(blocks.b1.subBlocks.triggerChatId.value).toBe('19:abc@thread.v2')
+    })
+
     it('does not replace a chat already entered in the current field', () => {
       const { blocks } = migrateSubblockIds({
         b1: teamsBlock(true, 'microsoftteams_chat_subscription', {
