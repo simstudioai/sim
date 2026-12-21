@@ -102,7 +102,7 @@ interface ReadThroughSegmentsArgs<T> {
   ttlMs: number
   /**
    * The longest span one `fetchRange` may cover. A longer gap is read in several, one after
-   * another, so it never takes more than one connection.
+   * another, so one gap never takes more than one connection.
    */
   maxRangeMs?: number
 }
