@@ -75,16 +75,6 @@ describe('OAuth Utils', () => {
     const past = new Date(Date.now() - 3600 * 1000)
     const future = new Date(Date.now() + 3600 * 1000)
 
-    /** Select chain for getFreshestSlackChain: where() -> orderBy() -> limit(). */
-    function mockSelectOrderedChain(limitResult: unknown[]) {
-      const mockLimit = vi.fn().mockReturnValue(limitResult)
-      const mockOrderBy = vi.fn().mockReturnValue({ limit: mockLimit })
-      const mockWhere = vi.fn().mockReturnValue({ orderBy: mockOrderBy, limit: mockLimit })
-      const mockFrom = vi.fn().mockReturnValue({ where: mockWhere })
-      mockDb.select.mockReturnValueOnce({ from: mockFrom })
-      return { mockWhere, mockOrderBy, mockLimit }
-    }
-
     function slackCredential(overrides: Record<string, unknown> = {}) {
       return {
         id: 'row-1',
@@ -101,7 +91,7 @@ describe('OAuth Utils', () => {
     it('locks per installation and refreshes with the freshest sibling refresh token', async () => {
       // The leader rereads the row under the lock.
       mockSelectChain([])
-      mockSelectOrderedChain([
+      mockSelectChain([
         { accessToken: 'stale-at', refreshToken: 'live-rt', accessTokenExpiresAt: past },
       ])
       mockRefreshOAuthToken.mockResolvedValueOnce({
@@ -133,7 +123,7 @@ describe('OAuth Utils', () => {
     it('returns the freshest sibling token without refreshing when it is still valid', async () => {
       // The leader rereads the row under the lock.
       mockSelectChain([])
-      mockSelectOrderedChain([
+      mockSelectChain([
         { accessToken: 'sibling-at', refreshToken: 'live-rt', accessTokenExpiresAt: future },
       ])
       const { mockSet } = mockUpdateChain()
@@ -156,7 +146,7 @@ describe('OAuth Utils', () => {
       redisConfigMockFns.mockGetRedisClient.mockReturnValue(fakeRedis)
       // The leader rereads the row under the lock.
       mockSelectChain([])
-      mockSelectOrderedChain([
+      mockSelectChain([
         { accessToken: 'stale-at', refreshToken: 'live-rt', accessTokenExpiresAt: past },
       ])
       mockRefreshOAuthToken.mockResolvedValueOnce({
@@ -187,7 +177,7 @@ describe('OAuth Utils', () => {
       redisConfigMockFns.mockGetRedisClient.mockReturnValue(fakeRedis)
       // The leader rereads the row under the lock.
       mockSelectChain([])
-      mockSelectOrderedChain([
+      mockSelectChain([
         { accessToken: 'stale-at', refreshToken: 'live-rt', accessTokenExpiresAt: past },
       ])
       mockRefreshOAuthToken.mockResolvedValueOnce({

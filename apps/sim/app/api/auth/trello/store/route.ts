@@ -105,6 +105,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         eq(account.providerId, 'trello'),
         eq(account.accountId, trelloUser.id)
       ),
+      columns: { id: true },
     })
 
     const now = new Date()
@@ -143,6 +144,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           eq(account.providerId, 'trello'),
           eq(account.accountId, trelloUser.id)
         ),
+        columns: { id: true },
       }))
 
     if (!persisted) {

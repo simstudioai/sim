@@ -1,9 +1,9 @@
-import { db } from '@sim/db'
 import { account } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import {
   getServiceAccountToken,
+  readAccountTokens,
   refreshTokenIfNeeded,
   resolveOAuthAccountId,
 } from '@/lib/oauth/credential-service'
@@ -31,9 +31,7 @@ export async function resolveVertexAccessToken(
     return accessToken
   }
 
-  const credential = await db.query.account.findFirst({
-    where: eq(account.id, resolved.accountId),
-  })
+  const credential = await readAccountTokens(eq(account.id, resolved.accountId))
   if (!credential) throw new Error(`Vertex AI credential not found: ${credentialId}`)
 
   const { accessToken } = await refreshTokenIfNeeded(requestId, credential, resolved.accountId)

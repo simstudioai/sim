@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { account, credential, user } from '@sim/db/schema'
+import { readableText, UNREADABLE_TEXT } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { and, desc, eq, inArray, like, or } from 'drizzle-orm'
@@ -13,6 +14,7 @@ import {
   decryptQuickBooksOAuthClientConfig,
   QuickBooksOAuthClientConfigurationError,
 } from '@/lib/oauth/quickbooks-client-config'
+import { textOrNull } from '@/lib/oauth/stored-tokens'
 import { providerIdsForService } from '@/lib/oauth/utils'
 
 const logger = createLogger('CredentialOAuthAccounts')
@@ -27,7 +29,17 @@ interface GoogleIdToken {
 
 export async function listOAuthConnectionsForUser(userId: string): Promise<OAuthConnection[]> {
   const [accounts, userRecord] = await Promise.all([
-    db.select().from(account).where(eq(account.userId, userId)),
+    db
+      .select({
+        id: account.id,
+        accountId: account.accountId,
+        providerId: account.providerId,
+        scope: account.scope,
+        updatedAt: account.updatedAt,
+        idToken: readableText(account.idToken),
+      })
+      .from(account)
+      .where(eq(account.userId, userId)),
     db.select({ email: user.email }).from(user).where(eq(user.id, userId)).limit(1),
   ])
   const userEmail = userRecord[0]?.email ?? null
@@ -38,9 +50,10 @@ export async function listOAuthConnectionsForUser(userId: string): Promise<OAuth
     if (!baseProvider) continue
     const scopes = accountRow.scope?.split(/\s+/).filter(Boolean) ?? []
     let displayName = ''
-    if (accountRow.idToken) {
+    const idToken = textOrNull(accountRow.idToken)
+    if (idToken) {
       try {
-        const decoded = decodeJwt<GoogleIdToken>(accountRow.idToken)
+        const decoded = decodeJwt<GoogleIdToken>(idToken)
         displayName = decoded.email || decoded.name || ''
       } catch (error) {
         logger.warn('Failed to decode OAuth account ID token', {
@@ -164,8 +177,8 @@ export async function disconnectOAuthAccounts(params: DisconnectOAuthAccountsPar
     .select({
       id: account.id,
       providerId: account.providerId,
-      accessToken: account.accessToken,
-      refreshToken: account.refreshToken,
+      accessToken: readableText(account.accessToken),
+      refreshToken: readableText(account.refreshToken),
       oauthConfig: account.oauthConfig,
       updatedAt: account.updatedAt,
     })
@@ -206,7 +219,17 @@ export async function disconnectOAuthAccounts(params: DisconnectOAuthAccountsPar
     for (const targetAccount of targetAccounts) {
       let expectedAccountVersion: Date | undefined
       if (targetAccount.providerId === 'quickbooks') {
-        const token = targetAccount.refreshToken?.trim() || targetAccount.accessToken?.trim()
+        const token =
+          textOrNull(targetAccount.refreshToken)?.trim() ||
+          textOrNull(targetAccount.accessToken)?.trim()
+        if (
+          !token &&
+          [targetAccount.refreshToken, targetAccount.accessToken].includes(UNREADABLE_TEXT)
+        ) {
+          logger.warn('Disconnecting without revoking: the saved QuickBooks tokens do not open', {
+            accountId: targetAccount.id,
+          })
+        }
         if (token) {
           if (!targetAccount.oauthConfig) {
             throw new OAuthDisconnectConfigurationError(

@@ -12,12 +12,14 @@ import {
   readResponseJsonWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
+import type { DbOrTx } from '@/lib/db/types'
 import { TOKEN_REFRESH_TIMEOUT_MS } from '@/lib/oauth/oauth'
 import {
   clearOAuthRefreshDeadFlag,
   getOAuthRefreshCoordinationIdentity,
 } from '@/lib/oauth/refresh-coordination'
 import { isTerminalRefreshError } from '@/lib/oauth/refresh-error-codes'
+import { openStoredTokens, storedTokenColumns } from '@/lib/oauth/stored-tokens'
 import { getRecentTerminalError, markCredentialDead } from '@/lib/oauth/terminal-errors'
 import { SHOPIFY_API_VERSION } from '@/tools/shopify/constants'
 
@@ -236,22 +238,30 @@ export async function connectShopifyInstallation(params: {
   })
 }
 
+async function readInstallation(executor: DbOrTx, accountId: string) {
+  const [row] = await executor
+    .select({
+      accountId: account.accountId,
+      refreshTokenExpiresAt: account.refreshTokenExpiresAt,
+      ...storedTokenColumns,
+    })
+    .from(account)
+    .where(and(eq(account.id, accountId), eq(account.providerId, 'shopify')))
+    .limit(1)
+  return row && openStoredTokens(row)
+}
+
 /** Refreshes the persisted installation chain under the same lock as OAuth code acquisition. */
 export async function refreshShopifyInstallation(accountId: string): Promise<string | null> {
   try {
-    const initial = await db.query.account.findFirst({
-      where: and(eq(account.id, accountId), eq(account.providerId, 'shopify')),
-      columns: { idToken: true },
-    })
+    const initial = await readInstallation(db, accountId)
     if (!initial?.idToken) return null
     const shopDomain = normalizeShopDomain(initial.idToken)
     const scope = getShopifyRefreshScope(shopDomain)
     const identity = getOAuthRefreshCoordinationIdentity(scope)
     return await db.transaction(async (tx) => {
       await acquireAdvisoryXactLock(tx, 'shopify_oauth', identity)
-      const stored = await tx.query.account.findFirst({
-        where: and(eq(account.id, accountId), eq(account.providerId, 'shopify')),
-      })
+      const stored = await readInstallation(tx, accountId)
       if (!stored || stored.idToken?.toLowerCase() !== shopDomain) return null
       if (
         stored.accessToken &&

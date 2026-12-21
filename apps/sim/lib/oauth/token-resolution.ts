@@ -16,7 +16,11 @@ import { ManagedOAuthCredentialError } from '@/lib/credentials/managed-oauth'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import { parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
-import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
+import {
+  CredentialRevokedError,
+  CredentialUnreadableError,
+  OAUTH_CREDENTIAL_REVOKED,
+} from '@/lib/oauth/credential-revoked'
 import {
   getCredential,
   refreshTokenIfNeeded,
@@ -344,6 +348,14 @@ export async function completeOAuthCredentialToken(params: {
         credentialId: resolvedCredentialId,
         providerId: error.provider?.providerId,
         errorCode: error.provider?.errorCode,
+      })
+      return { ok: false, status: 401, code: OAUTH_CREDENTIAL_REVOKED, error: error.message }
+    }
+    if (error instanceof CredentialUnreadableError) {
+      logger.error('Saved OAuth tokens could not be opened; reconnect required', {
+        requestId,
+        credentialId: resolvedCredentialId,
+        providerId: error.providerId,
       })
       return { ok: false, status: 401, code: OAUTH_CREDENTIAL_REVOKED, error: error.message }
     }

@@ -49,7 +49,7 @@ export const outlookHandler: WebhookProviderHandler = {
       }
 
       const rows = await db
-        .select()
+        .select({ userId: account.userId })
         .from(account)
         .where(eq(account.id, resolvedOutlook.accountId))
         .limit(1)
