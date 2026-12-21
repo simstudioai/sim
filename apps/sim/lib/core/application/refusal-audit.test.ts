@@ -199,6 +199,17 @@ describe('refusal audit', () => {
     expect(recordedParams()).toMatchObject({ metadata: { operation: 'widgets.list' } })
   })
 
+  it('records nothing when a run nobody signed in for uses an operation that admits no such run', async () => {
+    const principal: Principal = {
+      kind: 'system',
+      serviceId: 'schedule',
+      workspaceId: 'ws-target',
+      workflowId: 'wf-1',
+    }
+    await refuse(principal)
+    expect(mockRecordAccessDenied).not.toHaveBeenCalled()
+  })
+
   it('records a refusal crossing nested use cases once', async () => {
     mockPermission.mockResolvedValue('write')
     const error = new ForbiddenOperationError('SECRET_ADMIN_ACCESS_REQUIRED', 'Not an admin')
