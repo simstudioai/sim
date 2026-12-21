@@ -13,6 +13,9 @@ import { getConfiguredRedisUrl, getRedisConnectionDefaults } from '@/lib/core/co
 
 const logger = createLogger('PubSub')
 
+/** How long a disposed channel waits for what it published before it drops the connection. */
+const DISPOSE_DRAIN_MS = 2_000
+
 export interface PubSubChannel<T> {
   publish(event: T): void
   subscribe(handler: (event: T) => void): () => void
@@ -176,8 +179,13 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
     this.sub.on('error', noop)
 
     this.sub.unsubscribe().catch(noop)
-    // On a connection still starting, ioredis sends QUIT at once and drops what it has queued.
-    this.lastPublish.then(() => this.pub.quit()).catch(noop)
+    // On a connection still starting, ioredis sends QUIT at once and drops what it has queued, so
+    // the publications go first. Without a reachable Redis they never settle; disconnecting does.
+    const drain = setTimeout(() => this.pub.disconnect(), DISPOSE_DRAIN_MS)
+    this.lastPublish
+      .then(() => this.pub.quit())
+      .catch(noop)
+      .finally(() => clearTimeout(drain))
     this.sub.quit().catch(noop)
     logger.info(`${this.config.label} Redis pub/sub disposed`)
   }
