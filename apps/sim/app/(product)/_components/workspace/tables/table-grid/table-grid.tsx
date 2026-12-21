@@ -146,6 +146,11 @@ const EMPTY_FILTER_CONDITIONS: readonly Predicate[] = Object.freeze([])
 const COL_WIDTH_MIN = 80
 /** Width of the trailing New column header. */
 const ADD_COL_WIDTH = 120
+/**
+ * A column's width of room after New column, more than its menu needs past the header, so at the
+ * grid's end the menu opens under it instead of flipping to its left.
+ */
+const NEW_COLUMN_MENU_ROOM = COL_WIDTH
 const COL_WIDTH_AUTO_FIT_MAX = 1000
 const ROW_HEIGHT_ESTIMATE = 35
 const COLUMN_DRAG_SCROLL_HOT_ZONE_PX = 48
@@ -4847,7 +4852,13 @@ export function TableGrid({
           onDragOver={handleScrollDragOver}
           onDrop={handleScrollDrop}
         >
-          <div className={styles.canvas} ref={inlineStyle('inline-size', `${tableWidth}px`)}>
+          <div
+            className={styles.canvas}
+            ref={inlineStyle(
+              'inline-size',
+              `${tableWidth + (canEdit ? NEW_COLUMN_MENU_ROOM : 0)}px`
+            )}
+          >
             <table className={styles.table} ref={inlineStyle('inline-size', `${tableWidth}px`)}>
               <colgroup>
                 <col ref={inlineStyle('inline-size', `${checkboxColWidth}px`)} />
