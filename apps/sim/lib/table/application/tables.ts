@@ -92,18 +92,19 @@ export const listTablesUseCase = defineAuthorizedTableUseCase({
         after: input.after,
       })
 
-    /** Only a folder filter makes the page depend on the folders, so without one both load at once. */
-    const [folderIndex, unfilteredPage] = await Promise.all([
-      loadFolders(),
-      input.folderPath === undefined ? loadPage() : null,
-    ])
+    /**
+     * Only a folder filter makes the page depend on the folders, so without one both load at once.
+     * The folders are awaited first, so their error is still the one a caller sees.
+     */
+    const unfilteredPage = input.folderPath === undefined ? loadPage() : null
+    unfilteredPage?.catch(() => undefined)
+    const folderIndex = await loadFolders()
     const folderFilter = resolveFolderPathFilter(folderIndex, input.folderPath)
     if (folderFilter.kind === 'noMatch') {
       return { tables: [], nextKeys: null, sortBy: input.sortBy, sortOrder: input.sortOrder }
     }
-    const { tables, nextKeys } =
-      unfilteredPage ??
-      (await loadPage(folderFilter.kind === 'folder' ? folderFilter.folderId : undefined))
+    const { tables, nextKeys } = await (unfilteredPage ??
+      loadPage(folderFilter.kind === 'folder' ? folderFilter.folderId : undefined))
 
     return {
       tables: tables.map((table) => ({

@@ -17,9 +17,9 @@ import postgres from 'postgres'
  *
  * Every path is asked by its owner, by a person with no access, with no key, and with bad input
  * where it takes any. Status, content type, cache headers and body must equal
- * `fixtures/api-contract.json`, with ids and times replaced by their order of appearance. A path
- * may cost fewer round trips than the fixture says, never more: a new query on a hot path is a
- * deliberate change to the fixture, not an accident.
+ * `fixtures/api-contract.json`, with ids replaced by their order of appearance and times and
+ * cursors by a placeholder. A path may cost fewer round trips than the fixture says, never more: a
+ * new query on a hot path is a deliberate change to the fixture, not an accident.
  *
  * `API_CONTRACT_E2E_RECORD=true` writes what it saw to the report without comparing, to record
  * the fixture from the code before a change.
@@ -59,6 +59,9 @@ const owner: Person = { userId: generateId(), apiKey: `sk-sim-fixture-${generate
 const outsider: Person = { userId: generateId(), apiKey: `sk-sim-fixture-${generateId()}` }
 const workspaceApiKey = `sk-sim-fixture-${generateId()}`
 const workspaceId = generateId()
+const workflowId = generateId()
+const folderId = generateId()
+const runId = generateId()
 
 interface Observation {
   status: number
@@ -98,10 +101,34 @@ async function seed() {
     await tx`insert into api_key (id, user_id, workspace_id, created_by, name, key, key_hash, type)
       values (${generateId()}, ${owner.userId}, ${workspaceId}, ${owner.userId}, 'Contract workspace key',
         ${workspaceApiKey}, ${sha256Hex(workspaceApiKey)}, 'workspace')`
+    await tx`insert into folder (id, resource_type, name, user_id, workspace_id)
+      values (${folderId}, 'table', 'Contacts', ${owner.userId}, ${workspaceId})`
+    await tx`insert into workflow (id, user_id, workspace_id, name, last_synced, created_at, updated_at)
+      values (${workflowId}, ${owner.userId}, ${workspaceId}, 'Contract workflow', now(), now(), now())`
+    await tx`insert into workflow_blocks (id, workflow_id, type, name, position_x, position_y, sub_blocks)
+      values (${generateId()}, ${workflowId}, 'start_trigger', 'Start', 0, 0,
+        ${JSON.stringify({ inputFormat: { id: 'inputFormat', type: 'input-format', value: [] } })}::text::jsonb)`
+    const snapshotId = generateId()
+    await tx`insert into workflow_execution_snapshots (id, workflow_id, state_hash, state_data)
+      values (${snapshotId}, ${workflowId}, 'contract',
+        ${JSON.stringify({ blocks: {}, edges: [], loops: {}, parallels: {} })}::text::jsonb)`
+    await tx`insert into workflow_execution_logs (id, workflow_id, workspace_id, execution_id,
+        state_snapshot_id, level, status, trigger, started_at, ended_at, total_duration_ms,
+        execution_data, cost_total)
+      values (${generateId()}, ${workflowId}, ${workspaceId}, ${runId}, ${snapshotId}, 'info',
+        'completed', 'api', now() - interval '1 minute', now() - interval '59 seconds', 1000,
+        ${JSON.stringify({ finalOutput: { answer: 42 }, traceSpans: [] })}::text::jsonb, 0.005)`
+    await tx`insert into usage_log (id, user_id, category, source, description, cost, workspace_id, workflow_id, execution_id)
+      values (${generateId()}, ${owner.userId}, 'fixed', 'workflow', 'execution_fee', 0.005,
+        ${workspaceId}, ${workflowId}, ${runId})`
   })
 }
 
 async function cleanup() {
+  // Snapshots outlive their workflow, so they go first, after the logs that reference them.
+  await sql`delete from usage_log where execution_id = ${runId}`
+  await sql`delete from workflow_execution_logs where workflow_id = ${workflowId}`
+  await sql`delete from workflow_execution_snapshots where workflow_id = ${workflowId}`
   await sql.begin(async (tx) => {
     await tx`delete from workspace where id = ${workspaceId}`
     await tx`delete from project where id = ${workspaceId}`
@@ -109,7 +136,10 @@ async function cleanup() {
   })
 }
 
-/** Replaces ids and times with labels numbered by first appearance, so equal values stay equal. */
+/**
+ * Labels ids by first appearance, so equal ids stay equal, and masks what differs on every run:
+ * times, request ids, cursors and the app's own address.
+ */
 function createNormalizer() {
   const labels = new Map<string, string>()
   const label = (kind: string, value: string) => {
@@ -118,6 +148,7 @@ function createNormalizer() {
   }
   const text = (value: string) =>
     value
+      .replaceAll(baseUrl.origin, '<app>')
       .replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<time>')
       .replaceAll(
         /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:tbl|row|col)_[0-9a-zA-Z]{8,}/g,
@@ -178,16 +209,23 @@ async function readRoundTrips(): Promise<number> {
   return payload.roundTrips
 }
 
-async function countRoundTrips(request: () => Promise<Response>): Promise<number> {
+async function countRoundTrips(
+  request: () => Promise<Response>,
+  expectedStatus: number
+): Promise<number> {
   let least = Number.POSITIVE_INFINITY
   for (let attempt = 0; attempt < COUNTED_TRIES; attempt++) {
     const before = await readRoundTrips()
-    await (await request()).text()
+    const response = await request()
+    await response.text()
+    // An early refusal costs less than the real answer, so it must never become the count.
+    assert.equal(response.status, expectedStatus, 'A counted request answered differently')
     // Writes left running after the response (an audit row, a key's last use) land in this wait,
     // so they are always counted rather than sometimes.
     await sleep(150)
     least = Math.min(least, (await readRoundTrips()) - before)
   }
+  assert(least > 0, 'No round trips were counted: the app is not using the relay')
   return least
 }
 
@@ -232,6 +270,23 @@ async function buildPaths(): Promise<ApiPath[]> {
       })),
     },
   })
+  await created({
+    name: 'create table in a folder',
+    method: 'POST',
+    path: '/api/v2/tables',
+    body: {
+      workspaceId,
+      name: 'contract_notes',
+      folderPath: '/Contacts',
+      schema: { columns: [{ name: 'note', type: 'string' }] },
+    },
+  })
+  await created({
+    name: 'deploy workflow',
+    method: 'POST',
+    path: `/api/v2/workflows/${workflowId}/deploy`,
+    body: {},
+  })
   const query = `?workspaceId=${workspaceId}`
   return [
     {
@@ -272,6 +327,17 @@ async function buildPaths(): Promise<ApiPath[]> {
       bad: { path: '/api/v2/workflows' },
     },
     { name: 'list logs', method: 'GET', path: `/api/v2/logs${query}` },
+    { name: 'read a log', method: 'GET', path: `/api/v2/logs/${runId}` },
+    {
+      name: 'list tables in a folder',
+      method: 'GET',
+      path: `/api/v2/tables${query}&folderPath=${encodeURIComponent('/Contacts')}`,
+    },
+    {
+      name: 'read a deployment',
+      method: 'GET',
+      path: `/api/v2/workflows/${workflowId}/deployment`,
+    },
     { name: 'read a missing log', method: 'GET', path: '/api/v2/logs/missing-run' },
     { name: 'list files', method: 'GET', path: `/api/v2/files${query}` },
     { name: 'list knowledge bases', method: 'GET', path: `/api/v2/knowledge${query}` },
@@ -279,61 +345,84 @@ async function buildPaths(): Promise<ApiPath[]> {
 }
 
 const observed: Record<string, Record<string, Observation>> = {}
-const failures: string[] = []
+const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
+  []
+
+async function check(name: string, run: () => Promise<void>) {
+  const started = performance.now()
+  const durationMs = () => Math.round(performance.now() - started)
+  try {
+    await run()
+    checks.push({ name, status: 'passed', durationMs: durationMs() })
+  } catch (error) {
+    checks.push({ name, status: 'failed', durationMs: durationMs(), error: getErrorMessage(error) })
+    logger.error(`FAIL ${name}`, { error: getErrorMessage(error) })
+  }
+}
+
+async function observePath(target: ApiPath): Promise<Record<string, Observation>> {
+  const cases: Record<string, Observation> = {
+    owner: await observe(await send(target, owner.apiKey)),
+    workspaceKey: await observe(await send(target, workspaceApiKey)),
+    outsider: await observe(await send(target, outsider.apiKey)),
+    signedOut: await observe(await send(target, null)),
+  }
+  if (target.bad) {
+    cases.badInput = await observe(
+      await send(target, owner.apiKey, target.bad.body ?? target.body, target.bad.path)
+    )
+  }
+  for (const [caller, apiKey] of [
+    ['workspaceKey', workspaceApiKey],
+    ['owner', owner.apiKey],
+  ] as const) {
+    cases[caller].roundTrips = await countRoundTrips(
+      () => send(target, apiKey),
+      cases[caller].status
+    )
+  }
+  return cases
+}
+
+function assertUnchanged(cases: Record<string, Observation>, expectedCases: unknown) {
+  assert(isRecordLike(expectedCases), 'The fixture does not have this path')
+  assert.deepEqual(Object.keys(cases).sort(), Object.keys(expectedCases).sort(), 'Callers differ')
+  for (const [caller, { roundTrips, ...answer }] of Object.entries(cases)) {
+    const expected: unknown = expectedCases[caller]
+    assert(isRecordLike(expected))
+    const { roundTrips: allowed, ...expectedAnswer } = expected
+    assert.deepEqual(answer, expectedAnswer, `${caller} gets a different answer`)
+    if (roundTrips === undefined) continue
+    assert(typeof allowed === 'number', `${caller} has no recorded round trips`)
+    assert(roundTrips <= allowed, `${caller} costs ${roundTrips} round trips, up from ${allowed}`)
+  }
+}
 
 async function run() {
+  await seed()
   const paths = await buildPaths()
+  const fixture: unknown = recording ? {} : JSON.parse(await readFile(FIXTURE_PATH, 'utf8'))
+  assert(isRecordLike(fixture), 'The contract fixture is an object')
   for (const target of paths) {
-    const cases: Record<string, Observation> = {
-      owner: await observe(await send(target, owner.apiKey)),
-      workspaceKey: await observe(await send(target, workspaceApiKey)),
-      outsider: await observe(await send(target, outsider.apiKey)),
-      signedOut: await observe(await send(target, null)),
-    }
-    if (target.bad) {
-      cases.badInput = await observe(
-        await send(target, owner.apiKey, target.bad.body ?? target.body, target.bad.path)
-      )
-    }
-    cases.workspaceKey.roundTrips = await countRoundTrips(() => send(target, workspaceApiKey))
-    cases.owner.roundTrips = await countRoundTrips(() => send(target, owner.apiKey))
-    observed[target.name] = cases
+    await check(target.name, async () => {
+      const cases = await observePath(target)
+      observed[target.name] = cases
+      if (!recording) assertUnchanged(cases, fixture[target.name])
+    })
   }
   if (recording) return
-
-  const fixture: unknown = JSON.parse(await readFile(FIXTURE_PATH, 'utf8'))
-  assert(isRecordLike(fixture), 'The contract fixture is an object')
-  assert.deepEqual(Object.keys(observed).sort(), Object.keys(fixture).sort(), 'Paths differ')
-  for (const [name, cases] of Object.entries(observed)) {
-    const expectedCases: unknown = fixture[name]
-    assert(isRecordLike(expectedCases))
-    for (const [caller, { roundTrips, ...answer }] of Object.entries(cases)) {
-      const expected: unknown = expectedCases[caller]
-      assert(isRecordLike(expected), `${name} as ${caller} is not in the fixture`)
-      const { roundTrips: allowed, ...expectedAnswer } = expected
-      try {
-        assert.deepEqual(answer, expectedAnswer)
-      } catch (error) {
-        failures.push(`${name} as ${caller} answers differently: ${getErrorMessage(error)}`)
-      }
-      if (roundTrips !== undefined && typeof allowed === 'number' && roundTrips > allowed) {
-        failures.push(`${name} as ${caller} costs ${roundTrips} round trips, up from ${allowed}`)
-      }
-    }
-  }
+  await check('the fixture has no path the suite no longer asks', async () => {
+    assert.deepEqual(Object.keys(fixture).sort(), paths.map(({ name }) => name).sort())
+  })
 }
 
 try {
-  await seed()
-  await run()
-} catch (error) {
-  failures.push(getErrorMessage(error))
+  await check('the suite ran', run)
 } finally {
-  await cleanup().catch((error) => failures.push(`Cleanup failed: ${getErrorMessage(error)}`))
+  await check('fixtures are removed', cleanup)
   await sql.end()
   await mkdir(dirname(resolve(reportPath)), { recursive: true })
-  await writeFile(reportPath, `${JSON.stringify({ failures, observed }, null, 2)}\n`)
+  await writeFile(reportPath, `${JSON.stringify({ checks, observed }, null, 2)}\n`)
 }
-for (const failure of failures) logger.error(failure)
-if (failures.length > 0) process.exit(1)
+if (checks.some(({ status }) => status === 'failed')) process.exit(1)
 logger.info('API contract holds', { paths: Object.keys(observed).length, recording })
