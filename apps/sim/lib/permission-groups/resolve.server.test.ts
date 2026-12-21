@@ -100,6 +100,19 @@ describe('permission-group resolution under a failed entitlement read', () => {
     await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).resolves.toBeNull()
   })
 
+  it('ignores a group left behind by an organization that is no longer entitled', async () => {
+    mockIsOrganizationGovernanceActive.mockResolvedValue(false)
+    queueTableRows(permissionGroup, [
+      { id: 'group-1', name: 'Stale', isDefault: true, config: { hideTablesTab: true } },
+    ])
+
+    await expect(
+      resolveVerifiedUserAccessControlContext(null, WORKSPACE_ID, ORGANIZATION_ID, {
+        grants: false,
+      })
+    ).resolves.toMatchObject({ entitled: false, permissionGroup: null, config: null })
+  })
+
   it('rechecks entitlement on the caller transaction after an unentitled preflight', async () => {
     const executor = {} as DbOrTx
     mockIsOrganizationGovernanceActive.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
