@@ -22,7 +22,7 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import {
   useOrganizationSearchApps,
   useRevokeOrganizationSearchApp,
-} from '@/hooks/queries/organization-search-apps'
+} from '@/ee/sim-search/hooks/organization-search-apps'
 
 function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`

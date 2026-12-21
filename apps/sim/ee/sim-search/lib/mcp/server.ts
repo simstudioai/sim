@@ -10,18 +10,18 @@ import { admitsPersonalApiKey, type ApplicationOperation } from '@/lib/core/appl
 import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { afterResponse } from '@/lib/core/utils/after-response'
+import { toolError } from '@/lib/mcp/tool-result'
+import { organizationSearchChatOperation } from '@/ee/sim-search/application/chat-operations'
+import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
+import { projectOrganizationToolResult } from '@/ee/sim-search/application/organization-tool-result'
+import { callerErrorMessage } from '@/ee/sim-search/application/organization-tools'
 import {
   ORGANIZATION_TOOL_CATALOG,
   ORGANIZATION_TOOL_NAMES,
   type OrganizationToolEntry,
   type OrganizationToolName,
   organizationToolTitle,
-} from '@/lib/internal/organization-search/catalog'
-import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
-import { toolError } from '@/lib/mcp/tool-result'
-import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
-import { projectOrganizationToolResult } from '@/ee/sim-search/application/organization-tool-result'
-import { callerErrorMessage } from '@/ee/sim-search/application/organization-tools'
+} from '@/ee/sim-search/internal/catalog'
 import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
@@ -233,7 +233,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
           organizationSearchChatOperation,
           ctx.mcpReq.signal,
           async (registry, signal) => {
-            const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
+            const { organizationSearchChat } = await import('@/ee/sim-search/application/chat')
             const result = await organizationSearchChat.execute({
               principal,
               input: {

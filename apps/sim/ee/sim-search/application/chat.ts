@@ -18,18 +18,6 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
-import {
-  createSearchChatAnswerStream,
-  type SearchChatAnswerUpdate,
-} from '@/lib/knowledge/application/chat-answer-stream'
-import {
-  resolveSearchChatCitations,
-  type SearchChatCitation,
-  searchChatEvidence,
-  stripInteractiveCards,
-} from '@/lib/knowledge/application/chat-citations'
-import { API_CHAT_SURFACE, SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
-import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { parseCitationRecord } from '@/lib/mothership/chat/citation-evidence'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
@@ -55,6 +43,18 @@ import {
 } from '@/lib/mothership/request/session/abort'
 import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/explicit-abort'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import {
+  createSearchChatAnswerStream,
+  type SearchChatAnswerUpdate,
+} from '@/ee/sim-search/application/chat-answer-stream'
+import {
+  resolveSearchChatCitations,
+  type SearchChatCitation,
+  searchChatEvidence,
+  stripInteractiveCards,
+} from '@/ee/sim-search/application/chat-citations'
+import { API_CHAT_SURFACE, SEARCH_MCP_CHAT_SURFACE } from '@/ee/sim-search/application/chat-history'
+import { organizationSearchChatOperation } from '@/ee/sim-search/application/chat-operations'
 import { projectOrganizationToolResult } from '@/ee/sim-search/application/organization-tool-result'
 import {
   isResolvedSecretModelContentUnchanged,

@@ -13,7 +13,7 @@ import { expect, it, vi } from 'vitest'
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 
-import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
+import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 
 const mockRefresh = nextNavigationMockFns.router.refresh

@@ -6,7 +6,7 @@ import {
   organizationSearchToolId,
   type OrganizationToolEntry,
   type OrganizationToolName,
-} from '@/lib/internal/organization-search/catalog'
+} from '@/ee/sim-search/internal/catalog'
 import { documentIdList, presentFields } from '@/tools/organization/utils'
 import type {
   InternalToolConfig,

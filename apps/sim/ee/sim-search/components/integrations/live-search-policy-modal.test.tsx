@@ -14,7 +14,7 @@ import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 const mocks = vi.hoisted(() => ({ save: vi.fn() }))
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
-vi.mock('@/hooks/queries/search-integrations', () => ({
+vi.mock('@/ee/sim-search/hooks/search-integrations', () => ({
   useUpdateSearchIntegration: () => ({ mutate: mocks.save }),
 }))
 const mockPush = nextNavigationMockFns.router.push

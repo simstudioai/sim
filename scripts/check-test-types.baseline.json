@@ -677,6 +677,9 @@
     "TS2339": 26,
     "TS2345": 2
   },
+  "apps/sim/ee/sim-search/hooks/search-integrations.test.tsx": {
+    "TS2550": 1
+  },
   "apps/sim/ee/sim-search/lib/mcp/route-handler.test.ts": {
     "TS2345": 1
   },
@@ -861,9 +864,6 @@
   },
   "apps/sim/hooks/queries/organization.test.tsx": {
     "TS2339": 7
-  },
-  "apps/sim/hooks/queries/search-integrations.test.tsx": {
-    "TS2550": 1
   },
   "apps/sim/hooks/queries/table-analytics.test.tsx": {
     "TS2741": 1

@@ -32,9 +32,9 @@ import {
   addModelInputProvenanceToRequest,
   createModelInputProvenanceRequestMetadata,
 } from '@/lib/execution/model-input-provenance'
-import { executeOrganizationSearchTool } from '@/lib/internal/organization-search/execute-tool'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
+import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
 import {
   listLiveSearchAccounts,
   type LiveContributionItem,

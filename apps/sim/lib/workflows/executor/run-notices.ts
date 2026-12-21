@@ -1,6 +1,6 @@
 import { toArray, toRecord } from '@sim/utils/object'
 import type { V2WorkflowRunNotice } from '@/lib/api/contracts/v2/workflows'
-import { organizationSearchToolId } from '@/lib/internal/organization-search/catalog'
+import { organizationSearchToolId } from '@/ee/sim-search/internal/catalog'
 import { isWorkflowBlockType } from '@/executor/constants'
 import type { BlockLog } from '@/executor/types'
 

@@ -25,12 +25,12 @@ import {
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { SearchSourceSetup } from '@/ee/sim-search/components/integrations/search-source-setup'
+import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { getSearchConnectionLabels } from '@/ee/sim-search/lib/connection-labels'
 import { getConnectorAccessAvailability } from '@/ee/sim-search/lib/connectors'
 import { searchSetupAccessParam, searchSetupParam } from '@/ee/sim-search/lib/params'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
-import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 

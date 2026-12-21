@@ -21,8 +21,8 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptSecret } from '@/lib/core/security/encryption'
-import { executeOrganizationSearchTool } from '@/lib/internal/organization-search/execute-tool'
 import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
+import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
 import type { ExecutorDelegationOrigin, SlackAsk } from '@/executor/types'
 
 const { mockSlack } = vi.hoisted(() => ({ mockSlack: vi.fn() }))

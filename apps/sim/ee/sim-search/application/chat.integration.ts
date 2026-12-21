@@ -21,7 +21,7 @@ import {
   organizationAuthorizationMockFns,
 } from '@sim/testing/mocks/organization-authorization.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
+import { SEARCH_MCP_CHAT_SURFACE } from '@/ee/sim-search/application/chat-history'
 
 vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
@@ -40,8 +40,8 @@ import { db } from '@sim/db'
 import { copilotChats, copilotMessages, organization, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { organizationSearchChat } from '@/lib/knowledge/application/chat'
 import type { OrchestratorResult } from '@/lib/mothership/request/types'
+import { organizationSearchChat } from '@/ee/sim-search/application/chat'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const { mockRunHeadlessCopilotLifecycle } = mothershipHeadlessLifecycleMockFns

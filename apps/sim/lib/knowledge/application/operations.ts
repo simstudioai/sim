@@ -12,7 +12,7 @@ import {
   defineWorkspaceOperation,
   type WorkspaceOperation,
 } from '@/lib/core/application/workspace-operation'
-import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
+import { organizationSearchChatOperation } from '@/ee/sim-search/application/chat-operations'
 
 export type ScopedKnowledgeOperation<O extends WorkspaceOperation = WorkspaceOperation> = O & {
   readonly organizationOperation: OrganizationOperation

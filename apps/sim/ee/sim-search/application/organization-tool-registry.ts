@@ -3,21 +3,21 @@ import type { z } from 'zod'
 import type { ApplicationOperation } from '@/lib/core/application'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
-import {
-  ORGANIZATION_TOOL_CATALOG as catalog,
-  type OrganizationToolName,
-} from '@/lib/internal/organization-search/catalog'
 import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
-import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { getPerson, listPeople } from '@/lib/people/application/use-cases'
 import { searchDirectoryPeople } from '@/lib/people/directory-lookup'
+import { listMyChatHistory } from '@/ee/sim-search/application/chat-history'
 import { searchExperts } from '@/ee/sim-search/application/experts'
 import {
   organizationToolActivitySurface,
   readOrganizationDocuments,
   searchOrganizationSources,
 } from '@/ee/sim-search/application/organization-tools'
+import {
+  ORGANIZATION_TOOL_CATALOG as catalog,
+  type OrganizationToolName,
+} from '@/ee/sim-search/internal/catalog'
 import { listMyActivity } from '@/ee/sim-search/live/activity'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 

@@ -8,13 +8,13 @@ import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import {
   liveSearchProviderForCredential,
   supportsLiveSearchMode,
 } from '@/ee/sim-search/live/provider-catalog'
 import { useAuthorizedApps } from '@/hooks/queries/oauth-provider'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
-import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 
 type StepId = 'connect-integration' | 'connect-sim-search'
 

@@ -73,7 +73,7 @@ vi.mock('@/ee/sim-search/live/application', async (importOriginal) => ({
   searchLiveKnowledge: { execute: hoisted.liveSearch },
   readLiveDocument: { execute: hoisted.liveRead },
 }))
-vi.mock('@/lib/knowledge/application/chat', () => ({
+vi.mock('@/ee/sim-search/application/chat', () => ({
   organizationSearchChat: { execute: hoisted.chat },
 }))
 

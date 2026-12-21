@@ -1,10 +1,4 @@
 import {
-  resolveSearchChatCitations,
-  searchChatEvidence,
-  settledAnswerPrefix,
-  stripInteractiveCards,
-} from '@/lib/knowledge/application/chat-citations'
-import {
   MothershipStreamV1EventType,
   MothershipStreamV1TextChannel,
 } from '@/lib/mothership/generated/mothership-stream-v1'
@@ -13,6 +7,12 @@ import {
   isToolResultStreamEvent,
 } from '@/lib/mothership/request/session/contract'
 import type { StreamEvent, ToolCallSummary } from '@/lib/mothership/request/types'
+import {
+  resolveSearchChatCitations,
+  searchChatEvidence,
+  settledAnswerPrefix,
+  stripInteractiveCards,
+} from '@/ee/sim-search/application/chat-citations'
 import { isResolvedSecretModelContentUnchanged } from '@/executor/utils/resolved-secret-content-projection'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 

@@ -34,6 +34,10 @@ import {
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
 import {
+  useSearchIntegrations,
+  useUpdateSearchIntegration,
+} from '@/ee/sim-search/hooks/search-integrations'
+import {
   defaultLiveSearchPolicy,
   LIVE_SEARCH_SCOPE_FIELDS,
   LIVE_SEARCH_SERVICE_PROVIDERS,
@@ -46,10 +50,6 @@ import {
 } from '@/ee/sim-search/live/source-catalog'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
-import {
-  useSearchIntegrations,
-  useUpdateSearchIntegration,
-} from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 export function LiveSearchSettings() {

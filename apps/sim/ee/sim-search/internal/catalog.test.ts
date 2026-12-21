@@ -5,11 +5,11 @@
 import { toArray, toRecord } from '@sim/utils/object'
 import { describe, expect, it } from 'vitest'
 import type { ApplicationOperation } from '@/lib/core/application'
+import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
 import {
   ORGANIZATION_TOOL_NAMES,
   type OrganizationToolName,
-} from '@/lib/internal/organization-search/catalog'
-import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
+} from '@/ee/sim-search/internal/catalog'
 
 /** Inputs that steer a tool to each operation it can perform. */
 const INPUTS: Partial<Record<OrganizationToolName, unknown[]>> = {

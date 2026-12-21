@@ -35,7 +35,7 @@ const target = {
   optionId: 'gmail-option',
 } as const
 vi.mock('@tanstack/react-query', () => reactQueryMock)
-vi.mock('@/hooks/queries/personal-search-integrations', () => ({
+vi.mock('@/ee/sim-search/hooks/personal-search-integrations', () => ({
   personalSearchIntegrationKeys: { lists: () => ['personal-integrations', 'list'] },
   useConnectPersonalSearchIntegration: () => ({ mutateAsync: m.mutate, isPending: false }),
   usePersonalSearchIntegrations: (query: { completionId?: string }) => ({

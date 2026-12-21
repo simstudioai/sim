@@ -19,14 +19,14 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
-import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citations'
-import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
 import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { stripInteractiveCards } from '@/ee/sim-search/application/chat-citations'
+import { listMyChatHistoryOperation } from '@/ee/sim-search/application/chat-operations'
 
 const DAY_MS = 86_400_000
 const MAX_WINDOW_DAYS = 92

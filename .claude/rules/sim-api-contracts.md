@@ -6,6 +6,7 @@ paths:
   - "apps/sim/lib/**/application/**"
   - "apps/sim/ee/**/application/**"
   - "apps/sim/hooks/queries/**"
+  - "apps/sim/ee/*/hooks/**"
 ---
 
 # API Contracts and Routes
@@ -27,7 +28,7 @@ Whole-file allowlists for routes that legitimately import Zod for non-boundary r
 
 A small number of legitimate exceptions are tolerated when annotated. The audit recognizes four forms:
 
-- `// boundary-raw-fetch: <reason>` — directly above a raw `fetch(` inside `apps/sim/hooks/queries/**` or any other source under `apps/sim/**` (outside an API route handler) that targets a same-origin `/api/...` URL. Only for streaming responses, binary downloads, multipart uploads, signed-URL flows, OAuth redirects, and external-origin requests.
+- `// boundary-raw-fetch: <reason>` — directly above a raw `fetch(` inside `apps/sim/hooks/queries/**`, `apps/sim/ee/<feature>/hooks/**`, or any other source under `apps/sim/**` (outside an API route handler) that targets a same-origin `/api/...` URL. Only for streaming responses, binary downloads, multipart uploads, signed-URL flows, OAuth redirects, and external-origin requests.
 - `// double-cast-allowed: <reason>` — directly above an `as unknown as X` cast outside test files.
 - `// boundary-raw-json: <reason>` — directly above a raw `await request.json()` / `await req.json()` read (or the multi-line `await request.clone().json()` shim variant) in a route handler. Only when the body is a JSON-RPC envelope, a tolerant `.catch(() => ({}))` parse, or otherwise cannot go through `parseRequest`.
 - `// untyped-response: <reason>` — directly above a `schema: z.unknown()` / `schema: z.object({}).passthrough()` / `schema: z.record(z.string(), z.unknown())` response declaration (or a simple alias to one of those) in a contract file. Only when the response body is genuinely opaque (user-supplied data, third-party passthrough).

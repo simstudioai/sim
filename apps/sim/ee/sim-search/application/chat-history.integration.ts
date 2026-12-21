@@ -43,7 +43,7 @@ import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspac
 import {
   listMyChatHistory,
   SEARCH_MCP_CHAT_SURFACE,
-} from '@/lib/knowledge/application/chat-history'
+} from '@/ee/sim-search/application/chat-history'
 
 const organizationId = generateId()
 const otherOrganizationId = generateId()

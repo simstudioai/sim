@@ -15,9 +15,9 @@ import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-hi
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { handleExternalLinkClick } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
+import { useRecordSearchOpen } from '@/ee/sim-search/hooks/search-activity'
+import { useRecordSearchHistory } from '@/ee/sim-search/hooks/search-history'
 import { isLiveSearchProviderId } from '@/ee/sim-search/live/provider-catalog'
-import { useRecordSearchOpen } from '@/hooks/queries/search-activity'
-import { useRecordSearchHistory } from '@/hooks/queries/search-history'
 
 interface SourceHistoryContextValue {
   recordSource: (source: ViewedSearchSource) => void

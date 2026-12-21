@@ -44,11 +44,11 @@ vi.mock('@/lib/mothership/request/session/explicit-abort', () => ({
   requestExplicitStreamAbort: mocks.explicitAbort,
 }))
 
-import { organizationSearchChat } from '@/lib/knowledge/application/chat'
+import { organizationSearchChat } from '@/ee/sim-search/application/chat'
 import {
   resolveSearchChatCitations,
   searchChatEvidence,
-} from '@/lib/knowledge/application/chat-citations'
+} from '@/ee/sim-search/application/chat-citations'
 
 const persistTurn = mothershipChatMessagesMockFns.mockPersistCopilotChatTurn
 

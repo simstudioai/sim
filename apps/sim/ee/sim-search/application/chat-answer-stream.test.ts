@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import type { StreamEvent } from '@/lib/mothership/request/types'
 import {
   createSearchChatAnswerStream,
   type SearchChatAnswerUpdate,
-} from '@/lib/knowledge/application/chat-answer-stream'
+} from '@/ee/sim-search/application/chat-answer-stream'
 import {
   resolveSearchChatCitations,
   searchChatEvidence,
   stripInteractiveCards,
-} from '@/lib/knowledge/application/chat-citations'
-import type { StreamEvent } from '@/lib/mothership/request/types'
+} from '@/ee/sim-search/application/chat-citations'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const output = {

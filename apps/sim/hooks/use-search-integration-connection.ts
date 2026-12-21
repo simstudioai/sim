@@ -24,12 +24,12 @@ import {
 } from '@/lib/knowledge/search/connection-attempt'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
-import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 import {
   useConnectPersonalSearchIntegration,
   usePersonalSearchIntegrations,
-} from '@/hooks/queries/personal-search-integrations'
+} from '@/ee/sim-search/hooks/personal-search-integrations'
+import { SEARCH_CONNECTORS } from '@/ee/sim-search/lib/connectors'
+import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 
 interface SearchIntegrationConnectionProps {
   organizationId: string

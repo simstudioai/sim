@@ -33,6 +33,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { getSearchConnectionLabels } from '@/ee/sim-search/lib/connection-labels'
 import { getConnectorAccessAvailability, SEARCH_SOURCE_TYPES } from '@/ee/sim-search/lib/connectors'
 import {
@@ -42,7 +43,6 @@ import {
 } from '@/ee/sim-search/lib/params'
 import { defaultLiveSearchPolicy } from '@/ee/sim-search/live/policy-schema'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
-import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 const AddConnectorModal = dynamic(

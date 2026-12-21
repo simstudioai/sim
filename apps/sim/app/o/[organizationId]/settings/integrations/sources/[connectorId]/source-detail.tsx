@@ -25,13 +25,13 @@ import {
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { describeSearchSource } from '@/ee/sim-search/lib/source-identity'
 import {
   isConnectorSyncingOrPending,
   useConnectorDetail,
   useSearchIndex,
 } from '@/hooks/queries/kb/connectors'
-import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 
 interface OrganizationSourceDetailProps {

@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { connectorDisplayName } from '@/ee/sim-search/lib/connectors'
 import { searchSetupParam, serializeSearchSetup } from '@/ee/sim-search/lib/params'
 import {
@@ -29,7 +30,6 @@ import {
   normalizeLiveSearchPolicy,
 } from '@/ee/sim-search/live/policy-schema'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
-import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
 
 interface LiveSearchPolicyModalProps {
   organizationId: string

@@ -3,7 +3,7 @@ import {
   resolveSearchChatCitations,
   searchChatEvidence,
   stripInteractiveCards,
-} from '@/lib/knowledge/application/chat-citations'
+} from '@/ee/sim-search/application/chat-citations'
 
 describe('stripInteractiveCards', () => {
   it('removes a JSON card, including closing markers inside its strings', () => {
