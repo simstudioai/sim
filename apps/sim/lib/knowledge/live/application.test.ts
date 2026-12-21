@@ -1061,6 +1061,15 @@ describe('authorized live retrieval', () => {
         status: 'unavailable',
         message: 'The source filter leaves jira out',
       },
+      {
+        name: 'a source the source filter excludes, connected or not',
+        query: { provider: 'jira' as const, query: 'launch' },
+        accounts: [slackAccount],
+        approvals: new Map([['jira', true]]),
+        source: 'slack',
+        status: 'unavailable',
+        message: 'The source filter leaves jira out',
+      },
     ]
     it.each(cases)(
       'tells the caller what to do about $name',

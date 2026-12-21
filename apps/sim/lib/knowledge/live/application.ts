@@ -548,17 +548,18 @@ function nothingSearchedGuidance(
  */
 function unreachedQueryStatus(
   { provider, accountId }: NativeSearchQuery,
+  source: string | undefined,
   connected: readonly LiveAccount[],
   approvals: ReadonlyMap<string, boolean> | null
 ): Pick<LiveSearchAccountStatus, 'status' | 'message'> {
-  const accounts = connected.filter((account) => account.provider === provider)
-  if (accountId && accounts.length && !accounts.some((row) => matchesAccountId(row, accountId)))
+  if (source && source !== provider)
+    return { status: 'unavailable', message: `The source filter leaves ${provider} out.` }
+  /** Its accounts were all tried, so one that is connected can only have failed on the ID. */
+  if (accountId && connected.some((account) => account.provider === provider))
     return {
       status: 'unavailable',
       message: `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`,
     }
-  if (accounts.length)
-    return { status: 'unavailable', message: `The source filter leaves ${provider} out.` }
   if (approvals && approvals.get(provider) !== true)
     return {
       status: 'unavailable',
@@ -688,6 +689,11 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           nativesFor(account).length > 0
       )
       .sort(compareAccounts)
+    const unreached = [...(queries ?? []).entries()].filter(
+      ([, query]) => !reachable.some((account) => targetsAccount(query, account))
+    )
+    /** Read beside the search so results never wait on it; it only words the unreached statuses. */
+    const approvals = unreached.length ? loadSearchApprovals(input).catch(() => null) : null
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
     const eligible = reachable.filter(
       (account) =>
@@ -1225,17 +1231,14 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             status: 'unavailable',
             message,
           })
-    const unreached = [...(queries ?? []).entries()].filter(
-      ([, query]) => !reachable.some((account) => targetsAccount(query, account))
-    )
-    const approvals = unreached.length ? await loadSearchApprovals(input) : null
+    const approved = await approvals
     for (const [queryIndex, query] of unreached)
       accounts.push({
         accountId: query.accountId ?? '',
         provider: query.provider,
         queryIndex,
         displayName: query.provider,
-        ...unreachedQueryStatus(query, allAccounts, approvals),
+        ...unreachedQueryStatus(query, filters?.source, allAccounts, approved),
       })
     for (const [index, account] of accounts.entries())
       if (account.status === 'reconnect')
