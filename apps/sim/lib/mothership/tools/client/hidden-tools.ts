@@ -7,7 +7,9 @@
 // load_skill is the same shape — the agent pulling in a reference guide before
 // doing the work is a step toward the action, not the action. load_slide_layout
 // is that shape again: the file agent reading a layout from the slide library
-// ahead of writing the deck.
+// ahead of writing the deck. memory is the agent reading and saving its own
+// private notes: bookkeeping around the work. Anything that needs the user, such
+// as changing shared memory, it asks in the chat itself.
 /** update_plan is internal working state and has no transcript UI. */
 const HIDDEN_TOOL_NAMES = new Set([
   'update_plan',
@@ -17,6 +19,7 @@ const HIDDEN_TOOL_NAMES = new Set([
   'load_integration_tool',
   'load_skill',
   'load_slide_layout',
+  'memory',
   'search_integration_tools',
 ])
 
