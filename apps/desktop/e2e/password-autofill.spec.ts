@@ -719,8 +719,8 @@ test.describe('saved password autofill', () => {
    * Opens the echoing sign-in from the URL bar of a chat whose agent has not run a browser tool,
    * so whatever the user does there happens before the agent's first action.
    */
-  async function openBeforeAgent(): Promise<string> {
-    const url = `${fixture.site}/login?echo=1&before=1`
+  async function openBeforeAgent(tab = '1'): Promise<string> {
+    const url = `${fixture.site}/login?echo=1&before=${tab}`
     await hideBrowserPanel(host, SCOPE)
     await attachBrowserPanel(host, FRESH_SCOPE, 130)
     await panelAction(host, FRESH_SCOPE, { action: 'navigate', url })
@@ -732,11 +732,11 @@ test.describe('saved password autofill', () => {
   }
 
   /** The agent's first actions in that chat: find the sign-in tab, move to it, read it. */
-  async function firstAgentRead(): Promise<string> {
+  async function firstAgentRead(tab = '1'): Promise<string> {
     const { tabs } = (await authorizer.execute(host, FRESH_SCOPE, 'browser_list_tabs', {})) as {
       tabs: { tabId: string; url: string }[]
     }
-    const login = tabs.find(({ url }) => url.includes('before=1'))
+    const login = tabs.find(({ url }) => url.includes(`before=${tab}`))
     if (!login) throw new Error('The sign-in tab is missing')
     await authorizer.execute(host, FRESH_SCOPE, 'browser_switch_tab', { tabId: login.tabId })
     return JSON.stringify(await authorizer.execute(host, FRESH_SCOPE, 'browser_snapshot', {}))
@@ -766,6 +766,28 @@ test.describe('saved password autofill', () => {
     const read = await firstAgentRead()
     expect(read).toContain('Your password is [redacted]')
     expect(read).not.toContain('typed-secret')
+  })
+
+  test('a password retyped after a revealed field was submitted stays out of what it reads', async () => {
+    const url = await openBeforeAgent('2')
+    await userInput(app, url, '#pass', 'first-try-1')
+    // The page's reveal toggle: a plain text field with no password hint left on it.
+    await inPage(
+      app,
+      url,
+      '(() => { const field = document.getElementById("pass"); field.removeAttribute("autocomplete"); field.type = "text" })()'
+    )
+    await userInput(app, url, 'button')
+    await expect.poll(() => inPage<string>(app, url, 'document.body.dataset.submitted')).toBe('yes')
+    await inPage(app, url, 'document.getElementById("pass").value = ""')
+    await userInput(app, url, '#pass', 'second-try-2')
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+      .toBe('Your password is second-try-2')
+
+    const read = await firstAgentRead('2')
+    expect(read).toContain('Your password is [redacted]')
+    expect(read).not.toContain('second-try')
   })
 
   test('the agent never fills a form that would put the password in the address', async () => {
