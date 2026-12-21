@@ -10,7 +10,7 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { settledAnswerPrefix, stripInteractiveCards } from '@/lib/mothership/chat/answer-text'
+import { searchableAnswerText } from '@/lib/mothership/chat/answer-text'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
@@ -88,11 +88,7 @@ function decodeCursor(value: string): Cursor {
 
 /** Only assistant answers contain generated markup. A user can ask about the literal tags. */
 function visibleText({ text, role }: MessageRow): string {
-  // Remove complete cards before checking for tags cut off by the indexed prefix.
-  const prose =
-    role === 'user'
-      ? text
-      : settledAnswerPrefix(stripInteractiveCards(text).replace(/<source>[\s\S]*?<\/source>/g, ' '))
+  const prose = role === 'user' ? text : searchableAnswerText(text)
   return prose.replace(/\s+/g, ' ').trim()
 }
 

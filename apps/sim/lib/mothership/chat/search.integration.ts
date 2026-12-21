@@ -217,9 +217,10 @@ describe('organization chat search', () => {
   it('excludes citation payloads even when truncated or beside a visible hit', async () => {
     const hidden = await chat()
     await say(hidden, '<source>{"id":"classified"}</source>')
+    await say(hidden, '<source>{"id":"</source> classified"}</source>')
     await say(hidden, 'Summary <source>{"id":"classified')
     const visible = await chat()
-    await say(visible, 'Classified report <source>{"id":"secret"}</source>')
+    await say(visible, 'Classified <source>{"id":"</source> secret"}</source> report')
     const page = await search('classified')
     expect(ids(page)).toEqual([visible])
     expect(page.chats[0]?.snippet?.text).toBe('Classified report')

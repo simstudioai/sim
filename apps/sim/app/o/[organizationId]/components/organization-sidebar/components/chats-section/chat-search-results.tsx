@@ -17,8 +17,12 @@ function chatSearchHref(organizationId: string, match: Pick<ChatSearchMatch, 'id
     : organizationRoutes(organizationId).chat(match.id)
 }
 
+interface SnippetProps {
+  snippet: NonNullable<ChatSearchMatch['snippet']>
+}
+
 /** The snippet as text, its matched words drawn in the body color against muted surroundings. */
-function Snippet({ snippet }: { snippet: NonNullable<ChatSearchMatch['snippet']> }) {
+function Snippet({ snippet }: SnippetProps) {
   const parts: ReactNode[] = []
   let at = 0
   for (const [start, end] of snippet.highlights) {

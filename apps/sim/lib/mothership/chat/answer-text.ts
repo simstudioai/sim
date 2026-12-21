@@ -11,6 +11,7 @@ const CLOSED_CARD = new RegExp(
 const UNCLOSED_CARD = new RegExp(
   `<(${CARD_TAGS})>(?![\\s\\S]*</\\1>)\\s*(?:\\{\\s*"|\\[\\s*[{"])[\\s\\S]*$`
 )
+const CLOSED_SOURCE = new RegExp(`<source>(?:${JSON_STRING}|[^"<])*</source>`, 'g')
 const THINKING = /<thinking>[\s\S]*?<\/thinking>/g
 /** Every tag whose text leaves the answer, or becomes a link, once the tag is closed. */
 const REWRITTEN_TAGS = [...CARD_TAGS.split('|'), 'thinking', 'source']
@@ -58,4 +59,11 @@ export function settledAnswerPrefix(content: string): string {
   return last !== -1 && REWRITTEN_TAGS.some((tag) => `<${tag}>`.startsWith(tail))
     ? content.slice(0, last)
     : content
+}
+
+/** Strip complete payloads before checking for a tag cut off by the indexed text limit. */
+export function searchableAnswerText(content: string): string {
+  const prose = stripInteractiveCards(content).replace(CLOSED_SOURCE, ' ')
+  const unfinishedSource = prose.indexOf('<source>')
+  return settledAnswerPrefix(unfinishedSource < 0 ? prose : prose.slice(0, unfinishedSource))
 }
