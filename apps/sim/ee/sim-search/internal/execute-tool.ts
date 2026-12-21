@@ -108,8 +108,9 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
               )
           )
       )
-    /** A chat's own tool call belongs to the chat's answer, not to a workflow. */
-    if (request.context.copilotToolExecution) return await run()
+    /** An Assistant's own tool call belongs to the answer it is writing. */
+    if (request.context.copilotToolExecution && request.context.requestMode === 'assistant')
+      return await run()
     return await trackSearchRequest(
       {
         principal,

@@ -495,7 +495,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readSearchRequests,
       operationId: 'getOrganizationSearchRequests',
       summary: 'Get organization Search requests',
-      description: `Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed, cancelled, refused and rate-limited requests are included. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed and cancelled requests are included; API calls rejected before the search starts, such as rate-limited ones, are not. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -525,7 +525,7 @@ export const organizationUsageOpenApiRoutes = [
           {
             data: {
               groupBy: 'member',
-              window: { start: '2026-12-01T00:00:00.000Z', end: '2026-12-31T00:00:00.000Z' },
+              window: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
               rows: [
                 {
                   id: 'user-123',

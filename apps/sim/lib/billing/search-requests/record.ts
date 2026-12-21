@@ -131,7 +131,8 @@ export async function closeAbandonedSearchAnswers(): Promise<number> {
   const closed = await db.execute(sql`
     UPDATE ${organizationSearchRequest} request
     SET outcome = CASE run.status WHEN 'complete' THEN 'success' WHEN 'cancelled' THEN 'cancelled' ELSE 'error' END,
-        completed_at = coalesce(run.completed_at AT TIME ZONE 'UTC', now())
+        completed_at = coalesce(run.completed_at AT TIME ZONE 'UTC', now()),
+        duration_ms = greatest(0, least(2147483647, extract(epoch FROM coalesce(run.completed_at AT TIME ZONE 'UTC', now()) - abandoned.created_at) * 1000))::integer
     FROM ${organizationSearchRequest} abandoned
     LEFT JOIN ${copilotRuns} run ON run.stream_id = abandoned.id
     WHERE request.id = abandoned.id

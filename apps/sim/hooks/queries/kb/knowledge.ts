@@ -1218,7 +1218,6 @@ export function useWorkspaceKnowledgeSearch(
           filters,
           topK,
           ...(options?.nativeQueries ? { nativeQueries: options.nativeQueries } : {}),
-          ...(options?.reuseFreshResult ? { reopened: true } : {}),
         },
         signal
       ),

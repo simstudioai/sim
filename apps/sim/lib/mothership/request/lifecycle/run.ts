@@ -15,6 +15,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import { closeSearchAnswer, linkSearchAnswerCost } from '@/lib/billing/search-requests/record'
+import { endsWithUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import { env } from '@/lib/core/config/env'
 import { isCopilotToolPermissionsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withFileOwnerContext } from '@/lib/mothership/application/file-owner-context'
@@ -690,7 +691,7 @@ export async function runCopilotLifecycle(
         succeeded &&
         execContext.requestMode === 'assistant' &&
         context.messageId &&
-        context.accumulatedContent.includes('<usage_upgrade>')
+        endsWithUsageUpgradeTag(context.accumulatedContent)
       )
         await closeSearchAnswer(context.messageId, 'refused')
 

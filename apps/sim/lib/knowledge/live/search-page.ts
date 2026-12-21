@@ -1,24 +1,18 @@
-import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { organizationSearchRequest, workspace } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { hmacSha256Hex } from '@sim/security/hmac'
+import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, gte } from 'drizzle-orm'
 import { appSearchSurface, trackSearchRequest } from '@/lib/billing/search-requests/track'
-import type { OperationUseCase } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
-import {
-  type LiveKnowledgeSearchData,
-  type LiveSearchInput,
-  searchLiveKnowledge,
-} from '@/lib/knowledge/live/application'
+import { type LiveSearchInput, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+
+const logger = createLogger('SearchPage')
 
 /** The page loads its results again when it is revisited; within this window that is one search. */
 const REPEAT_WINDOW_MS = 60_000
-
-type SearchPageInput = LiveSearchInput & {
-  /** The results of a search saved in a chat, loaded again rather than asked for. */
-  reopened?: boolean
-}
 
 /** The page derives a relative date range from when it loaded, so its dates count by day. */
 function searchedFilters(filters: LiveSearchInput['filters']) {
@@ -57,35 +51,37 @@ async function searchedOrganization(input: LiveSearchInput): Promise<string | nu
   return row?.organizationId ?? null
 }
 
-/** A search from the Search page: a live search, recorded as one of its organization's requests. */
-export const searchFromSearchPage: OperationUseCase<
-  typeof searchLiveKnowledge.operation,
-  SearchPageInput,
-  LiveKnowledgeSearchData
-> = {
-  operation: searchLiveKnowledge.operation,
-  async execute({ input: { reopened, ...input }, ...call }) {
-    const run = () => searchLiveKnowledge.execute({ ...call, input })
-    const organizationId = reopened ? null : await searchedOrganization(input)
-    if (!organizationId) return run()
+/**
+ * How a page search is recorded, or undefined when it belongs to no organization. A lookup that
+ * fails leaves the search unrecorded rather than refused.
+ */
+async function searchRecord(principal: Principal, input: LiveSearchInput) {
+  try {
+    const organizationId = await searchedOrganization(input)
+    if (!organizationId) return undefined
+    const surface = appSearchSurface()
     const id = await searchIdentity([
-      resolvePrincipalSubjectUserId(call.principal),
+      resolvePrincipalSubjectUserId(principal),
+      surface,
       input.organizationId ?? input.workspaceId,
       input.query,
       input.topK,
       searchedFilters(input.filters),
       input.nativeQueries,
     ])
-    return trackSearchRequest(
-      {
-        id,
-        principal: call.principal,
-        organizationId,
-        type: 'search',
-        surface: appSearchSurface(),
-        signal: input.signal,
-      },
-      run
-    )
+    return { id, principal, organizationId, type: 'search', surface, signal: input.signal } as const
+  } catch (error) {
+    logger.error('Page search will not be recorded', { error: getErrorMessage(error) })
+    return undefined
+  }
+}
+
+/** A search from the Search page: a live search, recorded as one of its organization's requests. */
+export const searchFromSearchPage: typeof searchLiveKnowledge = {
+  operation: searchLiveKnowledge.operation,
+  async execute(call) {
+    const record = await searchRecord(call.principal, call.input)
+    const run = () => searchLiveKnowledge.execute(call)
+    return record ? trackSearchRequest(record, run) : run()
   },
 }

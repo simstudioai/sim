@@ -17,9 +17,8 @@ export const POST = defineInternalJsonRoute({
       'Provider limits apply independently to each user grant; requests have bounded fanout and deadlines',
   }),
   errorPolicy: internalKnowledgeErrorPolicies.search,
-  mapInput: ({ body: { reopened, ...search } }, { request }) => ({
-    ...search,
-    reopened,
+  mapInput: ({ body }, { request }) => ({
+    ...body,
     signal: request.signal,
     surface: 'dashboard' as const,
     activitySurface: 'search' as const,
