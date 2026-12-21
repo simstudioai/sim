@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
   approvals: vi.fn(),
+  providerEnabled: vi.fn(),
   resolveAccount: vi.fn(),
   search: vi.fn(),
   mcpCall: vi.fn(),
@@ -72,6 +73,9 @@ vi.mock('@/lib/knowledge/live/coda-mcp', () => ({
 }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
+vi.mock('@/lib/knowledge/live/provider-rollout', () => ({
+  isSearchProviderEnabled: mocks.providerEnabled,
+}))
 vi.mock('@/lib/knowledge/live/accounts', () => ({
   listLiveAccounts: mocks.accounts,
   loadSearchApprovals: mocks.approvals,
@@ -154,6 +158,7 @@ describe('authorized live retrieval', () => {
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
     mocks.accounts.mockResolvedValue([account])
     mocks.approvals.mockResolvedValue(null)
+    mocks.providerEnabled.mockResolvedValue(true)
     mocks.resolveAccount.mockResolvedValue({ account, accessToken: 'secret' })
     mocks.search.mockResolvedValue({ documents: [document] })
     mocks.read.mockResolvedValue(document)
@@ -1037,6 +1042,15 @@ describe('authorized live retrieval', () => {
         message: 'has not approved jira',
       },
       {
+        name: 'a source not offered where they are searching',
+        query: { provider: 'zoom' as const, query: 'launch' },
+        accounts: [slackAccount],
+        approvals: null,
+        disabled: true,
+        status: 'unavailable',
+        message: 'zoom is not available for Search here',
+      },
+      {
         name: 'a source only admins connect',
         query: { provider: 'gitlab' as const, query: 'launch' },
         accounts: [slackAccount],
@@ -1073,7 +1087,8 @@ describe('authorized live retrieval', () => {
     ]
     it.each(cases)(
       'tells the caller what to do about $name',
-      async ({ query, accounts, approvals, source, status, message }) => {
+      async ({ query, accounts, approvals, disabled, source, status, message }) => {
+        if (disabled) mocks.providerEnabled.mockResolvedValue(false)
         mocks.accounts.mockResolvedValue(accounts)
         mocks.approvals.mockResolvedValue(approvals)
         const result = await searchLiveKnowledge.execute({
