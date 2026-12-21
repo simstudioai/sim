@@ -1,11 +1,29 @@
 {
   "namespace": "legacy.zoominfo",
   "methods": {
+    "ask_account_question": "askAccountQuestion",
     "enrich_companies": "enrichCompanies",
     "enrich_contacts": "enrichContacts",
+    "enrich_corporate_hierarchy": "enrichCorporateHierarchy",
+    "enrich_hashtags": "enrichHashtags",
+    "enrich_intent": "enrichIntent",
+    "enrich_news": "enrichNews",
+    "enrich_org_chart": "enrichOrgChart",
+    "enrich_scoops": "enrichScoops",
+    "enrich_technologies": "enrichTechnologies",
+    "find_similar_companies": "findSimilarCompanies",
+    "find_similar_contacts": "findSimilarContacts",
+    "get_account_summary": "getAccountSummary",
+    "get_company_insights": "getCompanyInsights",
+    "get_usage": "getUsage",
+    "lookup_data": "lookupData",
+    "lookup_enrich_fields": "lookupEnrichFields",
+    "lookup_search_fields": "lookupSearchFields",
+    "recommend_contacts": "recommendContacts",
     "search_companies": "searchCompanies",
     "search_contacts": "searchContacts",
     "search_intent": "searchIntent",
-    "search_news": "searchNews"
+    "search_news": "searchNews",
+    "search_scoops": "searchScoops"
   }
 }
