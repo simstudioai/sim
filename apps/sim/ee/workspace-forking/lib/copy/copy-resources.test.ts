@@ -1124,7 +1124,7 @@ describe('planForkMappedKbDocumentCopies', () => {
       id: string
       knowledgeBaseId: string
       storageKey: string | null
-      archivedAt: Date | null
+      finished: boolean
       deletedAt: Date | null
     }> = []
   ) {

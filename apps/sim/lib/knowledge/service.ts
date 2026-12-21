@@ -1079,8 +1079,7 @@ export async function restoreKnowledgeBase(
     throw new KnowledgeBaseNotFoundError(knowledgeBaseId)
   }
 
-  const { deletedAt } = kb
-  if (!deletedAt) {
+  if (!kb.deletedAt) {
     throw new OrchestrationError('conflict', 'Knowledge base is not archived')
   }
 
@@ -1122,9 +1121,14 @@ export async function restoreKnowledgeBase(
     try {
       await db.transaction(async (tx) => {
         if (kb.organizationId) await lockOrganizationSearchApproval(tx, kb.organizationId)
-        await tx.execute(
-          sql`SELECT 1 FROM knowledge_base WHERE id = ${knowledgeBaseId} FOR NO KEY UPDATE`
-        )
+        const [locked] = await tx
+          .select({ deletedAt: knowledgeBase.deletedAt })
+          .from(knowledgeBase)
+          .where(eq(knowledgeBase.id, knowledgeBaseId))
+          .for('no key update')
+        if (!locked?.deletedAt) {
+          throw new OrchestrationError('conflict', 'Knowledge base is not archived')
+        }
 
         attemptedRestoreName = await generateRestoreName(kb.name, async (candidate) => {
           if (!kb.workspaceId) return false
@@ -1171,7 +1175,7 @@ export async function restoreKnowledgeBase(
               or(
                 isNotNull(document.storageKey),
                 ne(document.fileUrl, ''),
-                eq(document.archivedAt, deletedAt)
+                eq(document.archivedAt, locked.deletedAt)
               ),
               notExists(
                 tx

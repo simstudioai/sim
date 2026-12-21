@@ -107,9 +107,8 @@ function clearFailedSubBlockReferences(
  * A failed document's placeholder is dropped FIRST, with its mapping, and its references cleared only
  * once it is gone: another sync may be copying the same document, and the drop decides between them.
  * A copy the other sync has finished stays, with its mapping and references; an unfinished one loses
- * all three. References a failed clear then leaves are
- * no worse off: an archived placeholder already reads as missing, and the next sync copies the
- * document under the same id.
+ * all three. References a failed clear then leaves are no worse off: an archived placeholder already
+ * reads as missing, and the next sync copies the document under the same id.
  *
  * Returns `{ cleared, clearingFailed }` for the fork activity metadata. `cleared`
  * is the count of failed resources whose references were cleared. `clearingFailed` is true when some
