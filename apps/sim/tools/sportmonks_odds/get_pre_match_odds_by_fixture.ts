@@ -16,8 +16,7 @@ import {
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 export interface SportmonksGetPreMatchOddsParams
-  extends SportmonksBaseParams,
-    SportmonksPaginationParams {
+  extends SportmonksBaseParams, SportmonksPaginationParams {
   fixtureId: string
 }
 

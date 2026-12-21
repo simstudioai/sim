@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "../components/docs/tokens.css";
-@source '../../../packages/emcn/src';
-@source '../../../packages/workflow-renderer/src';
+@source "../../../packages/emcn/src";
+@source "../../../packages/workflow-renderer/src";
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant hover-hover {
   @media (hover: hover) and (pointer: fine) {

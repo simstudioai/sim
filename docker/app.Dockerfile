@@ -1,7 +1,7 @@
 # ========================================
 # Base Stage: runtime-only dependencies (inherited by the final image)
 # ========================================
-FROM oven/bun:1.4.4-slim AS base
+FROM oven/bun:1.5.0-slim AS base
 
 # Install Node.js 24 (Active LTS) and the runtime dependencies once in base.
 # Node runs the isolated-vm sandbox worker and the Oracle Database worker (the
@@ -150,7 +150,7 @@ RUN --mount=type=cache,id=next-cache-${TARGETPLATFORM},target=/app/apps/sim/.nex
 # (@sim/runtime-secrets, AWS SDK) are inlined here rather than resolved from the
 # pruned standalone node_modules. The dynamic import of ./server.js stays a
 # runtime import.
-RUN bun build apps/sim/bootstrap.ts --target=bun --outfile=apps/sim/bootstrap.js
+RUN bun build --development apps/sim/bootstrap.ts --target=bun --outfile=apps/sim/bootstrap.js
 
 # ========================================
 # Runner Stage: Run the actual app

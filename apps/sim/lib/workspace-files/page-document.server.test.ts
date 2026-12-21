@@ -1,17 +1,18 @@
-import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
-  uploadsMetadataMock,
-  uploadsMetadataMockFns,
-} from '@sim/testing/mocks/uploads-metadata.mock'
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { describe, expect, it, vi } from 'vitest'
 
 const { mockRenderSimPageDocument } = vi.hoisted(() => ({
   mockRenderSimPageDocument: vi.fn(),
 }))
 
-vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
-
-vi.mock('@/lib/uploads/server/metadata', () => uploadsMetadataMock)
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 
 vi.mock('@/lib/workspace-files/page-document', () => ({
   renderSimPageDocument: mockRenderSimPageDocument,
@@ -22,24 +23,30 @@ import {
   renderSimPageDocumentWithContributors,
 } from '@/lib/workspace-files/page-document.server'
 
-const mockGetFileMetadataById = uploadsMetadataMockFns.mockGetFileMetadataById
-
-const mockDownloadFile = storageServiceMockFns.mockDownloadFile
-
+const mockReadContent = readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent
 const WORKSPACE_ID = 'ws-1'
+const PRINCIPAL = createSessionPrincipal()
+const OPTIONS = { workspaceId: WORKSPACE_ID, reader: () => PRINCIPAL }
 const MB = 1024 * 1024
 
 function imageRecord(id: string, size: number) {
   return {
     id,
     key: `workspace/${WORKSPACE_ID}/${id}.png`,
-    context: 'workspace',
+    storageContext: 'workspace',
     workspaceId: WORKSPACE_ID,
-    contentType: 'image/png',
+    type: 'image/png',
     size,
-    sizeBytes: size,
     contentUpdatedAt: new Date('2026-01-01T00:00:00Z'),
   }
+}
+
+/** Serves `bytes(id)` as the authorized read does: by file ID, or a refusal. */
+function serveImages(bytes: (id: string) => Buffer) {
+  mockReadContent.mockImplementation(async ({ input }: { input: { fileId: string } }) => ({
+    file: imageRecord(input.fileId, 1024),
+    content: bytes(input.fileId),
+  }))
 }
 
 function documentReferencing(ids: string[]) {
@@ -52,12 +59,11 @@ describe('renderSimPageDocumentWithAssets memory bounds', () => {
     // stop at 32MB — planning off the recorded size would admit all six.
     const ids = ['a', 'b', 'c', 'd', 'e', 'f']
     mockRenderSimPageDocument.mockReturnValue(documentReferencing(ids))
-    mockGetFileMetadataById.mockImplementation(async (id: string) => imageRecord(id, 1024))
-    mockDownloadFile.mockImplementation(async () => Buffer.alloc(8 * MB))
+    serveImages(() => Buffer.alloc(8 * MB))
 
-    const html = await renderSimPageDocumentWithAssets('source', { workspaceId: WORKSPACE_ID })
+    const html = await renderSimPageDocumentWithAssets('source', OPTIONS)
 
-    expect(mockDownloadFile).toHaveBeenCalledTimes(4)
+    expect(mockReadContent).toHaveBeenCalledTimes(4)
     // The images past the budget keep their URL reference rather than failing the render.
     expect(html).toContain('src="/api/files/view/e"')
     expect(html).toContain('src="/api/files/view/f"')
@@ -65,68 +71,68 @@ describe('renderSimPageDocumentWithAssets memory bounds', () => {
 
   it('offers each download only what the budget has left', async () => {
     mockRenderSimPageDocument.mockReturnValue(documentReferencing(['a', 'b']))
-    mockGetFileMetadataById.mockImplementation(async (id: string) => imageRecord(id, 1024))
-    mockDownloadFile.mockImplementation(async () => Buffer.alloc(30 * MB))
+    serveImages(() => Buffer.alloc(30 * MB))
 
-    await renderSimPageDocumentWithAssets('source', { workspaceId: WORKSPACE_ID })
+    await renderSimPageDocumentWithAssets('source', OPTIONS)
 
-    expect(mockDownloadFile).toHaveBeenNthCalledWith(
+    expect(mockReadContent).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ maxBytes: 8 * MB })
+      expect.objectContaining({ input: expect.objectContaining({ maxBytes: 8 * MB }) })
     )
     // 30MB delivered leaves 2MB, which is below the per-image limit and becomes the cap.
-    expect(mockDownloadFile).toHaveBeenNthCalledWith(
+    expect(mockReadContent).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ maxBytes: 2 * MB })
+      expect.objectContaining({ input: expect.objectContaining({ maxBytes: 2 * MB }) })
     )
   })
 
   it('keeps the URL reference when a capped download rejects', async () => {
     mockRenderSimPageDocument.mockReturnValue(documentReferencing(['big']))
-    mockGetFileMetadataById.mockResolvedValue(imageRecord('big', 1024))
-    mockDownloadFile.mockRejectedValue(new Error('storage download exceeds maximum size'))
+    mockReadContent.mockRejectedValue(new Error('storage download exceeds maximum size'))
 
-    const html = await renderSimPageDocumentWithAssets('source', { workspaceId: WORKSPACE_ID })
+    const html = await renderSimPageDocumentWithAssets('source', OPTIONS)
 
     expect(html).toContain('src="/api/files/view/big"')
   })
 
-  it('inlines images that fit and leaves cross-workspace references alone', async () => {
-    mockRenderSimPageDocument.mockReturnValue(documentReferencing(['mine', 'theirs']))
-    mockGetFileMetadataById.mockImplementation(async (id: string) =>
-      id === 'mine'
-        ? imageRecord('mine', 1024)
-        : { ...imageRecord('theirs', 1024), workspaceId: 'ws-2' }
-    )
-    mockDownloadFile.mockResolvedValue(Buffer.from('png-bytes'))
+  it('reads each image as the reader within the page workspace, and keeps the rest as URLs', async () => {
+    mockRenderSimPageDocument.mockReturnValue(documentReferencing(['mine', 'refused']))
+    serveImages((id) => {
+      if (id === 'refused') throw new Error('File not found')
+      return Buffer.from('png-bytes')
+    })
 
-    const html = await renderSimPageDocumentWithAssets('source', { workspaceId: WORKSPACE_ID })
+    const html = await renderSimPageDocumentWithAssets('source', OPTIONS)
 
-    expect(mockDownloadFile).toHaveBeenCalledTimes(1)
+    expect(mockReadContent).toHaveBeenCalledWith({
+      principal: PRINCIPAL,
+      input: { fileId: 'refused', assertedWorkspaceId: WORKSPACE_ID, maxBytes: 8 * MB },
+    })
     expect(html).toContain(`data:image/png;base64,${Buffer.from('png-bytes').toString('base64')}`)
-    expect(html).toContain('src="/api/files/view/theirs"')
+    expect(html).toContain('src="/api/files/view/refused"')
   })
 })
 
 describe('rendered page contributors', () => {
   it('reports only the canonical revisions whose bytes were embedded', async () => {
     mockRenderSimPageDocument.mockReturnValue(
-      documentReferencing(['mine', 'failed', 'foreign', 'missing', 'mine'])
+      documentReferencing(['mine', 'failed', 'chat-upload', 'test-file', 'mine'])
     )
     const record = imageRecord('mine', 5)
-    mockGetFileMetadataById.mockImplementation(async (id: string) => {
-      if (id === 'missing') return null
-      if (id === 'foreign') return { ...imageRecord(id, 5), workspaceId: 'other-workspace' }
-      return id === 'mine' ? record : imageRecord(id, 5)
-    })
-    mockDownloadFile.mockImplementation(async ({ key }: { key: string }) => {
-      if (key.includes('failed')) throw new Error('unavailable')
-      return Buffer.from('image')
+    /** How the authorized read marks a file outside the workspace's own Files. */
+    const markers: Record<string, object> = {
+      'chat-upload': { storageContext: 'mothership', vfsNamespace: 'uploads' },
+      'test-file': { storageContext: undefined, vfsNamespace: 'tests' },
+    }
+    mockReadContent.mockImplementation(async ({ input }: { input: { fileId: string } }) => {
+      if (input.fileId === 'failed') throw new Error('unavailable')
+      return {
+        file: { ...imageRecord(input.fileId, 5), ...markers[input.fileId] },
+        content: Buffer.from('image'),
+      }
     })
 
-    const rendered = await renderSimPageDocumentWithContributors('source', {
-      workspaceId: WORKSPACE_ID,
-    })
+    const rendered = await renderSimPageDocumentWithContributors('source', OPTIONS)
 
     expect(rendered.contributingFiles).toEqual([
       {
@@ -138,21 +144,19 @@ describe('rendered page contributors', () => {
     ])
     expect(rendered.html).toContain('data:image/png;base64,aW1hZ2U=')
     expect(rendered.html).toContain('/api/files/view/failed')
-    expect(rendered.html).toContain('/api/files/view/foreign')
-    expect(mockGetFileMetadataById).toHaveBeenCalledTimes(4)
+    expect(rendered.html).toContain('/api/files/view/chat-upload')
+    expect(rendered.html).toContain('/api/files/view/test-file')
+    expect(mockReadContent).toHaveBeenCalledTimes(4)
   })
 
   it('charges repeated image occurrences against the rendered byte budget', async () => {
     const source = documentReferencing(Array<string>(12).fill('image'))
     mockRenderSimPageDocument.mockReturnValue(source)
-    mockGetFileMetadataById.mockResolvedValue(imageRecord('image', 8 * MB))
-    mockDownloadFile.mockResolvedValue(Buffer.alloc(8 * MB))
+    serveImages(() => Buffer.alloc(8 * MB))
 
-    const rendered = await renderSimPageDocumentWithContributors('source', {
-      workspaceId: WORKSPACE_ID,
-    })
+    const rendered = await renderSimPageDocumentWithContributors('source', OPTIONS)
 
-    expect(mockDownloadFile).toHaveBeenCalledTimes(1)
+    expect(mockReadContent).toHaveBeenCalledTimes(1)
     expect(rendered.html.length).toBeLessThanOrEqual(source.length + Math.ceil((32 * MB * 4) / 3))
     expect(rendered.html).toContain('/api/files/view/image')
     expect(rendered.contributingFiles).toHaveLength(1)

@@ -5,6 +5,7 @@ import { mothershipChatStopContract } from '@/lib/api/contracts/mothership-chats
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
 import {
   normalizeMessage,
@@ -15,7 +16,6 @@ import {
   finalizeAssistantTurn,
   readStoppedAssistantMessage,
 } from '@/lib/mothership/chat/terminal-state'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import {
   CopilotChatFinalizeOutcome,
   CopilotStopOutcome,

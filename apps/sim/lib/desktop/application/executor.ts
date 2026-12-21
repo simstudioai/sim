@@ -1,4 +1,4 @@
-import { AuditAction, type AuditActionType, AuditResourceType } from '@sim/audit'
+import { AuditAction } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -6,10 +6,9 @@ import { isPlainRecord, omit } from '@sim/utils/object'
 import { defineOperation } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createDetachedTouch } from '@/lib/core/utils/background'
-import {
-  type CredentialUserAuditEntry,
-  defineAuthorizedCredentialUserUseCase,
-} from '@/lib/credentials/application/authorized-user-use-case'
+import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
+import { isSavedLoginSignInAllowedForChat } from '@/lib/desktop/application/availability'
+import { desktopCallAudit } from '@/lib/desktop/application/call-audit'
 import {
   DESKTOP_EXECUTOR_PROTOCOL_VERSION,
   DESKTOP_INBOX_CONNECTED_RECONCILE_MS,
@@ -45,6 +44,7 @@ import {
   getAsyncToolCall,
   renewSimToolExecutionLease,
 } from '@/lib/mothership/async-runs/repository'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import {
   clientToolCompletionMessage,
@@ -56,6 +56,7 @@ import {
   getDesktopExecutorClaimOwner,
   isBackgroundDesktopToolCall,
 } from '@/lib/mothership/tools/desktop-tools'
+import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
 
 const logger = createLogger('DesktopExecutor')
 
@@ -215,29 +216,6 @@ export const openDesktopInboxStream = defineAuthorizedCredentialUserUseCase({
   },
 })
 
-interface AuditedDesktopCall {
-  chatId: string
-  workspaceId: string | null
-  toolName: string
-}
-
-/** One audit entry per action the device takes on a chat's behalf; never its arguments or output. */
-function desktopCallAudit(
-  action: AuditActionType,
-  input: { deviceId: string; toolCallId: string },
-  call: AuditedDesktopCall,
-  description: string
-): CredentialUserAuditEntry {
-  return {
-    workspaceId: call.workspaceId,
-    action,
-    resourceType: AuditResourceType.DESKTOP_DEVICE,
-    resourceId: input.deviceId,
-    description,
-    metadata: { toolCallId: input.toolCallId, toolName: call.toolName, chatId: call.chatId },
-  }
-}
-
 /** Why the device may not take a call, as the error its claim answers with. */
 function refusedClaim(
   outcome: Exclude<DesktopToolCallClaim['outcome'], 'claimed'>
@@ -285,12 +263,19 @@ export const claimDesktopTool = defineAuthorizedCredentialUserUseCase({
     const args = isPlainRecord(call.args) ? call.args : {}
     if (!isBackgroundDesktopToolCall(call.toolName, args))
       throw new OrchestrationError('forbidden', 'Tool call is not authorized for desktop execution')
+    // permission-group-enforced: browser.saved_logins — a call offered before the group withheld it never runs
+    if (
+      call.toolName === 'browser_fill_saved_login' &&
+      !(await isSavedLoginSignInAllowedForChat(principal, call))
+    )
+      throw new OrchestrationError('forbidden', capabilityRefusal('browser.saved_logins'))
     if (call.toolName === 'import_local_files') {
       if (typeof args.targetWorkspaceId !== 'string')
         throw new OrchestrationError('validation', 'A target workspace is required')
       await resolveInvocationWorkspace(
         {
           userId: principal.userId,
+          userIsActing: !(await isStandInChat(call.chatId)),
           chatId: call.chatId,
           workspaceId: call.workspaceId ?? undefined,
           organizationId: call.organizationId ?? undefined,

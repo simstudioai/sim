@@ -16,7 +16,7 @@ query ($base: String!, $head: String!) {
       "ci:desktop-live"
       "ci:e2e-scim"
       "ci:e2e-cli"
-      "ci:e2e-stop-after"
+      "ci:e2e-workflow-stop-after"
       "ci:e2e-desktop-inbox"
       "ci:e2e-assistant-actions"
       "ci:e2e-organization-search"
@@ -29,6 +29,7 @@ query ($base: String!, $head: String!) {
       "ci:e2e-markdown-viewer"
       "ci:e2e-workflow-code-ui"
       "ci:e2e-sign-in-lockout"
+      "ci:e2e-sso-oidc"
     ]
   ) {
     items {

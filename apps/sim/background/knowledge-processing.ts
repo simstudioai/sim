@@ -3,9 +3,9 @@ import { findCause } from '@sim/utils/errors'
 import { queue, task } from '@trigger.dev/sdk'
 import { env, envNumber } from '@/lib/core/config/env'
 import {
+  backgroundRetryAttemptCeiling,
   type BackgroundRetryDecision,
   type BackgroundRetryPolicy,
-  backgroundRetryAttemptCeiling,
   getBackgroundRetryDecision,
   getDatabaseRetryAt,
 } from '@/lib/core/errors/background-retry'

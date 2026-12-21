@@ -49,7 +49,7 @@ import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 import { wasEmailDelivered } from '@/lib/messaging/email/results'
 import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { findWorkspaceMembers } from '@/lib/workspaces/permissions/utils'
 import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('UnusedDocumentReview')
@@ -267,7 +267,9 @@ interface RecipientDigest {
 /** Of `userIds`, those whose permission group withholds the Knowledge Base in the workspace. */
 async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) {
   const withheld = await Promise.all(
-    userIds.map((userId) => isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use'))
+    userIds.map((userId) =>
+      isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use', { grants: true })
+    )
   )
   return userIds.filter((_, index) => withheld[index])
 }
@@ -279,11 +281,9 @@ async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) 
  * block list, and take notification emails.
  */
 async function loadReachableMembers(workspaceId: string): Promise<Map<string, DigestRecipient>> {
-  const members = (await getUsersWithPermissions(workspaceId)).filter(
-    (member) =>
-      Boolean(member.email) &&
-      (member.permissionType === 'admin' || member.permissionType === 'write')
-  )
+  const members = (
+    await findWorkspaceMembers(workspaceId, { permissionTypes: ['admin', 'write'] })
+  ).filter((member) => Boolean(member.email))
   const reachable = new Map<string, DigestRecipient>()
   if (members.length === 0) return reachable
   const memberIds = members.map((member) => member.userId)

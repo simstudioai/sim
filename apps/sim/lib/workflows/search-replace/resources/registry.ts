@@ -168,12 +168,10 @@ function parseSerializedResourceValue(value: unknown): { value: unknown; seriali
   if (typeof value !== 'string') return { value, serialized: false }
 
   const trimmed = value.trim()
-  if (
-    !(
-      (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-      (trimmed.startsWith('[') && trimmed.endsWith(']'))
-    )
-  ) {
+  if (!(
+    (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+    (trimmed.startsWith('[') && trimmed.endsWith(']'))
+  )) {
     return { value, serialized: false }
   }
 

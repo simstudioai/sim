@@ -297,6 +297,7 @@ function executionInsertValues(
      * different dispatch must not inherit the previous run's subject.
      */
     capabilityGovernedUserId: value.capabilityGovernedUserId ?? null,
+    capabilityGovernedHoldsGrants: value.capabilityGovernedHoldsGrants ?? false,
     enrichmentDetails: value.enrichmentDetails ?? null,
     updatedAt,
   } as const
@@ -374,6 +375,7 @@ export async function writeExecutionsPatches(
           blockErrors: sql`excluded.block_errors`,
           cancelledAt: sql`excluded.cancelled_at`,
           capabilityGovernedUserId: sql`excluded.capability_governed_user_id`,
+          capabilityGovernedHoldsGrants: sql`excluded.capability_governed_holds_grants`,
           enrichmentDetails: sql`coalesce(excluded.enrichment_details, ${tableRowExecutions.enrichmentDetails})`,
           updatedAt: sql`excluded.updated_at`,
         },
@@ -463,6 +465,7 @@ export async function writeExecutionsPatch(
             blockErrors: insertValues.blockErrors,
             cancelledAt: insertValues.cancelledAt,
             capabilityGovernedUserId: insertValues.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: insertValues.capabilityGovernedHoldsGrants,
             // Sticky: preserve a prior cascade breakdown when this write omits
             // it (e.g. the running pickup stamp) so only an explicit detail
             // overwrites it. Re-runs delete the row first, so this never serves
@@ -492,6 +495,7 @@ export async function writeExecutionsPatch(
           blockErrors: insertValues.blockErrors,
           cancelledAt: insertValues.cancelledAt,
           capabilityGovernedUserId: insertValues.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: insertValues.capabilityGovernedHoldsGrants,
           // Sticky: preserve a prior cascade breakdown when this write omits it
           // (e.g. the running pickup stamp) so only an explicit detail overwrites
           // it. Re-runs delete the row first, so this never serves stale detail.
@@ -516,13 +520,19 @@ export async function writeExecutionsPatch(
 export async function readStampedCapabilitySubject(
   rowId: string,
   groupId: string
-): Promise<string | null> {
+): Promise<{ capabilityGovernedUserId: string | null; capabilityGovernedHoldsGrants: boolean }> {
   const [stamped] = await db
-    .select({ capabilityGovernedUserId: tableRowExecutions.capabilityGovernedUserId })
+    .select({
+      capabilityGovernedUserId: tableRowExecutions.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: tableRowExecutions.capabilityGovernedHoldsGrants,
+    })
     .from(tableRowExecutions)
     .where(and(eq(tableRowExecutions.rowId, rowId), eq(tableRowExecutions.groupId, groupId)))
     .limit(1)
-  return stamped?.capabilityGovernedUserId ?? null
+  return {
+    capabilityGovernedUserId: stamped?.capabilityGovernedUserId ?? null,
+    capabilityGovernedHoldsGrants: stamped?.capabilityGovernedHoldsGrants ?? false,
+  }
 }
 
 /** The stored form of a cancelled cell, which every drain path refuses to run. */

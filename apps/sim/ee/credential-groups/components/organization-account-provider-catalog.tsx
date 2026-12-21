@@ -116,7 +116,7 @@ export function OrganizationAccountProviderCatalog({
           />
         </ChipModalField>
         <ChipModalField type='custom' title='Available integrations' className='min-h-0 flex-1'>
-          <div className='-mx-2 min-h-0 flex-1 overflow-y-auto px-2 [scrollbar-gutter:stable]'>
+          <div className='-mx-2 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-2'>
             <div className={RESOURCE_LIST_STACK}>
               {providers.map(({ name, icon: Icon, choice }) => (
                 <SettingsResourceRow

@@ -401,9 +401,9 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
         <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
           <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-2)]'>
             <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-[9px] dark:bg-[var(--surface-3)]'>
-              <span className='min-w-0 text-[var(--text-primary)] text-sm'>Runs</span>
+              <span className='min-w-0 text-sm text-[var(--text-primary)]'>Runs</span>
               {globalDetails && (
-                <span className='shrink-0 text-[var(--text-secondary)] text-sm'>
+                <span className='shrink-0 text-sm text-[var(--text-secondary)]'>
                   {globalDetails.totalRuns}
                 </span>
               )}
@@ -426,9 +426,9 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
 
           <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-2)]'>
             <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-[9px] dark:bg-[var(--surface-3)]'>
-              <span className='min-w-0 text-[var(--text-primary)] text-sm'>Errors</span>
+              <span className='min-w-0 text-sm text-[var(--text-primary)]'>Errors</span>
               {globalDetails && (
-                <span className='shrink-0 text-[var(--text-secondary)] text-sm'>
+                <span className='shrink-0 text-sm text-[var(--text-secondary)]'>
                   {globalDetails.totalErrors}
                 </span>
               )}
@@ -451,9 +451,9 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
 
           <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-2)]'>
             <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-[9px] dark:bg-[var(--surface-3)]'>
-              <span className='min-w-0 text-[var(--text-primary)] text-sm'>Latency</span>
+              <span className='min-w-0 text-sm text-[var(--text-primary)]'>Latency</span>
               {globalDetails && (
-                <span className='shrink-0 text-[var(--text-secondary)] text-sm'>
+                <span className='shrink-0 text-sm text-[var(--text-secondary)]'>
                   {formatLatency(globalDetails.avgLatency)}
                 </span>
               )}

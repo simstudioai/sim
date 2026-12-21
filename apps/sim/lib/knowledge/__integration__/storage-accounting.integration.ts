@@ -1,7 +1,5 @@
-import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-/** Real PostgreSQL coverage for storage ownership changes and document lifecycle accounting. */
-
 import { execFile } from 'node:child_process'
+/** Real PostgreSQL coverage for storage ownership changes and document lifecycle accounting. */
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { db } from '@sim/db'
@@ -17,6 +15,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'

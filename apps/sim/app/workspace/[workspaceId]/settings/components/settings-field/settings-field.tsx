@@ -19,9 +19,9 @@ interface SettingsFieldProps {
 export function SettingsField({ label, breakAll = false, children }: SettingsFieldProps) {
   return (
     <div className='flex flex-col gap-2'>
-      <span className='text-[var(--text-muted)] text-caption'>{label}</span>
+      <span className='text-caption text-[var(--text-muted)]'>{label}</span>
       {typeof children === 'string' ? (
-        <p className={cn('text-[var(--text-body)] text-sm', breakAll && 'break-all')}>{children}</p>
+        <p className={cn('text-sm text-[var(--text-body)]', breakAll && 'break-all')}>{children}</p>
       ) : (
         children
       )}

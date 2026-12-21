@@ -10,7 +10,7 @@ vi.mock('@sim/emcn', () => ({
 vi.mock('@/app/(auth)/components', () => ({
   AuthShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
-vi.mock('@/app/slack-search/connect/[token]/slack-search-onboarding', () => ({
+vi.mock('@/ee/slack-search/components/slack-search-onboarding', () => ({
   SlackSearchOnboarding: ({ userId }: { userId: string }) => <div>{userId}</div>,
 }))
 vi.mock('next/navigation', () => nextNavigationMock)

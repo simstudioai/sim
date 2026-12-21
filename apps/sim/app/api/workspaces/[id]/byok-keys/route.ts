@@ -6,6 +6,18 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, count, eq, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
+import { byokKeyOperations } from '@/lib/api-key/application/operations'
+import {
+  deleteWorkspaceByokKey,
+  listWorkspaceByokKeys,
+} from '@/lib/api-key/application/workspace-byok-keys'
+import { maskByokApiKey } from '@/lib/api-key/byok-display'
+import {
+  assertByokEndpointAllowed,
+  keepStoredKeyForUpdate,
+  maskStoredOrSubmittedKey,
+} from '@/lib/api-key/byok-endpoint'
+import { workspaceByokErrorPolicy } from '@/lib/api-key/byok-error-policy'
 import {
   byokKeyLimitMessage,
   byokProviderIdSchema,
@@ -22,18 +34,6 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { byokKeyOperations } from '@/lib/api-key/application/operations'
-import {
-  deleteWorkspaceByokKey,
-  listWorkspaceByokKeys,
-} from '@/lib/api-key/application/workspace-byok-keys'
-import { maskByokApiKey } from '@/lib/api-key/byok-display'
-import {
-  assertByokEndpointAllowed,
-  keepStoredKeyForUpdate,
-  maskStoredOrSubmittedKey,
-} from '@/lib/api-key/byok-endpoint'
-import { workspaceByokErrorPolicy } from '@/lib/api-key/byok-error-policy'
 import { getSession } from '@/lib/auth'
 import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'

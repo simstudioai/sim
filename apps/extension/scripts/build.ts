@@ -48,7 +48,11 @@ if (!outputArgument) await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
 await build({
   absWorkingDir: root,
-  entryPoints: { background: 'src/background.ts', sidepanel: 'src/sidepanel.tsx' },
+  entryPoints: {
+    background: 'src/background.ts',
+    sidepanel: 'src/sidepanel.tsx',
+    'meet-speakers': 'src/meet/content.ts',
+  },
   outdir: dist,
   bundle: true,
   platform: 'browser',
@@ -123,6 +127,7 @@ await writeFile(
         'storage',
         'contextMenus',
         'declarativeNetRequestWithHostAccess',
+        'alarms',
       ],
       host_permissions: [
         `${origin.origin}/*`,

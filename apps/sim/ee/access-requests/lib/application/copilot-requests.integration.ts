@@ -42,7 +42,7 @@ function chat(userId: string, chatWorkspaceId = workspaceId) {
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
-    secretAuthority: NO_SECRET_AUTHORITY,
+    secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing: true },
   })
   return (path: string, body?: unknown) =>
     withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>

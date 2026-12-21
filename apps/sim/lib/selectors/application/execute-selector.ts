@@ -1,4 +1,7 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import {
+  requirePrincipalSubjectUserId,
+  resolvePrincipalAuditAttribution,
+} from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
 import {
@@ -211,7 +214,9 @@ async function executeAuthorizedSelector(args: {
     })
 
     const credentialAccess = credential?.access
-    const credentialResourceId = credentialAccess?.resolvedCredentialId
+    const credentialResourceId = credential?.organization
+      ? credential.suppliedId
+      : (credentialAccess?.workspaceCredentialId ?? credentialAccess?.resolvedCredentialId)
     let credentialUseRecorded = false
     const recordCredentialUse =
       attachment.auditCredentialUse && credentialResourceId
@@ -220,11 +225,14 @@ async function executeAuthorizedSelector(args: {
             credentialUseRecorded = true
             recordCredentialAccess({
               actorId: requirePrincipalSubjectUserId(args.principal),
+              attribution: resolvePrincipalAuditAttribution(args.principal),
               workspaceId: args.context.workspaceId ?? null,
+              organizationId,
               resourceId: credentialResourceId,
               providerId: credential?.providerId ?? providerId,
               credentialType:
-                credentialAccess?.credentialType === 'service_account'
+                (credential?.credentialType ?? credentialAccess?.credentialType) ===
+                'service_account'
                   ? 'service_account'
                   : 'oauth',
               auditRequest: args.input.auditRequest,

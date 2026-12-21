@@ -30,7 +30,7 @@ function SectionTabs({ pathname, mobile = false }: SectionTabsProps) {
     <nav
       aria-label='Documentation sections'
       className={cn(
-        'items-center gap-7 text-[var(--docs-text)] text-docs-header',
+        'items-center gap-7 text-docs-header text-[var(--docs-text)]',
         mobile ? 'flex h-12 overflow-x-auto px-5 lg:hidden' : 'hidden lg:flex'
       )}
     >
@@ -43,7 +43,7 @@ function SectionTabs({ pathname, mobile = false }: SectionTabsProps) {
             pathname === tab.href ? 'page' : tab.slug === section ? 'location' : undefined
           }
           className={cn(
-            'flex h-full shrink-0 items-center rounded-sm font-normal transition-colors hover:text-[var(--docs-heading)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-4',
+            'flex h-full shrink-0 items-center rounded-sm font-normal transition-colors hover:text-[var(--docs-heading)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--docs-link)]',
             tab.slug === section && 'text-[var(--docs-heading)]'
           )}
         >
@@ -63,29 +63,29 @@ export function DocsShell({ children, navigationBySection }: DocsShellProps) {
     <DocsNavigationContext value={{ navigation, pathname }}>
       <DocsSearchProvider navigation={navigation} section={section}>
         <DocsNavigationDrawer>
-          <header className='sticky top-0 z-40 select-none bg-[var(--docs-glass)] backdrop-blur-[var(--docs-chrome-blur)]'>
+          <header className='sticky top-0 z-40 bg-[var(--docs-glass)] backdrop-blur-[var(--docs-chrome-blur)] select-none'>
             <div className='mx-auto flex h-14 max-w-[1280px] items-center gap-10 px-5 lg:px-4'>
               <Link
                 href='/introduction'
                 draggable={false}
                 aria-label='Sim documentation home'
-                className='inline-flex h-8 shrink-0 items-center focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-4'
+                className='inline-flex h-8 shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--docs-link)]'
               >
                 <SimWordmark />
               </Link>
               <SectionTabs pathname={pathname} />
-              <div className='ml-auto flex items-center gap-2 font-[450] text-docs-header'>
+              <div className='ml-auto flex items-center gap-2 text-docs-header font-[450]'>
                 <a
                   href={`${SIM_SITE_URL}/contact`}
                   draggable={false}
-                  className='hidden rounded-full bg-[var(--docs-secondary-fill)] px-4 py-1.5 text-[var(--docs-heading)] transition-colors hover:bg-[var(--docs-secondary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 active:bg-[var(--docs-secondary-pressed)] sm:block'
+                  className='hidden rounded-full bg-[var(--docs-secondary-fill)] px-4 py-1.5 text-[var(--docs-heading)] transition-colors hover:bg-[var(--docs-secondary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] active:bg-[var(--docs-secondary-pressed)] sm:block'
                 >
                   Contact sales
                 </a>
                 <a
                   href={`${SIM_SITE_URL}/signup`}
                   draggable={false}
-                  className='rounded-full bg-[var(--docs-primary-fill)] px-4 py-1.5 text-[var(--docs-primary-label)] transition-colors hover:bg-[var(--docs-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 active:bg-[var(--docs-primary-pressed)]'
+                  className='rounded-full bg-[var(--docs-primary-fill)] px-4 py-1.5 text-[var(--docs-primary-label)] transition-colors hover:bg-[var(--docs-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] active:bg-[var(--docs-primary-pressed)]'
                 >
                   Try for free
                 </a>
@@ -98,7 +98,7 @@ export function DocsShell({ children, navigationBySection }: DocsShellProps) {
               key={section}
               className={cn(
                 docsScrollAreaClass,
-                '-mx-1 sticky top-24 hidden max-h-[calc(100dvh-120px)] min-w-0 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain px-1 pb-5 lg:block'
+                'sticky top-24 -mx-1 hidden max-h-[calc(100dvh-120px)] min-w-0 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-1 pb-5 lg:block'
               )}
             >
               <DocsSearchTrigger />
@@ -106,7 +106,7 @@ export function DocsShell({ children, navigationBySection }: DocsShellProps) {
             </aside>
             {children}
           </div>
-          <footer className='mx-auto w-full max-w-[1280px] select-none px-5 pt-10 pb-8 lg:px-4'>
+          <footer className='mx-auto w-full max-w-[1280px] px-5 pt-10 pb-8 select-none lg:px-4'>
             <div className='flex flex-wrap items-center justify-between gap-x-10 gap-y-5'>
               <a
                 href={SIM_SITE_URL}
@@ -140,7 +140,7 @@ export function DocsShell({ children, navigationBySection }: DocsShellProps) {
                 ))}
               </nav>
             </div>
-            <div className='mt-7 flex flex-wrap items-center justify-between gap-4 text-[var(--docs-muted)] text-docs-control leading-5'>
+            <div className='mt-7 flex flex-wrap items-center justify-between gap-4 text-docs-control leading-5 text-[var(--docs-muted)]'>
               <p>© {new Date().getFullYear()} Sim</p>
               <ThemeSwitch />
             </div>

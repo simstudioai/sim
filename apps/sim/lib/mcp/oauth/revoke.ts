@@ -49,8 +49,7 @@ export async function revokeMcpOauthTokens(
       return
     }
     const metadata = info.authorizationServerMetadata as
-      | (Record<string, unknown> & { revocation_endpoint?: string })
-      | undefined
+      (Record<string, unknown> & { revocation_endpoint?: string }) | undefined
     const revocationEndpoint = metadata?.revocation_endpoint
     if (!revocationEndpoint) return
 

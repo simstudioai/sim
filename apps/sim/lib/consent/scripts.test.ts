@@ -7,8 +7,8 @@ import { trackGoogleEvent, trackGooglePageView } from '@/lib/analytics/google'
 import { getGooglePageLocation, updateGooglePageContext } from '@/lib/consent/google-context'
 import {
   type ConsentScriptCallbackInfo,
-  GOOGLE_ANALYTICS_ID,
   getGlobalConsentScripts,
+  GOOGLE_ANALYTICS_ID,
 } from '@/lib/consent/scripts'
 
 const CALLBACK_INFO: ConsentScriptCallbackInfo = {

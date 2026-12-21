@@ -213,8 +213,7 @@ export async function deleteSchedulesForWorkflow(
 }
 
 export type InactiveDeploymentScheduleCleanupResult =
-  | { status: 'deleted'; count: number }
-  | { status: 'superseded' }
+  { status: 'deleted'; count: number } | { status: 'superseded' }
 
 /**
  * Deletes every schedule still owned by an inactive deployment version of the

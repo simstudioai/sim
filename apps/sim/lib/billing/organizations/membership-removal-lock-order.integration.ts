@@ -266,8 +266,9 @@ describe('organization member removal lock order', () => {
         .where(eq(workspace.id, departure.workspaceId))
 
       /**
-       * Holds the workspace row, so the deletion waits with its project locked. Deleting a project
-       * takes no invitation key, which would serialize it with the departure before either cancels.
+       * Holds the workspace row, so the deletion waits with its project locked. It skips the
+       * invitation locks its use case takes first, which would serialize it with the departure
+       * before either cancels.
        */
       const holding = createDeferred<number>()
       const release = createDeferred<void>()

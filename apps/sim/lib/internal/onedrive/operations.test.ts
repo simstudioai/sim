@@ -1,9 +1,9 @@
 import { Readable } from 'node:stream'
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import {
   inputValidationMock,
@@ -141,7 +141,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
   const upload = () =>
     uploadOneDriveFile(
       { accessToken: 'token', fileName: 'big.bin', file: largeFile, conflictBehavior: null },
-      { userId: 'user-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', fileReader: () => null }
     )
 
   it('streams fragments Graph accepts and returns the created item', async () => {
@@ -207,7 +207,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     await expect(
       uploadOneDriveFile(
         { accessToken: 'token', fileName: 'big.bin', file: largeFile },
-        { userId: 'user-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', fileReader: () => null }
       )
     ).rejects.toBeInstanceOf(OneDriveOperationError)
     const sentRanges = mockSecureFetchWithPinnedIP.mock.calls
@@ -227,7 +227,12 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     await expect(
       uploadOneDriveFile(
         { accessToken: 'token', fileName: 'big.bin', file: largeFile },
-        { userId: 'user-1', signal: controller.signal }
+        {
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+          signal: controller.signal,
+        }
       )
     ).rejects.toThrow()
     const last = mockSecureFetchWithPinnedIP.mock.calls.at(-1)
@@ -264,7 +269,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
 
     const result = await uploadOneDriveFile(
       { accessToken: 'token', fileName: 'big.bin', file: { ...largeFile, size: 1024 } },
-      { userId: 'user-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', fileReader: () => null }
     )
 
     expect(result.output.file).toMatchObject({ id: 'item-1' })
@@ -291,7 +296,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
             type: 'text/x-pdflibjs',
           },
         },
-        { userId: 'user-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', fileReader: () => null }
       )
     ).rejects.toMatchObject({ status: 400 })
     expect(mockDownloadFileStream).not.toHaveBeenCalled()

@@ -1870,7 +1870,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     fileAttachment: { maxBytes: 50 * 1024 * 1024, strategy: 'remote-url' },
     name: 'Anthropic',
     description: "Anthropic's Claude models",
-    defaultModel: 'claude-sonnet-5-5',
+    defaultModel: 'claude-sonnet-5-6',
     modelPatterns: [/^claude/],
     icon: AnthropicIcon,
     color: '#D97757',
@@ -1950,6 +1950,29 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        id: 'claude-sonnet-5-6',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.1,
+          output: 10.0,
+          updatedAt: '2026-12-21',
+        },
+        capabilities: {
+          forcedToolUse: false,
+          nativeStructuredOutputs: true,
+          maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-21',
+        recommended: true,
+      },
+      {
         id: 'claude-sonnet-5-5',
         pricing: {
           input: 2.0,
@@ -1971,7 +1994,6 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-28',
-        recommended: true,
       },
       {
         id: 'claude-sonnet-5',
@@ -1995,6 +2017,29 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         sunset: { status: 'legacy' },
       },
       {
+        id: 'claude-opus-5-6',
+        pricing: {
+          input: 4.0,
+          cachedInput: 0.2,
+          output: 20.0,
+          updatedAt: '2026-12-21',
+        },
+        capabilities: {
+          forcedToolUse: false,
+          nativeStructuredOutputs: true,
+          maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-21',
+        recommended: true,
+      },
+      {
         id: 'claude-opus-5-5',
         pricing: {
           input: 4.0,
@@ -2015,7 +2060,6 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-22',
-        recommended: true,
       },
       {
         id: 'claude-opus-5',
@@ -2169,7 +2213,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-08-05',
-        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-6' },
       },
       {
         id: 'claude-opus-4-0',
@@ -2190,7 +2234,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-6' },
       },
       {
         id: 'claude-sonnet-4-5',
@@ -2233,7 +2277,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-5-5' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-5-6' },
       },
       {
         id: 'claude-haiku-5-5',
@@ -2491,7 +2535,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     id: 'azure-anthropic',
     name: 'Azure Anthropic',
     description: 'Anthropic Claude models via Azure AI Foundry',
-    defaultModel: 'azure-anthropic/claude-sonnet-5-5',
+    defaultModel: 'azure-anthropic/claude-sonnet-5-6',
     modelPatterns: [/^azure-anthropic\//],
     icon: AzureIcon,
     isReseller: true,
@@ -2518,6 +2562,16 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         id: 'azure-anthropic/claude-fable-5',
         pricing: { updatedAt: '2026-11-20' },
         sunset: { status: 'legacy' },
+      },
+      {
+        mirrorOf: 'claude-opus-5-6',
+        id: 'azure-anthropic/claude-opus-5-6',
+        pricing: { updatedAt: '2026-12-21' },
+      },
+      {
+        mirrorOf: 'claude-sonnet-5-6',
+        id: 'azure-anthropic/claude-sonnet-5-6',
+        pricing: { updatedAt: '2026-12-21' },
       },
       {
         mirrorOf: 'claude-opus-5-5',

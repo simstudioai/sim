@@ -226,7 +226,7 @@ type ReportingLines = Map<string, { manager: string | null; key: string }>
 function managerChain(lines: ReportingLines, id: string, staged: ReportingLines) {
   const keys: string[] = []
   const visited = new Set([id])
-  for (let next = lines.get(id)?.manager; next && !visited.has(next); ) {
+  for (let next = lines.get(id)?.manager; next && !visited.has(next);) {
     const line = lines.get(next)
     if (!line || keys.length >= MAX_CHAIN_DEPTH) break
     visited.add(next)

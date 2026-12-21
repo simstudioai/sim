@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   type Baseline,
-  type CurrentCounts,
   compareToBaseline,
+  type CurrentCounts,
   findViolations,
   nextBaseline,
   type Rule,

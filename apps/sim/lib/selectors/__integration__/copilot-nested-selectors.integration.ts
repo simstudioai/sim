@@ -1,7 +1,5 @@
-import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-/** Chat's in-process CLI reaching selectors whose options are owned by another domain. */
-
 import { db } from '@sim/db'
+/** Chat's in-process CLI reaching selectors whose options are owned by another domain. */
 import {
   credential,
   credentialGroupEnrollment,
@@ -10,6 +8,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'

@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { ArrowUpRight, Duplicate, Trash } from '@sim/emcn/icons'
+import { ArrowUpRight, Duplicate, Send, Trash } from '@sim/emcn/icons'
 
 interface MeetingContextMenuProps {
   isOpen: boolean
@@ -15,6 +15,8 @@ interface MeetingContextMenuProps {
   onClose: () => void
   onOpen: () => void
   onCopyLink: () => void
+  /** Present only where the viewer may share the meeting. */
+  onShare?: () => void
   /** Present only where the viewer may delete the meeting. */
   onDelete?: () => void
 }
@@ -26,6 +28,7 @@ export function MeetingContextMenu({
   onClose,
   onOpen,
   onCopyLink,
+  onShare,
   onDelete,
 }: MeetingContextMenuProps) {
   return (
@@ -48,6 +51,12 @@ export function MeetingContextMenu({
           <ArrowUpRight />
           Open
         </DropdownMenuItem>
+        {onShare && (
+          <DropdownMenuItem onSelect={onShare}>
+            <Send />
+            Share
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={onCopyLink}>
           <Duplicate />
           Copy link

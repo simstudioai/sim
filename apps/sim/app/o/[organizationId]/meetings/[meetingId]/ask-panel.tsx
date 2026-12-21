@@ -1,7 +1,7 @@
 'use client'
 
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Button, Chip, ComposerActionButton, cn, toast } from '@sim/emcn'
+import { Button, Chip, cn, ComposerActionButton, toast } from '@sim/emcn'
 import { ArrowUp, StopFilled, X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -239,12 +239,12 @@ export function AskPanel({ className, onClose, ...props }: AskPanelProps) {
     <aside
       aria-label='Ask'
       className={cn(
-        'flex min-h-0 @max-3xl:w-full w-[400px] shrink-0 flex-col border-[var(--border)] @3xl:border-l',
+        'flex min-h-0 w-[400px] shrink-0 flex-col border-[var(--border)] @max-3xl:w-full @3xl:border-l',
         className
       )}
     >
       <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
-        <h2 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>Ask</h2>
+        <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Ask</h2>
         <Button variant='quiet' size='icon' aria-label='Close Ask' onClick={onClose}>
           <X className='size-[14px]' />
         </Button>

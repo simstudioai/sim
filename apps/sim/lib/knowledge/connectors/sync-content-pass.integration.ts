@@ -26,9 +26,8 @@ const { drizzle } = await import('drizzle-orm/postgres-js')
 const { eq, inArray } = await import('drizzle-orm')
 const schema = await import('@sim/db/schema')
 const { beginListingCheckpoint } = await import('@/lib/knowledge/connectors/listing-checkpoint')
-const { RECONCILIATION_RETAINED_MATCHES, RECONCILIATION_WINDOW_SIZE } = await import(
-  '@/lib/knowledge/connectors/reconciliation-window'
-)
+const { RECONCILIATION_RETAINED_MATCHES, RECONCILIATION_WINDOW_SIZE } =
+  await import('@/lib/knowledge/connectors/reconciliation-window')
 const { runConnectorContentPass } = await import('@/lib/knowledge/connectors/sync-content-pass')
 const { revokeDocumentAcls } = await import('@/lib/knowledge/connectors/sync-persistence')
 const { leaseTransaction } = await import('@/lib/knowledge/connectors/sync-lock')

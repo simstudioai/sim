@@ -248,6 +248,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: managedUserId,
           actorUserId: managedUserId,
+          auditActor: { actorId: managedUserId },
         })
       ).rejects.toMatchObject({
         detailCode: 'SCIM_MANAGED_MEMBERSHIP',
@@ -263,6 +264,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: managedUserId,
           actorUserId: adminUserId,
+          auditActor: { actorId: adminUserId },
         })
       ).resolves.toMatchObject({ membershipType: 'internal' })
       expect(await isMember(managedUserId)).toBe(false)
@@ -275,6 +277,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: unmanagedUserId,
           actorUserId: unmanagedUserId,
+          auditActor: { actorId: unmanagedUserId },
         })
       ).resolves.toMatchObject({ membershipType: 'internal' })
       expect(await isMember(unmanagedUserId)).toBe(false)

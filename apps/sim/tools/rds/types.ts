@@ -10,8 +10,7 @@ export interface RdsConnectionConfig {
 }
 
 export type RdsStatementParameters =
-  | Record<string, unknown>
-  | Array<{ name: string; value?: unknown; typeHint?: string }>
+  Record<string, unknown> | Array<{ name: string; value?: unknown; typeHint?: string }>
 
 export interface RdsQueryParams extends RdsConnectionConfig {
   query: string

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type DrivePermission,
   driveFileAcl,
+  type DrivePermission,
   type OpenSharingPolicy,
 } from '@/lib/knowledge/access/drive-permissions'
 import { ACCESS_TOKEN_PATTERN } from '@/lib/knowledge/access/tokens'

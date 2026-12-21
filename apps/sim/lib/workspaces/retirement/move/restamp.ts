@@ -98,9 +98,11 @@ export async function restampTableRows(
  * Writes the workflow's current workspace on its next logs older than `before`, newest first, with
  * everything that belongs to their runs: the stored values (including the trace), their references
  * and dependencies, the trace files, and the activity of both workspaces' hours. A trace file the
- * old workspace's deletion marked deleted is kept, since its log now lives on. Returns the last log
- * visited (null past the end) and how many changed. Like {@link restampTableRows}, a batch racing a
- * later move is put right by the next pass.
+ * old workspace's deletion marked deleted is kept, since its log now lives on. A value moves only
+ * from a workspace one of the batch's logs leaves, never from any other; a child workflow that ran
+ * under the run's own execution id moves its values with the run, on purpose, since the run's log
+ * holds them. Returns the last log visited (null past the end) and how many changed. Like
+ * {@link restampTableRows}, a batch racing a later move is put right by the next pass.
  */
 async function restampWorkflowLogs(
   workflowId: string,
@@ -163,7 +165,7 @@ async function restampWorkflowLogs(
       .where(
         and(
           inArray(executionLargeValues.ownerExecutionId, executionIds),
-          ne(executionLargeValues.workspaceId, targetWorkspaceId)
+          inArray(executionLargeValues.workspaceId, sourceWorkspaceIds)
         )
       )
       .returning({ key: executionLargeValues.key })

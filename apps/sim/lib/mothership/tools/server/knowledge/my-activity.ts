@@ -8,7 +8,7 @@ import {
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { listMyActivity } from '@/lib/sim-search/live/activity'
+import { listMyActivity } from '@/ee/sim-search/live/activity'
 
 const logger = createLogger('ListMyActivityTool')
 

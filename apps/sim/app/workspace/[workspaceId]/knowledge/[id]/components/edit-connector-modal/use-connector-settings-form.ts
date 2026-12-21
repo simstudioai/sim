@@ -6,10 +6,13 @@ import { isEqual } from 'es-toolkit'
 import type { UpdateConnectorBody } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { isContentEngineAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
+import {
+  readSourceSelectionLabels,
+  SOURCE_LABELS_KEY,
+} from '@/lib/knowledge/connectors/source-identity'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import { CREDENTIAL_REMOVED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
-import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
-import { readSourceSelectionLabels, SOURCE_LABELS_KEY } from '@/lib/sim-search/source-identity'
 import {
   derivedAclCapFieldIds,
   isConnectorFieldRequired,

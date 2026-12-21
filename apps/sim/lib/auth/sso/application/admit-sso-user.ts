@@ -5,6 +5,7 @@ import {
   foldedEmail,
   invitation,
   member,
+  type MemberSeatClass,
   permissions,
   scimConnection,
   ssoProvider,
@@ -66,6 +67,8 @@ interface SuccessfulAdmission {
   providerId: string
   userName?: string
   userEmail?: string
+  /** The class a provisioned member joined with. */
+  seatClass?: MemberSeatClass
   organizationSubscriptionId?: string
 }
 
@@ -82,10 +85,16 @@ async function runAdmissionTransaction(
     if (!scope) {
       return { providerId, result: { kind: 'denied', reason: 'provider-not-found' } }
     }
+    /**
+     * Shared: a sign-in decides only this person's standing, and everything organization-wide it
+     * reads is written under the exclusive lock. A rollout signs a whole organization in at
+     * once, and one person's sign-in must not wait on everyone else's.
+     */
     if (scope.organizationId) {
       await acquireOrganizationUserMutationLocks(tx, {
         userId,
         organizationIds: [scope.organizationId],
+        organizationLock: 'shared',
       })
     }
     const [provider] = await tx
@@ -94,6 +103,7 @@ async function runAdmissionTransaction(
         domain: ssoProvider.domain,
         domainVerified: ssoProvider.domainVerified,
         jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+        jitSeatClass: ssoProvider.jitSeatClass,
         organizationId: ssoProvider.organizationId,
       })
       .from(ssoProvider)
@@ -278,11 +288,13 @@ async function runAdmissionTransaction(
       }
     }
 
-    const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId)
+    const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId, 'shared')
     const membershipResult = await ensureUserInOrganizationTx(tx, {
       userId,
       organizationId: provider.organizationId,
       role: 'member',
+      seatClass: provider.jitSeatClass,
+      organizationLock: 'shared',
       ...seatPolicy,
     })
 
@@ -300,6 +312,7 @@ async function runAdmissionTransaction(
 
     return {
       ...attribution,
+      seatClass: provider.jitSeatClass,
       ...(seatPolicy.organizationSubscriptionId
         ? { organizationSubscriptionId: seatPolicy.organizationSubscriptionId }
         : {}),
@@ -334,6 +347,7 @@ async function runProvisioningPostCommitEffects(
       metadata: {
         memberId: admission.result.memberId,
         memberRole: 'member',
+        seatClass: admission.seatClass,
         operation: ssoJitAdmissionOperation.id,
         source: 'sso_jit',
         providerId: admission.providerId,
@@ -360,7 +374,7 @@ async function runProvisioningPostCommitEffects(
     await reconcileOrganizationSeats({
       organizationId,
       reason: 'sso-jit-member-added',
-      actorId: userId,
+      actor: { userId, audit: { actorId: userId } },
       ...(admission.organizationSubscriptionId
         ? { subscriptionId: admission.organizationSubscriptionId }
         : {}),

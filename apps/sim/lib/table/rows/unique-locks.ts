@@ -13,7 +13,7 @@
  */
 
 import { compareStrings } from '@sim/utils/string'
-import { type AdvisoryXactLockRequest, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
+import { acquireAdvisoryXactLocks, type AdvisoryXactLockRequest } from '@/lib/db/advisory-locks'
 import { getColumnId } from '@/lib/table/column-keys'
 import type { DbTransaction } from '@/lib/table/planner'
 import type { RowData, TableDefinition } from '@/lib/table/types'

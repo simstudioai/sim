@@ -81,10 +81,11 @@ Each process can open more than one database pool. Budget the sum of active pool
 | `search` | 5 | None | `DATABASE_URL_SEARCH` | File search reads |
 | `billing` | 4 | None | `DATABASE_URL_BILLING` | Usage-ledger and threshold-billing writes |
 | `auth` | 3 | None | `DATABASE_URL_AUTH` | Session and API-key lookups |
+| `scim` | 3 | None | `DATABASE_URL_SCIM` | Directory (SCIM) provisioning writes |
 
-`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the five app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
+`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the six app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
 
-The app opens a workload pool on first use, always on the primary, so one app process can open up to 37 primary connections plus its read-replica pool. The `cron` scheduler makes HTTP calls to the app; it opens no PostgreSQL pool.
+The app opens a workload pool on first use, always on the primary, so one app process can open up to 40 primary connections plus its read-replica pool. The `cron` scheduler makes HTTP calls to the app; it opens no PostgreSQL pool.
 
 A pooler such as **PgBouncer** can separate app replica count from database connection count. Before using transaction pooling, verify the application's session-lock requirements and give the migrator a [direct, non-pooled connection](/platform/self-hosting/upgrades#migration-environment). Point the chart at the pooler as an [external database](/platform/self-hosting/kubernetes#external-database). Set the pooler's server-connection budget for your database and verify the resulting workload before increasing replicas.
 
@@ -119,6 +120,8 @@ Starting estimates for a managed database:
 Embeddings, logs, and table data grow with usage and retention, not member count; configure storage growth and alerts.
 
 ## Execution concurrency
+
+<span id="concurrency" />
 
 `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment, whatever the replica count. Raise it only with memory and database headroom.
 
@@ -171,6 +174,8 @@ Scheduled workflows, polling triggers, connector syncs, and maintenance run when
 
 ### Job authentication
 
+<span id="authentication" />
+
 Every endpoint expects `CRON_SECRET` as a bearer token, and the app and scheduler must hold the same value:
 
 ```bash
@@ -181,6 +186,8 @@ The shipped schedulers call the app's internal address; keep these endpoints off
 
 ### Scheduler on Kubernetes
 
+<span id="kubernetes" />
+
 The chart runs one `cron` Deployment from the `simstudioai/cron` image: [supercronic](https://github.com/aptible/supercronic) with the schedule in `docker/crontab`, calling the app Service. It is on by default (`cron.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Its image is tagged with the chart's `appVersion`; when you pin `app.image.tag`, set `cron.image.tag` to the same release. Each call has the request timeout of its line (`curl -m`), and a job whose previous run is still going skips that tick.
 
 ```bash
@@ -190,6 +197,8 @@ kubectl logs -n simstudio deploy/sim-cron -f
 Healthy output shows `msg="job succeeded"` for each run. To add, drop, or reschedule jobs, paste `docker/crontab` from your release into `cron.crontab` and edit it; the chart mounts it in place of the built-in schedule.
 
 ### Scheduler on Docker Compose
+
+<span id="docker-compose" />
 
 The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Compose refuses to start the stack without `CRON_SECRET` in `.env`.
 
@@ -227,6 +236,8 @@ Add a line per endpoint to your own crontab: `cron.crontab` on Helm, or the moun
 Retention windows themselves are set per organization; see [Data retention](/platform/enterprise/data-retention).
 
 ### Verify the scheduler
+
+<span id="verify" />
 
 Deploy a workflow with an every-minute Schedule trigger and watch its logs. A run should appear within two minutes. If not, read the scheduler logs: `401` means `CRON_SECRET` differs, and `202` means the endpoint accepted the call, not that a schedule was due.
 
@@ -277,14 +288,23 @@ Generated from `docker/crontab`, the schedule both Helm and Compose run.
 | `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
 | `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on |
 | `fold-table-row-changes` | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Updates each table's row count and version from recent row changes |
+| `usage-rollup` | `/api/cron/usage-rollup` | `*/1 * * * *` | Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup in the self-hosting scaling guide) |
 | `cleanup-stale-executions` | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records |
 | `idempotency-cleanup` | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |
 
 {/* self-hosting-cron-jobs:end */}
 
+#### Usage cost rollup
+
+Optional; nothing breaks if you skip it. Once the rollup is on, usage limits and billing pages sum a payer's usage from daily totals instead of from every charge. A new install starts with it on; an install upgraded with existing usage keeps summing every charge until you turn it on. An upgrade that adds weekly totals leaves the reads that use them summing every charge until you repeat these steps:
+
+1. Keep the `usage-rollup` job running. Its log reports `backfillComplete: true` once usage from before the upgrade is folded in.
+2. From `apps/sim` in a checkout of your release, with `DATABASE_URL` set, run `bun scripts/verify-usage-rollup.ts --limit=20`. It only reads, and exits `1` unless the backfill is complete and every compared total matches. "Nothing was compared" means no payer had usage in the last 30 days: run it again later.
+3. After a clean run: `UPDATE usage_log_cost_rollup_state SET reads_enabled = true;`. Setting it back to `false` returns every read to summing each charge.
+
 #### Data drains
 
-Without Trigger.dev, each app process runs at most two drain jobs at a time. With Trigger.dev, each drain's jobs run one at a time. When a release adds a drain cadence or destination, apply its migrations and deploy every app replica, and with Trigger.dev its tasks, before using it.
+Each app process runs at most two data drain jobs at a time. When a release adds a drain cadence or destination, apply its migrations and deploy every app replica before using it.
 
 ## Observability [#observability]
 

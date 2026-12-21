@@ -230,7 +230,7 @@ describe('MCP OAuth callback route', () => {
         authorizationUrl: `https://oauth.example.com/authorize?state=${nonce}`,
       })
       const outcomes = [
-        connectCredentialGroupInPopup(completionId, start(state), controller.signal).then(
+        connectCredentialGroupInPopup(completionId, start(state), controller.signal, vi.fn()).then(
           () => {
             first = 'connected'
           },
@@ -238,7 +238,12 @@ describe('MCP OAuth callback route', () => {
             first = error.message
           }
         ),
-        connectCredentialGroupInPopup(secondId, start('mcp_cg_second'), controller.signal).then(
+        connectCredentialGroupInPopup(
+          secondId,
+          start('mcp_cg_second'),
+          controller.signal,
+          vi.fn()
+        ).then(
           () => {
             second = 'connected'
           },

@@ -18,8 +18,8 @@ import {
   isTransientProviderStatus,
   parseProviderJson,
   readProviderErrorSnippet,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 
 const TOKEN_STEP = 'docusign_token_mint'

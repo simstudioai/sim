@@ -311,8 +311,9 @@ describe('owner-claim links emailed before the backfill', () => {
       .select()
       .from(outboxEvent)
       .where(eq(outboxEvent.id, offer?.issueOperationId ?? ''))
-    expect(operation?.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
-    expect((operation?.payload as { request: Record<string, unknown> }).request).toMatchObject({
+    if (!operation) throw new Error('issue operation row missing')
+    expect(operation.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
+    expect((operation.payload as { request: Record<string, unknown> }).request).toMatchObject({
       ownerUserId: owner.id,
       invoiceAmountCents: 250_000,
       seats: 4,
@@ -474,7 +475,7 @@ describe('the old release serving after the first pass', () => {
     await resendSubscriptionOffer(claimId, ACTOR)
 
     const claim = await readClaimPayload(claimId)
-    const retired = (claim?.payload as { token?: string }).token
+    const retired = (claim.payload as { token?: string }).token
     expect(retired).toEqual(expect.any(String))
     expect(retired).not.toBe(token)
     expect(sha256Hex(retired ?? '')).not.toBe((await readOffer(claimId)).tokenHash)
@@ -609,6 +610,7 @@ async function readClaimPayload(claimId: string) {
     .select({ payload: outboxEvent.payload, status: outboxEvent.status })
     .from(outboxEvent)
     .where(eq(outboxEvent.id, claimId))
+  if (!row) throw new Error('claim row missing')
   return row
 }
 
@@ -622,8 +624,8 @@ describe('revoking a copied claim while the old release serves', () => {
 
     expect((await readOffer(claimId)).status).toBe('revoked')
     const claim = await readClaimPayload(claimId)
-    expect((claim?.payload as { revokedAt?: string }).revokedAt).toEqual(expect.any(String))
-    expect(claim?.status).toBe('completed')
+    expect((claim.payload as { revokedAt?: string }).revokedAt).toEqual(expect.any(String))
+    expect(claim.status).toBe('completed')
   })
 
   it('refuses when the old release already accepted the claim', async () => {
@@ -636,7 +638,7 @@ describe('revoking a copied claim while the old release serves', () => {
     await expect(revokeSubscriptionOffer(claimId, ACTOR)).rejects.toThrow(/already accepted/)
     expect((await readOffer(claimId)).status).toBe('open')
     const claim = await readClaimPayload(claimId)
-    expect((claim?.payload as { revokedAt?: string }).revokedAt).toBeUndefined()
+    expect((claim.payload as { revokedAt?: string }).revokedAt).toBeUndefined()
   })
 })
 

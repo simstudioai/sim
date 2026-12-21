@@ -27,7 +27,10 @@ import {
   BedrockCredentialError,
   resolveBedrockCredentialSession,
 } from '@/lib/internal/llm/bedrock-credential'
-import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import {
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
+} from '@/lib/internal/tool-operations/types'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import {
   assertPermissionsAllowed,
@@ -147,6 +150,7 @@ async function resolveBedrockSession(
       workflowId: input.workflowId,
       workspaceId,
       executionId: context.executionContext.executionId,
+      auditContext: context.executionContext,
       signal: context.signal,
     })
   } catch (error) {
@@ -220,6 +224,7 @@ async function prepareHallucinationContext(
       userId: context.actorUserId,
       workspaceId,
       model: input.model,
+      grants: internalToolHoldsGrants(context.executionContext, context.actorUserId),
     })
   } catch (error) {
     if (error instanceof ProviderNotAllowedError || error instanceof ModelNotAllowedError) {

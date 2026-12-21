@@ -1,8 +1,6 @@
 import {
   createTableDefinition,
   hybridAuthMockFns,
-  resetEnvFlagsMock,
-  setEnvFlags,
   type TableDefinitionFactoryOptions,
 } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
@@ -18,8 +16,12 @@ import {
   tableRouteUtilsMock,
   tableRouteUtilsMockFns,
 } from '@sim/testing/mocks/table-route-utils.mock'
+import {
+  triggerAvailabilityMock,
+  triggerAvailabilityMockFns,
+} from '@sim/testing/mocks/trigger-availability.mock'
 import { tasks } from '@trigger.dev/sdk'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockRunTableDelete } = vi.hoisted(() => ({
   mockRunTableDelete: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock('@/lib/table/delete-runner', () => ({ runTableDelete: mockRunTableDelete
 vi.mock('@/background/table-delete', () => ({ tableDeleteTask: { id: 'table-delete' } }))
 vi.mock('@/lib/core/async-jobs/region', () => asyncJobsRegionMock)
 vi.mock('@/lib/core/utils/background', () => backgroundTaskMock)
+vi.mock('@/lib/core/config/trigger-availability', () => triggerAvailabilityMock)
 vi.mock('@/app/api/table/utils', () => tableRouteUtilsMock)
 
 import { POST } from '@/app/api/table/[tableId]/delete-async/route'
@@ -47,8 +50,6 @@ backgroundTaskMockFns.mockRunDetached.mockImplementation(
 )
 idMockFns.mockGenerateId.mockReturnValue('job-id-xyz')
 idMockFns.mockGenerateShortId.mockReturnValue('short-id')
-
-afterAll(resetEnvFlagsMock)
 
 const TABLE_FIXTURE: TableDefinitionFactoryOptions = {
   columns: [{ name: 'status', type: 'string' }],
@@ -83,7 +84,7 @@ describe('POST /api/table/[tableId]/delete-async', () => {
     mockRunTableDelete.mockResolvedValue(undefined)
     mockTableFilterError.mockReturnValue(null)
     mockTasksTrigger.mockResolvedValue({ id: 'run_1' })
-    setEnvFlags({ isTriggerDevEnabled: false })
+    triggerAvailabilityMockFns.mockIsTriggerAvailable.mockReturnValue(false)
   })
 
   it('returns 409 when a job is already in progress (claim lost)', async () => {
@@ -94,7 +95,7 @@ describe('POST /api/table/[tableId]/delete-async', () => {
   })
 
   it('releases the job claim when the trigger.dev dispatch fails (no ghost running job)', async () => {
-    setEnvFlags({ isTriggerDevEnabled: true })
+    triggerAvailabilityMockFns.mockIsTriggerAvailable.mockReturnValue(true)
     mockTasksTrigger.mockRejectedValueOnce(new Error('trigger.dev unreachable'))
 
     const response = await makeRequest(validBody)

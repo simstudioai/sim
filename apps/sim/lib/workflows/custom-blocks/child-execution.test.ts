@@ -18,8 +18,8 @@ vi.mock('@/lib/execution/cancellation', () => ({
 
 import {
   admitCustomBlockChildExecution,
-  CustomBlockAdmissionError,
   createChildCancellationSignal,
+  CustomBlockAdmissionError,
 } from '@/lib/workflows/custom-blocks/child-execution'
 import { isBoundarySafeError } from '@/executor/errors/boundary'
 

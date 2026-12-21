@@ -41,6 +41,8 @@ const scopeSchema = z
     authority: z.object({
       secretActorUserId: z.string().nullable(),
       secretMountPolicy: secretMountPolicySchema,
+      /** A lease written before grants counted none. */
+      userIsActing: z.boolean().default(false),
     }),
   })
   .refine(

@@ -10,7 +10,7 @@ import {
   SUBFLOW_TYPES,
 } from '@sim/workflow-types/workflow'
 import type { Edge } from '@xyflow/react'
-import { and, asc, eq, getTableColumns, inArray, isNull, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQLWrapper } from 'drizzle-orm'
 import { clampParallelBatchSize } from './subflow-helpers'
 import type { DbOrTx, GraphTable, NormalizedWorkflowData } from './types'
 

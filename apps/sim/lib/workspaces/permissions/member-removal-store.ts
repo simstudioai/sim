@@ -1,3 +1,4 @@
+import type { AuditActor } from '@sim/audit'
 import { db } from '@sim/db'
 import { member, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -40,6 +41,7 @@ export async function removeWorkspaceMemberRecord(
   workspaceId: string,
   userId: string,
   actor: AccessRequestActor,
+  auditActor: AuditActor,
   spareSessionId?: string
 ) {
   const isSelf = actor.kind === 'user' && actor.userId === userId
@@ -226,7 +228,9 @@ export async function removeWorkspaceMemberRecord(
             seatReduction = await reconcileOrganizationSeats({
               organizationId,
               reason: 'member-removed',
-              actorId: actor.kind === 'user' ? actor.userId : undefined,
+              ...(actor.kind === 'user'
+                ? { actor: { userId: actor.userId, audit: auditActor } }
+                : {}),
             })
           } catch (seatError) {
             reconciliationPending = true

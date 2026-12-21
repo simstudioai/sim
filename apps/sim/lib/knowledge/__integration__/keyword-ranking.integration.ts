@@ -429,7 +429,8 @@ describe('unauthenticated keyword ranking', () => {
         const completed = diagnosticLog.mock.calls.find(
           ([message]) => message === 'Knowledge search completed'
         )
-        const { stages } = completed?.[1] as {
+        if (!completed) throw new Error('knowledge search logged no completion')
+        const { stages } = completed[1] as {
           stages: Record<string, { count: number; totalMs: number; maxMs: number; errors: number }>
         }
         const keyword = stages.keyword

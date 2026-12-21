@@ -23,7 +23,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
-import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 import { insertScimUser } from '@/ee/scim/lib/repository/users'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
@@ -160,7 +160,10 @@ describe('workspace invitations under a locked directory connection', () => {
       workspaceId: mappedWorkspaceId,
       permissionType: 'read',
     })
-    await addGroupMember(db, { groupId: group.id, scimUserId: await provision(managedMemberId) })
+    await addGroupMembers(db, {
+      groupId: group.id,
+      scimUserIds: [await provision(managedMemberId)],
+    })
     await provision(ungroupedMemberId)
     await provision(managedOutsiderId)
   })

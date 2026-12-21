@@ -53,11 +53,11 @@ import {
   pushedStops,
   releaseWorker,
   runControl,
-  STOPPED,
   seedOrganization,
   seedRun,
   seedUser,
   seedWorkspace,
+  STOPPED,
   useRemovalSuite,
 } from '@/lib/mothership/request/application/removal-stops-runs.test-helpers'
 import {
@@ -164,7 +164,12 @@ describe('removing a run’s chat, owner or access stops the run', () => {
       workspaceId: await seedWorkspace(memberId),
     })
 
-    await removeWorkspaceMemberRecord(left, memberId, { kind: 'user', userId: ownerId })
+    await removeWorkspaceMemberRecord(
+      left,
+      memberId,
+      { kind: 'user', userId: ownerId },
+      { actorId: ownerId }
+    )
 
     await expect.poll(pushedStops).toEqual([removedRun.streamId])
     expect(await hasStop(removedRun)).toBe(true)
@@ -208,6 +213,7 @@ describe('removing a run’s chat, owner or access stops the run', () => {
       userId: adminId,
       role: 'member',
       actorUserId: ownerId,
+      auditActor: { actorId: ownerId },
     })
 
     await expect.poll(pushedStops).toEqual([derived.streamId])
@@ -249,7 +255,12 @@ describe('removing a run’s chat, owner or access stops the run', () => {
     const removedRun = await seedRun({ userId: memberId, organizationId })
     const ownerRun = await seedRun({ userId: ownerId, organizationId })
 
-    await removeOrganizationMemberRecord({ organizationId, userId: memberId, actorUserId: ownerId })
+    await removeOrganizationMemberRecord({
+      organizationId,
+      userId: memberId,
+      actorUserId: ownerId,
+      auditActor: { actorId: ownerId },
+    })
 
     await expect.poll(pushedStops).toEqual([removedRun.streamId])
     expect(await runControl(removedRun)).toEqual(STOPPED)
@@ -271,6 +282,7 @@ describe('removing a run’s chat, owner or access stops the run', () => {
       organizationId,
       userId: externalId,
       actorUserId: ownerId,
+      auditActor: { actorId: ownerId },
     })
 
     await expect.poll(pushedStops).toEqual([removedRun.streamId])
@@ -285,7 +297,12 @@ describe('removing a run’s chat, owner or access stops the run', () => {
     const run = await seedRun({ userId: externalId, workspaceId })
 
     await expect(
-      removeOrganizationMemberRecord({ organizationId, userId: externalId, actorUserId: ownerId })
+      removeOrganizationMemberRecord({
+        organizationId,
+        userId: externalId,
+        actorUserId: ownerId,
+        auditActor: { actorId: ownerId },
+      })
     ).rejects.toThrow('External workspace member not found')
 
     await expect.poll(pushedStops).toEqual([run.streamId])
@@ -309,7 +326,12 @@ describe('removing a run’s chat, owner or access stops the run', () => {
       60
     )
 
-    await removeWorkspaceMemberRecord(workspaceId, memberId, { kind: 'user', userId: ownerId })
+    await removeWorkspaceMemberRecord(
+      workspaceId,
+      memberId,
+      { kind: 'user', userId: ownerId },
+      { actorId: ownerId }
+    )
 
     const expected = [workspaceRun.streamId, assistantRun.streamId].sort()
     await expect.poll(pushedStops).toEqual(expected)

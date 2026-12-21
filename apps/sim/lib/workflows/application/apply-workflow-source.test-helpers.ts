@@ -26,8 +26,8 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import {
-  type ApplyWorkflowSourceInput,
   applyWorkflowSource,
+  type ApplyWorkflowSourceInput,
 } from '@/lib/workflows/application/apply-workflow-source'
 import { readWorkflowSource } from '@/lib/workflows/application/read-workflow-source'
 import { WorkflowSourceRejectedError } from '@/lib/workflows/application/source-error'

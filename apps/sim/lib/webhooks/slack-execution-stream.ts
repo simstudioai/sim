@@ -8,8 +8,8 @@ import { getSlackBotCredential } from '@/lib/oauth/credential-service'
 import {
   appendSlackAgentStream,
   formatSlackApiFailure,
-  type SlackStreamChunk,
   setSlackAgentSessionStatus,
+  type SlackStreamChunk,
   startSlackAgentStream,
   stopSlackAgentStream,
 } from '@/lib/webhooks/slack-agent-api'
@@ -337,7 +337,7 @@ class SlackInvocationStream {
 
   /** Continue in the same thread before the accumulated message reaches Slack's limit. */
   private async appendAnswerText(text: string): Promise<void> {
-    for (let offset = 0; offset < text.length; ) {
+    for (let offset = 0; offset < text.length;) {
       let message: SlackMessageStream | undefined = await this.ensureStarted()
       let end = message.textComplete
         ? offset

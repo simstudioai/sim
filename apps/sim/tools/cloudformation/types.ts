@@ -18,8 +18,7 @@ export interface CloudFormationDetectStackDriftParams extends CloudFormationConn
   stackName: string
 }
 
-export interface CloudFormationDescribeStackDriftDetectionStatusParams
-  extends CloudFormationConnectionConfig {
+export interface CloudFormationDescribeStackDriftDetectionStatusParams extends CloudFormationConnectionConfig {
   stackDriftDetectionId: string
 }
 

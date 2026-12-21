@@ -114,7 +114,7 @@ postgresql:
 
 - The public URL, `NEXT_PUBLIC_APP_URL`, is derived from the ingress: `https://sim.yourdomain.com` with `ingress.tls.enabled`, `http://` without. When TLS terminates in front of the ingress (a cloud load balancer), set `app.env.NEXT_PUBLIC_APP_URL` to the `https://` address yourself. Realtime uses the app's value.
 - With External Secrets, put non-secret settings in `app.envDefaults` instead of `app.env`; see the [External Secrets example](#secret-store-examples).
-- Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
+- Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`.
 - Realtime is served on the app host under `/socket.io`, so one hostname and one certificate cover both.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
 - Add [object storage](/platform/self-hosting/storage#object-storage), [email](/platform/self-hosting/authentication#email), and model provider keys through the same secret strategy. The chart [refuses more than one app replica](/platform/self-hosting/storage#more-than-one-app-replica) without object storage.
@@ -146,7 +146,7 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim \
 
 With an existing Secret or External Secrets, drop the `--set` lines. Render first with `helm template` and the same arguments to review what will be applied.
 
-For a trial without ingress, install with `app.env.NEXT_PUBLIC_APP_URL=http://localhost:3000` and `ingress.enabled=false` in place of the public values, then forward both services and open [http://localhost:3000](http://localhost:3000):
+For a trial without ingress, install with `ingress.enabled=false` in place of the public values (the URL then defaults to `http://localhost:3000`), then forward both services and open [http://localhost:3000](http://localhost:3000):
 
 ```bash
 kubectl port-forward -n simstudio deployment/sim-app 3000:3000 &
@@ -219,11 +219,11 @@ Mirror the chart and every image it can render:
 helm pull oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
 helm push "sim-${CHART_VERSION}.tgz" oci://registry.internal.example.com/charts
 tar -xzOf "sim-${CHART_VERSION}.tgz" sim/images.yaml > images.yaml
-yq -r '.images[] | .source + " " + .mirror' images.yaml |
+yq -r '.images[] | select(.source | test("REPLACE") | not) | .source + " " + .mirror' images.yaml |
   while read -r source mirror; do crane copy "$source" "registry.internal.example.com/${mirror}"; done
 ```
 
-Use the `images.yaml` packaged in the chart you install: it also lists the sandbox images its release runs. Skip the `simstudioai/copilot*` images unless you run the Mothership; they pull from Docker Hub with the registry token Sim issues, and their `main-REPLACE` tag becomes the `main-<commit>` tag from its release notes, and the `simstudioai/sandbox-*` and `pause` images unless you use Kubernetes sandboxes. Then set `global.imageRegistry: registry.internal.example.com` and `global.useRegistryForAllImages: true`, and pin each image's `digest` to what your mirror resolved. Copy the chart's signature and attestation too if you [verify charts](/platform/self-hosting/security#verify-the-chart).
+Use the `images.yaml` packaged in the chart you install: it also lists the sandbox images its release runs. The loop skips the private `simstudioai/copilot` images, whose tags are placeholders. If you run the [Mothership](/platform/enterprise/mothership) or Chat's code tools in [Kubernetes sandboxes](/platform/self-hosting/kubernetes-sandboxes#images), copy those yourself from Docker Hub with the registry token Sim issues, using the tags from the Mothership release notes. You can drop the `simstudioai/sandbox-*` and `pause` images unless you use Kubernetes sandboxes. Then set `global.imageRegistry: registry.internal.example.com` and `global.useRegistryForAllImages: true`, and pin each image's `digest` to what your mirror resolved. Copy the chart's signature and attestation too if you [verify charts](/platform/self-hosting/security#verify-the-chart).
 
 ## Code sandboxes
 

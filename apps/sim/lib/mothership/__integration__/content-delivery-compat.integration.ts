@@ -33,8 +33,8 @@ vi.mock('@/lib/embeddings', async () => ({
 }))
 
 import {
-  type ContentFixture,
   callV2,
+  type ContentFixture,
   removeContentFixture,
   seedContentFixture,
 } from '@/lib/mothership/__integration__/content-delivery-fixture'
@@ -162,13 +162,11 @@ describe('non-Chat callers read sourced content unchanged', () => {
     const calls: Array<[string, string, unknown?]> = [
       ['GET', '/api/v2/workspaces'],
       ['GET', `/api/v2/files?workspaceId=${ws}`],
-      ...Object.values(files).flatMap(
-        (id): Array<[string, string]> => [
-          ['GET', `/api/v2/files/${id}?workspaceId=${ws}`],
-          ['GET', `/api/v2/files/${id}/text?workspaceId=${ws}`],
-          ['GET', `/api/v2/files/${id}/versions?workspaceId=${ws}`],
-        ]
-      ),
+      ...Object.values(files).flatMap((id): Array<[string, string]> => [
+        ['GET', `/api/v2/files/${id}?workspaceId=${ws}`],
+        ['GET', `/api/v2/files/${id}/text?workspaceId=${ws}`],
+        ['GET', `/api/v2/files/${id}/versions?workspaceId=${ws}`],
+      ]),
       ['GET', `/api/v2/files/bulk-download?workspaceId=${ws}&fileIds=${Object.values(files)}`],
       ['GET', `/api/v2/files/search?workspaceId=${ws}&query=second%20line&mode=exact`],
       [

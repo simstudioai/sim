@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { ZodError, type z } from 'zod'
+import { type z, ZodError } from 'zod'
 import type {
   AnyApiRouteContract,
   ApiSchema,

@@ -27,8 +27,7 @@ function StatusIcon({ status }: { status: ProgressStatus }) {
 }
 
 interface ProgressItemProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>,
-    VariantProps<typeof progressItemVariants> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>, VariantProps<typeof progressItemVariants> {
   status: ProgressStatus
   /** Primary line (truncated). */
   title: React.ReactNode

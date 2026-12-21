@@ -28,6 +28,7 @@ import { encodeSSE } from '@/lib/core/utils/sse'
 import { enrichSandboxCapabilities } from '@/lib/execution/remote-sandbox/wand-enricher'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { enrichTableSchema } from '@/lib/table/llm/wand'
 import { estimateTokenCount } from '@/lib/tokenization'
 import { wandOperations } from '@/lib/wand/application/operations'
@@ -301,7 +302,7 @@ async function updateUserStatsForWand(
       ...toBillingContext(billingAttribution),
       entries: [
         {
-          category: 'model',
+          category: target.isBYOK ? 'model_unbilled' : 'model',
           source: 'wand',
           description: modelName,
           cost: costToStore,
@@ -452,8 +453,7 @@ interface GenerateWandInput {
 }
 
 type GenerateWandResult =
-  | { kind: 'stream'; body: ReadableStream<Uint8Array> }
-  | { kind: 'content'; content: string }
+  { kind: 'stream'; body: ReadableStream<Uint8Array> } | { kind: 'content'; content: string }
 
 /**
  * Kept apart from `resolveActiveWorkflowApplicationContext`: wand has always accepted archived
@@ -615,12 +615,10 @@ async function executeWandGeneration<I extends GenerateWandInput>({
     const capability = wandEnricherCapabilities[generationType]
     const withheld =
       capability !== undefined &&
-      (await isWorkspaceCapabilityWithheld(
-        principal.userId,
-        workspaceId,
-        capability,
-        context.workspaceOrganizationId
-      ))
+      (await isWorkspaceCapabilityWithheld(principal.userId, workspaceId, capability, {
+        grants: principalHoldsGrants(principal, principal.userId),
+        organizationId: context.workspaceOrganizationId,
+      }))
     if (enricher && !withheld) {
       const enrichment = await enricher(workspaceId, wandContext)
       if (enrichment) {

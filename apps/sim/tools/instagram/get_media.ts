@@ -3,8 +3,8 @@ import type { InstagramGetMediaParams, InstagramGetMediaResponse } from '@/tools
 import {
   bearerHeaders,
   graphUrl,
-  type InstagramGraphPage,
   idString,
+  type InstagramGraphPage,
   readGraphError,
   readGraphJson,
 } from '@/tools/instagram/utils'

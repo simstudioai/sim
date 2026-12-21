@@ -8,8 +8,8 @@ import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation
 import { adminOutboxOperations } from '@/lib/admin/outbox/operations'
 import type { ContractQuery } from '@/lib/api/contracts/types'
 import type {
-  AdminV1ResolveOutboxEventBody,
   adminV1ListOutboxContract,
+  AdminV1ResolveOutboxEventBody,
 } from '@/lib/api/contracts/v1/admin'
 import { enterpriseMetadataSyncPayloadSchema } from '@/lib/billing/enterprise-outbox'
 import {

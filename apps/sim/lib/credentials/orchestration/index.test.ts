@@ -16,6 +16,7 @@ import {
 } from '@sim/testing/mocks/credentials-environment.mock'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
+import { slackSearchInstallationMock } from '@sim/testing/mocks/slack-search-installation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -45,9 +46,7 @@ vi.mock('@/lib/credential-groups/slack-managed-users', () => ({
   verifySlackCustomBotAppIdentity: vi.fn(),
   SlackManagedUsersError: class extends Error {},
 }))
-vi.mock('@/lib/knowledge/application/slack-search/repository', () => ({
-  findSlackSearchInstallation: vi.fn().mockResolvedValue(null),
-}))
+vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/credentials/service-account-secret', () => ({
   verifyAndBuildServiceAccountSecret: mockVerifyAndBuildServiceAccountSecret,
@@ -275,9 +274,8 @@ describe('performUpdateCredential — service-account secret rotation', () => {
     'maps OCI %s rotation failures without changing generic service-account errors',
     async (code, providerErrorCode, message) => {
       mockCredential({ providerId: 'oci-api-key-service-account' })
-      const { OciCredentialVerificationError } = await import(
-        '@/lib/credentials/oci-api-key-service-account.server'
-      )
+      const { OciCredentialVerificationError } =
+        await import('@/lib/credentials/oci-api-key-service-account.server')
       mockVerifyAndBuildServiceAccountSecret.mockRejectedValue(
         new OciCredentialVerificationError(code)
       )
@@ -530,9 +528,8 @@ describe('performUpdateCredential — service-account secret rotation', () => {
   it('reports a refused keyless rebuild with its stable code', async () => {
     mockCredential()
     mockStoredBlob({ type: 'service_account', client_email: OLD_EMAIL })
-    const { WorkloadIdentityNotConfiguredError } = await import(
-      '@/lib/credentials/workload-identity/subject'
-    )
+    const { WorkloadIdentityNotConfiguredError } =
+      await import('@/lib/credentials/workload-identity/subject')
     const refusal = new WorkloadIdentityNotConfiguredError()
     mockVerifyAndBuildServiceAccountSecret.mockRejectedValue(refusal)
 
@@ -560,9 +557,8 @@ describe('performUpdateCredential — service-account secret rotation', () => {
       auditMetadata: {},
       principal: null,
     })
-    const { WorkloadIdentitySubjectError } = await import(
-      '@/lib/credentials/workload-identity/subject'
-    )
+    const { WorkloadIdentitySubjectError } =
+      await import('@/lib/credentials/workload-identity/subject')
     const refusal = new WorkloadIdentitySubjectError(
       'Another credential already uses this trust setup.',
       'WORKLOAD_IDENTITY_SUBJECT_IN_USE'
@@ -684,9 +680,8 @@ describe('createServiceAccountCredential', () => {
   ] as const)(
     'maps OCI %s creation failures through the existing provider result contract',
     async (code, providerErrorCode, providerUnavailable, message) => {
-      const { OciCredentialVerificationError } = await import(
-        '@/lib/credentials/oci-api-key-service-account.server'
-      )
+      const { OciCredentialVerificationError } =
+        await import('@/lib/credentials/oci-api-key-service-account.server')
       mockVerifyAndBuildServiceAccountSecret.mockRejectedValue(
         new OciCredentialVerificationError(code)
       )
@@ -775,9 +770,8 @@ describe('createServiceAccountCredential', () => {
   })
 
   it('carries a refused keyless credential’s code into the create result', async () => {
-    const { WorkloadIdentitySubjectError } = await import(
-      '@/lib/credentials/workload-identity/subject'
-    )
+    const { WorkloadIdentitySubjectError } =
+      await import('@/lib/credentials/workload-identity/subject')
     const refusal = new WorkloadIdentitySubjectError(
       'This trust setup has expired.',
       'WORKLOAD_IDENTITY_PROOF_EXPIRED'

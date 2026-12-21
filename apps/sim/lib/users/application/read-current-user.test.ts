@@ -58,7 +58,7 @@ describe('current-user reads', () => {
       })
       expect(settings.telemetryEnabled).toBe(telemetryEnabled)
       expect(settings.telemetryManagedByOrganization).toBe(withheld)
-      expect(isWithheld).toHaveBeenCalledWith('user-1', 'telemetry.browser')
+      expect(isWithheld).toHaveBeenCalledWith('user-1', 'telemetry.browser', { grants: true })
     }
   )
 

@@ -14,8 +14,8 @@ import {
   assertOperationOrganizationApiKeyPolicy,
 } from '@/lib/core/application/operation'
 import {
-  type ResourcePolicyBinding,
   requireResourcePolicyBinding,
+  type ResourcePolicyBinding,
 } from '@/lib/resource-policies/registry'
 
 type WorkspaceApiKeyPolicy<R extends PermissionType> = R extends 'admin' ? 'deny' : 'allow' | 'deny'

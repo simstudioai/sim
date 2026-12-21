@@ -3,8 +3,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   collectAccountRemovalStops,
-  type ExecutionStopPlan,
   enqueueExecutionStops,
+  type ExecutionStopPlan,
   signalExecutionStops,
 } from '@/lib/execution/removal-stop-records'
 

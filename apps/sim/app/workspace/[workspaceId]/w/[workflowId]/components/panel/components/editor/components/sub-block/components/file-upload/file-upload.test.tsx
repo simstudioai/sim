@@ -10,8 +10,8 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { emcnIconsMock } from '@sim/testing/mocks/emcn-icons.mock'
+import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

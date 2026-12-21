@@ -20,9 +20,6 @@ const ApiKeys = dynamic(() => SECTION_MODULES.apikeys().then((m) => m.ApiKeys))
 const BYOK = dynamic(() => SECTION_MODULES.byok().then((m) => m.BYOK))
 const Forks = dynamic(() => SECTION_MODULES.forks().then((m) => m.Forks))
 const Secrets = dynamic(() => SECTION_MODULES.secrets().then((m) => m.Secrets))
-const OrganizationConnectedAccounts = dynamic(() =>
-  SECTION_MODULES['connected-accounts']().then((m) => m.OrganizationConnectedAccounts)
-)
 const Sandboxes = dynamic(() => SECTION_MODULES.sandboxes().then((m) => m.Sandboxes))
 const CustomTools = dynamic(() => SECTION_MODULES['custom-tools']().then((m) => m.CustomTools))
 const Inbox = dynamic(() => SECTION_MODULES.inbox().then((m) => m.Inbox))
@@ -34,29 +31,13 @@ const RecentlyDeleted = dynamic(() =>
 const SelfHost = dynamic(() => SECTION_MODULES['self-host']().then((m) => m.SelfHost))
 const Billing = dynamic(() => SECTION_MODULES.billing().then((m) => m.Billing))
 const Teammates = dynamic(() => SECTION_MODULES.teammates().then((m) => m.Teammates))
-const TeamManagement = dynamic(() => SECTION_MODULES.organization().then((m) => m.TeamManagement))
 const WorkflowMcpServers = dynamic(() =>
   SECTION_MODULES['workflow-mcp-servers']().then((m) => m.WorkflowMcpServers)
-)
-const AccessControl = dynamic(() =>
-  SECTION_MODULES['access-control']().then((m) => m.AccessControl)
 )
 const AccessRequestsSettings = dynamic(() =>
   SECTION_MODULES.requests().then((m) => m.AccessRequestsSettings)
 )
 const CustomBlocks = dynamic(() => SECTION_MODULES['custom-blocks']().then((m) => m.CustomBlocks))
-const AuditLogs = dynamic(() => SECTION_MODULES['audit-logs']().then((m) => m.AuditLogs))
-const SSO = dynamic(() => SECTION_MODULES.sso().then((m) => m.SSO))
-const DataRetentionSettings = dynamic(() =>
-  SECTION_MODULES['data-retention']().then((m) => m.DataRetentionSettings)
-)
-const DataDrainsSettings = dynamic(() =>
-  SECTION_MODULES['data-drains']().then((m) => m.DataDrainsSettings)
-)
-const OrganizationSecuritySettings = dynamic(() =>
-  SECTION_MODULES.security().then((m) => m.OrganizationSecuritySettings)
-)
-const UsageMonitoring = dynamic(() => SECTION_MODULES.usage().then((m) => m.UsageMonitoring))
 const Desktop = dynamic(() => SECTION_MODULES.desktop().then((m) => m.Desktop))
 const Browser = dynamic(() => SECTION_MODULES.browser().then((m) => m.Browser))
 const Terminal = dynamic(() => SECTION_MODULES.terminal().then((m) => m.Terminal))
@@ -140,18 +121,6 @@ function SettingsSectionBody({
       return <Terminal />
     case 'secrets':
       return <Secrets />
-    case 'connected-accounts':
-      return organizationId ? (
-        <OrganizationConnectedAccounts organizationId={organizationId} />
-      ) : null
-    case 'access-control':
-      return organizationId ? (
-        <AccessControl
-          organizationId={organizationId}
-          isOrganizationAdmin={isHostOrganizationAdmin}
-          requestsHref={`/workspace/${workspaceId}/settings/requests`}
-        />
-      ) : null
     case 'requests':
       return organizationId ? (
         <AccessRequestsSettings
@@ -161,45 +130,31 @@ function SettingsSectionBody({
       ) : null
     case 'custom-blocks':
       return <CustomBlocks />
-    case 'audit-logs':
-      return organizationId ? <AuditLogs organizationId={organizationId} /> : null
-    case 'usage':
-      return organizationId ? (
-        <UsageMonitoring
-          organizationId={organizationId}
-          eventsHref={`/workspace/${workspaceId}/settings/usage/events`}
-          auditLogsHref={`/workspace/${workspaceId}/settings/audit-logs`}
-        />
-      ) : null
     case 'apikeys':
       return <ApiKeys scope='combined' />
     case 'billing':
       return (
         <Billing
-          scope={organizationId ? 'organization' : 'account'}
-          organizationId={organizationId ?? undefined}
+          scope='account'
           creditUsageHref={`/workspace/${workspaceId}/settings/billing/credit-usage`}
         />
       )
     case 'teammates':
       return <Teammates />
+    /**
+     * Organization sections: in an organization's workspace the page redirects them to the
+     * organization's own settings, and a personal workspace has no organization to show.
+     */
+    case 'connected-accounts':
+    case 'access-control':
+    case 'audit-logs':
+    case 'usage':
     case 'organization':
-      return organizationId ? (
-        <TeamManagement
-          organizationId={organizationId}
-          billingHref={`/workspace/${workspaceId}/settings/billing`}
-        />
-      ) : null
     case 'sso':
-      return organizationId ? <SSO organizationId={organizationId} /> : null
     case 'data-retention':
-      return organizationId ? <DataRetentionSettings organizationId={organizationId} /> : null
     case 'data-drains':
-      return organizationId ? <DataDrainsSettings organizationId={organizationId} /> : null
     case 'security':
-      return organizationId ? (
-        <OrganizationSecuritySettings organizationId={organizationId} />
-      ) : null
+      return null
     case 'byok':
       return <BYOK />
     case 'sandboxes':

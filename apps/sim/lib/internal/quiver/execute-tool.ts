@@ -70,6 +70,7 @@ async function executeOperation<Input>(
       requestId: request.requestId,
       signal: request.signal,
       userId,
+      workspaceId: request.context.workspaceId,
     })
     request.signal?.throwIfAborted()
     return isInternalToolFileResult(result) ? result : Response.json(result)

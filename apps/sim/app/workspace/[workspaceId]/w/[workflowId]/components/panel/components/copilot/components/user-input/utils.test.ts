@@ -87,13 +87,13 @@ describe('prepareContextForInsert', () => {
     // next render, so the batch must accumulate locally or the second colliding
     // chip is silently dropped.
     const batch = [tableSelection(), tableSelection({ rowIds: ['r7', 'r8', 'r9'] })]
-    let attached: ChatContext[] = []
+    const attached: ChatContext[] = []
     const prepared: ChatContext[] = []
     for (const context of batch) {
       const next = prepareContextForInsert(context, attached)
       if (!next) continue
       prepared.push(next)
-      attached = [...attached, next]
+      attached.push(next)
     }
 
     expect(prepared.map((c) => c.label)).toEqual(['Sales (3 rows)', 'Sales (3 rows) (2)'])

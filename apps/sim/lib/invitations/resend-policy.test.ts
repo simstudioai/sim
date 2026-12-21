@@ -57,6 +57,7 @@ const invitation: InvitationWithGrants = {
   email: 'person@example.com',
   inviterId: 'actor',
   role: 'member',
+  seatClass: 'platform',
   status: 'pending',
   token: 'token',
   expiresAt: new Date('2099-01-01'),
@@ -87,7 +88,7 @@ afterAll(resetEnvFlagsMock)
 
 describe('locked resend policy', () => {
   it('locks parent contexts before authority rows and permission-group leaves, then reads policy on the same executor', async () => {
-    await lockInvitationResendPolicy(db, invitation, 'actor', 'org')
+    await lockInvitationResendPolicy(db, invitation, 'actor', true, 'org')
     const order = [
       organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
       mocks.billingLock,
@@ -100,11 +101,13 @@ describe('locked resend policy', () => {
     expect(mocks.admission).toHaveBeenCalledWith(invitation, db)
     expect(permissionCheckMockFns.mockValidateInvitationsAllowed).toHaveBeenCalledWith(
       'actor',
+      true,
       { organizationId: 'org' },
       db
     )
     expect(permissionCheckMockFns.mockValidateInvitationsAllowed).toHaveBeenCalledWith(
       'actor',
+      true,
       { workspaceId: 'workspace' },
       db
     )
@@ -119,7 +122,7 @@ describe('locked resend policy', () => {
     mocks.groupLock.mockImplementation(async () => {
       permissionCheckMockFns.mockValidateInvitationsAllowed.mockRejectedValue(refusal)
     })
-    await expect(lockInvitationResendPolicy(db, invitation, 'actor')).rejects.toBe(refusal)
+    await expect(lockInvitationResendPolicy(db, invitation, 'actor', true)).rejects.toBe(refusal)
     expect(mocks.workspacePolicy).not.toHaveBeenCalled()
   })
 
@@ -129,7 +132,7 @@ describe('locked resend policy', () => {
       upgradeRequired: true,
       reason: 'Plan required',
     })
-    await expect(lockInvitationResendPolicy(db, invitation, 'actor')).rejects.toMatchObject({
+    await expect(lockInvitationResendPolicy(db, invitation, 'actor', true)).rejects.toMatchObject({
       status: 403,
       upgradeRequired: true,
     })
@@ -138,7 +141,7 @@ describe('locked resend policy', () => {
   it('rechecks grantless organization billing on the locked executor', async () => {
     mocks.subscription.mockResolvedValue(null)
     await expect(
-      lockInvitationResendPolicy(db, { ...invitation, grants: [] }, 'actor')
+      lockInvitationResendPolicy(db, { ...invitation, grants: [] }, 'actor', true)
     ).rejects.toMatchObject({ status: 403 })
     expect(mocks.subscription).toHaveBeenCalledWith('org', { executor: db, onError: 'throw' })
   })

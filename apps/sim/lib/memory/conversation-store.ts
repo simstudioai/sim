@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { agentMemoryTurn, memory, memoryItem, memorySecretProvenance } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, asc, desc, eq, gt, inArray, isNull, lt, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQLWrapper } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { stringifyBoundedJson } from '@/lib/core/utils/bounded-json'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'

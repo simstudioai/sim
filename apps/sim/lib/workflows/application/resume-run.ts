@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalAttribution, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { withholdUnadmittedInlineFiles } from '@/lib/workflows/application/admit-run-files'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
@@ -42,4 +43,12 @@ export const resumeWorkflowRun = defineAuthorizedWorkflowUseCase({
     /** A resumed run inlines its output files, which are admitted per file like a fresh run's. */
     return withholdUnadmittedInlineFiles(principal, context.workspaceId, result)
   },
+  projectAudit: ({ input, context }) => ({
+    action: AuditAction.WORKFLOW_RUN_RESUMED,
+    resourceType: AuditResourceType.WORKFLOW,
+    resourceId: context.workflowId,
+    resourceName: context.workflow.name,
+    description: `Answered a paused step of a run of workflow "${context.workflow.name}"`,
+    metadata: { runId: context.runId, contextId: input.contextId },
+  }),
 })

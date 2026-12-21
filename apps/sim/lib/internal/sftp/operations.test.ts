@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -60,7 +60,12 @@ const connectionInput = {
   privateKey: null,
   passphrase: null,
 }
-const context = { userId: 'user-1', requestId: 'request-1' }
+const context = {
+  userId: 'user-1',
+  workspaceId: 'workspace-1',
+  fileReader: () => null,
+  requestId: 'request-1',
+}
 
 describe('SFTP operations', () => {
   beforeEach(() => {
@@ -111,7 +116,7 @@ describe('SFTP operations', () => {
     expect(response.status).toBe(404)
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       'workspace/file',
-      'user-1',
+      context,
       'request-1',
       expect.anything()
     )

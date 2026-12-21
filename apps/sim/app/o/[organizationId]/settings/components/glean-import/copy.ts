@@ -232,6 +232,10 @@ export function describeOutcome(item: GleanImportItem, wasKept: boolean): string
 export const END_UNSURE =
   'Glean shows a later change than the last message it gave Sim. Check the end in Glean.'
 
+/** Beside a chat that came over without its opening question, or that Glean shows as unfinished. */
+export const MESSAGES_MISSING =
+  'Glean may not have given Sim every message. Compare it with the chat in Glean.'
+
 /** Beside a project that came over without some of what Glean counts in it. */
 export const ITEMS_MISSING =
   "Glean counts more items in it than it gave Sim. Compare Sim's page with the project in Glean."

@@ -45,6 +45,7 @@ export async function resolveBlockModelCredentials(
       workspaceId: ctx.workspaceId,
       workflowId: ctx.workflowId,
       executionId: ctx.executionId,
+      executorDelegationOrigin: ctx.executorDelegationOrigin,
       callerLabel,
     })
     return { apiKey }
@@ -58,6 +59,7 @@ export async function resolveBlockModelCredentials(
     workflowId: ctx.workflowId,
     workspaceId: ctx.workspaceId,
     executionId: ctx.executionId,
+    auditContext: { executorDelegationOrigin: ctx.executorDelegationOrigin },
     signal: ctx.abortSignal,
   })
   return { bedrockSession }

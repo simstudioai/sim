@@ -5,11 +5,11 @@ import {
 } from '@sim/testing/factories/principal.factory'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { storageServiceMock } from '@sim/testing/mocks/storage-service.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableApplicationContextMock,
   tableApplicationContextMockFns,
 } from '@sim/testing/mocks/table-application-context.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableDefinition } from '@/lib/table/types'
@@ -109,7 +109,7 @@ describe('table export application use cases', () => {
 
   it('exports through admitted Copilot scope and rejects a different table binding', async () => {
     const delegated = createCopilotChatPrincipal(
-      { userId: 'actor', workspaceId: 'workspace-1', chatId: 'chat' },
+      { userIsActing: true, userId: 'actor', workspaceId: 'workspace-1', chatId: 'chat' },
       'sim:tables'
     )
     markCopilotWorkspaceInvocation(delegated, NO_SECRET_AUTHORITY)

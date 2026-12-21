@@ -48,8 +48,8 @@ import {
   usageLog,
   user,
   userTableDefinitions,
-  userTableRowSecretProvenance,
   userTableRows,
+  userTableRowSecretProvenance,
   workflow,
   workflowBlocks,
   workflowDeploymentVersion,
@@ -58,8 +58,8 @@ import {
   workflowExecutionSnapshots,
   workflowSubflows,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { authMockFns, envFlagsMock, setEnv, setEnvFlags } from '@sim/testing'
@@ -165,9 +165,9 @@ import { readWorkspaceFileArtifact } from '@/lib/workspace-files/application/rea
 import { readWorkspaceFileText } from '@/lib/workspace-files/application/read-workspace-file-text'
 import { POST as abortChatRoute } from '@/app/api/mothership/chat/abort/route'
 import {
-  POST as addChatResourceRoute,
   DELETE as removeChatResourceRoute,
   PATCH as reorderChatResourcesRoute,
+  POST as addChatResourceRoute,
 } from '@/app/api/mothership/chat/resources/route'
 import { POST as stopChatRoute } from '@/app/api/mothership/chat/stop/route'
 import { POST as forkChatRoute } from '@/app/api/mothership/chats/[chatId]/fork/route'
@@ -179,8 +179,8 @@ import { GET as logRoute } from '@/app/api/v2/logs/[runId]/route'
 import { GET as logsRoute } from '@/app/api/v2/logs/route'
 import { GET as tableRowRoute } from '@/app/api/v2/tables/[tableId]/rows/[rowId]/route'
 import {
-  POST as createRowsRoute,
   GET as tableRowsRoute,
+  POST as createRowsRoute,
 } from '@/app/api/v2/tables/[tableId]/rows/route'
 import { POST as deployWorkflowRoute } from '@/app/api/v2/workflows/[workflowId]/deploy/route'
 import { POST as executeRoute } from '@/app/api/v2/workflows/[workflowId]/execute/route'
@@ -229,9 +229,8 @@ vi.mock('@/lib/mothership/request/session/controller-lease', async (original) =>
   assertChatStreamLease: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/lib/mothership/chat-status', async () => {
-  const { mothershipChatStatusMock } = await import(
-    '@sim/testing/mocks/mothership-chat-status.mock'
-  )
+  const { mothershipChatStatusMock } =
+    await import('@sim/testing/mocks/mothership-chat-status.mock')
   return mothershipChatStatusMock
 })
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: () => {} }))
@@ -757,7 +756,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         'file',
         fileId,
         workspaceId,
-        'run-reader'
+        'run-reader',
+        true
       )
       expect(fileContext?.path).toBe(`files/${folderName}/${fileName}`)
       const fileRead = await runCli(['files', 'read', fileContext!.path!], identity, null)
@@ -767,7 +767,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         'filefolder',
         folderId,
         workspaceId,
-        'run-reader'
+        'run-reader',
+        true
       )
       expect(folderContext).not.toBeNull()
       const reference = folderContext!.path ?? JSON.parse(folderContext!.content).folderPath
@@ -818,6 +819,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
       const tagged = await processContextsServer(
         [{ kind: 'table', tableId, viewId, label: 'Leads' }],
         'run-reader',
+        true,
         'Summarize this view',
         workspaceId
       )
@@ -842,6 +844,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           },
         ],
         'run-reader',
+        true,
         'Inspect this selected row',
         workspaceId
       )
@@ -866,6 +869,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         tableId,
         workspaceId,
         'run-reader',
+        true,
         undefined,
         viewId
       )
@@ -876,6 +880,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
         tableId,
         workspaceId,
         'run-reader',
+        true,
         undefined,
         'stale-initial-view',
         currentView
@@ -890,6 +895,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           otherTableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           undefined,
           currentView
@@ -902,6 +908,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           otherTableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -912,6 +919,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           tableId,
           'other-workspace',
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -923,6 +931,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           tableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -935,6 +944,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           tableId,
           workspaceId,
           'run-reader',
+          true,
           undefined,
           viewId
         )
@@ -4165,6 +4175,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state,
         })
         await runCompanionOracle({
@@ -4235,6 +4247,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
             workflowId: id,
             workspaceId,
             attributedUserId: 'run-reader',
+            subjectUserId: 'run-reader',
+            subjectHoldsGrants: true,
             state,
           })
         }
@@ -4295,6 +4309,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state,
         })
         await runCompanionOracle({
@@ -4463,6 +4479,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state: initial,
         })
         const itemId = generateId()
@@ -4580,6 +4598,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state: initial,
         })
         const operations = [
@@ -4675,6 +4695,8 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
+          subjectUserId: 'run-reader',
+          subjectHoldsGrants: true,
           state: { blocks: {}, edges: [] },
         })
         const operations = [

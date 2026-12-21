@@ -20,13 +20,13 @@ import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/o
 import { isTimeSeriesOption } from '@/lib/charts/spec'
 import {
   type DashboardDataBlock,
-  type DashboardSource,
   dashboardSelection,
+  type DashboardSource,
   resolveDashboardSource,
 } from '@/lib/dashboards/spec'
 import {
-  type DashboardTimeRange,
   dashboardTimeLabel,
+  type DashboardTimeRange,
   relativeDashboardRange,
 } from '@/lib/dashboards/time'
 import { useTableAnalytics } from '@/hooks/queries/table-analytics'
@@ -72,7 +72,7 @@ function ResultsTable({ data, timeField, timeZone }: ResultsTableProps) {
               {data.columns.map((column) => (
                 <TableCell
                   key={column}
-                  className='max-w-[420px] whitespace-pre-wrap break-words align-top'
+                  className='max-w-[420px] align-top break-words whitespace-pre-wrap'
                 >
                   {typeof row[column] === 'string' &&
                   [timeField, 'createdAt', 'updatedAt'].includes(column)
@@ -165,7 +165,7 @@ export function DashboardPanel({
       ) : embedded ? (
         <p
           className={cn(
-            'font-medium text-[var(--text-primary)] text-base',
+            'text-base font-medium text-[var(--text-primary)]',
             timeSeries ? 'mb-2' : 'mb-3'
           )}
         >
@@ -174,7 +174,7 @@ export function DashboardPanel({
       ) : (
         <h2
           className={cn(
-            '@min-[1000px]/dashboard:text-2xl text-[var(--text-primary)] text-xl leading-tight tracking-[-0.02em]',
+            'text-xl leading-tight tracking-[-0.02em] text-[var(--text-primary)] @min-[1000px]/dashboard:text-2xl',
             timeSeries ? 'mb-3' : 'mb-5'
           )}
         >
@@ -182,7 +182,7 @@ export function DashboardPanel({
         </h2>
       )}
       {source.range && (
-        <p className='mt-1 mb-2 text-[var(--text-muted)] text-xs'>Last {source.range}</p>
+        <p className='mt-1 mb-2 text-xs text-[var(--text-muted)]'>Last {source.range}</p>
       )}
       <div
         className={cn(
@@ -200,7 +200,7 @@ export function DashboardPanel({
         {query.isError ? (
           <div
             role='alert'
-            className='flex h-full flex-wrap items-center justify-center gap-2 text-[var(--text-error)] text-caption'
+            className='flex h-full flex-wrap items-center justify-center gap-2 text-caption text-[var(--text-error)]'
           >
             <span>{query.error.message}</span>
             <Chip onClick={() => void query.refetch()}>Retry</Chip>
@@ -209,7 +209,7 @@ export function DashboardPanel({
           !('stat' in block) && (
             <div
               role='status'
-              className='grid h-full place-items-center text-[var(--text-muted)] text-caption'
+              className='grid h-full place-items-center text-caption text-[var(--text-muted)]'
             >
               Loading data...
             </div>
@@ -239,13 +239,13 @@ export function DashboardPanel({
                 />
               )}
               {data.rows.length === 0 && (
-                <p className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-[var(--text-muted)] text-caption'>
+                <p className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
                   No data in this time range
                 </p>
               )}
             </>
           ) : data.rows.length === 0 ? (
-            <p className='grid h-full place-items-center text-[var(--text-muted)] text-caption'>
+            <p className='grid h-full place-items-center text-caption text-[var(--text-muted)]'>
               No data in this time range
             </p>
           ) : (
@@ -260,7 +260,7 @@ export function DashboardPanel({
       {!('stat' in block) && (
         <div className='mt-2 min-h-4'>
           {data?.truncated && !query.isError && (
-            <p className='text-[var(--text-muted)] text-xs'>
+            <p className='text-xs text-[var(--text-muted)]'>
               Showing the first {data.rows.length} {source.aggregate ? 'groups' : 'rows'}
             </p>
           )}

@@ -1158,7 +1158,7 @@ async function listFromParentPage(
   let droppedByError = false
   let pageIdsProcessed = 0
 
-  for (let i = 0; i < pageIdsToFetch.length; ) {
+  for (let i = 0; i < pageIdsToFetch.length;) {
     const cumulativeSoFar = ((syncContext?.totalDocsFetched as number) ?? 0) + documents.length
     if (maxPages > 0 && cumulativeSoFar >= maxPages) break
     const remainingBudget = maxPages > 0 ? maxPages - cumulativeSoFar : PAGE_METADATA_CONCURRENCY

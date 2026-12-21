@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { memberSeatClassSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 /**
@@ -15,7 +15,8 @@ const scimScopeSchema = z.enum(['users:read', 'users:write', 'groups:read', 'gro
 const scimConnectionSettingsSchema = z.object({
   lockManualMembership: z.boolean().optional(),
   disableJit: z.boolean().optional(),
-  autoMapPermissionGroupsByName: z.boolean().optional(),
+  /** What a member the directory provisions joins with; `platform` when unset. */
+  defaultSeatClass: memberSeatClassSchema.optional(),
 })
 export type ScimConnectionSettingsInput = z.input<typeof scimConnectionSettingsSchema>
 
@@ -89,8 +90,7 @@ const groupMappingSchema = z.object({
   id: z.string(),
   groupId: z.string(),
   groupDisplayName: z.string(),
-  targetKind: z.enum(['permission_group', 'workspace', 'org_role']),
-  permissionGroupId: z.string().nullable(),
+  targetKind: z.enum(['workspace', 'org_role']),
   workspaceId: z.string().nullable(),
   /**
    * The mapped workspace's name, so a page labels it without listing the organization's
@@ -99,10 +99,6 @@ const groupMappingSchema = z.object({
   workspaceName: z.string().nullable().optional(),
   permissionType: z.enum(['admin', 'write', 'read']).nullable(),
   role: z.string().nullable(),
-  /** Optional while older application instances still serve the settings API. */
-  source: z.enum(['automatic', 'manual']).optional(),
-  /** Current directory members missing the mapped permission-group membership. */
-  unassignedMemberCount: z.number().int().min(0).max(5000).nullable().optional(),
 })
 
 export const listScimGroupMappingsContract = defineRouteContract({
@@ -125,11 +121,6 @@ export const listScimGroupMappingsContract = defineRouteContract({
 })
 
 const scimGroupMappingBodySchema = z.discriminatedUnion('targetKind', [
-  z.object({
-    groupId: z.string().min(1).max(128),
-    targetKind: z.literal('permission_group'),
-    permissionGroupId: z.string().min(1).max(128),
-  }),
   z.object({
     groupId: z.string().min(1).max(128),
     targetKind: z.literal('workspace'),

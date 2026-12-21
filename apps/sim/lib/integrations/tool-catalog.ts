@@ -1,6 +1,7 @@
 import type { BlockVisibilityState } from '@/lib/core/config/block-visibility'
 import type { IsToolAllowed } from '@/lib/permission-groups/operation-access'
 import { OrganizationBlock } from '@/blocks/blocks/organization'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import { BLOCK_REGISTRY } from '@/blocks/registry-maps'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 import { tools as toolRegistry } from '@/tools/registry'
@@ -36,11 +37,45 @@ export interface ExposedIntegrationTool extends ExposedIntegrationToolOwner {
 let cached: ExposedIntegrationTool[] | null = null
 
 /**
- * Blocks whose tools are not third-party integrations. Organization Search acts as a workflow
- * run's person under an executor delegation, so it cannot run outside a workflow, and the agent
- * already has its own native organization tools.
+ * Blocks whose tools act on Sim itself rather than a third-party service, by version-stripped
+ * type. Chat reaches each of these through a dedicated tool that authorizes through the resource's
+ * own use case and applies that lane's safeguards, so none is an integration tool:
+ *
+ * - `organization`: acts as a workflow run's person under an executor delegation, so it cannot run
+ *   outside a workflow; Chat has its native organization tools.
+ * - `function`: `run_code` / `run_function`, which keep model-supplied mounts, sandbox sessions and
+ *   environment out of the sandbox and record secret provenance.
+ * - `workflow`, `workflow_input`: `run_workflow` and its siblings.
+ * - `knowledge`, `table`, `file`, `logs`, `deployments`, `enrichment`: Chat's knowledge, table,
+ *   file, log, deployment and enrichment tools.
+ * - `mcp`: MCP servers' own tools, which the permission group's MCP gate governs.
  */
-const NON_INTEGRATION_BLOCK_TYPES: ReadonlySet<string> = new Set([OrganizationBlock.type])
+const NON_INTEGRATION_BLOCK_TYPES: ReadonlySet<string> = new Set([
+  OrganizationBlock.type,
+  'function',
+  'workflow',
+  'workflow_input',
+  'knowledge',
+  'table',
+  'file',
+  'logs',
+  'deployments',
+  'enrichment',
+  'mcp',
+])
+
+function isNonIntegrationBlockType(blockType: string): boolean {
+  return NON_INTEGRATION_BLOCK_TYPES.has(stripVersionSuffix(blockType))
+}
+
+/**
+ * Whether only blocks that act on Sim itself expose `toolId`, so Chat must reach it through its
+ * dedicated tool rather than as an integration tool. False for a tool no block exposes.
+ */
+export function isNonIntegrationTool(toolId: string): boolean {
+  const owners = getBlockTypesByToolName(toolId)
+  return owners.length > 0 && owners.every(isNonIntegrationBlockType)
+}
 
 /**
  * Returns the UNGATED universe of integration tools exposable to the copilot
@@ -65,7 +100,7 @@ export function getExposedIntegrationTools(): ExposedIntegrationTool[] {
   // version-stripped base name) to that block's service directory + type.
   const toolToBlocks = new Map<string, ExposedIntegrationToolOwner[]>()
   for (const block of Object.values(BLOCK_REGISTRY)) {
-    if (block.hideFromToolbar || NON_INTEGRATION_BLOCK_TYPES.has(block.type)) continue
+    if (block.hideFromToolbar || isNonIntegrationBlockType(block.type)) continue
     if (!block.tools?.access) continue
     const service = stripVersionSuffix(block.type)
     const owner = { service, blockType: block.type, preview: block.preview }

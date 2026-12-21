@@ -26,8 +26,8 @@ import {
   parseGitHubRepositoriesTokenResponse,
 } from '@/lib/oauth/github-repositories'
 import {
-  GREENHOUSE_TOKEN_URL,
   getGreenhouseRefreshErrorCode,
+  GREENHOUSE_TOKEN_URL,
   parseGreenhouseTokens,
 } from '@/lib/oauth/greenhouse'
 import { parseInstagramLongLivedToken } from '@/lib/oauth/instagram'

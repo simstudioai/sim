@@ -42,6 +42,7 @@ import {
   executeAgiloftUpdateRecord,
   executeAgiloftUpsertRecord,
 } from '@/lib/internal/agiloft/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationCall,
@@ -79,6 +80,8 @@ async function executeOperation<C extends AnyApiRouteContract>(
     const result = await operation(parsed.data, {
       requestId: request.requestId,
       userId: request.context.executorDelegationOrigin?.subjectUserId ?? request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       signal: request.signal,
     })
     request.signal?.throwIfAborted()

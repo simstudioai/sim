@@ -5,6 +5,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { publicFileShareCredential, readPublicFileSocialMetadata } from '@/lib/public-shares/api'
 import { authorizePublicFileShare, readPublicFileShare } from '@/lib/public-shares/application'
 import { getWorkspaceFileSize } from '@/lib/uploads/shared/types'
+import { VerifyEmailRequired } from '@/app/(auth)/components'
 import { PublicFileAuth } from '@/app/f/[token]/public-file-auth'
 import { PublicFileEmailAuth } from '@/app/f/[token]/public-file-email-auth'
 import { PublicFileSSOAuth } from '@/app/f/[token]/public-file-sso-auth'
@@ -61,6 +62,9 @@ export default async function PublicFilePage({ params }: PublicFilePageProps) {
       credential: await publicFileShareCredential((await cookies()).getAll()),
     })
     if (!auth.authorized) {
+      if (auth.emailVerification) {
+        return <VerifyEmailRequired {...auth.emailVerification} returnTo={`/f/${token}`} />
+      }
       if (auth.authType === 'sso') return <PublicFileSSOAuth token={token} />
       if (auth.authType === 'email') return <PublicFileEmailAuth token={token} />
       return <PublicFileAuth token={token} />

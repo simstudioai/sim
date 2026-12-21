@@ -2,12 +2,13 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   foldedEmail,
+  invitation,
   type InvitationKind,
   type InvitationMembershipIntent,
   type InvitationStatus,
-  invitation,
   invitationWorkspaceGrant,
   member,
+  type MemberSeatClass,
   organization,
   permissions,
   user,
@@ -17,13 +18,14 @@ import {
 import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
-  type PermissionType,
+  isSearchOnlySeat,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, lte, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -81,6 +83,7 @@ export interface InvitationWithGrants {
   membershipIntent: InvitationMembershipIntent
   inviterId: string
   role: string
+  seatClass: MemberSeatClass
   status: InvitationStatus
   token: string
   expiresAt: Date
@@ -278,6 +281,7 @@ async function hydrateInvitation(
     membershipIntent: row.membershipIntent,
     inviterId: row.inviterId,
     role: row.role,
+    seatClass: row.seatClass,
     status: row.status,
     token: row.token,
     expiresAt: row.expiresAt,
@@ -425,12 +429,12 @@ export interface InvitationJoinPreviewResult {
    *
    * These four outcomes need genuinely different disclosure, and collapsing any
    * of them loses something the invitee must know:
-   * - `will-join`     — a member row is created and a seat is taken.
+   * - `will-join`     — a member row is created, taking a seat unless they join Search-only.
    * - `already-member` — they are in the organization already; only workspace
    *   access changes, so neither the join nor the external copy is true.
    * - `external`      — workspaces only, never a seat, nothing of theirs moves.
    * - `blocked`       — acceptance will fail (`upgrade-required`,
-   *   `workspace-not-found`). Nothing is promised, because nothing happens.
+   *   `workspace-not-found`, `search-only-member`). Nothing is promised, because nothing happens.
    */
   outcome: InvitationJoinOutcome
   /**
@@ -488,6 +492,15 @@ export async function getInvitationJoinPreview(
   const inDifferentOrganization =
     !!existingMembership &&
     (workspaceOrganizationId ? existingMembership.organizationId !== workspaceOrganizationId : true)
+
+  if (
+    existingMembership &&
+    !inDifferentOrganization &&
+    inv.grants.length > 0 &&
+    isSearchOnlySeat(existingMembership.seatClass)
+  ) {
+    return withOutcome('blocked')
+  }
 
   if (inv.membershipIntent === 'external') {
     /**
@@ -553,11 +566,13 @@ export async function getInvitationJoinPreview(
     }
   }
 
-  const ownedWorkspaces = await db
-    .select({ id: workspace.id, name: workspace.name })
-    .from(workspace)
-    .where(ownedAttachableWorkspacesWhere({ userId: inviteeUserId, includeArchived: true }))
-    .orderBy(asc(workspace.name))
+  const ownedWorkspaces = isSearchOnlySeat(inv.seatClass)
+    ? []
+    : await db
+        .select({ id: workspace.id, name: workspace.name })
+        .from(workspace)
+        .where(ownedAttachableWorkspacesWhere({ userId: inviteeUserId, includeArchived: true }))
+        .orderBy(asc(workspace.name))
 
   let targetOrganizationName: string | null = null
   if (workspaceOrganizationId) {
@@ -577,34 +592,6 @@ export async function getInvitationJoinPreview(
   }
 }
 
-/**
- * Flip any still-pending invitations for the given organization whose
- * `expiresAt` has already passed to `expired`. Best-effort housekeeping
- * — callers can rely on this for display freshness, but seat math also
- * defensively filters by `expiresAt` at query time.
- */
-export async function expireStalePendingInvitationsForOrganization(
-  organizationId: string
-): Promise<void> {
-  try {
-    await db
-      .update(invitation)
-      .set({ status: 'expired', updatedAt: new Date() })
-      .where(
-        and(
-          eq(invitation.organizationId, organizationId),
-          eq(invitation.status, 'pending'),
-          lte(invitation.expiresAt, new Date())
-        )
-      )
-  } catch (error) {
-    logger.error('Failed to expire stale pending invitations for organization', {
-      organizationId,
-      error,
-    })
-  }
-}
-
 type AcceptInvitationFailure =
   | { kind: 'not-found' }
   | { kind: 'workspace-not-found' }
@@ -615,6 +602,7 @@ type AcceptInvitationFailure =
   | { kind: 'email-not-verified' }
   | { kind: 'invalid-token' }
   | { kind: 'already-in-organization' }
+  | { kind: 'search-only-member' }
   | { kind: 'no-seats-available' }
   | { kind: 'upgrade-required' }
   | { kind: 'external-requires-paid-plan' }
@@ -639,8 +627,7 @@ type AcceptInvitationSuccess = {
 }
 
 export type AcceptInvitationResult =
-  | AcceptInvitationSuccess
-  | ({ success: false } & AcceptInvitationFailure)
+  AcceptInvitationSuccess | ({ success: false } & AcceptInvitationFailure)
 
 export interface AcceptInvitationInput {
   userId: string
@@ -773,10 +760,10 @@ async function getInvitationAcceptanceWorkspaceLockIds(
    * concurrent attach or move), and the join-attach sweep must already hold
    * these locks in that case — so no billing/organization short-circuit is
    * safe here. Only external intent (immutable: it is never upgraded
-   * in-flight) provably rules a join out.
+   * in-flight) provably rules a join out. A Search-only member's workspaces stay theirs.
    */
   const joinerAttachWorkspaceIds =
-    inv.membershipIntent === 'external'
+    inv.membershipIntent === 'external' || isSearchOnlySeat(inv.seatClass)
       ? []
       : (
           await tx
@@ -1044,6 +1031,26 @@ async function acceptLockedInvitation(
   }
 
   /**
+   * Already in the organization the invitation lands in, so acceptance grants
+   * the workspaces without creating a membership or taking a seat. Shared with
+   * the consent guard and the join block below so they cannot disagree about
+   * whether this acceptance creates a member.
+   */
+  const alreadyMemberOfTargetOrganization =
+    !!existingMembership &&
+    !!workspaceOrganizationId &&
+    existingMembership.organizationId === workspaceOrganizationId
+
+  /** Read under the organization lock a seat change takes. Ahead of the paid-plan gate below. */
+  if (
+    alreadyMemberOfTargetOrganization &&
+    inv.grants.length > 0 &&
+    isSearchOnlySeat(existingMembership.seatClass)
+  ) {
+    return { success: false, kind: 'search-only-member' }
+  }
+
+  /**
    * External collaborators hold access inside a paid organization without
    * taking one of its seats, so the invitee has to be paying Sim elsewhere.
    * The invite-time gate can go stale across the invitation's 7-day life (a
@@ -1069,17 +1076,6 @@ async function acceptLockedInvitation(
   ) {
     return { success: false, kind: 'external-requires-paid-plan' }
   }
-
-  /**
-   * Already in the organization the invitation lands in, so acceptance grants
-   * the workspaces without creating a membership or taking a seat. Shared with
-   * the consent guard and the join block below so they cannot disagree about
-   * whether this acceptance creates a member.
-   */
-  const alreadyMemberOfTargetOrganization =
-    !!existingMembership &&
-    !!workspaceOrganizationId &&
-    existingMembership.organizationId === workspaceOrganizationId
 
   /**
    * A member-role organization invite whose grants ALL left the stamped
@@ -1201,6 +1197,7 @@ async function acceptLockedInvitation(
         userId: input.userId,
         organizationId: targetOrganizationId,
         role: (inv.role || 'member') as 'admin' | 'member' | 'owner',
+        seatClass: inv.seatClass,
         acceptingInvitationId: inv.id,
         // If the pre-lock membership read said the user already belonged to
         // this org but a concurrent removal won the org lock first, fall back
@@ -1276,8 +1273,10 @@ async function acceptLockedInvitation(
        * means a workspace escaped the advisory locks: the acceptance is
        * rolled back (retry succeeds with the fresh set) instead of committing
        * a member whose workspace dodged the sweep.
+       *
+       * A Search-only member's workspaces and plan stay their own, so nothing follows them.
        */
-      if (joinedDuringThisAcceptance) {
+      if (joinedDuringThisAcceptance && !isSearchOnlySeat(inv.seatClass)) {
         const currentOwnedIds = (
           await tx
             .select({ id: workspace.id })
@@ -1646,6 +1645,7 @@ async function runInvitationAcceptancePostCommitEffects(
       metadata: {
         invitationId: input.invitationId,
         memberRole: effects.memberRole,
+        seatClass: effects.acceptedInvitation?.seatClass ?? 'platform',
         attachedWorkspaceIds: effects.attachedWorkspaceIds,
       },
     })
@@ -1683,7 +1683,7 @@ async function runInvitationAcceptancePostCommitEffects(
       await reconcileOrganizationSeats({
         organizationId: effects.organizationId,
         reason: 'member-accepted-invite',
-        actorId: input.userId,
+        actor: { userId: input.userId, audit: { actorId: input.userId } },
       })
     } catch (seatError) {
       logger.error('Failed to reconcile organization seats after invite acceptance', {
@@ -1697,9 +1697,8 @@ async function runInvitationAcceptancePostCommitEffects(
 
   if (effects.organizationId) {
     try {
-      const { setActiveOrganizationForCurrentSession } = await import(
-        '@/lib/auth/active-organization'
-      )
+      const { setActiveOrganizationForCurrentSession } =
+        await import('@/lib/auth/active-organization')
       await setActiveOrganizationForCurrentSession(effects.organizationId)
     } catch (activeOrgError) {
       logger.error('Failed to activate organization after accepting invitation', {
@@ -1759,6 +1758,7 @@ type UpdateInvitationFailureKind =
   | 'not-pending'
   | 'external-role'
   | 'role-not-organization-scoped'
+  | 'search-only-role'
   | 'organization-forbidden'
   | 'member-requires-workspace'
   | 'grant-not-found'
@@ -1803,7 +1803,11 @@ export async function updateInvitation(input: {
       if (!(await lockOrganizationAdminAuthority(tx, input.actorId, inv.organizationId))) {
         return { success: false, kind: 'organization-forbidden' }
       }
-      if (!isOrgAdminRole(input.role) && inv.grants.length === 0) {
+      const isSearchOnly = isSearchOnlySeat(inv.seatClass)
+      if (isOrgAdminRole(input.role) && isSearchOnly) {
+        return { success: false, kind: 'search-only-role' }
+      }
+      if (!isOrgAdminRole(input.role) && !isSearchOnly && inv.grants.length === 0) {
         return { success: false, kind: 'member-requires-workspace' }
       }
     }
@@ -2059,8 +2063,8 @@ export async function listPendingInvitationsForEmail(
 }
 
 /**
- * Pending grants for these workspaces. Terminal invitations were filtered on the client, so
- * accepted and revoked rows — and the addresses on them — left the server for no reason.
+ * Live pending grants for these workspaces; terminal and lapsed invitations (a lapsed one stays
+ * `pending` until replaced) are left out.
  */
 export async function listInvitationsForWorkspaces(workspaceIds: string[] | SQLWrapper) {
   if (Array.isArray(workspaceIds) && workspaceIds.length === 0) return []
@@ -2085,7 +2089,8 @@ export async function listInvitationsForWorkspaces(workspaceIds: string[] | SQLW
     .where(
       and(
         inArray(invitationWorkspaceGrant.workspaceId, workspaceIds),
-        eq(invitation.status, 'pending')
+        eq(invitation.status, 'pending'),
+        sql`${invitation.expiresAt} > now()`
       )
     )
 }

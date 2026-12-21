@@ -4,8 +4,8 @@ import {
   knowledgeBase,
   userTableDefinitions,
   workflow,
-  workspaceFiles,
   workspace as workspaceTable,
+  workspaceFiles,
 } from '@sim/db'
 import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'

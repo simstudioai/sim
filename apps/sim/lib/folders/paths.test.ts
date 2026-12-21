@@ -12,8 +12,8 @@ import {
   FolderPathError,
   MAX_FOLDER_PATH_SEGMENTS,
   parseFolderPath,
-  ROOT_FOLDER_PATH,
   resolveFolderMoveDestination,
+  ROOT_FOLDER_PATH,
 } from '@/lib/folders/paths'
 
 describe('canonical folder paths', () => {

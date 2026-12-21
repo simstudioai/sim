@@ -45,7 +45,7 @@ export function ErrorShell({ title, description, icon, children }: ErrorShellPro
         </div>
         <div className='flex flex-col items-center gap-2'>
           <h2 className={pageHeadingClassName}>{title}</h2>
-          <p className='max-w-[340px] text-[14px] text-[var(--text-tertiary)] leading-[1.55]'>
+          <p className='max-w-[340px] text-[14px] leading-[1.55] text-[var(--text-tertiary)]'>
             {description}
           </p>
         </div>

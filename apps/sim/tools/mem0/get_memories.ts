@@ -1,5 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
-import { MEMORY_OUTPUT_PROPERTIES, type Mem0GetMemoriesParams } from '@/tools/mem0/types'
+import { type Mem0GetMemoriesParams, MEMORY_OUTPUT_PROPERTIES } from '@/tools/mem0/types'
 import { MEM0_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 

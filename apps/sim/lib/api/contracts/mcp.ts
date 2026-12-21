@@ -31,10 +31,7 @@ const optionalConnectionStatusFromNullableSchema = z.preprocess(
   (value) => (value === null ? undefined : value),
   // `connection_status` is a free-text column; tolerate an off-enum value as undefined
   // rather than failing the whole list's validation.
-  z
-    .enum(['connected', 'disconnected', 'error'])
-    .optional()
-    .catch(undefined)
+  z.enum(['connected', 'disconnected', 'error']).optional().catch(undefined)
 )
 
 const optionalHeadersFromNullableSchema = z.preprocess(

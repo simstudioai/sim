@@ -183,7 +183,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
                     >
                       {file.name}
                     </span>
-                    <span className='shrink-0 text-[var(--text-muted)] text-xs'>
+                    <span className='shrink-0 text-xs text-[var(--text-muted)]'>
                       {formatFileSize(file.size)}
                     </span>
                     <div className='flex shrink-0 items-center gap-1'>

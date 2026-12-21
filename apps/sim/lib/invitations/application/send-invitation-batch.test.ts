@@ -1,7 +1,9 @@
+import { UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, user } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
+  createDelegatedPrincipal,
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
@@ -144,6 +146,35 @@ beforeEach(() => {
 afterEach(resetDbChainMock)
 
 describe('invitation batch application boundary', () => {
+  it.each([
+    [
+      'the person whose Chat turn sent it',
+      true,
+      { id: 'admin-user', name: 'Current Admin', email: 'admin@example.com' },
+    ],
+    [
+      'no one for a stand-in turn',
+      false,
+      { id: null, name: UNATTRIBUTED_TURN_ACTOR_NAME, email: null },
+    ],
+  ])('has the invitation’s entries name %s', async (_label, userIsActing, auditActor) => {
+    await sendWorkspaceInvitationBatch.execute({
+      principal: createDelegatedPrincipal({
+        subjectUserId: 'admin-user',
+        workspaceId: 'workspace',
+        audience: 'sim:settings',
+        userIsActing,
+      }),
+      input: { workspaceIds: ['workspace'], emails: ['person@example.com'] },
+    })
+    expect(mocks.workspaceContext).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        inviterId: 'admin-user',
+        auditActor: expect.objectContaining(auditActor),
+      })
+    )
+  })
+
   it('allows empty workspace grants only for an explicitly scoped internal org invitation', () => {
     expect(batchWorkspaceInvitationBodySchema.safeParse(orgInput).success).toBe(true)
     expect(
@@ -239,7 +270,13 @@ describe('invitation batch application boundary', () => {
         failed: [{ email: 'other@example.com', error: expect.stringMatching(/invitation/i) }],
       })
       expect(mocks.workspaceSend).toHaveBeenCalledTimes(1)
-      expect(mocks.config).toHaveBeenLastCalledWith('admin-user', 'workspace', 'org-target', db)
+      expect(mocks.config).toHaveBeenLastCalledWith(
+        'admin-user',
+        'workspace',
+        'org-target',
+        { grants: true },
+        db
+      )
     })
 
     it.each([
@@ -255,8 +292,9 @@ describe('invitation batch application boundary', () => {
         const write = vi.fn()
         mocks.workspaceSend.mockImplementationOnce(
           async (input: Parameters<typeof createWorkspaceInvitation>[0]) => {
-            mocks.config.mockImplementation(async (_user, _workspace, _organization, executor) =>
-              executor === tx ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...restriction } : null
+            mocks.config.mockImplementation(
+              async (_user, _workspace, _organization, _options, executor) =>
+                executor === tx ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...restriction } : null
             )
             expect(input.validateLockedWorkspace).toBeTypeOf('function')
             await input.validateLockedWorkspace?.(tx, lockedWorkspace, 'invite')
@@ -283,7 +321,13 @@ describe('invitation batch application boundary', () => {
           tx,
           { forUpdate: true }
         )
-        expect(mocks.config).toHaveBeenLastCalledWith('admin-user', 'workspace', 'org-target', tx)
+        expect(mocks.config).toHaveBeenLastCalledWith(
+          'admin-user',
+          'workspace',
+          'org-target',
+          { grants: true },
+          tx
+        )
       }
     )
 
@@ -344,6 +388,7 @@ describe('invitation batch application boundary', () => {
 const delegated = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'admin-user',
   organizationId: 'org-target',
   delegationId: 'invites',
@@ -403,6 +448,7 @@ describe('workspace invitation delegation', () => {
   const actor = {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'admin-user',
     workspaceId: 'workspace',
     delegationId: 'workspace-invites',

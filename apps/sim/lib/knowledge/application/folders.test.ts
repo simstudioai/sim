@@ -81,6 +81,7 @@ describe('knowledge folder application use cases', () => {
         listKnowledgeFolders.execute({
           principal: createTrustedCopilotPrincipal(
             {
+              userIsActing: true,
               userId: 'user-1',
               workspaceId: reason === 'other-workspace' ? 'workspace-2' : 'workspace-1',
               delegationId: 'chat-1',

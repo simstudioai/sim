@@ -65,7 +65,7 @@ export async function shareMeeting(
     if (members.length < recipients.length)
       throw new OrchestrationError(
         'validation',
-        'You can only share a meeting with people in your organization'
+        'You can only share a meeting with people in your organization who can use Meetings'
       )
     if (isActive(own))
       throw new OrchestrationError('conflict', 'Stop the recording before sharing the meeting')

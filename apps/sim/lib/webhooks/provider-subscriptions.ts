@@ -65,13 +65,6 @@ type ExternalSubscriptionResult = {
   externalSubscriptionCreated: boolean
 }
 
-type RecreateCheckInput = {
-  previousProvider: string
-  nextProvider: string
-  previousConfig: Record<string, unknown>
-  nextConfig: Record<string, unknown>
-}
-
 /** System-managed fields that should not trigger recreation. */
 const SYSTEM_MANAGED_FIELDS = new Set([
   'externalId',
@@ -160,35 +153,6 @@ export function hasWebhookConfigChanged(
   }
 
   return false
-}
-
-/**
- * Determine whether a webhook with provider-managed registration should be
- * recreated after its persisted provider config changes.
- *
- * Only user-controlled fields are considered; provider-managed fields such as
- * external IDs and generated secrets are ignored.
- */
-export function shouldRecreateExternalWebhookSubscription({
-  previousProvider,
-  nextProvider,
-  previousConfig,
-  nextConfig,
-}: RecreateCheckInput): boolean {
-  const hasSubscription = (provider: string) => {
-    const handler = getProviderHandler(provider)
-    return Boolean(handler.createSubscription)
-  }
-
-  if (previousProvider !== nextProvider) {
-    return hasSubscription(previousProvider) || hasSubscription(nextProvider)
-  }
-
-  if (!hasSubscription(nextProvider)) {
-    return false
-  }
-
-  return hasWebhookConfigChanged(previousConfig, nextConfig)
 }
 
 /**

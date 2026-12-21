@@ -90,7 +90,7 @@ describe('workflow selector validation', () => {
     async (audience) => {
       const original = {
         ...createCopilotChatPrincipal(
-          { userId: 'actor', workspaceId: 'destination', chatId: 'chat' },
+          { userIsActing: true, userId: 'actor', workspaceId: 'destination', chatId: 'chat' },
           audience
         ),
       }
@@ -117,6 +117,7 @@ describe('workflow selector validation', () => {
       const original = {
         ...createCopilotChatPrincipal(
           {
+            userIsActing: true,
             userId: 'actor',
             workspaceId: kind === 'foreign-workspace' ? 'other' : 'destination',
             chatId: 'chat',

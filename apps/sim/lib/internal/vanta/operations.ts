@@ -42,11 +42,15 @@ import {
   splitVantaCommaList,
 } from '@/lib/internal/vanta/normalizers'
 import type { VantaQueryBody } from '@/lib/internal/vanta/schema'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 interface VantaFileOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
+  /** Who a file this one embeds is read as. */
+  fileReader: FileReader
 }
 
 function downloadSizeError(bytes?: number): VantaOperationError {

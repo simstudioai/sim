@@ -322,8 +322,7 @@ export function resolveSubBlockOptions(
     rawOptions =
       typeof subBlock.options === 'function'
         ? (callOptionsWithFallback(subBlock.options as () => CatalogSubBlockOption[]) as
-            | SubBlockConfig['options']
-            | undefined)
+            SubBlockConfig['options'] | undefined)
         : subBlock.options
   } catch (error) {
     if (error instanceof AsyncOptionsFunctionError) throw error

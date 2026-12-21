@@ -41,12 +41,7 @@ interface UpdateWorkflowPolicyInput extends UpdateWorkflowInput {
 }
 
 type AppliedWorkflowUpdate =
-  | 'name'
-  | 'description'
-  | 'folder'
-  | 'sortOrder'
-  | 'locked'
-  | 'forkSyncExcluded'
+  'name' | 'description' | 'folder' | 'sortOrder' | 'locked' | 'forkSyncExcluded'
 
 interface WorkflowUpdateResult {
   workflow: NonNullable<Awaited<ReturnType<typeof updateWorkflowRecord>>['workflow']>

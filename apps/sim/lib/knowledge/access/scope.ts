@@ -33,8 +33,8 @@ import {
 import { loadConnectorPermissionGroupTokens } from '@/lib/knowledge/access/connector-permissions'
 import {
   domainMemberWildcard,
-  EXTERNAL_GROUP_STALE_AFTER_MS,
   emailDomain,
+  EXTERNAL_GROUP_STALE_AFTER_MS,
 } from '@/lib/knowledge/access/external-groups'
 import {
   type GitHubReaderCredential,

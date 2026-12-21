@@ -22,9 +22,9 @@ import {
   V2_BINARY_DOWNLOAD_HEADERS,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
+  withRequestBodyErrors,
   WORKSPACE_API_KEY_DENIED,
   WORKSPACE_ERRORS,
-  withRequestBodyErrors,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import { sourceResourcesOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/source-resources'
 import { workflowSourceOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/workflow-source'

@@ -9,7 +9,7 @@ import {
   GleanUnreadableError,
 } from '@/lib/glean/errors'
 import { type GleanRequester, pauseGleanRequests, waitForGleanCapacity } from '@/lib/glean/pacing'
-import { type GleanAccessToken, type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
+import { type GleanAccessToken, gleanTokenFrom, type GleanTokens } from '@/lib/glean/token'
 import {
   createRetryableHttpError,
   getRetryAfterMs,

@@ -69,7 +69,7 @@ export function PublicFileView({
   return (
     <div className='light desktop-title-bar-page flex h-screen flex-col overflow-hidden bg-[var(--bg)]'>
       <DesktopTitleBarLane />
-      <header className='z-10 flex shrink-0 items-center justify-between gap-4 border-[var(--border)] border-b bg-[var(--bg)] px-4 py-3'>
+      <header className='z-10 flex shrink-0 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-3'>
         <div className='flex min-w-0 items-center gap-3'>
           <Link
             href={SITE_URL}
@@ -82,9 +82,9 @@ export function PublicFileView({
           </Link>
           <div className='h-5 w-px shrink-0 bg-[var(--border)]' />
           <div className='flex min-w-0 flex-col'>
-            <OverflowText label={name} className='text-[var(--text-body)] text-sm' />
+            <OverflowText label={name} className='text-sm text-[var(--text-body)]' />
             {provenance ? (
-              <span className='truncate text-[var(--text-muted)] text-caption'>{provenance}</span>
+              <span className='truncate text-caption text-[var(--text-muted)]'>{provenance}</span>
             ) : null}
           </div>
         </div>

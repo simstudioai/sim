@@ -2,7 +2,7 @@ import { authMockFns, createMockRequest } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), retry: vi.fn() }))
-vi.mock('@/lib/knowledge/application/slack-search/onboarding', () => {
+vi.mock('@/ee/slack-search/application/onboarding', () => {
   const read = {
     id: 'knowledge.slack.onboarding.read',
     capability: 'none',

@@ -35,7 +35,7 @@ export const PROMPT_TEXT_CLASSES =
  * prompt scale so its editor and the chat input wrap identically.
  */
 const PROMPT_FIELD_CLASSES = cn(
-  'm-0 box-border min-h-[24px] w-full [overflow-wrap:anywhere] border-0 bg-transparent',
+  'm-0 box-border min-h-[24px] w-full border-0 bg-transparent [overflow-wrap:anywhere]',
   'px-1 py-1',
   PROMPT_TEXT_CLASSES
 )
@@ -66,8 +66,8 @@ export const OVERLAY_CLASSES = cn(
 
 /** Single scroll container for the textarea + overlay; caps height and hides its scrollbar. */
 export const SCROLLER_CLASSES = cn(
-  'relative overflow-y-auto overflow-x-hidden max-md:overscroll-y-contain',
-  '[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+  'relative overflow-x-hidden overflow-y-auto max-md:overscroll-y-contain',
+  '[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden'
 )
 
 /**

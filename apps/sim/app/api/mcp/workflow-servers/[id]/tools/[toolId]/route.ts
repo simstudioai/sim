@@ -5,21 +5,25 @@ import { toError } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import {
-  updateWorkflowMcpToolBodySchema,
+  deleteWorkflowMcpToolContract,
+  updateWorkflowMcpToolContract,
   workflowMcpToolParamsSchema,
 } from '@/lib/api/contracts/workflow-mcp-servers'
+import {
+  defineInternalJsonRoute,
+  internalOrchestrationErrorPolicy,
+  internalRateLimits,
+  internalSessionAuth,
+} from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import {
-  mcpBodyReadErrorResponse,
-  readMcpJsonBodyWithLimit,
-  withMcpAuth,
-} from '@/lib/mcp/middleware'
-import { performDeleteWorkflowMcpTool, performUpdateWorkflowMcpTool } from '@/lib/mcp/orchestration'
-import {
-  createMcpErrorResponse,
-  createMcpSuccessResponse,
-  mcpOrchestrationStatus,
-} from '@/lib/mcp/utils'
+  undeployWorkflowMcpToolById,
+  updateWorkflowMcpDeploymentTool,
+} from '@/lib/mcp/application/workflow-deployments'
+import { withMcpAuth } from '@/lib/mcp/middleware'
+import { createMcpErrorResponse, createMcpSuccessResponse } from '@/lib/mcp/utils'
+import { toWorkflowMcpToolResponse } from '@/app/api/mcp/workflow-servers/presenters'
 
 const logger = createLogger('WorkflowMcpToolAPI')
 
@@ -83,107 +87,53 @@ export const GET = withRouteHandler(
   })
 )
 
+const rateLimit = internalRateLimits.none({
+  reason: 'Authenticated workspace UI MCP tool management retains its existing admission policy.',
+})
+
 /**
- * PATCH - Update a tool's configuration
+ * PATCH - Update a tool's configuration. Authorization (workspace admin and the
+ * `deploy.mcp` capability) and audit belong to the use case.
  */
-export const PATCH = withRouteHandler(
-  withMcpAuth<RouteParams>(
-    'write',
-    'deploy.mcp'
-  )(
-    async (
-      request: NextRequest,
-      { userId, userName, userEmail, workspaceId, requestId },
-      { params }
-    ) => {
-      try {
-        const { id: serverId, toolId } = workflowMcpToolParamsSchema.parse(await params)
-        const rawBody = await readMcpJsonBodyWithLimit(request)
-        const parsedBody = updateWorkflowMcpToolBodySchema.safeParse(rawBody)
-
-        if (!parsedBody.success) {
-          return createMcpErrorResponse(parsedBody.error, 'Invalid request format', 400)
-        }
-
-        const body = parsedBody.data
-
-        logger.info(`Updating tool ${toolId} in server ${serverId}`, { requestId })
-
-        const result = await performUpdateWorkflowMcpTool({
-          serverId,
-          toolId,
-          workspaceId,
-          userId,
-          actorName: userName,
-          actorEmail: userEmail,
-          toolName: body.toolName,
-          toolDescription: body.toolDescription,
-          parameterDescriptionOverrides: body.parameterDescriptionOverrides,
-          parameterSchema: body.parameterSchema,
-        })
-        if (!result.success || !result.tool) {
-          return createMcpErrorResponse(
-            new Error(result.error || 'Failed to update tool'),
-            result.error || 'Failed to update tool',
-            mcpOrchestrationStatus(result.errorCode)
-          )
-        }
-
-        const updatedTool = result.tool
-
-        logger.info(`Successfully updated tool ${toolId}`, { requestId })
-
-        return createMcpSuccessResponse({ tool: updatedTool })
-      } catch (error) {
-        const bodyErrorResponse = mcpBodyReadErrorResponse(error, request)
-        if (bodyErrorResponse) return bodyErrorResponse
-        logger.error('Error updating tool:', error, { requestId })
-        return createMcpErrorResponse(toError(error), 'Failed to update tool', 500)
-      }
-    }
-  )
-)
+export const PATCH = defineInternalJsonRoute({
+  contract: updateWorkflowMcpToolContract,
+  auth: internalSessionAuth,
+  operation: mcpServerOperations.updateWorkflowDeploymentTool,
+  rateLimit,
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ params, query, body }) => ({
+    serverId: params.id,
+    toolId: params.toolId,
+    assertedWorkspaceId: query.workspaceId,
+    toolName: body.toolName,
+    toolDescription: body.toolDescription,
+    parameterDescriptionOverrides: body.parameterDescriptionOverrides,
+    parameterSchema: body.parameterSchema,
+  }),
+  useCase: updateWorkflowMcpDeploymentTool,
+  present: ({ tool }) => ({
+    success: true as const,
+    data: { tool: toWorkflowMcpToolResponse(tool) },
+  }),
+})
 
 /**
  * DELETE - Remove a tool from an MCP server
  */
-export const DELETE = withRouteHandler(
-  withMcpAuth<RouteParams>(
-    'write',
-    'deploy.mcp'
-  )(
-    async (
-      _request: NextRequest,
-      { userId, userName, userEmail, workspaceId, requestId },
-      { params }
-    ) => {
-      try {
-        const { id: serverId, toolId } = workflowMcpToolParamsSchema.parse(await params)
-
-        logger.info(`Deleting tool ${toolId} from server ${serverId}`, { requestId })
-
-        const result = await performDeleteWorkflowMcpTool({
-          serverId,
-          toolId,
-          workspaceId,
-          userId,
-          actorName: userName,
-          actorEmail: userEmail,
-        })
-        if (!result.success || !result.tool) {
-          return createMcpErrorResponse(
-            new Error(result.error || 'Tool not found'),
-            result.error || 'Tool not found',
-            mcpOrchestrationStatus(result.errorCode)
-          )
-        }
-        logger.info(`Successfully deleted tool ${toolId}`, { requestId })
-
-        return createMcpSuccessResponse({ message: `Tool ${toolId} deleted successfully` })
-      } catch (error) {
-        logger.error('Error deleting tool:', error, { requestId })
-        return createMcpErrorResponse(toError(error), 'Failed to delete tool', 500)
-      }
-    }
-  )
-)
+export const DELETE = defineInternalJsonRoute({
+  contract: deleteWorkflowMcpToolContract,
+  auth: internalSessionAuth,
+  operation: mcpServerOperations.undeployWorkflowTool,
+  rateLimit,
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ params, query }) => ({
+    serverId: params.id,
+    toolId: params.toolId,
+    assertedWorkspaceId: query.workspaceId,
+  }),
+  useCase: undeployWorkflowMcpToolById,
+  present: ({ tool }) => ({
+    success: true as const,
+    data: { message: `Tool ${tool.id} deleted successfully` },
+  }),
+})

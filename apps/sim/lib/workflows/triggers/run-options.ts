@@ -277,9 +277,8 @@ function buildTriggerRunOption(
 
 /**
  * Enumerates every runnable trigger in a workflow (across manual + chat entry
- * kinds), marking the one the executor would pick by default. Used by the
- * get_workflow_run_options tool (to describe) and run_workflow (to validate),
- * guaranteeing describe == enforce.
+ * kinds), marking the one the executor would pick by default. Describing run
+ * options and validating a run both read this, so describe == enforce.
  */
 export function resolveTriggerRunOptions(
   blocks: Record<string, TriggerBlockLike>

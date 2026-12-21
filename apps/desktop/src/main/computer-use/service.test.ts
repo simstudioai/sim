@@ -63,14 +63,12 @@ function setup(enabled = true, askForApps = true) {
   const openPermissionSettings = vi.fn(async () => {})
   const setStopShortcutActive = vi.fn((active: boolean) => active)
   const statusProbe = {
-    request: vi.fn(
-      async (): Promise<ComputerUseResult> => ({
-        kind: 'status',
-        platform: 'darwin',
-        accessibility: true,
-        screenRecording: false,
-      })
-    ),
+    request: vi.fn(async (): Promise<ComputerUseResult> => ({
+      kind: 'status',
+      platform: 'darwin',
+      accessibility: true,
+      screenRecording: false,
+    })),
     stop: vi.fn(),
     restartIfIdle: vi.fn(() => true),
   }
@@ -193,7 +191,9 @@ describe('native computer use authority and lifecycle', () => {
     let truncated = false
     native.request.mockImplementation(async (method, params): Promise<ComputerUseResult> => {
       if (method !== 'app_command') return { kind: 'apps', apps: [] }
-      const { name } = params?.command as { name: keyof typeof lists }
+      const command = params?.command as { name: keyof typeof lists } | undefined
+      if (!command) throw new Error('app_command sent without a command')
+      const { name } = command
       return {
         kind: 'command',
         command: name,
@@ -269,7 +269,7 @@ describe('native computer use authority and lifecycle', () => {
       native.request.mock.calls.filter(
         ([method, params]) =>
           method === 'app_command' &&
-          (params?.command as { name: string }).name === 'update_reminder'
+          (params?.command as { name: string } | undefined)?.name === 'update_reminder'
       ).length
 
     await expect(

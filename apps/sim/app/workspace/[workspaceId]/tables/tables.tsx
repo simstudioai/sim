@@ -21,9 +21,9 @@ import {
   buildMoveOptionsExcludingSubtrees,
   EMPTY_LOCATION_CELL,
   FOLDER_LOCATION_COLUMN,
-  FOLDERED_RESOURCE_HEADERS,
-  FolderContextMenu,
   folderBreadcrumbItems,
+  FolderContextMenu,
+  FOLDERED_RESOURCE_HEADERS,
   folderLocationLabel,
   folderRow,
   folderRowId,
@@ -137,8 +137,7 @@ const EMPTY_TABLES: TableDefinition[] = []
 
 /** A list row (and the right-clicked row), resolved to the entity it refers to. */
 type TableResourceItem =
-  | { kind: 'table'; table: TableDefinition }
-  | { kind: 'folder'; folder: WorkflowFolder }
+  { kind: 'table'; table: TableDefinition } | { kind: 'folder'; folder: WorkflowFolder }
 
 export function Tables() {
   return (
@@ -767,7 +766,7 @@ function TablesContent() {
           <button
             type='button'
             onClick={clearTableFilters}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-[var(--text-secondary)] text-caption transition-colors hover-hover:bg-[var(--surface-active)]'
+            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
           >
             Clear all filters
           </button>

@@ -238,7 +238,7 @@ export function CustomToolCodeField({
     <div className='flex flex-col'>
       {schemaParameters.length > 0 && (
         <div className='mb-2 flex flex-wrap items-center gap-1.5'>
-          <span className='text-[var(--text-muted)] text-caption'>Available parameters:</span>
+          <span className='text-caption text-[var(--text-muted)]'>Available parameters:</span>
           {schemaParameters.map((param) => (
             <ChipTag key={param.name} variant='gray'>
               {param.name}
@@ -356,7 +356,7 @@ export function CustomToolCodeField({
                   >
                     <span className='flex-1 truncate'>{param.name}</span>
                     {param.type && param.type !== 'any' && (
-                      <span className='ml-auto text-[var(--text-muted-inverse)] text-micro'>
+                      <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
                         {param.type}
                       </span>
                     )}

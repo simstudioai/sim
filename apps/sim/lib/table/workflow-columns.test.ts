@@ -196,6 +196,8 @@ describe('pickNextEligibleGroupForRow — queued-marker handoff', () => {
 
 describe('buildEnqueueItems billing attribution', () => {
   const run: WorkflowGroupCellPayload = {
+    capabilityGovernedUserId: null,
+    capabilityGovernedHoldsGrants: false,
     tableId: 'table-1',
     tableName: 'Table',
     rowId: 'row-1',
@@ -410,6 +412,8 @@ describe('runWorkflowColumn deployment gate', () => {
 
     await expect(
       runWorkflowColumn({
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
         tableId: 'table-1',
         workspaceId: 'workspace-1',
         mode: 'all',
@@ -429,6 +433,8 @@ describe('runWorkflowColumn deployment gate', () => {
 
     await expect(
       runWorkflowColumn({
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
         tableId: 'table-1',
         workspaceId: 'workspace-1',
         mode: 'new',

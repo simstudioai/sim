@@ -19,13 +19,6 @@ vi.mock('@/lib/mothership/application/settings-context', () => ({
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { startOrganizationAccountConnection } from '@/lib/credential-groups/application/organization-accounts'
-import {
-  getDataDrain,
-  listDataDrains,
-  runDataDrain,
-  testDataDrain,
-  updateDataDrain,
-} from '@/lib/data-drains/application/use-cases'
 import { settingsServerTool } from '@/lib/mothership/tools/server/settings'
 import { readOrganizationRoster } from '@/lib/organizations/application/member-roster'
 import { updateOrganizationMember } from '@/lib/organizations/application/members'
@@ -34,6 +27,13 @@ import {
   updateOrganizationSettings,
 } from '@/lib/organizations/application/settings'
 import { updateCurrentUserPreferences } from '@/lib/users/application/preferences'
+import {
+  getDataDrain,
+  listDataDrains,
+  runDataDrain,
+  testDataDrain,
+  updateDataDrain,
+} from '@/ee/data-drains/application/drains'
 
 const searchAvailable = knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable
 searchAvailable.mockResolvedValue(false)
@@ -41,6 +41,7 @@ searchAvailable.mockResolvedValue(false)
 const principal: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   organizationId: 'org',
   subjectUserId: 'actor',
   delegationId: 'call',
@@ -167,6 +168,7 @@ describe('settings tool dispatch', () => {
         id: String(i).padStart(2, '0'),
         name: `Workspace ${i}`,
       })),
+      nextCursorKeys: null,
     })
     const result = await settingsServerTool.execute({
       scope: 'organization',
@@ -274,7 +276,7 @@ describe('settings tool dispatch', () => {
   })
 
   it('never exposes drain destinations, cursors or provider errors through management results', async () => {
-    vi.spyOn(listDataDrains, 'execute').mockResolvedValue([drain])
+    vi.spyOn(listDataDrains, 'execute').mockResolvedValue([{ ...drain, failing: false }])
     vi.spyOn(getDataDrain, 'execute').mockResolvedValue(drain)
     vi.spyOn(testDataDrain, 'execute').mockResolvedValue({
       drain,

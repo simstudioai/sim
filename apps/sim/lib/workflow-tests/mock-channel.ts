@@ -7,8 +7,7 @@ import type {
 } from '@/executor/execution/types'
 
 type PendingMockCall =
-  | { kind: 'block'; call: MockedBlockCall }
-  | { kind: 'tool'; call: MockedToolCall }
+  { kind: 'block'; call: MockedBlockCall } | { kind: 'tool'; call: MockedToolCall }
 
 /** A mocked block or Agent tool call waiting for the test's answer. */
 export type ParkedMockCall = PendingMockCall & { callId: string }

@@ -158,8 +158,7 @@ function decodeCursor(cursor?: string): CursorState {
   if (!cursor) return { boardIndex: 0, listIndex: 0 }
   try {
     const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as
-      | Partial<CursorState>
-      | undefined
+      Partial<CursorState> | undefined
     return {
       boardIndex: Number(parsed?.boardIndex) || 0,
       listIndex: Number(parsed?.listIndex) || 0,

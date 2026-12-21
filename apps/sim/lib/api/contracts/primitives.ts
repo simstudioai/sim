@@ -1,3 +1,4 @@
+import { MEMBER_SEAT_CLASSES } from '@sim/platform-authz/predicates'
 import { isPlainRecord } from '@sim/utils/object'
 import { z } from 'zod'
 import { setRecordValue } from '@/lib/core/utils/records'
@@ -313,6 +314,15 @@ export const organizationRoleSchema = z.enum(['owner', 'admin', 'member'], {
   error: 'Invalid role',
 })
 export type OrganizationRole = z.output<typeof organizationRoleSchema>
+
+/** What an organization membership includes: the whole platform, or Sim Search, without a seat. */
+export const memberSeatClassSchema = z.enum(MEMBER_SEAT_CLASSES, {
+  error: 'Invalid seat class',
+})
+
+/** Public description of {@link memberSeatClassSchema}. */
+export const MEMBER_SEAT_CLASS_DESCRIPTION =
+  '`platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only.'
 
 /** Non-empty `workflowId` field with a stable, human-readable message. */
 export const workflowIdSchema = requiredFieldSchema('Workflow ID is required')

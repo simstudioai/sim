@@ -111,7 +111,7 @@ async function proxyAdmittedSandboxRequest(
   let targetWorkspaceId: string
   try {
     const target = await resolveInvocationWorkspace(
-      scope,
+      { ...scope, userIsActing: scope.authority.userIsActing },
       owner?.entityId ?? request.headers.get('x-mothership-workspace-id') ?? undefined
     )
     targetWorkspaceId = target.workspaceId

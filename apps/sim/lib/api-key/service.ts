@@ -7,6 +7,7 @@ import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { API_KEY_EXPIRED, GENERAL_API_SCOPE_REQUIRED } from '@/lib/api-key/policy-messages'
 import { readPersonalKeyScopes } from '@/lib/api-key/principal'
+import { type ApiKeyRejectionReason, recordApiKeyRejection } from '@/lib/api-key/rejection-audit'
 import { getAuthPool } from '@/lib/auth/database-context'
 import { createDetachedTouch } from '@/lib/core/utils/background'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
@@ -100,8 +101,22 @@ export async function authenticateApiKeyFromHeader(
     const record = rows[0]
     const keyType = record.type as 'personal' | 'workspace'
 
+    const recordRejection = (reason: ApiKeyRejectionReason) =>
+      recordApiKeyRejection(
+        {
+          id: record.id,
+          name: record.name,
+          workspaceId: record.workspaceId,
+          ...(keyType === 'personal' ? { ownerId: record.userId } : {}),
+        },
+        reason
+      )
+
     // Defense in depth: banning deletes a user's keys, but reject any survivor too.
-    if (record.userBanned) return INVALID
+    if (record.userBanned) {
+      recordRejection('owner_banned')
+      return INVALID
+    }
 
     /**
      * A suspension deliberately leaves the account's resources intact, so unlike
@@ -109,7 +124,10 @@ export async function authenticateApiKeyFromHeader(
      * ends the member's own machine access. A workspace key is shared and
      * belongs to the workspace, so one member's suspension does not break it.
      */
-    if (record.userSuspendedAt && keyType === 'personal') return INVALID
+    if (record.userSuspendedAt && keyType === 'personal') {
+      recordRejection('owner_suspended')
+      return INVALID
+    }
 
     if (options.userId && record.userId !== options.userId) return INVALID
     if (options.keyTypes?.length && !options.keyTypes.includes(keyType)) return INVALID
@@ -136,10 +154,12 @@ export async function authenticateApiKeyFromHeader(
 
     /** Last, so a key that fails any other gate reports invalid rather than expired. */
     if (record.expiresAt && record.expiresAt < new Date()) {
+      recordRejection('expired')
       return { success: false, error: API_KEY_EXPIRED }
     }
 
     if (keyType === 'personal' && !generalApiAccess(readPersonalKeyScopes(record))) {
+      recordRejection('missing_api_scope')
       return { success: false, error: GENERAL_API_SCOPE_REQUIRED }
     }
 

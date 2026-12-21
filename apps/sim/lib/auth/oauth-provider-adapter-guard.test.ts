@@ -160,7 +160,8 @@ describe('guardOAuthProviderWrites', () => {
       ).rejects.toMatchObject({ body: { error: 'invalid_grant' } })
       expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith(
         'token-owner',
-        'oauth_apps.use'
+        'oauth_apps.use',
+        { grants: true }
       )
       expect(base.create).not.toHaveBeenCalled()
     }

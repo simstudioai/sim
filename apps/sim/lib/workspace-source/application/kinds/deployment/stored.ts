@@ -10,8 +10,8 @@ import { fingerprintOf, type ResourceFingerprint } from '@sim/workspace-code'
 import {
   type ChatAuthDecl,
   type ChatDecl,
-  type DeploymentDecl,
   deploymentCodec,
+  type DeploymentDecl,
 } from '@sim/workspace-code/kinds/deployment'
 import {
   readWorkflowChatDeployment,

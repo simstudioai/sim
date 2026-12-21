@@ -15,8 +15,8 @@ import Stripe from 'stripe'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import {
-  type EnterpriseProvisionPayload,
   enterpriseOperationMatchesStripeSubscription,
+  type EnterpriseProvisionPayload,
   SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION,
 } from '@/lib/billing/enterprise-outbox'
 import {

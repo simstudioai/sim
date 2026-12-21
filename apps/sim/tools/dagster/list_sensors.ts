@@ -107,8 +107,7 @@ export const listSensorsTool: ToolConfig<DagsterListSensorsParams, DagsterListSe
     const data = await parseDagsterGraphqlResponse<{ sensorsOrError?: unknown }>(response)
 
     const result = data.data?.sensorsOrError as
-      | { results?: DagsterSensorGraphql[]; message?: string }
-      | undefined
+      { results?: DagsterSensorGraphql[]; message?: string } | undefined
     if (!result) throw new Error('Unexpected response from Dagster')
 
     if (!Array.isArray(result.results)) {

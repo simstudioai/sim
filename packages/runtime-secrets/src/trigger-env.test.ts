@@ -17,7 +17,7 @@ describe('buildTriggerEnvVars', () => {
     expect(synced).toContain('OUTBOUND_ROUTING_SOURCE')
   })
 
-  it('keeps runs on local code workers, since the VPC-internal worker host is unreachable', () => {
+  it('keeps runs on local code workers, since a private worker host may be unreachable', () => {
     const synced = buildTriggerEnvVars({
       IVM_REMOTE_WORKER_URL: 'ws://worker-host.internal:3100/v1/worker',
       IVM_REMOTE_WORKER_TOKEN: 'remote-worker-token-of-at-least-32-chars',

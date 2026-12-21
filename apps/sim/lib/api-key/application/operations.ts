@@ -8,8 +8,9 @@ export type OrganizationByokPrincipal = Extract<
   { kind: 'session' | 'organization_delegated' }
 >
 
-export interface OrganizationByokOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface OrganizationByokOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly authority: 'organization_admin'
   readonly organizationRoles: readonly ['admin', 'owner']
   readonly workspaceApiKey: 'deny'

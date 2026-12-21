@@ -88,8 +88,7 @@ interface TrustedWorkflowToolExecutionWithContent extends TrustedWorkflowToolExe
 }
 
 export type TrustedWorkflowToolExecution =
-  | TrustedWorkflowToolExecutionWithoutContent
-  | TrustedWorkflowToolExecutionWithContent
+  TrustedWorkflowToolExecutionWithoutContent | TrustedWorkflowToolExecutionWithContent
 
 async function getExecutionStateRow(
   executionId: string,

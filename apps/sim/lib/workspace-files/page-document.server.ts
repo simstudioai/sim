@@ -1,6 +1,5 @@
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
-import { downloadFile } from '@/lib/uploads/core/storage-service'
-import { getFileMetadataById } from '@/lib/uploads/server/metadata'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { renderSimPageDocument } from '@/lib/workspace-files/page-document'
 
 /** Images past this size stay as URL references rather than bloating the document. */
@@ -24,13 +23,14 @@ const IMAGE_SRC =
  * images, the served page inlines every workspace image it references as a
  * data: URI. Absolute link URLs already survive a download, but an embedded
  * image request from a downloaded file is cross-site and carries no session
- * cookie, so only baked-in bytes render everywhere. Images must live in the
- * page's own workspace — a reference into another workspace stays a URL and
- * renders only where the viewer's own session authorizes it.
+ * cookie, so only baked-in bytes render everywhere. An image is read as
+ * `reader` through the authorized file read, and must live in the page's own
+ * workspace. Any other reference stays a URL and renders only where the
+ * viewer's own session authorizes it.
  */
 export async function renderSimPageDocumentWithAssets(
   source: string,
-  options: { workspaceId?: string }
+  options: { workspaceId?: string; reader: FileReader }
 ): Promise<string> {
   return (await renderSimPageDocumentWithContributors(source, options)).html
 }
@@ -38,28 +38,31 @@ export async function renderSimPageDocumentWithAssets(
 /** Servable page bytes and the exact stored image revisions actually embedded in them. */
 export async function renderSimPageDocumentWithContributors(
   source: string,
-  options: { workspaceId?: string }
+  options: { workspaceId?: string; reader: FileReader }
 ): Promise<{ html: string; contributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] }> {
-  const documentHtml = renderSimPageDocument(source, options)
-  if (!options.workspaceId) return { html: documentHtml, contributingFiles: [] }
+  const { workspaceId, reader } = options
+  const documentHtml = renderSimPageDocument(source, { workspaceId })
+  if (!workspaceId) return { html: documentHtml, contributingFiles: [] }
 
   return inlineSimPageImages(documentHtml, async ({ fileId }, maxBytes) => {
-    const record = await getFileMetadataById(fileId).catch(() => null)
-    if (!record || record.context !== 'workspace' || record.workspaceId !== options.workspaceId)
-      return null
-    const bytes = await downloadFile({
-      key: record.key,
-      context: 'workspace',
-      maxBytes,
+    const principal = await reader()
+    if (!principal) return null
+    const { readWorkspaceFileContent } =
+      await import('@/lib/workspace-files/application/read-workspace-file-content')
+    const { file, content } = await readWorkspaceFileContent.execute({
+      principal,
+      input: { fileId, assertedWorkspaceId: workspaceId, maxBytes },
     })
+    /** Chat uploads and files another resource owns are not the workspace's own Files. */
+    if (file.vfsNamespace) return null
     return {
-      bytes,
-      contentType: record.contentType ?? 'application/octet-stream',
+      bytes: content,
+      contentType: file.type,
       identity: {
-        fileId: record.id,
-        key: record.key,
+        fileId: file.id,
+        key: file.key,
         context: 'workspace' as const,
-        contentUpdatedAt: record.contentUpdatedAt,
+        contentUpdatedAt: file.contentUpdatedAt ?? file.updatedAt,
       },
     }
   })

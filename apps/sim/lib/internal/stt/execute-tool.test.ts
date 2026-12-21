@@ -1,9 +1,9 @@
 import { inputValidationMock, inputValidationMockFns } from '@sim/testing'
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import {
   workspaceFileSecretProvenanceMock,
@@ -125,6 +125,36 @@ describe('executeSttTool', () => {
     const call = inputValidationMockFns.mockSecureFetchWithPinnedIP.mock.calls[0]
     expect(call[1]).toBe(PINNED_IP)
     expect(call[2]).toMatchObject({ maxResponseBytes: 100 * 1024 * 1024 })
+  })
+
+  it.each([
+    {
+      case: 'Whisper word timestamps with the text of each word',
+      input: { provider: 'whisper', timestamps: 'word' },
+      answer: { text: 'hello', duration: 1.2, words: [{ word: 'hello', start: 0, end: 0.4 }] },
+      expected: { segments: [{ text: 'hello', start: 0, end: 0.4 }], duration: 1.2 },
+    },
+    {
+      case: 'the sentence segments of a Whisper translation, which has no word timestamps',
+      input: { provider: 'whisper', timestamps: 'word', translateToEnglish: true },
+      answer: { text: 'hello', duration: 1.2, segments: [{ text: 'hello', start: 0, end: 1 }] },
+      expected: { segments: [{ text: 'hello', start: 0, end: 1 }] },
+    },
+    {
+      case: 'the audio duration ElevenLabs reports',
+      input: { provider: 'elevenlabs' },
+      answer: { text: 'hello', words: [], audio_duration_secs: 3.5 },
+      expected: { transcript: 'hello', duration: 3.5 },
+    },
+  ])('returns $case', async ({ input, answer, expected }) => {
+    inputValidationMockFns.mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+      new Response('audio', { headers: { 'content-type': 'audio/mpeg' } })
+    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(answer)))
+
+    const response = await executeSttTool(createVerifiedSttRequest({ ...baseBody, ...input }))
+
+    expect(await response.json()).toMatchObject(expected)
   })
 
   it('rejects an authenticated but incomplete private provenance envelope before downloading', async () => {

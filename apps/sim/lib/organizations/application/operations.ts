@@ -246,3 +246,21 @@ export const organizationSecurityOperations = {
     capability: 'none',
   }),
 } as const
+
+/** The OAuth apps members connected to Sim Search, which an organization admin reviews and revokes. */
+export const organizationSearchAppOperations = {
+  // permission-group-exempt: reviewing members' connected apps is governed by the admin role.
+  list: defineOrganizationOperation({
+    id: 'organizations.search_apps.list',
+    minimumRole: 'admin',
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: revoking members' app grants is governed by the admin role.
+  revoke: defineOrganizationOperation({
+    id: 'organizations.search_apps.revoke',
+    minimumRole: 'admin',
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+} as const

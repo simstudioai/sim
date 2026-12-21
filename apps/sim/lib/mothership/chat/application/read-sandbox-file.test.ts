@@ -44,6 +44,7 @@ const mocks = {
 
 const principal: Principal = createSessionPrincipal({ userId: 'u', sessionId: 's' })
 const chatPrincipal = createCopilotChatFilePrincipal({
+  userIsActing: true,
   userId: 'u',
   workspaceId: 'ws',
   chatId: 'chat',
@@ -170,6 +171,7 @@ describe('scoped chat file delegation', () => {
     'denies wrong %s delegation before sandbox access',
     async (kind) => {
       const valid = createCopilotChatFilePrincipal({
+        userIsActing: true,
         userId: 'u',
         workspaceId: 'ws',
         chatId: 'chat',

@@ -40,6 +40,7 @@ function chatContext(userId: string) {
   if (!chatId) throw new Error('Fixture chat missing')
   return {
     userId,
+    userIsActing: true,
     organizationId,
     chatId,
     toolCallId: generateId(),

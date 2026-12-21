@@ -8,14 +8,15 @@ import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
-const INACTIVE_VALUES: unknown[] = [false, 'false', 0, '0']
+const INACTIVE_VALUES: unknown[] = [false, 'false', 'no', 'off', 0, '0']
 
 /** Coerces any dynamic-reference form of SendGrid's active flag (boolean, string, or
  *  number) to the 0/1 integer the API requires. Shared with the block's own
  *  pre-coercion in blocks/blocks/sendgrid.ts so both layers stay in sync. */
 export function toActiveFlag(active: unknown): 0 | 1 {
   if (active === undefined) return 1
-  return INACTIVE_VALUES.includes(active) ? 0 : 1
+  const value = typeof active === 'string' ? active.trim().toLowerCase() : active
+  return INACTIVE_VALUES.includes(value) ? 0 : 1
 }
 
 export const sendGridCreateTemplateVersionTool: ToolConfig<
@@ -90,6 +91,11 @@ export const sendGridCreateTemplateVersionTool: ToolConfig<
         active: toActiveFlag(params.active),
       }
 
+      // An active version replaces the one Send Mail uses, so an empty reference would blank it.
+      if (body.active && !params.htmlContent?.trim() && !params.plainContent?.trim()) {
+        throw new Error('An active template version needs HTML or plain text content')
+      }
+
       if (params.htmlContent) {
         body.html_content = params.htmlContent
       }
@@ -98,7 +104,7 @@ export const sendGridCreateTemplateVersionTool: ToolConfig<
         body.plain_content = params.plainContent
       }
 
-      return { body: JSON.stringify(body) }
+      return body
     },
   },
 

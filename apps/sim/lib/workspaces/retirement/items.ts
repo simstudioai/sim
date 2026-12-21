@@ -13,7 +13,7 @@ import {
   workspaceFileLastUsed,
   workspaceFiles,
 } from '@sim/db/schema'
-import { and, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, type SQL, sql, type SQLWrapper } from 'drizzle-orm'
 import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
 import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'

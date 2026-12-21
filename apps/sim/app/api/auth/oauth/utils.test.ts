@@ -24,8 +24,8 @@ import { db } from '@sim/db'
 import { __resetCoalesceLocallyForTests } from '@/lib/concurrency/singleflight'
 import { ZOOM_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/client-credential-accounts/descriptors'
 import { refreshTokenIfNeeded, resolveServiceAccountToken } from '@/lib/oauth/credential-service'
-import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import { getOAuthRefreshCoordinationIdentity } from '@/lib/oauth/refresh-coordination'
+import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
 encryptionMockFns.mockEncryptSecret.mockImplementation(async (value: string) => ({
@@ -71,7 +71,7 @@ describe('OAuth Utils', () => {
   })
 
   describe('Slack installation-scoped refresh', () => {
-    const SLACK_ACCOUNT_ID = 'T08CM6ZNYBE-usr_U08USBQ9B1T-cbf46a7e-ca75-4a2e-bef5-fd467299eaae'
+    const SLACK_ACCOUNT_ID = 'T00000000-usr_U00000000-cbf46a7e-ca75-4a2e-bef5-fd467299eaae'
     const past = new Date(Date.now() - 3600 * 1000)
     const future = new Date(Date.now() + 3600 * 1000)
 
@@ -115,15 +115,15 @@ describe('OAuth Utils', () => {
       const result = await refreshTokenIfNeeded('request-id', slackCredential(), 'row-1')
 
       expect(result).toEqual({ accessToken: 'new-at', refreshed: true })
-      const installationIdentity = getOAuthRefreshCoordinationIdentity('slack:T08CM6ZNYBE')
+      const installationIdentity = getOAuthRefreshCoordinationIdentity('slack:T00000000')
       expect(redisConfigMockFns.mockAcquireLock.mock.calls[0][0]).toBe(
         `oauth:refresh:${installationIdentity}`
       )
-      expect(installationIdentity).not.toContain('T08CM6ZNYBE')
+      expect(installationIdentity).not.toContain('T00000000')
       expect(redisConfigMockFns.mockAcquireLock.mock.calls[0][2]).toBe(30)
       expect(mockRefreshOAuthToken).toHaveBeenCalledWith('slack', 'live-rt', {
         clientOverride: undefined,
-        providerAccountId: expect.stringMatching(/^T08CM6ZNYBE/),
+        providerAccountId: expect.stringMatching(/^T00000000/),
       })
       expect(mockSet).toHaveBeenCalledWith(
         expect.objectContaining({ accessToken: 'new-at', refreshToken: 'new-rt' })
@@ -169,7 +169,7 @@ describe('OAuth Utils', () => {
         'Failed to refresh token'
       )
 
-      const installationIdentity = getOAuthRefreshCoordinationIdentity('slack:T08CM6ZNYBE')
+      const installationIdentity = getOAuthRefreshCoordinationIdentity('slack:T00000000')
       expect(fakeRedis.set).toHaveBeenCalledWith(
         `oauth:dead:${installationIdentity}`,
         'invalid_client',

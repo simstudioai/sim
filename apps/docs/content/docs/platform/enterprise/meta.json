@@ -12,6 +12,7 @@
     "forks",
     "custom-blocks",
     "audit-logs",
+    "audit-events",
     "usage-tracking",
     "data-retention",
     "data-drains",

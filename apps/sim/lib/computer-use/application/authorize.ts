@@ -4,6 +4,7 @@ import { claimComputerUseTool } from '@/lib/computer-use/repository'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { recordChatViewDesktopClaim } from '@/lib/desktop/application/call-audit'
 import { getAsyncToolCall, getRunSegment } from '@/lib/mothership/async-runs/repository'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
@@ -76,5 +77,18 @@ export const authorizeComputerUse = defineAuthorizedChatUseCase({
       args: ComputerUseWithAppCommandsSchema.parse(claimed.args),
       chatId: context.chatId,
     }
+  },
+  afterSuccess({ principal, context, input, result }) {
+    recordChatViewDesktopClaim({
+      toolCallId: input.toolCallId,
+      toolName: result.toolName,
+      run: {
+        id: context.runId,
+        chatId: context.chatId,
+        userId: principal.userId,
+        workspaceId: context.workspaceId ?? null,
+        organizationId: context.organizationId ?? null,
+      },
+    })
   },
 })
