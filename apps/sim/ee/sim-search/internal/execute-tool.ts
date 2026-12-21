@@ -2,6 +2,8 @@ import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
 import { z } from 'zod'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
+import { trackSearchRequest } from '@/lib/billing/search-requests/track'
+import { SEARCH_TOOL_REQUEST_TYPES } from '@/lib/billing/search-requests/types'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 import {
   ORGANIZATION_TOOL_CATALOG,
@@ -80,30 +82,46 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const modelInput = isPlainRecord(input)
       ? ORGANIZATION_TOOL_CATALOG[name].modelInputPaths.map((path) => input[path]).filter(Boolean)
       : []
-    return await withSearchDiagnosticScope(
+    const run = () =>
+      withSearchDiagnosticScope(
+        {
+          organizationId: principal.organizationId,
+          workspaceId: principal.resourceScope.workspaceId,
+          workflowId: principal.resourceScope.workflowId,
+          executionId: principal.resourceScope.executionId,
+        },
+        () =>
+          respondWithResultProvenance(
+            { principal, operation: request },
+            modelInput.length ? modelInput : undefined,
+            (registry) =>
+              call.run(
+                {
+                  principal,
+                  organizationId: principal.organizationId,
+                  registry,
+                  signal: signal ?? new AbortController().signal,
+                  request: { headers: request.headers },
+                  surface: 'workflow',
+                },
+                (result) => result
+              )
+          )
+      )
+    /** An Assistant's own tool call belongs to the answer it is writing. */
+    if (request.context.copilotToolExecution && request.context.requestMode === 'assistant')
+      return await run()
+    return await trackSearchRequest(
       {
+        principal,
         organizationId: principal.organizationId,
-        workspaceId: principal.resourceScope.workspaceId,
-        workflowId: principal.resourceScope.workflowId,
+        type: SEARCH_TOOL_REQUEST_TYPES[name],
+        surface: 'workflow',
         executionId: principal.resourceScope.executionId,
+        signal,
       },
-      () =>
-        respondWithResultProvenance(
-          { principal, operation: request },
-          modelInput.length ? modelInput : undefined,
-          (registry) =>
-            call.run(
-              {
-                principal,
-                organizationId: principal.organizationId,
-                registry,
-                signal: signal ?? new AbortController().signal,
-                request: { headers: request.headers },
-                surface: 'workflow',
-              },
-              (result) => result
-            )
-        )
+      run,
+      (response) => !response.ok
     )
   } catch (error) {
     signal?.throwIfAborted()

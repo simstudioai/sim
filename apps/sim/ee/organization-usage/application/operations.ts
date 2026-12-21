@@ -134,6 +134,15 @@ export const organizationUsageOperations = {
     ...PUBLIC_READ,
   }),
   /**
+   * permission-group-exempt: counts and cost of the organization's Search requests, governed by organization billing-admin authority like the rest of its usage
+   */
+  readSearchRequests: defineOrganizationOperation({
+    id: 'organization_usage.search_requests.read',
+    contentDelivery: 'none',
+    capability: 'none',
+    ...PUBLIC_READ,
+  }),
+  /**
    * permission-group-exempt: exports the same organization billing events; logs.export names workflow run logs, not the billing ledger
    */
   exportEvents: defineOrganizationOperation({

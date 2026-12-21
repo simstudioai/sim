@@ -35,6 +35,7 @@ import {
 import * as panel from '@/main/browser-agent/panel'
 import { agentAppOrigin, routeAgentNavigation } from '@/main/browser-agent/registry'
 import * as sessionModule from '@/main/browser-agent/session'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 
 type SessionModule = typeof import('@/main/browser-agent/session')
@@ -1260,6 +1261,28 @@ describe('browser-agent session', () => {
     expect(popup.loadURL).toHaveBeenCalledWith('https://example.com/later', expect.anything())
     expect(openWindow({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
     expect(session.listTabs()).toHaveLength(2)
+  })
+
+  it('keeps a password the user entered struck in a tab its page opens with it in the address', () => {
+    const source = (session.ensureTab().view as unknown as MockView).webContents
+    const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+    agentSecrets.rememberUserEntry(
+      'picked-secret',
+      source as unknown as WebContents,
+      'https://example.com'
+    )
+    try {
+      const url = 'https://other.example/?p=picked-secret'
+      openWindow({ url }).createWindow?.({})
+      const opened = tabContents(session.activeTab())
+      expect(opened).not.toBe(source)
+      vi.mocked(opened.getURL).mockReturnValue(url)
+      expect(agentSecrets.redact(url, opened as unknown as WebContents)).toBe(
+        'https://other.example/?p=[redacted]'
+      )
+    } finally {
+      agentSecrets.clear()
+    }
   })
 
   it('lets internal page popups navigate after the network check', async () => {
@@ -3057,6 +3080,36 @@ describe('first-party browser sessions', () => {
 
     expect(destination).not.toBe(original)
     expect(destination.setAudioMuted).toHaveBeenCalledWith(true)
+  })
+
+  it('keeps a password the user entered struck when the tab gets a new view', () => {
+    const session = initialize()
+    const original = session.addAutomationTab().view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    agentSecrets.rememberUserEntry('picked-secret', original, 'https://login.example')
+    try {
+      const replacement = session.tabForNavigation(original, `${origin}/home`)
+      expect(replacement).not.toBe(original)
+      // The tab keeps its title, which no address of it needs to have carried.
+      expect(agentSecrets.redact('Welcome picked-secret', replacement)).toBe('Welcome [redacted]')
+    } finally {
+      agentSecrets.clear()
+    }
+  })
+
+  it('keeps a password the user entered struck in the tab a cross-session address opens', () => {
+    const session = initialize()
+    const original = session.addAutomationTab(`${origin}/home`).view.webContents
+    agentSecrets.rememberUserEntry('picked-secret', original, origin)
+    try {
+      const url = 'https://example.com/?p=picked-secret'
+      const destination = session.tabForNavigation(original, url)
+      expect(destination).not.toBe(original)
+      vi.mocked(destination.getURL).mockReturnValue(url)
+      expect(agentSecrets.redact(url, destination)).toBe('https://example.com/?p=[redacted]')
+    } finally {
+      agentSecrets.clear()
+    }
   })
 
   it('does not replay cross-session form submissions as GET requests', () => {

@@ -1787,10 +1787,12 @@ try {
     assert.deepEqual(serverErrors, [])
   })
 } catch (error) {
-  await writeFile(`${artifactDirectory}/failure.txt`, await page.locator('body').innerText()).catch(
-    () => undefined
-  )
   logger.error('Assistant actions E2E failed', { error: getErrorMessage(error) })
+  await page
+    .locator('body')
+    .innerText()
+    .then((text) => writeFile(`${artifactDirectory}/failure.txt`, text))
+    .catch(() => undefined)
   await page.screenshot({ path: resolve(artifactDirectory, 'failure.png') }).catch(() => undefined)
   process.exitCode = 1
 } finally {

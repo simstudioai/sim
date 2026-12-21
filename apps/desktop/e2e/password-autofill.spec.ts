@@ -808,6 +808,29 @@ test.describe('saved password autofill', () => {
     expect(read).not.toContain('typed-secret')
   })
 
+  test('a sign-in that puts a password the user picked in its address still goes through', async () => {
+    const url = `${fixture.site}/login?get=1`
+    await navigate(url)
+    await clickField()
+    const menu = await picker()
+    await choose(menu, accounts(menu).first())
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.getElementById("pass").value'))
+      .toBe('fixture-secret-0')
+    await userInput(app, url, '#go')
+    const signedIn = `${fixture.site}/login?email=account1%40example.test&password=fixture-secret-0`
+    await expect
+      .poll(() => inPage<string>(app, signedIn, 'document.readyState').catch(() => null))
+      .toBe('complete')
+
+    const read = JSON.stringify([
+      await authorizer.execute(host, SCOPE, 'browser_list_tabs', {}),
+      await authorizer.execute(host, SCOPE, 'browser_snapshot', {}),
+    ])
+    expect(read).toContain('password=[redacted]')
+    expect(read).not.toContain('fixture-secret')
+  })
+
   for (const type of ['email', 'text']) {
     test(`a password field the page reuses for a ${type} username is read as one`, async () => {
       const url = `${fixture.site}/login?echo=1`

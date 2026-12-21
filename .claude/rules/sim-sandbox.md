@@ -97,6 +97,10 @@ target once per process. Every rule in this file applies in both modes.
 - `fetch()` and brokers always run in the app. The host only relays the
   worker's messages, so it needs no network access of its own and never gets
   a broker implementation.
+- The app opens another connection, up to `IVM_POOL_SIZE`, whenever every open
+  one is busy, so sustained load spreads across hosts and the fleet's average
+  CPU (what it scales on) follows demand. Work already sent never moves, and
+  such a spare connection failing never makes the host count as unavailable.
 - A remote target never falls back to a local child process. A failed
   connection (unreachable, token refused, worker never ready) is retried on a
   fresh connection after a short backoff, so a load balancer can route around

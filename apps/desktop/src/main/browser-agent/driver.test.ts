@@ -1850,7 +1850,7 @@ describe('credential protection', () => {
   it('never shows the agent part of a password a page read cut through', async () => {
     const contents = await openPage()
     withoutFrames(contents)
-    agentSecrets.remember('hunter22', contents, 'https://example.com')
+    agentSecrets.rememberAgentFill('hunter22', contents, 'https://example.com')
     try {
       respondWith(contents, { readPageText: { text: `${'a'.repeat(19_993)} hunter22 and more` } })
 

@@ -5731,6 +5731,32 @@ sim organizations usage-limits default set [options]
 
 API request and response schemas: [updateOrganizationDefaultMemberUsageLimit](/api-reference/organizations/updateOrganizationDefaultMemberUsageLimit).
 
+### sim organizations usage search-requests
+
+Get organization search requests (OAuth login or personal API key required)
+
+```bash
+sim organizations usage search-requests [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--preset <value>` | No | Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days. Defaults to "30d". Accepted values: `current-period`, `previous-period`, `7d`, `30d`, `custom`. |
+| `--start-date <value>` | No | First calendar date included, in the selected timezone. Requires preset=custom. |
+| `--end-date <value>` | No | Last calendar date included, in the selected timezone. Requires preset=custom. |
+| `--timezone <value>` | No | IANA timezone for calendar boundaries; defaults to UTC. |
+| `--group-by <value>` | No | What to count requests by: the person, request type, surface, or outcome. Defaults to "member". Accepted values: `member`, `type`, `surface`, `outcome`. |
+| `--limit <value>` | No | Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationSearchRequests](/api-reference/organizations/getOrganizationSearchRequests).
+
 ### sim organizations usage breakdown
 
 Get organization usage breakdown (OAuth login or personal API key required)

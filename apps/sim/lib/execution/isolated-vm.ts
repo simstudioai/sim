@@ -348,6 +348,8 @@ let lastSpawnFailureError: unknown
 /** No new remote connection before this (epoch ms): the backoff before a retry. */
 let nextSpawnAt = 0
 let spawnRetryTimeout: ReturnType<typeof setTimeout> | null = null
+/** No connection is opened only to spread load before this (epoch ms), after one failed to open. */
+let nextPoolGrowthAt = 0
 
 /**
  * Where workers run, fixed for the process: connections to the dedicated worker
@@ -1369,7 +1371,11 @@ async function openWorkerProcess(target: WorkerTarget): Promise<IsolatedVMWorker
   )
 }
 
-function spawnWorker(): Promise<WorkerInfo> {
+/**
+ * Opens a worker. `spare` marks one no execution waits for: its failure says nothing about whether
+ * a needed connection would open, so it never counts toward making the target unavailable.
+ */
+function spawnWorker({ spare = false } = {}): Promise<WorkerInfo> {
   const workerId = nextWorkerId++
   const startedAt = Date.now()
   spawnInProgress++
@@ -1502,8 +1508,8 @@ function spawnWorker(): Promise<WorkerInfo> {
     (error: unknown) => {
       if (workerTarget.kind === 'remote') {
         // A busy refusal comes after authentication: the host is reachable and takes the token.
-        if (!childProcess?.hostBusy) recordSpawnFailure(startedAt, error)
-        else resetSpawnFailures()
+        if (childProcess?.hostBusy) resetSpawnFailures()
+        else if (!spare) recordSpawnFailure(startedAt, error)
       }
       reconcileAwaitingSpawns()
       throw error
@@ -1537,6 +1543,29 @@ function selectWorker(): WorkerInfo | null {
   return best
 }
 
+/** True while the pool, counting workers still opening, is below {@link POOL_SIZE}. */
+function hasPoolRoom(): boolean {
+  const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
+  return activeWorkerCount + spawnInProgress < POOL_SIZE
+}
+
+/**
+ * Opens another remote connection in the background once every open one is busy. A worker accepts
+ * far more executions than its host has CPU for, so without this a pool stays on one connection
+ * and the whole app process loads a single host. A failure leaves the open workers serving, and
+ * growth pauses for {@link REMOTE_UNAVAILABLE_RETRY_MS} so a full host isn't asked on every dispatch.
+ */
+function growRemotePool() {
+  if (workerTarget.kind !== 'remote' || spawnBlocked() || !hasPoolRoom()) return
+  if (Date.now() < nextPoolGrowthAt) return
+  spawnWorker({ spare: true }).then(drainQueue, (error: unknown) => {
+    nextPoolGrowthAt = Date.now() + REMOTE_UNAVAILABLE_RETRY_MS
+    logger.warn('Spare isolated-vm worker connection failed', { error: getErrorMessage(error) })
+    // A busy refusal clears the retry a queued execution may have been waiting for.
+    scheduleDrainRetry()
+  })
+}
+
 /**
  * Tries to get an existing worker with capacity, or spawns a new one if the
  * pool is not full. Returns null when the pool is at capacity and all workers
@@ -1548,9 +1577,7 @@ async function acquireWorker(): Promise<WorkerInfo | null> {
 
   if (spawnBlocked()) return null
 
-  const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
-  const currentPoolSize = activeWorkerCount + spawnInProgress
-  if (currentPoolSize < POOL_SIZE) {
+  if (hasPoolRoom()) {
     try {
       return await spawnWorker()
     } catch (error) {
@@ -1589,6 +1616,9 @@ function dispatchToWorker(
     enqueueExecution(ownerState, req, resolve, state, brokers)
     return
   }
+
+  // Selection picks the least busy worker, so this one being busy means they all are.
+  if (workerInfo.activeExecutions > 0) growRemotePool()
 
   const execId = ++executionIdCounter
   state.workerId = workerInfo.id
@@ -1834,9 +1864,7 @@ function drainQueue() {
         scheduleSpawnRetry()
         break
       }
-      const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
-      const currentPoolSize = activeWorkerCount + spawnInProgress
-      if (currentPoolSize < POOL_SIZE) {
+      if (hasPoolRoom()) {
         spawnWorker()
           .then(() => drainQueue())
           .catch((err) => {
