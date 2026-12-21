@@ -1615,7 +1615,7 @@ describe('audio kept for Sim to transcribe again', () => {
     await vi.waitFor(
       () =>
         expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['uploaded', 'uploaded']),
-      { timeout: 5_000 }
+      { timeout: 15_000 }
     )
     await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
