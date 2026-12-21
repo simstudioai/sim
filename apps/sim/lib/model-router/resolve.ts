@@ -84,7 +84,7 @@ const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
   },
   file: {
     '1': ['gemini-3.8-flash'],
-    '2': ['claude-sonnet-5-5'],
+    '2': ['claude-sonnet-5-6'],
     '3': ['gpt-6.2-sol'],
   },
   media: {
