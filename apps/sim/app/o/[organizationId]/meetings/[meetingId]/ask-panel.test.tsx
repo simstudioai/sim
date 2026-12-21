@@ -45,6 +45,7 @@ const MEETING: Meeting = {
   transcriptUnavailable: null,
   outOfUsage: false,
   transcriptFullAtMs: null,
+  transcriptRevision: 0,
   recorder: null,
 }
 const QUESTION = 'Who owns the launch?'

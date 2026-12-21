@@ -1,6 +1,7 @@
+import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { type MeetingClient, MeetingRequestError } from '@/main/meetings/client'
+import { type AudioUpload, type MeetingClient, MeetingRequestError } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 
 const logger = createLogger('MeetingUploader')
@@ -31,6 +32,13 @@ interface MeetingUploaderDeps {
   onPass(error: MeetingRequestError | null): void
   /** Nothing more is owed for a meeting, which Sim may say can be resumed. */
   onSettled(meeting: OutboxMeeting, resumable: boolean): void
+  /**
+   * The audio this run holds of a meeting's last capture, said with its Stop. A Stop sent by a
+   * later run has none: the keys to it went with the run that recorded it.
+   */
+  audioOf(meeting: OutboxMeeting): { track: DesktopMeetingTrack; bytes: number }[]
+  /** What Sim asked of the audio of a capture whose Stop it took; nothing means delete it. */
+  onAudio(meeting: OutboxMeeting, capture: number, uploads: AudioUpload[]): void
 }
 
 /**
@@ -128,6 +136,7 @@ export class MeetingUploader {
       const request = lines.length > 0 ? 'lines' : labels ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {
         outbox.remove(id)
+        this.deps.onAudio(meeting, meeting.capture, [])
         this.deps.onSettled(meeting, false)
         return null
       }
@@ -151,8 +160,13 @@ export class MeetingUploader {
           outbox.dropSpeakerNames(id, speakerNames)
           if (this.disposed) return null
         } else {
-          const { resumable } = await client.stop(meeting, meeting.capture)
+          const { resumable, uploads } = await client.stop(
+            meeting,
+            meeting.capture,
+            this.deps.audioOf(meeting)
+          )
           if (this.disposed) return null
+          this.deps.onAudio(meeting, meeting.capture, uploads)
           outbox.remove(id)
           this.deps.onSettled(meeting, resumable)
           return null

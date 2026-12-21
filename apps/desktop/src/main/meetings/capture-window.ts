@@ -214,12 +214,12 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
   }
 
   return {
-    start(elapsedMs) {
+    start(elapsedMs, keepAudio) {
       if (lingering) clearTimeout(lingering)
       win ??= open()
       hearing = true
       turn += 1
-      command({ type: 'start', elapsedMs, microphone: deps.microphone() })
+      command({ type: 'start', elapsedMs, microphone: deps.microphone(), keepAudio })
     },
     switchMicrophone(microphone) {
       command({ type: 'microphone', microphone })

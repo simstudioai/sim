@@ -147,6 +147,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
         recorderDeviceId: meeting.recorderDeviceId,
         transcriptUnavailable: transcriptUnavailable(reader),
         transcriptFullAtMs: meeting.transcriptFullAtMs,
+        transcriptRevision: meeting.transcriptRevision,
         gist: meetingSummary.gist,
         body: meetingSummary.body,
         editedByOwnerAt: meetingSummary.editedByOwnerAt,

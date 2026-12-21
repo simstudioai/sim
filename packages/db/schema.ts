@@ -2598,6 +2598,7 @@ export interface DataRetentionSettings {
 export interface MeetingSettings {
   transcriptSharing?: boolean
   consentReminder?: boolean
+  transcriptRefinement?: boolean
 }
 
 /**
@@ -11079,6 +11080,8 @@ export const meeting = pgTable(
     transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
     /** Where the transcript reached its size limit, from the meeting's start. No later line is kept. */
     transcriptFullAtMs: integer('transcript_full_at_ms'),
+    /** Goes up each time a capture's lines are replaced by a second transcription, so readers reload. */
+    transcriptRevision: integer('transcript_revision').notNull().default(0),
     deletedAt: timestamp('deleted_at'),
     /** Set when its owner left the organization. It is then deleted for good. */
     ownerLeftAt: timestamp('owner_left_at'),
@@ -11186,7 +11189,10 @@ export const meetingSegment = pgTable(
     track: meetingTrackEnum('track').notNull(),
     /** The provider's guess at which voice this is. It never names a person. */
     speakerLabel: text('speaker_label'),
-    /** What speech-to-text heard; never rewritten. */
+    /**
+     * What speech-to-text heard; never rewritten. A capture transcribed again after it ended has its
+     * lines replaced by new ones, under new numbers.
+     */
     text: text('text').notNull(),
     /** Offsets from the meeting's start. */
     startMs: integer('start_ms').notNull(),
@@ -11195,6 +11201,55 @@ export const meetingSegment = pgTable(
   (table) => [
     primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
+  ]
+)
+
+/** Where the audio of one track of a capture is on its way to being transcribed again. */
+export const meetingAudioStatusEnum = pgEnum('meeting_audio_status', [
+  'awaiting_upload',
+  'uploaded',
+  'transcribed',
+  'failed',
+  'abandoned',
+])
+
+/**
+ * The audio of one track of one capture, kept in object storage only until it is transcribed again.
+ * It has no foreign key, so purging a meeting never strands an object: the audio sweep deletes the
+ * object, and later the row.
+ */
+export const meetingAudio = pgTable(
+  'meeting_audio',
+  {
+    meetingId: text('meeting_id').notNull(),
+    capture: integer('capture').notNull(),
+    track: meetingTrackEnum('track').notNull(),
+    organizationId: text('organization_id').notNull(),
+    storageKey: text('storage_key').notNull(),
+    status: meetingAudioStatusEnum('status').notNull().default('awaiting_upload'),
+    /** The summary request this capture's second transcription holds back. */
+    summaryRequestId: text('summary_request_id').notNull(),
+    /** Length of the audio, as its recorder measured it. */
+    durationMs: integer('duration_ms'),
+    byteSize: integer('byte_size'),
+    /** Where each stretch of the file falls in the meeting. */
+    timeline: jsonb('timeline').$type<{ fileMs: number; meetingMs: number }[]>(),
+    failureReason: text('failure_reason'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    uploadedAt: timestamp('uploaded_at'),
+    /** Set once the object is gone from storage. */
+    objectDeletedAt: timestamp('object_deleted_at'),
+    /** When the sweep last failed to delete it, so one that keeps failing goes to the back. */
+    deleteFailedAt: timestamp('delete_failed_at'),
+  },
+  (table) => [
+    primaryKey({
+      name: 'meeting_audio_pk',
+      columns: [table.meetingId, table.capture, table.track],
+    }),
+    index('meeting_audio_stored_idx')
+      .on(table.createdAt)
+      .where(sql`${table.objectDeletedAt} IS NULL`),
   ]
 )
 

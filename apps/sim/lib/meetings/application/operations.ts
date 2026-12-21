@@ -52,6 +52,12 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: audio of a recording already ended is reported, as its Stop is.
+  reportAudio: defineOrganizationOperation({
+    id: 'organization.meetings.audio.report',
+    capability: 'none',
+    ...member,
+  }),
   // permission-group-exempt: people see only meetings they recorded or were given.
   list: defineOrganizationOperation({
     id: 'organization.meetings.list',

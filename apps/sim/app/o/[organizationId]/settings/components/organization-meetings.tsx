@@ -70,6 +70,17 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
             disabled={update.isPending}
           />
         </div>
+        <div className='flex items-center justify-between gap-3'>
+          <Label htmlFor='meeting-transcript-refinement'>
+            Transcribe meetings again after they end, for a more accurate transcript
+          </Label>
+          <Switch
+            id='meeting-transcript-refinement'
+            checked={settings.transcriptRefinement}
+            onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
+            disabled={update.isPending}
+          />
+        </div>
       </SettingsSection>
     </SettingsPanel>
   )

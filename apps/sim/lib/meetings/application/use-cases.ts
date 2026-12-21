@@ -1,4 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -20,10 +22,17 @@ import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
 import * as recording from '@/lib/meetings/recording'
+import { type AudioReport, reportAudio } from '@/lib/meetings/refine/audio'
+import { mayRefine } from '@/lib/meetings/refine/gate'
+import type { DeclaredAudio } from '@/lib/meetings/refine/schedule'
+import { startRefinement } from '@/lib/meetings/refine/start'
+import { signAudioUploads } from '@/lib/meetings/refine/storage'
 import * as repository from '@/lib/meetings/repository'
 import { nameSpeaker, type SpeakerName } from '@/lib/meetings/speakers'
 import { startSummary } from '@/lib/meetings/summary/start'
 import { currentRealtimeSpeechModel, hasSTTService } from '@/lib/speech/realtime'
+
+const logger = createLogger('MeetingUseCases')
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -96,10 +105,47 @@ export const stopMeeting = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { capture: number }>) {
-    const stopped = await recording.stopRecording(context, input)
-    if (stopped.status === 'processing') startSummary(stopped.id)
-    return stopped
+  }: OrganizationUseCaseContext<
+    MeetingInput & { capture: number; audio?: { tracks: DeclaredAudio[] } }
+  >) {
+    const audio = input.audio?.tracks.length && (await mayRefine(context)) ? input.audio.tracks : []
+    const stopped = await recording.stopRecording(context, {
+      meetingId: input.meetingId,
+      capture: input.capture,
+      audio,
+    })
+    // A summary held back for audio starts once that is done, or at its backstop.
+    if (stopped.status === 'processing' && !stopped.refinement) startSummary(stopped.id)
+    const { refinement } = stopped
+    const uploads = refinement
+      ? await signAudioUploads(refinement.uploads).catch(async (error: unknown) => {
+          // Without URLs the recorder deletes its audio, so the summary goes on now without it.
+          logger.error('Could not sign meeting audio uploads', {
+            meetingId: stopped.id,
+            error: getErrorMessage(error),
+          })
+          const { abandonRefinement } = await import('@/lib/meetings/refine/run')
+          await abandonRefinement(
+            {
+              meetingId: stopped.id,
+              capture: stopped.capture,
+              summaryRequestId: refinement.summaryRequestId,
+            },
+            'not_signed'
+          )
+          return []
+        })
+      : null
+    return { ...stopped, uploads }
+  },
+})
+
+export const reportMeetingAudio = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.reportAudio,
+  async execute({ input, context }: OrganizationUseCaseContext<MeetingInput & AudioReport>) {
+    const { accepted, ready } = await reportAudio(context, input)
+    if (ready) startRefinement(ready)
+    return { accepted }
   },
 })
 
@@ -110,7 +156,8 @@ export const resumeMeeting = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<MeetingInput & { capture: number; deviceId: string }>) {
-    return recording.resumeRecording(await loadMeetingReader(context), input)
+    const resumed = await recording.resumeRecording(await loadMeetingReader(context), input)
+    return { ...resumed, ...(await recording.freeNumbers(resumed.id)) }
   },
 })
 

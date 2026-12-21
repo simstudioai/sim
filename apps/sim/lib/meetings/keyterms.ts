@@ -3,12 +3,31 @@ import { meeting, organization, user } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { selectAttendees } from '@/lib/meetings/attendees'
 
-/** The most terms one speech session is biased toward, as ElevenLabs' realtime API allows. */
-const MAX_TERMS = 100
-/** The most characters all of a session's terms may hold together. */
-const MAX_TOTAL_CHARACTERS = 1_000
-/** Long enough for any name; a longer one is a sentence, which biases nothing. */
-const MAX_TERM_CHARACTERS = 50
+/** What a provider accepts of a list of key terms. */
+interface KeytermLimits {
+  maxTerms: number
+  /** The most characters all of the terms may hold together. */
+  maxTotalCharacters: number
+  maxTermCharacters: number
+  /** The most words one term may have. */
+  maxTermWords: number
+}
+
+/** ElevenLabs' realtime limits. A longer term is a sentence, which biases nothing. */
+const REALTIME_KEYTERM_LIMITS: KeytermLimits = {
+  maxTerms: 100,
+  maxTotalCharacters: 1_000,
+  maxTermCharacters: 50,
+  maxTermWords: Number.POSITIVE_INFINITY,
+}
+
+/** ElevenLabs' batch limits: more terms and no total, but at most five words to a term. */
+export const BATCH_KEYTERM_LIMITS: KeytermLimits = {
+  maxTerms: 1_000,
+  maxTotalCharacters: Number.POSITIVE_INFINITY,
+  maxTermCharacters: 50,
+  maxTermWords: 5,
+}
 
 export interface KeytermSources {
   ownerName: string
@@ -23,13 +42,17 @@ export interface KeytermSources {
  * A term as a name is written: letters, digits and the marks names use, such as "O'Brien",
  * "Jean-Luc" or "AT&T". Anything else, emoji included, could have the provider refuse the session.
  */
-function clean(term: string): string | null {
+function clean(term: string, limits: KeytermLimits): string | null {
   const text = term
     .normalize('NFC')
     .replace(/[^\p{L}\p{M}\p{N}\s'’.&-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return text.length >= 2 && [...text].length <= MAX_TERM_CHARACTERS ? text : null
+  return text.length >= 2 &&
+    [...text].length <= limits.maxTermCharacters &&
+    text.split(' ').length <= limits.maxTermWords
+    ? text
+    : null
 }
 
 /**
@@ -37,22 +60,20 @@ function clean(term: string): string | null {
  * name, then the organization and the meeting's title. Each appears once, and the list stops
  * before it would pass the provider's limits.
  */
-export function meetingKeyterms({
-  ownerName,
-  attendeeNames,
-  organizationName,
-  title,
-}: KeytermSources): string[] {
+export function meetingKeyterms(
+  { ownerName, attendeeNames, organizationName, title }: KeytermSources,
+  limits: KeytermLimits = REALTIME_KEYTERM_LIMITS
+): string[] {
   const terms: string[] = []
   const seen = new Set<string>()
   let characters = 0
   for (const candidate of [ownerName, ...attendeeNames, organizationName, title]) {
-    const term = candidate && clean(candidate)
+    const term = candidate && clean(candidate, limits)
     if (!term) continue
     const key = term.toLocaleLowerCase()
     if (seen.has(key)) continue
     const length = [...term].length
-    if (terms.length === MAX_TERMS || characters + length > MAX_TOTAL_CHARACTERS) break
+    if (terms.length === limits.maxTerms || characters + length > limits.maxTotalCharacters) break
     seen.add(key)
     terms.push(term)
     characters += length
@@ -61,7 +82,10 @@ export function meetingKeyterms({
 }
 
 /** What a meeting's speech sessions are biased toward, from the meeting as it stands now. */
-export async function readMeetingKeyterms(meetingId: string): Promise<string[]> {
+export async function readMeetingKeyterms(
+  meetingId: string,
+  limits: KeytermLimits = REALTIME_KEYTERM_LIMITS
+): Promise<string[]> {
   const [[row], attendees] = await Promise.all([
     db
       .select({
@@ -77,10 +101,13 @@ export async function readMeetingKeyterms(meetingId: string): Promise<string[]> 
     selectAttendees(eq(meeting.id, meetingId)),
   ])
   if (!row) return []
-  return meetingKeyterms({
-    ownerName: row.ownerName,
-    attendeeNames: attendees.map(({ name }) => name),
-    organizationName: row.organizationName,
-    title: row.titleSource === 'automatic' ? null : row.title,
-  })
+  return meetingKeyterms(
+    {
+      ownerName: row.ownerName,
+      attendeeNames: attendees.map(({ name }) => name),
+      organizationName: row.organizationName,
+      title: row.titleSource === 'automatic' ? null : row.title,
+    },
+    limits
+  )
 }

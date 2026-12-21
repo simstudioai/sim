@@ -33,6 +33,8 @@ export const MEETING_TITLE_MAX_LENGTH = 300
 export const MEETING_ATTENDEES_MAX = 200
 /** Characters of a calendar invite that are kept and shown. */
 export const MEETING_INVITE_MAX_LENGTH = 20_000
+/** The highest a transcript line may be numbered: more lines than any three-hour meeting has. */
+export const MEETING_SEQ_MAX = 1_000_000
 export const MEETING_SEGMENT_BATCH_MAX = 200
 export const MEETING_SPEAKER_BATCH_MAX = 1_000
 /** As many voices as the recorder numbers. */
@@ -83,6 +85,11 @@ export const MEETING_SHARE_BATCH_MAX = 50
 export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
   glean: 'Glean',
 }
+
+/** The most audio one track of one capture may upload: about 3 hours at the recorder's bitrate, doubled. */
+export const MEETING_AUDIO_MAX_BYTES = 64 * 1024 * 1024
+/** The most stretches one track's audio may be cut into: each pause, switch of device or sleep is one. */
+export const MEETING_AUDIO_TIMELINE_MAX = 10_000
 
 /** Less speech than this is not worth summarizing. */
 export const MEETING_MIN_SPEECH_MS = MINUTE_MS
