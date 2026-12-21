@@ -59,8 +59,8 @@ function throttleSessionSlides(adapter: BetterAuthAdapter): BetterAuthAdapter {
 }
 
 /**
- * How the request marking `userId` verified proved the address. An emailed sign-in code and a
- * provider's callback are new sign-ins. Anything else was done from the account's own session when
+ * How the request marking `userId` verified proved the address. A provider's callback is a new
+ * sign-in. Anything else was done from the account's own session when
  * the request carries one. Without one it is a new sign-in by email: the password stays only when
  * this browser just proved it ({@link passwordProofCookie}), since an unverified account's
  * password sign-in makes no session.
@@ -71,7 +71,6 @@ async function readFirstVerificationProof(
 ): Promise<FirstVerificationProof> {
   const context = await getCurrentAuthContext().catch(() => null)
   const path = context?.path ?? ''
-  if (path === '/sign-in/email-otp') return { kind: 'sign-in', providerId: null }
   const providerId = context?.params?.id ?? context?.params?.providerId
   if (path.includes('/callback/') && typeof providerId === 'string') {
     return { kind: 'sign-in', providerId }
@@ -94,8 +93,9 @@ async function readFirstVerificationProof(
 /**
  * Every Better Auth write that marks an account verified passes here, with the account it
  * targets. The first such write for an account first takes back the access it gathered while
- * unverified (see {@link revokeAccessBeforeFirstVerification}). A write that also changes the
- * email proves a different address, and is left alone.
+ * unverified (see {@link revokeAccessBeforeFirstVerification}) and marks it verified in the same
+ * transaction, so a second verification that overlaps it finds the account verified and takes
+ * nothing. A write that also changes the email proves a different address, and is left alone.
  */
 function revokeAccessOnFirstVerification(
   adapter: BetterAuthAdapter,
@@ -130,9 +130,14 @@ function revokeAccessOnFirstVerification(
         normalizeEmail(changes.email) === normalizeEmail(account?.email ?? '')
       if (account && keepsEmail) {
         const proof = await readFirstVerificationProof(database, account.id)
-        await database.transaction((tx) =>
-          revokeAccessBeforeFirstVerification(tx, account.id, proof)
-        )
+        await database.transaction(async (tx) => {
+          if (await revokeAccessBeforeFirstVerification(tx, account.id, proof)) {
+            await tx
+              .update(schema.user)
+              .set({ emailVerified: true, updatedAt: new Date() })
+              .where(eq(schema.user.id, account.id))
+          }
+        })
       }
       return adapter.update(input)
     },

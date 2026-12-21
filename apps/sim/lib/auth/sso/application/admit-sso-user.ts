@@ -130,7 +130,8 @@ async function runAdmissionTransaction(
         })
         .from(user)
         .where(eq(user.id, userId))
-        .limit(1),
+        .limit(1)
+        .for('update'),
       tx
         .select({ id: account.id })
         .from(account)

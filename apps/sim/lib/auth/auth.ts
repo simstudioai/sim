@@ -739,10 +739,6 @@ export const auth = betterAuth({
             })
           }
 
-          if (account.providerId === 'credential' && context?.path === '/sign-up/email') {
-            await rememberPasswordProof(context, account.userId)
-          }
-
           try {
             await handleNewSignInAccount(account, context)
           } catch (error) {
@@ -1344,8 +1340,21 @@ export const auth = betterAuth({
         await clearFailedSignIns(ctx.context.newSession.user.email)
       }
 
-      /** Better Auth refuses an unverified account only once its password matched. */
+      /**
+       * A new account's password was just set in this browser. A sign-up for a registered address
+       * returns a stand-in user whose id names no one, so both get the same cookie.
+       */
       const returned = ctx.context.returned
+      if (
+        ctx.path === '/sign-up/email' &&
+        isRecordLike(returned) &&
+        isRecordLike(returned.user) &&
+        typeof returned.user.id === 'string'
+      ) {
+        await rememberPasswordProof(ctx, returned.user.id)
+      }
+
+      /** Better Auth refuses an unverified account only once its password matched. */
       if (
         ctx.path === '/sign-in/email' &&
         isAPIError(returned) &&

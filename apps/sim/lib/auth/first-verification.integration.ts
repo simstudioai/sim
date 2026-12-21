@@ -162,24 +162,6 @@ describe('the first time an account is verified', () => {
     expect(await held()).toEqual({ sessions: [], providers: ['google'], apiKeys: 0 })
   })
 
-  it('keeps only the new session of a sign-in with an emailed code', async () => {
-    await seedUnverifiedAccount()
-    await addAccount('credential', await hashPassword(PASSWORD))
-
-    const signedIn = await authRequest('/sign-in/email-otp', {
-      email,
-      otp: await emailedCode('sign-in'),
-    })
-
-    expect(signedIn.status).toBe(200)
-    const { token } = await signedIn.json()
-    const [current] = await db
-      .select({ id: session.id })
-      .from(session)
-      .where(eq(session.token, token))
-    expect(await held()).toEqual({ sessions: [current.id], providers: [], apiKeys: 0 })
-  })
-
   it('ends only the other sessions when the code is entered from the account itself', async () => {
     await addAccount('credential', await hashPassword(PASSWORD))
     await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId))
@@ -251,6 +233,21 @@ describe('the first time an account is verified', () => {
 
     expect(verified.status).toBe(200)
     expect(await held()).toMatchObject({ providers: [], apiKeys: 0 })
+  })
+
+  it('sets the same cookies for a sign-up with a registered address as for a new one', async () => {
+    await seedUnverifiedAccount()
+    const cookieNames = (response: Response) =>
+      response.headers.getSetCookie().map((value) => value.split('=')[0])
+    const registered = await authRequest('/sign-up/email', { email, password: PASSWORD, name: 'X' })
+    const fresh = await authRequest('/sign-up/email', {
+      email: `new-${email}`,
+      password: PASSWORD,
+      name: 'Y',
+    }).finally(() => db.delete(user).where(eq(user.email, `new-${email}`)))
+
+    expect(registered.status).toBe(fresh.status)
+    expect(cookieNames(registered)).toEqual(cookieNames(fresh))
   })
 
   it('keeps the password of a new account verified right after signing up', async () => {
