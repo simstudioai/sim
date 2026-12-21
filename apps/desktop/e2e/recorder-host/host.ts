@@ -51,6 +51,7 @@ function open({ origin, cookie, userDataPath, nowMs }: Init): void {
     onTranscript: () => {},
     microphone: () => null,
     onMicrophones: () => {},
+    takeSpeakerTurns: () => [],
   })
   service.start()
 }

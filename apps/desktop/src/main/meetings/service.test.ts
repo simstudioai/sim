@@ -123,6 +123,7 @@ function launch(): void {
     onTranscript: () => {},
     microphone: () => null,
     onMicrophones: () => {},
+    takeSpeakerTurns: () => [],
   })
   service.start()
 }

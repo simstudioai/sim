@@ -800,6 +800,8 @@ function main(): void {
     isQuickChatShortcutAvailable: quickChat.isShortcutAvailable,
     bindMeetingShortcuts: () => meetings?.bindShortcuts(),
     getMeetingShortcuts: () => meetings?.shortcuts(),
+    getMeetingSpeakerNames: () => meetings?.speakerNames() ?? null,
+    setMeetingSpeakerNames: (enabled) => meetings?.setSpeakerNames(enabled),
     setBrowserTheme: setAgentBrowserTheme,
     setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
     setTerminalDefaultZoom: (zoom) => {

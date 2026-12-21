@@ -12,7 +12,7 @@ vi.mock('electron', () => import('@/test/electron-mock'))
 
 import type { PutAudio } from '@/main/meetings/audio-uploader'
 import { AudioVault } from '@/main/meetings/audio-vault'
-import { createMeetingClient, type TranscriptLine } from '@/main/meetings/client'
+import { createMeetingClient, type SpeakerTurn, type TranscriptLine } from '@/main/meetings/client'
 import { createMeetingOutbox, type MeetingOutbox } from '@/main/meetings/outbox'
 import { MeetingRecorder } from '@/main/meetings/recorder'
 import type { HeardLine } from '@/shared/meeting-capture'
@@ -33,6 +33,10 @@ interface SimMeeting {
   speakers: Map<number, string>
   /** What each speaker label is called. */
   speakerNames: Map<string, string>
+  /** Who the meeting app showed speaking, each once. */
+  speakerTurns: SpeakerTurn[]
+  /** How many turns it held when its Stop came. */
+  turnsAtStop: number | null
 }
 
 interface RequestBody {
@@ -42,6 +46,7 @@ interface RequestBody {
   lines: TranscriptLine[]
   speakers?: { seq: number; label: string }[]
   speakerNames?: { label: string; name: string }[]
+  speakerTurns?: SpeakerTurn[]
   capture: number
   status: 'recording' | 'paused'
   audio?: { tracks: { track: string; bytes: number }[] }
@@ -163,6 +168,8 @@ class FakeSim {
         lines: new Map(),
         speakers: new Map(),
         speakerNames: new Map(),
+        speakerTurns: [],
+        turnsAtStop: null,
       }
       this.meetings.set(meeting.id, meeting)
       return ok(meeting)
@@ -198,6 +205,11 @@ class FakeSim {
           if (meeting.lines.has(seq)) meeting.speakers.set(seq, label)
         }
         for (const { label, name } of names) meeting.speakerNames.set(label, name.trim())
+        for (const turn of body.speakerTurns ?? []) {
+          if (!meeting.speakerTurns.some((kept) => isDeepStrictEqual(kept, turn))) {
+            meeting.speakerTurns.push(turn)
+          }
+        }
         const accepted: number[] = []
         const reused: number[] = []
         for (const line of taken) {
@@ -220,6 +232,7 @@ class FakeSim {
         Object.assign(meeting, { status: body.status, endedBy: null, endedAt: null })
         return ok(meeting)
       case 'stop': {
+        meeting.turnsAtStop ??= meeting.speakerTurns.length
         if (body.capture === meeting.capture) {
           if (isActive(meeting)) this.end(meeting, 'owner')
           else if (meeting.endedBy === 'watchdog') meeting.endedBy = 'owner'
@@ -300,6 +313,8 @@ let stored: Map<string, Buffer>
 let storageStatus: number
 /** Answers storage gives a URL first, in turn, before {@link storageStatus}. */
 let storageAnswers: Map<string, number[]>
+/** Who the meeting app showed speaking, as the speaker watch gives them: at any take, or the final. */
+let appTurns: { pending: SpeakerTurn[]; final: SpeakerTurn[] }
 
 function fakeCapture() {
   return {
@@ -344,6 +359,10 @@ async function launch(): Promise<void> {
     },
     onSettled: ({ id }) => settled.push(id),
     onTranscript: (event) => transcript.push(event),
+    takeSpeakerTurns: (_meetingId, final) => [
+      ...appTurns.pending.splice(0),
+      ...(final ? appTurns.final.splice(0) : []),
+    ],
   })
   recorder.restore()
   await settle()
@@ -403,6 +422,7 @@ beforeEach(async () => {
   state = null
   transcript = []
   settled = []
+  appTurns = { pending: [], final: [] }
   filePath = join(await mkdtemp(join(tmpdir(), 'sim-meetings-')), 'outbox.json')
   audioDir = join(dirname(filePath), 'meeting-audio')
   stored = new Map()
@@ -882,6 +902,8 @@ describe('starting', () => {
       lines: new Map(),
       speakers: new Map(),
       speakerNames: new Map(),
+      speakerTurns: [],
+      turnsAtStop: null,
     })
     expect(await recorder.start({ organizationId: ORG })).toMatchObject({
       ok: false,
@@ -1345,6 +1367,49 @@ describe('speakers', () => {
   })
 })
 
+describe('who the meeting app showed speaking', () => {
+  const dana: SpeakerTurn = { kind: 'speaking', name: 'Dana', startMs: 0, endMs: 2 * SECOND }
+  const sam: SpeakerTurn = { kind: 'speaking', name: 'Sam', startMs: 3 * SECOND, endMs: 5 * SECOND }
+
+  it('sends it while recording, and what is left before the Stop', async () => {
+    await startRecording()
+    appTurns.pending.push(dana)
+    await advance(MINUTE)
+    expect(sim.only().speakerTurns).toEqual([dana])
+    appTurns.final.push(sam)
+    await recorder.stop()
+    await advance(5 * SECOND)
+    expect(sim.only().turnsAtStop).toBe(2)
+    expect(sim.only().speakerTurns).toEqual([dana, sam])
+  })
+
+  it('keeps it through a crash until Sim has it', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    appTurns.pending.push(dana)
+    await advance(MINUTE)
+    await crash()
+    sim.fault = () => null
+    await launch()
+    await advance(MINUTE)
+    expect(sim.only().speakerTurns).toEqual([dana])
+    expect(sim.count('stop')).toBe(1)
+  })
+
+  it('never holds up the Stop when Sim refuses it', async () => {
+    await startRecording()
+    await advance(5 * SECOND)
+    sim.fault = (action) =>
+      action === 'segments' ? { status: 400, body: { error: 'speakerTurns: invalid' } } : null
+    appTurns.final.push(dana)
+    await recorder.stop()
+    await advance(MINUTE)
+    expect(sim.count('stop')).toBe(1)
+    expect(sim.only().speakerTurns).toEqual([])
+    expect(outbox.meetings()).toEqual([])
+  })
+})
+
 describe('key terms', () => {
   const told = () => capture.updateKeyterms.mock.calls.map(([terms]) => terms)
 
@@ -1638,7 +1703,8 @@ describe('audio kept for Sim to transcribe again', () => {
     await recorder.stop()
     await advance(MINUTE)
     expect(sim.audioReports.map(({ outcome }) => outcome)).toEqual(['unavailable', 'unavailable'])
-    expect(audioFiles()).toEqual([])
+    // Deleting the files runs on the thread pool, which the fake clock alone doesn't drive.
+    await vi.waitFor(() => expect(audioFiles()).toEqual([]))
   })
 
   it('names no audio in a Stop a later run sends: the keys went with the run that recorded it', async () => {

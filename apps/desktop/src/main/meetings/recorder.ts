@@ -21,6 +21,7 @@ import {
   MeetingRequestError,
   type MeetingRequestFailure,
   type MeetingTarget,
+  type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 import { MeetingUploader } from '@/main/meetings/uploader'
@@ -43,6 +44,8 @@ const LONG_SLEEP_MS = 10 * MINUTE_MS
 const HELD_SOUND_MS = 30_000
 
 const HEARTBEAT_MS = 30_000
+/** How often who the meeting app showed speaking goes to Sim, which names from all of it each time. */
+const SPEAKER_TURNS_MS = 30_000
 const TICK_MS = 5_000
 const START_ATTEMPTS = 3
 const FLUSH_MS = 1_000
@@ -94,6 +97,8 @@ interface RecorderDeps {
   /** Sim has all of a meeting that is over, which need not be the one last recorded. */
   onSettled(meeting: MeetingTarget): void
   onTranscript(event: DesktopMeetingTranscriptEvent): void
+  /** Who the meeting app showed speaking since the last take; `final` ends those still open. */
+  takeSpeakerTurns(meetingId: string, final: boolean): SpeakerTurn[]
 }
 
 interface Meeting {
@@ -165,6 +170,8 @@ export class MeetingRecorder {
   private tickTimer: NodeJS.Timeout | null = null
   /** A start Sim may have accepted without this Mac hearing so; sent again under the same id. */
   private unansweredStart: { organizationId: string; id: string; at: number } | null = null
+  /** When who the meeting app showed speaking was last kept to send. */
+  private turnsTakenAt = 0
   private readonly uploader: MeetingUploader
   private readonly audioUploader: AudioUploader
 
@@ -247,6 +254,14 @@ export class MeetingRecorder {
 
   isRecording(): boolean {
     return this.live() !== null
+  }
+
+  /** The meeting being heard now, and how far in it is; null while paused or not recording. */
+  hearing(): { meetingId: string; ms: number } | null {
+    const meeting = this.live()
+    return meeting?.phase === 'recording'
+      ? { meetingId: meeting.id, ms: meeting.clock.now() }
+      : null
   }
 
   /** `keepAudio`: the organization has its meetings transcribed again after Stop. */
@@ -677,6 +692,10 @@ export class MeetingRecorder {
   private tick(): void {
     const meeting = this.live()
     if (!meeting) return
+    if (performance.now() - this.turnsTakenAt >= SPEAKER_TURNS_MS) {
+      this.turnsTakenAt = performance.now()
+      this.keepSpeakerTurns(meeting.id, false)
+    }
     if (meeting.clock.now() >= MAX_DURATION_MS) {
       void this.stop('time_limit')
       return
@@ -807,6 +826,7 @@ export class MeetingRecorder {
             [...unsent.lines, ...unsent.speakers].map(({ seq }) => seq)
           )
           outbox.dropSpeakerNames(meetingId, unsent.speakerNames)
+          outbox.dropSpeakerTurns(meetingId, unsent.speakerTurns)
           outbox.setStage(meetingId, 'stopping')
         } else {
           outbox.remove(meetingId)
@@ -840,6 +860,14 @@ export class MeetingRecorder {
     }
   }
 
+  /** Keeps who the meeting app showed speaking, to send with the labels. */
+  private keepSpeakerTurns(meetingId: string, final: boolean): void {
+    const turns = this.deps.takeSpeakerTurns(meetingId, final)
+    if (turns.length === 0) return
+    this.deps.outbox.addSpeakerTurns(meetingId, turns)
+    this.uploader.schedule()
+  }
+
   /** Says again what was said of lines under the numbers they used to have. */
   private tellRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void {
     const { lines = [], speakers = [] } = this.deps.outbox.get(meetingId) ?? {}
@@ -867,6 +895,8 @@ export class MeetingRecorder {
   }
 
   private async hearOut(meeting: Meeting, stage: 'stopping' | 'ended'): Promise<void> {
+    // Before anything waits, so that they go before the Stop.
+    this.keepSpeakerTurns(meeting.id, true)
     await this.deps.capture.halt()
     // Whatever reached it, ended or not: a page gone during a long pause says nothing more.
     const target = { meetingId: meeting.id, capture: meeting.capture }

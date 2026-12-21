@@ -32,6 +32,7 @@ import {
   createMeetingClient,
   MeetingRequestError,
   type MeetingTarget,
+  type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { Organization } from '@/main/meetings/organizations'
 import {
@@ -81,6 +82,8 @@ interface MeetingServiceDeps {
   microphone(): string | null
   /** The microphones this Mac has, as the recorder last saw them. */
   onMicrophones(microphones: Microphone[]): void
+  /** Who the meeting app showed speaking since the last take; `final` ends those still open. */
+  takeSpeakerTurns(meetingId: string, final: boolean): SpeakerTurn[]
 }
 
 interface Account {
@@ -238,6 +241,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       },
       onSettled: deps.onSettled,
       onTranscript: deps.onTranscript,
+      takeSpeakerTurns: deps.takeSpeakerTurns,
     })
     account = { userId, origin, recorder, outbox }
     recorder.restore()
@@ -352,6 +356,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     access: () => access.current,
     isRecording: () => account?.recorder.isRecording() ?? false,
     getRecording: () => account?.recorder.state() ?? null,
+    /** The meeting being heard now, and how far in it is. */
+    hearing: () => account?.recorder.hearing() ?? null,
     async record(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
       await refreshAccount()
       if (account && !account.recorder.isSignedOut()) {

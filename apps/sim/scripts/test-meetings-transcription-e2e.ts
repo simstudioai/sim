@@ -17,6 +17,7 @@ import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { MEETING_SPEECH_SESSION_MAX_MS } from '@/lib/meetings/constants'
 import { buildLines } from '@/lib/meetings/refine/lines'
+import { nameVoices, type SpeakerTurn } from '@/lib/meetings/voice-names'
 import { buildBatchRequest, transcribeBatch } from '@/lib/speech/batch/elevenlabs'
 import { elevenLabsSpeechAdapter } from '@/lib/speech/realtime/providers/elevenlabs'
 
@@ -70,6 +71,13 @@ const SETTLE_MIN_MS = 10_000
 const SETTLE_MAX_MS = 90_000
 /** How far from a reference word a hypothesis word may fall and still be compared with it. */
 const NEAREST_REFERENCE_MS = 500
+/**
+ * The meeting app's speaking indicator, as simulated from the reference: it lights this long after
+ * a person starts, and holds this long after they stop, over their words joined across short gaps.
+ */
+const INDICATOR_LAG_MS = 700
+const INDICATOR_HOLD_MS = 1_000
+const INDICATOR_JOIN_MS = 1_000
 
 interface EvalConfig {
   description: string
@@ -530,6 +538,28 @@ function finalSpeakers(record: SessionRecord): (index: number | null) => string 
   }
 }
 
+/** Who a meeting app would have shown speaking, simulated from the reference. */
+function simulatedTurns(reference: readonly ReferenceWord[]): SpeakerTurn[] {
+  const turns: SpeakerTurn[] = []
+  const open = new Map<string, SpeakerTurn>()
+  for (const word of [...reference].sort((a, b) => a.startMs - b.startMs)) {
+    const turn = open.get(word.speaker)
+    if (turn && word.startMs - (turn.endMs - INDICATOR_HOLD_MS) <= INDICATOR_JOIN_MS) {
+      turn.endMs = Math.max(turn.endMs, word.endMs + INDICATOR_HOLD_MS)
+      continue
+    }
+    const next: SpeakerTurn = {
+      kind: 'speaking',
+      name: word.speaker,
+      startMs: word.startMs + INDICATOR_LAG_MS,
+      endMs: word.endMs + INDICATOR_HOLD_MS,
+    }
+    turns.push(next)
+    open.set(word.speaker, next)
+  }
+  return turns.filter(({ startMs, endMs }) => endMs > startMs)
+}
+
 /** Scores one session's record against the meeting's reference. */
 function score(meeting: Meeting, record: SessionRecord) {
   const speakerAt = finalSpeakers(record)
@@ -586,6 +616,23 @@ function score(meeting: Meeting, record: SessionRecord) {
     const [best] = [...row].sort(([, a], [, b]) => b - a)
     mapping[speaker] = best?.[0] ?? null
   }
+  const appNames = nameVoices({
+    others: record.segments.flatMap((segment) => {
+      const label = speakerOf(segment)
+      const words = (segment.words ?? []).filter((word) => word.spoken)
+      if (label === null || words.length === 0) return []
+      return [
+        {
+          label,
+          startMs: Math.min(...words.map(({ startMs }) => startMs)),
+          endMs: Math.max(...words.map(({ endMs }) => endMs)),
+        },
+      ]
+    }),
+    me: [],
+    turns: simulatedTurns(meeting.reference),
+    ownerName: null,
+  })
   /**
    * The strict score's pairing: each voice to at most one real speaker and back, largest overlap
    * first, so a person split into two voices loses the words of the second.
@@ -605,6 +652,8 @@ function score(meeting: Meeting, record: SessionRecord) {
   let unmatched = 0
   let strictCompared = 0
   let strictCorrect = 0
+  let named = 0
+  let namedRight = 0
   for (const word of timedWords) {
     const middle = (word.startMs + word.endMs) / 2
     let truth = overlapping(meeting.reference, longestMs, middle, middle + 1)
@@ -631,6 +680,11 @@ function score(meeting: Meeting, record: SessionRecord) {
     if (truth.some(({ speaker }) => speaker === mapped)) correct += 1
     const paired = strictMapping[word.speaker]
     if (truth.some(({ speaker }) => speaker === paired)) strictCorrect += 1
+    const appName = appNames.get(word.speaker)
+    if (appName) {
+      named += 1
+      if (truth.some(({ speaker }) => speaker === appName)) namedRight += 1
+    }
   }
 
   const finalNames = record.names.at(-1)?.names ?? null
@@ -669,6 +723,14 @@ function score(meeting: Meeting, record: SessionRecord) {
     namedSpeakers: finalNames ? Object.keys(finalNames).length : 0,
     splitSegments: record.speakerStats?.split ?? 0,
     lateSegments: record.speakerStats?.late ?? 0,
+    /** Voices named after a simulated meeting-app speaking indicator, as the server names them. */
+    appNames: {
+      namedWords: named,
+      rightWords: namedRight,
+      comparedWords: compared,
+      coverage: ratio(named, compared),
+      accuracy: ratio(namedRight, named),
+    },
     ordering: {
       speakerBeforeSegment,
       merges: record.merges.length,
@@ -885,6 +947,14 @@ function aggregate(runs: MeetingRun[]) {
     hypothesisSpeakers: sum(({ speakerAttribution }) => speakerAttribution.hypothesisSpeakers),
     referenceSpeakers: sum(({ speakerAttribution }) => speakerAttribution.referenceSpeakers),
     namedSpeakers: sum(({ namedSpeakers }) => namedSpeakers),
+    appNameCoverage: ratio(
+      sum(({ appNames }) => appNames.namedWords),
+      sum(({ appNames }) => appNames.comparedWords)
+    ),
+    appNameAccuracy: ratio(
+      sum(({ appNames }) => appNames.rightWords),
+      sum(({ appNames }) => appNames.namedWords)
+    ),
     speakerBeforeSegment: sum(({ ordering }) => ordering.speakerBeforeSegment),
     segments: sum(({ segments }) => segments),
     splitSegments: sum(({ splitSegments }) => splitSegments),
@@ -927,23 +997,23 @@ function summary(report: { gitSha: string | null; startedAt: string; runs: Confi
       '',
       run.description,
       '',
-      '| Meeting | WER | Lines with a speaker | Speaker accuracy | Strict | Speakers (found/real) | Split / late | Speaker before line | Commit p50 / p90 | Names |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+      '| Meeting | WER | Lines with a speaker | Speaker accuracy | Strict | Speakers (found/real) | Split / late | Speaker before line | Commit p50 / p90 | Names | App names (words named / right) |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
     )
     for (const meetingRun of run.meetings) {
       const s = meetingRun.score
       if (!s) {
         lines.push(
-          `| ${meetingRun.meeting} | failed: ${meetingRun.error ?? 'unknown'} | | | | | | | | |`
+          `| ${meetingRun.meeting} | failed: ${meetingRun.error ?? 'unknown'} | | | | | | | | | |`
         )
         continue
       }
       lines.push(
-        `| ${meetingRun.meeting} | ${percent(s.wer)} | ${percent(s.labelCoverage)} (${s.labeledSegments}/${s.spokenSegments}) | ${percent(s.speakerAttribution.accuracy)} | ${percent(s.speakerAttribution.strictAccuracy)} | ${s.speakerAttribution.hypothesisSpeakers}/${s.speakerAttribution.referenceSpeakers} | ${s.splitSegments} / ${s.lateSegments} | ${s.ordering.speakerBeforeSegment} | ${millis(s.latency.commitDelayMsP50)} / ${millis(s.latency.commitDelayMsP90)} | ${s.names ? Object.values(s.names).join(', ') || 'none' : 'none'} |`
+        `| ${meetingRun.meeting} | ${percent(s.wer)} | ${percent(s.labelCoverage)} (${s.labeledSegments}/${s.spokenSegments}) | ${percent(s.speakerAttribution.accuracy)} | ${percent(s.speakerAttribution.strictAccuracy)} | ${s.speakerAttribution.hypothesisSpeakers}/${s.speakerAttribution.referenceSpeakers} | ${s.splitSegments} / ${s.lateSegments} | ${s.ordering.speakerBeforeSegment} | ${millis(s.latency.commitDelayMsP50)} / ${millis(s.latency.commitDelayMsP90)} | ${s.names ? Object.values(s.names).join(', ') || 'none' : 'none'} | ${percent(s.appNames.coverage)} / ${percent(s.appNames.accuracy)} |`
       )
     }
     lines.push(
-      `| **All** | **${percent(total.wer)}** | **${percent(total.labelCoverage)}** | **${percent(total.speakerAccuracy)}** | **${percent(total.strictSpeakerAccuracy)}** | ${total.hypothesisSpeakers}/${total.referenceSpeakers} | ${total.splitSegments} / ${total.lateSegments} | ${total.speakerBeforeSegment} | | ${total.namedSpeakers} named |`,
+      `| **All** | **${percent(total.wer)}** | **${percent(total.labelCoverage)}** | **${percent(total.speakerAccuracy)}** | **${percent(total.strictSpeakerAccuracy)}** | ${total.hypothesisSpeakers}/${total.referenceSpeakers} | ${total.splitSegments} / ${total.lateSegments} | ${total.speakerBeforeSegment} | | ${total.namedSpeakers} named | ${percent(total.appNameCoverage)} / ${percent(total.appNameAccuracy)} |`,
       ''
     )
   }

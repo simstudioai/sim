@@ -62,6 +62,9 @@ Add one in `CONFIGS` in the harness; every difference from production lives ther
 - **Commit p50 / p90**: from the end of a line's last word in the audio to the line arriving, including
   the wait for who spoke it.
 - **Names**: the final `speaker_names` map, where the protocol reports one.
+- **App names**: how the server would name voices from Zoom's speaking indicator, which is simulated from the
+  reference (each person lit 0.7 s after they start and held 1 s after they stop): the share of timed words
+  whose voice gets a name, and the share of those named right. It checks the matching, not any real app.
 
 ## Cost
 

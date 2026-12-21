@@ -559,6 +559,45 @@ describe('replacing a capture’s lines', () => {
     ])
   })
 
+  it('names the voices it labels anew after who the meeting app showed speaking', async () => {
+    const id = await start()
+    await appendMeetingLines.execute({
+      principal: as(owner),
+      input: {
+        organizationId,
+        meetingId: id,
+        lines: [],
+        speakerTurns: [
+          { kind: 'speaking', name: 'Alice App', startMs: 0, endMs: 5_000 },
+          { kind: 'speaking', name: 'Bob App', startMs: 10_000, endMs: 15_000 },
+        ],
+      },
+    })
+    answerWith({
+      me: REFINED.me,
+      others: [
+        ...spoken('hello from refined Alice who talks for a good few seconds', 0, 'speaker_0'),
+        ...spoken('refined Bob replies now and keeps on talking a while', 10, 'speaker_1'),
+      ],
+    })
+    await stop(id)
+    await upload(id)
+    await refine(id)
+    const after = await db
+      .select({ text: meetingSegment.text, name: meetingSpeaker.appName })
+      .from(meetingSegment)
+      .leftJoin(
+        meetingSpeaker,
+        and(
+          eq(meetingSpeaker.meetingId, meetingSegment.meetingId),
+          eq(meetingSpeaker.label, meetingSegment.speakerLabel)
+        )
+      )
+      .where(and(eq(meetingSegment.meetingId, id), eq(meetingSegment.track, 'others')))
+    expect(after.find(({ text }) => text.includes('Alice'))?.name).toBe('Alice App')
+    expect(after.find(({ text }) => text.includes('Bob'))?.name).toBe('Bob App')
+  })
+
   it('numbers what a resumed capture records after the lines it replaced', async () => {
     const id = await start()
     await stop(id)

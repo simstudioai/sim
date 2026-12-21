@@ -8,6 +8,8 @@ const logger = createLogger('MeetingUploader')
 
 /** The most lines Sim takes at once. */
 const BATCH_SIZE = 200
+/** The most turns of who the meeting app showed speaking that Sim takes at once. */
+const TURNS_BATCH_SIZE = 1_000
 /** Gathers the lines of a few seconds into one request. */
 const BATCH_DELAY_MS = 2_000
 const RETRY_MS = 5_000
@@ -132,7 +134,8 @@ export class MeetingUploader {
       // Only of lines Sim has, which are all those no longer here.
       const speakers = lines.length > 0 ? [] : meeting.speakers.slice(0, BATCH_SIZE)
       const speakerNames = lines.length > 0 ? [] : meeting.speakerNames
-      const labels = speakers.length + speakerNames.length > 0
+      const speakerTurns = lines.length > 0 ? [] : meeting.speakerTurns.slice(0, TURNS_BATCH_SIZE)
+      const labels = speakers.length + speakerNames.length + speakerTurns.length > 0
       const request = lines.length > 0 ? 'lines' : labels ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {
         outbox.remove(id)
@@ -155,9 +158,10 @@ export class MeetingUploader {
           const renumbered = outbox.renumber(id, reused)
           if (renumbered.size > 0) this.deps.onRenumbered(id, renumbered)
         } else if (request === 'labels') {
-          await client.label(meeting, { speakers, speakerNames })
+          await client.label(meeting, { speakers, speakerNames, speakerTurns })
           outbox.dropSpeakers(id, speakers)
           outbox.dropSpeakerNames(id, speakerNames)
+          outbox.dropSpeakerTurns(id, speakerTurns)
           if (this.disposed) return null
         } else {
           const { resumable, uploads } = await client.stop(
@@ -181,6 +185,7 @@ export class MeetingUploader {
         if (request === 'labels' && (error.failure === 'failed' || error.failure === 'conflict')) {
           outbox.dropSpeakers(id, speakers)
           outbox.dropSpeakerNames(id, speakerNames)
+          outbox.dropSpeakerTurns(id, speakerTurns)
           continue
         }
         const seqs = lines.map((line) => line.seq)

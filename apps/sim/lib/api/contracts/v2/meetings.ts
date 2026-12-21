@@ -117,7 +117,7 @@ const v2MeetingTranscriptLineSchema = z
       .string()
       .nullable()
       .describe(
-        "What the voice is called: the name the meeting's owner gave it, or else one speech recognition inferred from what was said, such as an introduction. Null when neither is known. It can change during a recording and after it."
+        "What the voice is called: the name the meeting's owner gave it, or else the display name Zoom, Google Meet or Microsoft Teams showed speaking while it spoke, or else one speech recognition inferred from what was said, such as an introduction. Null when none is known. It can change during a recording and after it."
       ),
     text: z.string().describe('What was heard.'),
     startMs: z.number().int().describe('Start of the line, in milliseconds from `startedAt`.'),

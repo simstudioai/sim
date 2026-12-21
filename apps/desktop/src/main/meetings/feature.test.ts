@@ -79,6 +79,7 @@ vi.mock('@/main/meetings/service', () => ({
     }
     return {
       getRecording: () => fake.recording,
+      hearing: () => null,
       access: () => fake.access,
       isRecording: () =>
         ['recording', 'paused'].includes(
