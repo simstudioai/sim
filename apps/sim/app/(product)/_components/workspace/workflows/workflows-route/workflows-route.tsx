@@ -109,14 +109,10 @@ const SORTS = [
   { id: 'updated', label: 'Last updated' },
 ] as const
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'created', label: 'Created', optional: true },
-  { id: 'updated', label: 'Last updated', narrow: true },
+  { id: 'created', label: 'Created', dropOrder: 1 },
+  { id: 'updated', label: 'Last updated' },
 ]
-const LOCATION_COLUMN: ResourceColumn = {
-  id: 'location',
-  label: 'Location',
-  optional: true,
-}
+const LOCATION_COLUMN: ResourceColumn = { id: 'location', label: 'Location', dropOrder: 2 }
 
 type Item =
   | { kind: 'workflow'; workflow: WorkflowMetadata }

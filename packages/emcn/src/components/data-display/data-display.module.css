@@ -152,45 +152,37 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.table[data-columns="2"]:not([data-sized-columns]) {
+.table[data-columns="2"] {
   table-layout: auto;
 }
 .table td[data-empty] {
   color: var(--color-text-muted);
 }
-.table [data-primary] {
-  inline-size: 32%;
-}
-/* Seven or more columns give the name a quarter, so every header keeps its whole label beside it at a
- * laptop's width; a narrow table still lets the name take the rest. */
-.table:where([data-columns="7"], [data-columns="8"]) [data-primary] {
-  inline-size: 25%;
-}
-.table[data-columns="2"] [data-primary]:not([data-column-width]) {
-  inline-size: auto;
+/* A column keeps one width at every table width: a number or status column `--width-sm`, a compact
+ * or regular text column its own, and the other text columns share what those leave. DataTable
+ * drops columns in their declared order before a shared one would fall below `--width-md` (the
+ * primary column, `--size-menu`), so a narrowing table hides a column rather than squash them. */
+.table :is([data-numeric="true"], [data-kind="status"]) {
+  inline-size: var(--width-sm);
 }
 .table [data-numeric="true"] {
-  inline-size: var(--width-sm);
   text-align: end;
+}
+.table [data-column-width="compact"] {
+  inline-size: var(--width-md);
+}
+.table [data-column-width="regular"] {
+  inline-size: var(--size-menu);
 }
 /* A number set through OverflowText ends under its header too; one too wide still clips at its end. */
 .table [data-numeric="true"] span {
   justify-content: safe flex-end;
-}
-.table [data-kind="number"] {
-  inline-size: var(--width-sm);
-}
-.table :is([data-kind="status"], [data-kind="percent"]) {
-  inline-size: var(--width-sm);
 }
 /* Column headers are section-header ink (L463). */
 .table th {
   block-size: var(--size-control);
   color: var(--color-text-muted);
   font-weight: var(--font-weight-regular);
-}
-.table th[data-width] {
-  inline-size: var(--column-width);
 }
 .table td {
   block-size: var(--size-control);
@@ -277,33 +269,6 @@
   z-index: var(--layer-overlay);
   background: var(--color-background);
 }
-@container (width < 48rem) {
-  .table [data-from="wide"] {
-    display: none;
-  }
-  /* A share only reads against other shares: with fixed columns beside it, the trailing one takes the rest. */
-  .table th[data-width],
-  .table [data-primary] {
-    inline-size: auto;
-  }
-  .table [data-kind="number"] {
-    inline-size: var(--width-sm);
-  }
-  .table [data-kind="status"] {
-    inline-size: var(--width-sm);
-  }
-}
-@container (width < 30rem) {
-  .table [data-from="compact"] {
-    display: none;
-  }
-  .table [data-kind="number"] {
-    inline-size: var(--width-sm);
-  }
-  .table [data-kind="duration"] {
-    inline-size: var(--width-sm);
-  }
-}
 /* A first value followed by its pinned or locked glyphs, which keep their size as the value fades. */
 .badged {
   display: flex;
@@ -338,95 +303,7 @@
   display: none;
   color: var(--color-text-muted);
 }
-
-.table [data-column-width="compact"] {
-  inline-size: min(var(--width-md), 30cqi);
-}
-.table [data-column-width="regular"] {
-  inline-size: min(var(--size-menu), 32cqi);
-}
-
-.table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="regular"] {
-  inline-size: min(
-    var(--size-menu),
-    calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.4)
-  );
-}
-.table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="compact"] {
-  inline-size: min(
-    var(--width-md),
-    calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.32)
-  );
-}
-
-@container (width < 30rem) {
-  .compactDetail {
-    display: block;
-  }
-  .table[data-sized-columns]:has([data-from="compact"]) [data-primary] {
-    inline-size: auto;
-  }
-}
-
-@container (width < 20rem) {
-  .table[data-sized-columns]:has([data-kind="status"]) {
-    display: block;
-
-    thead,
-    tbody {
-      display: block;
-    }
-    tr {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      row-gap: var(--gap-item);
-    }
-    tbody tr {
-      padding-block: var(--padding-control);
-    }
-    td {
-      block-size: auto;
-      padding-block: 0;
-    }
-    th[data-primary],
-    th[data-kind="selection"] {
-      display: flex;
-      align-items: center;
-    }
-    [data-primary] {
-      grid-column: 2;
-      grid-row: 1;
-      inline-size: auto;
-    }
-    [data-kind="selection"] {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    [data-kind="action"] {
-      grid-column: 3;
-      grid-row: 1;
-    }
-    th[data-kind="status"] {
-      position: absolute;
-      inline-size: var(--stroke-border);
-      block-size: var(--stroke-border);
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    td[data-kind="status"] {
-      grid-column: 2 / -1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--gap-icon);
-      inline-size: auto;
-    }
-    td[data-kind="status"]::before {
-      flex: none;
-      white-space: nowrap;
-      content: attr(data-label);
-    }
-  }
+/* Once the table drops a column, a label's detail keeps that column's value readable. */
+.table[data-dropped] .compactDetail {
+  display: block;
 }

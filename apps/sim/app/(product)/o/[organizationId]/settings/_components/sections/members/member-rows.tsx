@@ -32,7 +32,7 @@ type MemberTableRow = TableProps['rows'][number]
 export function memberColumns(scope: 'organization' | 'workspace'): TableProps['columns'] {
   return [
     { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
-    { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+    { key: 'email', label: 'Email', kind: 'text', dropOrder: 1 },
     {
       key: 'role',
       label: scope === 'workspace' ? 'Access' : 'Role',

@@ -2496,12 +2496,11 @@
             "columns": {
               "[]": {
                 "currency": ["‹string›"],
+                "dropOrder": ["‹number›"],
                 "key": ["‹string›"],
                 "kind": ["currency", "duration", "number", "percent", "status", "text"],
                 "label": ["‹string›"],
                 "primary": ["false", "true"],
-                "share": ["‹`${number}%`›"],
-                "showFrom": ["compact", "wide"],
                 "sortable": ["false", "true"],
                 "unit": ["day", "hour", "millisecond", "minute", "second"],
                 "width": ["compact", "regular"]
@@ -8131,7 +8130,7 @@
       "src/components/data-display/data-display.module.css": {
         "badged": "a5a193c8a6e5",
         "body": "f9aab546666f",
-        "compactDetail": "ad1046503c76",
+        "compactDetail": "47a449e8db81",
         "countWidth": "5c75ce6d737f",
         "header": "26cbad0b38a2",
         "label": "9c15cf802779",
@@ -8146,7 +8145,7 @@
         "selectionCount": "99fc6a61bc63",
         "sort": "d5358aa2eb03",
         "spacer": "573e9c1cb966",
-        "table": "8adbc8400215",
+        "table": "d32a6e161d59",
         "tableViewport": "49ad30df08ae",
         "toolbar": "9d53fedc68c0",
         "toolbarControls": "b278e5ddc789",
@@ -8410,8 +8409,8 @@
       "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
       "src/components/command-palette/command-palette.module.css": "49daef1df7c4",
       "src/components/command-palette/command-palette.tsx": "45a3acd0228f",
-      "src/components/data-display/data-display.module.css": "5a9540fad02e",
-      "src/components/data-display/data-display.tsx": "f71edea0d849",
+      "src/components/data-display/data-display.module.css": "30abfc8e43b1",
+      "src/components/data-display/data-display.tsx": "b77ff54f1937",
       "src/components/data-display/toolbar.shared.module.css": "7b3f7a6a064f",
       "src/components/dialog/dialog.module.css": "2050922db4d6",
       "src/components/dialog/dialog.tsx": "71d881b2b79f",

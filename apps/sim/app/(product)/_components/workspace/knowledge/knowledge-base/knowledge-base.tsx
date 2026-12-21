@@ -98,16 +98,16 @@ const CONNECTOR_SYNC_POLL_MS = 5000
 const NO_CONNECTORS: ConnectorData[] = []
 
 /**
- * Beside the connectors rail the list is narrow, so Uploaded gives way before Tags: the document
- * page keeps the full timestamp, while tags are what the list filters by.
+ * Beside the connectors rail the list is narrow, so Uploaded gives way first and Tags last: the
+ * document page keeps the full timestamp, while tags are what the list filters by.
  */
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'size', label: 'Size', numeric: true },
-  { id: 'tokens', label: 'Tokens', numeric: true },
-  { id: 'chunks', label: 'Chunks', numeric: true },
-  { id: 'uploaded', label: 'Uploaded', optional: true },
-  { id: 'status', label: 'Status', narrow: true },
-  { id: 'tags', label: 'Tags' },
+  { id: 'size', label: 'Size', numeric: true, dropOrder: 4 },
+  { id: 'tokens', label: 'Tokens', numeric: true, dropOrder: 2 },
+  { id: 'chunks', label: 'Chunks', numeric: true, dropOrder: 3 },
+  { id: 'uploaded', label: 'Uploaded', dropOrder: 1 },
+  { id: 'status', label: 'Status' },
+  { id: 'tags', label: 'Tags', dropOrder: 5 },
 ]
 
 const SORTS = [

@@ -20,7 +20,7 @@ type BreakdownRow = OrganizationUsageBreakdown['rows'][number]
 
 const COLUMNS = [
   { key: 'name', label: 'Name', kind: 'text' },
-  { key: 'share', label: 'Share', kind: 'percent', showFrom: 'compact' },
+  { key: 'share', label: 'Share', kind: 'percent', dropOrder: 1 },
   { key: 'credits', label: 'Credits', kind: 'number' },
 ] as const
 

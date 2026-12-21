@@ -34,7 +34,7 @@ const GROUPS = [
 ] as const satisfies readonly { id: OrganizationWorkspaceGroup; label: string }[]
 
 const NAME_COLUMN = { key: 'name', label: 'Name', kind: 'text', primary: true } as const
-const MEMBER_COLUMN = { key: 'member', label: 'Member', kind: 'text', showFrom: 'compact' } as const
+const MEMBER_COLUMN = { key: 'member', label: 'Member', kind: 'text', dropOrder: 1 } as const
 
 const COLUMNS: Record<OrganizationWorkspaceGroup, TableProps['columns']> = {
   team: [NAME_COLUMN, { key: 'kind', label: 'Type', kind: 'status', width: 'compact' }],
@@ -43,10 +43,10 @@ const COLUMNS: Record<OrganizationWorkspaceGroup, TableProps['columns']> = {
   inactive: [
     NAME_COLUMN,
     { key: 'kind', label: 'Type', kind: 'status', width: 'compact' },
-    { key: 'owner', label: 'Owner', kind: 'text', showFrom: 'compact' },
-    { key: 'lastVisit', label: 'Last visit', kind: 'text', showFrom: 'compact' },
-    { key: 'lastRun', label: 'Last run', kind: 'text', showFrom: 'wide' },
-    { key: 'holds', label: 'Holds', kind: 'text', showFrom: 'wide' },
+    { key: 'owner', label: 'Owner', kind: 'text', dropOrder: 4 },
+    { key: 'lastVisit', label: 'Last visit', kind: 'text', dropOrder: 3 },
+    { key: 'lastRun', label: 'Last run', kind: 'text', dropOrder: 2 },
+    { key: 'holds', label: 'Holds', kind: 'text', dropOrder: 1 },
   ],
 }
 

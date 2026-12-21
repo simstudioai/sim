@@ -32,7 +32,7 @@ const COLUMNS = [
   { key: 'timestamp', label: 'Timestamp', kind: 'text', width: 'compact' },
   { key: 'trigger', label: 'Trigger', kind: 'text', width: 'compact' },
   { key: 'usedBy', label: 'Used by', kind: 'text', primary: true },
-  { key: 'actor', label: 'Actor', kind: 'text', showFrom: 'wide' },
+  { key: 'actor', label: 'Actor', kind: 'text', dropOrder: 1 },
 ] as const
 
 interface SecretUsageProps {
