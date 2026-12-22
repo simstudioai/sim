@@ -57,7 +57,7 @@ import { Check, ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
 import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
-import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_SURFACE_CLASS } from '../tooltip/styles'
+import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 
 type PopoverSize = 'sm' | 'md'
 type PopoverColorScheme = 'default' | 'inverted'
@@ -546,7 +546,7 @@ const PopoverContent = React.forwardRef<
           showArrow ? 'overflow-visible' : 'overflow-auto',
           STYLES.content,
           STYLES.colorScheme[colorScheme].content,
-          appearance === 'tooltip' && cn(TOOLTIP_SURFACE_CLASS, 'p-1.5'),
+          appearance === 'tooltip' && cn(TOOLTIP_PANEL_SURFACE_CLASS, 'p-1.5'),
           hasUserWidthConstraint &&
             '[&_.flex-1:not([data-popover-scroll])]:truncate [&_[data-popover-section]]:truncate',
           !border && appearance !== 'tooltip' && 'border-0',
