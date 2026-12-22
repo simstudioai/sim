@@ -37,12 +37,12 @@ export function SectionPlaceholder({
     <button
       type='button'
       onClick={onRetry}
-      className={cn(chipVariants({ fullWidth: true }), 'text-small text-[var(--text-muted)]')}
+      className={cn(chipVariants({ fullWidth: true }), 'text-sm')}
     >
       {label}
     </button>
   ) : (
-    <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
+    <div className='flex h-[30px] items-center px-2 text-sm text-[var(--text-primary)]'>
       {label}
     </div>
   )

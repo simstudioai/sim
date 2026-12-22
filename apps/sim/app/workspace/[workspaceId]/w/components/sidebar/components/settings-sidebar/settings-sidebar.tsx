@@ -279,16 +279,12 @@ export function SettingsSidebar({
 
   return (
     <>
-      {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-          the region's edge fade masks its own first pixels, which would erase a rule
-          drawn there exactly when it should show. Same construction as the footer. */}
       <div
         className={cn(
           SIDEBAR_SECTION_GAP_CLASS,
           SIDEBAR_ITEM_GAP_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-          'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-          !scrollEdges.top && 'border-transparent'
+          'flex shrink-0 flex-col px-2'
         )}
       >
         <SidebarTooltip label='Back' enabled={showCollapsedTooltips}>
@@ -352,10 +348,7 @@ export function SettingsSidebar({
                         }}
                       >
                         <Building className={chipContentIconClass} />
-                        <OverflowText
-                          label='Organization'
-                          className='sidebar-collapse-hide text-[var(--text-body)]'
-                        />
+                        <OverflowText label='Organization' className='sidebar-collapse-hide' />
                         <ArrowUpRight
                           className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
                         />
@@ -390,7 +383,7 @@ export function SettingsSidebar({
                         <Icon className={chipContentIconClass} />
                         <OverflowText
                           label={item.label}
-                          className='sidebar-collapse-hide text-[var(--text-body)]'
+                          className='sidebar-collapse-hide'
                           tooltipEnabled={!showCollapsedTooltips}
                         />
                         {permissionRestricted && (

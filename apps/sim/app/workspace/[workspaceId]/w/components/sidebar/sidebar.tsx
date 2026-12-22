@@ -226,7 +226,7 @@ function DesktopActivityIndicator({ activity }: DesktopActivityIndicatorProps) {
     <span
       role='img'
       aria-label={desktopActivityLabel(activity)}
-      className={cn('size-[6px] rounded-full', DESKTOP_ACTIVITY_COLOR_CLASS[activity.state])}
+      className={cn('size-2 rounded-full', DESKTOP_ACTIVITY_COLOR_CLASS[activity.state])}
     />
   )
 }
@@ -306,9 +306,10 @@ const SidebarChatItem = memo(function SidebarChatItem({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <OverflowText label={chat.name} className='flex-1 text-[var(--text-body)]' />
+        <OverflowText label={chat.name} className='flex-1' />
         {chat.id !== 'new' && (
           <RowActions
+            size='md'
             open={isMenuOpen}
             indicator={
               desktopActivity ? (
@@ -1256,11 +1257,9 @@ export const Sidebar = memo(function Sidebar({
     [workspaces, handleLeaveWorkspace]
   )
 
-  const chatsCollapsedIcon = <Task className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+  const chatsCollapsedIcon = <Task className='size-4 shrink-0 text-[var(--text-icon)]' />
 
-  const workflowsCollapsedIcon = (
-    <Workflow className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-  )
+  const workflowsCollapsedIcon = <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
 
   const workflowsPrimaryAction = {
     label: 'New workflow',
@@ -1440,11 +1439,9 @@ export const Sidebar = memo(function Sidebar({
                * would leave a 16px stub — the width has to sit on an unpadded wrapper.
                *
                * Chips carry no outer margin, so the gap here is the whole distance
-               * between them. `gap-[1px]` rather than `gap-px`: the `px` spacing key
-               * is remapped to `--border-width`, which thins to 0.5px on hidpi so
-               * hairline rules stay hairlines.
+               * between them.
                *
-               * The expanded width is EXPLICIT (2 icon chips × 32px + the 1px gap;
+               * The expanded width is EXPLICIT (2 icon chips × 32px + the 2px gap;
                * 32px when the desktop inset title bar hides the collapse chip) so the
                * cluster never claims more than its chips: it refuses to flex-shrink
                * (min-width: auto) while the workspace chip's wrapper is `min-w-0
@@ -1453,10 +1450,10 @@ export const Sidebar = memo(function Sidebar({
               <div
                 inert={isCollapsed}
                 className={cn(
-                  'flex h-[30px] items-center gap-[1px] overflow-hidden max-md:min-h-11 max-md:w-11',
+                  'flex h-[30px] items-center gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
                   isCollapsed
                     ? 'w-0 opacity-0'
-                    : 'w-[65px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
+                    : 'w-[66px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
                 )}
               >
                 <SidebarTooltip
@@ -1504,16 +1501,12 @@ export const Sidebar = memo(function Sidebar({
               />
             ) : (
               <>
-                {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-                    the region's edge fade masks its own first pixels, which would erase a rule
-                    drawn there exactly when it should show. Same construction as the footer. */}
                 <div
                   className={cn(
                     SIDEBAR_SECTION_GAP_CLASS,
                     SIDEBAR_ITEM_GAP_CLASS,
                     SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-                    'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-                    !scrollEdges.top && 'border-transparent'
+                    'flex shrink-0 flex-col px-2'
                   )}
                 >
                   {topNavItems.map((item) => (
@@ -1621,7 +1614,7 @@ export const Sidebar = memo(function Sidebar({
                                           }
                                           onKeyDown={chatFlyoutRename.handleKeyDown}
                                           onBlur={handleChatRenameBlur}
-                                          className='min-w-0 flex-1 border-none bg-transparent text-[14px] text-[var(--text-body)] outline-hidden'
+                                          className='min-w-0 flex-1 border-none bg-transparent text-sm outline-hidden'
                                         />
                                       </div>
                                     )
@@ -1654,10 +1647,7 @@ export const Sidebar = memo(function Sidebar({
                                         ? handleSeeMoreChats
                                         : handleSeeLessChats
                                     }
-                                    className={cn(
-                                      chipVariants({ fullWidth: true }),
-                                      'text-small text-[var(--text-muted)]'
-                                    )}
+                                    className={cn(chipVariants({ fullWidth: true }), 'text-sm')}
                                   >
                                     {chats.length > visibleChatCount ? 'See more' : 'See less'}
                                   </button>
@@ -1712,7 +1702,7 @@ export const Sidebar = memo(function Sidebar({
                       className={cn(SIDEBAR_SECTION_GAP_CLASS, 'workflows-section relative')}
                       action={
                         isCollapsed ? undefined : (
-                          <div className='flex items-center justify-center gap-2'>
+                          <div className='flex items-center justify-center gap-0.5'>
                             <DropdownMenu>
                               <Tooltip.Root>
                                 <Tooltip.Trigger asChild>
@@ -1721,10 +1711,11 @@ export const Sidebar = memo(function Sidebar({
                                       aria-label='More actions'
                                       variant='quiet'
                                       size='icon'
+                                      className='size-6'
                                       disabled={!canEdit}
                                     >
                                       {isImporting || isCreatingFolder ? (
-                                        <Loader className='size-[16px]' animate />
+                                        <Loader className='size-[14px]' animate />
                                       ) : (
                                         <MoreHorizontal className='size-[14px]' />
                                       )}
@@ -1735,11 +1726,7 @@ export const Sidebar = memo(function Sidebar({
                                   <p>More actions</p>
                                 </Tooltip.Content>
                               </Tooltip.Root>
-                              <DropdownMenuContent
-                                align='start'
-                                sideOffset={8}
-                                className='min-w-[160px]'
-                              >
+                              <DropdownMenuContent align='start' sideOffset={8} className='w-60'>
                                 <DropdownMenuItem
                                   onSelect={handleImportWorkflow}
                                   disabled={!canEdit || isImporting}
@@ -1764,10 +1751,11 @@ export const Sidebar = memo(function Sidebar({
                                   }
                                   variant='quiet'
                                   size='icon'
+                                  className='size-6'
                                   onClick={handleCreateWorkflow}
                                   disabled={isCreatingWorkflow || !canEdit}
                                 >
-                                  <Plus className='size-[16px]' />
+                                  <Plus className='size-[14px]' />
                                 </Button>
                               </Tooltip.Trigger>
                               <Tooltip.Content>
@@ -1870,7 +1858,6 @@ export const Sidebar = memo(function Sidebar({
                 ) : null}
 
                 <SidebarFooter
-                  showDivider={scrollEdges.bottom}
                   isCollapsed={isCollapsed}
                   showCollapsedTooltips={showCollapsedTooltips}
                   accountSettingsHref={getSettingsHref({ section: 'general' })}
@@ -1935,7 +1922,7 @@ export const Sidebar = memo(function Sidebar({
         {!isPeeking && (
           <div
             className={cn(
-              'absolute top-0 right-0 bottom-0 z-20 hidden w-[8px] translate-x-1/2 md:block',
+              'absolute top-0 right-0 bottom-0 z-20 hidden w-2 translate-x-1/2 md:block',
               isCollapsed ? 'cursor-e-resize' : 'cursor-ew-resize'
             )}
             onPointerDown={isCollapsed ? undefined : handlePointerDown}

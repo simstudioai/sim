@@ -71,8 +71,9 @@ function ChatRow({
       onContextMenu={(e) => onContextMenu(e, chat.id)}
       onSelectChat={onSelectChat}
     >
-      <OverflowText label={chat.name} className='flex-1 text-[var(--text-body)]' />
+      <OverflowText label={chat.name} className='flex-1' />
       <RowActions
+        size='md'
         open={isMenuOpen}
         indicator={chatStatusIndicator({
           isActive: chat.isActive,
@@ -185,7 +186,7 @@ export function ChatsSection({
         {isCollapsed ? (
           <div className='px-2'>
             <CollapsedSidebarMenu
-              icon={<Task className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+              icon={<Task className='size-4 shrink-0 text-[var(--text-icon)]' />}
               hover={hover}
               ariaLabel='Chats'
               isEditing={rename.editingId !== null}

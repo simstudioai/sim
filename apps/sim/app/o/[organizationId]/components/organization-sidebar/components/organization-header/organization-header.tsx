@@ -84,7 +84,7 @@ export function OrganizationHeader({
           fullWidth
           className={SIDEBAR_RAIL_CHIP_CLASS}
           leftAdornment={
-            <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
+            <div className='relative flex size-4 shrink-0 items-center justify-center'>
               <IdentityTile
                 initial={initial}
                 logoUrl={organization.logo}
@@ -92,7 +92,7 @@ export function OrganizationHeader({
               />
               <PanelLeft
                 aria-hidden
-                className='pointer-events-none invisible absolute inset-0 m-auto size-[16px] rotate-180 text-[var(--text-icon)] group-hover:visible'
+                className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
               />
             </div>
           }
@@ -173,11 +173,11 @@ export function OrganizationHeader({
           align='start'
           side='bottom'
           sideOffset={8}
-          className='w-64 max-w-[calc(100vw-24px)]'
+          className='w-60 max-w-[calc(100vw-24px)]'
           onPointerMoveCapture={draftName !== null ? holdRowFocus : undefined}
           onPointerOutCapture={draftName !== null ? holdRowFocus : undefined}
         >
-          <div className='flex items-center gap-2 px-2 py-1.5'>
+          <div className='flex items-center gap-2 p-2'>
             {canEditIdentity ? (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
@@ -200,7 +200,7 @@ export function OrganizationHeader({
             ) : (
               logo
             )}
-            <div className='flex min-w-0 flex-1 flex-col'>
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
               {draftName !== null ? (
                 <SidebarRenameRow
                   ref={nameInputRef}
@@ -241,24 +241,24 @@ export function OrganizationHeader({
                 <OverflowText label={organizationName} />
               )}
               {renameOrganization.isError && (
-                <span role='alert' className='text-caption text-[var(--text-error)]'>
+                <span role='alert' className='text-caption leading-[18px] text-[var(--text-error)]'>
                   {getErrorMessage(renameOrganization.error, 'Failed to rename organization')}
                 </span>
               )}
-              <span className='text-caption text-[var(--text-muted)]'>
+              <span className='text-caption leading-[18px] text-[var(--text-muted)]'>
                 {memberCount} {memberCount === 1 ? 'member' : 'members'}
               </span>
             </div>
           </div>
           <DropdownMenuItem asChild>
             <SettingsGuardedLink href={getOrganizationSettingsHref(organization.id, 'members')}>
-              <Settings className='size-[14px]' />
+              <Settings />
               Settings
             </SettingsGuardedLink>
           </DropdownMenuItem>
           {canInviteMembers && (
             <DropdownMenuItem onSelect={() => setIsInviteModalOpen(true)}>
-              <Send className='size-[14px]' />
+              <Send />
               Invite people
             </DropdownMenuItem>
           )}

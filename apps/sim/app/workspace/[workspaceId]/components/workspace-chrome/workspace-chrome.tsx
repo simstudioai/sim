@@ -48,7 +48,7 @@ const FULLSCREEN_SUFFIXES = ['/upgrade'] as const
  * expanded width.
  */
 const PEEK_CARD_CHROME =
-  'absolute top-[var(--desktop-title-bar-height)] left-2 z-[var(--z-modal)] flex max-h-[calc(100%-var(--desktop-title-bar-height)-8px)] w-auto flex-col rounded-lg border border-[var(--border)]'
+  'absolute top-[var(--desktop-title-bar-height)] left-2 z-[var(--z-modal)] flex max-h-[calc(100%-var(--desktop-title-bar-height)-8px)] w-auto flex-col rounded-xl border border-[var(--border)] shadow-medium'
 
 /**
  * The divider between the rail and the content pane, dropped when there is no rail
@@ -80,7 +80,7 @@ interface WorkspaceChromeProps {
 type ChromiumNavigation = EventTarget & { canGoBack: boolean; canGoForward: boolean }
 
 const LANE_NAV_BUTTON =
-  'flex size-[var(--desktop-title-bar-control-size)] items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40 hover-hover:bg-[var(--surface-active)]'
+  'flex size-[var(--desktop-title-bar-control-size)] items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40 hover-hover:bg-[var(--surface-hover)]'
 const LANE_NAV_ICON = 'size-[var(--desktop-title-bar-control-icon-size)] text-[var(--text-icon)]'
 
 /**
@@ -116,7 +116,7 @@ function TitleBarHistoryNav() {
   }, [])
 
   return (
-    <div className='absolute top-[var(--desktop-title-bar-control-offset)] left-[calc(var(--desktop-title-bar-inset-x)+var(--desktop-title-bar-control-size)+4px)] z-30 hidden h-[var(--desktop-title-bar-control-size)] items-center gap-[2px] [-webkit-app-region:no-drag] [[data-sim-desktop-title-bar=inset]_&]:flex'>
+    <div className='absolute top-[var(--desktop-title-bar-control-offset)] left-[calc(var(--desktop-title-bar-inset-x)+var(--desktop-title-bar-control-size)+4px)] z-30 hidden h-[var(--desktop-title-bar-control-size)] items-center gap-0.5 [-webkit-app-region:no-drag] [[data-sim-desktop-title-bar=inset]_&]:flex'>
       <button
         type='button'
         aria-label='Back'
@@ -438,7 +438,7 @@ export function WorkspaceChrome({
             <button
               type='button'
               onClick={toggleSidebar}
-              className='flex size-full items-center justify-center rounded-lg transition-colors hover-hover:bg-[var(--surface-active)]'
+              className='flex size-full items-center justify-center rounded-lg transition-colors hover-hover:bg-[var(--surface-hover)]'
               aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               <PanelLeft className='size-[var(--desktop-title-bar-control-icon-size)] text-[var(--text-icon)]' />

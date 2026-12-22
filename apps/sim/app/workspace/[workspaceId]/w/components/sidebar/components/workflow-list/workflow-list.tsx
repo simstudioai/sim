@@ -58,7 +58,7 @@ const DropIndicatorLine = memo(function DropIndicatorLine({
       className='pointer-events-none absolute right-0 left-0 z-20'
       style={{ ...positionStyle, paddingLeft: `${level * TREE_SPACING.INDENT_PER_LEVEL}px` }}
     >
-      <div className='h-[2px] rounded-full bg-[var(--text-subtle)]' />
+      <div className='h-0.5 bg-[var(--brand-blue)]' />
     </div>
   )
 })
@@ -446,7 +446,7 @@ export const WorkflowList = memo(function WorkflowList({
           <DropIndicatorLine show={showBefore} level={level} position='before' />
           <div
             className={cn(
-              'pointer-events-none absolute inset-0 z-10 rounded-sm',
+              'pointer-events-none absolute inset-0 z-10 rounded-md',
               showInside && isDragging ? 'bg-[var(--text-subtle)] opacity-10' : 'hidden'
             )}
           />
@@ -471,7 +471,7 @@ export const WorkflowList = memo(function WorkflowList({
                     : renderWorkflowItem(item.data as WorkflowMetadata, level + 1, folder.id)
                 )}
                 {!hasChildren && isDragging && (
-                  <div className='h-[24px]' {...createEmptyFolderDropZone(folder.id)} />
+                  <div className='h-6' {...createEmptyFolderDropZone(folder.id)} />
                 )}
               </div>
             </div>
@@ -570,19 +570,19 @@ export const WorkflowList = memo(function WorkflowList({
         data-empty-area
       >
         <div
-          className={cn('relative flex-1 rounded-sm', !hasRootItems && 'min-h-[26px]')}
+          className={cn('relative flex-1 rounded-md', !hasRootItems && 'min-h-[30px]')}
           {...rootDropZoneHandlers}
           data-empty-area
         >
           <div
             className={cn(
-              'pointer-events-none absolute inset-0 z-10 rounded-sm',
+              'pointer-events-none absolute inset-0 z-10 rounded-md',
               showRootInside && isDragging ? 'bg-[var(--text-subtle)] opacity-10' : 'hidden'
             )}
           />
           {isDragging && hasRootItems && (
             <div
-              className='absolute top-0 right-0 left-0 z-30 h-[12px]'
+              className='absolute top-0 right-0 left-0 z-30 h-3'
               {...createEdgeDropZone(firstItemId, 'before')}
             />
           )}
@@ -595,7 +595,7 @@ export const WorkflowList = memo(function WorkflowList({
           </div>
           {isDragging && hasRootItems && (
             <div
-              className='absolute right-0 bottom-0 left-0 z-30 h-[12px]'
+              className='absolute right-0 bottom-0 left-0 z-30 h-3'
               {...createEdgeDropZone(lastItemId, 'after')}
             />
           )}
