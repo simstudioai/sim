@@ -350,6 +350,20 @@ describe('OAuth token route', () => {
       },
     },
     {
+      refusal: 'a code exchange Better Auth fails on',
+      body: `grant_type=authorization_code&client_id=sim-cli&code=${LEAK}&code_verifier=${VERIFIER}`,
+      arrange: () =>
+        mocks.betterAuthPost.mockResolvedValueOnce(
+          Response.json({ error: 'internal', error_description: LEAK }, { status: 502 })
+        ),
+      status: 502,
+      logged: {
+        grantType: 'authorization_code',
+        error: 'server_error',
+        reason: 'code_exchange_failed',
+      },
+    },
+    {
       refusal: 'an unsupported grant type',
       body: `grant_type=${LEAK}&client_id=sim-cli`,
       status: 400,

@@ -22,6 +22,7 @@ import {
   withOAuthResourceIssuance,
 } from '@/lib/auth/oauth-resource'
 import {
+  type OAuthProtocolErrorCode,
   type OAuthRefusalReason,
   rotateOAuthRefreshToken,
   validateOAuthClientCredentials,
@@ -41,16 +42,19 @@ const TOKEN_RATE_LIMIT: TokenBucketConfig = {
   refillIntervalMs: 60_000,
 }
 
-const LOGGED_OAUTH_ERRORS = new Set([
+/** The OAuth error codes a delegated code exchange can answer with, as the normalizer maps them. */
+const DELEGATED_ERRORS = [
   'invalid_client',
   'invalid_grant',
   'invalid_request',
   'invalid_scope',
   'invalid_target',
-  'server_error',
   'unauthorized_client',
   'unsupported_grant_type',
-])
+] as const
+
+type LoggedOAuthError =
+  OAuthProtocolErrorCode | 'invalid_request' | 'unsupported_grant_type' | 'server_error' | 'unknown'
 
 type OAuthTokenRefusalReason =
   | OAuthRefusalReason
@@ -62,27 +66,32 @@ type OAuthTokenRefusalReason =
   | 'missing_refresh_token'
   | 'invalid_resource'
   | 'code_exchange_refused'
+  | 'code_exchange_failed'
 
 /**
  * Records why a token request was refused. Only static codes are logged: never the
  * request body, a token, a secret, or a description that may echo client input.
  */
-function logRefusal(grantType: string | null, error: string, reason: OAuthTokenRefusalReason) {
+function logRefusal(
+  grantType: string | null,
+  error: LoggedOAuthError,
+  reason: OAuthTokenRefusalReason
+) {
   logger.warn('OAuth token request refused', {
     grantType:
       grantType === null || grantType === 'authorization_code' || grantType === 'refresh_token'
         ? grantType
         : 'unsupported',
-    error: LOGGED_OAUTH_ERRORS.has(error) ? error : 'unknown',
+    error,
     reason,
   })
 }
 
 /** Reads the OAuth error code of a refused delegated exchange without consuming its body. */
-async function delegatedErrorCode(response: Response): Promise<string> {
+async function delegatedErrorCode(response: Response): Promise<LoggedOAuthError> {
   try {
     const payload = (await response.clone().json()) as { error?: unknown } | null
-    return typeof payload?.error === 'string' ? payload.error : 'unknown'
+    return DELEGATED_ERRORS.find((code) => code === payload?.error) ?? 'unknown'
   } catch {
     return 'unknown'
   }
@@ -160,7 +169,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         response,
         parsed.value.credentials.method
       )
-      if (normalized.status >= 400) {
+      if (normalized.status >= 500) logRefusal(grantType, 'server_error', 'code_exchange_failed')
+      else if (normalized.status >= 400) {
         logRefusal(grantType, await delegatedErrorCode(normalized), 'code_exchange_refused')
       }
       return normalized

@@ -74,6 +74,8 @@ export type OAuthRefusalReason =
   | 'refresh_not_allowed'
   | 'malformed_token'
   | 'unknown_token'
+  /** Another rotation consumed this token first; no replay audit is written. */
+  | 'consume_race'
   | 'client_mismatch'
   | 'wrong_resource'
   | 'resource_unsupported'
@@ -569,7 +571,7 @@ export async function rotateOAuthRefreshToken(
       return protocolError(
         'invalid_grant',
         'Refresh token is invalid or has already been used.',
-        'token_reused'
+        'consume_race'
       )
     }
 
