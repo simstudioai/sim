@@ -1378,14 +1378,21 @@ function createExternalHttpFailure(errorInfo?: ErrorInfo, extractorId?: string):
 }
 
 /**
- * Attributes a failed in-process operation. Its status is Sim's own, not a third party's: a 4xx
- * is the author's input or code (a Function's 422), a 5xx is Sim's fault.
+ * Attributes a failed in-process operation. Its status is Sim's own: a 4xx is the author's input
+ * or code (a Function's 422) and a 5xx is Sim's fault. A 408 or 429 is the exception: operations
+ * pass an upstream timeout or rate limit through as-is, and it is worth retrying unless the
+ * response says `retryable: false` (an exhausted quota).
  */
 function createInternalOperationFailure(errorInfo: ErrorInfo, extractorId?: string): Error {
-  return markFailureKind(
-    createTransformedErrorFromErrorInfo(errorInfo, extractorId),
-    errorInfo.status !== undefined && errorInfo.status < 500 ? 'user' : 'internal'
-  )
+  const { status, data } = errorInfo
+  const transient =
+    (status === 408 || status === 429) && !(isRecordLike(data) && data.retryable === false)
+  const kind = transient
+    ? 'third_party_server'
+    : status !== undefined && status < 500
+      ? 'user'
+      : 'internal'
+  return markFailureKind(createTransformedErrorFromErrorInfo(errorInfo, extractorId), kind)
 }
 
 /**
