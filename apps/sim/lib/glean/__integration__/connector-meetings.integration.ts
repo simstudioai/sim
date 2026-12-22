@@ -1,5 +1,6 @@
 /** Meetings end to end: a summary and its notes joined through their transcript, and a long history listed page by page. */
-import { describe, expect, it } from 'vitest'
+import { Logger } from '@sim/logger'
+import { describe, expect, it, vi } from 'vitest'
 import {
   asMeeting,
   glean,
@@ -654,9 +655,23 @@ describe('meetings', () => {
     glean.transcripts = [transcript([NOTES])]
     glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
 
-    await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
-      category: 'provider_unavailable',
-    })
+    const warnings = vi.spyOn(Logger.prototype, 'warn')
+    try {
+      await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+        category: 'provider_unavailable',
+      })
+      expect(warnings).toHaveBeenCalledWith(
+        'Glean meeting discovery failed',
+        expect.objectContaining({
+          operation: 'findUnlisted',
+          tool: 'list_artifact_versions',
+          category: 'provider_unavailable',
+          recordingsRead: 0,
+        })
+      )
+    } finally {
+      warnings.mockRestore()
+    }
   })
 
   it('joins parts that are on different pages', async () => {
@@ -786,6 +801,28 @@ describe('meetings', () => {
       await expect(openSession().discover('meeting', { cursor: nextCursor })).rejects.toMatchObject(
         { category: 'request_rejected' }
       )
+    })
+
+    it('counts transcript problems by code, new ones too, and never logs text or links', async () => {
+      fill(4)
+      glean.transcripts[0].problem = 'UNKNOWN_ERROR_LINK'
+      glean.transcripts[1].problem = 'UNKNOWN_ERROR_LINK'
+      glean.transcripts[2].problem = 'private meeting details'
+      glean.transcripts[3].problem = 'NEW_GLEAN_PROBLEM'
+      const warnings = vi.spyOn(Logger.prototype, 'warn')
+      try {
+        await openSession().discover('meeting', {})
+        expect(warnings.mock.calls).toContainEqual([
+          'Glean could not open meeting transcripts',
+          {
+            recordings: 4,
+            problemCounts: { UNKNOWN_ERROR_LINK: 2, NEW_GLEAN_PROBLEM: 1, not_a_code: 1 },
+          },
+        ])
+        expect(JSON.stringify(warnings.mock.calls)).not.toMatch(/private meeting details|https?:/)
+      } finally {
+        warnings.mockRestore()
+      }
     })
 
     it('remembers on the last page what did not open on the first', async () => {

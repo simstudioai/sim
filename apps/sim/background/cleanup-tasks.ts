@@ -19,6 +19,7 @@ import {
   selectRowsByIdChunks,
   type TableCleanupResult,
 } from '@/lib/cleanup/batch-delete'
+import { deleteChatsForRemoval } from '@/lib/cleanup/chat-backend-cleanup'
 import { prepareChatCleanup } from '@/lib/cleanup/chat-cleanup'
 import { cleanupOwnerCondition, resolveCleanupOwnerScope } from '@/lib/cleanup/resource-scope'
 
@@ -143,16 +144,11 @@ async function cleanupExpiredTasks(
   const chatsResult = { deleted: 0, failed: 0 }
   for (const batch of chunkArray(doomedChatIds, DEFAULT_DELETE_CHUNK_SIZE)) {
     try {
-      const deleted = await cleanupDb
-        .delete(copilotChats)
-        .where(
-          and(
-            inArray(copilotChats.id, batch),
-            cleanupOwnerCondition(copilotChats, scope),
-            lt(copilotChats.updatedAt, retentionDate)
-          )
-        )
-        .returning({ id: copilotChats.id })
+      const deleted = await deleteChatsForRemoval(
+        cleanupDb,
+        batch,
+        and(cleanupOwnerCondition(copilotChats, scope), lt(copilotChats.updatedAt, retentionDate))
+      )
       chatsResult.deleted += deleted.length
       tally('chats', deleted.length)
     } catch (error) {

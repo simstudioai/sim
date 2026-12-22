@@ -18,7 +18,7 @@ import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 /** The one place that says where Glean is read from and which kinds Sim can write. */
 export const gleanImportWiring: {
   source: GleanImportSource
-  /** In the order they are brought in: what people would miss most comes first. */
+  /** In priority order: what people would miss most comes first. */
   kinds: readonly GleanKindImport[]
   /** What the organization's own import brings, with writers of their own. */
   organizationKinds: readonly GleanKindImport[]
@@ -36,7 +36,6 @@ export const gleanImportWiring: {
     importWith(agentFileWriter),
     importWith(chatFileWriter),
     importWith(projectPageWriter),
-    // Last, since an outage of Sim's memory makes a run wait, and nothing else needs it.
     memoryKind,
   ],
   organizationKinds: [organizationLinkKind],

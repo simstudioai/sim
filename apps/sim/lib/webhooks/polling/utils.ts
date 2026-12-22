@@ -33,6 +33,12 @@ const POLL_TICK_TOLERANCE_MS = 10_000
 /** Ceiling on a source's own `Retry-After`, so a hostile feed cannot park a trigger for days. */
 const POLL_RETRY_AFTER_MAX_MS = 24 * 60 * 60_000
 
+/**
+ * Longest an email poller downloads one email's attachments before running it without them. Shorter
+ * than the lease of `pollingIdempotency`, so another poll never runs an email still being read.
+ */
+export const POLL_ATTACHMENT_TIMEOUT_MS = 45 * 60_000
+
 export const POLL_BACKOFF_UNTIL_KEY = 'pollBackoffUntil'
 export const POLL_SOURCE_FAILURES_KEY = 'pollSourceFailures'
 
@@ -99,9 +105,10 @@ export function isUncountedPollFailure(error: unknown): boolean {
  * within minutes: the completed items' duplicate checks then still hold when the next poll fetches
  * them again. A refusal that holds until a person acts can outlast those checks, so after a
  * completed item the poller keeps only what it can prove complete: IMAP saves its UIDs up to the
- * refused email, and Gmail its history cursor before the refused email's record, with the emails it
- * already delivered from that record. Outlook and a Gmail search, whose cursors cannot
- * stop mid-batch, count it as an item failure.
+ * refused email, Outlook that email's received time with the emails it already delivered from there
+ * on, and Gmail its history cursor before the refused email's record, with the emails it already
+ * delivered from that record. A Gmail search, whose cursor cannot stop mid-batch, counts it as an
+ * item failure.
  */
 export function holdsCursorPastCompletedItems(error: unknown): boolean {
   return (
@@ -407,6 +414,37 @@ export async function updateWebhookProviderConfig(
         updatedAt: new Date(),
       })
       .where(eq(webhook.id, webhookId))
+  } catch (err) {
+    logger.error('Failed to update webhook config', { webhookId, error: err })
+  }
+}
+
+/**
+ * {@link updateWebhookProviderConfig} for updates that depend on what is stored, which an
+ * overlapping poll may have changed. The row stays locked from the read to the write, so
+ * `getUpdates` must not wait on anything.
+ */
+export async function updateWebhookProviderConfigFromStored(
+  webhookId: string,
+  getUpdates: (stored: Record<string, unknown>) => Record<string, unknown>,
+  logger: Logger
+): Promise<void> {
+  try {
+    await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ providerConfig: webhook.providerConfig })
+        .from(webhook)
+        .where(eq(webhook.id, webhookId))
+        .for('update')
+      if (!row) return
+      await tx
+        .update(webhook)
+        .set({
+          providerConfig: mergedProviderConfigSql(getUpdates(toRecord(row.providerConfig))),
+          updatedAt: new Date(),
+        })
+        .where(eq(webhook.id, webhookId))
+    })
   } catch (err) {
     logger.error('Failed to update webhook config', { webhookId, error: err })
   }

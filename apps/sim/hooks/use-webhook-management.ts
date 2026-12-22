@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
+import { omit } from '@sim/utils/object'
+import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { getBlock } from '@/blocks'
@@ -103,16 +106,18 @@ export function useWebhookManagement({
   const webhookPath = useSubBlockStore(
     useCallback((state) => state.getValue(blockId, 'triggerPath') as string | null, [blockId])
   )
-  const providerRoutingKey = useSubBlockStore(
-    useCallback(
-      (state) =>
-        providerWebhookUrl
-          ? (state.getValue(blockId, providerWebhookUrl.routingKeySubBlockId) as string | null)
-          : null,
-      [blockId, providerWebhookUrl]
-    )
-  )
   const shouldLoadWebhook = useWebhookUrl || Boolean(providerWebhookUrl)
+  const queryEnabled = shouldLoadWebhook && !isPreview && Boolean(workflowId && blockId)
+  const { data: webhook, isLoading: queryLoading } = useWebhookQuery(
+    workflowId ?? '',
+    blockId,
+    queryEnabled
+  )
+
+  /** Deploy sets this key, so the live webhook has it and the draft does not. */
+  const providerRoutingKey = toStringOrNull(
+    providerWebhookUrl && webhook?.providerConfig?.[providerWebhookUrl.routingKeySubBlockId]
+  )
 
   /**
    * Derived only when the caller actually renders the URL. `getBaseUrl()` throws
@@ -146,8 +151,6 @@ export function useWebhookManagement({
     }
   }, [triggerId, blockId, isPreview])
 
-  const queryEnabled = shouldLoadWebhook && !isPreview && Boolean(workflowId && blockId)
-
   // Reset sync flag when blockId changes or query becomes disabled (render-phase guard)
   const prevBlockIdRef = useRef(blockId)
   if (blockId !== prevBlockIdRef.current) {
@@ -157,12 +160,6 @@ export function useWebhookManagement({
   if (!queryEnabled) {
     syncedRef.current = false
   }
-
-  const { data: webhook, isLoading: queryLoading } = useWebhookQuery(
-    workflowId ?? '',
-    blockId,
-    queryEnabled
-  )
 
   useEffect(() => {
     if (!queryEnabled || syncedRef.current) return
@@ -196,7 +193,13 @@ export function useWebhookManagement({
           ...userConfigurableFields
         } = webhook.providerConfig as Record<string, unknown>
 
-        useSubBlockStore.getState().setValue(blockId, 'triggerConfig', userConfigurableFields)
+        useSubBlockStore
+          .getState()
+          .setValue(
+            blockId,
+            'triggerConfig',
+            omit(userConfigurableFields, [...SYSTEM_SUBBLOCK_IDS])
+          )
 
         if (effectiveTriggerId) {
           populateTriggerFieldsFromConfig(blockId, webhook.providerConfig, effectiveTriggerId)

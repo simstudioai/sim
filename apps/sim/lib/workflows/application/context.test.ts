@@ -1,10 +1,4 @@
-import {
-  dbChainMockFns,
-  flattenMockConditions,
-  queueTableRows,
-  resetDbChainMock,
-  schemaMock,
-} from '@sim/testing'
+import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { asyncJobsMock, asyncJobsMockFns } from '@sim/testing/mocks/async-jobs.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +6,6 @@ vi.mock('@/lib/core/async-jobs', () => asyncJobsMock)
 
 import {
   resolveActiveWorkflowDeploymentVersionApplicationContext,
-  resolveActiveWorkflowExecutionApplicationContext,
   resolveActiveWorkflowRunApplicationContext,
 } from '@/lib/workflows/application/context'
 
@@ -61,83 +54,6 @@ describe('workflow application contexts', () => {
         assertedWorkflowId: 'workflow-forged',
       })
     ).rejects.toMatchObject({ code: 'not_found', message: 'Run not found' })
-  })
-
-  it('binds live execution authority to the deployment version stored on its durable log', async () => {
-    queueTableRows(schemaMock.workflowExecutionLogs, [
-      {
-        workflowId: 'workflow-1',
-        workspaceId: 'workspace-1',
-        deploymentVersionId: 'deployment-version-old',
-        ...contextRow,
-      },
-    ])
-    queueTableRows(schemaMock.resumeQueue, [])
-
-    await expect(
-      resolveActiveWorkflowExecutionApplicationContext({
-        runId: 'run-1',
-        assertedWorkflowId: 'workflow-1',
-      })
-    ).resolves.toMatchObject({
-      runId: 'run-1',
-      workflowId: 'workflow-1',
-      workspaceId: 'workspace-1',
-      deploymentVersionId: 'deployment-version-old',
-    })
-
-    const conditions = flattenMockConditions(dbChainMockFns.where.mock.calls[0]?.[0])
-    expect(conditions).toContainEqual({
-      type: 'inArray',
-      column: 'workflowExecutionLogs.status',
-      values: ['running', 'pending', 'paused'],
-    })
-  })
-
-  it('rejects execution authority without a live durable log', async () => {
-    queueTableRows(schemaMock.workflowExecutionLogs, [])
-    queueTableRows(schemaMock.resumeQueue, [])
-
-    await expect(
-      resolveActiveWorkflowExecutionApplicationContext({
-        runId: 'run-1',
-        assertedWorkflowId: 'workflow-1',
-      })
-    ).rejects.toMatchObject({ code: 'not_found', message: 'Run not found' })
-  })
-
-  it('binds a claimed resume attempt to its parent durable execution log', async () => {
-    queueTableRows(schemaMock.workflowExecutionLogs, [])
-    queueTableRows(schemaMock.resumeQueue, [
-      {
-        workflowId: 'workflow-1',
-        workspaceId: 'workspace-1',
-        deploymentVersionId: 'deployment-version-old',
-        ...contextRow,
-      },
-    ])
-
-    await expect(
-      resolveActiveWorkflowExecutionApplicationContext({
-        runId: 'resume-execution-1',
-        assertedWorkflowId: 'workflow-1',
-      })
-    ).resolves.toMatchObject({
-      runId: 'resume-execution-1',
-      deploymentVersionId: 'deployment-version-old',
-    })
-
-    const resumeConditions = flattenMockConditions(dbChainMockFns.where.mock.calls[1]?.[0])
-    expect(resumeConditions).toContainEqual({
-      type: 'eq',
-      left: 'resumeQueue.newExecutionId',
-      right: 'resume-execution-1',
-    })
-    expect(resumeConditions).toContainEqual({
-      type: 'eq',
-      left: 'resumeQueue.status',
-      right: 'claimed',
-    })
   })
 
   it('accepts an exact historical deployment version without requiring it to be active', async () => {

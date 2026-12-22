@@ -25,6 +25,15 @@ describe('AgentBlock', () => {
     throw new Error('AgentBlock.tools.config.params function is missing')
   }
 
+  it('does not mark Messages when the response format is only known at run time', () => {
+    const messages = AgentBlock.subBlocks.find((subBlock) => subBlock.id === 'messages')
+    const missing = (responseFormat: string) =>
+      messages?.missingWhen?.({ model: 'gpt-4o', responseFormat })
+
+    expect(missing('{"type":"object","properties":{}}')).toBe(true)
+    expect(missing('<start.format>')).toBe(false)
+  })
+
   describe('tools.config.params function', () => {
     it('should filter out tools with usageControl set to "none"', () => {
       const params = {

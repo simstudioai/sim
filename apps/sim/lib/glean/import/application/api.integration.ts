@@ -580,7 +580,12 @@ describe('the report', () => {
         .set({ status: 'failed', selected: true, goneAt: null, ...values })
         .where(eq(sourceImportItem.id, b))
     await fail({})
-    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 1 })
+    expect(await section('artifact')).toMatchObject({
+      failed: 1,
+      retryable: 1,
+      retryableLeftOut: 1,
+      retryableInPart: 0,
+    })
     await fail({ reason: 'too_large' })
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
     await fail({ reason: null, selected: false })

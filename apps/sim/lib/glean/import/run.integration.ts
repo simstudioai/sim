@@ -73,6 +73,7 @@ import {
   addPersonalWorkspace,
   DAY_MS,
   document,
+  expireWaits,
   FakeGlean,
   filesIn,
   importOf,
@@ -82,7 +83,7 @@ import {
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
-import { readDiscoveryState } from '@/lib/glean/import/progress'
+import { newListing, readDiscoveryState } from '@/lib/glean/import/progress'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import { claimRun, readLatestRun, recordLastCounts, startRun } from '@/lib/glean/import/runs'
@@ -137,10 +138,7 @@ const throttled = () => new ConnectorSourceError('Slow down', 429, 'rate_limit')
 /** Works on a run the way its workers would, one after another, however long Glean makes it wait. */
 async function finish(runId: string) {
   for (let worker = 0; worker < 20; worker++) {
-    await db
-      .update(sourceImportRun)
-      .set({ progress: sql`${sourceImportRun.progress} - 'resumeAt'` })
-      .where(eq(sourceImportRun.id, runId))
+    await expireWaits(runId)
     if ((await workOnRun(runId)).next === 'nothing') break
   }
   return runRow(runId)
@@ -186,11 +184,13 @@ describe('a run that is cut short', () => {
     const person = await addPerson()
     glean.pageSize = 2
     glean.items = ['a', 'b', 'c', 'd', 'e'].map((id) => document(id))
+    const controller = new AbortController()
     glean.beforeDiscover = (_, { cursor }) => {
-      if (cursor === '2') throw new Error('killed')
+      if (cursor === '2') controller.abort()
+      controller.signal.throwIfAborted()
     }
     const { run: started } = await startRun(person, 'manual')
-    await workOnRun(started.id)
+    await workOnRun(started.id, { signal: controller.signal })
     expect(Object.keys(await itemsOf(person))).toEqual(['a', 'b'])
     const before = glean.discoveries.filter(({ kind }) => kind === 'artifact').length
 
@@ -204,6 +204,20 @@ describe('a run that is cut short', () => {
       .map(({ page }) => page.cursor)
     expect(cursors).toEqual(['2', '4'])
     expect(await filesIn(person.workspaceId)).toHaveLength(5)
+  })
+
+  it('resumes an earlier worker’s cursor without relisting the first page', async () => {
+    const person = await addPerson()
+    glean.items = [document('a'), document('b')]
+    const { run: started } = await startRun(person, 'preview')
+    const listing = { ...newListing('artifact', new Date()), cursor: '1' }
+    await db
+      .update(sourceImportRun)
+      .set({ progress: { listing, waits: 2, done: ['meeting'] } })
+      .where(eq(sourceImportRun.id, started.id))
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(glean.discoveries.map(({ page }) => page.cursor)).toEqual(['1'])
+    expect(Object.keys(await itemsOf(person))).toEqual(['b'])
   })
 
   it('never writes an item twice, whichever side of the write the worker died on', async () => {
@@ -787,6 +801,185 @@ describe('a meeting whose parts Glean lists apart', () => {
     ownedByCaller: true,
     attendees: [],
     parts,
+  })
+
+  it('lists meetings in a preview after an earlier listing fails, without making it wait', async () => {
+    const person = await addPerson()
+    wiring.kinds.reverse()
+    glean.items = [meeting({ notes: part('notes') })]
+    glean.beforeDiscover = (kind) => {
+      if (kind === 'artifact') throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+    }
+    const { run: started } = await startRun(person, 'preview')
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'failed',
+      progress: { unlisted: ['artifact'] },
+      counts: { meeting: { found: 1 } },
+    })
+  })
+
+  it('brings meetings in an import while an earlier listing that failed waits', async () => {
+    const person = await addPerson()
+    wiring.kinds.reverse()
+    glean.items = [document('a'), meeting({ notes: part('notes') })]
+    let down = true
+    glean.beforeDiscover = (kind) => {
+      if (down && kind === 'artifact') {
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+      }
+    }
+    const { run: started } = await startRun(person, 'manual')
+    expect(await workOnRun(started.id)).toMatchObject({
+      next: 'continue',
+      resumeAt: expect.any(Date),
+    })
+    expect(meetings.size).toBe(1)
+    expect((await runRow(started.id)).progress).toMatchObject({ jobs: { artifact: { waits: 1 } } })
+
+    down = false
+    expect(await finish(started.id)).toMatchObject({ status: 'completed', error: null })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
+  it('leaves a run to the next worker when Sim fails, rather than blame Glean', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    const artifacts = importWith(artifactFileWriter)
+    wiring.kinds = [importWith(meetingWriter), artifacts]
+    const failing = vi
+      .spyOn(artifacts, 'isAvailable')
+      .mockRejectedValueOnce(new Error('Connection terminated'))
+    try {
+      const { run: started } = await startRun(person, 'manual')
+      expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+      expect(await runRow(started.id)).toMatchObject({ status: 'running', error: null })
+      await abandon(started.id)
+      expect(await finish(started.id)).toMatchObject({ status: 'completed', error: null })
+      expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+    } finally {
+      failing.mockRestore()
+    }
+  })
+
+  it('saves another kind before a scheduled retry and resumes only the interrupted page', async () => {
+    const person = await addPerson()
+    await run(person, 'manual')
+    await db
+      .update(sourceImport)
+      .set({ nextRunAt: ago(1) })
+      .where(ownImport(person))
+    glean.pageSize = 1
+    glean.items = [
+      meeting({ notes: part('one') }),
+      meeting({ notes: part('two') }),
+      document('good'),
+    ]
+    glean.beforeDiscover = (kind, { cursor }) => {
+      if (kind === 'meeting' && cursor)
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+    }
+    const { run: started } = await startRun(person, 'scheduled')
+    expect(await workOnRun(started.id)).toMatchObject({
+      next: 'continue',
+      resumeAt: expect.any(Date),
+    })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document good.md'])
+    glean.discoveries = []
+    glean.beforeDiscover = () => {}
+    expect(await finish(started.id)).toMatchObject({ status: 'completed' })
+    expect(glean.discoveries).toEqual([
+      expect.objectContaining({ kind: 'meeting', page: expect.objectContaining({ cursor: '1' }) }),
+    ])
+    expect(meetings.size).toBe(2)
+  })
+
+  it('keeps separate retry budgets when both listings fail and one recovers first', async () => {
+    const person = await addPerson()
+    await run(person, 'manual')
+    await db
+      .update(sourceImport)
+      .set({ nextRunAt: ago(1) })
+      .where(ownImport(person))
+    glean.items = [document('a'), meeting({ notes: part('notes') })]
+    let recovered = false
+    glean.beforeDiscover = (kind) => {
+      if (!recovered || kind === 'meeting')
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+    }
+    const { run: started } = await startRun(person, 'scheduled')
+    await workOnRun(started.id)
+    expect((await runRow(started.id)).progress).toMatchObject({
+      jobs: { meeting: { waits: 1 }, artifact: { waits: 1 } },
+    })
+    recovered = true
+    await expireWaits(started.id)
+    await workOnRun(started.id)
+    expect((await runRow(started.id)).progress).toMatchObject({
+      jobs: { meeting: { waits: 2 } },
+      done: ['artifact'],
+    })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+    glean.beforeDiscover = () => {}
+    glean.discoveries = []
+    expect((await finish(started.id)).status).toBe('completed')
+    expect(glean.discoveries.map(({ kind }) => kind)).toEqual(['meeting'])
+  })
+
+  it('lets another kind finish before retrying an unfinished write', async () => {
+    const person = await addPerson()
+    wiring.kinds.reverse()
+    glean.items = [document('a'), meeting({ notes: part('notes') })]
+    const broken = vi.spyOn(artifactFileWriter, 'write').mockRejectedValueOnce(new Error('Down'))
+    try {
+      const { run: started } = await startRun(person, 'manual')
+      expect(await workOnRun(started.id)).toMatchObject({
+        next: 'continue',
+        resumeAt: expect.any(Date),
+      })
+      expect(meetings.size).toBe(1)
+      expect((await itemsOf(person)).a.status).toBe('found')
+      expect(await finish(started.id)).toMatchObject({ status: 'completed' })
+      expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+      expect([...meetings.values()].flat()).toHaveLength(1)
+    } finally {
+      broken.mockRestore()
+    }
+  })
+
+  it('stops the queued items as soon as one loses authorization', async () => {
+    const person = await addPerson()
+    glean.items = Array.from({ length: 6 }, (_, i) => [
+      document(String(i)),
+      meeting({ notes: part(`notes-${i}`) }),
+    ]).flat()
+    const started = createDeferred<void>()
+    glean.beforeRead = async () => {
+      if (glean.reads.length === 3) started.resolve()
+      await started.promise
+      throw new ConnectorSourceError('Signed out', 401, 'authorization')
+    }
+    expect(await run(person, 'manual')).toMatchObject({ status: 'failed', error: 'needs_reauth' })
+    expect(glean.reads).toHaveLength(3)
+    expect(meetings.size).toBe(0)
+    expect(await filesIn(person.workspaceId)).toHaveLength(0)
+  })
+
+  it('does not advance other kinds while Glean is throttling the run', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    glean.beforeDiscover = (kind) => {
+      if (kind === 'meeting') throw throttled()
+    }
+    const { run: started } = await startRun(person, 'manual')
+    expect(await workOnRun(started.id)).toMatchObject({
+      next: 'continue',
+      resumeAt: expect.any(Date),
+    })
+    expect(await filesIn(person.workspaceId)).toHaveLength(0)
+    glean.beforeDiscover = () => {}
+    await finish(started.id)
+    expect(await filesIn(person.workspaceId)).toHaveLength(1)
   })
 
   it('stays one meeting when its summary appears after its notes', async () => {
@@ -1726,6 +1919,52 @@ describe('what Glean did not open', () => {
       return { ...result, refs: [], coverage, hasMore, nextCursor, unopened: pages[at] }
     }
   }
+
+  it('ends a preview past a failed second meeting page at once, with what it listed', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    listMeetings([100, 1])
+    glean.beforeDiscover = (kind, { cursor }) => {
+      if (kind === 'meeting' && cursor) {
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+      }
+    }
+    const { run: started } = await startRun(person, 'preview')
+
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'failed',
+      error: 'glean_unavailable',
+      progress: { unlisted: ['meeting'] },
+      counts: { artifact: { found: 1 } },
+    })
+    expect(readDiscoveryState((await importOf(person)).discoveryState).meeting).toBeUndefined()
+  })
+
+  it.each(['manual', 'scheduled'] as const)(
+    'lists meetings again after a wait in a %s run',
+    async (trigger) => {
+      const person = await addPerson()
+      await run(person, 'manual')
+      let attempts = 0
+      glean.beforeDiscover = (kind) => {
+        if (kind !== 'meeting' || attempts++ > 0) return
+        throw new ConnectorSourceError('Down', 503, 'provider_unavailable')
+      }
+      expect(await run(person, trigger)).toMatchObject({ status: 'completed' })
+      expect(attempts).toBe(2)
+    }
+  )
+
+  it('still stops the whole import when meeting discovery loses authorization', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    glean.beforeDiscover = (kind) => {
+      if (kind === 'meeting') throw new ConnectorSourceError('Signed out', 401, 'authorization')
+    }
+    expect(await run(person, 'manual')).toMatchObject({ status: 'failed', error: 'needs_reauth' })
+    expect(await filesIn(person.workspaceId)).toHaveLength(0)
+  })
 
   it('is in the report from the latest listing that ended, complete or not', async () => {
     const person = await addPerson()

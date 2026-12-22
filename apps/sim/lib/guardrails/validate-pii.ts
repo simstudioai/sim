@@ -151,6 +151,11 @@ export interface PIIValidationResult {
   maskedText?: string
 }
 
+/**
+ * A detected span as Presidio reports it: `start` and `end` count code points, as Python indexes
+ * strings. The anonymizer expects them back in the same units; use {@link toUtf16Spans} before
+ * indexing a JavaScript string with them.
+ */
 interface AnalyzerSpan {
   entity_type: string
   start: number
@@ -195,6 +200,24 @@ function parseAnalyzerSpans(value: unknown, textLength: number): AnalyzerSpan[] 
       score: record.score,
     }
   })
+}
+
+const SURROGATE_PAIR = /[\uD800-\uDBFF][\uDC00-\uDFFF]/
+
+/** Presidio's code-point spans as UTF-16 spans of `text`; the two differ only after an astral character. */
+function toUtf16Spans(text: string, spans: AnalyzerSpan[]): AnalyzerSpan[] {
+  if (spans.length === 0 || !SURROGATE_PAIR.test(text)) return spans
+
+  const offsets = new Uint32Array(text.length + 1)
+  let codePoints = 0
+  let offset = 0
+  for (const character of text) {
+    offsets[codePoints++] = offset
+    offset += character.length
+  }
+  offsets.fill(offset, codePoints)
+
+  return spans.map((span) => ({ ...span, start: offsets[span.start], end: offsets[span.end] }))
 }
 
 function assertDetectedEntityBudget(
@@ -438,9 +461,10 @@ export async function validatePII(input: PIIValidationInput): Promise<PIIValidat
     abortSignal?.throwIfAborted()
     const spans = await analyze(text, entityTypes, language, customPatterns, abortSignal)
     abortSignal?.throwIfAborted()
-    assertDetectedEntityBudget(text, spans, customPatterns)
+    const utf16Spans = toUtf16Spans(text, spans)
+    assertDetectedEntityBudget(text, utf16Spans, customPatterns)
 
-    const detectedEntities: DetectedPIIEntity[] = spans.map((s) => ({
+    const detectedEntities: DetectedPIIEntity[] = utf16Spans.map((s) => ({
       type: displayEntityType(s.entity_type, customPatterns),
       start: s.start,
       end: s.end,

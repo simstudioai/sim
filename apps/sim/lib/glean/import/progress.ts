@@ -47,18 +47,26 @@ export function newListing(kind: GleanItemKind, startedAt: Date): GleanListing {
   return listingSchema.parse({ kind, startedAt: startedAt.toISOString() })
 }
 
+const jobSchema = z.object({
+  listing: listingSchema.optional(),
+  listed: z.boolean().default(false),
+  waits: count.default(0),
+  resumeAt: instant.optional(),
+})
+
 const progressSchema = z.object({
+  /** Unfinished types share the run lease, never a cursor or retry budget. */
+  jobs: z.partialRecord(kind, jobSchema).default({}),
   /** Kinds this run is through with. */
   done: z.array(kind).default([]),
-  /** The listing under way, or null between listings. */
+  /** Earlier workers stored the active type at the top level. */
   listing: listingSchema.nullable().default(null),
-  /** The kind already listed by this run and now being imported. */
   listed: kind.nullable().default(null),
-  /** Kinds Glean would not list to the end. */
+  /** Kinds that could not be processed to the end. */
   unlisted: z.array(kind).default([]),
   /** The only items a retry of named ones may touch. */
   retryIds: z.array(z.string()).optional(),
-  /** Times in a row the run had to stop and wait for Glean. */
+  /** Consecutive waits opening Glean. */
   waits: count.default(0),
   resumeAt: instant.optional(),
   /** Times a worker took the run up since it last got anywhere. */
@@ -68,7 +76,24 @@ const progressSchema = z.object({
 export type GleanRunProgress = z.output<typeof progressSchema>
 
 export function readProgress(stored: unknown): GleanRunProgress {
-  return progressSchema.parse(stored)
+  const progress = progressSchema.parse(stored)
+  const { listing, listed, waits } = progress
+  const active = listing?.kind ?? listed
+  if (!active) return progress
+  return withJob({ ...progress, listing: null, listed: null, waits: 0 }, active, {
+    listing: listing ?? undefined,
+    listed: listed === active,
+    waits,
+  })
+}
+
+export function withJob(
+  progress: GleanRunProgress,
+  kind: GleanItemKind,
+  change: Partial<z.output<typeof jobSchema>>
+): GleanRunProgress {
+  const job = { listed: false, waits: 0, ...progress.jobs[kind], ...change }
+  return { ...progress, jobs: { ...progress.jobs, [kind]: job } }
 }
 
 const sectionCountsSchema = z.object({

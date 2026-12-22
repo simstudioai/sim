@@ -7,7 +7,8 @@ import {
   workflowExecutionLogs,
   workspace,
 } from '@sim/db/schema'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { unionAll } from 'drizzle-orm/pg-core'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { WORKFLOW_EXECUTION_JOB_ID_PREFIX } from '@/lib/workflows/executor/execution-job-ids'
@@ -173,27 +174,24 @@ export async function resolveActiveWorkflowExecutionApplicationContext(input: {
   runId: string
   assertedWorkflowId?: string
 }): Promise<ActiveWorkflowExecutionApplicationContext> {
-  const projection = {
+  const projection = (source: SQL.Aliased<'direct' | 'resumed'>) => ({
+    source,
     workflowId: workflowExecutionLogs.workflowId,
     workspaceId: workflowExecutionLogs.workspaceId,
     deploymentVersionId: workflowExecutionLogs.deploymentVersionId,
     ...WORKFLOW_CONTEXT_SELECTION,
-  }
-  const [directRows, resumedRows] = await Promise.all([
+  })
+  const liveStatus = inArray(workflowExecutionLogs.status, ['running', 'pending', 'paused'])
+  const rows = await unionAll(
     db
-      .select(projection)
+      .select(projection(sql<'direct'>`'direct'`.as('source')))
       .from(workflowExecutionLogs)
       .leftJoin(workflow, JOIN_ACTIVE_WORKFLOW)
       .leftJoin(workspace, JOIN_ACTIVE_WORKSPACE)
-      .where(
-        and(
-          eq(workflowExecutionLogs.executionId, input.runId),
-          inArray(workflowExecutionLogs.status, ['running', 'pending', 'paused'])
-        )
-      )
+      .where(and(eq(workflowExecutionLogs.executionId, input.runId), liveStatus))
       .limit(1),
     db
-      .select(projection)
+      .select(projection(sql<'resumed'>`'resumed'`.as('source')))
       .from(resumeQueue)
       .innerJoin(
         workflowExecutionLogs,
@@ -205,13 +203,13 @@ export async function resolveActiveWorkflowExecutionApplicationContext(input: {
         and(
           eq(resumeQueue.newExecutionId, input.runId),
           eq(resumeQueue.status, 'claimed'),
-          inArray(workflowExecutionLogs.status, ['running', 'pending', 'paused'])
+          liveStatus
         )
       )
-      .limit(1),
-  ])
-  const direct = directRows[0]
-  const resumed = resumedRows[0]
+      .limit(1)
+  )
+  const direct = rows.find((row) => row.source === 'direct')
+  const resumed = rows.find((row) => row.source === 'resumed')
   if (
     direct &&
     resumed &&

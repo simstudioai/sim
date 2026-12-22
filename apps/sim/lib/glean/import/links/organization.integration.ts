@@ -471,7 +471,7 @@ describe('what an admin sees and confirms', () => {
     const { run } = await startRun(actor(admin), 'preview')
     const isAsking = async () => {
       const [row] = await db.select().from(sourceImportRun).where(eq(sourceImportRun.id, run.id))
-      return readProgress(row.progress).listing?.check !== undefined
+      return readProgress(row.progress).jobs.go_link?.listing?.check !== undefined
     }
     for (let slice = 0; slice < 200 && !(await isAsking()); slice++) {
       await workOnRun(run.id, { budgetMs: 1 })

@@ -1956,6 +1956,37 @@ describe('AgentBlockHandler', () => {
       })
     })
 
+    it.each([
+      ['no messages', undefined],
+      ['only a system prompt', [{ role: 'system' as const, content: 'Read the receipt.' }]],
+    ])('sends files on an automatic user message when there is %s', async (_label, messages) => {
+      mockGetProviderFromModel.mockReturnValue('openai')
+
+      await handler.execute(mockContext, mockBlock, {
+        model: 'gpt-4o',
+        apiKey: 'test-api-key',
+        messages,
+        files: [
+          {
+            id: 'file-1',
+            key: 'workspace/ws-1/example.png',
+            name: 'example.png',
+            url: '/api/files/serve/workspace%2Fws-1%2Fexample.png?context=workspace',
+            size: 128,
+            type: 'image/png',
+            base64: 'aW1hZ2U=',
+          },
+        ],
+      })
+
+      const sent = mockExecuteProviderRequest.mock.calls[0][1].messages as Message[]
+      expect(sent.map((message) => message.role)).toEqual(['system', 'user'])
+      expect(sent[1]).toMatchObject({
+        content: 'See the attached files.',
+        files: [{ id: 'file-1', base64: 'aW1hZ2U=' }],
+      })
+    })
+
     it('should attach files to the last user message only', async () => {
       const inputs = {
         model: 'gpt-4o',

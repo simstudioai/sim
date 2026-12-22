@@ -19,8 +19,13 @@ const MINUTE_MS = 60 * 1000
 
 function Catalogs() {
   useProviderModels('openrouter')
-  useBlockVisibility('ws-1')
   useCustomBlocks('ws-1')
+  return null
+}
+
+/** Which blocks are switched off or revealed, which changes without anything invalidating it. */
+function BlockVisibility() {
+  useBlockVisibility('ws-1')
   return null
 }
 
@@ -28,20 +33,15 @@ const requests = apiClientRequestMockFns.mockRequestJson
 let root: Root
 let client: QueryClient
 
-/** Opens the catalogs in a client that refetches stale queries on focus only on desktop. */
-async function open(desktop: boolean) {
+/** Opens `view` in a client that refetches stale queries on focus only on desktop. */
+async function open(desktop: boolean, view = <Catalogs />) {
   if (desktop) Object.assign(window, { simDesktop: {} })
   client = new QueryClient({
     defaultOptions: { queries: { refetchOnWindowFocus: desktop, retry: false } },
   })
   await act(async () => {
-    root.render(
-      <QueryClientProvider client={client}>
-        <Catalogs />
-      </QueryClientProvider>
-    )
+    root.render(<QueryClientProvider client={client}>{view}</QueryClientProvider>)
   })
-  expect(requests).toHaveBeenCalledTimes(3)
 }
 
 /** Comes back to the window after `minutes` away. */
@@ -73,23 +73,35 @@ describe('catalog refetch on window focus', () => {
     await open(true)
     await returnAfter(20)
     await returnAfter(20)
-    expect(requests).toHaveBeenCalledTimes(3)
+    expect(requests).toHaveBeenCalledTimes(2)
     await returnAfter(20)
-    expect(requests).toHaveBeenCalledTimes(6)
+    expect(requests).toHaveBeenCalledTimes(4)
   })
 
   it('retries at the next desktop focus when the refetch after a change failed', async () => {
     await open(true)
     requests.mockRejectedValue(new Error('offline'))
     await act(() => client.invalidateQueries())
-    expect(requests).toHaveBeenCalledTimes(6)
+    expect(requests).toHaveBeenCalledTimes(4)
     await returnAfter(1)
-    expect(requests).toHaveBeenCalledTimes(9)
+    expect(requests).toHaveBeenCalledTimes(6)
   })
 
   it('never refetches on focus in a browser tab', async () => {
-    await open(false)
+    await open(
+      false,
+      <>
+        <Catalogs />
+        <BlockVisibility />
+      </>
+    )
     await returnAfter(120)
     expect(requests).toHaveBeenCalledTimes(3)
+  })
+
+  it('refreshes block visibility on desktop focus once it is a minute old', async () => {
+    await open(true, <BlockVisibility />)
+    await returnAfter(2)
+    expect(requests).toHaveBeenCalledTimes(2)
   })
 })

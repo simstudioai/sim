@@ -69,11 +69,11 @@ describe('email verification codes', () => {
     return email
   }
 
-  function post(path: string, body: object) {
+  function post(path: string, body: object, cookie = '') {
     return auth.handler(
       new Request(`http://localhost:3000/api/auth${path}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', cookie },
         body: JSON.stringify(body),
       })
     )
@@ -96,7 +96,14 @@ describe('email verification codes', () => {
 
     const codes = codesSentTo(email)
     expect(codes).toHaveLength(1)
-    expect((await post('/email-otp/verify-email', { email, otp: codes[0] })).status).toBe(200)
+    /** The browser sends back the cookies of the refused sign-in, as it does on the verify page. */
+    const cookie = refused.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ')
+    expect((await post('/email-otp/verify-email', { email, otp: codes[0] }, cookie)).status).toBe(
+      200
+    )
     expect((await post('/sign-in/email', { email, password: PASSWORD })).status).toBe(200)
     expect(codesSentTo(email)).toHaveLength(1)
   })

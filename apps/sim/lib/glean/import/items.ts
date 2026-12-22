@@ -6,6 +6,7 @@ import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { gleanFailureFields } from '@/lib/glean/errors'
 import { itemMayBeRetried } from '@/lib/glean/import/conditions'
 import { GleanFilesOffError } from '@/lib/glean/import/errors'
 import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kinds'
@@ -116,7 +117,7 @@ function boundedDetail(result: GleanWriteResult): GleanWriteResult {
  * What came of one attempt. `waiting` is Glean's doing and counts towards stopping for a while;
  * `unfinished` left the item as it was, to be tried again.
  */
-export type ItemAttempt = 'settled' | 'waiting' | 'unfinished'
+export type ItemAttempt = 'settled' | 'waiting' | 'rate_limited' | 'unfinished'
 
 /**
  * Commits an item's outcome with whatever it writes to Sim, while the run and the item are held:
@@ -213,9 +214,15 @@ export async function importItem(
     // Stopped while asking, which says nothing of the item: the next worker asks again.
     if (signal.aborted) return 'unfinished'
     const { reason } = gleanTrouble(error)
-    logger.warn('Glean item could not be read now', { itemId: row.id, kind: row.kind, reason })
+    logger.warn('Glean item could not be read now', {
+      runId: held.runId,
+      itemId: row.id,
+      kind: row.kind,
+      reason,
+      ...gleanFailureFields(error),
+    })
     await record(held, row, { outcome: 'waiting', reason })
-    return 'waiting'
+    return reason === 'rate_limited' ? 'rate_limited' : 'waiting'
   }
   if (read.status === 'gone') {
     await markGone(held, row)
@@ -253,7 +260,13 @@ export async function importItem(
     }
     /** Not its message, which may name the file, and so what the person called the document. */
     const { name, code } = describeError(error)
-    logger.error('Glean item could not be written', { itemId: row.id, kind: row.kind, name, code })
+    logger.error('Glean item could not be written', {
+      runId: held.runId,
+      itemId: row.id,
+      kind: row.kind,
+      name,
+      code,
+    })
     return 'unfinished'
   }
 }
