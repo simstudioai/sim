@@ -32,14 +32,14 @@ export interface ActivityLogEntry {
  * the flexible description column.
  */
 const EVENT_COLUMN_WIDTH_CLASS = {
-  wide: 'w-[180px]',
+  wide: 'w-40',
   compact: 'w-[90px]',
 } as const
 
 type EventColumnWidth = keyof typeof EVENT_COLUMN_WIDTH_CLASS
 
 /** Trailing row-action column, wide enough for a chip without wrapping its label. */
-const TRAILING_COLUMN_WIDTH_CLASS = 'w-[100px]'
+const TRAILING_COLUMN_WIDTH_CLASS = 'w-25'
 
 const ROW_CLASS = 'flex w-full items-center gap-3 p-2 text-left'
 
@@ -57,9 +57,7 @@ function ActivityLogRow({
 
   const cells = (
     <>
-      <span className='w-[160px] shrink-0 text-caption text-[var(--text-muted)]'>
-        {entry.timestamp}
-      </span>
+      <span className='w-35 shrink-0 text-caption text-[var(--text-muted)]'>{entry.timestamp}</span>
       <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>{entry.event}</span>
       <span className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'>
         {typeof entry.description === 'string' ? (
@@ -68,7 +66,7 @@ function ActivityLogRow({
           entry.description
         )}
       </span>
-      <span className='flex w-[160px] shrink-0 items-center justify-end gap-2 text-caption text-[var(--text-muted)]'>
+      <span className='flex w-35 shrink-0 items-center justify-end gap-2 text-caption text-[var(--text-muted)]'>
         {typeof entry.actor === 'string' ? (
           <FloatingOverflowText label={entry.actor} className='block' />
         ) : (
@@ -176,14 +174,14 @@ export function ActivityLog({
         className={cn('overflow-x-auto', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
-        <div className={cn('flex flex-col', hasTrailingColumn ? 'min-w-[800px]' : 'min-w-[700px]')}>
+        <div className={cn('flex flex-col', hasTrailingColumn ? 'min-w-175' : 'min-w-160')}>
           <div className='flex items-center gap-3 px-2 pb-1 text-caption text-[var(--text-muted)]'>
-            <span className='w-[160px] shrink-0'>Timestamp</span>
+            <span className='w-35 shrink-0'>Timestamp</span>
             <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>
               {eventLabel}
             </span>
             <span className='min-w-0 flex-1'>{descriptionLabel}</span>
-            <span className='w-[160px] shrink-0 text-right'>Actor</span>
+            <span className='w-35 shrink-0 text-right'>Actor</span>
             {/* Row actions carry no header, but the column must still be reserved
             here or every label above would sit left of the data below it. */}
             {hasTrailingColumn && (
