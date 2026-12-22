@@ -8,18 +8,47 @@ paths:
 
 # Styling Rules
 
+## The sanctioned forms
+
+The style system is the tokens in `apps/sim/app/_styles/globals.css` and the components in `@sim/emcn`, plus the few app components below. Each need has exactly one form; reach for it, and fix a hand-rolled copy by moving it onto that form.
+
+| Need | The one form |
+|---|---|
+| Action button | `Chip` / `ChipLink` (bare by default; `primary` only for a dialog's main action or a form's own submit). `size='sm'` is the 24px small control; `iconOnly` (with `aria-label`) is a square icon chip |
+| Icon-only toolbar button | `Button variant='quiet'` (or `ghost` where the surface owns hover) at `size='icon'` (30px) or `size='icon-sm'` (24px) |
+| Label, status, tag | `Badge`: `gray` (default) for neutral metadata, a colour + `dot` for status, `mono` / `field` / `workflow` / `brand` for content tags. One size |
+| Select, filter, picker | `ChipDropdown` (`multiple`, `searchable`, `groups`); `ChipCombobox` only for typed search over large, async or virtualized sets |
+| Date / time | `ChipDatePicker` / `ChipTimePicker` |
+| Text field | `ChipInput`, `ChipTextarea`, `ChipCopyInput` (view-only) |
+| Dialog / confirm | `ChipModal` + `ChipModalField`; `ChipConfirmModal` for every delete or remove |
+| Action menu | `DropdownMenu` with `width='menu'`; Delete rows take `variant='destructive'` |
+| Toggle / segmented choice | `Switch` / `ChipSwitch` |
+| Loading | emcn `Spinner` (14px ring in the current ink); `LoadingStatus` (`@/components/ui/loading-status`) for a centred "loading this view" line. `ThinkingLoader` lives only in `logo-mark` |
+| List of records | emcn `Section` + `ActivityRow`; on a settings page `SettingsList` (see `sim-settings-pages.md` → "Lists: one row pattern") |
+| Empty list | the list's `empty` line (`Section empty`, `SettingsList empty`), or `SettingsEmptyState` |
+| Load failure | `ResourceLoadError` (error ink on a 10% error tint, `Try again` on the right); `SettingsQueryErrorState` wraps it in settings |
+| Pagination | `SettingsListPagination` (one `Load more` with its own retry) |
+| Settings page | `SettingsPanel` (header `search`, with `search.trailing` for a filter or sort), `SettingsSection`, `SettingsRow`, `SettingsField` |
+| Organization page | `Resource` with `Resource.Header` |
+| Page frame | `max-w-page`, `px-page-inline` (48px), `py-page-block` (54px); a reading view (a meeting, Search results) uses `READING_COLUMN_CLASS` (`max-w-chat`, 680px) |
+| Chat composer | `UserInput` (`variant='chat'` or `'search'`) with its one `ComposerSubmitButton`; attachments through `AttachedFilesList` (composer) and `ChatMessageAttachments` (transcript) |
+| Find in view | `FindBar` (`docked` inside the browser panel) |
+| Overflowing label / scroll region | `OverflowText` / `useScrollEdges` + `scrollFadeClass` (below) |
+
+**Never:**
+
+- an arbitrary value where a token or Tailwind step exists: `text-[Npx]`, `rounded-[Npx]`, `gap-[8px]`, `size-[24px] p-0` on a `Button`, `w-[…]` on a menu
+- a raw colour in app code: `#hex`, `rgb(`, `text-gray-*`, or a colour in an inline `style` (the canvas palette under `.workflow-container` and a genuinely dynamic value, such as a brand fill, are exempt)
+- a hand-rolled row, list header, spinner, picker, badge, empty line, error notice, search field or pagination on a page
+- a trailing arrow, a `⋯` menu or buttons on a selectable row; an icon tile behind a row icon (row icons are bare 16px marks)
+- a second variant, size or copy of a sanctioned component; extend the emcn component once instead
+
 ## Tailwind
 
-1. **No inline styles** - Use Tailwind classes. Exception: a genuinely dynamic
-   value (a hashed avatar colour, a brand tile background) that cannot be a class,
-   or a CSS variable (see CSS Variables below).
-2. **No duplicate dark classes** - Skip `dark:` when value matches light mode
-3. **Exact values over approximations** - `h-[26px]`, not `h-6`. But **type size is
-   always a named token** (`text-sm`, `text-caption`) — never `text-[14px]`, which
-   sets font-size only and inherits a different line-height. The scale is under
-   "Text Scale" below. `check:source-conventions` ratchets literal sizes the scale
-   names, and style objects whose every value is static.
-4. **Transitions** - `transition-colors` for interactive states
+1. **No inline styles**: use Tailwind classes. Exception: a genuinely dynamic value (a hashed avatar colour, a brand tile background) that cannot be a class, or a CSS variable (see CSS Variables below).
+2. **No duplicate dark classes**: skip `dark:` when the value matches light mode.
+3. **Tokens and Tailwind steps first**: `gap-2`, `rounded-md`, `size-6`, `text-caption`. An arbitrary value (`h-[30px]`, `leading-[18px]`) is only for a size the scale does not name. **Type size is always a named token**, never `text-[14px]`, which sets font-size only and inherits a different line-height. `check:source-conventions` ratchets literal sizes the scale names, and style objects whose every value is static.
+4. **Transitions**: `transition-colors` for interactive states; no scale or translate on hover.
 
 ## Conditional Classes
 
@@ -48,11 +77,38 @@ setWidth: (width) => {
 <aside style={{ width: 'var(--sidebar-width)' }} />
 ```
 
-## Text Scale
+## Type, spacing, radii, shadows
 
-The `@theme` block in `apps/sim/app/_styles/globals.css`: `text-micro` 10px, `text-xs` 11px, `text-caption` 12px, `text-small` 13px, `text-sm` 14px (Tailwind default), `text-base` 15px, `text-md` 16px, `text-lg` 18px (Tailwind default). `text-xs` is 11px here, so a caption written as `text-xs` is a pixel short. Field titles use `text-sm`; hints/errors use `text-caption`. The platform design has four sizes (12/14/18/24); prefer `text-caption`, `text-sm` and `text-lg` in new and reskinned UI. A literal `text-[Npx]` is either a rename to the matching token or an unmigrated straggler.
+One family: Geist (`font-sans`; `font-season` and `font-body` resolve to it), Geist Mono for code. Never name another font.
 
-Icons default `size-[16px]` with an 8px (`gap-2`) gap to their label; `size-[14px]` is the small step for a control nested in a row or a small button. Equal h/w → `size-*` (`size-[16px]`, `size-4`), never `h-N w-N` or `h-[Npx] w-[Npx]`.
+The platform uses four sizes: `text-caption` 12px (section and menu headers, a row's second line, timestamps, hints, errors, small buttons; pair `leading-[18px]` on a row's detail line), `text-sm` 14px (everything else: buttons, rows, body, labels, inputs, menu items, chat), `text-lg` 18px (dialog titles, `font-medium tracking-[-0.02em]`, owned by `ChipModal`), `text-2xl` 24px (page headers, `pageHeadingClassName`). The scale in `globals.css` also keeps `text-micro` 10px, `text-xs` 11px, `text-small` 13px, `text-base` 15px and `text-md` 16px for dense chrome that already uses them; new and touched UI moves to the four sizes (`text-small` → `text-sm` for a label or title, `text-caption` for a secondary line).
+
+| Spacing | Value | Where |
+|---|---|---|
+| `gap-0.5` | 2px | rows in a list or menu, toolbar buttons, a title over its detail |
+| `gap-2` | 8px | icon ↔ label in every control, a header ↔ its content, labelled buttons side by side |
+| `gap-4` | 16px | between sections, and between fields in a `ChipModalBody` |
+| `gap-8` | 32px | between page blocks (header, tabs, content) and chat turns |
+| `p-2` / `px-2` | 8px | inside every button and row |
+| `p-1` | 4px | inside menus and popovers |
+| `p-4` | 16px | dialogs |
+
+Radii: `rounded-sm` 4px (24px controls), `rounded-md` and `rounded-lg` 6px (controls, rows, inputs, tags), `rounded-xl` 10px (menus, popovers, tooltips), `rounded-2xl` 16px (dialogs, cards), `rounded-full` (avatars, dots, round composer buttons). Shadows: `shadow-subtle` (a control raised off its track), `shadow-medium` (menus, popovers), `shadow-overlay` (dialogs), `shadow-ambient` (the composer), `shadow-card`. Z-index: `--z-dropdown`, `--z-toast`, `--z-modal`, `--z-popover`, `--z-tooltip`, `--z-takeover`, `--z-shell-gate`, never a raw number.
+
+Icons are 16px (`size-4` or `size-[16px]`) in `--text-icon` with an 8px (`gap-2`) gap to their label; 14px (`size-[14px]`) inside a 24px control or a badge. Equal height and width is `size-*`, never `h-N w-N`.
+
+## States
+
+| State | Look |
+|---|---|
+| Hover | the background takes `--surface-hover` (`tint-hover` over an opaque fill); text and icon ink stay put |
+| Selected / open | `--surface-active` (`Chip active`, `tint-active`), held through hover |
+| Focus | emcn components own it; a surface drawing its own uses `focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]`. Chip surfaces show no ring |
+| Disabled | `cursor-not-allowed`; the component's own dim (`Chip` 60%, `Button` and the composer send 40%). Never a page-level opacity |
+| Destructive | rests like its neighbours and turns red on a 10% red tint only on hover (`DESTRUCTIVE_HOVER_CLASS`, `DropdownMenuItem variant='destructive'`); solid red only as a dialog's confirm |
+| Loading | `Spinner`, or `LoadingStatus` for a whole view. A settings page's first load renders nothing under its header |
+| Empty | one muted line where the first row would be; no centred box, no illustration |
+| Error | `ResourceLoadError`; a field's error through its `error` prop |
 
 ## Text Overflow
 
@@ -78,7 +134,9 @@ Headings inherit their weight. Tailwind preflight resets `h1`–`h6` to `font-we
 
 ## Color Tokens
 
-Value text `--text-body`; field labels `--text-primary` (body ink); muted/placeholder/secondary lines `--text-muted`; icons `--text-icon`; progress and completion (a checked step, a done state) `--brand-blue` — `--selection` stays the interactive highlight; neutral borders and dividers `--border` (`--border-1` and `--border-muted` are legacy aliases resolving to it; `--divider` is retired); surfaces `--surface-5` (light) / `--surface-4` (dark); popups (menus, popovers, dialogs, toasts) `--surface-popup`; hover `--surface-hover` and active row `--surface-active` (translucent, so they show on a tinted card); error `--text-error`. No focus rings on chip surfaces.
+Two text inks and one icon ink: body `--text-primary` (`--text-body` is the same value) for values, labels, row titles and headings; muted `--text-muted` for placeholders, descriptions, section headers, timestamps and a row's detail line (`--text-secondary`, `--text-tertiary` and `--text-subtle` resolve to the muted ink: write `--text-muted` in new code); icons `--text-icon`; text on a primary fill `--text-inverse`.
+
+Surfaces: page `--bg`; resting tint (tags, cards, inputs) `--surface-5` light / `--surface-4` dark; popups (menus, popovers, dialogs, toasts) `--surface-popup`; primary fill `--surface-primary` / `--surface-primary-hover`; hover `--surface-hover` and selected `--surface-active` (translucent, so they show on a tinted card). Lines `--border` only (`--border-1` and `--border-muted` are legacy aliases resolving to it). Accent, links, unread dot, focus and progress `--brand-blue` (`--brand-accent`, `--success` and `--text-success` are the same blue outside the workflow canvas); `--selection` stays the interactive highlight. Error `--text-error`, warning `--warning`. Status tints come from `Badge` and the `--badge-*` families, never a hand-picked colour.
 
 ### Line weight
 
@@ -90,7 +148,7 @@ Draw a line with a real `border-*` utility. Never hand-roll one as `shadow-[inse
 
 ## Chip Components (consumer usage)
 
-The chip family is the canonical chrome: `ChipInput`, `ChipTextarea`, `ChipModal`/`ChipModalField`, `ChipDropdown`/`ChipCombobox`, `ChipSwitch` (a segmented choice; a boolean toggle stays `Switch`), `ChipDatePicker`, `Chip`/`ChipLink`, `Badge`; `DropdownMenu` for context/action menus. Import components, `cn`, and tokens from the `@sim/emcn` barrel and icons from `@sim/emcn/icons`; never deep-import other component subpaths. Never update global styles; keep styling local to the component.
+The chip family is the canonical chrome: `ChipInput`, `ChipTextarea`, `ChipModal`/`ChipModalField`, `ChipDropdown`/`ChipCombobox`, `ChipSwitch` (a segmented choice; a boolean toggle stays `Switch`), `ChipDatePicker`/`ChipTimePicker`, `Chip`/`ChipLink`, `Badge`; `DropdownMenu` for context/action menus. Import components, `cn`, and tokens from the `@sim/emcn` barrel and icons from `@sim/emcn/icons`; never deep-import other component subpaths. Never update global styles; keep styling local to the component.
 
 `ChipInput`, `ChipTextarea`, `ChipModal*` own their full chrome. Consumers describe intent through PROPS; they never re-style the chrome. The canonical chrome lives in `packages/emcn/src/components/chip/chrome.ts` (all tokens are re-exported from the `@sim/emcn` barrel — no subpath import needed) — never hand-roll `rounded-lg`/`border`/`bg-[var(--surface-5)]`/`h-[30px]`/`px-2`/`text-sm`/focus rings.
 

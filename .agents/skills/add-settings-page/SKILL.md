@@ -57,13 +57,18 @@ Each grep lists candidates; review every match against the expected ones named b
    — the only page title is the `<h1>` in `settings-header.tsx` (24px/500, `text-lg` on a
    detail sub-view) and `CredentialDetailLayout`'s; a non-heading value at that size (e.g. the
    credit balance in `ee/organization-usage/components/usage-credits.tsx`) is fine.
-3. Find literal pixel text sizes (should be 0 — see "Text Scale" in
+3. Find literal pixel text sizes (should be 0 — see "Type, spacing, radii, shadows" in
    `.claude/rules/sim-styling.md`):
    `git grep -nE "text-\[1[0-8]px\]" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
    Display type above the scale (`text-[40px]` hero headings) is deliberate and out of
    scope.
    Then the off-scale tokens (should be 0; settings text is `text-sm` or muted `text-caption`):
    `git grep -nE "text-(small|base|md)\b" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
+   Then hand-rolled shared states (each should be the shared form named in the rule):
+   `git grep -nE "Loader animate|Load more|Previous|justify-between" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
+   — a spinner is `Spinner`, a load-more is `SettingsListPagination`, a label-and-control line is
+   `SettingsRow`, a read failure is `SettingsQueryErrorState`; a `justify-between` that is not a
+   label-and-control line is fine.
    And body chips with a fill (`variant='primary'` outside a dialog footer or a form's own
    submit, `variant='destructive'` anywhere in a body): they rest quiet per the rule.
 4. Confirm each page imports `SettingsPanel` and that its registry entry has an
@@ -88,7 +93,7 @@ Read "Lists: one row pattern" in `.claude/rules/sim-settings-pages.md` first —
 contract. Then, per page:
 
 1. Find candidates:
-   `git grep -nE "SettingsResourceRow|RowActionsMenu|RESOURCE_LIST_(STACK|GRID)|navigable" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
+   `git grep -nE "SettingsResourceRow|RowActionsMenu|ArrowRight|ChevronRight" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
    plus hand-rolled rows (`rounded-lg p-2` flex rows, a `MoreHorizontal` trigger, an arrow
    icon at a row's end). Every match is a list to convert, a settings field row (stays in
    `SettingsSection`), or a real data table (stays a table) — decide which, and say so.

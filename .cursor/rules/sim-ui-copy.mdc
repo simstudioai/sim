@@ -45,3 +45,9 @@ Everything else — restatements, "Manage your X", "Configure your Y", feature b
 ## Component APIs
 
 Description/hint slots on shared components are **optional**, never required, and must reserve no layout space when omitted. A component that forces every consumer to supply a subtitle forces every consumer to violate this rule. When adding a new shared component, ship it without a description slot and add one only once a real caller meets the bar above.
+
+## Case and names
+
+Sentence case everywhere in the product: titles, labels, buttons, menu items, nav entries, empty lines (`Add override`, `Credential groups`, `Load more`). Proper nouns and product names keep their capitals (`Sim API keys`, `BYOK`, `Single sign-on`).
+
+Use the current names: `Connections` (an organization's connected accounts), `Organization settings`, `MCP connections` (servers the workspace calls), `Published MCP servers` (workflows Sim serves over MCP). A loading line names what loads, with an ellipsis character (`Loading meeting…`); a retry is `Try again`.
