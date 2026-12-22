@@ -14,7 +14,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { BookOpen } from '@sim/emcn/icons'
-import { inter } from '@/app/_styles/fonts/inter/inter'
+import { geist } from '@/app/_styles/fonts/geist/geist'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
@@ -57,7 +57,7 @@ export function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         align='start'
         side='top'
         sideOffset={4}
-        className={cn('w-[420px] p-0', inter.className)}
+        className={cn('w-[420px] p-0', geist.className)}
       >
         <div
           ref={setScrollElement}

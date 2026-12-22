@@ -38,8 +38,8 @@ function codeSurface(name: string, background: string): CodeSurface {
   return {
     options: { theme: { light: name, dark: name }, preferredHighlighter: PREFERRED_HIGHLIGHTER },
     tokens: {
-      '--diffs-font-family': 'var(--font-mono)',
-      '--diffs-header-font-family': 'var(--font-season)',
+      '--diffs-font-family': 'var(--font-geist-mono), ui-monospace, monospace',
+      '--diffs-header-font-family': 'var(--font-geist), ui-sans-serif, system-ui, sans-serif',
       '--diffs-font-size': '13px',
       '--diffs-line-height': '22px',
       '--diffs-bg-context-override': background,
