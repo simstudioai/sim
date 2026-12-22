@@ -60,9 +60,9 @@ USER pii
 # 5001 avoids colliding with the app's 3000 in local/compose runs on one host.
 EXPOSE 5001
 
-# glibc gives each threadpool thread its own malloc arena and rarely returns their
-# memory, so a worker's footprint ratchets up to one NER pass's peak per thread
-# that ran one. Two arenas keep it near a single pass.
+# glibc gives each thread that allocates its own malloc arena and rarely returns their
+# memory, so a process's footprint ratchets up to a peak per thread. Two arenas keep each
+# NER worker near its largest pass, and the web process's pipe threads small.
 ENV MALLOC_ARENA_MAX=2
 
 # Per-pattern regex match timeout (Presidio's `regex`-module `finditer(timeout=...)`),
@@ -80,6 +80,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
     CMD curl -fsS http://localhost:5001/health || exit 1
 
 # Worker count is env-driven so ONE image scales per task size: set PII_WORKERS to
-# the task's vCPU count (each worker loads the models independently, ~3 GB each, so
-# size task memory ≈ PII_WORKERS × 3 GB + overhead). Defaults to 1 for local/small.
+# the task's vCPU count (each worker process loads the models independently, about
+# 3.3 GB each, so size task memory ≈ PII_WORKERS × 3.3 GB + overhead). Defaults to 1
+# for local/small.
 CMD ["./pii-entrypoint.sh"]
