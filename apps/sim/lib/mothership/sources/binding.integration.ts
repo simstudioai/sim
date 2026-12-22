@@ -329,6 +329,26 @@ describe('the accounts the crawler is bound to', () => {
     expect(memory.placesOf(account.token)).toEqual([])
   })
 
+  it('takes nothing from a listing whose connection is reconnected as another account as it runs', async () => {
+    const credentialId = await connect(ada, 'slack')
+    slack.add({ id: 'C1', name: 'general' })
+    await bindNew()
+    const account = await bound(credentialId)
+    await deliverEvents()
+    slack.refuse = async () => {
+      slack.refuse = undefined
+      await db
+        .update(credential)
+        .set({ providerSubjectId: 'U-someone-else' })
+        .where(eq(credential.id, credentialId))
+      return undefined
+    }
+    await list(account)
+    await deliverEvents()
+    expect(await observations()).toEqual([])
+    expect(memory.placesOf(account.token)).toEqual([])
+  })
+
   it('is not taken in while it needs reconnecting, nor through a connection that cannot list it', async () => {
     const stale = await connect(ada, 'linear')
     await db

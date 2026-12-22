@@ -14,6 +14,7 @@ import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.ser
 import {
   accountStanding,
   clearObservations,
+  IS_SAME_ACCOUNT,
   type SourceAccountRow,
   withdrawAccount,
 } from '@/lib/mothership/sources/accounts'
@@ -286,7 +287,11 @@ async function listAccount(
           confirmedAt: sql`coalesce(${account.confirmedAt}, ${sql.param(new Date(state.startedAt), account.confirmedAt)})`,
           leaseExpiresAt: new Date(Date.now() + LEASE_MS),
         })
-        .where(and(held(row), inArray(account.status, LISTED)))
+        /**
+         * The session's token was the connection's when it opened: reconnected as another account
+         * since, what it lists is not this account's.
+         */
+        .where(and(held(row), inArray(account.status, LISTED), IS_SAME_ACCOUNT))
         .returning({ id: account.id })
       if (!mine) return false
       await recordNodes(

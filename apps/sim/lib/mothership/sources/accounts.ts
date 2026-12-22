@@ -551,6 +551,11 @@ const tokenOfCredential = sql`'s:' || ${credential.providerId} || ':'
   || coalesce(nullif(${credential.providerTenantId}, ''), ${NO_TENANT_SEGMENT})
   || ':' || ${credential.providerSubjectId}`
 
+/** The account's connection is still that account at the provider, not reconnected as another. */
+export const IS_SAME_ACCOUNT = sql`EXISTS (SELECT 1 FROM ${credential}
+  WHERE ${credential.id} = ${assistantSourceAccount.credentialId}
+    AND ${tokenOfCredential} = ${assistantSourceAccount.accountToken})`
+
 /**
  * A connection that works now, in an organization its owner is still in, with a verified address:
  * what {@link getOwnOrganizationManagedOAuthCredentials} asks of one person's, for everyone's. A
