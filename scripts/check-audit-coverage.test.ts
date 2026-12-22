@@ -93,6 +93,24 @@ describe('auditUseCases', () => {
     ).toEqual([])
   })
 
+  it('follows a record call through a module loaded on demand', () => {
+    expect(
+      unaudited({
+        operations: OPERATIONS,
+        store: `import { AuditAction, recordAudit } from '@sim/audit'
+          export function removeThing() { recordAudit({ action: AuditAction.FILE_DELETED }) }`,
+        cases: `import { operations } from './operations'
+          export const remove = defineAuthorizedWorkspaceUseCase({
+            operation: operations.remove,
+            async execute() {
+              const { removeThing: deleteThing } = await import('./store')
+              deleteThing()
+            },
+          })`,
+      })
+    ).toEqual([])
+  })
+
   it('checks each use case a local wrapper builds', () => {
     expect(
       unaudited({
