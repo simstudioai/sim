@@ -29,4 +29,5 @@ export const billingIdentityLockMockFns = {
  */
 export const billingIdentityLockMock = {
   acquireUserBillingIdentityLock: billingIdentityLockMockFns.mockAcquireUserBillingIdentityLock,
+  userBillingIdentityLockKey: (userId: string) => `user-billing-identity:${userId}`,
 }
