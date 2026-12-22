@@ -338,7 +338,9 @@ function OrganizationConversationContent({
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
-  const widgetChoices = useHomeWidgetChoices()
+  const widgetChoices = useHomeWidgetChoices(
+    !hasChat && !compact && !embedded && requestMode !== 'assistant'
+  )
 
   useEffect(() => {
     if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
