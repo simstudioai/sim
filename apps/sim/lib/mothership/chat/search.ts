@@ -22,6 +22,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { passageWindow } from '@/lib/knowledge/search/snippet'
 import { readableAnswerText } from '@/lib/mothership/chat/answer-text'
+import { CREDENTIAL_SUBMISSION_PREFIX } from '@/lib/mothership/chat/credential-submission'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
@@ -134,7 +135,8 @@ function snippetOf({ role, text }: MatchedMessage, terms: string[]): ChatSearchM
 /**
  * The caller's organization chats whose title, or one of whose messages, holds every word of a
  * search, most recently active first. It covers the chats the sidebar lists that the caller may
- * still open, without the turns Sim started itself, which the transcript does not show as messages.
+ * still open, without the turns the transcript does not show as messages: those Sim started itself
+ * and credential card submissions.
  * Unless its title matches, a chat whose newest {@link MESSAGES_READ_PER_CHAT} matches are all
  * hidden text is left out, so a page can be short, or empty, while more follow.
  *
@@ -186,6 +188,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
               FROM ${copilotMessages} m
               WHERE m.chat_id = r.id AND m.deleted_at IS NULL
                 AND m.content ->> 'origin' IS NULL AND ${holdsEvery(messageText, terms)}
+                AND NOT (m.role = 'user' AND starts_with(${messageText}, ${CREDENTIAL_SUBMISSION_PREFIX}))
               ORDER BY m.created_at DESC, m.id DESC
               LIMIT ${MESSAGES_READ_PER_CHAT}
             ) hit

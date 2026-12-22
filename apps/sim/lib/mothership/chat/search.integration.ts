@@ -13,6 +13,7 @@ vi.mock('@/lib/mothership/feature-flags', async (importOriginal) => ({
 }))
 
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
+import { CREDENTIAL_SUBMISSION_PREFIX } from '@/lib/mothership/chat/credential-submission'
 import { searchOrganizationChats } from '@/lib/mothership/chat/search'
 
 const organizationId = generateId()
@@ -225,6 +226,10 @@ describe('organization chat search', () => {
     const hidden = await chat()
     await say(hidden, '<thinking>check the escalation matrix first</thinking>The answer is no.')
     await say(hidden, '<options>{"choices":["escalation"]}</options>')
+    await say(hidden, 'Pick one: <options>{"choices":["escalation"],}</options>')
+    await say(hidden, `${CREDENTIAL_SUBMISSION_PREFIX}{"secrets":[{"name":"ESCALATION_KEY"}]}`, {
+      role: 'user',
+    })
     const visible = await chat()
     await say(visible, '<thinking>private</thinking>Use the escalation matrix in the runbook.')
 
