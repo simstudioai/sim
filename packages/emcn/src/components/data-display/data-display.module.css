@@ -276,6 +276,11 @@
   font: inherit;
   cursor: pointer;
 }
+/* The server cannot know how many columns fit, so its HTML shows the first alone: the rest appear
+ * where they stay once the table measures itself. */
+.tableViewport[data-unmeasured] :is(th, td):not(:first-child, [data-kind="selection"] + *) {
+  visibility: hidden;
+}
 /* A windowed table scrolls with the page: its column headers stay in view above the rows. */
 .table[data-sticky-head] {
   inline-size: 100%;

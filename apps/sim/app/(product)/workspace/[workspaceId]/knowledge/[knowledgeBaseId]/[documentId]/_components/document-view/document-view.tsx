@@ -454,16 +454,19 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   const name = document?.filename
   const baseTrail = recordTrail({
     rootLabel: 'Knowledge bases',
-    record: knowledgeBase && {
-      id: knowledgeBaseId,
-      label: knowledgeBase.name,
-      folderId: knowledgeBase.folderId,
-      href: knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
-    },
+    record:
+      name && !base.isLoading
+        ? {
+            id: knowledgeBaseId,
+            label: knowledgeBase?.name ?? 'Knowledge base',
+            folderId: knowledgeBase?.folderId,
+            href: knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
+          }
+        : null,
     folders,
     hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
   })
-  /** The document joins its knowledge base's crumb, never ahead of it. */
+  /** The document and its knowledge base join the trail together. */
   const located = baseTrail.at(-1)?.id === knowledgeBaseId
   const trail = (
     <Breadcrumbs

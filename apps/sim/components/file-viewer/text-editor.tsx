@@ -48,10 +48,7 @@ const SPLIT_MAX_PCT = 80
 const SPLIT_DEFAULT_PCT = 50
 const SPLIT_KEYBOARD_STEP_PCT = 5
 
-/**
- * Syntax for a file whose name does not give it away, by MIME type. A name with a known extension
- * wins; the editor infers that itself.
- */
+/** Syntax for a file whose name does not give it away, by MIME type. */
 const LANGUAGE_BY_MIME: Partial<Record<string, SupportedLanguages>> = {
   'text/javascript': 'javascript',
   'application/javascript': 'javascript',
@@ -436,7 +433,12 @@ export function TextEditor({
         {showPreview && (
           <div className={styles.preview}>
             <PreviewPanel
-              key={previewContextKey ? `${file.id}:${previewContextKey}` : file.id}
+              // Each stream starts its preview afresh, but a CSV keeps no state a stream could stale.
+              key={
+                previewContextKey && previewType !== 'csv'
+                  ? `${file.id}:${previewContextKey}`
+                  : file.id
+              }
               content={content}
               mimeType={file.type}
               filename={file.name}

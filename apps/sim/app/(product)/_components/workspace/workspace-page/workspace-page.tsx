@@ -238,7 +238,10 @@ interface WorkspaceRecordPageProps {
    * on the right. A folder's list brings its own toolbar there and passes none.
    */
   controls: ReactNode
-  /** The record's read; anything but ready replaces the content, never the trail or the controls. */
+  /**
+   * The record's read; anything but ready replaces the content, never the trail or the controls,
+   * which cannot be used until there is a record for them to act on.
+   */
   read?: WorkspaceRead
   /**
    * The page never scrolls: `fill` bounds the content to the column below the controls, for a view
@@ -275,6 +278,11 @@ export function WorkspaceRecordPage({
       </div>
     </PageOverflow>
   )
+  const bar = controls && (
+    <div className={styles.controls} inert={!ready}>
+      {controls}
+    </div>
+  )
   const content =
     read.status === 'error' ? (
       <FailureNotice message={read.message} retrying={read.retrying} onRetry={read.onRetry} />
@@ -286,7 +294,7 @@ export function WorkspaceRecordPage({
       <div className={styles.embedded}>
         <div className={styles.embeddedControls}>
           {location}
-          {controls}
+          {bar}
         </div>
         <div
           className={
@@ -305,7 +313,7 @@ export function WorkspaceRecordPage({
         <PageColumn>
           <div className={styles.canvasChrome}>
             {location}
-            {controls}
+            {bar}
           </div>
         </PageColumn>
         <div className={styles.canvasContent}>{content}</div>
@@ -316,7 +324,7 @@ export function WorkspaceRecordPage({
       <main className={styles.page} data-bounded=''>
         {location}
         <div className={styles.record}>
-          {controls}
+          {bar}
           <div ref={scrollMemory} className={styles.fillContent}>
             {content}
           </div>

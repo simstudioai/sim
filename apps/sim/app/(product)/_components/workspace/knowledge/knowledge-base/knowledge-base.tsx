@@ -51,6 +51,7 @@ import {
   WorkspaceEmpty,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   addConnectorParser,
@@ -585,6 +586,17 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         />
       }
     >
+      {tagDefinitions.length > 0 && (
+        <TagFilter
+          definitions={tagDefinitions}
+          entries={tagEntries}
+          onChange={(entries) => {
+            setTagEntries(entries)
+            resetSelection()
+            void setFilters({ page: null })
+          }}
+        />
+      )}
       <Menu
         label='Status'
         icon='filter'
@@ -599,17 +611,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           })
         }}
       />
-      {tagDefinitions.length > 0 && (
-        <TagFilter
-          definitions={tagDefinitions}
-          entries={tagEntries}
-          onChange={(entries) => {
-            setTagEntries(entries)
-            resetSelection()
-            void setFilters({ page: null })
-          }}
-        />
-      )}
       <Menu
         label='Sort documents'
         icon='I050'
@@ -646,6 +647,12 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     </ControlBar>
   )
 
+  /** The documents and their connectors arrive together, so the rail never narrows a drawn table. */
+  const read: WorkspaceRead =
+    record.read.status === 'ready' && connectorsQuery.isPending
+      ? { status: 'pending' }
+      : record.read
+
   const documentsRead = list.error ? (
     <FailureNotice
       message={list.error}
@@ -668,7 +675,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
 
   return (
     <>
-      <WorkspaceRecordPage trail={trail} controls={controls} read={record.read} layout='fill'>
+      <WorkspaceRecordPage trail={trail} controls={controls} read={read} layout='fill'>
         <div className={styles.frame}>
           <div className={styles.split}>
             <div ref={documentsColumn} className={styles.documents}>
@@ -720,7 +727,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
                 </div>
               )}
             </div>
-            {knowledgeBase && connectorsQuery.status !== 'pending' && (
+            {knowledgeBase && (
               <ConnectorsRail
                 workspaceId={workspaceId}
                 knowledgeBaseId={knowledgeBaseId}

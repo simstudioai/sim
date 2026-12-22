@@ -7,6 +7,7 @@ import {
   resolvePreviewError,
   UnsupportedPreview,
 } from '@/components/file-viewer/preview-shared'
+import { useFadingEdges } from '@/components/file-viewer/use-fading-edges'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveMediaMimeType } from '@/lib/uploads/utils/file'
 import { useReresolveFileRecord, useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
@@ -131,6 +132,8 @@ interface MediaPlayerProps {
 }
 
 function MediaPlayer({ file, kind, src, mediaRef, onError }: MediaPlayerProps) {
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
+  useFadingEdges(frame)
   if (kind === 'audio')
     return (
       <div className={styles.stage}>
@@ -146,7 +149,7 @@ function MediaPlayer({ file, kind, src, mediaRef, onError }: MediaPlayerProps) {
       </div>
     )
   return (
-    <div className={styles.stage}>
+    <div ref={setFrame} className={styles.stage}>
       {/* biome-ignore lint/a11y/useMediaCaption: video from workspace files has no captions */}
       <video
         ref={mediaRef}

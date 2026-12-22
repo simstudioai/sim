@@ -1,19 +1,23 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). The browser's own player on the page itself,
- * inset by the page's gutters. */
+ * as wide as every other file and starting where they do. */
 .stage {
   display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
   min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding-block: var(--gap-block) var(--padding-page-block);
   padding-inline: var(--file-inset, var(--padding-page-inline));
 }
 .audio {
-  inline-size: min(100%, var(--size-page));
+  inline-size: 100%;
 }
+/* One box for every video, the page's width at 16:9, so it holds its size before and after the browser
+ * has read the file: a picture of another shape is fitted inside, and a short window scrolls. */
 .video {
-  display: block;
-  max-inline-size: 100%;
-  max-block-size: 100%;
+  flex: none;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
 }

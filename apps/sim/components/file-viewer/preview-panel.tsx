@@ -64,7 +64,7 @@ export function PreviewPanel({
       <CsvPreview
         content={content}
         workspaceId={workspaceId}
-        file={{ id: fileId, key: fileKey, name: filename }}
+        file={{ id: fileId, name: filename }}
         readOnly={readOnly}
       />
     )
@@ -406,7 +406,7 @@ function SvgPreview({ content }: { content: string }) {
 interface CsvPreviewProps {
   content: string
   workspaceId: string
-  file: { id: string; key: string; name: string }
+  file: { id: string; name: string }
   readOnly: boolean
 }
 

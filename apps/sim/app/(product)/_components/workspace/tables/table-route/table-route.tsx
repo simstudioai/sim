@@ -745,7 +745,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         />
       )}
       <TableFilter
-        key={filterSeed}
+        key={`${filterSeed}:${Boolean(tableData)}`}
         columns={columns}
         filter={effectiveFilter}
         onChange={setFilter}
@@ -765,13 +765,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         hiddenColumns={effectiveHiddenColumns}
         onChange={handleHiddenColumnsChange}
       />
-      <Menu
-        label='Table options'
-        icon='I108'
-        triggerSize='default'
-        disabled={!tableData}
-        actions={tableActions}
-      />
+      <Menu label='Table options' icon='I108' triggerSize='default' actions={tableActions} />
       {running && canEdit && (
         <Button iconLeft='I035' disabled={cancelRunsMutation.isPending} onClick={onStopAll}>
           {cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}

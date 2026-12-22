@@ -873,6 +873,7 @@ export function DataTable({
         ref={attachViewport}
         className={styles.tableViewport}
         data-bounded={bounded || undefined}
+        data-unmeasured={!viewport && fields.some((field) => field.dropOrder) ? true : undefined}
         // Set as it renders: a windowed table finds its scroller before this element's ref attaches.
         data-scroll-axis={bounded ? 'vertical' : undefined}
         data-sticky-head={bounded || undefined}

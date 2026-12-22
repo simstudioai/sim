@@ -451,8 +451,11 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   })
 
   const currentFolder = folderId ? folderById.get(folderId) : undefined
-  /** The URL decides the page's frame, so an open folder's never waits for the folder to be read. */
-  const inFolder = folderId !== null
+  /**
+   * The URL decides the page's frame, so an open folder's never waits for the folder to be read. When
+   * it cannot be, the tabs stay as the way back.
+   */
+  const inFolder = folderId !== null && !foldersQuery.isLoadingError
   const currentLocked = isFolderEffectivelyLocked(currentFolder, folderMap)
 
   const createFolderIn = async (parentId: string | null) => {

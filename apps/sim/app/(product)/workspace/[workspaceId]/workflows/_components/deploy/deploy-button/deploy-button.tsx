@@ -42,7 +42,11 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
   const [tab, setTab] = useState<DeployTab>('general')
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const hydrationPhase = useWorkflowRegistry((state) => state.hydration.phase)
-  const isRegistryLoading = hydrationPhase === 'idle' || hydrationPhase === 'state-loading'
+  /** The registry names the workflow before this one until this one starts to load. */
+  const isRegistryLoading =
+    activeWorkflowId !== workflowId ||
+    hydrationPhase === 'idle' ||
+    hydrationPhase === 'state-loading'
   const { hasBlocks } = useCurrentWorkflow()
   const userPermissions = useUserPermissionsContext()
   const { data: workflows = {} } = useWorkflowMap(workspaceId)

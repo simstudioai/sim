@@ -247,6 +247,10 @@ function WorkflowActions({ workspaceId, workflowId, commands }: WorkflowActionsP
   const workflowLocked = isWorkflowEffectivelyLocked(workflows[workflowId] ?? null, folders)
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
+  /** These act on the open workflow's store, which holds the one before it until this one loads. */
+  const loaded = useWorkflowRegistry(
+    (state) => state.activeWorkflowId === workflowId && state.hydration.phase === 'ready'
+  )
   const { hasBlocks, allBlocksLocked } = useWorkflowStore(
     useShallow((state) => {
       const blocks = Object.values(state.blocks)
@@ -261,7 +265,7 @@ function WorkflowActions({ workspaceId, workflowId, commands }: WorkflowActionsP
     useShallow((state) => ({ isOpen: state.isOpen, setIsOpen: state.setIsOpen }))
   )
   const { handleRunWorkflow, handleCancelExecution, isExecuting } = useWorkflowExecution()
-  const canRun = canRunInEditor(userPermissions)
+  const canRun = loaded && canRunInEditor(userPermissions)
   const runDisabled = !canRun || (!isExecuting && isUsageGateLoading)
 
   const run = useCallback(async () => {
@@ -295,7 +299,7 @@ function WorkflowActions({ workspaceId, workflowId, commands }: WorkflowActionsP
 
   const autoLayout = useAutoLayoutAction({
     workflowId: activeWorkflowId,
-    canMutate: canMutateWorkflow,
+    canMutate: loaded && canMutateWorkflow,
     isExecuting,
     viewport: CANVAS_VIEWPORT_OPTIONS,
   })
@@ -342,7 +346,7 @@ function WorkflowActions({ workspaceId, workflowId, commands }: WorkflowActionsP
               id: 'lock',
               label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
               icon: 'lock' as const,
-              disabled: !hasBlocks || workflowLocked,
+              disabled: !loaded || !hasBlocks || workflowLocked,
               disabledReason: workflowLocked
                 ? 'Unlock this workflow from its notification or folder menu'
                 : undefined,
@@ -357,6 +361,7 @@ function WorkflowActions({ workspaceId, workflowId, commands }: WorkflowActionsP
       setVariablesOpen,
       userPermissions.canAdmin,
       allBlocksLocked,
+      loaded,
       hasBlocks,
       workflowLocked,
       toggleLock,

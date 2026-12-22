@@ -612,9 +612,13 @@ export function TableList({ workspaceId }: TableListProps) {
     value: member.userId,
     label: member.name,
   }))
-  const currentFolder = folderId ? folderById.get(folderId) : undefined
-  /** The URL decides the page's frame, so an open folder's never waits for the folder to be read. */
-  const inFolder = folderId !== null && !access.hidden
+  /** Known only once the permission group answers, so a hidden tab's folder is never named. */
+  const currentFolder = folderId && access.settled ? folderById.get(folderId) : undefined
+  /**
+   * The URL decides the page's frame, so an open folder's never waits for the folder to be read. When
+   * it cannot be, the tabs stay as the way back.
+   */
+  const inFolder = folderId !== null && !access.hidden && !foldersQuery.isLoadingError
   const hrefFor = (id: string | null) =>
     folderHref(workspacePath(workspaceId, 'tables'), searchParams, id)
 
@@ -780,7 +784,7 @@ export function TableList({ workspaceId }: TableListProps) {
       label='Location'
       items={folderTrail({
         rootLabel: ROOT_LABEL,
-        chain: folderPath(folderById, folderId),
+        chain: folderPath(folderById, currentFolder?.id ?? null),
         hrefFor,
         drop: drag.crumb,
       })}

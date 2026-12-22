@@ -68,6 +68,10 @@
   align-items: center;
   gap: var(--gap-item) var(--gap-icon);
 }
+/* Holds a record's controls back until it is read, with no box of its own. */
+.controls {
+  display: contents;
+}
 .trail {
   flex: 1 1 0;
   min-inline-size: var(--width-sm);
