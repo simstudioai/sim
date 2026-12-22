@@ -91,9 +91,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
             onRetry={() => void roster.refetch()}
             variant='inline'
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading people...</SettingsEmptyState>
-        )}
+        ) : null}
       </SettingsPanel>
     )
   }

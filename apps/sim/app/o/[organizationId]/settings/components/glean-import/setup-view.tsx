@@ -29,7 +29,6 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useGleanImportSettings,
@@ -69,9 +68,7 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading the setup</SettingsEmptyState>
-      )}
+      ) : null}
     </SettingsPanel>
   )
 }

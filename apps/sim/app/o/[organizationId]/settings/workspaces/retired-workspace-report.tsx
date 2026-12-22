@@ -35,12 +35,12 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useDeleteRetiredWorkspace,
   useRetiredWorkspaceItems,
   useRetiredWorkspaceReport,
 } from '@/hooks/queries/organization-workspaces'
-import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
 const KIND_LABELS: Record<RetiredWorkspaceReportKind, string> = {
   workflow: 'Workflows',
@@ -142,10 +142,6 @@ export function RetiredWorkspaceReport({
     refetch,
   } = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
   const rows = data?.pages.flatMap((page) => page.items) ?? []
-  const loadMoreRef = useLoadMoreSentinel({
-    onLoadMore: fetchNextPage,
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
-  })
   const [action, setAction] = useState<'move' | 'transfer' | 'delete' | null>(null)
   /** Kept across kinds, so items that need each other can move together. */
   const [selected, setSelected] = useState<SelectedItem[]>([])
@@ -257,11 +253,7 @@ export function RetiredWorkspaceReport({
                 isRetrying={isFetching}
                 onRetry={() => void refetch()}
               />
-            ) : isPending ? (
-              <SettingsEmptyState variant='inline'>
-                <span role='status'>Loading items...</span>
-              </SettingsEmptyState>
-            ) : (
+            ) : isPending ? null : (
               <>
                 {error && !isFetchNextPageError && (
                   <SettingsQueryErrorState
@@ -317,17 +309,14 @@ export function RetiredWorkspaceReport({
                     />
                   ))}
                 </SettingsList>
-                {isFetchNextPageError ? (
-                  <SettingsQueryErrorState
-                    error={error}
-                    fallback='Failed to load more items'
-                    isRetrying={isFetchingNextPage}
-                    onRetry={() => void fetchNextPage()}
-                    variant='inline'
-                  />
-                ) : (
-                  <div ref={loadMoreRef} aria-hidden />
-                )}
+                <SettingsListPagination
+                  hasNextPage={hasNextPage}
+                  isFetchingNextPage={isFetchingNextPage}
+                  isFetchNextPageError={isFetchNextPageError}
+                  error={error}
+                  fetchNextPage={fetchNextPage}
+                  fallback='Failed to load more items'
+                />
               </>
             )}
           </>

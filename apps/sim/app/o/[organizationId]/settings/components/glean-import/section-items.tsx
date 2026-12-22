@@ -71,16 +71,14 @@ export function SectionItems({
           aria-label={`Search ${label}`}
         />
       )}
-      {list.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-      ) : list.isError && items.length === 0 ? (
+      {list.isPending ? null : list.isError && items.length === 0 ? (
         <LoadFailed
           message="Couldn't load these items"
           isRetrying={list.isFetching}
           onRetry={() => void list.refetch()}
         />
       ) : items.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No titles match.</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>No titles match</SettingsEmptyState>
       ) : (
         <ul className={cn('flex flex-col', list.isPlaceholderData && 'opacity-60')}>
           {items.slice(0, shown).map((item) => {
@@ -145,7 +143,7 @@ export function SectionItems({
         {hasMore && (
           <Chip onClick={showMore} disabled={list.isFetchingNextPage}>
             {list.isFetchingNextPage
-              ? 'Loading...'
+              ? 'Loading'
               : query || remaining <= 0
                 ? 'Show more'
                 : `Show ${Math.min(remaining, SHOWN_MORE).toLocaleString()} more`}

@@ -13,7 +13,6 @@ import {
   describeLastRun,
   describeOutcomes,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type useGleanOrganizationImport,
@@ -49,9 +48,7 @@ export function OrganizationContent({
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-      )}
+      ) : null}
     </SettingsSection>
   )
 }

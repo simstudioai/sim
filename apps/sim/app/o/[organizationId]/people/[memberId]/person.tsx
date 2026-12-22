@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, Chip, ChipLink } from '@sim/emcn'
+import { ActivityRow, Avatar, Chip, ChipLink } from '@sim/emcn'
 import { ArrowLeft, Workflow } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
@@ -21,10 +21,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { usePerson } from '@/hooks/queries/people'
 
 const SOURCE_NAMES = {
@@ -62,26 +59,26 @@ function describeStartDate(startDate: string): string {
 interface PersonRowsProps {
   organizationId: string
   originQuery: string
+  title: string
   people: readonly PersonSummary[]
   empty: string
 }
 
-function PersonRows({ organizationId, originQuery, people, empty }: PersonRowsProps) {
-  if (!people.length) return <SettingsEmptyState variant='inline'>{empty}</SettingsEmptyState>
+function PersonRows({ organizationId, originQuery, title, people, empty }: PersonRowsProps) {
   const routes = organizationRoutes(organizationId)
   return (
-    <div className={RESOURCE_LIST_STACK}>
+    <SettingsList title={title} empty={empty}>
       {people.map((person) => (
-        <SettingsResourceRow
+        <ActivityRow
           key={person.memberId}
-          icon={<Avatar size='xs' name={person.name} src={person.image} aria-hidden />}
+          density='comfortable'
+          leading={<Avatar size='xs' name={person.name} src={person.image} aria-hidden />}
           title={person.name}
-          description={person.title ?? person.email}
+          detail={person.title ?? person.email}
           href={`${routes.person(person.memberId)}${originQuery}`}
-          clickLabel={`Open ${person.name}`}
         />
       ))}
-    </div>
+    </SettingsList>
   )
 }
 
@@ -148,9 +145,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
             variant='inline'
           />
         )
-      ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-      ) : (
+      ) : !data ? null : (
         <>
           <CredentialDetailHeading
             leading={
@@ -214,27 +209,27 @@ export function Person({ organizationId, memberId }: PersonProps) {
               )}
             </div>
           </DetailSection>
-          <DetailSection title='Reports to'>
+          <PersonRows
+            organizationId={organizationId}
+            originQuery={originQuery}
+            title='Reports to'
+            people={data.chain}
+            empty={data.person.managerMemberId ? 'Manager is suspended' : 'No manager recorded'}
+          />
+          <div className='flex flex-col gap-2'>
             <PersonRows
               organizationId={organizationId}
               originQuery={originQuery}
-              people={data.chain}
-              empty={data.person.managerMemberId ? 'Manager is suspended.' : 'No manager recorded.'}
-            />
-          </DetailSection>
-          <DetailSection
-            title={data.totalReports ? `Direct reports (${data.totalReports})` : 'Direct reports'}
-          >
-            <PersonRows
-              organizationId={organizationId}
-              originQuery={originQuery}
+              title={data.totalReports ? `Direct reports (${data.totalReports})` : 'Direct reports'}
               people={data.reports}
-              empty='No one reports to this person.'
+              empty='No one reports to this person'
             />
             {data.totalReports > data.reports.length && (
-              <ChipLink href={chartHref}>Browse all {data.totalReports} reports</ChipLink>
+              <div className='flex'>
+                <ChipLink href={chartHref}>Browse all {data.totalReports} reports</ChipLink>
+              </div>
             )}
-          </DetailSection>
+          </div>
         </>
       )}
       {editing && data && !data.person.directorySource && (

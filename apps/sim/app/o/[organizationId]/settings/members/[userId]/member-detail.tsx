@@ -82,9 +82,7 @@ export function OrganizationMemberDetail({ userId }: OrganizationMemberDetailPro
             onRetry={() => void query.refetch()}
             variant='inline'
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading member...</SettingsEmptyState>
-        )}
+        ) : null}
       </SettingsPanel>
     )
   }
@@ -389,7 +387,7 @@ function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsPr
   return (
     <SettingsList
       title={grants.data ? `Personal grants (${grants.data.length})` : 'Personal grants'}
-      empty={grants.data ? 'No personal grants' : 'Loading personal grants...'}
+      empty={grants.data ? 'No personal grants' : undefined}
       actions={<ChipLink href={accessHref}>Check access</ChipLink>}
       status={
         grants.isError ? (

@@ -4,7 +4,10 @@ import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Task } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -33,7 +36,7 @@ function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
           disabled={isPending}
           onClick={() => restoreChat(chat.id, { onError: (error) => toast.error(error.message) })}
         >
-          {isPending ? 'Restoring' : 'Restore'}
+          {isPending ? 'Restoring...' : 'Restore'}
         </Chip>
       }
     />
@@ -50,6 +53,8 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
     data: chats = [],
     isLoading,
     error,
+    isFetching,
+    refetch,
   } = useOrganizationMothershipChats(organizationId, 'archived')
   const searchTerm = search.trim().toLowerCase()
   const filtered = chats
@@ -66,7 +71,13 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
       search={{ value: search, onChange: setSearch, placeholder: 'Search deleted chats' }}
     >
       {error ? (
-        <SettingsEmptyState>{error.message}</SettingsEmptyState>
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load deleted chats'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+          variant='inline'
+        />
       ) : isLoading ? null : searchTerm && chats.length > 0 && filtered.length === 0 ? (
         <SettingsEmptyState>No chats match your search</SettingsEmptyState>
       ) : (

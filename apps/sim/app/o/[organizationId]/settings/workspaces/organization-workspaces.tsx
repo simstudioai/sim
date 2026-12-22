@@ -7,12 +7,10 @@ import {
   Chip,
   ChipConfirmModal,
   ChipDropdown,
-  ChipInput,
   ChipLink,
   ChipModalError,
   cn,
 } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
@@ -40,12 +38,12 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
 } from '@/hooks/queries/organization-workspaces'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const GROUP_OPTIONS = [
@@ -157,39 +155,32 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
     isPlaceholderData,
   } = directory
   const workspaces = data?.pages.flatMap((page) => page.workspaces) ?? []
-  const loadMoreRef = useLoadMoreSentinel({
-    onLoadMore: fetchNextPage,
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData,
-  })
 
   const [archiving, setArchiving] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
   const archiveWorkspace = useArchiveOrganizationWorkspace()
 
   return (
     <>
-      <SettingsPanel>
-        <div className='flex items-center gap-2'>
-          <ChipInput
-            icon={Search}
-            className='min-w-0 flex-1'
-            placeholder='Search workspaces or members...'
-            value={params.search}
-            onChange={(event) => setSearch(event.target.value)}
-            maxLength={200}
-            autoComplete='off'
-          />
-          <ChipDropdown
-            value={group}
-            onChange={(value) => {
-              const next = groupOptions.find((option) => option.value === value)
-              if (next) void setParams({ group: next.value })
-            }}
-            options={groupOptions}
-            matchTriggerWidth={false}
-            aria-label='Workspace group'
-          />
-        </div>
-
+      <SettingsPanel
+        search={{
+          value: params.search,
+          onChange: setSearch,
+          placeholder: 'Search workspaces or members',
+          maxLength: 200,
+          trailing: (
+            <ChipDropdown
+              value={group}
+              onChange={(value) => {
+                const next = groupOptions.find((option) => option.value === value)
+                if (next) void setParams({ group: next.value })
+              }}
+              options={groupOptions}
+              matchTriggerWidth={false}
+              aria-label='Workspace group'
+            />
+          ),
+        }}
+      >
         {group === 'inactive' && <InactiveReportToggle organizationId={organizationId} />}
 
         {error && !data ? (
@@ -199,11 +190,7 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
             isRetrying={directory.isFetching}
             onRetry={() => void directory.refetch()}
           />
-        ) : isPending ? (
-          <SettingsEmptyState variant='inline'>
-            <span role='status'>Loading workspaces...</span>
-          </SettingsEmptyState>
-        ) : search && workspaces.length === 0 ? (
+        ) : isPending ? null : search && workspaces.length === 0 ? (
           <SettingsEmptyState variant='inline'>No workspaces match “{search}”</SettingsEmptyState>
         ) : (
           <>
@@ -285,17 +272,14 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                 })}
               </SettingsList>
             </div>
-            {isFetchNextPageError ? (
-              <SettingsQueryErrorState
-                error={error}
-                fallback='Failed to load more workspaces'
-                isRetrying={isFetchingNextPage}
-                onRetry={() => void fetchNextPage()}
-                variant='inline'
-              />
-            ) : (
-              <div ref={loadMoreRef} aria-hidden />
-            )}
+            <SettingsListPagination
+              hasNextPage={hasNextPage && !isPlaceholderData}
+              isFetchingNextPage={isFetchingNextPage}
+              isFetchNextPageError={isFetchNextPageError}
+              error={error}
+              fetchNextPage={fetchNextPage}
+              fallback='Failed to load more workspaces'
+            />
           </>
         )}
       </SettingsPanel>

@@ -69,9 +69,7 @@ export function LiveMemberIntegrations({
       onRetry={() => void inventory.refetch()}
       variant='inline'
     />
-  ) : !inventory.data ? (
-    <SettingsEmptyState variant='inline'>Loading your connections...</SettingsEmptyState>
-  ) : null
+  ) : !inventory.data ? null : null
   const errors = (
     <>
       {policies.error && (

@@ -1,8 +1,9 @@
 'use client'
 
-import { Label, Switch, toast } from '@sim/emcn'
+import { Switch, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useInactiveWorkspaceReport,
   useSetInactiveWorkspaceReport,
@@ -30,10 +31,10 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
   }
 
   return (
-    <div className='flex items-center justify-between gap-3'>
-      <Label htmlFor='inactive-workspace-report'>
-        Email this list to owners and admins monthly
-      </Label>
+    <SettingsRow
+      label='Email this list to owners and admins monthly'
+      htmlFor='inactive-workspace-report'
+    >
       <Switch
         id='inactive-workspace-report'
         checked={report.data?.enabled ?? false}
@@ -45,6 +46,6 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
           )
         }
       />
-    </div>
+    </SettingsRow>
   )
 }

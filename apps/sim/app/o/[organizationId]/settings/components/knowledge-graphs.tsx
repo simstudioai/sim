@@ -16,7 +16,7 @@ import {
 } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useCreateMemorySpace,
@@ -29,7 +29,7 @@ interface KnowledgeGraphsProps {
 }
 
 export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
-  const { data, isLoading, error } = useMemorySpaces(organizationId)
+  const { data, isLoading, error, isFetching, refetch } = useMemorySpaces(organizationId)
   const select = useSelectMemorySpace(organizationId)
   const [creating, setCreating] = useState(false)
   return (
@@ -44,10 +44,14 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
       ]}
     >
       {error ? (
-        <SettingsEmptyState>{error.message}</SettingsEmptyState>
-      ) : isLoading ? (
-        <SettingsEmptyState>Loading knowledge graphs...</SettingsEmptyState>
-      ) : (
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load knowledge graphs'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+          variant='inline'
+        />
+      ) : isLoading ? null : (
         <SettingsList title='Knowledge graphs' empty='No knowledge graphs yet'>
           {data?.spaces.map((space) => {
             const active = space.id === data.activeSpaceId

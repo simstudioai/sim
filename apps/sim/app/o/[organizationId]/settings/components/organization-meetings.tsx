@@ -1,13 +1,11 @@
 'use client'
 
-import { Label, Switch, toast } from '@sim/emcn'
+import { Switch, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useMeetingSettings, useUpdateMeetingSettings } from '@/hooks/queries/meeting-settings'
 
@@ -38,9 +36,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
             isRetrying={isFetching}
             onRetry={() => void refetch()}
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading meeting settings</SettingsEmptyState>
-        )}
+        ) : null}
       </SettingsPanel>
     )
   }
@@ -48,40 +44,42 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
   return (
     <SettingsPanel>
       <SettingsSection label='Sharing'>
-        <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='meeting-transcript-sharing'>Include transcripts in shared meetings</Label>
+        <SettingsRow
+          label='Include transcripts in shared meetings'
+          htmlFor='meeting-transcript-sharing'
+        >
           <Switch
             id='meeting-transcript-sharing'
             checked={settings.transcriptSharing}
             onCheckedChange={(transcriptSharing) => void save({ transcriptSharing })}
             disabled={update.isPending}
           />
-        </div>
+        </SettingsRow>
       </SettingsSection>
       <SettingsSection label='Recording'>
         <div className='flex flex-col gap-4'>
-          <div className='flex items-center justify-between gap-3'>
-            <Label htmlFor='meeting-consent-reminder'>
-              Remind people to let others know before recording
-            </Label>
+          <SettingsRow
+            label='Remind people to let others know before recording'
+            htmlFor='meeting-consent-reminder'
+          >
             <Switch
               id='meeting-consent-reminder'
               checked={settings.consentReminder}
               onCheckedChange={(consentReminder) => void save({ consentReminder })}
               disabled={update.isPending}
             />
-          </div>
-          <div className='flex items-center justify-between gap-3'>
-            <Label htmlFor='meeting-transcript-refinement'>
-              Transcribe meetings again after they end, for a more accurate transcript
-            </Label>
+          </SettingsRow>
+          <SettingsRow
+            label='Transcribe meetings again after they end, for a more accurate transcript'
+            htmlFor='meeting-transcript-refinement'
+          >
             <Switch
               id='meeting-transcript-refinement'
               checked={settings.transcriptRefinement}
               onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
               disabled={update.isPending}
             />
-          </div>
+          </SettingsRow>
         </div>
       </SettingsSection>
     </SettingsPanel>

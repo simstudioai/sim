@@ -9,7 +9,6 @@ import {
   describeLinkReason,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useGleanOrganizationResults } from '@/hooks/queries/glean-import'
 
 interface LinkResultsModalProps {
@@ -61,9 +60,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
               isRetrying={results.isFetching}
               onRetry={() => void results.refetch()}
             />
-          ) : (
-            <SettingsEmptyState variant='inline'>Loading the links</SettingsEmptyState>
-          )}
+          ) : null}
         </div>
       </ChipModalBody>
     </ChipModal>

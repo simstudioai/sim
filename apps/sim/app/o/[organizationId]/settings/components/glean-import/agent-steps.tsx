@@ -9,7 +9,6 @@ import { workspaceResourcePath } from '@/lib/resources'
 import { describeAgentStep } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useGleanImportItems, useUpdateGleanImportItem } from '@/hooks/queries/glean-import'
@@ -136,9 +135,7 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
   return (
     <div className='flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3'>
       <p className='text-caption text-pretty text-[var(--text-muted)]'>{how}</p>
-      {lists.every(({ list }) => list.isPending) ? (
-        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-      ) : (
+      {lists.every(({ list }) => list.isPending) ? null : (
         <ul ref={listRef} className='flex flex-col'>
           {lists.map(({ name, list }) => (
             <Fragment key={name}>

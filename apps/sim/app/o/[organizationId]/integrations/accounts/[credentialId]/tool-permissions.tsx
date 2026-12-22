@@ -99,9 +99,7 @@ export function AccountToolPermissionsContent({
           onRetry={() => void query.refetch()}
           variant='inline'
         />
-      ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading tool permissions...</SettingsEmptyState>
-      ) : (
+      ) : !data ? null : (
         <div className='flex flex-col gap-7'>
           {(showHeading || !data.canAutoApprove || !data.account.active) && (
             <div className='flex flex-col gap-3'>

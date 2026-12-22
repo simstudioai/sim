@@ -110,28 +110,28 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
           <OverflowText
             label={person.name}
             focusTarget='nearest-interactive'
-            className='text-base font-medium text-[var(--text-primary)]'
+            className='text-sm text-[var(--text-primary)]'
           />
           <OverflowText
             label={person.title || person.email}
-            className='text-sm text-[var(--text-secondary)]'
+            className='text-sm text-[var(--text-muted)]'
           />
         </span>
       </span>
-      <span className='relative mx-3 flex h-8 min-w-0 shrink-0 items-center justify-between gap-2 border-t border-[var(--border)] text-caption text-[var(--text-secondary)]'>
+      <span className='relative mx-3 flex h-8 min-w-0 shrink-0 items-center justify-between gap-2 border-t border-[var(--border)] text-caption text-[var(--text-muted)]'>
         <OverflowText label={label} />
         <span className='flex shrink-0 items-center gap-1 text-[var(--text-body)]'>
           {focused ? (
             <>
               View profile
-              <ArrowUpRight className='size-3.5' />
+              <ArrowUpRight className='size-[14px]' />
             </>
           ) : (
             <>
               {reportCount === undefined
                 ? 'Explore team'
                 : `${reportCount} report${reportCount === 1 ? '' : 's'}`}
-              <ChevronRight className='size-3.5' />
+              <ChevronRight className='size-[14px]' />
             </>
           )}
         </span>
@@ -200,7 +200,7 @@ function TeamFrame({ data }: NodeProps<TeamNode>) {
         position={Position.Top}
         className='pointer-events-none size-0! min-h-0! min-w-0! border-0! opacity-0'
       />
-      <div className='flex h-8 items-center px-4 text-caption text-[var(--text-secondary)]'>
+      <div className='flex h-8 items-center px-4 text-caption text-[var(--text-muted)]'>
         {data.label}
       </div>
     </div>

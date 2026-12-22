@@ -199,18 +199,21 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
               .reverse()
               .map((manager) => (
                 <Fragment key={manager.memberId}>
-                  <ChevronRight aria-hidden className='size-3 shrink-0 text-[var(--text-muted)]' />
+                  <ChevronRight
+                    aria-hidden
+                    className='size-[14px] shrink-0 text-[var(--text-icon)]'
+                  />
                   <Chip onClick={(event) => focusPerson(manager.memberId, event)}>
                     {manager.name}
                   </Chip>
                 </Fragment>
               ))}
-            <ChevronRight aria-hidden className='size-3 shrink-0 text-[var(--text-muted)]' />
+            <ChevronRight aria-hidden className='size-[14px] shrink-0 text-[var(--text-icon)]' />
             <h2
               ref={setCurrentPerson}
               tabIndex={-1}
               aria-current='page'
-              className='shrink-0 rounded-sm font-medium text-[var(--text-body)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+              className='shrink-0 rounded-sm text-[var(--text-body)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]'
             >
               {branch.person.name}
             </h2>
@@ -228,7 +231,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             className={
               branch.totalReports > 0 && branch.totalReports <= size
                 ? 'sr-only'
-                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-sm text-[var(--text-secondary)]'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'
             }
             aria-live='polite'
           >

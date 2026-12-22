@@ -24,7 +24,6 @@ import {
   blockedReason,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
@@ -103,9 +102,7 @@ function ProblemItems({
             isRetrying={list.isFetching}
             onRetry={() => void list.refetch()}
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-        )}
+        ) : null}
       </li>
     )
   }

@@ -138,7 +138,7 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: update.isPending ? 'Saving' : 'Save',
+          label: update.isPending ? 'Saving...' : 'Save',
           disabled: update.isPending,
           onClick: save,
         }}

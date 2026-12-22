@@ -60,7 +60,7 @@ function ImportIssueList({ result, spreadsheet }: ImportIssueListProps) {
       ref={listRef}
       {...scrollFadeAttributes(edges)}
       className={cn(
-        'max-h-[200px] overflow-y-auto rounded-sm border border-[var(--border)] p-2',
+        'max-h-50 overflow-y-auto rounded-sm border border-[var(--border)] p-2',
         scrollFadeClass
       )}
     >
@@ -239,7 +239,7 @@ function SourceImportModal({
             <ChipModalField type='custom' title='Preview'>
               {() => (
                 <div className='flex flex-col gap-2 text-sm'>
-                  <p className='font-medium text-[var(--text-body)]'>
+                  <p className='text-[var(--text-body)]'>
                     {done
                       ? 'No profiles to update.'
                       : `${countLabel(preview.updated, 'profile')} will be updated.`}

@@ -101,7 +101,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   )
     return (
       <SettingsPanel back={back} title='Connection'>
-        <SettingsEmptyState variant='inline'>Loading connection</SettingsEmptyState>
+        null
       </SettingsPanel>
     )
   if (
@@ -208,9 +208,7 @@ function SourceDetailContent({
           fallback='Could not load integration status'
           variant='inline'
         />
-      ) : integrations.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading integration status</SettingsEmptyState>
-      ) : null}
+      ) : integrations.isPending ? null : null}
       {integrations.data?.find((item) => item.connectorType === connector.connectorType)
         ?.approved === false && (
         <SettingsResourceRow

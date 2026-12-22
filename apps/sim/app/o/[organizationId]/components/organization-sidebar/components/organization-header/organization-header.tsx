@@ -186,7 +186,7 @@ export function OrganizationHeader({
                     aria-label='Change organization logo'
                     aria-busy={isUploadingLogo}
                     textValue='Change organization logo'
-                    className='h-auto shrink-0 p-0 focus-visible:opacity-70 hover-hover:opacity-70'
+                    className='h-auto shrink-0 p-0'
                     disabled={isUploadingLogo}
                     onSelect={(event) => {
                       event.preventDefault()
@@ -230,7 +230,7 @@ export function OrganizationHeader({
                 <DropdownMenuItem
                   aria-label='Rename organization'
                   textValue='Rename organization'
-                  className='h-auto min-w-0 p-0 focus-visible:opacity-70 hover-hover:opacity-70'
+                  className='h-auto min-w-0 p-0'
                   onSelect={(event) => {
                     event.preventDefault()
                     setDraftName(organizationName)

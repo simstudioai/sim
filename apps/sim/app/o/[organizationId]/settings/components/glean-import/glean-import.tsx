@@ -105,9 +105,7 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading your import</SettingsEmptyState>
-      )}
+      ) : null}
     </SettingsPanel>
   )
 }
@@ -422,9 +420,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
             for (const load of loads) if (load.isError) void load.refetch()
           }}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading your items</SettingsEmptyState>
-      )
+      ) : null
     }
     if (screen === 'importing' && run) {
       return (

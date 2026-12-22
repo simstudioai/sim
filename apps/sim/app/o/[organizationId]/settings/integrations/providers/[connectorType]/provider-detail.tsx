@@ -20,10 +20,7 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationSlackAccountRemoval } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-removal'
 import { OrganizationSlackAccountSetup } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-setup'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -173,12 +170,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
         />
       </SettingsPanel>
     )
-  if (overview.isPending)
-    return (
-      <SettingsPanel {...panel}>
-        <SettingsEmptyState variant='inline'>Loading integration</SettingsEmptyState>
-      </SettingsPanel>
-    )
+  if (overview.isPending) return <SettingsPanel {...panel}>null</SettingsPanel>
 
   const connections =
     sources.data?.filter(
@@ -208,17 +200,15 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
       <SettingsList
         title='Connections'
         empty={
-          sources.isPending
-            ? 'Loading connections'
-            : sources.hasNextPage
-              ? undefined
-              : sourceSearch
-                ? 'No matching connections'
-                : unavailable
-                  ? `${meta.name} must be configured for this deployment before you can add a connection.`
-                  : !approved
-                    ? 'Activate this integration to add a connection.'
-                    : labels.empty
+          sources.isPending || sources.hasNextPage
+            ? undefined
+            : sourceSearch
+              ? 'No matching connections'
+              : unavailable
+                ? `${meta.name} must be configured for this deployment before you can add a connection.`
+                : !approved
+                  ? 'Activate this integration to add a connection.'
+                  : labels.empty
         }
         status={
           sources.isError && !sources.isFetchNextPageError ? (
