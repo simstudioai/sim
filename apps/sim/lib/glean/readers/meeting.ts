@@ -406,6 +406,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
     failed: Recording[]
   }> => {
     const problems = new Map<string, number>()
+    let missing = 0
     const readBatch = async (batch: Recording[]) => {
       const opened: Transcript[] = []
       const gone: Recording[] = []
@@ -422,7 +423,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           if (purpose === 'read')
             throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
           failed.push(recording)
-          problems.set('missing_document', (problems.get('missing_document') ?? 0) + 1)
+          missing++
           continue
         }
         if (document.problemType) {
@@ -452,6 +453,10 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         const result = await lookup('read_document', () => readBatch(batch), batch.length)
         return result ?? { opened: [], gone: [], refused: [], failed: batch }
       })
+      // A reply missing every requested URL cannot establish even a partial listing.
+      if (missing > 0 && missing === listed.length) {
+        throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
+      }
       return {
         opened: read.flatMap(({ opened }) => opened),
         gone: read.flatMap(({ gone }) => gone),
@@ -459,6 +464,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         failed: read.flatMap(({ failed }) => failed),
       }
     } finally {
+      if (missing) problems.set('missing_document', missing)
       if (problems.size > 0) {
         logger.warn('Glean could not open meeting transcripts', {
           recordings: listed.length,

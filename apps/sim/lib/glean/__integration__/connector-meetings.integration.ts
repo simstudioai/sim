@@ -789,10 +789,13 @@ describe('meetings', () => {
       expect(pairsOf(page)).toEqual([pair(1)])
     })
 
-    it('keeps the next batch when a transcript tool call fails', async () => {
+    it.each([
+      ['fails', toolFailure('Internal error')],
+      ['returns no documents', toolText('documents[0]:')],
+    ] as const)('keeps the next batch when a transcript tool call %s', async (_, reply) => {
       fill(11)
       glean.overrides.set('read_document', ({ urls }) =>
-        (urls as string[]).length === 10 ? toolFailure('Internal error') : undefined
+        (urls as string[]).length === 10 ? reply : undefined
       )
       const page = await openSession().discover('meeting', {})
       expect(page).toMatchObject({ coverage: 'since', unopened: 10 })
