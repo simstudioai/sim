@@ -98,9 +98,18 @@
   --text-xs: 11px;
   --text-xs--line-height: 1.5;
   --text-caption: 12px;
+  /**
+   * The platform's control type: 13/18 for button labels, menu items, a settings
+   * row's description and a field's label (`text-control`).
+   */
+  --text-control: 13px;
+  --text-control--line-height: 18px;
   --text-small: 13px;
   --text-base: 15px;
   --text-md: 16px;
+
+  /** Reading leading for 14px prose (chat, dialog descriptions, the composer): `leading-body`. */
+  --leading-body: 22px;
 
   /**
    * Hairline scale key. Overriding `spacing` rather than `width`/`height` keeps
@@ -151,14 +160,18 @@
   --color-gray-900: #171717;
 
   /**
-   * The platform's radii: a control's corner (6px) for `md` and `lg` alike, a
-   * popup's (10px) for `xl`; `2xl` is Tailwind's 16px, the dialog's.
+   * The platform's radii: an item's corner (6px: menu rows, tooltips, tags) for
+   * `md`, a control's (8px: buttons, chips, fields, triggers) for `lg`, a menu's or
+   * popover's (10px) for `xl`, a card's (12px) for `card`; `2xl` is Tailwind's
+   * 16px, the dialog's, and `composer` the chat composer's 20px.
    */
   --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
-  --radius-lg: 6px;
+  --radius-lg: 8px;
   --radius-xl: 10px;
+  --radius-card: 12px;
+  --radius-composer: 20px;
 
   /**
    * These names intentionally match the app's own `:root` custom properties, so
@@ -171,6 +184,7 @@
   --shadow-subtle: var(--shadow-subtle);
   --shadow-medium: var(--shadow-medium);
   --shadow-overlay: var(--shadow-overlay);
+  --shadow-tooltip: var(--shadow-tooltip);
   --shadow-kbd: var(--shadow-kbd);
   --shadow-kbd-sm: var(--shadow-kbd-sm);
   --shadow-card: var(--shadow-card);
@@ -320,9 +334,10 @@
   --terminal-height: 206px; /* TERMINAL_HEIGHT.DEFAULT */
   --output-panel-width: 560px; /* OUTPUT_PANEL_WIDTH.DEFAULT */
   /**
-   * Neutral border and divider thickness. Standard-density displays cannot draw
-   * a sub-pixel line crisply, so they keep a full pixel; the hidpi override below
-   * thins it. Consumed by Tailwind's `border*`, `divide-*`, and `h-px`/`w-px`.
+   * Neutral border and divider thickness: one CSS pixel, as the platform draws it.
+   * Line weight comes from the colour (`--border` for dividers, `--border-control`
+   * for a control's or popup's edge). Consumed by Tailwind's `border*`,
+   * `divide-*`, and `h-px`/`w-px`.
    */
   --border-width: 1px;
 
@@ -346,13 +361,14 @@
 }
 
 /**
- * One device pixel on high-density displays. Browsers floor a border to whole
- * device pixels, so every value in (0, 1px) collapses to this same hairline and
- * the next drawable step is a full 1px — i.e. double. Line weight between those
- * two is therefore tuned on `--border`, never here.
+ * The workflow canvas keeps its pre-reskin hairline: one device pixel on
+ * high-density displays (browsers floor a border to whole device pixels, so every
+ * value in (0, 1px) draws the same hairline).
  */
 @media (min-resolution: 2dppx) {
-  :root {
+  .workflow-container,
+  .preview-mode,
+  .workflow-palette {
     --border-width: 0.5px;
   }
 }
@@ -562,13 +578,15 @@ html[data-sim-desktop-title-bar="inset"]
     /* The platform's popup surface: menus, popovers, dialogs, toasts. */
     --surface-popup: #ffffff;
 
-    /* Primary button fill: solid ink, a step darker on hover. */
+    /* Primary button fill: the body ink (80% black), solid ink on hover. */
     --surface-primary: #3b3b3b;
     --surface-primary-hover: #0a0a0a;
-    /* A switch's tracks. The unchecked track holds 3:1 against the page and bands
-       (WCAG non-text contrast), so an off switch still reads as a control. */
+    /* A switch's tracks: the accent when on, the divider tint when off. */
     --switch-checked: #0066cc;
-    --switch-unchecked: #858585;
+    --switch-unchecked: #0000000f;
+    --switch-thumb: #ffffff;
+    --switch-thumb-checked: #ffffff;
+    --switch-thumb-edge: #00000014;
     /* A destructive action's fill, under white text at AA (4.5:1) in both themes. */
     --destructive-fill: #c83232;
 
@@ -577,7 +595,8 @@ html[data-sim-desktop-title-bar="inset"]
        unlayered :root above) so `.dark` can override them. */
     --shadow-subtle: 0 1px 2px #0000000a; /* a control raised off its track */
     --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
-    --shadow-overlay: 0 24px 48px -12px #0000001f; /* modals */
+    --shadow-overlay: 0 20px 48px -12px #0000001f; /* modals */
+    --shadow-tooltip: 0 2px 6px #00000026; /* tooltips */
     --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
     --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
     --shadow-card: 0 1px 2px #0000000a;
@@ -587,17 +606,17 @@ html[data-sim-desktop-title-bar="inset"]
      */
     --shadow-ambient: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a;
 
-    --workflow-edge: #e0e0e0; /* workflow handles/edges - matches --border */
+    --workflow-edge: #e0e0e0; /* workflow handles/edges */
 
-    /* Text - neutral */
-    --text-primary: #191919;
-    --text-secondary: #6b6b6b;
-    --text-tertiary: #6b6b6b;
-    --text-muted: #6b6b6b;
-    --text-subtle: #6b6b6b;
-    --text-body: #191919;
-    --text-icon: #6b6b6b;
-    --text-icon-muted: #6b6b6b;
+    /* Text - neutral: the body ink is 80% black, the muted ink 60%, on white. */
+    --text-primary: #3b3b3b;
+    --text-secondary: #6c6c6c;
+    --text-tertiary: #6c6c6c;
+    --text-muted: #6c6c6c;
+    --text-subtle: #6c6c6c;
+    --text-body: #3b3b3b;
+    --text-icon: #6c6c6c;
+    --text-icon-muted: #6c6c6c;
 
     /* Shared ThinkingLoader ink treatment. */
     --thinking-ink-current: #2c2c2c;
@@ -609,9 +628,12 @@ html[data-sim-desktop-title-bar="inset"]
     --text-muted-inverse: #9e9e9e;
     --text-error: #c83232;
 
-    /* Borders / dividers */
-    --border: #e0e0e0;
+    /* Lines. Translucent, so a line keeps its weight on a tinted band or card. */
+    --border: #0000000f; /* dividers, cards, section rules: 6% black */
+    --border-control: #0000001f; /* a control's or popup's edge (fields, outlined buttons, menus, dialogs): 12% black */
     --border-success: #e0e0e0;
+    /* The keyboard focus ring: 30% ink. */
+    --focus-ring: #0a0a0a4d;
 
     /** Legacy neutral-border aliases. New work should use --border. */
     --border-1: var(--border);
@@ -635,6 +657,8 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Tooltip (true inversion: always opposite of page) */
     --tooltip-bg: #191919;
+    --tooltip-text: #ffffff;
+    --tooltip-kbd: #cacaca;
 
     /* Utility */
     --white: #ffffff;
@@ -645,7 +669,7 @@ html[data-sim-desktop-title-bar="inset"]
     --code-line-number: #737373;
 
     /* Workspace: additional text */
-    --text-placeholder: #6b6b6b;
+    --text-placeholder: #6c6c6c;
     --text-success: #0066cc;
 
     /* Status / semantic colors */
@@ -666,15 +690,15 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-success-text: #15803d;
     --badge-error-bg: #c832321a;
     --badge-error-text: #c83232;
-    --badge-gray-bg: #f1f1f1;
-    --badge-gray-text: #6b6b6b;
+    --badge-gray-bg: #f5f5f5;
+    --badge-gray-text: #6c6c6c;
     --badge-blue-bg: #ebf3fb;
     --badge-blue-text: #0066cc;
     --badge-blue-secondary-bg: #bae6fd;
     --badge-blue-secondary-text: #075985;
     --badge-purple-bg: #7c3aed1a;
     --badge-purple-text: #7c3aed;
-    --badge-orange-bg: #fff1e1;
+    --badge-orange-bg: #fff2e9;
     --badge-orange-text: #c2410c;
     --badge-amber-bg: #fde68a;
     --badge-amber-text: #854d0e;
@@ -718,22 +742,25 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-popup: #242424;
 
     --surface-primary: #e6e6e6;
-    --surface-primary-hover: #ffffff;
+    --surface-primary-hover: #d4d4d4;
     --switch-checked: #8abeff;
-    --switch-unchecked: #787878;
+    --switch-unchecked: #242424;
+    --switch-thumb: #b0b0b0;
+    --switch-thumb-checked: #141414;
+    --switch-thumb-edge: #383838;
     --destructive-fill: #d13b3b;
 
     --workflow-edge: #454545; /* workflow handles/edges */
 
     /* Text */
-    --text-primary: #f0f0f0;
-    --text-secondary: #a8a8a8;
-    --text-tertiary: #a8a8a8;
-    --text-muted: #a8a8a8;
-    --text-subtle: #a8a8a8;
-    --text-body: #f0f0f0;
-    --text-icon: #a8a8a8;
-    --text-icon-muted: #a8a8a8;
+    --text-primary: #e6e6e6;
+    --text-secondary: #b0b0b0;
+    --text-tertiary: #b0b0b0;
+    --text-muted: #b0b0b0;
+    --text-subtle: #b0b0b0;
+    --text-body: #e6e6e6;
+    --text-icon: #b0b0b0;
+    --text-icon-muted: #b0b0b0;
 
     /* Shared ThinkingLoader ink treatment. */
     --thinking-ink-current: #d6d6d6;
@@ -745,9 +772,11 @@ html[data-sim-desktop-title-bar="inset"]
     --text-muted-inverse: #767676;
     --text-error: #f09a9a;
 
-    /* Borders / dividers */
+    /* Lines */
     --border: #383838;
+    --border-control: #383838;
     --border-success: #575757;
+    --focus-ring: #8abeff;
 
     /** Legacy neutral-border aliases. New work should use --border. */
     --border-1: var(--border);
@@ -769,17 +798,19 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Tooltip (true inversion: always opposite of page) */
     --tooltip-bg: #303030;
+    --tooltip-text: #e6e6e6;
+    --tooltip-kbd: #b0b0b0;
 
     /* Utility */
     --white: #ffffff;
 
     /* Code editor (dark mode overrides) */
     --code-bg: #1f1f1f;
-    --code-foreground: #f0f0f0;
+    --code-foreground: #e6e6e6;
     --code-line-number: #a8a8a8;
 
     /* Workspace text */
-    --text-placeholder: #9e9e9e;
+    --text-placeholder: #a8a8a8;
     --text-success: #8abeff;
 
     /* Status / semantic (dark overrides where needed) */
@@ -801,7 +832,7 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-error-bg: #f09a9a1f;
     --badge-error-text: #f09a9a;
     --badge-gray-bg: #ffffff0f;
-    --badge-gray-text: #a8a8a8;
+    --badge-gray-text: #b0b0b0;
     --badge-blue-bg: #8abeff1f;
     --badge-blue-text: #8abeff;
     --badge-blue-secondary-bg: rgba(51, 180, 255, 0.2);
@@ -838,7 +869,8 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Shadow scale - dark */
     --shadow-medium: 0 10px 15px -3px #0006;
-    --shadow-overlay: 0 24px 48px -12px #0009;
+    --shadow-overlay: 0 20px 48px -12px #0006;
+    --shadow-tooltip: 0 2px 8px #00000033;
     --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 2px 6px #0006;
   }
 }
@@ -954,6 +986,11 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-primary-hover: #434343;
     --switch-checked: #1a1a1a;
     --switch-unchecked: #858585;
+    --switch-thumb: var(--surface-2);
+    --switch-thumb-checked: var(--surface-2);
+    --switch-thumb-edge: transparent;
+    --border-control: var(--border);
+    --focus-ring: var(--brand-blue);
   }
   .dark :is(.workflow-container, .preview-mode, .workflow-palette) {
     --bg: #1b1b1b;
@@ -1050,6 +1087,11 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-primary-hover: #cccccc;
     --switch-checked: #e6e6e6;
     --switch-unchecked: #787878;
+    --switch-thumb: var(--surface-2);
+    --switch-thumb-checked: var(--surface-2);
+    --switch-thumb-edge: transparent;
+    --border-control: var(--border);
+    --focus-ring: var(--brand-blue);
   }
 }
 
