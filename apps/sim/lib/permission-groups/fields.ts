@@ -325,7 +325,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys.',
+    hint: 'Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',
@@ -577,7 +577,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-meeting-recording',
     label: 'Meeting Notes',
     category: 'Modules',
-    hint: 'Revoke meeting recording. Members cannot record a meeting.',
+    hint: 'Prevent members from recording meetings.',
     flag: 'meetings',
   }),
   /**
@@ -607,7 +607,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-browser-telemetry',
     label: 'Browser Telemetry',
     category: 'Privacy',
-    hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
+    hint: "Stop members' browsers from sending performance and error diagnostics to Sim.",
   }),
   /**
    * A grant rather than a restriction: off unless a group turns it on. Read by
@@ -627,7 +627,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-browser-saved-logins',
     label: 'Agent Sign-In',
     category: 'Credentials & Access',
-    hint: "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser.",
+    hint: "Prevent Chat from filling logins members saved in Sim's desktop browser.",
   }),
 } satisfies Record<string, PermissionGroupField>
 

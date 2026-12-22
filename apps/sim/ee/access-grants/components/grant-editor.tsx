@@ -517,8 +517,7 @@ function GrantForm({
         >
           <div className='flex flex-col gap-3'>
             <p className='text-small text-[var(--text-muted)]'>
-              A grant only turns on items the person's permission group marks Can request. Items it
-              marks Unavailable stay off.
+              Grants unlock only items a permission group marks Can request.
             </p>
             {access.blacklistedProviders.isPending && planned.length > 0 ? (
               <SettingsEmptyState variant='inline'>Loading items...</SettingsEmptyState>

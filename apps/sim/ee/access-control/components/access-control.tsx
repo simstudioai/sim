@@ -206,8 +206,8 @@ export function AccessControl({
     return (
       <SettingsEmptyState>
         {!organizationId
-          ? "Access Control applies to organization workspaces. This workspace isn't part of an organization."
-          : 'Only organization admins on Enterprise plans can manage Access Control settings.'}
+          ? "Permission groups apply to organization workspaces. This workspace isn't part of an organization."
+          : 'Only organization admins on Enterprise plans can manage permission groups.'}
       </SettingsEmptyState>
     )
   }
@@ -277,9 +277,9 @@ export function AccessControl({
         open={showCreateModal}
         onOpenChange={handleCloseCreateModal}
         size='sm'
-        srTitle='Create Permission Group'
+        srTitle='Create permission group'
       >
-        <ChipModalHeader onClose={handleCloseCreateModal}>Create Permission Group</ChipModalHeader>
+        <ChipModalHeader onClose={handleCloseCreateModal}>Create permission group</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
             type='input'
