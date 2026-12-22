@@ -210,6 +210,7 @@ def build_analyzer() -> AnalyzerEngine:
     _register_common_recognizers(analyzer)
     return analyzer
 
+
 # Every entity the spaCy NER recognizers can actually produce. A request touching
 # any of these must run spaCy; a request naming only non-NER (regex/checksum)
 # entities can skip it. The registry's SpacyRecognizers CLAIM every entity in
@@ -236,6 +237,7 @@ def _producible_ner_entities(analyzer: AnalyzerEngine) -> frozenset:
             if entity:
                 producible.add(entity)
     return frozenset(producible)
+
 
 # Presidio's BatchAnalyzerEngine defaults nlp.pipe to batch_size=1, so a 2000-text
 # request runs 2000 separate spaCy forward passes.

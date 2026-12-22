@@ -60,6 +60,7 @@ ANALYSIS_BUDGET_SECONDS = float(os.environ.get("PII_ANALYSIS_BUDGET_SECONDS", "2
 # together they spend no more than this.
 CUSTOM_PATTERN_BUDGET_SECONDS = 60
 
+
 def _restart() -> None:
     """End this process (gracefully, as a deploy would) so the orchestrator starts a
     fresh one, rather than keep accepting requests no worker can run."""

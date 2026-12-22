@@ -154,11 +154,12 @@ class WorkerPool:
 
     Each worker is replaced after at least a random count of units between half and
     one and a half times `units_per_worker`: a worker that falls due while another is
-    being replaced keeps serving until that replacement has loaded. A pool of one worker never replaces it: while
-    its replacement loaded the models, nothing could run. A worker that takes longer
-    than `start_timeout` to start or `unit_timeout` to run one unit is stuck, and is
-    killed and replaced. When replacements keep failing to start, the pool calls
-    `unrecoverable`, which should end the process so it is restarted whole."""
+    being replaced keeps serving until that replacement has loaded. A pool of one
+    worker never replaces it: while its replacement loaded the models, nothing could
+    run. A worker that takes longer than `start_timeout` to start or `unit_timeout` to
+    run one unit is stuck, and is killed and replaced. When replacements keep failing
+    to start, the pool calls `unrecoverable`, which should end the process so it is
+    restarted whole."""
 
     def __init__(
         self,
