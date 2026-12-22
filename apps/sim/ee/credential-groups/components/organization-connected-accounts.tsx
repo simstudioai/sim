@@ -1,11 +1,12 @@
 'use client'
 
-import { Chip, ChipSwitch } from '@sim/emcn'
+import { ChipSwitch } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { OrganizationAccountPeople } from '@/ee/credential-groups/components/organization-account-people'
 import { OrganizationAccountProviders } from '@/ee/credential-groups/components/organization-account-providers'
 import { OrganizationAccountWorkspaceAccess } from '@/ee/credential-groups/components/organization-account-workspace-access'
@@ -30,7 +31,7 @@ export function OrganizationConnectedAccounts({
     return (
       <SettingsQueryErrorState
         error={error}
-        fallback='Failed to load Credential Groups'
+        fallback='Failed to load credential groups'
         isRetrying={accounts.isFetching || ensure.isPending}
         onRetry={() => {
           ensure.reset()
@@ -40,21 +41,24 @@ export function OrganizationConnectedAccounts({
     )
   if (!accounts.data) return null
   if (!accounts.data.canManage)
-    return <SettingsEmptyState>An organization admin manages Credential Groups.</SettingsEmptyState>
+    return <SettingsEmptyState>An organization admin manages credential groups.</SettingsEmptyState>
   const group = accounts.data.credentialGroup
   if (!group)
     return (
-      <div className='flex flex-col gap-4'>
-        <p className='text-caption text-[var(--text-muted)]'>
+      <SettingsPanel
+        actions={[
+          {
+            text: 'Set up credential groups',
+            disabled: ensure.isPending,
+            onSelect: () => ensure.mutate({ organizationId }),
+          },
+        ]}
+      >
+        <SettingsEmptyState>
           Share connected accounts across your organization. Workspaces have no access until you
           allow them.
-        </p>
-        <div>
-          <Chip disabled={ensure.isPending} onClick={() => ensure.mutate({ organizationId })}>
-            Set up Credential Groups
-          </Chip>
-        </div>
-      </div>
+        </SettingsEmptyState>
+      </SettingsPanel>
     )
   return (
     <div className='flex flex-col gap-8'>
