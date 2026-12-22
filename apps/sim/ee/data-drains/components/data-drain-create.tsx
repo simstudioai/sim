@@ -15,11 +15,7 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { SettingRow } from '@/ee/components/setting-row'
 import { DESTINATION_FORM_REGISTRY } from '@/ee/data-drains/destinations/registry'
 import { useCreateDataDrain } from '@/ee/data-drains/hooks/data-drains'
-import {
-  CADENCE_OPTIONS,
-  DESTINATION_OPTIONS,
-  SOURCE_OPTIONS,
-} from '@/ee/data-drains/labels'
+import { CADENCE_OPTIONS, DESTINATION_OPTIONS, SOURCE_OPTIONS } from '@/ee/data-drains/labels'
 import type { CADENCE_TYPES, SOURCE_TYPES } from '@/ee/data-drains/lib/types'
 import { DESTINATION_TYPES } from '@/ee/data-drains/lib/types'
 
