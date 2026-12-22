@@ -34,6 +34,7 @@ package-lock.json
 /build
 /dist
 **/dist/
+/apps/extension/dist-new-tab/
 **/standalone/
 sim-standalone.tar.gz
 

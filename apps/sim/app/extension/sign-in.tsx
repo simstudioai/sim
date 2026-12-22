@@ -5,6 +5,7 @@ import { SIM_LINK_DRAFT_PATH } from '@sim/browser-extension-protocol'
 import { Chip, ChipLink } from '@sim/emcn'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
+import { SIM_NEW_TAB_PATH } from '@/lib/navigation/browser-extension'
 import { preserveLinkDraft } from '@/app/extension/create-link/destination'
 import { refreshSessionQuery } from '@/hooks/queries/session'
 import { useHydrated } from '@/hooks/use-hydrated'
@@ -46,6 +47,7 @@ interface ExtensionSignInProps {
 
 function PanelSignIn({ expectedUserId }: ExtensionSignInProps) {
   const router = useRouter()
+  const newTab = usePathname() === SIM_NEW_TAB_PATH
   const queryClient = useQueryClient()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -92,7 +94,7 @@ function PanelSignIn({ expectedUserId }: ExtensionSignInProps) {
     <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-small text-[var(--text-body)]'>
       <h1 className='text-lg'>Sign in to Sim</h1>
       <ChipLink
-        href='/login?callbackUrl=%2Fextension'
+        href={newTab ? '/login?callbackUrl=%2Fhome' : '/login?callbackUrl=%2Fextension'}
         target='_blank'
         rel='noopener noreferrer'
         variant='primary'
