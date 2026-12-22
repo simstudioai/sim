@@ -14,7 +14,6 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { BookOpen } from '@sim/emcn/icons'
-import { geist } from '@/app/_styles/fonts/geist/geist'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
@@ -53,12 +52,7 @@ export function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         </Tooltip.Trigger>
         <Tooltip.Content side='top'>{label}</Tooltip.Content>
       </Tooltip.Root>
-      <PopoverContent
-        align='start'
-        side='top'
-        sideOffset={4}
-        className={cn('w-[420px] p-0', geist.className)}
-      >
+      <PopoverContent align='start' side='top' sideOffset={4} className='w-[420px] p-0'>
         <div
           ref={setScrollElement}
           className={cn(
