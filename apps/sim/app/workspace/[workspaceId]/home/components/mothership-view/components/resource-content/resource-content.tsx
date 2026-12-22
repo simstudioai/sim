@@ -2,9 +2,10 @@
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ActivityRow,
   Chip,
-  OverflowText,
   PlayOutline,
+  Section,
   Skeleton,
   Spinner,
   TabStripAction,
@@ -26,6 +27,7 @@ import { createLogger } from '@sim/logger'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import { useSession } from '@/lib/auth/client'
@@ -106,14 +108,15 @@ const LOADING_SKELETON = (
   </div>
 )
 
+/** The 24px glyph above a missing resource's {@link EmptyState}. */
+const MISSING_GLYPH_CLASS = 'size-6 text-[var(--text-icon)]'
+
 const FILE_NOT_FOUND = (
-  <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
-    <FileX className='size-6 text-[var(--text-icon)]' />
-    <div className='flex flex-col gap-0.5'>
-      <h2 className='text-sm text-[var(--text-primary)]'>File not found</h2>
-      <p className='text-sm text-[var(--text-muted)]'>This file may have been deleted or moved</p>
-    </div>
-  </div>
+  <EmptyState
+    graphic={<FileX className={MISSING_GLYPH_CLASS} />}
+    title='File not found'
+    description='This file may have been deleted or moved'
+  />
 )
 
 /**
@@ -890,31 +893,29 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
 
   if (canonical?.workspaceId && canonical.workspaceId !== workspaceId) {
     return (
-      <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
-        <WorkflowIcon className='size-6 text-[var(--text-icon)]' />
-        <p className='text-sm text-[var(--text-primary)]'>{canonical.name}</p>
-        <Chip
-          variant='primary'
-          onClick={() => openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)}
-        >
-          Open in its workspace
-        </Chip>
-      </div>
+      <EmptyState
+        graphic={<WorkflowIcon className={MISSING_GLYPH_CLASS} />}
+        title={canonical.name}
+        action={
+          <Chip
+            variant='primary'
+            onClick={() => openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)}
+          >
+            Open in its workspace
+          </Chip>
+        }
+      />
     )
   }
 
   if (canonical?.workspaceId === workspaceId && !canonical.archivedAt) return WORKFLOW_LOADING
 
   return (
-    <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
-      <WorkflowX className='size-6 text-[var(--text-icon)]' />
-      <div className='flex flex-col gap-0.5'>
-        <h2 className='text-sm text-[var(--text-primary)]'>Workflow not found</h2>
-        <p className='text-sm text-[var(--text-muted)]'>
-          This workflow may have been deleted or moved
-        </p>
-      </div>
-    </div>
+    <EmptyState
+      graphic={<WorkflowX className={MISSING_GLYPH_CLASS} />}
+      title='Workflow not found'
+      description='This workflow may have been deleted or moved'
+    />
   )
 }
 
@@ -1039,38 +1040,26 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
 
   if (!folder) {
     return (
-      <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
-        <FolderIcon className='size-6 text-[var(--text-icon)]' />
-        <div className='flex flex-col gap-0.5'>
-          <h2 className='text-sm text-[var(--text-primary)]'>Folder not found</h2>
-          <p className='text-sm text-[var(--text-muted)]'>
-            This folder may have been deleted or moved
-          </p>
-        </div>
-      </div>
+      <EmptyState
+        graphic={<FolderIcon className={MISSING_GLYPH_CLASS} />}
+        title='Folder not found'
+        description='This folder may have been deleted or moved'
+      />
     )
   }
 
   return (
     <div className='flex h-full flex-col overflow-y-auto px-12 py-4'>
-      <h2 className='mb-2 pl-2 text-sm text-[var(--text-primary)]'>{folder.name}</h2>
-      {folderWorkflows.length === 0 ? (
-        <p className='pl-2 text-sm text-[var(--text-muted)]'>No workflows in this folder</p>
-      ) : (
-        <div className='flex flex-col gap-0.5'>
-          {folderWorkflows.map((w) => (
-            <button
-              key={w.id}
-              type='button'
-              onClick={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
-              className='flex h-[30px] items-center gap-2 rounded-md px-2 text-left transition-colors hover-hover:bg-[var(--surface-hover)]'
-            >
-              <WorkflowIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
-              <OverflowText label={w.name} className='text-sm text-[var(--text-primary)]' />
-            </button>
-          ))}
-        </div>
-      )}
+      <Section label={folder.name} empty='No workflows in this folder'>
+        {folderWorkflows.map((w) => (
+          <ActivityRow
+            key={w.id}
+            leading={<WorkflowIcon />}
+            title={w.name}
+            onOpen={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
+          />
+        ))}
+      </Section>
     </div>
   )
 }
@@ -1105,15 +1094,11 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
 
   if (!log) {
     return (
-      <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
-        <Library className='size-6 text-[var(--text-icon)]' />
-        <div className='flex flex-col gap-0.5'>
-          <h2 className='text-sm text-[var(--text-primary)]'>Log not found</h2>
-          <p className='text-sm text-[var(--text-muted)]'>
-            This log may have been deleted or is no longer available
-          </p>
-        </div>
-      </div>
+      <EmptyState
+        graphic={<Library className={MISSING_GLYPH_CLASS} />}
+        title='Log not found'
+        description='This log may have been deleted or is no longer available'
+      />
     )
   }
 
