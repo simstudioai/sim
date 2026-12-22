@@ -10,6 +10,8 @@ import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { READING_COLUMN_CLASS } from '@/app/o/[organizationId]/components/reading-column'
+import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
+import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
@@ -20,6 +22,7 @@ import {
 
 interface SearchResultsViewProps {
   composer: ReactNode
+  firstName?: string
   query: string
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
   onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
@@ -27,11 +30,12 @@ interface SearchResultsViewProps {
 }
 
 /**
- * Standalone Search uses the original centered field and docked results layout. Its results and
- * the recently viewed sources under the field both count opens toward the `search` surface.
+ * Home's Search mode: the Home landing around the field, then the field docked over its results.
+ * Its results and the recents under the field both count opens toward the `search` surface.
  */
 export function SearchResultsView({
   composer,
+  firstName,
   query,
   onSummarize,
   onAskAssistant,
@@ -81,8 +85,10 @@ export function SearchResultsView({
             </div>
           </>
         ) : (
-          <OrganizationLanding heading={`Search ${organization.name}`}>
+          <OrganizationLanding firstName={firstName}>
             {composer}
+            <GetStarted />
+            <HomeRecents />
           </OrganizationLanding>
         )}
       </div>

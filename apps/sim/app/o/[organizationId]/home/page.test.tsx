@@ -16,8 +16,8 @@ vi.mock('@/lib/mothership/chat/lifecycle', () => mothershipChatLifecycleMock)
 vi.mock('@/app/o/[organizationId]/integrations/integrations', () => ({
   OrganizationIntegrations: () => <div>Integrations</div>,
 }))
-vi.mock('@/ee/sim-search/components/search/search', () => ({
-  OrganizationSearch: () => <div>Standalone Search</div>,
+vi.mock('@/app/o/[organizationId]/home/home', () => ({
+  OrganizationHome: () => <div>Organization Home</div>,
 }))
 vi.mock('@/app/o/[organizationId]/components/organization-conversation', () => ({
   OrganizationConversation: ({ requestMode }: { requestMode?: string }) => (
@@ -90,7 +90,7 @@ describe('organization Search page gates', () => {
       canBuild: false,
       searchAccess: { memberScoped: true },
     })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1/search')
+    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1/home')
     expect(mockChat).not.toHaveBeenCalled()
   })
 })

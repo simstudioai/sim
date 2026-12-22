@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { cn } from '@sim/emcn'
-import { ArrowRight } from '@sim/emcn/icons'
 import { HomeSection } from '@/components/home/home-section'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
@@ -74,9 +73,12 @@ function StepMark({ complete }: { complete: boolean }) {
  * and reads as done from the organization's real state: a configured integration and an OAuth app authorized to use Search.
  */
 export function GetStarted() {
-  const { organization, viewer, connectedAccountsAvailable } = useOrganizationContext()
+  const { organization, viewer, searchAccess, connectedAccountsAvailable } =
+    useOrganizationContext()
   const routes = organizationRoutes(organization.id)
-  const canConnectIntegrations = viewer.canConnectSearchIntegrations && connectedAccountsAvailable
+  const canConnectIntegrations =
+    searchAccess.memberScoped && viewer.canConnectSearchIntegrations && connectedAccountsAvailable
+  const canUseSearchMcp = searchAccess.memberScoped && viewer.canUseSearchMcp
   const { data: accounts } = useOrganizationAccounts(
     canConnectIntegrations ? organization.id : undefined
   )
@@ -89,7 +91,7 @@ export function GetStarted() {
     hasNextPage,
     isFetching,
     isError,
-  } = useAuthorizedApps('', { enabled: viewer.canUseSearchMcp })
+  } = useAuthorizedApps('', { enabled: canUseSearchMcp })
   const hasSearchAuthorization =
     authorizedApps?.pages.some((page) =>
       page.apps.some((app) => oauthScopeSatisfies(app.scopes, OAUTH_SEARCH_READ_SCOPE))
@@ -154,7 +156,7 @@ export function GetStarted() {
     'connect-sim-search': hasSearchAuthorization,
   }
   const steps = STEPS.filter((step) =>
-    step.id === 'connect-sim-search' ? viewer.canUseSearchMcp : canConnectIntegrations
+    step.id === 'connect-sim-search' ? canUseSearchMcp : canConnectIntegrations
   )
 
   const [expanded, setExpanded] = useState(true)
@@ -167,23 +169,10 @@ export function GetStarted() {
   const [animationsEnabled, setAnimationsEnabled] = useState(false)
 
   useEffect(() => {
-    if (
-      viewer.canUseSearchMcp &&
-      !hasSearchAuthorization &&
-      hasNextPage &&
-      !isFetching &&
-      !isError
-    ) {
+    if (canUseSearchMcp && !hasSearchAuthorization && hasNextPage && !isFetching && !isError) {
       void fetchNextPage()
     }
-  }, [
-    viewer.canUseSearchMcp,
-    hasSearchAuthorization,
-    hasNextPage,
-    isFetching,
-    isError,
-    fetchNextPage,
-  ])
+  }, [canUseSearchMcp, hasSearchAuthorization, hasNextPage, isFetching, isError, fetchNextPage])
 
   const handleToggleExpanded = () => {
     setAnimationsEnabled(true)
@@ -212,7 +201,6 @@ export function GetStarted() {
             >
               {step.label}
             </span>
-            <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
           </SettingsGuardedLink>
         )
       })}

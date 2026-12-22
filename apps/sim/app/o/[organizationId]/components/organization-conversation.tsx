@@ -493,11 +493,9 @@ function OrganizationConversationContent({
       ) : (
         <OrganizationLanding
           heading={
-            requestMode === 'assistant'
-              ? `Search ${organization.name}`
-              : requestMode === 'plan'
-                ? `What should we understand and plan${firstName ? `, ${firstName}` : ''}?`
-                : undefined
+            requestMode === 'plan'
+              ? `What should we understand and plan${firstName ? `, ${firstName}` : ''}?`
+              : undefined
           }
           firstName={firstName || undefined}
           action={
@@ -505,24 +503,20 @@ function OrganizationConversationContent({
               <CustomizeHomeMenu choices={widgetChoices} />
             ) : undefined
           }
-          wordmark={requestMode !== 'assistant'}
         >
           {composer}
-          {requestMode !== 'assistant' ? (
+          {requestMode !== 'assistant' && (
+            <SuggestedActions
+              organizationId={organization.id}
+              onSelectPrompt={(prompt) => composerRef.current?.populatePrompt(prompt)}
+            />
+          )}
+          {!embedded && (
             <>
-              <SuggestedActions
-                organizationId={organization.id}
-                onSelectPrompt={(prompt) => composerRef.current?.populatePrompt(prompt)}
-              />
-              {!embedded && (
-                <>
-                  <HomeRecents />
-                  <HomeWidgets choices={widgetChoices} />
-                </>
-              )}
+              <GetStarted />
+              <HomeRecents />
+              <HomeWidgets choices={widgetChoices} />
             </>
-          ) : (
-            !embedded && <GetStarted />
           )}
         </OrganizationLanding>
       )}

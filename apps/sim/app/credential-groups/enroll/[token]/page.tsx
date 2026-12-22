@@ -504,5 +504,5 @@ function sourceReturnPath(owner: ResourceOwner): string {
   const scope = resourceScopeFromOwner(owner)
   return scope.kind === 'workspace'
     ? `/workspace/${encodeURIComponent(scope.workspaceId)}/knowledge`
-    : organizationRoutes(scope.organizationId).search
+    : `${organizationRoutes(scope.organizationId).home}?mode=search`
 }
