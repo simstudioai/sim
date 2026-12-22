@@ -138,10 +138,7 @@ interface ResultListProps {
   emptyMessage?: string
 }
 
-type ControlledSearchModalProps = Pick<SearchModalProps, 'open' | 'onOpenChange'> & ResultListProps
-
-/** A controlled result list lets surfaces outside a workspace use the same palette and keyboard controls. */
-export function SearchModal({ open, ...props }: SearchModalProps | ControlledSearchModalProps) {
+export function SearchModal({ open, ...props }: SearchModalProps) {
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -149,7 +146,6 @@ export function SearchModal({ open, ...props }: SearchModalProps | ControlledSea
   }, [])
 
   if (!mounted || !open) return null
-  if ('children' in props) return <SearchDialog {...props} />
   return <SearchModalContent {...props} />
 }
 
@@ -1329,7 +1325,8 @@ interface SearchDialogProps
   onAsk?: () => void
 }
 
-function SearchDialog({
+/** The palette's frame, search field and keyboard controls around a caller's own results. */
+export function SearchDialog({
   search,
   onSearchChange,
   selectionKey,
@@ -1360,43 +1357,35 @@ function SearchDialog({
     inputRef.current?.focus()
   }, [visuallyOpen])
 
-  const handleSearchChange = useCallback(
-    (value: string) => {
-      movedSelection.current = false
-      onSearchChange(value)
-      requestAnimationFrame(() => {
-        if (listRef.current) listRef.current.scrollTop = 0
-      })
-    },
-    [onSearchChange]
-  )
+  const handleSearchChange = (value: string) => {
+    movedSelection.current = false
+    onSearchChange(value)
+    requestAnimationFrame(() => {
+      if (listRef.current) listRef.current.scrollTop = 0
+    })
+  }
 
   /**
    * Tab flips between searching and asking Sim, keeping the typed text. On the
    * way back the ask row unmounts while cmdk still remembers it as selected,
    * so Home re-anchors the selection once the result rows are back.
    */
-  const handleSearchKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (
-        event.key === 'ArrowDown' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'Tab' ||
-        event.key === 'End'
-      ) {
-        movedSelection.current = true
-      }
-      if (event.key !== 'Tab' || !canUseChat) return
-      event.preventDefault()
-      setAskMode((mode) => !mode)
-      requestAnimationFrame(() => {
-        inputRef.current?.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Home', bubbles: true })
-        )
-      })
-    },
-    [canUseChat]
-  )
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (
+      event.key === 'ArrowDown' ||
+      event.key === 'ArrowUp' ||
+      event.key === 'Tab' ||
+      event.key === 'End'
+    ) {
+      movedSelection.current = true
+    }
+    if (event.key !== 'Tab' || !canUseChat) return
+    event.preventDefault()
+    setAskMode((mode) => !mode)
+    requestAnimationFrame(() => {
+      inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

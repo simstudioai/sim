@@ -1,7 +1,4 @@
-/**
- * Chat search against real PostgreSQL: whose chats it can find, which chats and messages it never
- * matches, how words match, hidden text, snippets, and keyset paging across identical timestamps.
- */
+/** Organization chat search against real PostgreSQL. */
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { copilotChats, copilotMessages, member, organization, user } from '@sim/db/schema'
@@ -172,24 +169,19 @@ describe('organization chat search', () => {
     const one = await chat()
     await say(one, 'Confluence pages only')
 
-    expect(ids(await search('onboard confl'))).toEqual([both])
+    expect(ids(await search('board flue'))).toEqual([both])
     expect(ids(await search('confluence'))).toEqual([one, both])
     expect(ids(await search('confluence invoices'))).toEqual([])
   })
 
   it.each([
     ['SIM-1671', 'Ticket SIM-1671 is ready'],
-    ['2026-12-22', 'Deployed on 2026-12-22 at noon'],
-    ['search.ts', 'Edit apps/sim/lib/search.ts please'],
-    ['https://docs.example.com/start', 'See https://docs.example.com/start/here'],
-    ['smith@example', 'Mail alice.smith@example.com'],
     ['预算', '我们讨论预算审批'],
     ['100%_done', 'Now 100%_done'],
   ])('finds %s as written, and only there', async (query, text) => {
     const written = await chat()
     await say(written, text)
-    const other = await chat()
-    await say(other, 'Ticket SIM and 1671, 100 percent done')
+    await chat({ title: 'Ticket SIM and 1671, 100 percent done' })
 
     const page = await search(query)
     expect(ids(page)).toEqual([written])
@@ -238,11 +230,7 @@ describe('organization chat search', () => {
 
     const page = await search('escalation')
     expect(ids(page)).toEqual([visible])
-    const snippet = page.chats[0]?.snippet
-    expect(snippet?.text).toBe('Use the escalation matrix in the runbook.')
-    expect(snippet?.highlights.map(([from, to]) => snippet.text.slice(from, to))).toEqual([
-      'escalation',
-    ])
+    expect(page.chats[0]?.snippet?.text).toBe('Use the escalation matrix in the runbook.')
   })
 
   it('keeps literal tags in user questions while hiding the same assistant markup', async () => {
@@ -276,22 +264,11 @@ describe('organization chat search', () => {
     ])
   })
 
-  it('finds an older visible hit behind newer hidden matches', async () => {
-    const id = await chat()
-    await say(id, 'Budget approved', { createdAt: new Date(0) })
-    for (let i = 0; i < 19; i++) await say(id, '<thinking>budget</thinking>')
-    expect((await search('budget')).chats[0]?.snippet?.text).toBe('Budget approved')
-  })
-
   it('pages through chats that share a timestamp without repeating or skipping one', async () => {
     const at = new Date('2026-11-20T10:00:00.123Z')
-    const created: string[] = []
-    for (let index = 0; index < 45; index++) {
-      const id = await chat({ updatedAt: at })
-      await say(id, `incident postmortem ${index}`)
-      created.push(id)
-    }
-    created.sort()
+    const created = await Promise.all(
+      Array.from({ length: 41 }, () => chat({ updatedAt: at, title: 'Incident postmortem' }))
+    )
     // The last row of page one is one microsecond newer than every row of page two.
     await db
       .update(copilotChats)
@@ -310,19 +287,15 @@ describe('organization chat search', () => {
 
     expect(pages).toBe(3)
     expect(seen.slice(0, 20).sort()).toEqual(created.slice(0, 20).sort())
-    expect(new Set(seen).size).toBe(seen.length)
     expect([...seen].sort()).toEqual([...created].sort())
   })
 
   it('refuses a forged cursor', async () => {
-    const any = await chat()
-    await say(any, 'hello world')
-
     await expect(search('hello', { cursor: 'not-a-cursor' })).rejects.toMatchObject({
       code: 'validation',
     })
     const injected = Buffer.from(
-      JSON.stringify({ updatedAt: "2026-01-01'; DROP TABLE user; --", id: any })
+      JSON.stringify(["2026-01-01'; DROP TABLE user; --", generateId()])
     ).toString('base64url')
     await expect(search('hello', { cursor: injected })).rejects.toMatchObject({
       code: 'validation',

@@ -187,7 +187,6 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
       : sql`SELECT w.id FROM ${permissions} p JOIN ${workspace} w ON w.id = p.entity_id
           WHERE p.user_id = ${userId} AND p.entity_type = 'workspace'
             AND w.organization_id = ${organizationId} AND w.archived_at IS NULL`
-    /** Only conversations the caller may open now, as chat reads decide it. */
     const { organization: organizationModes, workspace: workspaceModes } =
       await openableConversationModes(context)
     /** The caller's chats first: few per person, so the message read probes each chat's index. */

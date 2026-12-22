@@ -103,7 +103,6 @@ export function ChatSearchResults({
       {search.hasNextPage && (
         <Chip
           fullWidth
-          className='text-small text-[var(--text-muted)]'
           disabled={search.isFetchingNextPage}
           onClick={() => void search.fetchNextPage()}
         >
@@ -111,7 +110,7 @@ export function ChatSearchResults({
             ? 'Loading…'
             : search.isFetchNextPageError
               ? 'Could not load more. Retry'
-              : 'More results'}
+              : 'More chats'}
         </Chip>
       )}
     </div>

@@ -1,4 +1,4 @@
-/** Cards the Chat UI renders from a JSON payload; an MCP text answer drops them. */
+/** Cards the Chat UI renders from a JSON payload; text-only readers drop them. */
 const CARD_TAGS = 'options|question|usage_upgrade|credential|workspace_resource'
 /** A JSON string owns its escaped quotes and any tag-shaped text inside it. */
 const JSON_STRING = '"(?:\\\\.|[^"\\\\\\r\\n])*"'
@@ -62,15 +62,16 @@ export function settledAnswerPrefix(content: string): string {
 
 /** Reasoning or a citation payload that a partial read cut off before its closing tag. */
 const UNCLOSED_HIDDEN = /<thinking>[\s\S]*$|<source>\s*(?:[[{][\s\S]*)?$/
-const SOURCE = /<source>[\s\S]*?<\/source>/g
+/** Citations, and errors the transcript draws as a card. */
+const SOURCE_OR_ERROR = /<(source|mothership-error)>[\s\S]*?<\/\1>/g
 
 /**
  * An answer on one line as its reader sees it: no interactive cards, reasoning, citation tags or
- * runs of whitespace. `content` was read up to `readLimit` characters. An unclosed tag in a whole
- * message is text the transcript shows; at the limit, what follows it may be hidden.
+ * runs of whitespace. `content` was read up to `readLimit` characters. An unclosed reasoning or
+ * source tag is literal text in a whole message; at the limit, what follows it may be hidden.
  */
 export function readableAnswerText(content: string, readLimit: number): string {
-  const text = stripInteractiveCards(content).replace(SOURCE, '')
+  const text = stripInteractiveCards(content).replace(SOURCE_OR_ERROR, '')
   return (content.length < readLimit ? text : text.replace(UNCLOSED_HIDDEN, ''))
     .replace(/\s+/g, ' ')
     .trim()

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { cn } from '@sim/emcn'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
@@ -12,7 +13,7 @@ import {
 } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
 import {
-  SearchModal,
+  SearchDialog,
   type SidebarNavItemData,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import {
@@ -67,11 +68,10 @@ export function OrganizationSearchResults({
     canSearchChats && query === debounced ? query : ''
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
-  const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
   const chatsFailed = canSearchChats && (query ? search.isLoadingError : recentFailed)
   const results = search.data?.pages.flatMap((page) => page.chats) ?? []
   /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
-  const showMoreRow = hasMoreChats || (search.data?.pages.length ?? 0) > 1
+  const showMoreRow = search.hasNextPage || (search.data?.pages.length ?? 0) > 1
   const matches = !canSearchChats
     ? []
     : query
@@ -89,23 +89,18 @@ export function OrganizationSearchResults({
     useSettingsDirtyStore.getState().requestLeave(() => router.push(href))
   }
   return (
-    <SearchModal
-      open
+    <SearchDialog
       onOpenChange={setOpen}
       search={value}
       onSearchChange={(text) => setValue(text.slice(0, CHAT_SEARCH_QUERY_MAX_LENGTH))}
       selectionKey={`${query}:${matches[0]?.id ?? ''}`}
       emptyMessage={waiting ? 'Searching chats…' : isLoading ? 'Searching…' : undefined}
     >
-      {waiting &&
-        (workspaceResults.length > 0 ||
-          pageResults.length > 0 ||
-          matches.length > 0 ||
-          showMoreRow) && (
-          <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
-            Searching chats…
-          </div>
-        )}
+      {waiting && (workspaceResults.length > 0 || pageResults.length > 0) && (
+        <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
+          Searching chats…
+        </div>
+      )}
       {(matches.length > 0 || showMoreRow) && (
         <Command.Group heading='Chats' className={GROUP_HEADING_CLASSNAME}>
           {matches.map((chat) => (
@@ -120,17 +115,17 @@ export function OrganizationSearchResults({
           ))}
           {showMoreRow && (
             <Command.Item
-              className={COMMAND_ITEM_CLASSNAME}
+              className={cn(COMMAND_ITEM_CLASSNAME, 'text-[var(--text-body)]')}
               value='more-chats'
               onSelect={() => {
-                if (hasMoreChats && !search.isFetchingNextPage) void search.fetchNextPage()
+                if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage()
               }}
             >
               {search.isFetchingNextPage
                 ? 'Loading…'
                 : search.isFetchNextPageError
                   ? 'Could not load more. Retry'
-                  : hasMoreChats
+                  : search.hasNextPage
                     ? 'More chats'
                     : 'No more chats'}
             </Command.Item>
@@ -168,7 +163,7 @@ export function OrganizationSearchResults({
       )}
       {(workspacesFailed || chatsFailed) && (
         <Command.Item
-          className={COMMAND_ITEM_CLASSNAME}
+          className={cn(COMMAND_ITEM_CLASSNAME, 'text-[var(--text-body)]')}
           value='retry'
           onSelect={() => {
             if (workspacesFailed) void refetchWorkspaces()
@@ -178,6 +173,6 @@ export function OrganizationSearchResults({
           Could not load all results. Retry
         </Command.Item>
       )}
-    </SearchModal>
+    </SearchDialog>
   )
 }
