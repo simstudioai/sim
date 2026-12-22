@@ -343,14 +343,6 @@ async function finishListing(
     const agreesWith = collapsed ? mine.heldRunId : null
     const awaitsAgreement = collapsed && !agreesWith
     const hold = missing > 0 && (keepsLeftOut || awaitsAgreement)
-    if (hold)
-      logger.warn('Kept what a listing did not find', {
-        accountId: row.id,
-        provider: row.provider,
-        partial,
-        seen,
-        previously: all,
-      })
     const removed =
       hold || !missing
         ? 0
@@ -360,7 +352,16 @@ async function finishListing(
           })
     const settled = removed === missing
     /** Removals too many for one listing go on in the next at once. */
-    const isCut = removed === MAX_REMOVALS
+    const isCut = !settled && removed === MAX_REMOVALS
+    if (!settled && !isCut)
+      logger.warn('Kept what a listing did not find', {
+        accountId: row.id,
+        provider: row.provider,
+        partial,
+        seen,
+        previously: all,
+        removed,
+      })
     await tx
       .update(account)
       .set({
@@ -379,8 +380,12 @@ async function finishListing(
       accountId: row.id,
       runId,
       runStartedAt: startedAt,
-      /** Settled, what the account is kept with is what this listing found, partial or not. */
-      ...(settled && { settled: true, complete: true }),
+      /**
+       * Once this listing's removals are done, what the account is kept with is what it still has
+       * on record, partial listing or not; settled, that is what this listing found.
+       */
+      ...(!hold && !isCut && { complete: true }),
+      ...(settled && { settled: true }),
     })
   })
 }

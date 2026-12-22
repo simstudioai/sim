@@ -5,10 +5,13 @@ import { enqueueSourceDelivery } from '@/lib/mothership/sources/delivery'
 import { observeItems, type SourceWitness } from '@/lib/mothership/sources/items'
 import type { SourceProvider } from '@/lib/mothership/sources/types'
 
-/** Something an account saw outside a listing counts for the listing in progress, if there is one. */
+/**
+ * Something an account saw outside a listing counts for the listing in progress, if there is one,
+ * or else for the one whose removals wait on the next, so that it does not pass for missed there.
+ */
 export const witnessOf = (account: SourceAccountRow): SourceWitness => ({
   id: account.id,
-  runId: account.syncState?.runId ?? generateId(),
+  runId: account.syncState?.runId ?? account.heldRunId ?? generateId(),
 })
 
 /**

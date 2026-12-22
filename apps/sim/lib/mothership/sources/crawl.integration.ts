@@ -91,6 +91,7 @@ import { listDueSources } from '@/lib/mothership/sources/items'
 import { FakeLinear } from '@/lib/mothership/sources/linear.test-helpers'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
 import { openSourceSession } from '@/lib/mothership/sources/session'
+import { seePlace } from '@/lib/mothership/sources/sightings'
 import { FakeSlack, slackTime } from '@/lib/mothership/sources/slack.test-helpers'
 
 const HOUR_MS = 60 * 60_000
@@ -523,9 +524,11 @@ describe('a listing that finds less than before', () => {
 
   it('takes away only what two short listings both missed', async () => {
     const ada = await addDrive()
-    const every = Array.from({ length: 12 }, (_, n) =>
+    const every = Array.from({ length: 24 }, (_, n) =>
       drive.addFolder({ id: `folder-${n}`, readers: [ada.credentialId] })
     )
+    const named = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, n) => `folder-${from + n}`).sort()
     const seen = async () =>
       (
         await db
@@ -540,15 +543,31 @@ describe('a listing that finds less than before', () => {
         .map(({ id }) => id)
         .sort()
     await list(ada)
-    drive.files = every.slice(0, 2)
+    drive.files = every.slice(0, 5)
     await list(ada)
-    expect(await seen()).toHaveLength(12)
-    drive.files = every.slice(2, 4)
+    expect(await seen()).toHaveLength(24)
+    /** Someone's own read between the two still counts for the first. */
+    const [account] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    const [first] = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.externalId, 'folder-0'))
+    await seePlace(db, SOURCE_PROVIDERS['google-drive'], account, first.id)
+
+    drive.files = every.slice(5, 10)
     await list(ada)
-    expect(await seen()).toEqual(['folder-0', 'folder-1', 'folder-2', 'folder-3'])
+    expect(await seen()).toEqual(named(0, 10))
+    expect(memory.placesOf(ada.token)).toHaveLength(10)
+    const [after] = await db.select().from(assistantSourceAccount)
+    expect(after.nextSyncAt.getTime()).toBeGreaterThan(Date.now())
+
     /** What only the first found waits on the next, which misses it too. */
+    drive.files = every.slice(5, 9)
     await list(ada)
-    expect(await seen()).toEqual(['folder-2', 'folder-3'])
+    expect(await seen()).toEqual(named(5, 10))
   })
 
   it('goes on taking away what a second listing agreed on, more than one listing can', async () => {
