@@ -23,6 +23,7 @@ import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
+import { stripInteractiveCards } from '@/lib/mothership/chat/answer-text'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listConversation, listedChats, UNLISTED_CHAT } from '@/lib/mothership/chat/listing'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
@@ -54,7 +55,6 @@ import {
   resolveSearchChatCitations,
   type SearchChatCitation,
   searchChatEvidence,
-  stripInteractiveCards,
 } from '@/ee/sim-search/application/chat-citations'
 import { API_CHAT_SURFACE, SEARCH_MCP_CHAT_SURFACE } from '@/ee/sim-search/application/chat-history'
 import { projectOrganizationToolResult } from '@/ee/sim-search/application/organization-tool-result'

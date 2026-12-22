@@ -476,6 +476,38 @@ try {
       'Summarize launch readiness'
     )
   })
+  await check(
+    'Past chats are found by what was said, from the sidebar and the palette',
+    async () => {
+      const chatPath = `${root}/search/chat/${assistantId}`
+      await page.goto(`${baseUrl.origin}${root}/home`)
+      const sidebar = page.getByRole('complementary', { name: 'Organization sidebar' })
+      await sidebar.getByRole('button', { name: 'Search chats', exact: true }).click()
+      const input = sidebar.getByRole('textbox', { name: 'Search chats' })
+      await input.fill('approval')
+      const match = sidebar.getByRole('link', { name: /Launch readiness.*ready for approval/ })
+      await expect(match).toBeVisible()
+      await expect(match.getByText('approval', { exact: true })).toBeInViewport({ ratio: 1 })
+      await capture('chat-search-sidebar')
+      await input.press('Enter')
+      await expect(match).toBeFocused()
+      await match.press('Enter')
+      await expect(page).toHaveURL((url) => url.pathname === chatPath)
+
+      await page.goto(`${baseUrl.origin}${root}/home`)
+      await sidebar.getByRole('button', { name: 'Search', exact: true }).click()
+      const palette = page.getByPlaceholder('Search anything...')
+      await palette.fill('approval')
+      await expect(page.getByRole('option', { name: /Launch readiness/ })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await capture('chat-search-palette')
+      await palette.press('Enter')
+      await expect(page).toHaveURL((url) => url.pathname === chatPath)
+      await expect(palette).toHaveCount(0)
+    }
+  )
   await check('Changing Search views preserves the conversation, filters, and draft', async () => {
     const path = `${root}/search/chat/${assistantId}`
     await page.goto(`${baseUrl.origin}${path}?q=Launch&source=slack&updated=7d`)
@@ -771,7 +803,9 @@ try {
         await page.goto(`${baseUrl.origin}${root}/search?q=Launch`, { waitUntil: 'commit' })
         await expect(input).toBeVisible()
         await expect(input).toBeDisabled()
-        await expect(page.getByLabel('Search', { exact: true })).toBeDisabled()
+        await expect(
+          page.getByRole('button', { name: 'Search', exact: true, disabled: true })
+        ).toBeVisible()
       } finally {
         releaseScripts.resolve()
         await page.unrouteAll({ behavior: 'wait' })

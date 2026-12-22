@@ -20,13 +20,12 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
-import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { readableAnswerText } from '@/lib/mothership/chat/answer-text'
+import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
-import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
-import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { stripInteractiveCards } from '@/ee/sim-search/application/chat-citations'
 
 const DAY_MS = 86_400_000
 const MAX_WINDOW_DAYS = 92
@@ -145,16 +144,8 @@ function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } 
   return { from: start, to }
 }
 
-/** Answer text as a reader sees it: no interactive cards, citation tags or runs of whitespace. */
 function answerExcerpt(content: string | null): string | undefined {
-  if (!content) return undefined
-  const text = stripInteractiveCards(content)
-    // The read is a prefix, so a thinking section can end past it; what follows its opening tag
-    // is hidden text, never the answer.
-    .replace(/<thinking>(?![\s\S]*<\/thinking>)[\s\S]*$/, '')
-    .replace(/<source>[\s\S]*?<\/source>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const text = content && readableAnswerText(content)
   return text ? truncateAtCodePoint(text, ANSWER_EXCERPT_MAX_CHARS) : undefined
 }
 
@@ -196,29 +187,9 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
       : sql`SELECT w.id FROM ${permissions} p JOIN ${workspace} w ON w.id = p.entity_id
           WHERE p.user_id = ${userId} AND p.entity_type = 'workspace'
             AND w.organization_id = ${organizationId} AND w.archived_at IS NULL`
-    /**
-     * Only conversations the caller may open now, as chat reads decide it: agent and plan chats
-     * in the organization need Build, plan chats need Plan mode, and Assistant chats need neither.
-     */
-    const [canBuild, planEnabled] = await Promise.all([
-      requireOrganizationBuildPermission(context).then(
-        () => true,
-        (error: unknown) => {
-          if (error instanceof OrchestrationError && error.code === 'forbidden') return false
-          throw error
-        }
-      ),
-      isPlanModeEnabled(userId),
-    ])
-    const organizationModes: ConversationMode[] = [
-      'assistant',
-      ...(canBuild ? (['agent'] as const) : []),
-      ...(canBuild && planEnabled ? (['plan'] as const) : []),
-    ]
-    const workspaceModes: ConversationMode[] = [
-      'agent',
-      ...(planEnabled ? (['plan'] as const) : []),
-    ]
+    /** Only conversations the caller may open now, as chat reads decide it. */
+    const { organization: organizationModes, workspace: workspaceModes } =
+      await openableConversationModes(context)
     /** The caller's chats first: few per person, so the message read probes each chat's index. */
     const chats = await db
       .select({

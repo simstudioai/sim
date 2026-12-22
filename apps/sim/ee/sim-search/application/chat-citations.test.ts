@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { stripInteractiveCards } from '@/lib/mothership/chat/answer-text'
 import {
   resolveSearchChatCitations,
   searchChatEvidence,
-  stripInteractiveCards,
 } from '@/ee/sim-search/application/chat-citations'
 
 describe('stripInteractiveCards', () => {
