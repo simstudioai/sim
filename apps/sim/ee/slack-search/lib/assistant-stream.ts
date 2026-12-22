@@ -1,6 +1,7 @@
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
+import { usageUpgradeMessage } from '@/lib/billing/usage-upgrade'
 import {
   parseSearchConnectionTargets,
   type SearchConnectionTarget,
@@ -268,16 +269,7 @@ export class SlackSearchAssistantStream {
     if (!registry.isComplete()) throw new Error('Answer secret provenance is unavailable')
     /** Active secret literals can straddle deltas; project their complete answer instead. */
     if (!complete && registry.getActiveMatches().length) return
-    const sources = new Map<string, string>()
-    for (const [id, source] of this.evidence) {
-      const projected = projectResolvedSecretDiagnosticContent(source, registry)
-      sources.set(
-        id,
-        projected.safe && JSON.stringify(projected.value) === JSON.stringify(source)
-          ? sourceLink(source)
-          : ''
-      )
-    }
+    const sources = this.projectedSources()
     const text = this.projectAnswer(this.text, complete, sources)
     if (!text.startsWith(this.sent)) throw new Error('The safe answer changed after delivery')
     while (this.pendingProgress.length) {
@@ -298,6 +290,21 @@ export class SlackSearchAssistantStream {
       this.pendingProgress.shift()
     }
     await this.appendText(text)
+  }
+
+  /** Each cited source's link, or nothing for one whose text cannot be safely shown. */
+  private projectedSources(): Map<string, string> {
+    const sources = new Map<string, string>()
+    for (const [id, source] of this.evidence) {
+      const projected = projectResolvedSecretDiagnosticContent(source, this.options.registry)
+      sources.set(
+        id,
+        projected.safe && JSON.stringify(projected.value) === JSON.stringify(source)
+          ? sourceLink(source)
+          : ''
+      )
+    }
+    return sources
   }
 
   private projectAnswer(text: string, complete: boolean, sources: ReadonlyMap<string, string>) {
@@ -373,6 +380,12 @@ export class SlackSearchAssistantStream {
     )
     if (!projection.safe || typeof projection.value !== 'string')
       throw new Error('Connection controls could not be safely projected')
+    /** Slack cannot show the upgrade card, so a run stopped at its usage limit says why in text. */
+    const usageLimit = usageUpgradeMessage(this.text)
+    if (usageLimit !== undefined)
+      this.text += this.projectAnswer(this.text, true, this.projectedSources()).trim()
+        ? `\n\n${usageLimit}`
+        : usageLimit
     const targets = parseSearchConnectionTargets(redactSensitiveContent(projection.value))
     if (targets.length) {
       if (!this.options.deliverConnections)

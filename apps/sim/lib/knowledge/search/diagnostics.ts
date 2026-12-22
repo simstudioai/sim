@@ -369,7 +369,6 @@ interface ProviderResult {
     undatedExcluded: boolean
     undatedUnsorted: boolean
     moreUnsorted: boolean
-    moreUnreachable: boolean
     emptyContinuable: boolean
   }
 }

@@ -307,12 +307,12 @@ describe('Confluence plain search ranking', () => {
   const query = { query: 'merge train service', limit: 2, scopes: [] }
   const overflowing = { ids: ['old-1', 'old-2'], more: true }
 
-  it('ranks an all-terms match too large for one page with relevance search', async () => {
+  it('ranks an all-terms match too large for one page with relevance search, as more results rather than a gap', async () => {
     const api = confluence(overflowing, ['best', 'next'])
     const page = await searchAtlassian(api, 'confluence', query)
     expect(page.documents.map((document) => document.id)).toEqual(['best', 'next'])
     expect(page.hasMore).toBe(true)
-    expect(page.partial).toBe(true)
+    expect(page.partial).toBe(false)
     expect(page.nextCursor).toBeUndefined()
   })
 

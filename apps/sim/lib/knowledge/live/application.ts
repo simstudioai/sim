@@ -861,8 +861,11 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       const undatedUnsorted =
         dateSorted && matching.some(({ document }) => !sourceDate(document, account.provider))
       const moreUnsorted = dateSorted && Boolean(page.nextCursor || page.hasMore)
-      /** More matches exist that no cursor can reach, so coverage is short. */
-      const moreUnreachable = Boolean(page.hasMore && !page.nextCursor)
+      /**
+       * More matches exist that no cursor reaches: a reason to narrow the search, not a gap in
+       * coverage, which a provider reports as partial.
+       */
+      const moreWithoutCursor = Boolean(page.hasMore && !page.nextCursor)
       /** A continuable page with nothing readable proves nothing about the pages after it. */
       const emptyContinuable = Boolean(page.nextCursor && !matching.length)
       const degraded =
@@ -872,7 +875,6 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         undatedExcluded ||
         undatedUnsorted ||
         moreUnsorted ||
-        moreUnreachable ||
         emptyContinuable
       const scored = previewed.map((candidate, index) => ({
         candidate,
@@ -922,8 +924,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
               ? 'Some results lacked date metadata and were excluded; date coverage is incomplete.'
               : undefined,
             dateSorted ? LIVE_DATE_ORDER_MESSAGE : undefined,
-            moreUnreachable
-              ? 'More matches exist than this search could return. Narrow the query or target one source.'
+            moreWithoutCursor
+              ? 'More matches exist beyond these results. Narrow the query or search one source to see them.'
               : undefined,
             emptyContinuable
               ? 'No readable matches on this page. Continue with nextCursor for more.'
@@ -972,7 +974,6 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
                 undatedExcluded,
                 undatedUnsorted,
                 moreUnsorted,
-                moreUnreachable,
                 emptyContinuable,
               },
             }

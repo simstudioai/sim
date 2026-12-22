@@ -730,6 +730,15 @@ describe('authorized live retrieval', () => {
     expect(result.live?.accounts[0]).toMatchObject({ status: 'ok' })
     expect(result.live?.accounts[0]?.message).toBeUndefined()
   })
+  it('reports more matches without a cursor as more results, not incomplete coverage', async () => {
+    mocks.search.mockResolvedValue({ documents: [document], hasMore: true })
+    const result = await searchLiveKnowledge.execute({ principal, input })
+    expect(result.retrieval.status).toBe('complete')
+    expect(result.live?.accounts[0]).toMatchObject({
+      status: 'ok',
+      message: expect.stringContaining('More matches exist'),
+    })
+  })
   it('drops the cursor only for the account whose results were cut from the merge', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
     mocks.accounts.mockResolvedValue([account, gmail])
