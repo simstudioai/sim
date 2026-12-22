@@ -201,7 +201,7 @@ function OldNewPair({ oldText, newText }: OldNewPairProps) {
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-2'>
       <ValueChip tone='removed' text={oldText} />
-      <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+      <ArrowRight className='size-[14px] shrink-0 text-[var(--text-icon)]' />
       <ValueChip tone='added' text={newText} />
     </div>
   )

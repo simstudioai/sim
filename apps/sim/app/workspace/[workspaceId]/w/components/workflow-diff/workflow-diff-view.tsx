@@ -116,7 +116,7 @@ export function WorkflowDiffView({
         {baseLabel && targetLabel && (
           <div className='flex min-w-0 items-center gap-2 text-small'>
             <OverflowText label={baseLabel} className='text-[var(--text-secondary)]' />
-            <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <ArrowRight className='size-[14px] shrink-0 text-[var(--text-icon)]' />
             <OverflowText label={targetLabel} className='font-medium text-[var(--text-primary)]' />
           </div>
         )}

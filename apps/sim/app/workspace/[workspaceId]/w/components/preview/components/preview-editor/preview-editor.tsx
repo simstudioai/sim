@@ -17,13 +17,12 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import {
-  ArrowDown,
-  ArrowUp,
   Check,
   ChevronDown,
   ChevronUp,
   Clipboard,
   Expand,
+  Key,
   Search,
   SquareArrowUpRight,
   X,
@@ -40,6 +39,7 @@ import {
   isSubBlockVisibleForMode,
   isToolInputOnlySubBlock,
 } from '@/lib/workflows/subblocks/visibility'
+import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { SubBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
 import { PreviewContextMenu } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-context-menu'
@@ -222,7 +222,7 @@ function CollapsibleSection({
         </span>
         <ChevronDown
           className={cn(
-            'size-[10px] text-[var(--text-tertiary)] transition-colors transition-transform duration-100 group-hover:text-[var(--text-primary)]',
+            'size-[14px] text-[var(--text-icon)] transition-transform duration-100',
             isExpanded && 'rotate-180'
           )}
         />
@@ -369,7 +369,7 @@ function ConnectionsSection({
                 tabIndex={hasFields ? 0 : undefined}
                 aria-expanded={hasFields ? isExpanded : undefined}
                 className={cn(
-                  'group flex h-[26px] items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]',
+                  'group flex h-[26px] items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-hover)]',
                   hasFields && 'cursor-pointer'
                 )}
                 onClick={() => hasFields && toggleBlock(connection.blockId)}
@@ -402,7 +402,7 @@ function ConnectionsSection({
                   {connection.fields.map((field) => (
                     <div
                       key={field.tag}
-                      className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+                      className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-hover)]'
                       onContextMenu={(e) => handleValueContextMenu(e, field.value)}
                     >
                       <span
@@ -431,15 +431,13 @@ function ConnectionsSection({
               role='button'
               tabIndex={0}
               aria-expanded={expandedVariables}
-              className='group flex h-[26px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+              className='group flex h-[26px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-hover)]'
               onClick={() => setExpandedVariables(!expandedVariables)}
               onKeyDown={(event) =>
                 handleKeyboardActivation(event, () => setExpandedVariables(!expandedVariables))
               }
             >
-              <div className='relative flex size-[14px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-violet-500'>
-                <span className='text-[9px] text-white'>V</span>
-              </div>
+              <BlockTile blockType='variables' size='sm' />
               <OverflowText
                 label='Variables'
                 className='flex-1 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
@@ -459,7 +457,7 @@ function ConnectionsSection({
                 {workflowVars.map((v) => (
                   <div
                     key={v.ref}
-                    className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+                    className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-hover)]'
                     onContextMenu={(e) => handleValueContextMenu(e, v.value)}
                   >
                     <span className='shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'>
@@ -480,15 +478,13 @@ function ConnectionsSection({
               role='button'
               tabIndex={0}
               aria-expanded={expandedEnvVars}
-              className='group flex h-[26px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+              className='group flex h-[26px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-hover)]'
               onClick={() => setExpandedEnvVars(!expandedEnvVars)}
               onKeyDown={(event) =>
                 handleKeyboardActivation(event, () => setExpandedEnvVars(!expandedEnvVars))
               }
             >
-              <div className='relative flex size-[14px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-cool-gray-500'>
-                <span className='text-[9px] text-white'>E</span>
-              </div>
+              <Key className='size-[14px] shrink-0 text-[var(--text-icon)]' />
               <OverflowText
                 label='Secrets'
                 className='flex-1 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
@@ -508,7 +504,7 @@ function ConnectionsSection({
                 {envVars.map((v) => (
                   <div
                     key={v.ref}
-                    className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+                    className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-hover)]'
                   >
                     <span className='shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'>
                       {v.name}
@@ -1092,7 +1088,7 @@ function PreviewEditorContent({
     return (
       <div className='flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
         <div className='mx-[-1px] flex items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-          <div className='flex size-[18px] items-center justify-center rounded-sm bg-[var(--surface-3)]' />
+          <div className='size-[18px] rounded-md bg-[var(--surface-3)]' />
           <span className='text-sm text-[var(--text-primary)]'>
             {block.name || 'Unknown Block'}
           </span>
@@ -1466,50 +1462,25 @@ function PreviewEditorContent({
         )}
       </div>
 
-      {/* Search Overlay */}
       {isSearchActive && (
         <div
           role='presentation'
-          className='absolute top-10 right-[8px] z-30 flex h-[34px] items-center gap-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-1)] px-1.5 shadow-xs'
+          className='absolute inset-x-0 top-8'
           onClick={(e) => e.stopPropagation()}
         >
-          <Input
-            ref={searchInputRef}
-            type='text'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Search...'
-            className='mr-0.5 h-[23px] w-[94px] text-caption'
+          <FindBar
+            ariaLabel='Search in block'
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            onNext={goToNextMatch}
+            onPrev={goToPreviousMatch}
+            onClose={closeSearch}
+            count={matchCount}
+            currentIndex={currentMatchIndex}
+            truncated={false}
+            isLoading={false}
+            inputRef={searchInputRef}
           />
-          <span
-            className={cn(
-              'min-w-[45px] text-center text-xs',
-              matchCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-            )}
-          >
-            {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}
-          </span>
-          <Button
-            variant='ghost'
-            iconPadding='sm'
-            onClick={goToPreviousMatch}
-            disabled={matchCount === 0}
-            aria-label='Previous match'
-          >
-            <ArrowUp className='size-[12px]' />
-          </Button>
-          <Button
-            variant='ghost'
-            iconPadding='sm'
-            onClick={goToNextMatch}
-            disabled={matchCount === 0}
-            aria-label='Next match'
-          >
-            <ArrowDown className='size-[12px]' />
-          </Button>
-          <Button variant='ghost' iconPadding='sm' onClick={closeSearch} aria-label='Close search'>
-            <X className='size-[12px]' />
-          </Button>
         </div>
       )}
 
