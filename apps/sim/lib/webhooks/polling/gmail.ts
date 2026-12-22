@@ -4,6 +4,7 @@ import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
+import { AttachmentDownloadBudget } from '@/lib/uploads/utils/attachment-download-budget'
 import {
   getProviderConfig,
   type PollingProviderHandler,
@@ -15,6 +16,7 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  POLL_ATTACHMENT_TIMEOUT_MS,
   PollFetchError,
   readPollRetryAfterMs,
   recordPollSourceFailure,
@@ -217,9 +219,9 @@ async function fetchNewEmails(
       let pageToken: string | undefined
 
       do {
-        let historyUrl = `https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=${config.historyId}&historyTypes=messageAdded`
+        let historyUrl = `https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=${encodeURIComponent(config.historyId)}&historyTypes=messageAdded`
         if (pageToken) {
-          historyUrl += `&pageToken=${pageToken}`
+          historyUrl += `&pageToken=${encodeURIComponent(pageToken)}`
         }
 
         const historyResponse = await outboundFetch(historyUrl, {
@@ -605,7 +607,14 @@ async function processEmails(
           if (config.includeAttachments && hasAttachments && payload) {
             try {
               const attachmentInfo = extractAttachmentInfo(payload)
-              attachments = await downloadAttachments(email.id, attachmentInfo, accessToken)
+              attachments = await downloadAttachments(
+                email.id,
+                attachmentInfo,
+                accessToken,
+                new AttachmentDownloadBudget({
+                  signal: AbortSignal.timeout(POLL_ATTACHMENT_TIMEOUT_MS),
+                })
+              )
             } catch (error) {
               if (isUnavailableFailure(error)) throw error
               logger.error(`Error downloading attachments for email ${email.id}:`, error)

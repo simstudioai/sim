@@ -11,11 +11,16 @@ import type {
 } from '@/lib/mothership/generated/model-router'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
-import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
+import { validateModelProvider } from '@/lib/permission-groups/permission-check'
 import type { ExecutionContext } from '@/executor/types'
 import type { ModelCost } from '@/providers/cost-policy'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { PROVIDER_DEFINITIONS, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import {
+  getModelInputs,
+  type ModelInput,
+  PROVIDER_DEFINITIONS,
+  SIM_AUTO_MODEL_ID,
+} from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('ModelRouter')
@@ -48,7 +53,7 @@ type AutoTierId = AutoTier['id']
  * can serve a tier at all, so it is resolved on Sim's side and never asked of
  * the classifier.
  */
-export type AutoMediaKind = 'none' | 'image' | 'file'
+export type AutoMediaKind = 'none' | 'image' | 'file' | 'media'
 
 /**
  * The sim-auto pool: media kind → tier → candidate models, ordered by
@@ -61,9 +66,10 @@ export type AutoMediaKind = 'none' | 'image' | 'file'
  * platform key: GLM-5.3 does the everyday work, and Kimi K3.1 Pro, natively
  * multimodal (text + `image_url` parts only; the Fireworks chat API models no
  * other content part, and GLM-5.3 rejects images outright), takes the hardest
- * text and every image task above the cheapest tier. Anything else attached —
- * PDFs, audio, video, text documents — must ride the native providers, which
- * are the only ones that accept those parts.
+ * text and every image task above the cheapest tier. Documents — PDFs and text
+ * files — must ride the native providers, which are the only ones that accept
+ * those parts, and audio or video rides Gemini, the only one of them that can
+ * hear or watch it.
  */
 const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
   none: {
@@ -78,23 +84,43 @@ const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
   },
   file: {
     '1': ['gemini-3.8-flash'],
-    '2': ['claude-sonnet-5-5'],
+    '2': ['claude-sonnet-5-6'],
     '3': ['gpt-6.2-sol'],
   },
+  media: {
+    '1': ['gemini-3.8-flash'],
+    '2': ['gemini-4-hydrogen'],
+    '3': ['gemini-4-carbon'],
+  },
+}
+
+/**
+ * What a model must read to serve a column. Every candidate — pool, fallback chain and
+ * backup — is held to it, so a column edit or a fallback default that cannot read the
+ * attachment is skipped here instead of failing at the provider.
+ */
+const COLUMN_INPUTS: Record<AutoMediaKind, readonly ModelInput[]> = {
+  none: [],
+  image: ['image'],
+  file: ['image', 'document'],
+  media: ['image', 'document', 'audio', 'video'],
 }
 
 /**
  * Concrete models hosted sim-auto falls back to, in order, when the router cannot
  * pick a pool model or a run cannot use any pool model (a free payer with only
- * their own provider keys). Each one accepts text, images and files, so it can
- * stand in for any media kind; the first one this run can use wins, and the
- * caller's fallback model is the last resort.
+ * their own provider keys): the deployment's default model, then the OpenAI and
+ * Google defaults. Each one accepts text, images and files, so it can stand in
+ * for any media kind; the first one this run can use wins, and the caller's
+ * fallback model is the last resort.
  */
-const FALLBACK_CHAIN: readonly string[] = [
-  DEFAULT_BLOCK_MODEL,
-  PROVIDER_DEFINITIONS.openai.defaultModel,
-  PROVIDER_DEFINITIONS.google.defaultModel,
-]
+function fallbackChain(): string[] {
+  return [
+    resolveDeploymentDefaultModel(),
+    PROVIDER_DEFINITIONS.openai.defaultModel,
+    PROVIDER_DEFINITIONS.google.defaultModel,
+  ]
+}
 
 /**
  * Hidden identity preamble prepended to the system prompt of every sim-auto
@@ -226,13 +252,23 @@ async function canServeModel(model: string, ctx: ExecutionContext): Promise<bool
   }
 }
 
-/** {@link canServeModel} memoized for one resolution, which asks about each model at most once. */
-function createServeCheck(ctx: ExecutionContext): (model: string) => Promise<boolean> {
+/**
+ * {@link canServeModel} memoized for one resolution, which asks about each model at most once,
+ * for models that read everything {@link COLUMN_INPUTS} requires of the task's media kind.
+ */
+function createServeCheck(
+  ctx: ExecutionContext,
+  mediaKind: AutoMediaKind
+): (model: string) => Promise<boolean> {
+  const required = COLUMN_INPUTS[mediaKind]
   const verdicts = new Map<string, Promise<boolean>>()
   return (model) => {
     let verdict = verdicts.get(model)
     if (!verdict) {
-      verdict = canServeModel(model, ctx)
+      const inputs = getModelInputs(model)
+      verdict = required.every((input) => inputs.includes(input))
+        ? canServeModel(model, ctx)
+        : Promise.resolve(false)
       verdicts.set(model, verdict)
     }
     return verdict
@@ -260,12 +296,12 @@ async function pickModelForTier(
   return null
 }
 
-/** The first servable model of {@link FALLBACK_CHAIN}, or the caller's fallback model. */
+/** The first servable model of {@link fallbackChain}, or the caller's fallback model. */
 async function pickFallbackModel(
   fallbackModel: string,
   canServe: (model: string) => Promise<boolean>
 ): Promise<string> {
-  for (const model of FALLBACK_CHAIN) {
+  for (const model of fallbackChain()) {
     if (await canServe(model)) return model
   }
   return fallbackModel
@@ -274,7 +310,7 @@ async function pickFallbackModel(
 /**
  * One servable model on a provider other than `primary`'s: the rest of the
  * media kind's column (the chosen tier upward, then downward), then
- * {@link FALLBACK_CHAIN}. A pool tier often keeps every candidate on one
+ * {@link fallbackChain}. A pool tier often keeps every candidate on one
  * provider, so the backup deliberately leaves it.
  */
 async function pickBackupModel(
@@ -297,7 +333,7 @@ async function pickBackupModel(
           (t) => POOL[mediaKind][t.id]
         )
   const seen = new Set<string>()
-  for (const model of [...columnOrder, ...FALLBACK_CHAIN]) {
+  for (const model of [...columnOrder, ...fallbackChain()]) {
     if (seen.has(model)) continue
     seen.add(model)
     let provider: string
@@ -358,8 +394,8 @@ async function callModelRouter(
  * Resolves the sim-auto pseudo-model to a concrete model for one block execution. Like any
  * model check it throws when the workspace's permission group denies sim-auto itself or its
  * permission config cannot be loaded. Otherwise it never fails the workflow: any error,
- * timeout, or column with nothing this run can serve falls back down {@link FALLBACK_CHAIN}
- * to `fallbackModel` (the block's standard default). A self-hosted deployment has no router,
+ * timeout, or column with nothing this run can serve falls back down {@link fallbackChain}
+ * to `fallbackModel` (the deployment's default model). A self-hosted deployment has no router,
  * no Fireworks pool and no saved provider keys: its only key is the one the block's API Key
  * field asks for, which is the default model's provider, so it runs `fallbackModel`. Callers must
  * supply the same already-projected model-facing signals they pass to their provider
@@ -374,7 +410,7 @@ export async function resolveAutoModel(args: {
   const { ctx, blockId, signals, fallbackModel } = args
   // Before any fallback: a denied sim-auto must not run as whichever model is allowed.
   await validateModelProvider(ctx.userId, ctx.workspaceId ?? undefined, SIM_AUTO_MODEL_ID, ctx)
-  const canServe = createServeCheck(ctx)
+  const canServe = createServeCheck(ctx, signals.mediaKind)
 
   const routed = async (
     model: string,
@@ -461,4 +497,45 @@ export async function resolveAutoModel(args: {
 
   const model = (await pickModelForTier(signals.mediaKind, decision.tier, canServe)) ?? anyServable
   return routed(model, decision.tier, decision.decidedBy, decision.cost, decision.usage)
+}
+
+/**
+ * Re-picks an Auto choice for a request whose files need more than the kind it was routed for,
+ * which happens when conversation memory replays an earlier turn's audio, video or document after
+ * routing ran on the new turn alone. Keeps the router's tier and picks from the wider kind's column
+ * as {@link resolveAutoModel} would have, without asking the router again; returns `routing`
+ * itself when its column already reads everything `mediaKind` needs.
+ */
+export async function widenAutoRouting(args: {
+  ctx: ExecutionContext
+  routing: AutoRoutingResult
+  /** The kind `routing` was resolved for. */
+  routedKind: AutoMediaKind
+  /** The kind of every file the request now carries. */
+  mediaKind: AutoMediaKind
+  fallbackModel: string
+}): Promise<AutoRoutingResult> {
+  const { ctx, routing, routedKind, mediaKind, fallbackModel } = args
+  const routedInputs = COLUMN_INPUTS[routedKind]
+  if (!isHosted || COLUMN_INPUTS[mediaKind].every((input) => routedInputs.includes(input))) {
+    return routing
+  }
+
+  const canServe = createServeCheck(ctx, mediaKind)
+  const tierModel = routing.tier ? await pickModelForTier(mediaKind, routing.tier, canServe) : null
+  if (tierModel) {
+    return {
+      ...routing,
+      model: tierModel,
+      backups: await pickBackupModel(tierModel, mediaKind, routing.tier, canServe),
+    }
+  }
+  const model = await pickFallbackModel(fallbackModel, canServe)
+  return {
+    ...routing,
+    model,
+    tier: null,
+    decidedBy: 'fallback',
+    backups: await pickBackupModel(model, mediaKind, null, canServe),
+  }
 }

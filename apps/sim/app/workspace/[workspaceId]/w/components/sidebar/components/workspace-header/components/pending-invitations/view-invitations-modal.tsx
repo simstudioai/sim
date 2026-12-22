@@ -17,8 +17,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
+import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
 import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
+import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure } from '@/app/invite/components/invitation-disclosure'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
 import {
@@ -61,7 +63,9 @@ interface ViewInvitationsModalProps {
  * switcher's "View invitations" entry. Accepting is session-bound (no token),
  * so it works regardless of which browser the invite email was opened in —
  * including the desktop app. Accepting closes the modal and navigates into
- * the joined workspace; declining keeps it open for the remaining rows.
+ * the joined workspace; declining keeps it open for the remaining rows. A refusal
+ * for an unverified email closes it, because its overlay covers the toast that
+ * offers to verify.
  */
 export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModalProps) {
   const invitationsQuery = useMyPendingInvitations(open)
@@ -72,6 +76,22 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
 
   const isBusy = acceptInvitation.isPending || declineInvitation.isPending
 
+  const showFailure = (error: unknown, inv: MyInvitation, fallback: string) => {
+    const code = getErrorMessage(error, '')
+    const message = getInvitationErrorMessage(code, fallback)
+    if (code !== 'email-not-verified') {
+      toast.error(message)
+      return
+    }
+    onOpenChange(false)
+    toast.error(message, {
+      action: {
+        label: 'Verify email',
+        onClick: () => router.push(buildVerifyEmailPath(`/invite/${inv.id}`)),
+      },
+    })
+  }
+
   const handleAccept = async (inv: MyInvitation) => {
     if (isBusy || (inv.membershipIntent === 'internal' && !inv.joinPreview)) return
     try {
@@ -80,17 +100,12 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
         disclosedWorkspaceIds: inv.joinPreview?.workspaceIdsToMove,
         disclosedOutcome: inv.joinPreview?.outcome,
       })
-      toast.success(`Joined ${invitationLabel(inv)}`)
+      toast.success(describeInvitationAcceptance(inv, result.invitation))
       onOpenChange(false)
       router.push(result.redirectPath)
     } catch (error) {
       logger.error('Failed to accept invitation', { error })
-      toast.error(
-        getInvitationErrorMessage(
-          getErrorMessage(error, ''),
-          'Could not accept the invitation. It may have expired.'
-        )
-      )
+      showFailure(error, inv, 'Failed to accept invitation. It may have expired.')
     }
   }
 
@@ -99,9 +114,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       await declineInvitation.mutateAsync({ invitationId: inv.id })
     } catch (error) {
       logger.error('Failed to decline invitation', { error })
-      toast.error(
-        getInvitationErrorMessage(getErrorMessage(error, ''), 'Could not decline the invitation.')
-      )
+      showFailure(error, inv, 'Failed to decline invitation')
     }
   }
 
@@ -112,15 +125,15 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
         {invitationsQuery.isError ? (
           <SettingsQueryErrorState
             error={invitationsQuery.error}
-            fallback='Could not load invitations'
+            fallback='Failed to load invitations'
             isRetrying={invitationsQuery.isFetching}
             onRetry={() => void invitationsQuery.refetch()}
             variant='inline'
           />
         ) : invitationsQuery.isPending ? (
-          <SettingsEmptyState variant='inline'>Loading invitations…</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Loading invitations...</SettingsEmptyState>
         ) : invitations.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No pending invitations.</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>No pending invitations</SettingsEmptyState>
         ) : (
           invitations.map((inv, index) => {
             const isDisclosureMissing = inv.membershipIntent === 'internal' && !inv.joinPreview

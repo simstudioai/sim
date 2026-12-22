@@ -1,16 +1,9 @@
-import { createLogger } from '@sim/logger'
 import {
   MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS,
   MAX_SANDBOX_IMAGE_DATA_URI_CHARS,
 } from '@/lib/execution/isolated-vm-limits'
 import type { SandboxBroker } from '@/lib/execution/sandbox/types'
-import {
-  fetchWorkspaceFileBuffer,
-  getWorkspaceFile,
-} from '@/lib/uploads/contexts/workspace/file-manager'
 import { readWorkspaceFileContent } from '@/lib/workspace-files/application/read-workspace-file-content'
-
-const logger = createLogger('SandboxWorkspaceFileBroker')
 
 interface WorkspaceFileArgs {
   fileId: string
@@ -24,7 +17,8 @@ interface WorkspaceFileResult {
  * Host-side broker that resolves a workspace file id into a base64 data URI.
  *
  * Exposed to isolate code through `__brokers.workspaceFile(fileId)` and wrapped
- * by the task bootstrap as `getFileBase64(fileId)`.
+ * by the task bootstrap as `getFileBase64(fileId)`. Every read is authorized as `ctx.filePrincipal`,
+ * so a task running for nobody reads no workspace file.
  */
 export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFileResult> = {
   name: 'workspaceFile',
@@ -48,31 +42,20 @@ export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFile
     if (!ctx.workspaceId) {
       throw new Error('workspaceFile broker requires a workspaceId')
     }
-    const admitted = ctx.filePrincipal
-      ? await readWorkspaceFileContent.execute({
-          principal: ctx.filePrincipal,
-          input: {
-            fileId: args.fileId,
-            assertedWorkspaceId: ctx.workspaceId,
-            maxBytes:
-              Math.floor(
-                Math.min(
-                  MAX_SANDBOX_IMAGE_DATA_URI_CHARS,
-                  MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS
-                ) / 4
-              ) * 3,
-          },
-        })
-      : undefined
-
-    const record = admitted?.file ?? (await getWorkspaceFile(ctx.workspaceId, args.fileId))
-    if (!record) {
-      logger.warn('Workspace file not found for sandbox broker', {
-        workspaceId: ctx.workspaceId,
-        fileId: args.fileId,
-      })
-      throw new Error(`File not found: ${args.fileId}`)
+    if (!ctx.filePrincipal) {
+      throw new Error('workspaceFile broker requires an authorized workspace file principal')
     }
+    const { file: record, content } = await readWorkspaceFileContent.execute({
+      principal: ctx.filePrincipal,
+      input: {
+        fileId: args.fileId,
+        assertedWorkspaceId: ctx.workspaceId,
+        maxBytes:
+          Math.floor(
+            Math.min(MAX_SANDBOX_IMAGE_DATA_URI_CHARS, MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS) / 4
+          ) * 3,
+      },
+    })
 
     const mime = record.type || 'image/png'
     const dataUriPrefix = `data:${mime};base64,`
@@ -85,8 +68,7 @@ export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFile
       )
     )
     const maxBytes = Math.floor(availableBase64Chars / 4) * 3
-    const buffer = admitted?.content ?? (await fetchWorkspaceFileBuffer(record, { maxBytes }))
-    if (buffer.length > maxBytes)
+    if (content.length > maxBytes)
       throw new Error('Workspace file exceeds the sandbox image byte limit')
     ctx.onWorkspaceFileAccess?.({
       fileId: record.id,
@@ -94,6 +76,6 @@ export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFile
       context: record.storageContext ?? 'workspace',
       contentUpdatedAt: record.contentUpdatedAt ?? record.updatedAt,
     })
-    return { dataUri: `${dataUriPrefix}${buffer.toString('base64')}` }
+    return { dataUri: `${dataUriPrefix}${content.toString('base64')}` }
   },
 }

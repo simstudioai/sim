@@ -1,3 +1,7 @@
+import { resolveTranscribeRegion } from '@sim/deployment-config/aws-region'
+import { chosenSpeechProvider } from '@sim/deployment-config/speech-provider'
+import { TRANSCRIBE_STREAMING_PORT, transcribeStreamingHost } from '@sim/speech-protocol/hosts'
+import { parseBareOrigin } from '@sim/utils/url'
 import { CONSENT_BACKEND_URL } from '../../consent/constants'
 import { env, envBoolean, getEnv } from '../config/env'
 import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
@@ -65,6 +69,24 @@ function getS3EndpointSources(
   const isIpHost = IPV4_HOSTNAME.test(url.hostname) || url.hostname.startsWith('[')
   if (envBoolean(forcePathStyle) || isIpHost) return [origin]
   return [origin, `${url.protocol}//*.${url.host}`]
+}
+
+/**
+ * The speech-to-text provider the browser streams to itself, when the deployment chose one that
+ * is reached that way: OpenAI, or Amazon Transcribe in its Region (nothing for a Region that is no
+ * Region name). ElevenLabs is always allowed, being the default.
+ */
+function getSpeechProviderSources(settings: {
+  SPEECH_TO_TEXT_PROVIDER?: string
+  AWS_TRANSCRIBE_REGION?: string
+  AWS_BEDROCK_REGION?: string
+  AWS_REGION?: string
+}): string[] {
+  const provider = chosenSpeechProvider(settings.SPEECH_TO_TEXT_PROVIDER)
+  if (provider === 'openai') return ['wss://api.openai.com']
+  if (provider !== 'aws-transcribe') return []
+  const host = transcribeStreamingHost(resolveTranscribeRegion(settings))
+  return host ? [`wss://${host}:${TRANSCRIBE_STREAMING_PORT}`] : []
 }
 
 interface CSPDirectives {
@@ -207,6 +229,7 @@ const buildTimeCSPDirectives: CSPDirectives = {
         ? [DEFAULT_SOCKET_URL, toWebSocketUrl(DEFAULT_SOCKET_URL)]
         : []),
     ...getS3EndpointSources(env.S3_ENDPOINT, env.S3_FORCE_PATH_STYLE),
+    ...getSpeechProviderSources(env),
   ],
 
   'frame-src': [...STATIC_FRAME_SRC],
@@ -238,6 +261,10 @@ export function buildCSPString(directives: CSPDirectives): string {
  * deployments where build-time values may be stale placeholders.
  */
 export function generateRuntimeCSP(frameAncestors?: string[]): string {
+  return buildCSPString(runtimeCSPDirectives(frameAncestors))
+}
+
+function runtimeCSPDirectives(frameAncestors?: string[]): CSPDirectives {
   const appUrl = getEnv('NEXT_PUBLIC_APP_URL') || ''
 
   // Must permit whatever getSocketUrl() actually connects to, or the browser
@@ -256,14 +283,19 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
     getEnv('S3_ENDPOINT'),
     getEnv('S3_FORCE_PATH_STYLE')
   )
+  // posthog-js sends to the PostHog edge and loads its lazy scripts (session recorder, remote
+  // config) from it. Runtime only: the image is built once for every deployment.
+  const postHogEdgeOrigin = parseBareOrigin(getEnv('NEXT_PUBLIC_POSTHOG_HOST'))
+  const postHogEdgeSources = postHogEdgeOrigin ? [postHogEdgeOrigin] : []
 
-  const runtimeDirectives: CSPDirectives = {
+  return {
     ...buildTimeCSPDirectives,
 
     ...(frameAncestors
       ? { 'frame-ancestors': frameAncestors.length > 0 ? frameAncestors : ["'none'"] }
       : {}),
 
+    'script-src': [...STATIC_SCRIPT_SRC, ...postHogEdgeSources],
     'img-src': [...STATIC_IMG_SRC],
 
     'connect-src': [
@@ -273,10 +305,15 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
       socketUrl,
       socketWsUrl,
       ...s3EndpointSources,
+      ...getSpeechProviderSources({
+        SPEECH_TO_TEXT_PROVIDER: getEnv('SPEECH_TO_TEXT_PROVIDER'),
+        AWS_TRANSCRIBE_REGION: getEnv('AWS_TRANSCRIBE_REGION'),
+        AWS_BEDROCK_REGION: getEnv('AWS_BEDROCK_REGION'),
+        AWS_REGION: getEnv('AWS_REGION'),
+      }),
+      ...postHogEdgeSources,
     ],
   }
-
-  return buildCSPString(runtimeDirectives)
 }
 
 /**
@@ -287,19 +324,16 @@ export function getMainCSPPolicy(): string {
 }
 
 /**
- * CSP for embeddable chat pages.
- * Extends the shared embed policy with Microsoft Office.js sources so the
- * chat page can serve as an Office (Excel/Word/Outlook) add-in surface
- * when loaded with `?embed=office`.
+ * CSP for embeddable chat pages, set by the proxy: open to framing from anywhere, with Microsoft
+ * Office.js sources so the page can serve as an Office (Excel/Word/Outlook) add-in surface when
+ * loaded with `?embed=office`.
  */
-export function getChatEmbedCSPPolicy(): string {
+export function generateRuntimeChatEmbedCSP(): string {
+  const directives = runtimeCSPDirectives()
   return buildCSPString({
-    ...buildTimeCSPDirectives,
-    'script-src': [...STATIC_SCRIPT_SRC, 'https://appsforoffice.microsoft.com'],
-    'connect-src': [
-      ...(buildTimeCSPDirectives['connect-src'] ?? []),
-      'https://appsforoffice.microsoft.com',
-    ],
+    ...directives,
+    'script-src': [...(directives['script-src'] ?? []), 'https://appsforoffice.microsoft.com'],
+    'connect-src': [...(directives['connect-src'] ?? []), 'https://appsforoffice.microsoft.com'],
     'frame-ancestors': ['*'],
   })
 }

@@ -1,4 +1,4 @@
-import { AuthStack, AuthSkeleton as Skeleton } from '@sim/auth-ui'
+import { AuthSkeleton as Skeleton, AuthStack } from '@sim/auth-ui'
 import { AuthShell } from '@/app/(auth)/components'
 
 /** Mirrors the terminal consent header, pairing code, and approval control. */

@@ -1,4 +1,5 @@
 import { REGISTRATION_MODES } from '@sim/deployment-config/registration'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -103,7 +104,8 @@ const getEnv = (variable: string): string | undefined => {
 export const publicEnvMissingAtModuleInit =
   typeof window !== 'undefined' && window.__ENV === undefined
 
-// biome-ignore format: keep alignment for readability
+// Hand-aligned for readability.
+// prettier-ignore
 export const env = createEnv({
   skipValidation: true,
 
@@ -125,6 +127,7 @@ export const env = createEnv({
     DATABASE_URL_EXEC:                     z.string().url().optional(),            // Sub-process pool URL override (inline execution writes, via dbFor)
     DATABASE_URL_BILLING:                  z.string().url().optional(),            // Sub-process pool URL override (usage-ledger writes, via dbFor)
     DATABASE_URL_AUTH:                     z.string().url().optional(),            // Sub-process pool URL override (session and API-key lookups, via dbFor)
+    DATABASE_URL_SCIM:                     z.string().url().optional(),            // Sub-process pool URL override (directory provisioning writes, via dbFor)
     DATABASE_URL_SEARCH:                   z.string().url().optional(),            // Sub-process pool URL override (search reads, via dbFor)
     DATABASE_REPLICA_URL_WEB:              z.string().url().optional(),            // Per-role replica URL override; falls back to DATABASE_REPLICA_URL
     DATABASE_REPLICA_URL_TRIGGER:          z.string().url().optional(),            // Per-role replica URL override (trigger)
@@ -151,7 +154,6 @@ export const env = createEnv({
     CAL_WEBHOOK_SECRET:                    z.string().min(1).optional(),           // Secret Cal.com signs /demo booking webhooks with (unset disables the webhook)
     ENCRYPTION_KEY:                        z.string().regex(/^[0-9a-f]{64}$/i),    // Key for encrypting sensitive data: 64 hex characters (openssl rand -hex 32)
     API_ENCRYPTION_KEY:                    z.string().regex(/^[0-9a-f]{64}$/i).optional(), // Dedicated key for encrypting API keys: 64 hex characters (optional for OSS)
-    ENCRYPT_ACCOUNT_TOKENS:                z.boolean().optional(),                 // Opt-out: OAuth access/refresh tokens are sealed on write (read by @sim/db) and backfilled by migrate whenever ENCRYPTION_KEY is 64 hex characters; false or 0 writes plaintext. Sealed tokens need v0.9.33+ on every process that reads them
     INTERNAL_API_SECRET:                   z.string().min(32),                     // Secret for internal API authentication
     INTERNAL_JWT_SECRET:                   z.string().min(32).optional(),          // Dedicated signing key for internal JWTs (falls back to INTERNAL_API_SECRET); separating limits blast radius if one leaks
     WORKLOAD_IDENTITY_SIGNING_KEY:         z.string().min(1).optional(),           // PKCS#8 PEM RSA private key that signs Sim workload-identity (OIDC) tokens for keyless AWS/cloud credentials; unset disables the OIDC credential mode
@@ -162,9 +164,8 @@ export const env = createEnv({
     COPILOT_API_KEY:                       z.string().min(1).optional(),           // Secret for internal sim agent API authentication
     /** Gates risky copilot tools behind an Allow / Skip prompt. Off by default. */
     COPILOT_TOOL_PERMISSIONS_ENABLED:      z.boolean().optional(),
-    /** Enables the organization benchmark UI and its authenticated endpoints. */
+    /** Enables Mothership Plan mode and memory spaces for effective super-users. */
     MOTHERSHIP_BENCHMARK_ENABLED:          z.boolean().optional(),
-    MOTHERSHIP_BENCHMARK_URL:              z.string().url().optional(),
     SIM_AGENT_API_URL:                     z.string().url().optional(),            // URL for internal sim agent API
     MSHIP_SYSPROMPT_OVERRIDE:              z.string().min(1).optional(),           // Enterprise-only highest-priority Mothership system prompt override forwarded by Sim
     COPILOT_SOURCE_ENV:                    z.enum(['dev', 'staging', 'prod']).optional(), // Source Sim environment sent to mothership for callbacks
@@ -240,7 +241,8 @@ export const env = createEnv({
     EMAIL_DOMAIN:                          z.string().min(1).optional(),           // Domain for sending emails (fallback when FROM_EMAIL_ADDRESS not set)
     AZURE_ACS_CONNECTION_STRING:           z.string().optional(),                  // Azure Communication Services connection string
     AWS_SES_REGION:                        z.string().min(1).optional(),           // AWS region for SES (credentials resolved via default SDK provider chain)
-    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock agent blocks that name none (AWS_REGION in GovCloud, else us-east-1)
+    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock calls that name none, knowledge-base embeddings included (AWS_REGION in GovCloud, else us-east-1)
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS:    z.boolean().optional(),                 // Let Bedrock calls without AWS keys or a saved AWS credential sign with this deployment's AWS credentials (IAM role, IRSA, task role), knowledge-base embeddings included. Ignored on hosted Sim. Read through env-flags, which also honors the deprecated NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS
     SMTP_HOST:                             z.string().min(1).optional(),           // SMTP server hostname
     SMTP_PORT:                             z.coerce.number().int().min(1).max(65535).optional(),
     SMTP_USER:                             z.string().min(1).optional(),           // SMTP username
@@ -297,10 +299,16 @@ export const env = createEnv({
     COHERE_API_KEY_2:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     COHERE_API_KEY_3:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     ELEVENLABS_API_KEY:                    z.string().min(1).optional(),           // ElevenLabs API key for workspace speech-to-text
+    SPEECH_TO_TEXT_PROVIDER:               z.string().optional(),                  // Live speech-to-text (dictation, meeting notes): elevenlabs, openai, aws-transcribe; unset: ElevenLabs when its key is set. An unknown value turns it off with a warning
+    OPENAI_SPEECH_TO_TEXT_MODEL:           z.string().min(1).optional(),           // OpenAI realtime transcription model: gpt-4o-mini-transcribe (default), gpt-4o-mini-transcribe-2025-12-15, gpt-4o-transcribe
+    AWS_TRANSCRIBE_REGION:                 z.string().min(1).optional(),           // Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)
+    AWS_TRANSCRIBE_LANGUAGE_CODE:          z.string().min(1).optional(),           // Amazon Transcribe streaming language code (default en-US)
     SERPER_API_KEY:                        z.string().min(1).optional(),           // Serper API key for online search
     EXA_API_KEY:                           z.string().min(1).optional(),           // Exa AI API key for enhanced online search
     BLACKLISTED_PROVIDERS:                 z.string().optional(),                  // Comma-separated provider IDs to hide (e.g., "openai,anthropic")
     BLACKLISTED_MODELS:                    z.string().optional(),                  // Comma-separated model names/prefixes to hide (e.g., "gpt-4,claude-*")
+    ALLOWED_MODEL_PROVIDERS:               z.string().optional(),                  // Comma-separated provider IDs to allow (e.g., "bedrock"); Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads and generation, AI field generation); providers Sim adds later stay off until listed. Combines with BLACKLISTED_PROVIDERS for models. Empty = all allowed
+    DEFAULT_MODEL:                         z.string().optional(),                  // Model new Agent, Router and Evaluator blocks start on and an empty model field runs (e.g., "bedrock/anthropic.claude-sonnet-5-5"). Must be a catalog model id not hidden by BLACKLISTED_* or ALLOWED_MODEL_PROVIDERS; anything else falls back to claude-sonnet-5-6, or to the first allowed provider's default when ALLOWED_MODEL_PROVIDERS hides it
     ALLOWED_MCP_DOMAINS:                   z.string().optional(),                  // Comma-separated domains for MCP servers (e.g., "internal.company.com,mcp.example.org"). Empty = all allowed.
     MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED: z.string().optional(),         // Present a Client ID Metadata Document to MCP OAuth servers instead of dynamic registration. Default: true on Sim Cloud, false self-hosted; needs a publicly reachable HTTPS NEXT_PUBLIC_APP_URL. Coerced via envBoolean
     ALLOWED_INTEGRATIONS:                  z.string().optional(),                  // Comma-separated block types to allow (e.g., "slack,github,agent"). Empty = all allowed.
@@ -314,18 +322,18 @@ export const env = createEnv({
     AZURE_ANTHROPIC_API_KEY:               z.string().min(1).optional(),           // Azure Anthropic API key
     AZURE_ANTHROPIC_API_VERSION:           z.string().min(1).optional(),           // Azure Anthropic API version (e.g. 2023-06-01)
     KB_OPENAI_MODEL_NAME:                  z.string().optional(),                  // Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set).
-    KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids, or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
-    KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
+    KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids (amazon.titan-embed-text-v2:0 runs on Bedrock with the deployment's AWS credentials, which needs BEDROCK_USE_DEPLOYMENT_CREDENTIALS), or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
+    KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence, ServiceNow). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
     KB_IMAGE_EXTRACTIONS_PER_SYNC:         z.number().optional(),                  // New or changed images one connector sync run may send for vision extraction (each member-accounts continuation run can read up to this many); the rest wait for the next sync. Defaults to 500.
     EMBEDDING_OUTPUT_DIMS:                 z.coerce.number().int().positive().optional(), // Vector width new knowledge bases are stored at. One of 384, 768, 1024, 1536, 3072, and the configured KB_EMBEDDING_MODEL must emit it; anything else falls back to 1536.
-    WAND_OPENAI_MODEL_NAME:                z.string().optional(),                  // Wand generation OpenAI model name (works with both regular OpenAI and Azure OpenAI)
+    WAND_OPENAI_MODEL_NAME:                z.string().optional(),                  // Azure OpenAI deployment AI field generation (wand) runs on when AZURE_OPENAI_* is set; defaults to gpt-4o
     OCR_AZURE_ENDPOINT:                    z.string().url().optional(),            // Azure Mistral OCR service endpoint
     OCR_AZURE_MODEL_NAME:                  z.string().optional(),                  // Azure Mistral OCR model name for document processing
     OCR_AZURE_API_KEY:                     z.string().min(1).optional(),           // Azure Mistral OCR API key
 
     // Vertex AI Configuration
     VERTEX_PROJECT:                        z.string().optional(),                  // Google Cloud project ID for Vertex AI
-    VERTEX_LOCATION:                       z.string().optional(),                  // Google Cloud location/region for Vertex AI (defaults to us-central1)
+    VERTEX_LOCATION:                       z.string().optional(),                  // Google Cloud location/region for Vertex AI (unset: global for Gemini 3+, us-central1 otherwise)
 
     // Monitoring & Analytics
     TELEMETRY_ENDPOINT:                    z.string().url().optional(),            // Custom telemetry/analytics endpoint
@@ -352,7 +360,7 @@ export const env = createEnv({
     // Infrastructure & Deployment
     NEXT_RUNTIME:                          z.string().optional(),                  // Next.js runtime environment
     DOCKER_BUILD:                          z.boolean().optional(),                 // Flag indicating Docker build environment
-    NEXT_BUILD_SKIP_SOURCE_MAPS:           z.boolean().optional(),                 // Omits unused browser source maps in acceptance builds
+    NEXT_BUILD_SKIP_SOURCE_MAPS:           z.boolean().optional(),                 // Generates no source maps, browser or server, in acceptance builds
     NEXT_BUILD_SKIP_TYPE_CHECK:            z.boolean().optional(),                 // Skips `next build`'s TypeScript pass where another CI job type-checks
 
     // Background Jobs & Scheduling
@@ -475,7 +483,7 @@ export const env = createEnv({
     IVM_MAX_BROKER_ARGS_JSON_CHARS:        z.string().optional().default('262144'),  // Max JSON payload size for sandbox task broker args (isolate→host)
     IVM_MAX_BROKER_RESULT_JSON_CHARS:      z.string().optional().default('16777216'),// Max JSON payload size for sandbox task broker results (host→isolate)
     IVM_MAX_BROKERS_PER_EXECUTION:         z.string().optional().default('1000'),    // Max broker calls per sandbox task execution
-    IVM_REMOTE_WORKER_URL:                 z.string().optional(),                    // ws(s)://<host>/v1/worker of a dedicated worker host; workers run there unless the isolated-vm-local-workers kill switch is on
+    IVM_REMOTE_WORKER_URL:                 z.string().optional(),                    // ws(s)://<host>/v1/worker of a dedicated worker host; workers run there instead of local child processes
     IVM_REMOTE_WORKER_TOKEN:               z.string().optional(),                    // Token the worker host expects (its IVM_HOST_TOKEN, >= 32 chars); required with IVM_REMOTE_WORKER_URL
     IVM_REMOTE_WORKER_MAX_AGE_MS:          z.coerce.number().int().positive().optional(), // (default 120000) Age at which a worker host connection stops taking executions, so host deploys drain; keep below the host's deregistration delay
 
@@ -489,9 +497,13 @@ export const env = createEnv({
     KB_CONFIG_BACKFILL_CONCURRENCY_LIMIT:  z.number().optional().default(20),      // Per-tenant concurrent document-processing runs in the connector-backfill lane
     KB_CONFIG_EMBEDDING_CONCURRENCY:       z.number().optional().default(8),       // Concurrent embedding API requests within one embed call
     KB_CONFIG_PROJECTION_CONCURRENCY:      z.number().optional().default(8),       // Most documents one knowledge projector pass projects at once, each on its own connection
-    /** Deployment operating budgets shared by every caller using the same provider credential. */
-    KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: z.number().positive().optional().default(600),
-    KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE:   z.number().positive().optional().default(600000),
+    /**
+     * Embedding budgets shared by every caller using the same provider credential. Unset, each
+     * provider gets its own default (`EMBEDDING_ADMISSION_DEFAULTS` in provider-admission.ts);
+     * set, the value applies to every provider.
+     */
+    KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: z.number().positive().optional(),
+    KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE:   z.number().positive().optional(),
     KB_CONFIG_OCR_REQUESTS_PER_MINUTE:       z.number().positive().optional().default(60),
     KB_CONFIG_VISION_REQUESTS_PER_MINUTE:    z.number().positive().optional().default(300),
     /** Mistral operating budgets, shared across indexing workers and interactive OCR. */
@@ -507,14 +519,12 @@ export const env = createEnv({
     KB_CONFIG_DOCUMENT_CONCURRENCY:        z.number().optional().default(4),       // Concurrent documents in the in-process (non-Trigger) path
     KB_CONFIG_BATCH_SIZE:                  z.number().optional().default(2000),    // Chunks to process per embedding batch
     KB_CONFIG_DOCUMENT_BATCH_SIZE:         z.number().optional().default(10),      // Documents per batch in the in-process (non-Trigger) path
-    KB_CONFIG_DELAY_BETWEEN_BATCHES:       z.number().optional().default(0),       // Delay between batches in ms (0 for max speed)
-    KB_CONFIG_DELAY_BETWEEN_DOCUMENTS:     z.number().optional().default(50),      // Delay between documents in ms
 
     // Real-time Communication
     SOCKET_SERVER_URL:                     z.string().url().optional(),            // WebSocket server URL for real-time features
     PORT:                                  z.number().optional(),                  // Main application port
     SIM_MCP_URL:                           z.string().url().optional(),            // Public URL of the Sim MCP server when served on its own host (e.g., https://mcp.sim.ai/mcp); defaults to <NEXT_PUBLIC_APP_URL>/api/mcp
-    LANDING_INTERNAL_ORIGIN:               z.string().url().optional(),            // Private origin of the public website (simstudioai/site), e.g. http://site.landing.production.sim.internal:8080; Sim Cloud serves its homepage at / for anonymous visitors, and its 404 page for a path the platform has no page for. Unset, / goes to sign-in
+    LANDING_INTERNAL_ORIGIN:               z.string().url().optional(),            // Private origin of the public website, e.g. http://site.internal:8080; Sim Cloud serves its homepage at / for anonymous visitors, and its 404 page for a path the platform has no page for. Unset, / goes to sign-in
     INTERNAL_API_BASE_URL:                 z.string().optional(),                  // Optional internal base URL for server-side self-calls; must include protocol if set (e.g., http://sim-app.namespace.svc.cluster.local:3000)
     PII_URL:                               z.string().optional(),                  // Presidio PII service base URL serving /analyze + /anonymize (standalone ECS service; default http://localhost:5001 for local dev)
     PII_MASK_CHUNK_CONCURRENCY:            z.coerce.number().int().positive().optional(), // Max in-flight mask-batch requests per redaction (default 64); tune to the Presidio fleet size behind the internal ALB, lower to 1 for a single instance
@@ -561,6 +571,8 @@ export const env = createEnv({
     DOCUSIGN_AUTH_HOST:                    z.string().optional(),                  // DocuSign auth host: account-d.docusign.com (demo, default) or account.docusign.com (production)
     MICROSOFT_CLIENT_ID:                   z.string().optional(),                  // Microsoft OAuth client ID for Office 365/Teams
     MICROSOFT_CLIENT_SECRET:               z.string().optional(),                  // Microsoft OAuth client secret
+    MICROSOFT_CLOUD:                       z.string().optional(),                  // Microsoft cloud the deployment's tenant lives in: global (default), usgov (GCC High), usgov_dod (DoD) or china. Validated in @sim/deployment-config/env-capabilities
+    MICROSOFT_TENANT_ID:                   z.string().optional(),                  // Tenant ID or verified domain of a single-tenant Entra app; unset signs in at /common (or /organizations)
     HUBSPOT_MCP_CLIENT_ID:                 z.string().optional(),                  // HubSpot member MCP OAuth client ID
     HUBSPOT_MCP_CLIENT_SECRET:             z.string().optional(),                  // HubSpot member MCP OAuth client secret
     HUBSPOT_CLIENT_ID:                     z.string().optional(),                  // HubSpot OAuth client ID
@@ -590,7 +602,7 @@ export const env = createEnv({
     SLACK_SEARCH_SIGNING_SECRET:           z.string().optional(),
     SLACK_SEARCH_SHARED_APP:               z.boolean().optional(),
     SLACK_CLIENT_SECRET:                   z.string().optional(),                  // Slack OAuth client secret
-    SLACK_SIGNING_SECRET:                  z.string().optional(),                  // Official Sim Slack app signing secret (verifies inbound events for the native OAuth trigger)
+    SLACK_SIGNING_SECRET:                  z.string().optional(),                  // Sim Cloud's own Slack app signing secret, required to deploy its native trigger
     SLACK_EXTENDED_SCOPES:                 z.boolean().optional(),                 // Request app_mentions:read, assistant:write, im:history — only where the Slack app is approved for them
     REDDIT_CLIENT_ID:                      z.string().optional(),                  // Reddit OAuth client ID
     REDDIT_CLIENT_SECRET:                  z.string().optional(),                  // Reddit OAuth client secret
@@ -598,6 +610,8 @@ export const env = createEnv({
     RAMP_CLIENT_SECRET:                    z.string().optional(),
     HELPSCOUT_CLIENT_ID:                   z.string().optional(),                  // Help Scout OAuth app ID
     HELPSCOUT_CLIENT_SECRET:               z.string().optional(),                  // Help Scout OAuth app secret
+    AUTODESK_CLIENT_ID:                    z.string().optional(),                  // Autodesk Platform Services app client ID
+    AUTODESK_CLIENT_SECRET:                z.string().optional(),                  // Autodesk Platform Services app client secret
     WEBFLOW_CLIENT_ID:                     z.string().optional(),                  // Webflow OAuth client ID
     WEBFLOW_CLIENT_SECRET:                 z.string().optional(),                  // Webflow OAuth client secret
     TRELLO_API_KEY:                        z.string().optional(),                  // Trello API Key
@@ -605,6 +619,8 @@ export const env = createEnv({
     LINKEDIN_CLIENT_SECRET:                z.string().optional(),                  // LinkedIn OAuth client secret
     INSTAGRAM_CLIENT_ID:                   z.string().optional(),                  // Instagram App ID (Business Login)
     INSTAGRAM_CLIENT_SECRET:               z.string().optional(),                  // Instagram App Secret (Business Login)
+    BAMBOOHR_CLIENT_ID:                    z.string().optional(),                  // BambooHR OAuth client ID
+    BAMBOOHR_CLIENT_SECRET:                z.string().optional(),                  // BambooHR OAuth client secret
     SHOPIFY_CLIENT_ID:                     z.string().optional(),                  // Shopify OAuth client ID
     SHOPIFY_CLIENT_SECRET:                 z.string().optional(),                  // Shopify OAuth client secret
     ZOOM_SEARCH:                           z.boolean().optional(),
@@ -628,8 +644,9 @@ export const env = createEnv({
     WORKFLOW_TESTS:                        z.boolean().optional(),                 // Fallback for the `workflow-tests` feature flag off AppConfig
     CHANGELOG:                             z.boolean().optional(),                 // Fallback for the `changelog` feature flag off AppConfig
     SIM_LINKS:                             z.boolean().optional(),                 // Fallback for the `sim-links` feature flag off AppConfig
+    MEETINGS:                              z.boolean().optional(),                 // Fallback for the `meetings` feature flag off AppConfig
     PEOPLE:                                z.boolean().optional(),                 // Fallback for the `people` feature flag off AppConfig
-    SPONSORED_SUBSCRIPTIONS:               z.boolean().optional(),                 // Fallback for the `sponsored-subscriptions` feature flag off AppConfig
+    GITLAB_COMBINED_GROUP_SEARCH:          z.boolean().optional(),                 // Fallback for the `gitlab-combined-group-search` feature flag off AppConfig
     ORGANIZATION_ACTIVITY_ROLLUP_READS:    z.boolean().optional(),                 // Fallback for the `organization-activity-rollup-reads` feature flag off AppConfig
     ACTIVITY_ROLLUP_MAINTENANCE:           z.boolean().optional(),                 // Fallback for the `activity-rollup-maintenance` feature flag off AppConfig
     ACTIVITY_ROLLUP_BACKFILL_ROWS_PER_SECOND: z.coerce.number().int().positive().optional(), // Source rows the activity rollup backfill reads per second (default 20000)
@@ -643,7 +660,7 @@ export const env = createEnv({
     E2B_FUNCTION_TEMPLATE_ID:               z.string().refine(isImmutableE2BTemplateRef, { message: `E2B_FUNCTION_TEMPLATE_ID ${IMMUTABLE_E2B_TEMPLATE_REF_ERROR}` }).optional(), // Immutable dedicated E2B build for Function JavaScript/Python/Shell and workspace sandbox layers; no Mothership fallback
     E2B_FUNCTION_TEMPLATE_GENERATION:       z.string().refine(isValidSandboxReleaseGeneration, { message: `E2B_FUNCTION_TEMPLATE_GENERATION ${SANDBOX_RELEASE_GENERATION_ERROR}` }).optional(), // Monotonic release epoch printed by the Function E2B builder
     MOTHERSHIP_E2B_TEMPLATE_ID:             z.string().optional(),                  // Mothership code-tool template; never a Function-base fallback
-    MOTHERSHIP_SIM_TRANSPORT:              z.enum(['direct', 'checkpoint']).optional(), // Server-side Sim delivery; hosted defaults to direct, self-hosted to outbound checkpoint delivery
+    MOTHERSHIP_SIM_TRANSPORT:              z.enum(['direct', 'checkpoint']).optional(), // Server-side Sim delivery; defaults to direct on hosted or with your own Mothership, else outbound checkpoint delivery
     MOTHERSHIP_SANDBOX_CLI_ENDPOINT:        z.string().optional(),                  // Sim API base the sandboxed sim CLI calls back to; defaults to NEXT_PUBLIC_APP_URL (set when the public URL is not reachable from the sandbox network)
     MOTHERSHIP_E2B_DOC_TEMPLATE_ID:         z.string().optional(),                  // Dedicated E2B template with python-pptx/docx/openpyxl/reportlab for document generation; when set (and E2B enabled), docs compile via Python instead of the JS isolated-vm path
     E2B_PI_TEMPLATE_ID:                     z.string().optional(),                  // E2B template ID/alias with the Pi CLI + git baked in (Create PR, its Babysit continuation, and Review Code)
@@ -771,13 +788,14 @@ export const env = createEnv({
     // Analytics & Tracking
     NEXT_PUBLIC_POSTHOG_ENABLED:           z.boolean().optional(),                 // Enable PostHog analytics (client-side)
     NEXT_PUBLIC_POSTHOG_KEY:               z.string().optional(),                  // PostHog project API key
+    NEXT_PUBLIC_POSTHOG_HOST:              z.string().url().optional(),            // Origin of an edge reverse proxy for PostHog; unset sends through the app's /ingest route
 
-    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: z.string().optional(),              // Hide Bedrock credential fields when deployment uses AWS default credential chain (IAM roles, instance profiles, ECS task roles, IRSA)
-    NEXT_PUBLIC_AZURE_CONFIGURED:          z.string().optional(),              // Hide Azure credential fields when endpoint/key/version are pre-configured server-side
-    NEXT_PUBLIC_COHERE_CONFIGURED:         z.string().optional(),              // Hide Cohere API key field on Knowledge block when COHERE_API_KEY is pre-configured server-side
+    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: z.string().optional(),              // Deprecated alias for BEDROCK_USE_DEPLOYMENT_CREDENTIALS, read on the server only; still honored, with a warning
+    NEXT_PUBLIC_AZURE_CONFIGURED:          z.string().optional(),              // Deprecated: the server now derives this from AZURE_OPENAI_* / AZURE_ANTHROPIC_* endpoint and key; still honored, with a warning
+    NEXT_PUBLIC_COHERE_CONFIGURED:         z.string().optional(),              // Deprecated: the server now derives this from COHERE_API_KEY (or COHERE_API_KEY_1/2/3); still honored, with a warning
 
     // Feature Flags
-    NEXT_PUBLIC_CHAT_DISABLED:             z.boolean().optional(),                   // Hide the Chat module (Chat is shown when unset)
+    NEXT_PUBLIC_CHAT_DISABLED:             z.boolean().optional(),                   // Hide the Chat module (self-hosted shows it only with COPILOT_API_KEY)
     NEXT_PUBLIC_STATUS_NOTICE_PREVIEW:     z.boolean().optional(),                   // Force the sidebar service-status notice into its critical preview state
     NEXT_PUBLIC_TURNSTILE_SITE_KEY:        z.string().min(1).optional(),           // Cloudflare Turnstile site key for captcha widget
   },
@@ -799,22 +817,19 @@ export const env = createEnv({
     NEXT_PUBLIC_COHERE_CONFIGURED: process.env.NEXT_PUBLIC_COHERE_CONFIGURED,
     NEXT_PUBLIC_POSTHOG_ENABLED: process.env.NEXT_PUBLIC_POSTHOG_ENABLED,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED,
   },
 })
-
-// Utility to check if a value is explicitly false (defaults to false only if explicitly set)
-export const isFalsy = (value: string | boolean | number | undefined) =>
-  typeof value === 'string' ? value.toLowerCase() === 'false' || value === '0' : value === false
 
 export { getEnv }
 
 /**
  * Coerce an env-derived value to a finite number ≥ `min`, falling back to the
  * provided default when the value is unset, empty, non-finite, or below `min`.
- * `min` defaults to `0` so configs like `KB_CONFIG_DELAY_BETWEEN_BATCHES=0`
- * (meaning "no delay / max throughput") are honored. Pass `min: 1` for configs
+ * `min` defaults to `0` so a config where zero is meaningful (no delay, no
+ * extra capacity) is honored. Pass `min: 1` for configs
  * where zero is invalid (e.g. Redis TTLs, capacity limits).
  *
  * `createEnv` is configured with `skipValidation: true`, so values declared as
@@ -859,6 +874,5 @@ export function envNumber(
 export function envBoolean(value: boolean | string | undefined | null): boolean | undefined {
   if (typeof value === 'boolean') return value
   if (value === undefined || value === null || value === '') return undefined
-  const normalized = String(value).trim().toLowerCase()
-  return normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on'
+  return isTruthyEnv(value)
 }

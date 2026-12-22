@@ -3,11 +3,17 @@ import path from 'node:path'
 import {
   deploymentSettingKeys,
   isGeneratedSetting,
+  isLengthCheckedSecret,
 } from '@sim/deployment-config/deployment-settings'
+import {
+  type EnvCapabilityValues,
+  getRedisConfigurationError,
+} from '@sim/deployment-config/env-capabilities'
 import { isHexEncryptionKey } from '@sim/security/encryption'
 import { generateRandomHex } from '@sim/utils/random'
 import { writeTextFileAtomic } from './atomic-file'
 import { SETUP_CONTEXT } from './context'
+import { SetupError } from './errors'
 
 export const ROOT = SETUP_CONTEXT.root
 
@@ -32,21 +38,45 @@ export const SHARED_KEYS = deploymentSettingKeys((setting) => setting.services.i
 /** Keys setup generates as random values and keeps once usable. */
 export const SECRET_KEYS = deploymentSettingKeys(isGeneratedSetting)
 
+const SECRET_KEY_SET: ReadonlySet<string> = new Set(SECRET_KEYS)
+
+/** Whether setup generates `key` as a random value. */
+export function isSecretKey(key: string): boolean {
+  return SECRET_KEY_SET.has(key)
+}
+
+/**
+ * Required secrets an existing install may lack, because the production Compose file began
+ * requiring them after it was created. Each is safe to create for an install with data:
+ * `CRON_SECRET` only authenticates the scheduler, and API keys stored before
+ * `API_ENCRYPTION_KEY` was set stay readable. `docker-compose.local.yml` leaves both optional;
+ * keep this list in step with which of them it requires.
+ */
+export const LATE_REQUIRED_SECRET_KEYS: readonly string[] = ['API_ENCRYPTION_KEY', 'CRON_SECRET']
+
+/**
+ * Refuses a key exported empty in this shell: Compose reads it over `.env`, and an empty value
+ * counts as unset there, so whatever setup writes to `.env` for it would not apply.
+ */
+export function rejectEmptyExports(keys: readonly string[]): void {
+  const empty = keys.find((key) => process.env[key] === '')
+  if (!empty) return
+  throw new SetupError(
+    `${empty} is exported but empty in this shell, and Compose reads it over .env.`,
+    [`run unset ${empty}, then try again`]
+  )
+}
+
 /** Keys whose value must parse as a URL. */
-export const URL_KEYS: ReadonlySet<string> = new Set(
+const URL_KEYS: ReadonlySet<string> = new Set(
   deploymentSettingKeys((setting) => setting.kind === 'url')
 )
 
+/** The dev defaults in docker-compose.local.yml; `.env.example` stubs start with `your_`. */
 const PLACEHOLDER_VALUES = new Set([
-  'your_password',
-  'your_secret_key',
-  'your_encryption_key',
-  'your_internal_api_secret',
-  'your_api_encryption_key',
-  'your_better_auth_secret_min_32_chars',
   'dev-secret-at-least-32-characters-long',
-  'dev-encryption-key-at-least-32-chars',
   'dev-internal-api-secret-min-32-chars',
+  'dev-cron-secret-at-least-32-characters',
 ])
 
 export interface EnvFile {
@@ -82,25 +112,40 @@ function parseValue(raw: string): string {
   return trimmed.replace(/\s+#.*$/, '').trim()
 }
 
-export function parseEnv(content: string): Map<string, string> {
-  const vars = new Map<string, string>()
+function parseVerbatim(content: string): Map<string, string> {
+  const verbatim = new Map<string, string>()
   for (const line of content.split('\n')) {
     const match = LINE_RE.exec(line)
-    if (match) vars.set(match[1], parseValue(match[2]))
+    if (match) verbatim.set(match[1], verbatimValue(match[2]))
   }
-  return vars
+  return verbatim
+}
+
+export function parseEnv(content: string): Map<string, string> {
+  return new Map([...parseVerbatim(content)].map(([key, written]) => [key, parseValue(written)]))
+}
+
+/**
+ * Whether `key` is written with an unescaped `$`, a reference Next, Bun, and
+ * Compose expand against the file it sits in. Its parsed value is the reference
+ * text, not what the app receives.
+ */
+export function holdsReference(file: EnvFile, key: string): boolean {
+  return /(^|[^\\])\$/.test(file.verbatim.get(key) ?? '')
 }
 
 export function readEnvFile(target: EnvTarget): EnvFile {
   const filePath = ENV_PATHS[target]
   const exists = existsSync(filePath)
   const content = exists ? readFileSync(filePath, 'utf8') : ''
-  const verbatim = new Map<string, string>()
-  for (const line of content.split('\n')) {
-    const match = LINE_RE.exec(line)
-    if (match) verbatim.set(match[1], verbatimValue(match[2]))
+  return {
+    target,
+    path: filePath,
+    exists,
+    content,
+    vars: parseEnv(content),
+    verbatim: parseVerbatim(content),
   }
-  return { target, path: filePath, exists, content, vars: parseEnv(content), verbatim }
 }
 
 /**
@@ -145,6 +190,10 @@ function formatEnvValue(key: string, value: string): string {
  * commented-out line, or appends. Returns the new content.
  */
 export function upsertEnv(content: string, key: string, value: string): string {
+  return upsertEnvText(content, key, formatEnvValue(key, value))
+}
+
+function upsertEnvText(content: string, key: string, text: string): string {
   const lines = content.split('\n')
   const activeRe = new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=`)
   const commentedRe = new RegExp(`^#\\s*${key}\\s*=`)
@@ -154,7 +203,7 @@ export function upsertEnv(content: string, key: string, value: string): string {
   }
   const activeIdx = activeIndexes[0] ?? -1
   const idx = activeIdx !== -1 ? activeIdx : lines.findIndex((l) => commentedRe.test(l))
-  const newLine = `${key}=${formatEnvValue(key, value)}`
+  const newLine = `${key}=${text}`
   if (idx === -1) {
     const trailing = lines.length > 0 && lines[lines.length - 1] === ''
     if (trailing) lines.splice(lines.length - 1, 0, newLine)
@@ -165,25 +214,46 @@ export function upsertEnv(content: string, key: string, value: string): string {
   return lines.join('\n')
 }
 
-/** Applies removals and replacements to one in-memory snapshot before it is written. */
+/** The variables a value as written refers to. */
+function referencedNames(written: string | undefined): string[] {
+  return [...(written ?? '').matchAll(/(?<!\\)\$\{?(\w+)/g)].map(([, name]) => name)
+}
+
+/**
+ * Applies removals and replacements to one in-memory snapshot before it is written. A value read
+ * from a reference goes back as that reference, and the variables it uses are not removed.
+ */
 export function reconcileEnvContent(
   content: string,
   remove: readonly string[],
   values: Record<string, string>
 ): string {
-  const replacementKeys = new Set(Object.keys(values))
-  const removalKeys = new Set(remove.filter((key) => !replacementKeys.has(key)))
+  const verbatim = parseVerbatim(content)
+  // A bare `$name` the file does not define is more likely a literal `$` someone is correcting.
+  const isReference = (written: string) =>
+    referencedNames(written).some((name) => written.includes('${') || verbatim.has(name))
   let reconciled = content
+  for (const [key, value] of Object.entries(values)) {
+    const current = verbatim.get(key)
+    const sources = current === undefined ? [...verbatim.values()] : [current]
+    const reference = sources.find((text) => isReference(text) && parseValue(text) === value)
+    if (reference && reference === current) continue
+    reconciled = upsertEnvText(reconciled, key, reference ?? formatEnvValue(key, value))
+  }
+  const removalKeys = new Set(remove)
+  const updated = parseVerbatim(reconciled)
+  const kept = new Set(Object.keys(values))
+  for (const key of kept) {
+    removalKeys.delete(key)
+    for (const name of referencedNames(updated.get(key))) kept.add(name)
+  }
+  return reconciled
     .split('\n')
     .filter((line) => {
       const match = LINE_RE.exec(line)
       return !match || !removalKeys.has(match[1])
     })
     .join('\n')
-  for (const [key, value] of Object.entries(values)) {
-    reconciled = upsertEnv(reconciled, key, value)
-  }
-  return reconciled
 }
 
 /** Computes removals and replacements before writing the env file once. */
@@ -239,13 +309,25 @@ export function generateSecret(): string {
  * Lives here so setup (which replaces an unusable secret) and doctor (which
  * reports one) apply the same rule — they disagreed while it was duplicated.
  */
-const HEX_SECRET_KEYS = new Set<string>(
+export const HEX_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
   deploymentSettingKeys((setting) => setting.kind === 'hexKey')
 )
 
+/** Secrets the app and realtime hold to 32 characters; `CRON_SECRET` works at any length. */
+const LENGTH_CHECKED_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
+  deploymentSettingKeys(isLengthCheckedSecret)
+)
+
+/** Whether the app accepts `value` for the generated secret `key`. */
 export function isUsableSecret(key: string, value: string): boolean {
   if (isPlaceholder(value)) return false
-  return HEX_SECRET_KEYS.has(key) ? isHexEncryptionKey(value) : value.length >= 32
+  if (HEX_SECRET_KEYS.has(key)) return isHexEncryptionKey(value)
+  return !LENGTH_CHECKED_SECRET_KEYS.has(key) || value.length >= 32
+}
+
+/** Whether a secret the app accepts is still shorter than the 32 characters setup generates. */
+export function isShortSecret(key: string, value: string): boolean {
+  return isSecretKey(key) && !HEX_SECRET_KEYS.has(key) && value.length < 32
 }
 
 /** Human-readable reason a secret is unusable, for doctor's finding message. */
@@ -253,6 +335,41 @@ export function secretRequirement(key: string): string {
   return HEX_SECRET_KEYS.has(key)
     ? 'must be exactly 64 hex characters (32-byte AES key)'
     : 'must be at least 32 characters'
+}
+
+export type SettingValueProblem =
+  | { reason: 'placeholder' }
+  | { reason: 'invalid secret' }
+  | { reason: 'invalid URL' }
+  | { reason: 'invalid Redis configuration'; detail: string }
+
+/**
+ * What the app would reject in the set `value` of the deployment setting `key`, or `undefined`
+ * when it accepts it. `values` holds the rest of the configuration, which Redis is judged with.
+ * Doctor and `config` both judge values here so they cannot disagree.
+ */
+export function settingValueProblem(
+  key: string,
+  value: string,
+  values: EnvCapabilityValues
+): SettingValueProblem | undefined {
+  if (isPlaceholder(value)) return { reason: 'placeholder' }
+  if (isSecretKey(key)) {
+    return isUsableSecret(key, value) ? undefined : { reason: 'invalid secret' }
+  }
+  if (URL_KEYS.has(key)) {
+    try {
+      new URL(value)
+      return undefined
+    } catch {
+      return { reason: 'invalid URL' }
+    }
+  }
+  if (key === 'REDIS_URL') {
+    const detail = getRedisConfigurationError(values)
+    return detail ? { reason: 'invalid Redis configuration', detail } : undefined
+  }
+  return undefined
 }
 
 export function isPlaceholder(value: string): boolean {

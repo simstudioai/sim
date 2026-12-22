@@ -132,6 +132,7 @@ function workspacesDelegation(principal: ExecutionPrincipal): ExecutionPrincipal
     return createTrustedOrganizationCopilotPrincipal(
       {
         userId: principal.subjectUserId,
+        userIsActing: principal.userIsActing,
         organizationId: principal.organizationId,
         chatId,
         delegationId: principal.delegationId,
@@ -142,6 +143,7 @@ function workspacesDelegation(principal: ExecutionPrincipal): ExecutionPrincipal
   return createTrustedCopilotPrincipal(
     {
       userId: principal.subjectUserId,
+      userIsActing: principal.userIsActing,
       workspaceId: principal.workspaceId,
       delegationId: principal.delegationId,
       chatId,

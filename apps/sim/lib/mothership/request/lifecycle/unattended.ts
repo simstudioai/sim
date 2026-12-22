@@ -79,7 +79,13 @@ export async function startUnattendedTurn(
   try {
     if (!lease) throw new Error('An unattended turn needs its chat lease')
     const principal = createTrustedCopilotPrincipal(
-      { userId, workspaceId, chatId, delegationId: `${input.origin}:${messageId}` },
+      {
+        userId,
+        userIsActing: input.secretAuthority.userIsActing,
+        workspaceId,
+        chatId,
+        delegationId: `${input.origin}:${messageId}`,
+      },
       { audience: UNATTENDED_TURN_AUDIENCE, ttlMs: DELEGATION_TTL_MS }
     )
     const request = {
@@ -152,6 +158,7 @@ export async function startUnattendedTurn(
         clientToolPickupExpected: false,
         secretMountPolicy: input.secretAuthority.secretMountPolicy,
         secretActorUserId: input.secretAuthority.secretActorUserId,
+        userIsActing: input.secretAuthority.userIsActing,
         ...(input.onBillingAdmission ? { onBillingAdmission: input.onBillingAdmission } : {}),
         onComplete: buildOnComplete(completion),
         onError: buildOnError(completion),

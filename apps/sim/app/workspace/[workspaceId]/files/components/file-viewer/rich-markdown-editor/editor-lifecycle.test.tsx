@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { act, Suspense, startTransition } from 'react'
+import { act, startTransition, Suspense } from 'react'
 import { toast } from '@sim/emcn'
 import { FILE_DOC_SEED, type JoinFileDocError } from '@sim/realtime-protocol/file-doc'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
@@ -407,6 +407,40 @@ describe('loaded rich editor lifecycle', () => {
     }
   })
 
+  it('keeps a file that is not UTF-8 read-only, unshared, and downloaded as stored', async () => {
+    authClientMockFns.mockUseSession.mockReturnValue({
+      data: { user: { id: 'user-1', name: 'User' } },
+      isPending: false,
+    })
+    editableFileContent.mockReturnValue({
+      content: 'Café',
+      acceptedBaselineContent: 'Café',
+      encoding: 'unsupported',
+      isStreamInteractionLocked: false,
+      isContentLoading: false,
+      hasContentError: false,
+      setDraftContent: onChange,
+      saveImmediately: onSaveShortcut,
+    })
+    const downloadSourceRef = { current: null as FileDownloadSource | null }
+    await act(async () =>
+      root.render(
+        <RichMarkdownEditor
+          file={FILE}
+          workspaceId={FILE.workspaceId}
+          canEdit
+          collaborative
+          downloadSourceRef={downloadSourceRef}
+        />
+      )
+    )
+    expect(getEditor().isEditable).toBe(false)
+    expect(useFileDocCollaboration).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false })
+    )
+    expect(downloadSourceRef.current).toBeNull()
+  })
+
   it.each(['file', 'preview context'] as const)(
     'does not recover another %s after a write-loss remount',
     async (changedScope) => {
@@ -650,7 +684,7 @@ describe('loaded rich editor lifecycle', () => {
     expect(editor.getText()).toContain('live local change')
     expect(editor.view.dom.closest('.hidden')).toBeNull()
     expect(container.textContent).not.toContain('stale opening snapshot')
-    expect(container.textContent).not.toContain('Reconnecting…')
+    expect(container.textContent).not.toContain('Reconnecting...')
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       'You no longer have edit access to this document.'
     )
@@ -680,7 +714,7 @@ describe('loaded rich editor lifecycle', () => {
       })
     )
     expect(container.textContent).toContain('stored preview body')
-    expect(container.textContent).toContain('Reconnecting…')
+    expect(container.textContent).toContain('Reconnecting...')
     expect(doc.getMap(FILE_DOC_SEED.configMap).get(FILE_DOC_SEED.flag)).toBeUndefined()
     expect(doc.getXmlFragment('default').length).toBe(0)
     const editors = [...container.querySelectorAll('.tiptap')].map(
@@ -693,7 +727,7 @@ describe('loaded rich editor lifecycle', () => {
       provider.setSynced(true)
     })
     expect(container.textContent).not.toContain('stored preview body')
-    expect(container.textContent).not.toContain('Reconnecting…')
+    expect(container.textContent).not.toContain('Reconnecting...')
     expect(getEditor().isEditable).toBe(true)
     expect(onClientAutosaveChange).not.toHaveBeenCalledWith(true)
   })
@@ -729,7 +763,7 @@ describe('loaded rich editor lifecycle', () => {
       )
       expect(container.querySelector('button')).toBeNull()
       expect(container.querySelector('[role="alert"], [role="dialog"]')).toBeNull()
-      expect(container.textContent).not.toContain('Reconnecting…')
+      expect(container.textContent).not.toContain('Reconnecting...')
       expect(toast.warning).not.toHaveBeenCalled()
       expect(toast.info).not.toHaveBeenCalled()
       expect(getEditor().isEditable).toBe(false)

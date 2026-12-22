@@ -1,7 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
+import { executeEvaluation } from '@/providers/evaluation/execute'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
+import { openaiDecisionsAdapter } from '@/providers/openai/decisions'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
 import { executeResponsesProviderRequest } from './core'
 
@@ -19,6 +21,8 @@ export const openaiProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
+    if (request.evaluation) return executeEvaluation(request, openaiDecisionsAdapter)
+
     if (!request.apiKey) {
       throw new Error('API key is required for OpenAI')
     }

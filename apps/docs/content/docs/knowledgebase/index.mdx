@@ -5,12 +5,12 @@ description: Store documents that your agents can search and use in their answer
 
 A **knowledge base** stores documents for your agents to search. Sim extracts their text, splits it into passages called chunks, and creates embeddings: numerical representations used to match a question to relevant content. The [Knowledge block](/knowledgebase/using-in-workflows) retrieves those chunks for an Agent to use in its answer.
 
-Upload files for a fixed collection, or use a [connector](/knowledgebase/connectors) to keep content in sync with an external source. [Organization Search](/search) has a separate live-provider catalog; connecting a source to a knowledge base does not enable it in Search.
+Upload files for a fixed collection, or use a [connector](/knowledgebase/connectors) to keep content in sync with an external source. [Sim Search](/search) searches supported providers live and is set up separately; connecting a source to a knowledge base does not add it to Sim Search.
 
 ## Create a knowledge base
 
 1. Open **Knowledge bases** in the sidebar and select **New base**.
-2. Enter a name and, optionally, a description. Leave **Chunking Strategy** on **Auto** unless you need different boundaries. See [chunking strategies](/knowledgebase/chunking-strategies) for the settings.
+2. Enter a name and, optionally, a description. Leave **Chunking strategy** on **Auto (detect from content)** unless you need different boundaries. See [chunking strategies](/knowledgebase/chunking-strategies) for the settings.
 3. Add files when creating the base, or open it and choose **New documents**.
 4. Wait for processing to finish before searching. A successful upload starts processing; it does not mean the document is indexed yet.
 
@@ -40,7 +40,7 @@ Sim processes documents in the background:
 2. **Chunk** the text using the base's settings.
 3. **Embed** the chunks so a query can match them by meaning.
 
-A document becomes eligible for search when `processingStatus` is `completed`. It and its chunks must also be enabled, included, and readable by the caller. See [debugging retrieval](/knowledgebase/debugging-retrieval) for status and access checks.
+A document becomes eligible for search when `processingStatus` is `completed`. It and its chunks must also be enabled, included, and readable by the person or key running the search. See [debugging retrieval](/knowledgebase/debugging-retrieval) for status and access checks.
 
 Open a completed document to inspect its chunks. For uploaded documents, you can edit, add, disable, or delete chunks. Connector-managed chunks are read-only; change their content at the source and sync again.
 
@@ -52,7 +52,7 @@ Inspect the returned content before changing settings. Use tags to select the re
 
 ## Embedding compatibility
 
-Each base records its embedding model and dimensions at creation and retains them for later document processing. The default configuration uses `text-embedding-3-small` at 1,536 dimensions. Self-hosted operators can choose a supported model and width with [`KB_EMBEDDING_MODEL` and `EMBEDDING_OUTPUT_DIMS`](/platform/self-hosting/environment-variables), including an embedding model on their own Ollama server.
+Each base records its embedding model and dimensions at creation and retains them for later document processing. The default configuration uses `text-embedding-3-small` at 1,536 dimensions. Self-hosted operators can choose a supported model and width with [`KB_EMBEDDING_MODEL` and `EMBEDDING_OUTPUT_DIMS`](/platform/self-hosting/environment-variables), including Amazon Titan Text Embeddings V2 on AWS Bedrock (GovCloud included) or an embedding model on their own Ollama server.
 
 A query search across multiple bases requires the same embedding model and dimensions in every base. Search incompatible bases separately, or rebuild them with matching configuration. Tag-only searches do not compare vectors and do not require this compatibility. Each Knowledge block selects one base; use separate blocks when a workflow needs several.
 

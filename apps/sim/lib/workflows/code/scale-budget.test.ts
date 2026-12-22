@@ -20,8 +20,8 @@ vi.unmock('@/tools/metadata-outputs')
 vi.unmock('@/tools/registry')
 
 import {
-  type CanonicalWorkflow,
   canonicalize,
+  type CanonicalWorkflow,
   compileWorkflow,
   materialize,
   printWorkflow,

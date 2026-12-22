@@ -21,8 +21,14 @@ import { generateId } from '@sim/utils/id'
 import { APIError } from 'better-auth/api'
 import { hashPassword } from 'better-auth/crypto'
 import { count, eq, inArray, or } from 'drizzle-orm'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recordAuthenticationAudit } from '@/lib/auth/lifecycle-audit'
+
+/** Set before any import: the environment is read once, when its module first loads. */
+vi.hoisted(() => {
+  vi.stubEnv('GITHUB_CLIENT_ID', 'github-client')
+  vi.stubEnv('GITHUB_CLIENT_SECRET', 'github-client-secret')
+})
 
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 vi.mock('@/components/emails', () => emailTemplatesMock)
@@ -44,12 +50,17 @@ describe('authentication audit history in PostgreSQL', () => {
     passwordHash = await hashPassword(fixturePassword)
   }, 90_000)
 
+  afterAll(() => {
+    vi.unstubAllEnvs()
+  })
+
   beforeEach(async () => {
     userId = generateId()
     organizationId = generateId()
     email = `${userId}@authentication-audit.test`
     additionalUserIds = []
     const now = new Date()
+    emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
     emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true })
     await db.insert(user).values({
       id: userId,
@@ -510,6 +521,116 @@ describe('authentication audit history in PostgreSQL', () => {
     }
   )
 
+  it('records an OAuth app only when approving it returns a code', async () => {
+    const clientId = generateId()
+    const redirectUri = 'http://127.0.0.1/callback'
+    await db.insert(oauthClient).values({
+      id: clientId,
+      clientId,
+      name: 'Consent audit fixture',
+      public: true,
+      tokenEndpointAuthMethod: 'none',
+      grantTypes: ['authorization_code', 'refresh_token'],
+      redirectUris: [redirectUri],
+    })
+    const { cookie } = await login()
+    const answerConsent = async ({ accept, scope }: { accept: boolean; scope: string }) => {
+      const authorize = new URL('http://localhost:3000/api/auth/oauth2/authorize')
+      authorize.search = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope,
+        state: 'consent-audit-state',
+        code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+        code_challenge_method: 'S256',
+      }).toString()
+      const page = await auth.handler(
+        new Request(authorize, { headers: { cookie, accept: 'text/html' } })
+      )
+      const consentUrl = new URL(page.headers.get('location') ?? '', 'http://localhost:3000')
+      expect(consentUrl.pathname).toBe('/oauth/consent')
+      const answered = await auth.handler(
+        request('/oauth2/consent', { accept, oauth_query: consentUrl.search.slice(1) }, cookie)
+      )
+      expect(answered.status).toBe(200)
+      const { url } = (await answered.json()) as { url: string }
+      return new URL(url).searchParams
+    }
+    const grants = () => db.select().from(auditLog).where(eq(auditLog.resourceId, clientId))
+    try {
+      expect((await answerConsent({ accept: false, scope: 'search:read' })).has('code')).toBe(false)
+      const code = (await answerConsent({ accept: true, scope: 'api:read' })).get('code')
+      expect(code).toBeTruthy()
+
+      await expect.poll(async () => (await grants()).length).toBe(1)
+      const [entry] = await grants()
+      expect(entry).toMatchObject({
+        action: 'oauth_app.authorized',
+        actorId: userId,
+        metadata: { organizationId, clientId, scopes: ['api:read'] },
+      })
+      expect(JSON.stringify(entry)).not.toContain(code)
+    } finally {
+      await db.delete(auditLog).where(eq(auditLog.resourceId, clientId))
+      await db.delete(oauthClient).where(eq(oauthClient.clientId, clientId))
+    }
+  })
+
+  it('names the organization of a member whose social sign-in Sim refused', async () => {
+    const githubId = generateId()
+    const now = new Date()
+    await db.insert(account).values({
+      id: generateId(),
+      accountId: githubId,
+      providerId: 'github',
+      userId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.update(user).set({ suspendedAt: now }).where(eq(user.id, userId))
+    const realFetch = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (url === 'https://github.com/login/oauth/access_token') {
+        return Response.json({ access_token: 'github-token', token_type: 'bearer' })
+      }
+      if (url === 'https://api.github.com/user') {
+        return Response.json({ id: githubId, login: 'octocat', email })
+      }
+      if (url === 'https://api.github.com/user/emails') {
+        return Response.json([{ email, primary: true, verified: true }])
+      }
+      return realFetch(input, init)
+    })
+    try {
+      const started = await auth.handler(
+        request('/sign-in/social', { provider: 'github', callbackURL: '/workspace' })
+      )
+      const { url } = (await started.json()) as { url: string }
+      const callback = new URL('http://localhost:3000/api/auth/callback/github')
+      callback.searchParams.set('code', 'authorization-code')
+      callback.searchParams.set('state', new URL(url).searchParams.get('state') ?? '')
+      await auth.handler(
+        new Request(callback, {
+          headers: {
+            cookie: cookieHeader(started),
+            'user-agent': 'Authentication audit fixture',
+          },
+        })
+      )
+
+      expect(await sessionCount()).toBe(0)
+      const entry = await expectEvent('auth.login_failed', null)
+      expect(entry?.metadata).toMatchObject({
+        authenticationMethod: 'social',
+        targetUserId: userId,
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('scopes an SSO admission refusal to the configured provider organization when the account belongs elsewhere', async () => {
     const providerOrganizationId = generateId()
     const providerId = generateId()
@@ -627,4 +748,21 @@ describe('authentication audit history in PostgreSQL', () => {
       expect(entries).not.toContain(administrator.token)
     }
   )
+
+  it('records each platform administration change against the target organization', async () => {
+    const administrator = await createAdministrator()
+    for (const [path, body] of [
+      ['/admin/set-role', { userId, role: 'admin' }],
+      ['/admin/ban-user', { userId, banReason: 'Internal reason fixture' }],
+      ['/admin/unban-user', { userId }],
+    ] as const) {
+      const response = await auth.handler(request(path, body, administrator.cookie))
+      expect(response.status).toBe(200)
+    }
+    const roleChange = await expectEvent('user.platform_role_changed', administrator.id)
+    expect(roleChange?.metadata).toMatchObject({ changes: [{ field: 'role', to: 'admin' }] })
+    await expectEvent('user.banned', administrator.id)
+    await expectEvent('user.unbanned', administrator.id)
+    expect(JSON.stringify(await history())).not.toContain('Internal reason fixture')
+  })
 })

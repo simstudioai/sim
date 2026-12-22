@@ -128,3 +128,53 @@ export function collectStringLeaves(value: unknown, out: string[]): void {
   else if (typeof value === 'object' && value !== null)
     for (const item of Object.values(value)) collectStringLeaves(item, out)
 }
+
+/** `text` with every reference and `{{ENV}}` token blanked to one space. */
+export function withoutReferences(text: string): string {
+  const parts: string[] = []
+  let at = 0
+  for (const token of findWorkflowReferenceTokens(text)) {
+    if (token.start < at) continue
+    parts.push(text.slice(at, token.start), ' ')
+    at = token.end
+  }
+  parts.push(text.slice(at))
+  return parts.join('')
+}
+
+/**
+ * Names (lowercased, everything but letters and digits removed) whose value is a credential: header
+ * names, properties, tool params, code variables and query parameters alike.
+ */
+const CREDENTIAL_NAMES: ReadonlySet<string> = new Set([
+  'authorization',
+  'proxyauthorization',
+  'apikey',
+  'xapikey',
+  'apitoken',
+  'xapitoken',
+  'apisecret',
+  'authtoken',
+  'xauthtoken',
+  'accesstoken',
+  'xaccesstoken',
+  'refreshtoken',
+  'bearertoken',
+  'privatetoken',
+  'privatekey',
+  'secretkey',
+  'secretaccesskey',
+  'clientsecret',
+  'bottoken',
+  'webhooksecret',
+  'signingsecret',
+  'password',
+  'passwd',
+  'token',
+  'secret',
+])
+
+/** Whether `name` (`x-api-key`, `api_key`, `apiKey`) names a credential. */
+export function isCredentialName(name: string): boolean {
+  return CREDENTIAL_NAMES.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))
+}

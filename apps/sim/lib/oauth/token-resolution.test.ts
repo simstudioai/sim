@@ -42,6 +42,7 @@ import { InvalidManagedOAuthDelegationError } from '@/lib/credentials/applicatio
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { resolveCredentialAccessToken } from '@/lib/oauth/token-resolution'
 import type { OAuthService } from '@/lib/oauth/types'
+import { resolveToolCallAuditAttribution } from '@/lib/tool-execution/audit-attribution'
 import { getToolMetadata } from '@/tools/metadata'
 
 const mockGetToolMetadata = vi.mocked(getToolMetadata)
@@ -123,6 +124,105 @@ describe('resolveCredentialAccessToken for plain credentials', () => {
         }),
       })
     )
+  })
+
+  it('records the credential by its own id, with the provider account beside it', async () => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'user-1',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+      workspaceCredentialId: 'cred-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'google' })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: false })
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'user-1',
+      credentialId: 'account-1',
+    })
+
+    expect(result).toMatchObject({ ok: true, token: { credentialId: 'cred-1' } })
+    expect(auditMockFns.mockRecordAuditRollup.mock.calls[0][0].params).toMatchObject({
+      resourceId: 'cred-1',
+      metadata: { accountId: 'account-1' },
+    })
+  })
+
+  it('names the chat visitor who started a run, not the billed account it authorizes as', async () => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'billed-account',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+      workspaceCredentialId: 'cred-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'google' })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: false })
+
+    await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'billed-account',
+      credentialId: 'cred-1',
+      auditAttribution: resolveToolCallAuditAttribution({
+        userId: 'billed-account',
+        executorDelegationOrigin: {
+          workflowId: 'wf-1',
+          principal: {
+            kind: 'system',
+            serviceId: 'chat',
+            workspaceId: 'ws-1',
+            workflowId: 'wf-1',
+            subject: { kind: 'authenticated_email', email: 'visitor@example.com' },
+          },
+        },
+      }),
+    })
+
+    expect(auditMockFns.mockRecordAuditRollup.mock.calls[0][0].params).toMatchObject({
+      actorId: null,
+      actorName: 'System: chat',
+      metadata: { actor: { subject: { email: 'visitor@example.com' } } },
+    })
+  })
+
+  it.each([
+    ['a scope only newer connections hold', 'openid Mail.Read', ['MailboxSettings.Read']],
+    ['nothing once it is granted', 'openid,Mail.Read,MailboxSettings.Read', undefined],
+    ['nothing when the grant is unknown', null, undefined],
+  ])('reports %s as missing', async (_case, scope, missingScopes) => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'user-1',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'outlook', scope })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: true })
+    mockGetToolMetadata.mockReturnValue({
+      id: 'outlook_list_rules',
+      effect: 'read',
+      params: {},
+      oauth: {
+        required: true,
+        provider: 'outlook',
+        requiredScopes: ['Mail.Read', 'MailboxSettings.Read'],
+      },
+    })
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'user-1',
+      credentialId: 'cred-1',
+      toolId: 'outlook_list_rules',
+    })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.token.missingScopes).toEqual(missingScopes)
   })
 
   it('projects the realm and environment bound to the QuickBooks account identity', async () => {
@@ -747,6 +847,7 @@ describe('Microsoft app credential binding', () => {
     'onedrive',
     'microsoft-excel',
     'microsoft-word',
+    'microsoft-onenote',
     'microsoft-planner',
     'microsoft-teams',
   ] as const)(
@@ -892,5 +993,22 @@ describe('Microsoft app credential cloud refusals', () => {
     expect(result).toMatchObject({ ok: false, status: 400, code: 'cloud_mismatch' })
     expect(result.ok ? '' : result.error).toMatch(/Microsoft cloud/)
     expect(result.ok ? '' : result.error).not.toMatch(/reconnect/)
+  })
+
+  it('shows the mismatch the credential resolver named, such as both clouds', async () => {
+    const named =
+      'This deployment calls Microsoft Graph in the US Government (GCC High) cloud, but this credential signs in to the Global (including GCC) cloud.'
+    mockResolveServiceAccountToken.mockRejectedValue(
+      new TokenServiceAccountValidationError('cloud_mismatch', 400, undefined, { message: named })
+    )
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'microsoft-cloud',
+      credentialId: 'microsoft-app-gov',
+      toolId: 'powerbi-tool',
+      userId: 'user-1',
+    })
+
+    expect(result).toMatchObject({ ok: false, status: 400, code: 'cloud_mismatch', error: named })
   })
 })

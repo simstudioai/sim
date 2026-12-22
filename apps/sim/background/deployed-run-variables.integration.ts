@@ -144,7 +144,7 @@ async function settledOutput(workflowId: string, executionId: string) {
         includeOutput: true,
         selectedOutputs: [],
         workspaceId,
-        viewerUserId: ownerId,
+        viewer: { userId: ownerId, grants: true },
       })
       if (status?.status !== 'completed') {
         throw new Error(`Run ${executionId} has not completed: ${status?.status} ${status?.error}`)

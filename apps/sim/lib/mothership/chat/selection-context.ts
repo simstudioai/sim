@@ -5,7 +5,7 @@
  * resolver can consume the same limits and formatting.
  */
 
-import { truncate } from '@sim/utils/string'
+import { truncate, truncateAtCodePoint } from '@sim/utils/string'
 
 /**
  * Max characters of selected file text carried inline on a `file_selection`.
@@ -47,7 +47,7 @@ export function truncateSelectionText(text: string): string {
 
 /** Truncates a page title so the result, ellipsis included, fits {@link CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH}. */
 export function truncateSelectionTitle(title: string): string {
-  return truncate(title, CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - TRUNCATE_SUFFIX_LENGTH)
+  return truncateAtCodePoint(title, CHAT_SELECTION_SOURCE_TITLE_MAX_LENGTH - TRUNCATE_SUFFIX_LENGTH)
 }
 
 /**

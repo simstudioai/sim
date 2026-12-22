@@ -1,8 +1,10 @@
 import { toast } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
+import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import {
+  hashKey,
   keepPreviousData,
   MutationObserver,
   mutationOptions,
@@ -23,15 +25,16 @@ import {
   getMothershipChatStreamStatusContract,
   listMothershipChatOlderMessagesContract,
   listMothershipChatsContract,
+  markMothershipChatReadContract,
   type MothershipChat,
   type MothershipChatScope,
-  markMothershipChatReadContract,
   restoreMothershipChatContract,
   type SetMothershipChatEffortBody,
   setMothershipChatEffortContract,
   updateMothershipChatContract,
 } from '@/lib/api/contracts/mothership-chats'
 import { mothershipResourceSchema } from '@/lib/api/contracts/mothership-resources'
+import { withinDeadline } from '@/lib/core/utils/deadline'
 import { suspendDesktopChatScopes } from '@/lib/desktop/chat-scope'
 import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
@@ -186,6 +189,56 @@ export function refreshMothershipChatDetail(queryClient: QueryClient, chatId: st
     refreshes.delete(chatId)
     if (refresh.requestedAgain) refreshMothershipChatDetail(queryClient, chatId)
   })
+}
+
+/**
+ * The least time between two chat list reads. One turn asks for the list from several sources at
+ * once (the stream's session events, its admission and end, and the status events every tab gets),
+ * and each request would otherwise cancel the read in flight and start another.
+ */
+const CHAT_LIST_REFRESH_HOLD_MS = 1000
+/** The longest a list read holds later requests; past it, a hung read is replaced. */
+const CHAT_LIST_REFRESH_SETTLE_CAP_MS = 30 * 1000
+
+/** Per client, the owners whose lists are being refreshed and whether asked again meanwhile. */
+const chatListRefreshes = new WeakMap<object, Map<string, { requestedAgain: boolean }>>()
+
+/**
+ * Refreshes an owner's chat lists (active and archived), folding a burst of requests into one read
+ * at once plus one trailing read. The trailing read starts after every request it answers, since a
+ * read already in flight may predate them, and no sooner than {@link CHAT_LIST_REFRESH_HOLD_MS}
+ * after the previous read settled.
+ */
+export function refreshMothershipChatLists(
+  queryClient: Pick<QueryClient, 'invalidateQueries'>,
+  owner?: MothershipChatOwner
+): void {
+  const refreshes =
+    chatListRefreshes.get(queryClient) ?? new Map<string, { requestedAgain: boolean }>()
+  if (!chatListRefreshes.has(queryClient)) chatListRefreshes.set(queryClient, refreshes)
+  const queryKey = mothershipChatKeys.ownerLists(owner)
+  const refreshKey = hashKey(queryKey)
+  const inFlight = refreshes.get(refreshKey)
+  if (inFlight) {
+    inFlight.requestedAgain = true
+    return
+  }
+  const refresh = { requestedAgain: false }
+  refreshes.set(refreshKey, refresh)
+  void (async () => {
+    try {
+      do {
+        refresh.requestedAgain = false
+        await withinDeadline(
+          () => queryClient.invalidateQueries({ queryKey }),
+          Date.now() + CHAT_LIST_REFRESH_SETTLE_CAP_MS
+        ).catch(() => {})
+        await sleep(CHAT_LIST_REFRESH_HOLD_MS)
+      } while (refresh.requestedAgain)
+    } finally {
+      refreshes.delete(refreshKey)
+    }
+  })()
 }
 
 /** Shared by the `useMothershipChats` hook and the workspace sidebar prefetch. */
@@ -835,7 +888,7 @@ function chatEffortMutationOptions(queryClient: QueryClient, chatId: string | un
     onError: (_error, _effort, context) => {
       if (!chatId || !context) return
       if (useMothershipEffortStore.getState().dropChatEffort(chatId, context.pick)) {
-        toast.error("Couldn't change reasoning effort")
+        toast.error('Failed to change reasoning effort')
       }
     },
     onSuccess: (_data, effort) => {

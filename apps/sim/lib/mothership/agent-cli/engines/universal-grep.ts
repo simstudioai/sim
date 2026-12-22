@@ -4,15 +4,18 @@ import { escapeRegExp } from '@sim/utils/string'
 import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
+import { recordContentUse } from '@/lib/content-use/record'
 import { compileLinearRegex, isPlainText, literalRegex } from '@/lib/core/security/linear-regex'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
+import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
 import {
   type AgentCliEngine,
+  agentCliFail,
   type AgentCliFlags,
   type AgentCliRuntime,
-  agentCliFail,
 } from '@/lib/mothership/agent-cli/types'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { workspaceFileTextFormat } from '@/lib/workspace-files/text-format'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { OPAQUE_RESOLVED_SECRET_REPLACEMENT } from '@/executor/utils/resolved-secret-matcher'
@@ -131,6 +134,8 @@ export interface GrepMaterialized {
    * Still returned, so `--in` naming it is not an unknown selector.
    */
   nonText?: true
+  /** A file's own id and every file its text was compiled from, when its read reports them. */
+  usedFileIds?: readonly string[]
 }
 
 interface Page {
@@ -286,7 +291,12 @@ const INDEXERS: Record<Scope, (runtime: GrepRuntime) => Promise<IndexEntry[]>> =
     // chat request carries, so `integrations list` and this world never disagree.
     const tools = await buildIntegrationToolSchemas(
       runtime.userId,
-      { schemaSurface: 'copilot' },
+      {
+        schemaSurface: 'copilot',
+        grants: runtime.invocation
+          ? runtime.invocation.secretAuthority.userIsActing
+          : principalHoldsGrants(runtime.principal, runtime.userId),
+      },
       runtime.workspaceId
     )
     return tools.map((tool) => entry(tool.name, tool.name, tool))
@@ -346,10 +356,15 @@ const FETCHERS: Record<
   files: async (runtime, item) => {
     /** Each invocation must authorize the current read and receive its private provenance. */
     try {
-      const response = await runtime.client.request<ReadFileTextResponse>(
-        `/api/v2/files/${encodeURIComponent(item.id)}/text`,
-        { query: { workspaceId: runtime.workspaceId, maxBytes: String(MAX_GREP_BYTES_PER_FILE) } }
-      )
+      const response = await runtime.client.request<
+        ReadFileTextResponse & { data: { usedFileIds?: string[] } }
+      >(`/api/v2/files/${encodeURIComponent(item.id)}/text`, {
+        query: {
+          workspaceId: runtime.workspaceId,
+          maxBytes: String(MAX_GREP_BYTES_PER_FILE),
+          [CONTENT_SCAN_QUERY_PARAM]: 'scan',
+        },
+      })
       if (response.data.degraded || response.data.truncated) {
         runtime.reportIncomplete(
           `files/${item.label} (${item.id}): text extraction is ${response.data.degraded ? 'degraded' : 'truncated'}; use files read or files get to inspect it.`
@@ -357,7 +372,13 @@ const FETCHERS: Record<
       }
       if (response.data.degraded)
         return { scope: 'files', id: item.id, label: item.label, text: null }
-      return { scope: 'files', id: item.id, label: item.label, text: response.data.text }
+      return {
+        scope: 'files',
+        id: item.id,
+        label: item.label,
+        text: response.data.text,
+        usedFileIds: response.data.usedFileIds,
+      }
     } catch {
       runtime.signal?.throwIfAborted()
       runtime.reportIncomplete(
@@ -707,6 +728,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     return now
   }
   const egress = source.registry?.forkForPropagatedEntries()
+  const matchedFileIds: string[] = []
   for (const resource of candidates) {
     if (resource.text === null) continue
     const text = redactForModel(resource.text, egress)
@@ -741,12 +763,20 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     }
     if (countOnly || selected.size === 0 || out.length >= limit) continue
     const header = `${resource.scope}/${resource.label}${resource.label === resource.id ? '' : ` (${resource.id})`}`
+    let showsMatch = false
     for (const [i, isMatch] of selected) {
       out.push(`${header}:${i + 1}: ${clip(lines[i])}`)
-      if (isMatch) shownMatches++
+      if (isMatch) {
+        shownMatches++
+        showsMatch = true
+      }
     }
+    if (showsMatch && resource.scope === 'files')
+      matchedFileIds.push(...(resource.usedFileIds ?? [resource.id]))
   }
   checkScan()
+  // Files are read as scans; only those a returned matching line comes from are used.
+  recordContentUse({ fileIds: matchedFileIds })
 
   if (countOnly) {
     const breakdown = [...perScope.entries()].map(([s, n]) => `${s}=${n}`).join(' ')

@@ -1,6 +1,5 @@
 import type { ListMyChatHistoryInput } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
   type CopilotExecutionContext,
@@ -24,6 +23,7 @@ export async function executeCopilotChatHistoryRead(
       'forbidden',
       'Chat history is available only in organization Assistant conversations'
     )
+  const { listMyChatHistory } = await import('@/ee/sim-search/application/chat-history')
   const principal = createTrustedOrganizationCopilotPrincipal(
     { ...trusted, delegationId: trusted.toolCallId },
     {

@@ -39,8 +39,8 @@ vi.mock('@sim/audit', () => auditMock)
 import type { Principal } from '@sim/auth/principal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  type EditWorkspaceFileContentEdit,
   editWorkspaceFileContent,
+  type EditWorkspaceFileContentEdit,
 } from '@/lib/workspace-files/application/edit-workspace-file-content'
 import { workspaceFileRevision } from '@/lib/workspace-files/application/file-revision'
 

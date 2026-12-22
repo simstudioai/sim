@@ -342,6 +342,7 @@ Search for contacts in HubSpot using filters, sorting, and queries
 |     ↳ `fax` | string | Fax number |
 |     ↳ `hs_timezone` | string | Contact timezone |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching contacts |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -349,7 +350,6 @@ Search for contacts in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching contacts |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -614,6 +614,7 @@ Search for companies in HubSpot using filters, sorting, and queries
 |     ↳ `num_associated_deals` | string | Number of associated deals \(auto-updated\) |
 |     ↳ `website` | string | Company website URL |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching companies |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -621,7 +622,6 @@ Search for companies in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching companies |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -841,6 +841,7 @@ Search for deals in HubSpot using filters, sorting, and queries
 |     ↳ `hs_lastmodifieddate` | string | Last modified date \(ISO 8601\) |
 |     ↳ `num_associated_contacts` | string | Number of associated contacts |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching deals |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -848,7 +849,6 @@ Search for deals in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching deals |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1058,6 +1058,7 @@ Search for tickets in HubSpot using filters, sorting, and queries
 |     ↳ `createdate` | string | Ticket creation date \(ISO 8601\) |
 |     ↳ `hs_lastmodifieddate` | string | Last modified date \(ISO 8601\) |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching tickets |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -1065,7 +1066,6 @@ Search for tickets in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching tickets |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1222,6 +1222,7 @@ Search for notes in HubSpot using filters, sorting, and queries
 |     ↳ `hs_createdate` | string | Note creation date \(ISO 8601\) |
 |     ↳ `hs_lastmodifieddate` | string | Last modified date \(ISO 8601\) |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching notes |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -1229,7 +1230,6 @@ Search for notes in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching notes |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1410,6 +1410,7 @@ Search for email engagements in HubSpot using filters, sorting, and queries
 |     ↳ `hs_createdate` | string | Email creation date \(ISO 8601\) |
 |     ↳ `hs_lastmodifieddate` | string | Last modified date \(ISO 8601\) |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching emails |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -1417,7 +1418,6 @@ Search for email engagements in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching emails |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1732,6 +1732,7 @@ Search for line items in HubSpot using filters, sorting, and queries
 |     ↳ `createdate` | string | Creation date \(ISO 8601\) |
 |     ↳ `hs_lastmodifieddate` | string | Last modified date \(ISO 8601\) |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching line items |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -1739,7 +1740,6 @@ Search for line items in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching line items |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1779,6 +1779,7 @@ Search for quotes in HubSpot using filters, sorting, and queries
 |     ↳ `createdate` | string | Creation date \(ISO 8601\) |
 |     ↳ `hs_lastmodifieddate` | string | Last modified date \(ISO 8601\) |
 |   ↳ `associations` | object | Associated records |
+| `total` | number | Total number of matching quotes |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -1786,7 +1787,6 @@ Search for quotes in HubSpot using filters, sorting, and queries
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `total` | number | Total number of matching quotes |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1809,6 +1809,9 @@ Retrieve the record IDs that are members of a HubSpot list, ordered by record ID
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `memberships` | array | Records that are members of the list |
+|   ↳ `recordId` | string | ID of the member record |
+|   ↳ `membershipTimestamp` | string | When the record was added to the list |
 | `paging` | object | Pagination information for fetching more results |
 |   ↳ `next` | object | Next page cursor information |
 |     ↳ `after` | string | Cursor for next page of results |
@@ -1816,9 +1819,6 @@ Retrieve the record IDs that are members of a HubSpot list, ordered by record ID
 | `metadata` | object | Response metadata |
 |   ↳ `totalReturned` | number | Number of records returned in this response |
 |   ↳ `hasMore` | boolean | Whether more records are available |
-| `memberships` | array | Records that are members of the list |
-|   ↳ `recordId` | string | ID of the member record |
-|   ↳ `membershipTimestamp` | string | When the record was added to the list |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -2601,20 +2601,20 @@ Triggers when HubSpot CRM records (contacts, companies, deals, tickets, custom o
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Connect a HubSpot account so Sim can poll your CRM on your behalf. |
-| `objectType` | string | Yes | What you want to watch. |
-| `customObjectTypeId` | string | No | HubSpot custom object type ID \(e.g. "2-12345"\). Find it in HubSpot Settings → Objects → Custom Objects. |
-| `listId` | string | No | The HubSpot list to watch for new members. |
-| `eventType` | string | No | Created fires once per new record. Updated fires on any modification. Property Changed fires only when the chosen property changes value. |
-| `targetPropertyName` | string | No | Fires only when this specific property changes value on a record. |
-| `properties` | string | No | Properties to include on each record. Leave empty to use sensible defaults. Sim always includes the timestamps it needs internally. |
-| `pipelineId` | string | No | Restrict to a single pipeline. |
-| `stageId` | string | No | Restrict to a single stage within the selected pipeline. |
-| `ownerId` | string | No | Restrict to records owned by a specific HubSpot user. |
-| `filters` | string | No | JSON array of HubSpot search filters, AND-combined. Each item: \{"propertyName":"...","operator":"EQ","value":"..."\}. Operators: EQ, NEQ, CONTAINS_TOKEN, NOT_CONTAINS_TOKEN, GT, GTE, LT, LTE, BETWEEN, IN, NOT_IN, HAS_PROPERTY, NOT_HAS_PROPERTY. |
-| `maxRecordsPerPoll` | string | No | Soft cap on records emitted per poll \(default 50, max 1000\). Excess rolls over to the next poll. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| HubSpot Account | Credential | Yes | Connect a HubSpot account so Sim can poll your CRM on your behalf. |
+| Object Type | Dropdown | Yes | What you want to watch. |
+| Custom Object Type ID | Text | No | HubSpot custom object type ID \(e.g. "2-12345"\). Find it in HubSpot Settings → Objects → Custom Objects. |
+| List | Dropdown | No | The HubSpot list to watch for new members. |
+| Event | Dropdown | No | Created fires once per new record. Updated fires on any modification. Property Changed fires only when the chosen property changes value. |
+| Property to Watch | Dropdown | No | Fires only when this specific property changes value on a record. |
+| Properties to Fetch | Dropdown | No | Properties to include on each record. Leave empty to use defaults for the object type. Records always include their created date, their last-modified date when watching updates, and any property you filter on or watch. |
+| Pipeline \(optional\) | Dropdown | No | Restrict to a single pipeline. |
+| Stage \(optional\) | Dropdown | No | Restrict to a single stage within the selected pipeline. |
+| Owner \(optional\) | Dropdown | No | Restrict to records owned by a specific HubSpot user. |
+| Advanced Filters \(optional\) | Text | No | JSON array of HubSpot search filters, AND-combined. Each item: \{"propertyName":"...","operator":"EQ","value":"..."\}. Operators: EQ, NEQ, CONTAINS_TOKEN, NOT_CONTAINS_TOKEN, GT, GTE, LT, LTE, BETWEEN, IN, NOT_IN, HAS_PROPERTY, NOT_HAS_PROPERTY. |
+| Max Records Per Poll | Text | No | Soft cap on records emitted per poll \(default 50, max 1000\). Excess rolls over to the next poll. |
 
 #### Output
 

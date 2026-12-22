@@ -35,10 +35,10 @@ export function WorkflowVersionPreview({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody fullBleed>
         <p id={descriptionId} className='sr-only'>
-          Visual preview of the workflow version this test ran against.
+          The workflow version this test ran against.
         </p>
         {error ? (
-          <p role='alert' className='p-6 text-[var(--text-error)] text-small'>
+          <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
             {error.message}
           </p>
         ) : workflowState ? (

@@ -26,12 +26,12 @@
  *   bun run scripts/generate-v2-cli-api.ts --check      # fail if it is stale
  */
 
-import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { pascal, schemaToTypeScript } from '../apps/sim/lib/api/contracts/typescript'
+import { formatGeneratedSource } from './format-generated-source'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CONTRACTS_DIR = path.join(ROOT, 'apps/sim/lib/api/contracts/v2')
@@ -120,21 +120,14 @@ export async function loadSummaries(
   workspaceKeyDenialMarkers: readonly string[]
 ): Promise<Map<string, OperationDoc>> {
   const docs = new Map<string, OperationDoc>()
-  const [
-    { generateOpenApiDocument },
-    { filesAuditOpenApiDocument },
-    { unpublishedProjectFileDocumentation },
-  ] = await Promise.all([
+  const [{ generateOpenApiDocument }, { unpublishedDocumentation }] = await Promise.all([
     import(path.join(ROOT, 'scripts/openapi/generator.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/files-audit.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished-project-files.ts')),
+    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished.ts')),
   ])
   /** Runtime help retains canonical metadata even when its public reference is unpublished. */
-  const unpublished = generateOpenApiDocument({
-    ...filesAuditOpenApiDocument,
-    routes: unpublishedProjectFileDocumentation.routes,
-  })
-  const specs = [unpublished]
+  const specs: { paths?: Record<string, unknown> }[] = unpublishedDocumentation.map(
+    ({ document }: { document: unknown }) => generateOpenApiDocument(document)
+  )
   for (const file of specFiles()) {
     let spec: Record<string, any>
     try {
@@ -288,14 +281,27 @@ function pathParamDocs(schema: z.ZodType | undefined): Record<string, string> {
  * only accept as JSON.
  */
 type FieldKind =
-  | 'string'
-  | 'number'
-  | 'integer'
-  | 'boolean'
-  | 'enum'
-  | 'array'
-  | 'object'
-  | 'unknown'
+  'string' | 'number' | 'integer' | 'boolean' | 'enum' | 'array' | 'object' | 'unknown'
+
+/** A string literal's values: `z.literal('a')` or `z.enum([...])`, else null. */
+function stringValues(schema: JsonSchema): string[] | null {
+  const values = schema.const !== undefined ? [schema.const] : schema.enum
+  return Array.isArray(values) && values.every((value) => typeof value === 'string') ? values : null
+}
+
+/**
+ * A number-or-keyword union, such as `z.union([z.number(), z.literal('unlimited')])`, split into
+ * its numeric branch and the words accepted in its place; null for any other schema.
+ */
+function numericKeywords(schema: JsonSchema): { numeric: JsonSchema; keywords: string[] } | null {
+  const variants = ((schema.anyOf ?? schema.oneOf ?? []) as JsonSchema[]).filter(
+    ({ type }) => type !== 'null'
+  )
+  const numeric = variants.filter(({ type }) => type === 'number' || type === 'integer')
+  const keywords = variants.filter((variant) => !numeric.includes(variant)).map(stringValues)
+  if (numeric.length !== 1 || keywords.length === 0 || keywords.includes(null)) return null
+  return { numeric: numeric[0], keywords: keywords.flatMap((values) => values ?? []) }
+}
 
 function fieldKind(schema: JsonSchema): FieldKind {
   if (schema.enum) return 'enum'
@@ -303,10 +309,13 @@ function fieldKind(schema: JsonSchema): FieldKind {
   const variants = schema.anyOf ?? schema.oneOf
   if (variants) {
     // Nullable is spelled as a union with `null`; a single non-null branch is
-    // the field's real kind. A genuine multi-branch union has no single flag
-    // shape, so it falls through to `unknown` and is taken as JSON.
+    // the field's real kind, as is the numeric branch of a number-or-keyword
+    // union. Any other multi-branch union has no single flag shape, so it falls
+    // through to `unknown` and is taken as JSON.
     const concrete = variants.filter((v: JsonSchema) => v.type !== 'null')
-    return concrete.length === 1 ? fieldKind(concrete[0]) : 'unknown'
+    if (concrete.length === 1) return fieldKind(concrete[0])
+    const numeric = numericKeywords(schema)?.numeric
+    return numeric ? fieldKind(numeric) : 'unknown'
   }
 
   const type = Array.isArray(schema.type)
@@ -500,6 +509,10 @@ export function renderSlotMap(
         ))
     )
       parts.push('nullable: true')
+    if (kind === 'number' || kind === 'integer') {
+      const keywords = numericKeywords(property)?.keywords
+      if (keywords) parts.push(`keywords: ${JSON.stringify(keywords)} as const`)
+    }
     if (required.has(key)) parts.push('required: true')
     if (property.enum) {
       parts.push(
@@ -647,41 +660,14 @@ export function render(operations: Operation[], docs: Map<string, OperationDoc>)
   return out.join('\n')
 }
 
-/**
- * Runs the emitted source through Biome so the generated file is a fixed point
- * of the repo's formatter.
- *
- * Without this the file is rewritten on the way into a commit: lint-staged runs
- * `biome check --write` on explicit paths, which bypasses the `files.includes`
- * exclusion in biome.json. The result was a generated file that no longer
- * matched its generator, so `--check` failed in CI complaining about contract
- * drift that had not happened. Formatting here means the hook has nothing left
- * to change.
- */
-function format(source: string): string {
-  const result = spawnSync(
-    path.join(ROOT, 'node_modules/.bin/biome'),
-    ['format', `--stdin-file-path=${OUTPUT}`],
-    { input: source, encoding: 'utf8' }
-  )
-
-  if (result.status !== 0 || !result.stdout) {
-    // Fail loudly: silently emitting unformatted output would reintroduce the
-    // exact hook-rewrites-generated-file loop this exists to close.
-    throw new Error(
-      `biome failed to format the generated output (status ${result.status}): ${result.stderr ?? ''}`
-    )
-  }
-
-  return result.stdout
-}
-
 async function main() {
   const args = new Set(process.argv.slice(2))
   const operations = await collectOperations()
 
-  const generated = format(
-    render(operations, await loadSummaries(await loadWorkspaceKeyDenialMarkers()))
+  const generated = formatGeneratedSource(
+    render(operations, await loadSummaries(await loadWorkspaceKeyDenialMarkers())),
+    OUTPUT,
+    ROOT
   )
 
   if (args.has('--check')) {

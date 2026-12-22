@@ -27,7 +27,7 @@ export function IntegrationSection({
   return (
     <SettingsSection label={label}>
       {description && (
-        <p className='mb-3 text-[var(--text-muted)] text-caption leading-relaxed'>{description}</p>
+        <p className='mb-3 text-caption leading-relaxed text-[var(--text-muted)]'>{description}</p>
       )}
       <div className={layout === 'list' ? RESOURCE_LIST_STACK : RESOURCE_LIST_GRID}>{children}</div>
     </SettingsSection>

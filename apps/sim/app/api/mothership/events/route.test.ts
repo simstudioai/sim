@@ -122,6 +122,8 @@ describe('Mothership owner-scoped event stream', () => {
     expect(chunks).toHaveLength(1)
     expect(chunks[0]).toContain('visible-chat')
     expect(chunks[0]).toContain('stream-1')
+    // Marked as the viewer's own, so a wait in it announces itself.
+    expect(chunks[0]).toContain('"ownChat":true')
     expect(chunks[0]).not.toMatch(/hidden|userId|organizationId|workspaceId/)
     expect(authorize).toHaveBeenCalledTimes(2)
     expect(authorize).toHaveBeenLastCalledWith({

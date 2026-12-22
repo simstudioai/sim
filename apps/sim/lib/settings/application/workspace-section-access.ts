@@ -6,21 +6,25 @@ import {
   UNIFIED_TO_WORKSPACE_SECTION,
   type UnifiedSettingsSection,
   WORKSPACE_PERMISSION_CONFIG_KEYS,
-  type WorkspaceSettingsSection,
   workspaceSectionUsesPermissionConfig,
+  type WorkspaceSettingsSection,
 } from '@/components/settings/navigation'
+import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
+import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { canOpenOrganizationSettingsSection } from '@/lib/organizations/settings-access'
-import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
+import {
+  type BooleanPermissionGroupConfigKey,
+  pageAccessConfig,
+} from '@/lib/permission-groups/features'
+import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/permission-check'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { isPlatformAdmin } from '@/lib/permissions/super-user'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 import { isCustomBlocksEligibleForOrganization } from '@/lib/workflows/custom-blocks/operations'
+import { isForkingAvailableForWorkspace } from '@/lib/workspace-forking/authz'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
-import { resolveVerifiedUserAccessControlContext } from '@/ee/access-control/utils/permission-check'
-import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
-import { isForkingAvailableForWorkspace } from '@/ee/workspace-forking/lib/lineage/authz'
 
 export type WorkspaceSettingsSectionAccess =
   | { allowed: true }
@@ -49,7 +53,8 @@ async function authorizeWorkspaceSection(
       ? resolveVerifiedUserAccessControlContext(
           input.userId,
           input.workspaceId,
-          workspace.organizationId
+          workspace.organizationId,
+          { grants: true }
         )
       : null,
     section === 'forks' ? isForkingAvailableForWorkspace(workspace.organizationId) : false,
@@ -59,9 +64,14 @@ async function authorizeWorkspaceSection(
   ])
 
   const deployment = getDeploymentShape()
+  const managesPersonalApiKeys =
+    section === 'api-keys' &&
+    accessControl?.config?.hideApiKeysTab === true &&
+    workspace.organizationId !== null &&
+    (await managesOwnPersonalKeys(input.userId, workspace.organizationId))
   const navigationOptions = {
     permission,
-    permissionConfig: accessControl?.config ?? {},
+    permissionConfig: pageAccessConfig(accessControl?.config, managesPersonalApiKeys) ?? {},
     deployment,
     entitlements: {
       inbox: true,

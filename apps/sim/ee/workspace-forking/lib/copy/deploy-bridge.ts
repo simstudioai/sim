@@ -8,7 +8,7 @@ import {
   loadWorkflowDeploymentVersionState,
   materializeDeploymentState,
 } from '@/lib/workflows/persistence/utils'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import type { Variable, WorkflowState } from '@/stores/workflows/workflow/types'
 import { isInternalTriggerProvider, isPollingWebhookProvider } from '@/triggers/constants'
 
@@ -192,6 +192,7 @@ export async function loadSourceDeployedStates(sourceWorkspaceId: string): Promi
   if (deployedWorkflows.length > 0) {
     const [size] = await db
       .select({
+        // sealed-json-sql: a byte count of the stored form, never its values
         bytes: sql<string>`coalesce(sum(octet_length(${workflowDeploymentVersion.state}::text)), 0)`,
       })
       .from(workflowDeploymentVersion)
@@ -217,6 +218,7 @@ export async function loadSourceDeployedStates(sourceWorkspaceId: string): Promi
           id: workflowDeploymentVersion.id,
           workflowId: workflowDeploymentVersion.workflowId,
           version: workflowDeploymentVersion.version,
+          // sealed-json-sql: size and digest of the stored form, compared only to the stored form
           bytes: sql<number>`octet_length(${workflowDeploymentVersion.state}::text)`,
           digest: sql<string>`md5(${workflowDeploymentVersion.state}::text)`,
         })

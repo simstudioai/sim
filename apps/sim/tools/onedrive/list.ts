@@ -4,14 +4,14 @@ import type {
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
 import {
+  DRIVE_ID_PARAM,
   DRIVE_ITEM_SELECT,
-  escapeODataStringLiteral,
+  driveItemUrl,
   ONEDRIVE_FILE_OUTPUT_PROPERTIES,
   toOneDriveFile,
 } from '@/tools/onedrive/utils'
 import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listTool: ToolConfig<OneDriveToolParams, OneDriveListResponse> = {
   id: 'onedrive_list',
@@ -32,6 +32,7 @@ export const listTool: ToolConfig<OneDriveToolParams, OneDriveListResponse> = {
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     folderId: {
       type: 'string',
       required: false,
@@ -42,7 +43,8 @@ export const listTool: ToolConfig<OneDriveToolParams, OneDriveListResponse> = {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter files by name prefix (e.g., "report", "invoice_2024")',
+      description:
+        'Keep only items whose name starts with this text, case-insensitive (e.g., "report", "invoice_2024"). Filters each returned page; follow nextPageToken to check the rest of a large folder',
     },
     orderBy: {
       type: 'string',
@@ -74,22 +76,9 @@ export const listTool: ToolConfig<OneDriveToolParams, OneDriveListResponse> = {
         return assertGraphNextPageUrl(pageToken)
       }
 
-      const folderId = params.folderId?.trim()
-      const encodedFolderId = folderId ? safeUrlPathSegment(folderId, 'folderId') : ''
-      const baseUrl = encodedFolderId
-        ? `https://graph.microsoft.com/v1.0/me/drive/items/${encodedFolderId}/children`
-        : 'https://graph.microsoft.com/v1.0/me/drive/root/children'
-
-      const url = new URL(baseUrl)
+      const url = new URL(`${driveItemUrl(params.driveId, params.folderId, 'folderId')}/children`)
 
       url.searchParams.append('$select', DRIVE_ITEM_SELECT)
-
-      if (params.query) {
-        url.searchParams.append(
-          '$filter',
-          `startswith(name,'${escapeODataStringLiteral(params.query)}')`
-        )
-      }
 
       const orderBy = params.orderBy?.trim()
       if (orderBy) {
@@ -108,13 +97,18 @@ export const listTool: ToolConfig<OneDriveToolParams, OneDriveListResponse> = {
     }),
   },
 
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params?: OneDriveToolParams) => {
     const data = await response.json()
+    const items: MicrosoftGraphDriveItem[] = data.value ?? []
+    const prefix = params?.query?.trim().toLowerCase()
+    const matching = prefix
+      ? items.filter((item) => item.name?.toLowerCase().startsWith(prefix))
+      : items
 
     return {
       success: true,
       output: {
-        files: data.value.map((item: MicrosoftGraphDriveItem) => toOneDriveFile(item)),
+        files: matching.map((item) => toOneDriveFile(item)),
         nextPageToken: getGraphNextPageUrl(data),
       },
     }

@@ -94,13 +94,13 @@ export function AccountToolPermissionsContent({
       {query.error ? (
         <SettingsQueryErrorState
           error={query.error}
-          fallback='Could not load tool permissions'
+          fallback='Failed to load tool permissions'
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
           variant='inline'
         />
       ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading tool permissions</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading tool permissions...</SettingsEmptyState>
       ) : (
         <div className='flex flex-col gap-7'>
           {(showHeading || !data.canAutoApprove || !data.account.active) && (
@@ -117,14 +117,13 @@ export function AccountToolPermissionsContent({
                 />
               )}
               {!data.canAutoApprove && (
-                <p className='text-[var(--text-muted)] text-small'>
+                <p className='text-small text-[var(--text-muted)]'>
                   Your organization requires approval before tools run.
                 </p>
               )}
               {!data.account.active && (
-                <p className='text-[var(--text-muted)] text-small'>
-                  This account is disconnected or paused. Reconnect it before allowing tools
-                  automatically.
+                <p className='text-small text-[var(--text-muted)]'>
+                  This account is disconnected or paused. Reconnect it to allow tools automatically.
                 </p>
               )}
             </div>
@@ -149,9 +148,7 @@ export function AccountToolPermissionsContent({
             />
           ))}
           {data.tools.length === 0 && (
-            <SettingsEmptyState variant='inline'>
-              No Assistant tools are available for this account
-            </SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>No Assistant tools available</SettingsEmptyState>
           )}
         </div>
       )}
@@ -212,7 +209,7 @@ function ToolPermissionGroup({
           className='flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center sm:justify-between'
         >
           <div className='flex min-w-0 flex-1 items-center gap-2'>
-            <span className='text-[var(--text-body)] text-small'>{tool.name}</span>
+            <span className='text-small text-[var(--text-body)]'>{tool.name}</span>
             {tool.description && (
               <Info side='top' className='shrink-0'>
                 {tool.description}
@@ -229,9 +226,7 @@ function ToolPermissionGroup({
           />
         </div>
       ))}
-      {!visible.length && (
-        <SettingsEmptyState variant='inline'>No matching tools</SettingsEmptyState>
-      )}
+      {!visible.length && <SettingsEmptyState variant='inline'>No tools found</SettingsEmptyState>}
     </SettingsSection>
   )
 }

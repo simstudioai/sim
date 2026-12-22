@@ -94,6 +94,8 @@ export interface PausePoint {
   /** The caller who resumed this point, recorded when the resume is admitted. */
   resumedBy?: ExecutionResumer
   automaticResumeWaitingReason?: string
+  /** A copy of the waiting reason when Sim wrote it; readers return the reason only if they match. */
+  automaticResumeWaitingMessage?: string
   snapshotReady: boolean
   parallelScope?: ParallelPauseScope
   loopScope?: LoopPauseScope
@@ -116,6 +118,13 @@ export interface PausePoint {
   display?: unknown
   /** Fields a human pause asks the resumer to fill, without their default values. */
   inputFields?: PauseInputField[] | null
+  /**
+   * Default values of {@link inputFields} by field name, kept only where the block configures
+   * the default as a literal (no `<block.output>`, `<variable.name>`, or `{{ENV_VAR}}`
+   * reference), so each is the value anyone reading the workflow already sees in its editor.
+   * Scrubbed on their own; null when no field has a literal default or scrubbing is unprovable.
+   */
+  inputDefaults?: Record<string, unknown> | null
 }
 
 export interface PauseInputField {
@@ -406,6 +415,8 @@ interface ExecutionMetadata {
    * declared `null` is an actorless run and applies no group gate at all.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
   principal?: WorkflowExecutionPrincipal
   executionId?: string
   triggerType?: string
@@ -453,6 +464,24 @@ export interface ExecutorDelegationOrigin {
   currentWorkflow?: WorkflowExecutionAuthority
   /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
   resumedBy?: ExecutionResumer
+  /** The Slack message that started this run, when a customer's own bot received it. */
+  slackAsk?: SlackAsk
+}
+
+/**
+ * Where to find the Slack message that started a run, so an operation acting as its author can
+ * confirm it with Slack first. Recorded from the delivered event, never from workflow input.
+ */
+export interface SlackAsk {
+  /** The customer's own bot that received the message. */
+  credentialId: string
+  channelId: string
+  messageTs: string
+  threadTs?: string
+  /** Fingerprint of the text and files the run received; see `slackMessageHash`. */
+  contentHash: string
+  /** Epoch ms when Sim received the event; the message must have been recent then. */
+  receivedAt: number
 }
 
 /**
@@ -488,6 +517,8 @@ export interface ExecutionContext {
   /** Trusted source block for saved MCP operation restrictions. */
   mcpBlockId?: string
   isDeployedContext?: boolean
+  /** Set on a run another workflow called (Workflow or custom block), which has no resume path. */
+  isChildExecution?: boolean
   enforceCredentialAccess?: boolean
   copilotToolExecution?: boolean
   /** In-flight block-output PII redaction policy (resolved `blockOutputs` stage). */
@@ -726,6 +757,13 @@ export interface ExecutionContext {
 /** A run's running model spend, and when its usage limit may next be read after a read failed. */
 export interface UnrecordedModelCost {
   total: number
+  /**
+   * The spend hold this spend is held under for a capped payer: the id of the run whose log
+   * records it, which releases the hold.
+   */
+  spendHoldId?: string
+  /** The worst cases of the run's model calls under way, held until each one settles. */
+  heldCallCost?: number
   readDeferredUntil?: number
   /** Agent turns whose journaled spend `total` already holds. */
   countedTurnIds?: Set<string>

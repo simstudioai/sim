@@ -1,4 +1,4 @@
-import { workspaceFileSecretProvenance, workspaceFiles } from '@sim/db/schema'
+import { workspaceFiles, workspaceFileSecretProvenance } from '@sim/db/schema'
 import { dbChainMock, dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

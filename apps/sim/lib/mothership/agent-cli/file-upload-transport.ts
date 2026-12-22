@@ -58,7 +58,13 @@ export function createFileUploadTransport(context: {
     try {
       request.signal.throwIfAborted()
       const principal = context.invocation
-        ? createCopilotChatPrincipal(context.invocation, WORKSPACE_FILES_DELEGATION_AUDIENCE)
+        ? createCopilotChatPrincipal(
+            {
+              ...context.invocation,
+              userIsActing: context.invocation.secretAuthority.userIsActing,
+            },
+            WORKSPACE_FILES_DELEGATION_AUDIENCE
+          )
         : (await authenticateV2ApiKey(readV2CredentialHeaders(request.headers))).principal
       request.signal.throwIfAborted()
       if (

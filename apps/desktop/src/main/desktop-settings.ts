@@ -8,8 +8,11 @@ import {
   type DesktopZoomPercent,
   isDesktopAppearanceTheme,
   isDesktopZoomPercent,
+  isMeetingShortcut,
   isQuickChatShortcut,
   isTerminalAppearanceTheme,
+  type MeetingShortcut,
+  type MeetingShortcutAction,
   type QuickChatShortcut,
   type TerminalThemeProfile,
 } from '@sim/desktop-bridge'
@@ -42,6 +45,11 @@ export interface DesktopSettingsService {
   setFullFileAccess(enabled: boolean): DesktopPreferences
   setPreventSleepWhileRunning(enabled: boolean): DesktopPreferences
   setQuickChatShortcut(shortcut: QuickChatShortcut | null): DesktopPreferences
+  setMeetingShortcut(
+    action: MeetingShortcutAction,
+    shortcut: MeetingShortcut | null
+  ): DesktopPreferences
+  setMeetingSpeakerNames(enabled: boolean): DesktopPreferences
   setAppearancePreference(
     key: DesktopAppearanceSettingKey,
     value: DesktopAppearanceTheme
@@ -73,6 +81,14 @@ interface DesktopSettingsServiceDeps {
   setQuickChatShortcut: (shortcut: QuickChatShortcut | null) => void
   /** False while another app holds the quick chat shortcut. */
   isQuickChatShortcutAvailable: () => boolean
+  /** Applies the stored meeting shortcuts. */
+  bindMeetingShortcuts?: () => void
+  /** The meeting shortcuts as they are bound, or null while this person cannot record. */
+  getMeetingShortcuts?: () => DesktopPreferences['meetingShortcuts'] | null
+  /** Naming meeting voices from the meeting app, or null where it cannot be had. */
+  getMeetingSpeakerNames?: () => DesktopPreferences['meetingSpeakerNames'] | null
+  /** Turns naming meeting voices from the meeting app on or off. */
+  setMeetingSpeakerNames?: (enabled: boolean) => void
   /** Repaints current browser tabs when their persisted appearance changes. */
   setBrowserTheme: (theme: DesktopAppearanceTheme) => void
   /** Applies a new default zoom to current and future browser tabs. */
@@ -110,6 +126,20 @@ export function wasOpenedAtLogin(platform: NodeJS.Platform = process.platform): 
 function readQuickChatShortcut(config: ConfigStore): QuickChatShortcut | null {
   const stored = config.get('quickChatShortcut')
   return isQuickChatShortcut(stored) ? stored : null
+}
+
+const MEETING_SHORTCUT_KEYS = {
+  record: 'meetingRecordShortcut',
+  hide: 'meetingHideShortcut',
+} as const
+
+/** The stored shortcut for a meeting action, or null when it has none. */
+export function readMeetingShortcut(
+  config: ConfigStore,
+  action: MeetingShortcutAction
+): MeetingShortcut | null {
+  const stored = config.get(MEETING_SHORTCUT_KEYS[action])
+  return isMeetingShortcut(action, stored) ? stored : null
 }
 
 /**
@@ -203,12 +233,16 @@ export function createDesktopSettingsService(
 
   const read = (): DesktopPreferences => {
     const preferences = readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
+    const meetingShortcuts = deps.getMeetingShortcuts?.()
+    const meetingSpeakerNames = deps.getMeetingSpeakerNames?.()
     return {
       ...preferences,
       launchAtLogin: osOwnsLoginItem(platform)
         ? app.getLoginItemSettings().openAtLogin
         : preferences.launchAtLogin,
       quickChatShortcutAvailable: deps.isQuickChatShortcutAvailable(),
+      ...(meetingShortcuts ? { meetingShortcuts } : {}),
+      ...(meetingSpeakerNames ? { meetingSpeakerNames } : {}),
     }
   }
 
@@ -276,6 +310,16 @@ export function createDesktopSettingsService(
     setQuickChatShortcut(shortcut) {
       persistSetting(deps.config, 'quickChatShortcut', shortcut)
       deps.setQuickChatShortcut(shortcut)
+      return read()
+    },
+    setMeetingShortcut(action, shortcut) {
+      persistSetting(deps.config, MEETING_SHORTCUT_KEYS[action], shortcut)
+      deps.bindMeetingShortcuts?.()
+      return read()
+    },
+    setMeetingSpeakerNames(enabled) {
+      persistSetting(deps.config, 'meetingSpeakerNames', enabled)
+      deps.setMeetingSpeakerNames?.(enabled)
       return read()
     },
     setAppearancePreference(key, value) {

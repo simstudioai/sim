@@ -49,6 +49,18 @@ List projects in the P6 database with their status, data date, and key dates. Fi
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `projects` | array | Matching projects |
+|   ↳ `objectId` | number | System-generated project ObjectId |
+|   ↳ `id` | string | Project ID \(short code\) |
+|   ↳ `name` | string | Project name |
+|   ↳ `status` | string | Planned, Active, Inactive, What-If, Requested, or Template |
+|   ↳ `parentEpsObjectId` | number | ObjectId of the parent EPS |
+|   ↳ `dataDate` | string | Date the project status is current as of |
+|   ↳ `plannedStartDate` | string | Planned start date |
+|   ↳ `startDate` | string | Summarized start date |
+|   ↳ `finishDate` | string | Summarized finish date |
+|   ↳ `scheduledFinishDate` | string | Early finish of the latest activity, as last scheduled |
+|   ↳ `mustFinishByDate` | string | Date all activities must finish by |
+|   ↳ `lastUpdateDate` | string | When the project was last updated |
 | `count` | number | Number of rows returned |
 | `truncated` | boolean | Whether P6 matched more rows than the limit; narrow the filter to see the rest |
 
@@ -74,6 +86,28 @@ List activities with their status, dates, progress, and float, optionally for on
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `activities` | array | Matching activities |
+|   ↳ `objectId` | number | System-generated activity ObjectId |
+|   ↳ `id` | string | Activity ID, unique within the project |
+|   ↳ `name` | string | Activity name |
+|   ↳ `status` | string | Not Started, In Progress, or Completed |
+|   ↳ `type` | string | Task Dependent, Resource Dependent, Level of Effort, Start Milestone, Finish Milestone, or WBS Summary |
+|   ↳ `projectObjectId` | number | ObjectId of the project |
+|   ↳ `projectId` | string | ID of the project |
+|   ↳ `wbsObjectId` | number | ObjectId of the WBS element |
+|   ↳ `wbsCode` | string | Code of the WBS element |
+|   ↳ `startDate` | string | Current start date |
+|   ↳ `finishDate` | string | Current finish date |
+|   ↳ `plannedStartDate` | string | Planned start date |
+|   ↳ `plannedFinishDate` | string | Planned finish date |
+|   ↳ `actualStartDate` | string | Actual start date |
+|   ↳ `actualFinishDate` | string | Actual finish date |
+|   ↳ `percentComplete` | number | Percent complete, 0 to 100 |
+|   ↳ `percentCompleteType` | string | What percent complete measures: Physical, Duration, or Units |
+|   ↳ `plannedDuration` | number | Planned duration |
+|   ↳ `remainingDuration` | number | Remaining duration |
+|   ↳ `totalFloat` | number | Total float |
+|   ↳ `isCritical` | boolean | Whether the activity is critical |
+|   ↳ `lastUpdateDate` | string | When the activity was last updated |
 | `count` | number | Number of rows returned |
 | `truncated` | boolean | Whether P6 matched more rows than the limit; narrow the filter to see the rest |
 

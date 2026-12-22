@@ -2,6 +2,7 @@ import { ServiceNowIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  failToolCallOnError,
   isToolCall,
   mapperOperation,
   normalizeFileInput,
@@ -37,14 +38,22 @@ const JSON_SUBBLOCKS = [
  * Parses a JSON-valued subblock, naming the control the typo is in.
  *
  * `tools.config.params` runs unguarded, so a bare `JSON.parse` escapes as
- * `JSON Parse error: Expected '}'` with nothing pointing at the field to fix.
+ * `JSON Parse error: Expected '}'` with nothing pointing at the field to fix. On a tool call the
+ * failure must end the call: the raw params it would otherwise run on lack the values pinned in
+ * {@link PARAM_SUBBLOCKS}, leaving the model's own method, path or recipients in their place.
  */
-function parseJsonSubBlock(value: string, label: string): unknown {
-  try {
-    return JSON.parse(value)
-  } catch {
-    throw new Error(`${label} must be a JSON object`)
-  }
+function parseJsonSubBlock(
+  value: string,
+  label: string,
+  context: BlockToolParamsContext | undefined
+): unknown {
+  return failToolCallOnError(context, () => {
+    try {
+      return JSON.parse(value)
+    } catch {
+      throw new Error(`${label} must be a JSON object`)
+    }
+  })
 }
 
 /** Generic Table API operations, which address an arbitrary table by name. */
@@ -125,6 +134,112 @@ const PAGINATED_OPS = [
   'servicenow_list_change_tasks',
   'servicenow_list_catalog_items',
   'servicenow_search_knowledge',
+  'servicenow_list_catalog_categories',
+  'servicenow_list_standard_change_templates',
+  'servicenow_list_change_cis',
+] as const
+
+/** Change Management API lists that take an encoded query. */
+const CHANGE_API_QUERY_OPS = [
+  'servicenow_list_standard_change_templates',
+  'servicenow_list_change_models',
+  'servicenow_list_change_cis',
+] as const
+
+/** Change Management API operations addressed by a change request. */
+const CHANGE_REQUEST_API_OPS = [
+  'servicenow_check_change_conflicts',
+  'servicenow_get_change_conflicts',
+  'servicenow_add_change_cis',
+  'servicenow_list_change_cis',
+  'servicenow_create_change_task',
+  'servicenow_update_change_task',
+  'servicenow_get_change_schedule',
+  'servicenow_approve_change',
+] as const
+
+/** Operations that record an approve or reject decision. */
+const APPROVAL_DECISION_OPS = ['servicenow_update_approval', 'servicenow_approve_change'] as const
+
+/** Cart operations addressed by one cart item. */
+const CART_ITEM_OPS = ['servicenow_update_cart_item', 'servicenow_remove_cart_item'] as const
+
+/** Change Management API operations that create a change request from field values. */
+const CHANGE_CREATE_OPS = [
+  'servicenow_create_standard_change',
+  'servicenow_create_normal_change',
+  'servicenow_create_emergency_change',
+] as const
+
+/** CMDB Instance API operations on one configuration item. */
+const CI_INSTANCE_OPS = [
+  'servicenow_update_ci',
+  'servicenow_add_ci_relation',
+  'servicenow_delete_ci_relation',
+] as const
+
+const IMPORT_SET_OPS = [
+  'servicenow_import_set_insert',
+  'servicenow_import_set_insert_multiple',
+  'servicenow_get_import_set_row',
+] as const
+
+/**
+ * Tool params filled from a subBlock of another name, keyed by operation.
+ * Each is assigned explicitly: a subBlock left over from another operation must never reach a
+ * tool param that happens to share its name (`query`, `sysId`, `tableName`, `headers`, ...).
+ */
+const PARAM_SUBBLOCKS: Record<string, Record<string, string>> = {
+  servicenow_search_knowledge: { query: 'knowledgeQuery' },
+  servicenow_rest_request: {
+    method: 'restMethod',
+    path: 'restPath',
+    query: 'restQuery',
+    body: 'restBody',
+    headers: 'requestHeaders',
+  },
+  servicenow_batch: { requests: 'batchRequests' },
+  servicenow_import_set_insert: { row: 'importRow' },
+  servicenow_import_set_insert_multiple: { rows: 'importRows' },
+  servicenow_get_import_set_row: { sysId: 'importRowSysId' },
+  servicenow_list_catalog_categories: { catalogSysId: 'categoryCatalogSysId' },
+  servicenow_list_standard_change_templates: { textSearch: 'searchText' },
+  servicenow_list_change_models: { textSearch: 'searchText' },
+  servicenow_create_standard_change: { values: 'changeValues' },
+  servicenow_create_normal_change: { values: 'changeValues' },
+  servicenow_create_emergency_change: { values: 'changeValues' },
+  servicenow_create_change_task: { values: 'changeValues' },
+  servicenow_update_change_task: { values: 'changeValues' },
+  servicenow_identify_reconcile: { payload: 'irePayload', dataSource: 'ireDataSource' },
+  servicenow_identify_reconcile_query: { payload: 'irePayload', dataSource: 'ireDataSource' },
+  servicenow_create_ci: { source: 'ciSource', attributes: 'ciAttributes' },
+  servicenow_update_ci: { sysId: 'ciSysId', source: 'ciSource', attributes: 'ciAttributes' },
+  servicenow_add_ci_relation: { sysId: 'ciSysId', source: 'ciSource' },
+  servicenow_delete_ci_relation: { sysId: 'ciSysId', relationSysId: 'ciRelationSysId' },
+  servicenow_send_events: { records: 'eventRecords' },
+  servicenow_send_email: {
+    to: 'emailTo',
+    cc: 'emailCc',
+    bcc: 'emailBcc',
+    subject: 'emailSubject',
+    text: 'emailText',
+    html: 'emailHtml',
+    importance: 'emailImportance',
+    headers: 'emailHeaders',
+    tableName: 'emailTableName',
+    tableRecordId: 'emailTableRecordId',
+  },
+}
+
+/**
+ * Yes/No dropdowns whose tool param is a boolean. A blank choice sends nothing, so the API
+ * default applies.
+ */
+const BOOLEAN_PARAMS = [
+  'inputDisplayValue',
+  'updateView',
+  'topLevelOnly',
+  'refreshImpactedServices',
 ] as const
 
 /**
@@ -343,6 +458,124 @@ export const ServiceNowBlock = {
           { text: 'for', field: 'knowledgeQuery', core: true },
           { text: ', up to', field: 'limit' },
         ],
+        servicenow_rest_request: [
+          { text: 'Call', field: 'restMethod' },
+          { text: '', field: 'restPath', core: true },
+        ],
+        servicenow_batch: [
+          'Send a batch of REST requests',
+          { text: ':', field: 'batchRequests', core: true },
+        ],
+        servicenow_import_set_insert: [
+          { text: 'Import a row into', field: 'stagingTableName', core: true },
+        ],
+        servicenow_import_set_insert_multiple: [
+          { text: 'Import rows into', field: 'stagingTableName', core: true },
+        ],
+        servicenow_get_import_set_row: [
+          { text: 'Get import row', field: 'importRowSysId', core: true },
+          { text: 'in', field: 'stagingTableName' },
+        ],
+        servicenow_get_catalog_item: [
+          { text: 'Get catalog item', field: 'catalogItemSysId', core: true },
+        ],
+        servicenow_submit_record_producer: [
+          { text: 'Submit record producer', field: 'recordProducerSysId', core: true },
+        ],
+        servicenow_add_to_cart: [
+          { text: 'Add catalog item', field: 'catalogItemSysId', core: true },
+          'to the cart',
+        ],
+        servicenow_get_cart: ['Get the cart'],
+        servicenow_submit_cart: ['Submit the cart'],
+        servicenow_empty_cart: [{ text: 'Empty cart', field: 'cartId', core: true }],
+        servicenow_update_cart_item: [
+          { text: 'Update cart item', field: 'cartItemSysId', core: true },
+          { text: 'to quantity', field: 'quantity' },
+        ],
+        servicenow_remove_cart_item: [
+          { text: 'Remove cart item', field: 'cartItemSysId', core: true },
+        ],
+        servicenow_checkout_cart: ['Check out the cart'],
+        servicenow_list_catalogs: ['List catalogs', { text: 'matching', field: 'searchText' }],
+        servicenow_list_catalog_categories: [
+          { text: 'List categories of catalog', field: 'categoryCatalogSysId', core: true },
+        ],
+        servicenow_create_standard_change: [
+          { text: 'Create a standard change from template', field: 'templateSysId', core: true },
+        ],
+        servicenow_create_normal_change: ['Create a normal change'],
+        servicenow_create_emergency_change: ['Create an emergency change'],
+        servicenow_approve_change: [
+          { text: 'Record', field: 'decision' },
+          { text: 'on change request', field: 'changeSysId', core: true },
+        ],
+        servicenow_list_standard_change_templates: [
+          'List standard change templates',
+          { text: 'matching', field: 'searchText' },
+        ],
+        servicenow_list_change_models: [
+          'List change models',
+          { text: 'matching', field: 'searchText' },
+        ],
+        servicenow_check_change_conflicts: [
+          { text: 'Check conflicts for change request', field: 'changeSysId', core: true },
+        ],
+        servicenow_get_change_conflicts: [
+          { text: 'Get conflicts for change request', field: 'changeSysId', core: true },
+        ],
+        servicenow_add_change_cis: [
+          { text: 'Add', field: 'associationType' },
+          { text: 'CIs', field: 'cmdbCiSysIds', core: true },
+          { text: 'to change request', field: 'changeSysId' },
+        ],
+        servicenow_list_change_cis: [
+          { text: 'List', field: 'associationType' },
+          { text: 'CIs of change request', field: 'changeSysId', core: true },
+        ],
+        servicenow_get_change_worker: [
+          { text: 'Get change job', field: 'workerSysId', core: true },
+        ],
+        servicenow_create_change_task: [
+          { text: 'Create a task on change request', field: 'changeSysId', core: true },
+        ],
+        servicenow_update_change_task: [
+          { text: 'Update change task', field: 'taskSysId', core: true },
+        ],
+        servicenow_get_change_schedule: [
+          { text: 'Find a schedule window for change request', field: 'changeSysId', core: true },
+        ],
+        servicenow_identify_reconcile: [
+          'Identify and reconcile CIs',
+          { text: 'from source', field: 'ireDataSource' },
+        ],
+        servicenow_identify_reconcile_query: [
+          'Preview identifying and reconciling CIs',
+          { text: 'from source', field: 'ireDataSource' },
+        ],
+        servicenow_create_ci: [{ text: 'Create a CI in class', field: 'ciClass', core: true }],
+        servicenow_update_ci: [
+          { text: 'Update CI', field: 'ciSysId', core: true },
+          { text: 'in class', field: 'ciClass' },
+        ],
+        servicenow_add_ci_relation: [{ text: 'Add relations to CI', field: 'ciSysId', core: true }],
+        servicenow_delete_ci_relation: [
+          { text: 'Delete relation', field: 'ciRelationSysId', core: true },
+          { text: 'from CI', field: 'ciSysId' },
+        ],
+        servicenow_get_cmdb_class: [{ text: 'Describe CMDB class', field: 'ciClass', core: true }],
+        servicenow_send_events: ['Send events to Event Management'],
+        servicenow_send_email: [
+          { text: 'Email', field: 'emailTo', core: true },
+          { text: 'about', field: 'emailSubject' },
+        ],
+        servicenow_get_email: [{ text: 'Get email', field: 'emailSysId', core: true }],
+        servicenow_get_attachment: [
+          { text: 'Get attachment', field: 'attachmentSysId', core: true },
+        ],
+        servicenow_delete_attachment: [
+          { text: 'Delete attachment', field: 'attachmentSysId', core: true },
+        ],
         servicenow_get_knowledge_article: [
           { text: 'Get knowledge article', field: 'articleId', core: true },
         ],
@@ -402,6 +635,51 @@ export const ServiceNowBlock = {
         { label: 'List Attachments', id: 'servicenow_list_attachments' },
         { label: 'Download Attachment', id: 'servicenow_download_attachment' },
         { label: 'Upload Attachment', id: 'servicenow_upload_attachment' },
+        { label: 'REST Request', id: 'servicenow_rest_request' },
+        { label: 'Batch Request', id: 'servicenow_batch' },
+        { label: 'Import Set: Insert Row', id: 'servicenow_import_set_insert' },
+        { label: 'Import Set: Insert Rows', id: 'servicenow_import_set_insert_multiple' },
+        { label: 'Import Set: Get Row', id: 'servicenow_get_import_set_row' },
+        { label: 'Get Catalog Item', id: 'servicenow_get_catalog_item' },
+        { label: 'Submit Record Producer', id: 'servicenow_submit_record_producer' },
+        { label: 'Add to Cart', id: 'servicenow_add_to_cart' },
+        { label: 'Get Cart', id: 'servicenow_get_cart' },
+        { label: 'Submit Cart', id: 'servicenow_submit_cart' },
+        { label: 'Empty Cart', id: 'servicenow_empty_cart' },
+        { label: 'Update Cart Item', id: 'servicenow_update_cart_item' },
+        { label: 'Remove Cart Item', id: 'servicenow_remove_cart_item' },
+        { label: 'Check Out Cart', id: 'servicenow_checkout_cart' },
+        { label: 'List Catalogs', id: 'servicenow_list_catalogs' },
+        { label: 'List Catalog Categories', id: 'servicenow_list_catalog_categories' },
+        { label: 'Create Standard Change', id: 'servicenow_create_standard_change' },
+        { label: 'Create Normal Change', id: 'servicenow_create_normal_change' },
+        { label: 'Create Emergency Change', id: 'servicenow_create_emergency_change' },
+        { label: 'Approve or Reject Change', id: 'servicenow_approve_change' },
+        {
+          label: 'List Standard Change Templates',
+          id: 'servicenow_list_standard_change_templates',
+        },
+        { label: 'List Change Models', id: 'servicenow_list_change_models' },
+        { label: 'Check Change Conflicts', id: 'servicenow_check_change_conflicts' },
+        { label: 'Get Change Conflicts', id: 'servicenow_get_change_conflicts' },
+        { label: 'Add CIs to Change', id: 'servicenow_add_change_cis' },
+        { label: 'List Change CIs', id: 'servicenow_list_change_cis' },
+        { label: 'Get Change Job', id: 'servicenow_get_change_worker' },
+        { label: 'Create Change Task', id: 'servicenow_create_change_task' },
+        { label: 'Update Change Task', id: 'servicenow_update_change_task' },
+        { label: 'Find Change Schedule Window', id: 'servicenow_get_change_schedule' },
+        { label: 'Identify and Reconcile CIs', id: 'servicenow_identify_reconcile' },
+        { label: 'Preview Identify and Reconcile', id: 'servicenow_identify_reconcile_query' },
+        { label: 'Create CI', id: 'servicenow_create_ci' },
+        { label: 'Update CI', id: 'servicenow_update_ci' },
+        { label: 'Add CI Relations', id: 'servicenow_add_ci_relation' },
+        { label: 'Delete CI Relation', id: 'servicenow_delete_ci_relation' },
+        { label: 'Get CMDB Class', id: 'servicenow_get_cmdb_class' },
+        { label: 'Send Events', id: 'servicenow_send_events' },
+        { label: 'Send Email', id: 'servicenow_send_email' },
+        { label: 'Get Email', id: 'servicenow_get_email' },
+        { label: 'Get Attachment', id: 'servicenow_get_attachment' },
+        { label: 'Delete Attachment', id: 'servicenow_delete_attachment' },
       ],
       value: () => 'servicenow_list_incidents',
     },
@@ -510,6 +788,7 @@ Output: {"short_description": "Network outage", "description": "Network connecti
           'servicenow_aggregate',
           'servicenow_list_change_tasks',
           ...SEMANTIC_LIST_OPS,
+          ...CHANGE_API_QUERY_OPS,
         ],
       },
       description: 'ServiceNow encoded query string, ANDed with the other filters',
@@ -520,7 +799,10 @@ Output: {"short_description": "Network outage", "description": "Network connecti
       title: 'Limit',
       type: 'short-input',
       placeholder: '10',
-      condition: { field: 'operation', value: ['servicenow_read_record', ...PAGINATED_OPS] },
+      condition: {
+        field: 'operation',
+        value: ['servicenow_read_record', ...PAGINATED_OPS, 'servicenow_list_catalogs'],
+      },
       description:
         'Maximum number of records to return. Left blank, no limit is sent and the instance applies its own default, which is 10,000 on the Table API operations',
       mode: 'advanced',
@@ -530,7 +812,10 @@ Output: {"short_description": "Network outage", "description": "Network connecti
       title: 'Offset',
       type: 'short-input',
       placeholder: '0',
-      condition: { field: 'operation', value: ['servicenow_read_record', ...PAGINATED_OPS] },
+      condition: {
+        field: 'operation',
+        value: ['servicenow_read_record', ...PAGINATED_OPS, 'servicenow_list_change_models'],
+      },
       description: 'Number of records to skip for pagination',
       mode: 'advanced',
     },
@@ -593,6 +878,7 @@ Output: {"short_description": "Network outage", "description": "Network connecti
         value: [
           'servicenow_search_knowledge',
           'servicenow_get_knowledge_article',
+          'servicenow_get_email',
           ...SEMANTIC_READ_OPS,
           ...SEMANTIC_WRITE_PARAM_OPS,
         ],
@@ -746,9 +1032,16 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       title: 'Attachment sys_id',
       type: 'short-input',
       placeholder: 'sys_id of the attachment',
-      condition: { field: 'operation', value: 'servicenow_download_attachment' },
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_download_attachment',
+          'servicenow_get_attachment',
+          'servicenow_delete_attachment',
+        ],
+      },
       required: true,
-      description: 'sys_id of the attachment to download (from List Attachments)',
+      description: 'sys_id of the attachment (from List Attachments)',
     },
     // Upload attachment: file name + file
     {
@@ -846,9 +1139,12 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           'servicenow_list_incidents',
           'servicenow_list_change_requests',
           'servicenow_list_catalog_items',
+          'servicenow_list_catalogs',
+          'servicenow_list_standard_change_templates',
+          'servicenow_list_change_models',
         ],
       },
-      description: 'LIKE match — matches anywhere in the field',
+      description: 'Text to search for',
     },
     // State dropdowns — one per state model
     {
@@ -1122,7 +1418,12 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       title: 'Approval Comments',
       type: 'long-input',
       placeholder: 'Reason for the decision',
-      condition: { field: 'operation', value: 'servicenow_update_approval' },
+      condition: { field: 'operation', value: [...APPROVAL_DECISION_OPS] },
+      required: {
+        field: 'operation',
+        value: 'servicenow_approve_change',
+        and: { field: 'decision', value: APPROVAL_STATE.REJECTED },
+      },
     },
     {
       id: 'comment',
@@ -1289,7 +1590,11 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       placeholder: 'sys_id of the change request',
       condition: {
         field: 'operation',
-        value: ['servicenow_list_change_tasks', 'servicenow_get_change_next_states'],
+        value: [
+          'servicenow_list_change_tasks',
+          'servicenow_get_change_next_states',
+          ...CHANGE_REQUEST_API_OPS,
+        ],
       },
       required: true,
     },
@@ -1298,8 +1603,15 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       title: 'Sort By',
       type: 'short-input',
       placeholder: 'number',
-      condition: { field: 'operation', value: 'servicenow_list_change_tasks' },
-      description: 'Field to sort the returned tasks by',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_list_change_tasks',
+          'servicenow_list_standard_change_templates',
+          'servicenow_list_change_models',
+        ],
+      },
+      description: 'Field to sort the results by',
       mode: 'advanced',
     },
     // Service catalog
@@ -1326,23 +1638,46 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       placeholder: 'sys_id from List Catalog Items',
       condition: {
         field: 'operation',
-        value: ['servicenow_order_catalog_item', 'servicenow_list_requested_items'],
+        value: [
+          'servicenow_order_catalog_item',
+          'servicenow_list_requested_items',
+          'servicenow_get_catalog_item',
+          'servicenow_add_to_cart',
+        ],
       },
-      required: { field: 'operation', value: 'servicenow_order_catalog_item' },
+      required: {
+        field: 'operation',
+        value: [
+          'servicenow_order_catalog_item',
+          'servicenow_get_catalog_item',
+          'servicenow_add_to_cart',
+        ],
+      },
     },
     {
       id: 'quantity',
       title: 'Quantity',
       type: 'short-input',
       placeholder: '1',
-      condition: { field: 'operation', value: 'servicenow_order_catalog_item' },
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_order_catalog_item',
+          'servicenow_add_to_cart',
+          'servicenow_update_cart_item',
+        ],
+      },
+      required: { field: 'operation', value: 'servicenow_update_cart_item' },
     },
     {
       id: 'requestedFor',
       title: 'Requested For sys_id',
       type: 'short-input',
       placeholder: 'sys_id of the sys_user the item is for',
-      condition: { field: 'operation', value: 'servicenow_order_catalog_item' },
+      condition: {
+        field: 'operation',
+        value: ['servicenow_order_catalog_item', 'servicenow_add_to_cart'],
+      },
       description:
         'Ordering on behalf of another user is governed by the glide.sc.req_for.roles instance properties.',
     },
@@ -1352,7 +1687,15 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       type: 'code',
       language: 'json',
       placeholder: '{\n  "data_plan": "500MB"\n}',
-      condition: { field: 'operation', value: 'servicenow_order_catalog_item' },
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_order_catalog_item',
+          'servicenow_add_to_cart',
+          'servicenow_update_cart_item',
+          'servicenow_submit_record_producer',
+        ],
+      },
       description: 'Every variable the catalog item marks mandatory must be supplied.',
       wandConfig: {
         enabled: true,
@@ -1403,7 +1746,7 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
        * Deliberately unseeded. Seeding the first option defaulted the operation
        * to Approve, so `required` forces the caller to pick a decision.
        */
-      condition: { field: 'operation', value: 'servicenow_update_approval' },
+      condition: { field: 'operation', value: [...APPROVAL_DECISION_OPS] },
       required: true,
     },
     // CMDB
@@ -1414,9 +1757,23 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       placeholder: 'cmdb_ci_linux_server',
       condition: {
         field: 'operation',
-        value: ['servicenow_search_cis', 'servicenow_get_ci'],
+        value: [
+          'servicenow_search_cis',
+          'servicenow_get_ci',
+          'servicenow_create_ci',
+          'servicenow_get_cmdb_class',
+          ...CI_INSTANCE_OPS,
+        ],
       },
-      required: { field: 'operation', value: 'servicenow_get_ci' },
+      required: {
+        field: 'operation',
+        value: [
+          'servicenow_get_ci',
+          'servicenow_create_ci',
+          'servicenow_get_cmdb_class',
+          ...CI_INSTANCE_OPS,
+        ],
+      },
       description: 'Read it from the sys_class_name field on a CI record.',
     },
     {
@@ -1444,7 +1801,10 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       title: 'Configuration Item sys_id',
       type: 'short-input',
       placeholder: 'sys_id of the CI',
-      condition: { field: 'operation', value: 'servicenow_list_ci_relationships' },
+      condition: {
+        field: 'operation',
+        value: ['servicenow_list_ci_relationships', ...CI_INSTANCE_OPS],
+      },
       required: true,
     },
     {
@@ -1582,6 +1942,432 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
         'Sets sysparm_input_display_value, letting you write "Beth Anglin" into assigned_to instead of a sys_id. Also reinterprets date and time values in your timezone rather than GMT.',
       mode: 'advanced',
     },
+    // Any REST API
+    {
+      id: 'restMethod',
+      title: 'Method',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+      options: [
+        { label: 'GET', id: 'GET' },
+        { label: 'POST', id: 'POST' },
+        { label: 'PUT', id: 'PUT' },
+        { label: 'PATCH', id: 'PATCH' },
+        { label: 'DELETE', id: 'DELETE' },
+      ],
+      value: () => 'GET',
+    },
+    {
+      id: 'restPath',
+      title: 'Path',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+      placeholder: '/api/now/table/incident',
+      required: true,
+      description:
+        'Path on the instance, starting with /api/. May include a query string. Covers built-in APIs, scripted REST APIs and Workflow Studio REST triggers.',
+    },
+    {
+      id: 'restQuery',
+      title: 'Query Parameters (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+      language: 'json',
+      placeholder: '{\n  "sysparm_limit": "10"\n}',
+      mode: 'advanced',
+    },
+    {
+      id: 'restBody',
+      title: 'Body (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+      language: 'json',
+      placeholder: '{\n  "short_description": "Printer jam"\n}',
+    },
+    {
+      id: 'requestHeaders',
+      title: 'Headers (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: 'servicenow_rest_request',
+      },
+      language: 'json',
+      placeholder: '{\n  "X-Custom": "value"\n}',
+      description: 'Extra headers. Credentials come from the connection.',
+      mode: 'advanced',
+    },
+    {
+      id: 'batchRequests',
+      title: 'Requests (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: 'servicenow_batch' },
+      language: 'json',
+      placeholder:
+        '[\n  { "id": "1", "method": "GET", "url": "/api/now/table/incident?sysparm_limit=1" }\n]',
+      required: true,
+      description:
+        'Array of {id, method, url, headers, body}. url starts with /api/; body is JSON or text and is Base64-encoded for you.',
+    },
+    // Import sets
+    {
+      id: 'stagingTableName',
+      title: 'Staging Table',
+      type: 'short-input',
+      condition: { field: 'operation', value: [...IMPORT_SET_OPS] },
+      placeholder: 'u_my_import',
+      required: true,
+    },
+    {
+      id: 'importRow',
+      title: 'Row (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: 'servicenow_import_set_insert' },
+      language: 'json',
+      placeholder: '{\n  "u_name": "Tom"\n}',
+      required: true,
+    },
+    {
+      id: 'importRows',
+      title: 'Rows (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: 'servicenow_import_set_insert_multiple' },
+      language: 'json',
+      placeholder: '[\n  { "Name": "Tom" },\n  { "Name": "Irene" }\n]',
+      required: true,
+      description:
+        'Keys are staging column labels unless an admin set the mapping to column names.',
+    },
+    {
+      id: 'multiImportSetId',
+      title: 'Multi Import Set sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_import_set_insert_multiple' },
+      placeholder: 'Add to an existing multi import set',
+      mode: 'advanced',
+    },
+    {
+      id: 'runAfter',
+      title: 'Run After Import Set sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_import_set_insert_multiple' },
+      placeholder: 'Wait for this import set first',
+      mode: 'advanced',
+    },
+    {
+      id: 'importRowSysId',
+      title: 'Staging Row sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_get_import_set_row' },
+      placeholder: 'sys_id of the staging row',
+      required: true,
+    },
+    // Service catalog
+    {
+      id: 'recordProducerSysId',
+      title: 'Record Producer sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_submit_record_producer' },
+      placeholder: 'sys_id of the record producer',
+      required: true,
+    },
+    {
+      id: 'cartId',
+      title: 'Cart sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_empty_cart' },
+      placeholder: 'cartId from Get Cart',
+      required: true,
+    },
+    {
+      id: 'cartItemSysId',
+      title: 'Cart Item sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: [...CART_ITEM_OPS] },
+      placeholder: 'cart_item_id from Get Cart',
+      required: true,
+    },
+    {
+      id: 'categoryCatalogSysId',
+      title: 'Catalog sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_list_catalog_categories' },
+      placeholder: 'sys_id from List Catalogs',
+      required: true,
+    },
+    {
+      id: 'topLevelOnly',
+      title: 'Top-Level Categories Only',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'servicenow_list_catalog_categories' },
+      options: [
+        { label: 'Default (No)', id: '' },
+        { label: 'No', id: 'false' },
+        { label: 'Yes', id: 'true' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+    },
+    // Change management
+    {
+      id: 'templateSysId',
+      title: 'Standard Change Template sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_create_standard_change' },
+      placeholder: 'sys_id from List Standard Change Templates',
+      required: true,
+    },
+    {
+      id: 'changeValues',
+      title: 'Field Values (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: [
+          ...CHANGE_CREATE_OPS,
+          'servicenow_create_change_task',
+          'servicenow_update_change_task',
+        ],
+      },
+      language: 'json',
+      placeholder: '{\n  "short_description": "Patch web servers"\n}',
+      required: { field: 'operation', value: 'servicenow_update_change_task' },
+    },
+    {
+      id: 'taskSysId',
+      title: 'Change Task sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_update_change_task' },
+      placeholder: 'sys_id of the change task',
+      required: true,
+    },
+    {
+      id: 'associationType',
+      title: 'Association',
+      type: 'dropdown',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_add_change_cis', 'servicenow_list_change_cis'],
+      },
+      options: [
+        { label: 'Select association type', id: '' },
+        { label: 'Affected CIs', id: 'affected' },
+        { label: 'Impacted services', id: 'impacted' },
+        { label: 'Impacted service offerings', id: 'offering' },
+      ],
+      value: () => '',
+      required: true,
+    },
+    {
+      id: 'cmdbCiSysIds',
+      title: 'CI sys_ids',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_add_change_cis' },
+      placeholder: 'Comma-separated CI sys_ids',
+      required: true,
+    },
+    {
+      id: 'refreshImpactedServices',
+      title: 'Refresh Impacted Services',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'servicenow_add_change_cis' },
+      options: [
+        { label: 'Default (No)', id: '' },
+        { label: 'No', id: 'false' },
+        { label: 'Yes', id: 'true' },
+      ],
+      value: () => '',
+      description: 'For affected CIs: fill in the impacted services from them.',
+      mode: 'advanced',
+    },
+    {
+      id: 'workerSysId',
+      title: 'Job sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_get_change_worker' },
+      placeholder: 'workerSysId from Add CIs or Find Schedule Window',
+      required: true,
+    },
+    // CMDB
+    {
+      id: 'irePayload',
+      title: 'Payload (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+      language: 'json',
+      placeholder:
+        '{\n  "items": [\n    { "className": "cmdb_ci_linux_server", "values": { "name": "web01" } }\n  ]\n}',
+      required: true,
+    },
+    {
+      id: 'ireDataSource',
+      title: 'Data Source',
+      type: 'short-input',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+      placeholder: 'A discovery_source choice, e.g. ServiceNow',
+      description: 'Without one, ServiceNow files the payload as incomplete.',
+    },
+    {
+      id: 'ciSource',
+      title: 'Source',
+      type: 'short-input',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_create_ci', 'servicenow_update_ci', 'servicenow_add_ci_relation'],
+      },
+      placeholder: 'A discovery_source choice, e.g. ServiceNow',
+      required: true,
+    },
+    {
+      id: 'ciAttributes',
+      title: 'Attributes (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: ['servicenow_create_ci', 'servicenow_update_ci'] },
+      language: 'json',
+      placeholder: '{\n  "name": "web01"\n}',
+      required: { field: 'operation', value: 'servicenow_update_ci' },
+    },
+    {
+      id: 'inboundRelations',
+      title: 'Inbound Relations (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_create_ci', 'servicenow_add_ci_relation'],
+      },
+      language: 'json',
+      placeholder: '[\n  { "target": "<parent CI sys_id>", "type": "<cmdb_rel_type sys_id>" }\n]',
+      mode: 'advanced',
+    },
+    {
+      id: 'outboundRelations',
+      title: 'Outbound Relations (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_create_ci', 'servicenow_add_ci_relation'],
+      },
+      language: 'json',
+      placeholder: '[\n  { "target": "<child CI sys_id>", "type": "<cmdb_rel_type sys_id>" }\n]',
+      mode: 'advanced',
+    },
+    {
+      id: 'ciRelationSysId',
+      title: 'Relation sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_delete_ci_relation' },
+      placeholder: 'sys_id of the cmdb_rel_ci record',
+      required: true,
+    },
+    // Event Management and email
+    {
+      id: 'eventRecords',
+      title: 'Events (JSON)',
+      type: 'code',
+      condition: { field: 'operation', value: 'servicenow_send_events' },
+      language: 'json',
+      placeholder:
+        '[\n  { "source": "Datadog", "node": "web01", "type": "CPU", "severity": "2", "description": "High CPU" }\n]',
+      required: true,
+    },
+    {
+      id: 'emailTo',
+      title: 'To',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'a@example.com, b@example.com',
+      required: true,
+    },
+    {
+      id: 'emailCc',
+      title: 'Cc',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'Comma-separated addresses',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailBcc',
+      title: 'Bcc',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'Comma-separated addresses',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailSubject',
+      title: 'Subject',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'Subject line',
+    },
+    {
+      id: 'emailText',
+      title: 'Text Body',
+      type: 'long-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'Plain-text body',
+    },
+    {
+      id: 'emailHtml',
+      title: 'HTML Body',
+      type: 'long-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: '<p>HTML body</p>',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailImportance',
+      title: 'Importance',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'high',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailHeaders',
+      title: 'Email Headers (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: 'servicenow_send_email',
+      },
+      language: 'json',
+      placeholder: '{\n  "X-Custom": "value"\n}',
+      description: 'Headers to put on the email message',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailTableName',
+      title: 'Related Table',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'incident',
+      description: 'With the record sys_id, files the email on that record.',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailTableRecordId',
+      title: 'Related Record sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+      placeholder: 'sys_id of the record',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailSysId',
+      title: 'Email sys_id',
+      type: 'short-input',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+      placeholder: 'id from Send Email',
+      required: true,
+    },
     ...getTrigger('servicenow_incident_created').subBlocks,
     ...getTrigger('servicenow_incident_updated').subBlocks,
     ...getTrigger('servicenow_change_request_created').subBlocks,
@@ -1625,6 +2411,48 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       'servicenow_get_knowledge_article',
       'servicenow_find_user',
       'servicenow_list_group_members',
+      'servicenow_rest_request',
+      'servicenow_batch',
+      'servicenow_import_set_insert',
+      'servicenow_import_set_insert_multiple',
+      'servicenow_get_import_set_row',
+      'servicenow_get_catalog_item',
+      'servicenow_submit_record_producer',
+      'servicenow_add_to_cart',
+      'servicenow_get_cart',
+      'servicenow_submit_cart',
+      'servicenow_empty_cart',
+      'servicenow_update_cart_item',
+      'servicenow_remove_cart_item',
+      'servicenow_checkout_cart',
+      'servicenow_list_catalogs',
+      'servicenow_list_catalog_categories',
+      'servicenow_create_standard_change',
+      'servicenow_create_normal_change',
+      'servicenow_create_emergency_change',
+      'servicenow_approve_change',
+      'servicenow_list_standard_change_templates',
+      'servicenow_list_change_models',
+      'servicenow_check_change_conflicts',
+      'servicenow_get_change_conflicts',
+      'servicenow_add_change_cis',
+      'servicenow_list_change_cis',
+      'servicenow_get_change_worker',
+      'servicenow_create_change_task',
+      'servicenow_update_change_task',
+      'servicenow_get_change_schedule',
+      'servicenow_identify_reconcile',
+      'servicenow_identify_reconcile_query',
+      'servicenow_create_ci',
+      'servicenow_update_ci',
+      'servicenow_add_ci_relation',
+      'servicenow_delete_ci_relation',
+      'servicenow_get_cmdb_class',
+      'servicenow_send_events',
+      'servicenow_send_email',
+      'servicenow_get_email',
+      'servicenow_get_attachment',
+      'servicenow_delete_attachment',
     ],
     config: {
       tool: (params) => params.operation,
@@ -1646,7 +2474,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           changeCloseCode,
           resolutionNotes,
           changeCloseNotes,
-          knowledgeQuery,
           ...rest
         } = params
         const operation = mapperOperation(params, context)
@@ -1692,7 +2519,9 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           ? dedicatedOrToolArg(stateSource, rest.state)
           : undefined
         rest.comments = dedicatedOrToolArg(
-          operation === 'servicenow_update_approval' ? approvalComments : incidentComments,
+          operation === 'servicenow_update_approval' || operation === 'servicenow_approve_change'
+            ? approvalComments
+            : incidentComments,
           rest.comments
         )
         rest.closeCode = dedicatedOrToolArg(
@@ -1703,8 +2532,12 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           CHANGE_CLOSE_OPS.has(operation) ? changeCloseNotes : resolutionNotes,
           rest.closeNotes
         )
-        if (operation === 'servicenow_search_knowledge') {
-          rest.query = dedicatedOrToolArg(knowledgeQuery, rest.query)
+        for (const [param, subBlockId] of Object.entries(PARAM_SUBBLOCKS[operation] ?? {})) {
+          rest[param] = dedicatedOrToolArg(params[subBlockId], rest[param])
+        }
+        for (const param of BOOLEAN_PARAMS) {
+          if (rest[param] === '') rest[param] = undefined
+          else if (rest[param] != null) rest[param] = rest[param] === true || rest[param] === 'true'
         }
 
         /**
@@ -1731,19 +2564,11 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           rest.quantity = rest.quantity === '' ? undefined : Number(rest.quantity)
         }
 
-        if (rest.inputDisplayValue != null) {
-          rest.inputDisplayValue =
-            rest.inputDisplayValue === true || rest.inputDisplayValue === 'true'
-        }
-        if (rest.updateView != null) {
-          rest.updateView = rest.updateView === true || rest.updateView === 'true'
-        }
-
         for (const [key, label] of JSON_SUBBLOCKS) {
           const value = rest[key]
           if (typeof value === 'string') {
             const trimmed = value.trim()
-            rest[key] = trimmed ? parseJsonSubBlock(trimmed, label) : undefined
+            rest[key] = trimmed ? parseJsonSubBlock(trimmed, label, context) : undefined
           }
         }
 
@@ -1767,7 +2592,7 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
         if (isCreateOrUpdate) {
           if (!fields) return { ...rest, fields: undefined }
           const parsedFields =
-            typeof fields === 'string' ? parseJsonSubBlock(fields, 'Fields') : fields
+            typeof fields === 'string' ? parseJsonSubBlock(fields, 'Fields', context) : fields
           return { ...rest, fields: parsedFields }
         }
 
@@ -1892,6 +2717,58 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       type: 'boolean',
       description: 'Whether input values are treated as display values',
     },
+    restMethod: { type: 'string', description: 'HTTP method for a REST request' },
+    restPath: { type: 'string', description: 'Instance path starting with /api/' },
+    restQuery: { type: 'json', description: 'Query parameters for a REST request' },
+    restBody: { type: 'json', description: 'JSON body for a REST request' },
+    requestHeaders: { type: 'json', description: 'Extra request headers' },
+    emailHeaders: { type: 'json', description: 'Email message headers' },
+    batchRequests: { type: 'json', description: 'Requests for a batch' },
+    stagingTableName: { type: 'string', description: 'Import set staging table' },
+    importRow: { type: 'json', description: 'Row to import' },
+    importRows: { type: 'json', description: 'Rows to import' },
+    multiImportSetId: { type: 'string', description: 'Multi import set sys_id' },
+    runAfter: { type: 'string', description: 'Import set to wait for' },
+    importRowSysId: { type: 'string', description: 'Staging row sys_id' },
+    recordProducerSysId: { type: 'string', description: 'Record producer sys_id' },
+    cartId: { type: 'string', description: 'Cart sys_id' },
+    cartItemSysId: { type: 'string', description: 'Cart item sys_id' },
+    categoryCatalogSysId: { type: 'string', description: 'Catalog whose categories to list' },
+    topLevelOnly: { type: 'string', description: 'Only top-level categories ("true" or "false")' },
+    templateSysId: { type: 'string', description: 'Standard change template sys_id' },
+    changeValues: { type: 'json', description: 'Field values for a change or change task' },
+    taskSysId: { type: 'string', description: 'Change task sys_id' },
+    associationType: {
+      type: 'string',
+      description: 'CI association: affected, impacted or offering',
+    },
+    cmdbCiSysIds: { type: 'string', description: 'Comma-separated CI sys_ids' },
+    refreshImpactedServices: {
+      type: 'string',
+      description: 'Refresh impacted services ("true" or "false")',
+    },
+    workerSysId: { type: 'string', description: 'Change Management job sys_id' },
+    irePayload: { type: 'json', description: 'Identification and Reconciliation payload' },
+    ireDataSource: { type: 'string', description: 'discovery_source of the payload' },
+    ciSource: { type: 'string', description: 'discovery_source making the CMDB change' },
+    ciAttributes: { type: 'json', description: 'CI attributes' },
+    inboundRelations: { type: 'json', description: 'Inbound CI relations' },
+    outboundRelations: { type: 'json', description: 'Outbound CI relations' },
+    ciRelationSysId: { type: 'string', description: 'CI relation sys_id' },
+    eventRecords: { type: 'json', description: 'Events to send' },
+    emailTo: { type: 'string', description: 'Email recipients' },
+    emailCc: { type: 'string', description: 'Email cc recipients' },
+    emailBcc: { type: 'string', description: 'Email bcc recipients' },
+    emailSubject: { type: 'string', description: 'Email subject' },
+    emailText: { type: 'string', description: 'Plain-text email body' },
+    emailHtml: { type: 'string', description: 'HTML email body' },
+    emailImportance: { type: 'string', description: 'Email importance' },
+    emailTableName: { type: 'string', description: 'Table of the record the email is filed on' },
+    emailTableRecordId: {
+      type: 'string',
+      description: 'sys_id of the record the email is filed on',
+    },
+    emailSysId: { type: 'string', description: 'sys_id of the email record to read' },
   },
   outputs: {
     record: { type: 'json', description: 'Single ServiceNow record' },
@@ -1947,6 +2824,514 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
     },
     title: { type: 'string', description: 'Knowledge article title' },
     fields: { type: 'json', description: 'Requested knowledge article field values' },
+    status: {
+      type: 'number',
+      description: 'HTTP status of a REST request, or of sending events',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_rest_request', 'servicenow_send_events'],
+      },
+    },
+    data: {
+      type: 'json',
+      description: 'Response body of a REST request',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+    },
+    totalCount: {
+      type: 'number',
+      description: 'Total matching records reported by the instance',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+    },
+    nextOffset: {
+      type: 'number',
+      description: 'Offset of the next page, null on the last',
+      condition: { field: 'operation', value: 'servicenow_rest_request' },
+    },
+    responses: {
+      type: 'json',
+      description:
+        'Batch responses [{id, statusCode, statusText, body, errorMessage, executionTime}]',
+      condition: { field: 'operation', value: 'servicenow_batch' },
+    },
+    unserviced: {
+      type: 'json',
+      description: 'Ids of batch requests that did not run',
+      condition: { field: 'operation', value: 'servicenow_batch' },
+    },
+    importSet: {
+      type: 'string',
+      description: 'Import set number',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_import_set_insert', 'servicenow_get_import_set_row'],
+      },
+    },
+    stagingTable: {
+      type: 'string',
+      description: 'Import staging table',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_import_set_insert', 'servicenow_get_import_set_row'],
+      },
+    },
+    results: {
+      type: 'json',
+      description:
+        'Import transform results [{transformMap, table, status, sysId, recordLink, displayName, displayValue, statusMessage, errorMessage}]',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_import_set_insert', 'servicenow_get_import_set_row'],
+      },
+    },
+    importSetId: {
+      type: 'string',
+      description: 'sys_id of the import set',
+      condition: { field: 'operation', value: 'servicenow_import_set_insert_multiple' },
+    },
+    multiImportSetId: {
+      type: 'string',
+      description: 'sys_id of the multi import set',
+      condition: { field: 'operation', value: 'servicenow_import_set_insert_multiple' },
+    },
+    item: {
+      type: 'json',
+      description: 'Catalog item, with its variables',
+      condition: { field: 'operation', value: 'servicenow_get_catalog_item' },
+    },
+    name: {
+      type: 'string',
+      description: 'Name of the catalog item or CMDB class',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_get_catalog_item', 'servicenow_get_cmdb_class'],
+      },
+    },
+    shortDescription: {
+      type: 'string',
+      description: 'Catalog item short description',
+      condition: { field: 'operation', value: 'servicenow_get_catalog_item' },
+    },
+    variables: {
+      type: 'json',
+      description: 'Catalog item variables',
+      condition: { field: 'operation', value: 'servicenow_get_catalog_item' },
+    },
+    redirectUrl: {
+      type: 'string',
+      description: 'URL of the record a producer created',
+      condition: { field: 'operation', value: 'servicenow_submit_record_producer' },
+    },
+    redirectPortalUrl: {
+      type: 'string',
+      description: 'Service Portal redirect URL',
+      condition: { field: 'operation', value: 'servicenow_submit_record_producer' },
+    },
+    redirectTo: {
+      type: 'string',
+      description: 'Redirect value',
+      condition: { field: 'operation', value: 'servicenow_submit_record_producer' },
+    },
+    parentId: {
+      type: 'string',
+      description: 'sys_id of the parent record',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_submit_record_producer', 'servicenow_submit_cart'],
+      },
+    },
+    parentTable: {
+      type: 'string',
+      description: 'Parent table',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_submit_record_producer', 'servicenow_submit_cart'],
+      },
+    },
+    cartId: {
+      type: 'string',
+      description: 'Cart sys_id',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_to_cart',
+          'servicenow_get_cart',
+          'servicenow_empty_cart',
+          'servicenow_update_cart_item',
+          'servicenow_checkout_cart',
+        ],
+      },
+    },
+    cartItemSysId: {
+      type: 'string',
+      description: 'cart_item_id of the removed cart item',
+      condition: { field: 'operation', value: 'servicenow_remove_cart_item' },
+    },
+    removed: {
+      type: 'boolean',
+      description: 'Whether the cart item was removed',
+      condition: { field: 'operation', value: 'servicenow_remove_cart_item' },
+    },
+    ordered: {
+      type: 'boolean',
+      description:
+        'Whether ServiceNow returned a request. False means the call succeeded but nothing was ordered yet',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_order_catalog_item',
+          'servicenow_checkout_cart',
+          'servicenow_submit_cart',
+        ],
+      },
+    },
+    deliveryAddress: {
+      type: 'string',
+      description: 'Delivery address of a checkout',
+      condition: { field: 'operation', value: 'servicenow_checkout_cart' },
+    },
+    specialInstructions: {
+      type: 'string',
+      description: 'Special instructions of a checkout',
+      condition: { field: 'operation', value: 'servicenow_checkout_cart' },
+    },
+    requestedFor: {
+      type: 'string',
+      description: 'sys_id of the user a checkout is for',
+      condition: { field: 'operation', value: 'servicenow_checkout_cart' },
+    },
+    subtotal: {
+      type: 'string',
+      description: 'Cart subtotal',
+      condition: { field: 'operation', value: 'servicenow_add_to_cart' },
+    },
+    subtotalPrice: {
+      type: 'string',
+      description: 'Cart subtotal price',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_get_cart', 'servicenow_update_cart_item', 'servicenow_checkout_cart'],
+      },
+    },
+    subtotalRecurringPrice: {
+      type: 'string',
+      description: 'Cart recurring subtotal',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_get_cart', 'servicenow_update_cart_item', 'servicenow_checkout_cart'],
+      },
+    },
+    cart: {
+      type: 'json',
+      description: 'The cart',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_get_cart', 'servicenow_update_cart_item', 'servicenow_checkout_cart'],
+      },
+    },
+    emptied: {
+      type: 'boolean',
+      description: 'Whether the cart was emptied',
+      condition: { field: 'operation', value: 'servicenow_empty_cart' },
+    },
+    catalogs: {
+      type: 'json',
+      description: 'Service catalogs',
+      condition: { field: 'operation', value: 'servicenow_list_catalogs' },
+    },
+    categories: {
+      type: 'json',
+      description: 'Catalog categories',
+      condition: { field: 'operation', value: 'servicenow_list_catalog_categories' },
+    },
+    ignoredFields: {
+      type: 'json',
+      description: 'Fields the Change Management API ignored',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_create_standard_change',
+          'servicenow_create_normal_change',
+          'servicenow_create_emergency_change',
+          'servicenow_create_change_task',
+          'servicenow_update_change_task',
+        ],
+      },
+    },
+    templates: {
+      type: 'json',
+      description: 'Standard change templates',
+      condition: { field: 'operation', value: 'servicenow_list_standard_change_templates' },
+    },
+    models: {
+      type: 'json',
+      description: 'Change models',
+      condition: { field: 'operation', value: 'servicenow_list_change_models' },
+    },
+    conflictCheckSysId: {
+      type: 'string',
+      description: 'sys_id of the conflict check that started',
+      condition: { field: 'operation', value: 'servicenow_check_change_conflicts' },
+    },
+    jobStatus: {
+      type: 'string',
+      description: 'Conflict check job status',
+      condition: { field: 'operation', value: 'servicenow_get_change_conflicts' },
+    },
+    checkStatus: {
+      type: 'string',
+      description: 'State of the conflict check',
+      condition: { field: 'operation', value: 'servicenow_get_change_conflicts' },
+    },
+    lastRun: {
+      type: 'string',
+      description: 'When conflicts were last checked',
+      condition: { field: 'operation', value: 'servicenow_get_change_conflicts' },
+    },
+    recordCount: {
+      type: 'number',
+      description: 'Number of records the conflict check covered',
+      condition: { field: 'operation', value: 'servicenow_get_change_conflicts' },
+    },
+    conflicts: {
+      type: 'json',
+      description: 'Change conflicts',
+      condition: { field: 'operation', value: 'servicenow_get_change_conflicts' },
+    },
+    cis: {
+      type: 'json',
+      description: 'CIs associated with the change request',
+      condition: { field: 'operation', value: 'servicenow_list_change_cis' },
+    },
+    workerSysId: {
+      type: 'string',
+      description: 'sys_id of the Change Management job',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+        ],
+      },
+    },
+    workerLink: {
+      type: 'string',
+      description: 'Table API link to the job',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+        ],
+      },
+    },
+    stateValue: {
+      type: 'number',
+      description: 'Job state: 1 to 4, matching stateLabel',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+        ],
+      },
+    },
+    stateLabel: {
+      type: 'string',
+      description: 'Job state label',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+        ],
+      },
+    },
+    type: {
+      type: 'string',
+      description: 'Change Management job type, or the email type',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+          'servicenow_get_email',
+        ],
+      },
+    },
+    request: {
+      type: 'string',
+      description: 'What the job was asked to do, as JSON text',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+        ],
+      },
+    },
+    messages: {
+      type: 'json',
+      description: 'Job messages',
+      condition: {
+        field: 'operation',
+        value: [
+          'servicenow_add_change_cis',
+          'servicenow_get_change_worker',
+          'servicenow_get_change_schedule',
+        ],
+      },
+    },
+    payload: {
+      type: 'json',
+      description: 'Job result, such as the schedule spans',
+      condition: { field: 'operation', value: 'servicenow_get_change_worker' },
+    },
+    relations: {
+      type: 'json',
+      description: 'Relations the reconciliation processed',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+    },
+    additionalCommittedItems: {
+      type: 'json',
+      description: 'Further CIs the reconciliation committed',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+    },
+    additionalCommittedRelations: {
+      type: 'json',
+      description: 'Further relations the reconciliation committed',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+    },
+    errorCount: {
+      type: 'number',
+      description: 'Errors across every CI and relation the reconciliation processed',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+    },
+    logContextId: {
+      type: 'string',
+      description: 'Identification and Reconciliation log context',
+      condition: {
+        field: 'operation',
+        value: ['servicenow_identify_reconcile', 'servicenow_identify_reconcile_query'],
+      },
+    },
+    label: {
+      type: 'string',
+      description: 'CMDB class label',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    parent: {
+      type: 'string',
+      description: 'Parent CMDB class',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    children: {
+      type: 'json',
+      description: 'Child CMDB classes',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    isExtendable: {
+      type: 'boolean',
+      description: 'Whether the CMDB class can be extended',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    icon: {
+      type: 'string',
+      description: 'CMDB class icon sys_id',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    iconUrl: {
+      type: 'string',
+      description: 'CMDB class icon URL',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    relationshipRules: {
+      type: 'json',
+      description: 'CMDB class relationship rules',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    identificationRules: {
+      type: 'json',
+      description: 'CMDB class identification rules',
+      condition: { field: 'operation', value: 'servicenow_get_cmdb_class' },
+    },
+    id: {
+      type: 'string',
+      description: 'sys_id of the email record',
+      condition: { field: 'operation', value: ['servicenow_send_email', 'servicenow_get_email'] },
+    },
+    links: {
+      type: 'json',
+      description: 'Links to the email record [{rel, href}]',
+      condition: { field: 'operation', value: 'servicenow_send_email' },
+    },
+    subject: {
+      type: 'string',
+      description: 'Email subject',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    to: {
+      type: 'json',
+      description: 'Email direct recipients',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    cc: {
+      type: 'json',
+      description: 'Email copied recipients',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    bcc: {
+      type: 'json',
+      description: 'Email blind-copied recipients',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    html: {
+      type: 'string',
+      description: 'HTML email body',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    text: {
+      type: 'string',
+      description: 'Plain-text email body',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    importance: {
+      type: 'string',
+      description: 'Email importance',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    headers: {
+      type: 'json',
+      description: 'Email headers',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    state: {
+      type: 'string',
+      description: 'Email processing state',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
+    errorMessage: {
+      type: 'string',
+      description: 'Error recorded on the email',
+      condition: { field: 'operation', value: 'servicenow_get_email' },
+    },
   },
   triggers: {
     enabled: true,
@@ -2099,13 +3484,13 @@ export const ServiceNowBlockMeta = {
       description:
         'Raise a ServiceNow change request and drive it through its approval state machine.',
       content:
-        '# Manage a Change Request\n\nRaise a change and move it through its lifecycle.\n\n## Steps\n1. Use Create Change Request, choosing the type — normal, standard, or emergency — that matches the risk. Standard changes are pre-approved; emergency changes skip the usual review.\n2. Use Update Change Request for field edits such as the plans, schedule, or assignment group.\n3. Do not write the state field directly. Call Get Change Next States first to learn which transitions the state machine currently permits, then Move Change State to take one — the machine rejects a transition whose conditions have not been met, and the error will not say which condition failed.\n4. Use List Change Tasks to see the work items under the change.\n\n## Output\nReport the change number, its current state, and the transitions that are still available from here.',
+        '# Manage a Change Request\n\nRaise a change and move it through its lifecycle.\n\n## Steps\n1. Use Create Change Request, choosing the type — normal, standard, or emergency — that matches the risk. Standard changes are pre-approved; emergency changes skip the usual review. To create through the change model instead, use Create Normal Change, Create Emergency Change, or Create Standard Change from a template.\n2. Use Update Change Request for field edits such as the plans, schedule, or assignment group.\n3. Do not write the state field directly. Call Get Change Next States first to learn which transitions the state machine currently permits, then Move Change State to take one — the machine rejects a transition whose conditions have not been met, and the error will not say which condition failed.\n4. Use List Change Tasks to see the work items under the change.\n5. To record your own approval, use Approve or Reject Change; a rejection needs comments.\n\n## Output\nReport the change number, its current state, and the transitions that are still available from here.',
     },
     {
       name: 'order-catalog-item',
       description: 'Order a ServiceNow catalog item and track the requested item it produces.',
       content:
-        '# Order a Catalog Item\n\nSubmit a service catalog request on behalf of a requester.\n\n## Steps\n1. Use List Catalog Items to find the item and its sys_id; ordering needs the sys_id, not the display name.\n2. Use Order Catalog Item with that sys_id, the quantity, and the item variables. Variables are item-specific — read them off the catalog item rather than assuming a shape.\n3. Track the result with List Requested Items or Get Requested Item, which is where the fulfillment state lives.\n\n## Output\nReturn the request number, the requested-item number, and the current fulfillment state.',
+        '# Order a Catalog Item\n\nSubmit a service catalog request on behalf of a requester.\n\n## Steps\n1. Use List Catalog Items to find the item and its sys_id; ordering needs the sys_id, not the display name.\n2. Use Order Catalog Item with that sys_id, the quantity, and the item variables. Variables are item-specific — read them off the catalog item rather than assuming a shape.\n3. If ordered comes back false, no request came back; check List Requested Items before retrying so the item is not ordered twice.\n4. To order several items as one request, use Add to Cart for each, Update Cart Item or Remove Cart Item to adjust, then Check Out Cart. If checkout returns ordered false (two-step checkout), call Submit Cart to place the order.\n5. Track the result with List Requested Items or Get Requested Item, which is where the fulfillment state lives.\n\n## Output\nReturn the request number, the requested-item number, and the current fulfillment state.',
     },
     {
       name: 'handle-approvals',

@@ -15,6 +15,8 @@ export interface ResponseErrorSummary {
   errorReason?: string
   /** A short, bounded header value the reason turns on, e.g. the protocol version a client asked for. */
   errorDetail?: string
+  /** The refusal is the protocol's ordinary answer, such as a version negotiation, so it is logged at info. */
+  expected?: true
 }
 
 /**

@@ -20,6 +20,7 @@ import {
   executeGoogleDriveUpload,
   type GoogleDriveOperationContext,
 } from '@/lib/internal/google-drive/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationCall,
@@ -56,7 +57,8 @@ async function dispatch(
       const input = parseInput(googleDriveDownloadInputSchema, request.input)
       return input instanceof Response ? input : executeGoogleDriveDownload(input, context)
     }
-    case 'google_drive_export': {
+    case 'google_drive_export':
+    case 'google_docs_export': {
       const input = parseInput(googleDriveExportInputSchema, request.input)
       return input instanceof Response ? input : executeGoogleDriveExport(input, context)
     }
@@ -120,6 +122,8 @@ export const executeGoogleDriveTool: InternalToolOperationHandler<
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return result instanceof Response || isInternalToolFileResult(result)

@@ -1,14 +1,15 @@
 import { createLogger } from '@sim/logger'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
-import { toError } from '@sim/utils/errors'
 import { NextResponse } from 'next/server'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
+import { type AuthResult, capabilityGovernedAuthUserId } from '@/lib/auth/hybrid'
 import {
   messageForOrchestrationError,
   type OrchestrationErrorCode,
   statusForOrchestrationError,
 } from '@/lib/core/orchestration/types'
 import type { MultipartError } from '@/lib/core/utils/multipart'
+import { declaredBodyLength, PROXY_CLIENT_MAX_BODY_BYTES } from '@/lib/core/utils/proxied-body'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import {
   capabilityRefusal,
@@ -80,19 +81,6 @@ export function tableFilterError(
 const logger = createLogger('TableUtils')
 
 /**
- * Deepest `Error` message in the cause chain. Drizzle wraps DB errors in a
- * `DrizzleQueryError` whose own message is just the failed SQL — substring
- * classification must look at the root cause.
- */
-export function rootErrorMessage(error: unknown): string {
-  let current: unknown = error
-  while (current instanceof Error && current.cause instanceof Error) {
-    current = current.cause
-  }
-  return toError(current).message
-}
-
-/**
  * Maps a classified domain failure to its status, carrying the real message so
  * client toasts can show the actual reason; `null` when the error carries no
  * classification and the caller should log it and return its own generic 500 —
@@ -151,17 +139,11 @@ export function orchestrationOutcomeErrorResponse(
 }
 
 /**
- * Next.js buffers the request body for the proxy and silently truncates it past this
- * size (`experimental.proxyClientMaxBodySize`, default 10MB). The synchronous CSV
- * import routes reject bodies over the cap up front; larger files use the async
- * direct-to-storage path instead.
+ * 413 response when a synchronous CSV upload is past the proxy's body limit, which cuts it off;
+ * `null` otherwise. Larger files use the async direct-to-storage path instead.
  */
-const CSV_IMPORT_PROXY_BODY_CAP_BYTES = 10 * 1024 * 1024
-
-/** 413 response when a synchronous CSV upload would exceed (and be truncated at) the proxy cap; `null` otherwise. */
 export function csvProxyBodyCapResponse(request: { headers: Headers }): NextResponse | null {
-  const contentLength = Number(request.headers.get('content-length') ?? 0)
-  if (contentLength > CSV_IMPORT_PROXY_BODY_CAP_BYTES) {
+  if ((declaredBodyLength(request.headers) ?? 0) > PROXY_CLIENT_MAX_BODY_BYTES) {
     return NextResponse.json(
       {
         error:
@@ -205,23 +187,24 @@ export type AccessResult =
  *   {@link capabilityGovernedUserId} for why the JWT case belongs here and
  *   nonetheless must not be reused to attribute dispatched work.
  * - `workspace_api_key` — a shared credential that authorizes as the workspace
- *   itself. It has no user, so there is no group to resolve.
+ *   itself, so the workspace's group gates it with no one's grants.
  *   `keyCreatorUserId` is the id `authenticateApiKeyFromHeader` reports: the
  *   person who *minted* the key, a bystander who may not even be the caller. It
  *   carries the workspace role check that predates this union and nothing else.
- *   Same rule, and the same reasoning, as `capabilityGovernedPrincipalUserId` in
- *   `@/lib/core/application`.
  *
  * Required, and with no permissive default, for the same reason `capability` is
  * required on `defineWorkspaceOperation`: an absent declaration cannot be told
- * apart from an unreviewed one. A caller holding a workspace key cannot reach
- * the gated behavior by passing a bare id, because a bare id no longer
- * type-checks — it has to name a kind, and the only kind that skips the gate is
- * the one that says so.
+ * apart from an unreviewed one.
  */
 export type TableAccessPrincipal =
-  | { kind: 'user'; userId: string }
+  /** `grants`: the user is the person acting (a session or their own key), not a run's actor. */
+  | { kind: 'user'; userId: string; grants: boolean }
   | { kind: 'workspace_api_key'; keyCreatorUserId: string }
+
+/** The `user` principal for a session or internal-JWT caller; only a session holds grants. */
+export function userTableAccessPrincipal(auth: AuthResult, userId: string): TableAccessPrincipal {
+  return { kind: 'user', userId, grants: capabilityGovernedAuthUserId(auth) === userId }
+}
 
 /** The id the workspace ROLE check runs against, for either principal kind. */
 function roleSubjectUserId(principal: TableAccessPrincipal): string {
@@ -229,8 +212,8 @@ function roleSubjectUserId(principal: TableAccessPrincipal): string {
 }
 
 /**
- * The id whose permission group governs THIS REQUEST, or `null` when no group
- * does. Only a `user` principal has one — see {@link TableAccessPrincipal}.
+ * The person whose grants may count toward THIS REQUEST's gate, or `null` for a
+ * workspace key, which the workspace's group gates alone — see {@link TableAccessPrincipal}.
  *
  * ## Two questions, two subjects
  *
@@ -277,9 +260,8 @@ function capabilityGovernedUserId(principal: TableAccessPrincipal): string | nul
  * exists, and refusing on capability first would tell a non-member which
  * modules the organization withholds.
  *
- * The gate applies to a `user` principal only; see {@link TableAccessPrincipal}
- * for why `/api/v1/tables/**`, which shares this helper under an API key, must
- * reach the table ungated on a workspace key.
+ * A workspace key, which `/api/v1/tables/**` passes here, is gated by the
+ * workspace's group alone; see {@link TableAccessPrincipal}.
  *
  * Nothing here exempts the executor, and that is question 1 of the two in
  * {@link capabilityGovernedUserId}: an internal JWT presents the run's actor, so
@@ -313,9 +295,7 @@ export async function checkAccess(
   }
 
   // permission-group-enforced: tables.use — raw routes that query directly and predate the operation boundary
-  const governedUserId = capabilityGovernedUserId(principal)
   if (
-    governedUserId &&
     table.workspaceId &&
     /**
      * The organization is passed, not re-derived: omitting it makes the resolver load this very
@@ -324,10 +304,13 @@ export async function checkAccess(
      * resolves to a null permission, which the gate above already refused.
      */
     (await isWorkspaceCapabilityWithheld(
-      governedUserId,
+      capabilityGovernedUserId(principal),
       table.workspaceId,
       'tables.use',
-      access.workspace?.organizationId ?? null
+      {
+        grants: principal.kind === 'user' && principal.grants,
+        organizationId: access.workspace?.organizationId ?? null,
+      }
     ))
   ) {
     return { ok: false, status: 403, capability: 'tables.use' }

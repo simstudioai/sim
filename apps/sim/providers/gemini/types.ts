@@ -14,6 +14,10 @@ export interface GeminiUsage {
   candidatesTokenCount: number
   cachedContentTokenCount: number
   totalTokenCount: number
+  /** The audio tokens within `promptTokenCount`, from Gemini's per-modality breakdown. */
+  audioPromptTokenCount?: number
+  /** The audio tokens within `cachedContentTokenCount`. */
+  cachedAudioTokenCount?: number
 }
 
 /**

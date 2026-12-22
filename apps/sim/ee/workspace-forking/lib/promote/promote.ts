@@ -16,6 +16,7 @@ import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
 import { notifyMcpToolServers } from '@/lib/mcp/workflow-mcp-sync'
 import {
+  type DeploymentAuditActor,
   enqueueWorkflowUndeploySideEffects,
   processWorkflowDeploymentOutboxEvent,
 } from '@/lib/workflows/deployment-outbox'
@@ -25,11 +26,12 @@ import { collectForkCustomBlockReconfigs } from '@/lib/workflows/references/cust
 import { collectForkDependentReconfigs } from '@/lib/workflows/references/dependent-reconfigs'
 import {
   createForkSubBlockTransform,
-  type ForkReference,
   type ForkReferenceResolver,
   type ForkRemapKind,
 } from '@/lib/workflows/references/remap-references'
 import { getMcpServerMetaByIds } from '@/lib/workflows/references/resources'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
+import type { ForkTriggerUrlChange, PromoteForkResult } from '@/lib/workspace-forking/results'
 import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
 import {
   findWorkspaceOperationReceipt,
@@ -37,7 +39,7 @@ import {
   WorkspaceOperationConflict,
   type WorkspaceOperationReport,
 } from '@/lib/workspaces/operations/receipts'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { filterWorkspaceMemberUserIds } from '@/lib/workspaces/permissions/utils'
 import { admitForkSync } from '@/ee/workspace-forking/application/admit-sync'
 import {
   assertForkPreviewFresh,
@@ -53,8 +55,8 @@ import {
 import {
   type ForkContentCopyPayload,
   hasForkContentToCopy,
-  type SerializableForkContentRefMaps,
   scheduleForkContentCopy,
+  type SerializableForkContentRefMaps,
 } from '@/ee/workspace-forking/lib/copy/content-copy-runner'
 import { copyForkChatDeployments } from '@/ee/workspace-forking/lib/copy/copy-chats'
 import type { BlobCopyTask } from '@/ee/workspace-forking/lib/copy/copy-files'
@@ -78,7 +80,6 @@ import { reconcileForkWorkflowMcpAttachments } from '@/ee/workspace-forking/lib/
 import {
   acquireForkEdgeLock,
   acquireForkTargetLock,
-  type ForkEdge,
   setForkLockTimeout,
 } from '@/ee/workspace-forking/lib/lineage/lineage'
 import {
@@ -94,8 +95,8 @@ import {
   translateForkDependentValues,
 } from '@/ee/workspace-forking/lib/mapping/dependent-value-store'
 import {
-  type ApplyForkMappingEntry,
   applyForkMappingEntries,
+  type ApplyForkMappingEntry,
   overlayForkMappingEntries,
   validateForkMappingTargets,
 } from '@/ee/workspace-forking/lib/mapping/mapping-service'
@@ -130,7 +131,6 @@ import {
 import {
   buildForkTriggerPlan,
   type ForkTriggerMappingInput,
-  type ForkTriggerUrlChange,
   resolveForkTriggerPaths,
 } from '@/ee/workspace-forking/lib/promote/trigger-urls'
 import { buildForkBlockIdResolver } from '@/ee/workspace-forking/lib/remap/block-identity'
@@ -145,6 +145,9 @@ export interface PromoteForkParams {
   targetWorkspaceId: string
   direction: 'push' | 'pull'
   userId: string
+  /** Whether the initiator is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
+  auditActor: DeploymentAuditActor
   /** Initiator's display name, stamped on the sync's Activity row. */
   actorName?: string
   /** Display name of the edge's other side, for the sync's Activity row title. */
@@ -193,63 +196,6 @@ export interface PromoteForkParams {
     value: string
   }>
   expectedSourceVersions?: Array<{ workflowId: string; deploymentVersionId: string }>
-}
-
-export interface PromoteForkResult {
-  operation?: WorkspaceOperationReport
-  replayed?: boolean
-  promoteRunId: string
-  updated: number
-  created: number
-  archived: number
-  redeployed: number
-  /**
-   * Targets whose state was written but whose post-transaction deploy failed. The
-   * draft holds the synced state; the active deployment still runs the prior version
-   * until a redeploy. Surfaced (rather than swallowed) so the caller can warn.
-   */
-  deployFailed: number
-  /**
-   * Deploys that succeeded but left something pending - a cutover still activating, a side
-   * effect still queued - as `<workflow> — <warning>`. The target is not yet running what the
-   * sync wrote, so the sync's Activity row must not read as clean.
-   */
-  deployWarnings: string[]
-  unmappedRequired: Array<Pick<ForkReference, 'kind' | 'sourceId' | 'required' | 'blockName'>>
-  /**
-   * References the sync would have cleared in the target, so it was blocked without writing
-   * (`blocked: 'cleared-refs'`). The authoritative in-tx re-check of the diff's would-clear
-   * preview: normally the client blocks first, so a non-empty list means the state changed
-   * between preview and Sync.
-   */
-  blockers: ForkSyncBlocker[]
-  blocked: 'unmapped' | 'cleared-refs' | null
-  /** Names of the workflows the sync changed, by action, for the activity report. */
-  updatedNames: string[]
-  createdNames: string[]
-  archivedNames: string[]
-  /**
-   * Workflows whose required dependent fields a parent change cleared - the target
-   * must re-pick them. These were written but intentionally NOT redeployed (the prior
-   * version keeps running), so the sync never deploys a broken workflow.
-   */
-  needsConfiguration: Array<{ workflowName: string; blocks: string[] }>
-  /**
-   * Workflows whose OPTIONAL dependent fields a parent change cleared (e.g. a trigger
-   * label filter). Redeployed as-is, but surfaced so a cleared filter that would broaden
-   * behavior is never silent.
-   */
-  clearedOptional: Array<{ workflowName: string; blocks: string[] }>
-  /**
-   * Source-deleted references the user acknowledged dropping that this sync actually cleared in
-   * the target. Only entries whose source was verified gone in-transaction appear here.
-   */
-  droppedReferences: Array<{ kind: ForkRemapKind; sourceId: string }>
-  /**
-   * Public trigger URLs this sync stopped serving in the target - a URL that retired with no
-   * arriving trigger adopting it. Whatever calls it externally has to be repointed.
-   */
-  triggerUrlChanges: ForkTriggerUrlChange[]
 }
 
 interface SyncActivity {
@@ -332,11 +278,10 @@ async function propagateCredentialAccess(
     plan: ForkPromotePlan
     sourceWorkspaceId: string
     targetWorkspaceId: string
-    targetMembers: string[]
     now: Date
   }
 ): Promise<void> {
-  const { plan, sourceWorkspaceId, targetWorkspaceId, targetMembers, now } = params
+  const { plan, sourceWorkspaceId, targetWorkspaceId, now } = params
   const credentialPairs = collectCredentialPairs(plan)
   const propagationTargetIds = credentialPairs.map(([, targetCredId]) => targetCredId)
   const propagationSourceIds = credentialPairs.map(([sourceCredId]) => sourceCredId)
@@ -376,8 +321,7 @@ async function propagateCredentialAccess(
   if (validPairs.length === 0) return
 
   // Batch all source credentials' active members in one query (instead of one per pair),
-  // then build a single insert. `targetMembers` becomes a Set for O(1) membership checks.
-  const targetMemberSet = new Set(targetMembers)
+  // then keep those who are members of the target and build a single insert.
   const memberRows = await tx
     .select({
       credentialId: credentialMember.credentialId,
@@ -394,6 +338,11 @@ async function propagateCredentialAccess(
         eq(credentialMember.status, 'active')
       )
     )
+  const targetMemberSet = await filterWorkspaceMemberUserIds(
+    targetWorkspaceId,
+    memberRows.map((row) => row.userId),
+    tx
+  )
   const membersBySource = new Map<
     string,
     Array<Pick<(typeof memberRows)[number], 'userId' | 'role'>>
@@ -551,8 +500,6 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
     knowledgeBaseIds: params.copyResources?.knowledgeBases,
   })
   await assertForkStorageHeadroom({ targetWorkspaceId, bytes: requestedCopyBytes })
-
-  const targetMembers = (await getUsersWithPermissions(targetWorkspaceId)).map((m) => m.userId)
 
   // The target workspace's display name seeds carried chat identifiers
   // (`{target-workspace}-{workflow}-{randomnum}`); read pre-tx like the other lookups.
@@ -1213,7 +1160,6 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
         plan,
         sourceWorkspaceId,
         targetWorkspaceId,
-        targetMembers,
         now,
       })
 
@@ -1300,6 +1246,8 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           targetWorkspaceId,
           direction,
           userId,
+          userHoldsGrants: params.userHoldsGrants,
+          auditActor: params.auditActor,
           result,
           targetIds: applied.deployTargetIds,
           undeployEventIds,
@@ -1331,6 +1279,8 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           sourceVersions: sourceVersionIds,
           needsConfigurationIds: needsConfigurationTargetIds,
           userId,
+          userHoldsGrants: params.userHoldsGrants,
+          auditActor: params.auditActor,
           requestId,
         })
       }

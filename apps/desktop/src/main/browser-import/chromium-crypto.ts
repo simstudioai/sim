@@ -47,8 +47,7 @@ const KEYCHAIN_TIMEOUT_MS = 120_000
 const SECURITY_ITEM_NOT_FOUND_EXIT_CODE = 44
 
 type NativeKeychainRead =
-  | { status: 'found'; password: string }
-  | { status: 'missing' | 'denied' | 'failed'; code: number }
+  { status: 'found'; password: string } | { status: 'missing' | 'denied' | 'failed'; code: number }
 
 interface NativeKeychainBridge {
   readGenericPassword: (service: string, account: string) => Promise<NativeKeychainRead>

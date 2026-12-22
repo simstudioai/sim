@@ -11,9 +11,8 @@ import {
   selectModelSchemaInputPaths,
 } from '@/lib/execution/model-input-provenance'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
-import { readAvailableCustomToolByIdOrTitleAsExecutor } from '@/lib/internal/custom-tools/read-available-by-id-or-title'
-import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
-import { discoverMcpServerToolsAsExecutor } from '@/lib/internal/mcp/discover-tools'
+import { readAvailableCustomToolsByIdsAsExecutor } from '@/lib/internal/custom-tools/read-available-by-id-or-title'
+import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import {
   readWorkflowInputFieldsForTool,
   readWorkflowMetadataForTool,
@@ -35,20 +34,24 @@ import {
   type AutoRoutingSignals,
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
+  widenAutoRouting,
 } from '@/lib/model-router/resolve'
-import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  assertPermissionsAllowed,
+  validateBlockType,
+  validateModelProvider,
+} from '@/lib/permission-groups/permission-check'
+import {
+  getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
   processFilesToUserFiles,
   type RawFileInput,
-  tryInferContextFromKey,
 } from '@/lib/uploads/utils/file'
 import {
   appendUnavailableAttachmentNotice,
   selectModelBoundFileInputPaths,
 } from '@/lib/uploads/utils/model-input'
-import { hydrateUserFilesWithBase64 } from '@/lib/uploads/utils/user-file-base64.server'
 import {
   type FallbackModelCandidate,
   resolveFallbackTuning,
@@ -62,11 +65,6 @@ import { getAllBlocks, getBlock } from '@/blocks'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockOutput } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
-import {
-  assertPermissionsAllowed,
-  validateBlockType,
-  validateModelProvider,
-} from '@/ee/access-control/utils/permission-check'
 import {
   AGENT,
   BlockType,
@@ -115,6 +113,7 @@ import {
   resolveFallbackApiKey,
   walkModelCandidates,
 } from '@/executor/utils/model-fallbacks'
+import { hydrateFilesForModel, prepareEvaluationFiles } from '@/executor/utils/model-files.server'
 import { projectResolvedSecretDiagnosticContent } from '@/executor/utils/resolved-secret-content-projection'
 import { prepareResolvedSecretProjectedInputs } from '@/executor/utils/resolved-secret-input-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
@@ -125,8 +124,11 @@ import type {
 import { annotateDuplicateToolBindings } from '@/executor/utils/tool-binding-labels'
 import { executeProviderRequest } from '@/providers'
 import {
+  FILES_ONLY_MESSAGE,
+  findUnreadableAttachment,
   formatAttachmentSizes,
   getProviderFileStrategy,
+  inferAttachmentMimeType,
   isProviderAttachmentFilenameModelBound,
   shouldUseLargeFilePath,
   supportsFileAttachments,
@@ -135,11 +137,20 @@ import {
   copyNativeConversationMessage,
   isConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
+import { promptUnansweredReplies } from '@/providers/conversation-turns'
+import { currentDateLine } from '@/providers/current-date'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
 } from '@/providers/file-attachments.server'
-import { isAutoModel, isEvaluationModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { isProviderKeyRejection } from '@/providers/key-rejection'
+import {
+  getModelSuccessor,
+  isAutoModel,
+  isEvaluationModel,
+  SIM_AUTO_MODEL_ID,
+} from '@/providers/models'
 import { isRunAbortError } from '@/providers/streaming-tool-loop-shared'
 import {
   type ProviderToolInputProvenance,
@@ -194,6 +205,23 @@ interface IndexedToolInput {
  */
 function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
   return Boolean(inputs.memoryType && inputs.memoryType !== 'none' && !ctx.sideEffects)
+}
+
+/**
+ * Why `model` cannot read a file on a user turn, or `null`. Every provider sends user turns'
+ * files; some adapters drop other roles' files, and those that send them check their format as
+ * they do, so other roles' files are left to the adapter.
+ */
+function findUnreadableUserAttachment(
+  model: string,
+  messages: Message[] | undefined
+): string | null {
+  if (!messages?.some((message) => message.files?.length)) return null
+  const replayed = selectReplayAttachments(messages)
+  return findUnreadableAttachment(
+    model,
+    messages.flatMap((message, index) => (message.role === 'user' ? replayed[index] : []))
+  )
 }
 
 /** Appends a section to the first system message, or opens the conversation with it. */
@@ -251,6 +279,8 @@ interface ExecuteAcrossModelsConfig {
   messages: Message[] | undefined
   /** Provider id to hydrated messages; seeded with the primary, filled per fallback provider. */
   hydratedByProvider: Map<string, Message[] | undefined>
+  /** A decision model's files, already read ({@link prepareEvaluationFiles}). */
+  evaluationFiles: UserFile[] | undefined
   fileProjection: ReturnType<AgentBlockHandler['projectFileNamesForModel']>
   modelInputs: AgentInputs
   /**
@@ -281,6 +311,12 @@ class AgentToolInputSafetyError extends Error {
     this.name = 'AgentToolInputSafetyError'
   }
 }
+
+/** The stored definition an agent uses in place of a custom tool's inline copy. */
+type ResolvedCustomTool = Pick<
+  Awaited<ReturnType<typeof readAvailableCustomToolsByIdsAsExecutor>>[number],
+  'schema' | 'title'
+>
 
 function projectAgentDiagnosticMetadata(
   ctx: ExecutionContext,
@@ -369,11 +405,6 @@ function describeProviderTransportFailure(error: Error): string | null {
   return null
 }
 
-function isProviderKeyRejection(error: unknown): boolean {
-  const status = isRecordLike(error) ? error.status : undefined
-  return status === 401 || status === 402 || status === 403
-}
-
 /**
  * Handler for Agent blocks that process LLM requests with optional tools.
  */
@@ -389,12 +420,18 @@ export class AgentBlockHandler implements BlockHandler {
     nodeMetadata?: BlockNodeMetadata
   ): Promise<BlockOutput | StreamingExecution> {
     /** Inactive fields can remain saved when the builder switches model modalities. */
-    inputs = isEvaluationModel(inputs.model || AGENT.DEFAULT_MODEL)
+    inputs = isEvaluationModel(inputs.model || resolveDeploymentDefaultModel())
       ? {
           model: inputs.model,
           apiKey: inputs.apiKey,
           evaluationState: inputs.evaluationState,
           evaluationQuestions: inputs.evaluationQuestions,
+          evaluationFiles: inputs.files,
+          ...Object.fromEntries(
+            [...PROVIDER_FAMILY_CREDENTIAL_FIELDS, ...BLOCK_MODEL_CREDENTIAL_FIELDS].map(
+              (field) => [field, inputs[field]]
+            )
+          ),
         }
       : inputs
     ctx.mcpBlockId = block.id
@@ -447,6 +484,12 @@ export class AgentBlockHandler implements BlockHandler {
         'Agent structural model inputs cannot contain secret references'
       )
       const fileProjection = this.projectFileNamesForModel(ctx, filteredInputs)
+      /** A decision model's files keep the `files` input paths the registry recorded them under. */
+      const evaluationFileNames =
+        filteredInputs.evaluationFiles === undefined
+          ? undefined
+          : this.projectFileNamesForModel(ctx, { files: filteredInputs.evaluationFiles })
+              .projectedFiles
       const coreModelInputPaths = this.getModelInputPaths(filteredInputs)
       const modelInputProjection = projectResolvedModelInput(
         ctx.resolvedSecretTraceRegistry,
@@ -455,7 +498,7 @@ export class AgentBlockHandler implements BlockHandler {
           userPrompt: filteredInputs.userPrompt,
           messages: filteredInputs.messages,
           memories: filteredInputs.memories,
-          ...(isEvaluationModel(filteredInputs.model || AGENT.DEFAULT_MODEL) && {
+          ...(isEvaluationModel(filteredInputs.model || resolveDeploymentDefaultModel()) && {
             evaluationState: filteredInputs.evaluationState,
             evaluationQuestions: filteredInputs.evaluationQuestions,
           }),
@@ -481,25 +524,28 @@ export class AgentBlockHandler implements BlockHandler {
       await this.validateToolPermissions(ctx, filteredInputs.tools || [])
 
       const responseFormat = parseResponseFormat(modelInputs.responseFormat)
-      const configuredModel = filteredInputs.model || AGENT.DEFAULT_MODEL
+      const configuredModel = filteredInputs.model || resolveDeploymentDefaultModel()
 
       let model = configuredModel
       let autoRouting: AutoRoutingResult | null = null
+      let autoRoutedKind: AutoMediaKind = 'none'
       if (isAutoModel(configuredModel)) {
+        const signals = this.buildAutoRoutingSignals(
+          {
+            ...modelInputs,
+            systemPrompt: filteredInputs.systemPrompt ? modelInputs.systemPrompt : undefined,
+            userPrompt: filteredInputs.userPrompt
+              ? modelInputs.userPrompt
+              : filteredInputs.userPrompt,
+          },
+          responseFormat
+        )
+        autoRoutedKind = signals.mediaKind
         autoRouting = await resolveAutoModel({
           ctx,
           blockId: block.id,
-          signals: this.buildAutoRoutingSignals(
-            {
-              ...modelInputs,
-              systemPrompt: filteredInputs.systemPrompt ? modelInputs.systemPrompt : undefined,
-              userPrompt: filteredInputs.userPrompt
-                ? modelInputs.userPrompt
-                : filteredInputs.userPrompt,
-            },
-            responseFormat
-          ),
-          fallbackModel: AGENT.DEFAULT_MODEL,
+          signals,
+          fallbackModel: resolveDeploymentDefaultModel(),
         })
         model = autoRouting.model
         logger.info(
@@ -530,7 +576,7 @@ export class AgentBlockHandler implements BlockHandler {
 
       await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
 
-      const providerId = getProviderFromModel(model)
+      let providerId = getProviderFromModel(model)
       const formatted = await this.formatTools(
         ctx,
         filteredInputs.tools || [],
@@ -590,43 +636,31 @@ export class AgentBlockHandler implements BlockHandler {
         agentConversation,
         storedConversation
       )
-      /**
-       * The primary hydrates before the registries settle and fork, as it always
-       * has: hydration imports file provenance into the live registry, and the
-       * result fork below must carry it. Fallbacks on another provider hydrate
-       * inside the chain and re-fork there.
-       */
-      const hydratedByProvider = new Map<string, Message[] | undefined>([
-        [
-          providerId,
-          await this.hydrateMessageFilesForProvider(
-            ctx,
-            messagesWithInputFiles,
-            providerId,
-            fileProjection.projectedNameByFile,
-            fileProjection.modelBoundInputPaths
+      if (autoRouting) {
+        const widened = await widenAutoRouting({
+          ctx,
+          routing: autoRouting,
+          routedKind: autoRoutedKind,
+          mediaKind: this.resolveMediaKind(
+            messagesWithInputFiles?.flatMap((message) => message.files ?? []) ?? []
           ),
-        ],
-      ])
-
-      settlePrivateAgentSelectors()
-
-      const settledInputRegistry = ctx.resolvedSecretTraceRegistry
-      const resultRegistry = settledInputRegistry?.forkForInputPaths([])
-      if (modelInputProjection.registry) {
-        for (const tool of formatted.tools) {
-          registerProviderToolModelInputRegistry(tool, modelInputProjection.registry)
+          fallbackModel: resolveDeploymentDefaultModel(),
+        })
+        if (widened.model !== autoRouting.model) {
+          model = widened.model
+          await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
+          providerId = getProviderFromModel(model)
+          logger.info(
+            'Re-resolved sim-auto model for files replayed from memory',
+            projectAgentDiagnosticMetadata(
+              ctx,
+              { blockId: block.id, model, tier: widened.tier },
+              { blockId: block.id, tier: widened.tier }
+            )
+          )
         }
+        autoRouting = widened
       }
-      if (resultRegistry && settledInputRegistry) {
-        for (const [tool, provenance] of formatted.inputProvenance) {
-          registerProviderToolInputProvenance(tool, {
-            ...provenance,
-            registry: settledInputRegistry,
-          })
-        }
-      }
-
       /**
        * Retry on fail retries the selected model; the fallbacks join only on the
        * try after which the executor promises no other. Until then a failure of
@@ -660,6 +694,64 @@ export class AgentBlockHandler implements BlockHandler {
           maxTries: retry?.maxTries,
         })
       }
+      // Fails before anything is downloaded when no candidate can read a file, naming the file and
+      // the model instead of surfacing the provider's refusal. When a fallback can, the primary
+      // runs as before and its refusal hands the request to that fallback.
+      const unreadableAttachment = findUnreadableUserAttachment(model, messagesWithInputFiles)
+      if (
+        unreadableAttachment &&
+        fallbacks.every(
+          (candidate) =>
+            findUnreadableUserAttachment(candidate.model, messagesWithInputFiles) !== null
+        )
+      ) {
+        throw new NonRetryableExecutionError(unreadableAttachment)
+      }
+      /**
+       * The primary hydrates before the registries settle and fork, as it always
+       * has: hydration imports file provenance into the live registry, and the
+       * result fork below must carry it. Fallbacks on another provider hydrate
+       * inside the chain and re-fork there. A decision model has no fallbacks.
+       */
+      const evaluationFiles = isEvaluationModel(model)
+        ? await prepareEvaluationFiles(
+            ctx,
+            filteredInputs.evaluationFiles,
+            model,
+            evaluationFileNames
+          )
+        : undefined
+      const hydratedByProvider = new Map<string, Message[] | undefined>([
+        [
+          providerId,
+          await this.hydrateMessageFilesForProvider(
+            ctx,
+            messagesWithInputFiles,
+            providerId,
+            fileProjection.projectedNameByFile,
+            fileProjection.modelBoundInputPaths
+          ),
+        ],
+      ])
+
+      settlePrivateAgentSelectors()
+
+      const settledInputRegistry = ctx.resolvedSecretTraceRegistry
+      const resultRegistry = settledInputRegistry?.forkForInputPaths([])
+      if (modelInputProjection.registry) {
+        for (const tool of formatted.tools) {
+          registerProviderToolModelInputRegistry(tool, modelInputProjection.registry)
+        }
+      }
+      if (resultRegistry && settledInputRegistry) {
+        for (const [tool, provenance] of formatted.inputProvenance) {
+          registerProviderToolInputProvenance(tool, {
+            ...provenance,
+            registry: settledInputRegistry,
+          })
+        }
+      }
+
       const {
         result,
         servedModel,
@@ -674,6 +766,7 @@ export class AgentBlockHandler implements BlockHandler {
         primaryProviderId: providerId,
         messages: messagesWithInputFiles,
         hydratedByProvider,
+        evaluationFiles,
         fileProjection,
         modelInputs,
         fallbackSystemPrompt: autoRouting ? projectedSystemPrompt : undefined,
@@ -774,33 +867,46 @@ export class AgentBlockHandler implements BlockHandler {
       lastMessage,
       messageCount: (inputs.messages?.length ?? 0) + (inputs.userPrompt ? 1 : 0),
       toolNames: (inputs.tools ?? []).map((t) => t.title || t.type || 'tool'),
-      mediaKind: this.resolveMediaKind(inputs, normalizedFiles),
+      mediaKind: this.resolveMediaKind([
+        ...(Array.isArray(normalizedFiles)
+          ? (normalizedFiles as Array<{ name?: string; type?: string }>)
+          : []),
+        ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
+      ]),
       hasResponseFormat: Boolean(responseFormat),
       approxInputTokens: Math.ceil(approxChars / 4),
     }
   }
 
   /**
-   * Classifies what the block attaches, which decides the sim-auto pool column.
+   * Classifies what a request attaches, which decides the sim-auto pool column.
    *
-   * Media reaches the provider by two routes — the block's `files` input and
-   * files already carried on inbound messages (chat deployments, memory, an
-   * upstream block feeding `messages`) — and both count. A file whose MIME type
-   * is missing or unrecognized counts as `file`, the column served by the
-   * providers that accept the most input types, because the alternative is
-   * handing a document to a model whose API models no such content part.
+   * Media reaches the provider by three routes — the block's `files` input,
+   * files already carried on inbound messages (chat deployments, an upstream
+   * block feeding `messages`), and files conversation memory replays — and all
+   * count: routing sees the first two, and the request built with memory is
+   * classified again before it runs. A file whose MIME type is missing or
+   * unrecognized counts as `file`, the column served by the providers that
+   * accept the most input types, because the alternative is handing a document
+   * to a model whose API models no such content part.
    */
-  private resolveMediaKind(inputs: AgentInputs, normalizedFiles: unknown): AutoMediaKind {
-    const attached: Array<{ type?: string }> = [
-      ...(Array.isArray(normalizedFiles) ? (normalizedFiles as Array<{ type?: string }>) : []),
-      ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
-    ]
-
+  private resolveMediaKind(
+    attached: ReadonlyArray<{ name?: string; type?: string }>
+  ): AutoMediaKind {
     if (attached.length === 0) return 'none'
 
-    return attached.every((file) =>
-      MODEL_SUPPORTED_IMAGE_MIME_TYPES.has((file.type ?? '').toLowerCase())
+    const mimeTypes = attached.map((file) =>
+      inferAttachmentMimeType({ name: file.name ?? '', type: file.type ?? '' })
     )
+    if (
+      mimeTypes.some((mimeType) => {
+        const contentType = getContentType(mimeType)
+        return contentType === 'audio' || contentType === 'video'
+      })
+    ) {
+      return 'media'
+    }
+    return mimeTypes.every((mimeType) => MODEL_SUPPORTED_IMAGE_MIME_TYPES.has(mimeType))
       ? 'image'
       : 'file'
   }
@@ -1018,6 +1124,12 @@ export class AgentBlockHandler implements BlockHandler {
       }
     }
 
+    const customToolsById = await this.fetchCustomToolsById(
+      ctx,
+      otherTools.flatMap(({ tool }) =>
+        tool.type === 'custom-tool' && tool.customToolId ? [tool.customToolId] : []
+      )
+    )
     const otherResults = await Promise.all(
       otherTools.map(async ({ tool, toolIndex }) => {
         try {
@@ -1026,7 +1138,13 @@ export class AgentBlockHandler implements BlockHandler {
           }
           if (tool.type === 'custom-tool' && (tool.schema || tool.customToolId)) {
             return trackInputProvenance(
-              await this.createCustomTool(ctx, tool, projectedToolInputs?.[toolIndex], toolIndex),
+              await this.createCustomTool(
+                ctx,
+                tool,
+                customToolsById,
+                projectedToolInputs?.[toolIndex],
+                toolIndex
+              ),
               {
                 tool,
                 toolIndex,
@@ -1137,6 +1255,7 @@ export class AgentBlockHandler implements BlockHandler {
   private async createCustomTool(
     ctx: ExecutionContext,
     tool: ToolInput,
+    customToolsById: ReadonlyMap<string, ResolvedCustomTool>,
     projectedTool?: ToolInput,
     toolIndex?: number
   ): Promise<any> {
@@ -1153,7 +1272,7 @@ export class AgentBlockHandler implements BlockHandler {
     let usesInlineDefinition = true
 
     if (tool.customToolId) {
-      const resolved = await this.fetchCustomToolById(ctx, tool.customToolId)
+      const resolved = customToolsById.get(tool.customToolId)
       if (resolved) {
         schema = resolved.schema
         modelSchema = resolved.schema
@@ -1256,58 +1375,56 @@ export class AgentBlockHandler implements BlockHandler {
   }
 
   /**
-   * Fetches a custom tool definition from the database by ID
+   * Reads every referenced custom tool in one authorized call, so an agent with many attached
+   * tools costs the same as one. A tool that is missing or unreadable is absent from the map and
+   * falls back to its inline schema.
    */
-  private async fetchCustomToolById(
+  private async fetchCustomToolsById(
     ctx: ExecutionContext,
-    customToolId: string
-  ): Promise<{ schema: any; title: string } | null> {
+    customToolIds: string[]
+  ): Promise<Map<string, ResolvedCustomTool>> {
+    const resolved = new Map<string, ResolvedCustomTool>()
+    const toolIds = [...new Set(customToolIds)]
+    if (toolIds.length === 0) return resolved
     if (!ctx.userId && !ctx.executorDelegationOrigin?.subjectUserId) {
       logger.error(
         'Cannot fetch custom tool without userId',
+        projectAgentDiagnosticMetadata(
+          ctx,
+          { customToolIds: toolIds },
+          { customToolCount: toolIds.length }
+        )
+      )
+      return resolved
+    }
+
+    try {
+      const tools = await readAvailableCustomToolsByIdsAsExecutor({ context: ctx, toolIds })
+      for (const tool of tools) resolved.set(tool.id, { schema: tool.schema, title: tool.title })
+    } catch (error) {
+      logger.error(
+        'Error fetching custom tool',
+        projectAgentDiagnosticMetadata(
+          ctx,
+          { customToolIds: toolIds, ...getErrorDiagnosticMetadata(error) },
+          { customToolCount: toolIds.length, ...getErrorDiagnosticFallback(error) }
+        )
+      )
+      return resolved
+    }
+
+    for (const customToolId of toolIds) {
+      if (resolved.has(customToolId)) continue
+      logger.warn(
+        'Custom tool not found by ID',
         projectAgentDiagnosticMetadata(
           ctx,
           { customToolId },
           { hasCustomToolId: customToolId.length > 0 }
         )
       )
-      return null
     }
-
-    try {
-      const tool = await readAvailableCustomToolByIdOrTitleAsExecutor({
-        context: ctx,
-        identifier: customToolId,
-        lookup: 'id',
-      })
-
-      if (!tool) {
-        logger.warn(
-          'Custom tool not found by ID',
-          projectAgentDiagnosticMetadata(
-            ctx,
-            { customToolId },
-            { hasCustomToolId: customToolId.length > 0 }
-          )
-        )
-        return null
-      }
-
-      return {
-        schema: tool.schema,
-        title: tool.title,
-      }
-    } catch (error) {
-      logger.error(
-        'Error fetching custom tool',
-        projectAgentDiagnosticMetadata(
-          ctx,
-          { customToolId, ...getErrorDiagnosticMetadata(error) },
-          { hasCustomToolId: customToolId.length > 0, ...getErrorDiagnosticFallback(error) }
-        )
-      )
-      return null
-    }
+    return resolved
   }
 
   /**
@@ -1321,7 +1438,7 @@ export class AgentBlockHandler implements BlockHandler {
       entry: IndexedToolInput
     ) => ProviderToolConfig | null
   ): Promise<Array<ProviderToolConfig | null>> {
-    const byServer = new Map<string, Awaited<ReturnType<typeof discoverMcpServerToolsAsExecutor>>>()
+    const byServer = new Map<string, Awaited<ReturnType<typeof discoverMcpToolsForOperation>>>()
     const results: Array<ProviderToolConfig | null> = []
     for (const entry of mcpTools) {
       const { serverId, toolName } = resolveMcpToolBinding(entry.tool)
@@ -1380,7 +1497,7 @@ export class AgentBlockHandler implements BlockHandler {
       throw new Error('workflowId is required for MCP tool discovery')
     }
 
-    return discoverMcpServerToolsAsExecutor({
+    return discoverMcpToolsForOperation({
       workspaceId: ctx.workspaceId,
       context: {
         workflowId: ctx.workflowId,
@@ -1397,7 +1514,7 @@ export class AgentBlockHandler implements BlockHandler {
 
   private async createMcpToolFromDiscoveredData(
     tool: ToolInput,
-    mcpTool: Awaited<ReturnType<typeof discoverMcpServerToolsAsExecutor>>[number],
+    mcpTool: Awaited<ReturnType<typeof discoverMcpToolsForOperation>>[number],
     serverId: string
   ): Promise<ProviderToolConfig> {
     const { toolName } = resolveMcpToolBinding(tool)
@@ -1538,11 +1655,11 @@ export class AgentBlockHandler implements BlockHandler {
       const hasExisting = memoryMessages.length > 0
       persistedUserPrompt = Boolean(
         agentConversation &&
-          memoryMessages.some(
-            (message) =>
-              getMemoryMessageTurnId(message) === agentConversation.turnId &&
-              getMemoryMessageAppendKey(message) === 'user-prompt'
-          )
+        memoryMessages.some(
+          (message) =>
+            getMemoryMessageTurnId(message) === agentConversation.turnId &&
+            getMemoryMessageAppendKey(message) === 'user-prompt'
+        )
       )
 
       if (!hasExisting && conversationMessages.length > 0) {
@@ -1638,6 +1755,20 @@ export class AgentBlockHandler implements BlockHandler {
       }
     }
 
+    /**
+     * Files travel on a user message, so a request without one gets an automatic one. Memory never
+     * keeps it, since nobody wrote it, so the replies to earlier ones get theirs back here.
+     */
+    if (
+      normalizeFileInput(inputs.files)?.length &&
+      !messages.some((m) => m.role === 'user' && !isConversationHistoryNotice(m))
+    ) {
+      const filesMessage: Message = { role: 'user', content: FILES_ONLY_MESSAGE }
+      promptUnansweredReplies(messages, 'assistant', filesMessage)
+      // A separate object, so that it alone counts as this turn's prompt.
+      messages.push({ ...filesMessage })
+    }
+
     // 7. Prefix system messages from inputs.messages at the start (runtime only)
     // These are the agent's configured system prompts
     if (systemMessages.length > 0) {
@@ -1651,7 +1782,7 @@ export class AgentBlockHandler implements BlockHandler {
 
     // 9. Tell the model today's date, which it otherwise takes to be its training cutoff
     if (messages.length > 0) {
-      appendToSystemMessage(messages, `\n\nCurrent date: ${new Date().toISOString().slice(0, 10)}.`)
+      appendToSystemMessage(messages, `\n\n${currentDateLine()}`)
     }
 
     const messagesWithFiles = this.attachFilesToLastUserMessage(
@@ -1808,50 +1939,9 @@ export class AgentBlockHandler implements BlockHandler {
         continue
       }
 
-      const unsafeGeneratedDocumentFiles = new Set<string>()
-      const groups = new Map<boolean, Array<{ file: UserFile; index: number }>>()
-      files.forEach((file, index) => {
-        const workspaceFile =
-          ctx.principal?.kind === 'system' && tryInferContextFromKey(file.key) === 'workspace'
-        const group = groups.get(workspaceFile) ?? []
-        group.push({ file, index })
-        groups.set(workspaceFile, group)
-      })
-      const hydratedFiles = [...files]
-      await Promise.all(
-        [...groups.values()].map(async (group) => {
-          const hydrated = await hydrateUserFilesWithBase64(
-            group.map(({ file }) => file),
-            {
-              ...(await resolveExecutorFileMaterializationContext(ctx, group[0].file)),
-              logger,
-              maxBytes: inlineMaxBytes,
-              onServableFileContributors: async (file, contributors) => {
-                if (!ctx.workspaceId) return
-                for (const identity of contributors) {
-                  const safe = await importWorkspaceFileSecretProvenanceForModelView({
-                    workspaceId: ctx.workspaceId,
-                    identity,
-                    registry: ctx.resolvedSecretTraceRegistry,
-                    view: 'opaque',
-                    ...(ctx.userId ? { actorUserId: ctx.userId } : {}),
-                  })
-                  if (!safe) {
-                    unsafeGeneratedDocumentFiles.add(`${file.key}:${file.id}`)
-                    return
-                  }
-                }
-              },
-            }
-          )
-          group.forEach(({ index }, fileIndex) => {
-            hydratedFiles[index] = hydrated[fileIndex]
-          })
-        })
-      )
-
+      const hydratedFiles = await hydrateFilesForModel(ctx, files, { maxBytes: inlineMaxBytes })
       const modelSafeHydratedFiles = hydratedFiles.flatMap((file, fileIndex) => {
-        if (unsafeGeneratedDocumentFiles.has(`${file.key}:${file.id}`)) return []
+        if (file === null) return []
 
         const sourceFile = files[fileIndex]
         const nameProjection = sourceFile ? projectedNameByFile.get(sourceFile) : undefined
@@ -2578,7 +2668,7 @@ export class AgentBlockHandler implements BlockHandler {
 
   private getModelInputPaths(inputs: AgentInputs): ResolvedSecretInputPath[] {
     const paths: ResolvedSecretInputPath[] = [['systemPrompt'], ['userPrompt']]
-    if (isEvaluationModel(inputs.model || AGENT.DEFAULT_MODEL)) {
+    if (isEvaluationModel(inputs.model || resolveDeploymentDefaultModel())) {
       paths.push(['evaluationState'], ['evaluationQuestions'])
     }
     for (let index = 0; index < (inputs.messages?.length ?? 0); index++) {
@@ -2661,7 +2751,9 @@ export class AgentBlockHandler implements BlockHandler {
       fallbacks: config.fallbacks,
       retry: config.retry,
       credentials: { inputs: config.modelInputs, callerLabel: 'vertex-agent' },
-      prepare: async (_candidate, { providerId }) => {
+      prepare: async (candidate, { providerId }) => {
+        const unreadableAttachment = findUnreadableUserAttachment(candidate.model, config.messages)
+        if (unreadableAttachment) throw new Error(unreadableAttachment)
         if (hydratedByProvider.has(providerId)) return
         hydratedByProvider.set(
           providerId,
@@ -2734,6 +2826,7 @@ export class AgentBlockHandler implements BlockHandler {
           model: candidate.model,
           messages: usesFallbackPrompt ? stripAutoPreamble(messages) : messages,
           inputs,
+          evaluationFiles: config.evaluationFiles,
           formattedTools: config.formattedTools,
           responseFormat: config.responseFormat,
           streaming: config.streaming,
@@ -2755,7 +2848,10 @@ export class AgentBlockHandler implements BlockHandler {
         }
         return {
           result,
-          servedModel: config.agentConversation?.getFinalResponse()?.model ?? candidate.model,
+          servedModel:
+            config.agentConversation?.getFinalResponse()?.model ??
+            getModelSuccessor(candidate.model) ??
+            candidate.model,
           resultRegistry,
         }
       },
@@ -2860,12 +2956,22 @@ export class AgentBlockHandler implements BlockHandler {
     model: string
     messages: Message[] | undefined
     inputs: AgentInputs
+    evaluationFiles: UserFile[] | undefined
     formattedTools: any[]
     responseFormat: any
     streaming: boolean
   }) {
-    const { ctx, providerId, model, messages, inputs, formattedTools, responseFormat, streaming } =
-      config
+    const {
+      ctx,
+      providerId,
+      model,
+      messages,
+      inputs,
+      evaluationFiles,
+      formattedTools,
+      responseFormat,
+      streaming,
+    } = config
 
     const validMessages = this.validateMessages(messages)
     const configuredHistoryTokens = Number(inputs.slidingWindowTokens)
@@ -2876,7 +2982,11 @@ export class AgentBlockHandler implements BlockHandler {
       provider: providerId,
       model,
       evaluation: isEvaluationModel(model)
-        ? { state: inputs.evaluationState, questions: inputs.evaluationQuestions }
+        ? {
+            state: inputs.evaluationState,
+            questions: inputs.evaluationQuestions,
+            ...(evaluationFiles && { files: evaluationFiles }),
+          }
         : undefined,
       systemPrompt: validMessages ? undefined : inputs.systemPrompt,
       context: validMessages || isEvaluationModel(model) ? undefined : stringifyJSON(messages),

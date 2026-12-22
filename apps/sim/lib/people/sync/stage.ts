@@ -89,6 +89,9 @@ export async function stageUsers(
       location: person.location,
       startDate: person.startDate,
       timezone: person.timezone,
+      costCenter: person.costCenter,
+      division: person.division,
+      employeeType: person.employeeType,
       managerExternalId: person.managerExternalId,
     }
   })

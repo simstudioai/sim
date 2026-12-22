@@ -5,7 +5,7 @@ description: Collect account connections for an organization and grant workspace
 
 import { Callout } from '@/components/ui/callout'
 
-**Credential Groups** collects people's account connections in one organization pool. Organization administrators configure providers, request connections, and choose which integrations each workspace may use. Workflows find an account by invitation email through the [Credential block](/workflows/blocks/credential).
+**Credential Groups** collects people's account connections in one organization pool. Organization owners and **Admins** configure providers, request connections, and choose which integrations each workspace may use. Workflows find an account by invitation email through the [Credential block](/workflows/blocks/credential).
 
 An organization has at most one pool. Its workspace access starts empty.
 
@@ -13,9 +13,9 @@ An organization has at most one pool. Its workspace access starts empty.
 
 Sim Cloud requires an active Enterprise plan. On self-hosted deployments, enable `CREDENTIAL_GROUPS=true`, or `ENTERPRISE_ENABLED=true` for the enterprise suite. Personal workspaces cannot use an organization pool.
 
-Organization owners and admins manage **Settings → Credential Groups**, subject to permission settings. Workspace Admin access alone does not allow changing the pool or its grants.
+Organization owners and **Admins** manage **Settings → Credential Groups**, subject to permission settings. Workspace Admin access alone does not allow changing the pool or its grants.
 
-Credential Groups is available independently of Search. Search administrators configure **Settings → Sources**; members connect personal Search accounts under **Integrations**. Adding a provider to Credential Groups does not create a Search source or start indexing. Managed MCP connections support live tool calls.
+Credential Groups is available independently of Sim Search. Sim Search administrators configure **Settings → Sources**; members connect personal Search accounts under **Integrations**. Adding a provider to Credential Groups does not create a Search source or start indexing.
 
 ## Set up the pool
 
@@ -60,7 +60,7 @@ Use the invitation email for workflow lookups. For example, inviting `alex@examp
 
 On first use, the invitation email must match the signed-in user's verified Sim email. Sim binds the invitation to that user account. Opening the link as another person cannot take it over, and a later email change does not transfer it to another Sim user. The invitation email remains the workflow lookup key.
 
-A person whose Sim email is not verified cannot connect until they verify it. Where your deployment cannot send verification codes, they sign in again with Google or GitHub, if configured, to confirm the address.
+A person whose Sim email is not verified cannot connect until they verify it. Where your deployment cannot send verification codes, they sign in again with SSO, Google, or GitHub, if configured, to confirm the address.
 
 The verified Sim user who starts authorization must complete it. The provider account may have a different email; its contribution belongs to the bound Sim user. Managed MCP connections use that person's authorization too. Search separately checks current provider identity and source-specific access requirements.
 
@@ -75,7 +75,7 @@ Each person shows one status:
 | **Not connected** | The person accepted but has no connected account |
 | **Connected** | At least one account is connected |
 | **Needs reconnect** | An account stopped working and must be reconnected |
-| **Revoked** | An admin revoked the person |
+| **Revoked** | An organization owner or **Admin** revoked the person |
 
 People asked by a workflow are also marked **Requested by workflow**.
 
@@ -100,7 +100,7 @@ Changes apply to subsequent calls. Removing access cannot recall a provider requ
 
 ### Workflow connection requests
 
-Workflows cannot ask people to connect until an admin turns on **Allow workflow requests** under **Workflow connection requests** on **Access**, choosing workspaces, email domains, integrations, a daily limit, and whether to **Also email the person**. The workspace must also have the integration on **Access**. Once on, any run of a workflow in a chosen workspace can use **Request Connection** to ask people at those domains, and Sim emails them when that option is on. See [Connection status and requests](/workflows/blocks/credential#connection-requests).
+Workflows cannot ask people to connect until an organization owner or **Admin** turns on **Allow workflow requests** under **Workflow connection requests** on **Access**, choosing workspaces, email domains, integrations, a daily limit, and whether to **Also email the person**. The workspace must also have the integration on **Access**. Once on, any run of a workflow in a chosen workspace can use **Request Connection** to ask people at those domains, and Sim emails them when that option is on. See [Connection status and requests](/workflows/blocks/credential#connection-requests).
 
 ## Use account references in workflows
 
@@ -108,6 +108,7 @@ In an eligible workspace, use the Credential block's organization operations:
 
 | Operation | Result |
 | --- | --- |
+| **Get Asker's Account** | The account of the person who started the run, confirmed by Sim, for one integration ([details](/workflows/blocks/credential#asker-account)) |
 | **Find Organization Account** | One OAuth account matching the invitation email and provider |
 | **List Organization Accounts** | A page of OAuth accounts, optionally filtered by email and providers |
 | **Find Organization MCP Connection** | One managed MCP connection matching the invitation email and MCP provider |
@@ -117,7 +118,7 @@ In an eligible workspace, use the Credential block's organization operations:
 
 The workflow's workspace determines the organization. You do not enter a credential group or organization ID.
 
-Outputs contain account references, not tokens. Use an OAuth `credentialId` in a compatible integration block's credential field. For managed MCP, `credentialId` selects the person's connection. `mcpServerId` identifies shared configuration and cannot select that person's authorization by itself.
+Outputs contain account references, not tokens. Use an OAuth `credentialId` in a compatible integration block's credential field. For managed MCP connections, which serve live tool calls, `credentialId` selects the person's connection. `mcpServerId` identifies shared configuration and cannot select that person's authorization by itself.
 
 See the [Credential block reference](/workflows/blocks/credential#organization-accounts) for inputs, outputs, pagination, and connection-event triggers.
 
@@ -142,5 +143,5 @@ Administrative controls have different scopes:
 - **Rejected sign-in:** use the verified Sim account matching the invitation email. The provider account can have a different email.
 - **Failed Find operation:** it requires exactly one active match. Check email, provider, connection status, and allowed integration type. Zero or multiple matches cause an error; Sim does not choose an arbitrary account.
 - **Incomplete list:** list operations return up to 100 connections per page. Follow `nextCursor` while `hasMore` is true.
-- **Migration-review error:** an operator must review existing pool policies and Search dependencies before enabling workflow sharing. Setting the feature flag does not migrate old grants; affected people may need to reconnect.
+- **"Existing organization accounts require a migration review":** the pool was set up before workspace grants and has no access policy, so workflows can't use it. Earlier grants are not carried over. Check Sim Search dependencies before changing the pool; affected people may need to reconnect.
 - **Legacy Credential Group block:** replace it with the appropriate Credential operation or trigger, update output references, and redeploy.

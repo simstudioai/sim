@@ -31,16 +31,16 @@ export function RunSettingsSection({
 
   return (
     <div className='flex flex-col gap-[9.5px]'>
-      <Label className='flex items-baseline gap-1.5 whitespace-nowrap pl-0.5'>Run after</Label>
+      <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Run after</Label>
       <ChipCombobox
         multiSelect
         searchable
-        searchPlaceholder='Search…'
+        searchPlaceholder='Search...'
         className='w-full'
         dropdownWidth='trigger'
         maxHeight={240}
         disabled={depOptions.length === 0}
-        emptyMessage='No upstream columns.'
+        emptyMessage='No columns to run after'
         options={options}
         multiSelectValues={deps}
         onMultiSelectChange={onChangeDeps}
@@ -50,7 +50,7 @@ export function RunSettingsSection({
           </span>
         }
       />
-      {error && <p className='pl-0.5 text-[var(--text-error)] text-caption'>{error}</p>}
+      {error && <p className='pl-0.5 text-caption text-[var(--text-error)]'>{error}</p>}
     </div>
   )
 }

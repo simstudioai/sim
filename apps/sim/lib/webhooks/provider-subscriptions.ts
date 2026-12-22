@@ -65,13 +65,6 @@ type ExternalSubscriptionResult = {
   externalSubscriptionCreated: boolean
 }
 
-type RecreateCheckInput = {
-  previousProvider: string
-  nextProvider: string
-  previousConfig: Record<string, unknown>
-  nextConfig: Record<string, unknown>
-}
-
 /** System-managed fields that should not trigger recreation. */
 const SYSTEM_MANAGED_FIELDS = new Set([
   'externalId',
@@ -85,6 +78,7 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'secretToken',
   'historyId',
   'partialRecord',
+  'handledEmails',
   'lastCheckedTimestamp',
   'lastSeenGuids',
   'etag',
@@ -94,21 +88,52 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'setupCompleted',
   'subscriptionExpiration',
   'userId',
-  // Zoho Desk provider-managed: the persisted data-center Desk base, set by
-  // createSubscription (not a user trigger field), so it must not count as a
-  // config change that forces delete/recreate.
+  // Provider-managed API origin (Zoho Desk's data center, BambooHR's company),
+  // set by createSubscription rather than a user trigger field, so it must not
+  // count as a config change that forces delete/recreate.
   'apiDomain',
+  // Autodesk provider-managed: the APS region the hook was created in (the selected hub's
+  // region when the trigger's Region is blank), set by createSubscription and read on delete.
+  'hookRegion',
+  // Airtable provider-managed: the payload cursor advanced on every ping, and the MAC secret
+  // returned once when the webhook is created.
+  'externalWebhookCursor',
+  'macSecret',
+  // Issued by createSubscription and kept out of webhook reads, so an editor's draft never carries
+  // them back: RevenueCat's authorization header secret and every Grain hook id.
+  'authHeaderSecret',
+  'externalIds',
+])
+
+/**
+ * System-managed fields that only a subscription the provider creates writes. On any other
+ * trigger the user types them, so they are part of its registration identity.
+ */
+const SUBSCRIPTION_ISSUED_FIELDS = new Set([
+  'webhookSecret',
+  'signingSecret',
+  'secretToken',
+  'eventTypes',
 ])
 
 /**
  * Returns the user-controlled projection used for stable registration identity.
  *
  * Provider-managed subscription metadata and mutable polling cursors are intentionally omitted.
+ * Subscription-issued fields are omitted only when this config registers a subscription;
+ * otherwise a redeploy that changes only one of them must register again.
  */
 export function projectDesiredWebhookProviderConfig(
+  provider: string,
   providerConfig: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
-  return omit(providerConfig, [...SYSTEM_MANAGED_FIELDS])
+  const handler = getProviderHandler(provider)
+  const issuesSubscriptions =
+    Boolean(handler.createSubscription) && (handler.createsSubscription?.(providerConfig) ?? true)
+  const omitted = [...SYSTEM_MANAGED_FIELDS].filter(
+    (field) => issuesSubscriptions || !SUBSCRIPTION_ISSUED_FIELDS.has(field)
+  )
+  return omit(providerConfig, omitted)
 }
 
 /** Returns true when user-controlled persisted webhook configuration changed. */
@@ -132,35 +157,6 @@ export function hasWebhookConfigChanged(
   }
 
   return false
-}
-
-/**
- * Determine whether a webhook with provider-managed registration should be
- * recreated after its persisted provider config changes.
- *
- * Only user-controlled fields are considered; provider-managed fields such as
- * external IDs and generated secrets are ignored.
- */
-export function shouldRecreateExternalWebhookSubscription({
-  previousProvider,
-  nextProvider,
-  previousConfig,
-  nextConfig,
-}: RecreateCheckInput): boolean {
-  const hasSubscription = (provider: string) => {
-    const handler = getProviderHandler(provider)
-    return Boolean(handler.createSubscription)
-  }
-
-  if (previousProvider !== nextProvider) {
-    return hasSubscription(previousProvider) || hasSubscription(nextProvider)
-  }
-
-  if (!hasSubscription(nextProvider)) {
-    return false
-  }
-
-  return hasWebhookConfigChanged(previousConfig, nextConfig)
 }
 
 /**

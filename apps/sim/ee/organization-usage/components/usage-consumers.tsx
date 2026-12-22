@@ -219,7 +219,7 @@ function UsageConsumerRow({
       <div className='flex min-w-0 flex-1 items-center gap-1'>
         <OverflowText
           label={row.label}
-          className='text-[var(--text-body)] text-sm'
+          className='text-sm text-[var(--text-body)]'
           focusTarget={onSelect ? 'nearest-interactive' : undefined}
         />
         {info && <UsageInfo label={`About ${row.label.toLowerCase()}`} info={info} />}
@@ -233,7 +233,7 @@ function UsageConsumerRow({
           style={{ width: `${Math.max(2, Math.round(row.share * 100))}%` }}
         />
       </div>
-      <span className='w-[72px] shrink-0 text-right text-[var(--text-muted)] text-caption tabular-nums'>
+      <span className='w-[72px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
         {showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : row.credits.toLocaleString()}
       </span>
       {/* An arrow or a menu, never both — `sim-settings-pages.md`. */}
@@ -277,10 +277,10 @@ export function UsageConsumers({
   onExpandOther,
 }: UsageConsumersProps) {
   if (isError) {
-    return <SettingsEmptyState variant='inline'>Couldn't load this view.</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Failed to load usage</SettingsEmptyState>
   }
   if (isLoading || !breakdown) {
-    return <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
   }
   if (breakdown.rows.length === 0) {
     return (
@@ -345,10 +345,10 @@ export function UsageConsumers({
                 onExpandOther && 'transition-colors hover-hover:bg-[var(--surface-active)]'
               )}
             >
-              <span className='min-w-0 flex-1 truncate text-[var(--text-muted)] text-sm'>
+              <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-muted)]'>
                 {`Other (${breakdown.other.rowCount} more)`}
               </span>
-              <span className='w-[72px] shrink-0 text-right text-[var(--text-muted)] text-caption tabular-nums'>
+              <span className='w-[72px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
                 {showTokensOnly
                   ? formatChartCompactNumber(breakdown.other.tokens)
                   : breakdown.other.credits.toLocaleString()}

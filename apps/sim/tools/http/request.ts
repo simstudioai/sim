@@ -8,9 +8,58 @@ import {
   toHttpToolResponse,
 } from '@/tools/http/utils'
 import { transformTable } from '@/tools/shared/table'
-import type { ToolConfig } from '@/tools/types'
+import type { TableRow, ToolConfig } from '@/tools/types'
 
 const MAX_HTTP_RESPONSE_BODY_BYTES = 10 * 1024 * 1024
+const FORM_URLENCODED = 'application/x-www-form-urlencoded'
+
+const FORM_DATA_SHAPE_ERROR =
+  'formData must be an object of field names and values. To send a form that is already encoded, put it in body and set the Content-Type header to application/x-www-form-urlencoded.'
+
+/**
+ * The `formData` fields to send, or undefined when none were given: an object, JSON text of one, or
+ * table rows. Blank text, an empty object or list, and table rows with no key (a blank row of the
+ * table editor) mean none; anything else that holds no fields is refused, so an agent's form is
+ * never dropped without a word.
+ */
+function getFormFields(params: RequestParams): Record<string, unknown> | undefined {
+  let formData: unknown = params.formData
+  if (typeof formData === 'string') {
+    if (!formData.trim()) return undefined
+    try {
+      formData = JSON.parse(formData)
+    } catch {
+      throw new Error(FORM_DATA_SHAPE_ERROR)
+    }
+  }
+  if (formData === undefined || formData === null) return undefined
+  if (typeof formData !== 'object') throw new Error(FORM_DATA_SHAPE_ERROR)
+  const fields = transformTable(formData as TableRow[] | Record<string, unknown>)
+  if (Object.keys(fields).length > 0) return fields
+  if (
+    Array.isArray(formData) &&
+    formData.some((row) => !row || typeof row !== 'object' || !('cells' in row))
+  ) {
+    throw new Error(FORM_DATA_SHAPE_ERROR)
+  }
+  return undefined
+}
+
+/** The Content-Type the caller set, in any letter case and without parameters such as charset. */
+function mediaType(headers: Record<string, unknown>): string | undefined {
+  const name = Object.keys(headers).find((key) => key.toLowerCase() === 'content-type')
+  return name ? String(headers[name]).split(';')[0].trim().toLowerCase() : undefined
+}
+
+/** URL-encodes fields, skipping null and undefined and sending objects and arrays as JSON. */
+function encodeFormFields(fields: Record<string, unknown>): string {
+  const encoded = new URLSearchParams()
+  for (const [key, value] of Object.entries(fields)) {
+    if (value === undefined || value === null) continue
+    encoded.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
+  }
+  return encoded.toString()
+}
 
 export const requestTool: ToolConfig<RequestParams, RequestResponse> = {
   id: 'http_request',
@@ -56,7 +105,8 @@ export const requestTool: ToolConfig<RequestParams, RequestResponse> = {
     formData: {
       type: 'object',
       visibility: 'user-or-llm',
-      description: 'Form data to send (will set appropriate Content-Type)',
+      description:
+        'Form fields to send URL-encoded (application/x-www-form-urlencoded) in place of body, as key-value pairs. Sets the Content-Type header. Values are sent as text, objects and arrays as JSON. Cannot upload files.',
     },
     proxyUrl: {
       type: 'string',
@@ -133,12 +183,14 @@ export const requestTool: ToolConfig<RequestParams, RequestResponse> = {
       const processedUrl = processUrl(params.url, params.pathParams, params.params)
       const allHeaders = getDefaultHeaders(headers, processedUrl)
 
-      // Set appropriate Content-Type only if not already specified by user
-      if (params.formData) {
-        // Don't set Content-Type for FormData, browser will set it with boundary
+      if (getFormFields(params)) {
+        for (const name of Object.keys(allHeaders)) {
+          if (name.toLowerCase() === 'content-type') delete allHeaders[name]
+        }
+        allHeaders['Content-Type'] = FORM_URLENCODED
         return allHeaders
       }
-      if (params.body && !allHeaders['Content-Type'] && !allHeaders['content-type']) {
+      if (params.body && !mediaType(allHeaders)) {
         allHeaders['Content-Type'] = 'application/json'
       }
 
@@ -146,40 +198,27 @@ export const requestTool: ToolConfig<RequestParams, RequestResponse> = {
     },
 
     body: ((params: RequestParams) => {
-      if (params.formData) {
-        const formData = new FormData()
-        Object.entries(params.formData).forEach(([key, value]) => {
-          formData.append(key, value)
-        })
-        return formData
-      }
+      const formFields = getFormFields(params)
+      if (formFields) return encodeFormFields(formFields)
 
       if (params.body) {
-        const headers = transformTable(params.headers || null)
-        const contentType = headers['Content-Type'] || headers['content-type']
-
-        if (
-          contentType === 'application/x-www-form-urlencoded' &&
-          typeof params.body === 'object'
-        ) {
-          // Convert JSON object to URL-encoded string
-          const urlencoded = new URLSearchParams()
-          Object.entries(params.body as Record<string, unknown>).forEach(([key, value]) => {
-            if (value !== undefined && value !== null) {
-              urlencoded.append(
-                key,
-                typeof value === 'object' ? JSON.stringify(value) : String(value)
-              )
-            }
-          })
-          return urlencoded.toString()
+        if (mediaType(transformTable(params.headers || null)) === FORM_URLENCODED) {
+          // JSON text of an object and table rows become fields; any other object or array is encoded
+          // by its own keys, as before; text already encoded is sent as is.
+          const fields = transformTable(
+            params.body as TableRow[] | Record<string, unknown> | string
+          )
+          if (Object.keys(fields).length > 0) return encodeFormFields(fields)
+          if (typeof params.body === 'object') {
+            return encodeFormFields(params.body as Record<string, unknown>)
+          }
         }
 
         return params.body as Record<string, any>
       }
 
       return undefined
-    }) as (params: RequestParams) => Record<string, any> | string | FormData | undefined,
+    }) as (params: RequestParams) => Record<string, any> | string | undefined,
 
     retry: {
       enabled: true,

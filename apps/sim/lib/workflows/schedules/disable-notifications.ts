@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { workflow, workflowSchedule } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -28,7 +29,7 @@ export interface ScheduleDisableSnapshot {
 }
 
 /**
- * Tells people after Sim turns a schedule off on its own: raises the
+ * Tells people after Sim turns a schedule off on its own: records it in the audit log, raises the
  * `schedule_disabled` workspace event for a workflow schedule (a scheduled job
  * has no workflow to watch), then emails the schedule's creator and the
  * workspace admins. Callers invoke it once per `active -> disabled` transition.
@@ -83,6 +84,18 @@ export async function notifyScheduleAutoDisabled(params: {
     const ownerUserId = row.workflowUserId ?? row.jobUserId
     const workspaceId = row.workflowWorkspaceId ?? row.jobWorkspaceId
     const resourceName = row.workflowName ?? row.jobTitle ?? undefined
+
+    recordAudit({
+      workspaceId,
+      actorId: null,
+      actorName: 'System',
+      action: AuditAction.SCHEDULE_UPDATED,
+      resourceType: AuditResourceType.SCHEDULE,
+      resourceId: scheduleId,
+      resourceName,
+      description: `Sim turned off the schedule of "${resourceName ?? scheduleId}"`,
+      metadata: { workflowId: row.workflowId, enabled: false, reason, failedCount },
+    })
 
     const [, recipients] = await Promise.all([
       row.workflowId && row.workflowName && row.workflowWorkspaceId

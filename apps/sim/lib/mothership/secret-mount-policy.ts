@@ -1,3 +1,5 @@
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+
 type SecretMountScope = 'all' | 'selected'
 
 export interface SecretMountPolicy {
@@ -8,7 +10,7 @@ export interface SecretMountPolicy {
 export const MAX_SECRET_MOUNT_NAMES = 100
 export const MAX_SECRET_MOUNT_NAME_LENGTH = 1024
 
-export const DEFAULT_SECRET_MOUNT_POLICY: SecretMountPolicy = {
+const DEFAULT_SECRET_MOUNT_POLICY: SecretMountPolicy = {
   secretScope: 'all',
   mountedSecrets: [],
 }
@@ -17,12 +19,19 @@ export const DEFAULT_SECRET_MOUNT_POLICY: SecretMountPolicy = {
 export interface TurnSecretAuthority {
   secretMountPolicy: SecretMountPolicy
   secretActorUserId: string | null
+  /**
+   * Whether the turn's user is the person acting, so their access grants count. False for a stand-in:
+   * an unattributed inbox message, a Search chat, or a workflow block a schedule, webhook or API key
+   * started.
+   */
+  userIsActing: boolean
 }
 
-/** No secrets and no actor: the authority of a turn whose admitted authority is unknown. */
+/** No secrets, no actor and no grants: the authority of a turn whose admitted authority is unknown. */
 export const NO_SECRET_AUTHORITY: TurnSecretAuthority = {
   secretMountPolicy: { secretScope: 'selected', mountedSecrets: [] },
   secretActorUserId: null,
+  userIsActing: false,
 }
 
 interface SecretMountPolicyInput {
@@ -80,7 +89,10 @@ export function applySecretMountPolicy(
   const allowed = new Set(policy.mountedSecrets)
   const denied = requested.filter((name) => !allowed.has(name))
   if (denied.length > 0) {
-    throw new Error(`Secret access is not allowed for: ${denied.join(', ')}`)
+    throw new OrchestrationError(
+      'forbidden',
+      `Secret access is not allowed for: ${denied.join(', ')}`
+    )
   }
 
   return requested

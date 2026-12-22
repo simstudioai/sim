@@ -1,6 +1,7 @@
 import type {
   BoundWorkflowExecutionDelegatedPrincipal,
   DelegatedPrincipal,
+  ExecutorGovernedSubject,
 } from '@sim/auth/principal'
 import type { VerifiedInternalDelegation } from '@/lib/auth/internal'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -17,6 +18,8 @@ export interface BindInternalExecutorDelegationOptions {
   audience: string
   resourceScope?: DelegatedPrincipal['resourceScope']
   compatibilityActorUserId?: string
+  /** The run's own gate subject from its trusted in-process context, over any the claims carry. */
+  governedSubject?: ExecutorGovernedSubject
 }
 
 export class InvalidInternalDelegationBindingError extends Error {
@@ -125,6 +128,7 @@ export async function bindInternalExecutorDelegation(
     }
   }
 
+  const governedSubject = options.governedSubject ?? claims.governedSubject
   return {
     kind: 'delegated',
     serviceId: 'executor',
@@ -149,6 +153,7 @@ export async function bindInternalExecutorDelegation(
             } as const,
           }
         : {}),
+      ...(governedSubject ? { governedSubject } : {}),
     },
   }
 }

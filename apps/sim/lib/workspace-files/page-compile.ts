@@ -1,7 +1,7 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
 import { JSON_SCHEMA, load } from 'js-yaml'
-import { marked } from 'marked'
+import { Marked } from 'marked'
 import { z } from 'zod'
 import {
   createYamlExpansionBudget,
@@ -36,8 +36,10 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
  */
 export const SIM_PAGE_MARKER = '<!--sim-page-->'
 
+const TITLE_REQUIRED = 'a page needs a title, written as text'
+
 const frontmatterSchema = z.object({
-  title: z.string().min(1),
+  title: z.string({ error: TITLE_REQUIRED }).min(1, TITLE_REQUIRED),
   /** Tolerated for old sources; no longer rendered — the docs have no eyebrow. */
   eyebrow: z.string().optional(),
   lede: z.string().optional(),
@@ -206,8 +208,14 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;')
 }
 
+/**
+ * A parser of this module's own, not the `marked` singleton: the rich editor's Markdown engine
+ * registers tokenizers on the singleton that this renderer has no output for.
+ */
+const pageMarkdown = new Marked()
+
 function renderMarkdown(markdown: string): string {
-  return marked.parse(markdown, { gfm: true, async: false }) as string
+  return pageMarkdown.parse(markdown, { gfm: true, async: false }) as string
 }
 
 /**
@@ -216,7 +224,7 @@ function renderMarkdown(markdown: string): string {
  * because the text is escaped BEFORE the inline pass.
  */
 function renderInlineMarkdown(text: string): string {
-  return marked.parseInline(escapeHtml(text), { gfm: true, async: false }) as string
+  return pageMarkdown.parseInline(escapeHtml(text), { gfm: true, async: false }) as string
 }
 
 const SIM_RESOURCE_ROUTES: Record<string, (workspaceId: string, id: string) => string> = {
@@ -316,10 +324,13 @@ type PageYamlResult = { ok: true; value: unknown } | { ok: false; reason: string
 /**
  * Parses one YAML region of a page — the frontmatter or a `sim:` fence payload —
  * and charges its expanded size to the compile's budget. On failure `reason` is
- * the clause a block-skipped diagnostic appends; the frontmatter callers only
- * read `ok`.
+ * a clause about `subject`, which the caller reports to the author.
  */
-function loadYaml(body: string, budget: YamlExpansionBudget): PageYamlResult {
+function loadYaml(
+  body: string,
+  budget: YamlExpansionBudget,
+  subject = 'its payload'
+): PageYamlResult {
   if (isYamlExpansionBudgetExhausted(budget)) {
     return {
       ok: false,
@@ -331,11 +342,11 @@ function loadYaml(body: string, budget: YamlExpansionBudget): PageYamlResult {
     value = load(body, { schema: JSON_SCHEMA })
   } catch (err) {
     const message = truncate(getErrorMessage(err, 'invalid YAML'), 160)
-    return { ok: false, reason: `its payload is not valid YAML/JSON — ${message}` }
+    return { ok: false, reason: `${subject} is not valid YAML/JSON — ${message}` }
   }
   const measured = measureYamlExpansion(value, PAGE_YAML_LIMITS, budget)
   if (!measured.within) {
-    return { ok: false, reason: `its payload is too large to render — ${measured.reason}` }
+    return { ok: false, reason: `${subject} is too large to render — ${measured.reason}` }
   }
   return { ok: true, value }
 }
@@ -440,18 +451,54 @@ export function isHandWrittenCompiledPage(content: string): boolean {
   return /<meta\s+name=["']sim-artifact["']/i.test(content) && !/<style[\s>]/i.test(content)
 }
 
+type PageHeader =
+  | { ok: true; meta: z.infer<typeof frontmatterSchema>; body: string }
+  | { ok: false; reason: string }
+
+/**
+ * Reads the YAML frontmatter that opens page source. Null when the content does not open with
+ * `---`, so it never claimed to be a page. CRLF and LF sources read the same.
+ */
+function readPageHeader(content: string, budget: YamlExpansionBudget): PageHeader | null {
+  const trimmed = content.trimStart()
+  if (!trimmed.startsWith('---')) return null
+  if (!/^---\r?\n/.test(trimmed)) {
+    return { ok: false, reason: 'the opening --- is not on a line of its own' }
+  }
+  const end = trimmed.indexOf('\n---', 3)
+  if (end === -1) return { ok: false, reason: 'the header has no closing --- line' }
+  const loaded = loadYaml(trimmed.slice(4, end).replaceAll('\r\n', '\n'), budget, 'the header')
+  if (!loaded.ok) return loaded
+  const parsed = frontmatterSchema.safeParse(loaded.value ?? {})
+  if (!parsed.success) {
+    const { path, message } = parsed.error.issues[0]
+    return {
+      ok: false,
+      reason:
+        path.length > 0
+          ? `header field "${path.join('.')}": ${message}`
+          : 'the header is not a set of "name: value" fields',
+    }
+  }
+  return { ok: true, meta: parsed.data, body: trimmed.slice(end + 4) }
+}
+
 /**
  * True when `.html` content is Sim page source: it announces itself with
  * YAML frontmatter carrying a valid title. Raw HTML (bespoke pages and
  * legacy stored-compiled files) returns false and renders as-is.
  */
 export function isSimPageSource(content: string): boolean {
-  const trimmed = content.trimStart()
-  if (!trimmed.startsWith('---\n')) return false
-  const end = trimmed.indexOf('\n---', 3)
-  if (end === -1) return false
-  const parsed = loadYaml(trimmed.slice(4, end), createYamlExpansionBudget(PAGE_YAML_LIMITS))
-  return parsed.ok && frontmatterSchema.safeParse(parsed.value ?? {}).success
+  return readPageHeader(content, createYamlExpansionBudget(PAGE_YAML_LIMITS))?.ok === true
+}
+
+/**
+ * Why content that opens with `---` is not page source, or null when it is a valid page or never
+ * opened with `---`. The file may be meant for another tool: Jekyll and Hugo open theirs this way.
+ */
+export function simPageHeaderError(content: string): string | null {
+  const header = readPageHeader(content, createYamlExpansionBudget(PAGE_YAML_LIMITS))
+  return header && !header.ok ? header.reason : null
 }
 
 /**
@@ -564,22 +611,15 @@ export function collectSimPageDiagnostics(source: string): string[] {
 }
 
 function compileSimPageDocument(source: string, diagnostics?: string[]): string {
-  const trimmed = source.trimStart()
-  const end = trimmed.indexOf('\n---', 3)
-  const frontmatterText = trimmed.slice(4, end)
-  const rest = trimmed.slice(end + 4).replace(/^-*\n?/, '')
+  const normalized = source.replaceAll('\r\n', '\n')
   // One budget for the whole document: the frontmatter and every fence draw
   // from it, so a page cannot buy more rendering by splitting across blocks.
   const budget = createYamlExpansionBudget(PAGE_YAML_LIMITS)
-  const frontmatter = loadYaml(frontmatterText, budget)
-  // isSimPageSource gates on parseable frontmatter; this is a safety net.
-  if (!frontmatter.ok) return compileBody(source, budget, diagnostics)
-  let meta: z.infer<typeof frontmatterSchema>
-  try {
-    meta = frontmatterSchema.parse(frontmatter.value ?? {})
-  } catch {
-    return compileBody(source, budget, diagnostics)
-  }
+  const header = readPageHeader(normalized, budget)
+  // isSimPageSource gates on a valid header; this is a safety net.
+  if (!header?.ok) return compileBody(normalized, budget, diagnostics)
+  const { meta } = header
+  const rest = header.body.replace(/^-*\n?/, '')
 
   // Two or more top-level `# ` headings turn the body into IN-DOCUMENT tabs:
   // one file, one tab per heading, switched client-side. Content before the

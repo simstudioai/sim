@@ -1,16 +1,23 @@
 'use client'
 
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type {
   BrowserMediaPermissionRequest,
   BrowserOmniboxFocusMode,
   BrowserPagePromptResponse,
   BrowserPanelAnchor,
   BrowserPanelBounds,
-  BrowserPanelSnapshot,
   BrowserSitePermissionRequest,
 } from '@sim/browser-protocol'
-import { isBrowserTheme } from '@sim/browser-protocol'
+import { googleSearchUrl, isBrowserTheme } from '@sim/browser-protocol'
 import type { BrowserAddToChatPayload, DesktopAppearanceTheme } from '@sim/desktop-bridge'
 import {
   Button,
@@ -25,12 +32,21 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   MoreHorizontal,
+  OverflowText,
   Popover,
   PopoverAnchor,
   PopoverContent,
   PopoverItem,
 } from '@sim/emcn'
-import { ArrowLeft, ArrowRight, Globe, Link, RefreshCw, Search } from '@sim/emcn/icons'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Globe,
+  MessageSquareText,
+  RefreshCw,
+  Search,
+  X,
+} from '@sim/emcn/icons'
 import { useTheme } from 'next-themes'
 import { createPortal } from 'react-dom'
 import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
@@ -44,12 +60,14 @@ import { onFocusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-short
 import {
   loadBrowserSearchSuggestions,
   loadBrowserSuggestionSources,
+  onBrowserAddPageToChat,
   onBrowserAddToChat,
   onBrowserAppearanceThemeChanged,
   onBrowserFillAvailability,
   onBrowserFindClose,
   onBrowserFindOpen,
   onBrowserOmniboxFocus,
+  onBrowserPanelDisplaced,
   onBrowserToolbarCommand,
   reportBrowserPanelBounds,
   reportBrowserPanelFocused,
@@ -59,14 +77,16 @@ import {
   showBrowserCredentialChooser,
   showBrowserToolbarMenu,
   supportsAtomicBrowserPanelOcclusion,
+  supportsBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
-import { formatShortcut } from '@/lib/core/utils/platform'
+import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import {
   loadDesktopBrowserAppearanceTheme,
   resolveDesktopAppearanceTheme,
 } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
+import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
 import { addMothershipContext } from '@/lib/mothership/events'
 import {
   BrowserContinueSignInMenuItems,
@@ -82,6 +102,7 @@ import {
   BrowserPagePromptModal,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-page-prompt'
 import {
+  type BrowserPanelFrame,
   type BrowserPanelOverlay,
   type BrowserPanelOverlayController,
   type BrowserPanelSnapshotLayer,
@@ -93,11 +114,13 @@ import {
 import { BrowserThemeNotice } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-theme-notice'
 import {
   buildOmniboxSuggestions,
-  googleSearchUrl,
+  hostFirstUrl,
+  initialOmniboxHighlight,
   isSearchQueryInput,
   mergeSuggestionSources,
   moveActiveIndex,
   type OmniboxSuggestion,
+  omniboxSuggestionKey,
   type UrlSuggestion,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/url-suggestions'
 import { useContinueSignIn } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
@@ -115,10 +138,19 @@ const OMNIBOX_DRAG_THRESHOLD_PX = 4
 
 const suggestionRowId = (index: number) => `${SUGGESTIONS_LIST_ID}-${index}`
 
+interface AddressSearchIconProps {
+  className?: string
+}
+
+/** The address's search icon, dropped in a narrow toolbar so the address keeps its width. */
+function AddressSearchIcon({ className }: AddressSearchIconProps) {
+  return <Search className={cn(className, '@max-sm/browser-toolbar:hidden')} />
+}
+
 /** A browser-imported icon stays local; otherwise the site's favicon. */
 function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   const [failedIcon, setFailedIcon] = useState<string | null>(null)
-  const fallback = <Link className='size-4 shrink-0 text-[var(--text-icon)]' />
+  const fallback = <Globe className='size-4 shrink-0 text-[var(--text-icon)]' />
   if (suggestion.icon) {
     if (failedIcon === suggestion.icon) return fallback
     const icon = suggestion.icon
@@ -140,13 +172,17 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   )
 }
 
-/** Converts the native page selection into the browser-tab mention shown in chat. */
-function browserSelectionContext({
+/**
+ * Converts a native page selection into the browser-tab mention shown in chat. A blank selection
+ * has nothing to quote, so it becomes nothing.
+ */
+export function browserSelectionContext({
   text,
   tabId,
   url,
   title,
-}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> {
+}: BrowserAddToChatPayload): Extract<ChatContext, { kind: 'browser_tab' }> | null {
+  if (!text.trim()) return null
   return {
     kind: 'browser_tab',
     tabId,
@@ -154,7 +190,8 @@ function browserSelectionContext({
     selection: {
       text,
       ...(url ? { url } : {}),
-      ...(title ? { title } : {}),
+      // Installed shells send the title uncapped; the chat's contract allows 512 characters.
+      ...(title ? { title: truncateSelectionTitle(title) } : {}),
     },
   }
 }
@@ -248,7 +285,7 @@ function browserPermissionPrompt(request: BrowserPermissionRequest): {
   if ('tabId' in request) {
     return {
       title: 'Open another website?',
-      text: `This page wants to open ${request.origin}. Allow this destination for the rest of this browser task? Only continue if you trust this website.`,
+      text: `This page wants to open ${request.origin}. If you allow it, it stays allowed for the rest of this browser task. Only allow websites you trust.`,
     }
   }
 
@@ -302,7 +339,7 @@ export function BrowserPermissionModal({ request, open, onDecision }: BrowserPer
 
 /** Places the replacement on the native view's exact, unclipped viewport rectangle. */
 function browserPanelSnapshotStyle(
-  snapshot: BrowserPanelSnapshot,
+  snapshot: BrowserPanelFrame,
   layer: BrowserPanelSnapshotLayer = 'popover'
 ): CSSProperties | undefined {
   const bounds = snapshot.viewportBounds
@@ -319,7 +356,7 @@ function browserPanelSnapshotStyle(
 }
 
 interface BrowserPanelSnapshotImageProps {
-  snapshot: BrowserPanelSnapshot
+  snapshot: BrowserPanelFrame
   layer: BrowserPanelSnapshotLayer
   onError: () => void
 }
@@ -328,14 +365,14 @@ function BrowserPanelSnapshotImage({ snapshot, layer, onError }: BrowserPanelSna
   const style = browserPanelSnapshotStyle(snapshot, layer)
   const image = (
     <img
-      src={snapshot.dataUrl}
+      src={snapshot.src}
       alt=''
       aria-hidden
       draggable={false}
       onError={onError}
       style={style}
       className={cn(
-        'pointer-events-none select-none object-fill',
+        'pointer-events-none object-fill select-none',
         style ? 'block' : 'absolute inset-0 size-full max-w-none'
       )}
     />
@@ -408,16 +445,6 @@ function shouldOpenUrlSuggestions(
   return activeOverlay === 'suggestions' && suggestionCount > 0
 }
 
-/** Typed searches and new tabs select the first row; an untouched page URL remains literal. */
-function initialUrlSuggestionIndex(
-  pageUrl: string | undefined,
-  suggestionCount: number,
-  query = ''
-): number | null {
-  if (suggestionCount === 0) return null
-  return query.trim() || !pageUrl || pageUrl === 'about:blank' ? 0 : null
-}
-
 interface OmniboxPointerSelection {
   pointerId: number
   originX: number
@@ -445,11 +472,13 @@ export function BrowserSession({
     (state) => state.sessions[scopeId]?.activeTabId ?? null
   )
   const suspended = useBrowserSessionStore((state) => state.sessions[scopeId]?.suspended ?? false)
+  const tabs = useBrowserSessionStore((state) => state.sessions[scopeId]?.tabs)
+  const activeTab = tabs?.find((tab) => tab.tabId === activeTabId)
   const showEmptyState = Boolean(
     pageState &&
-      !pageState.loading &&
-      !pageState.issue &&
-      (!pageState.url || pageState.url === 'about:blank')
+    !pageState.loading &&
+    !pageState.issue &&
+    (!pageState.url || pageState.url === 'about:blank')
   )
   const hasRendererPage = Boolean(pageState?.issue) || showEmptyState
   const [importOpen, setImportOpen] = useState(false)
@@ -490,16 +519,23 @@ export function BrowserSession({
   const [panelVisible, setPanelVisible] = useState(false)
   /** Whether the shell has a saved password for the page currently open. */
   const [fillAvailable, setFillAvailable] = useState(false)
+  /** The scope whose panel the shell refused because another window holds the browser. */
+  const [displacedScopeId, setDisplacedScopeId] = useState<string | null>(null)
   /** Visited hosts worth suggesting, optionally decorated by imported credentials. */
   const [suggestionCorpus, setSuggestionCorpus] = useState<UrlSuggestion[]>([])
-  /** Highlighted row, or null when Enter should submit the omnibox text. */
-  const [activeSuggestion, setActiveSuggestion] = useState<number | null>(null)
+  /**
+   * Highlighted row by key, or null when Enter should submit the omnibox text. A key, not an
+   * index, so a row a background tab adds or removes above it never moves the highlight.
+   */
+  const [activeSuggestionKey, setActiveSuggestionKey] = useState<string | null>(null)
   /** Page URL captured when the current omnibox edit began. */
   const [suggestionOriginUrl, setSuggestionOriginUrl] = useState('')
   /** Whether the user has asked to see suggestions for the current omnibox edit. */
   const [suggestionsVisible, setSuggestionsVisible] = useState(false)
   /** Empty on initial focus; follows the typed text once the user edits it. */
   const [suggestionQuery, setSuggestionQuery] = useState<string | null>(null)
+  /** False after a deletion, so Enter submits exactly what is left in the field. */
+  const [inlineAutocomplete, setInlineAutocomplete] = useState(true)
   /** Live completions tagged with the query that produced them, so late replies cannot leak in. */
   const [searchCompletions, setSearchCompletions] = useState<{
     query: string
@@ -571,6 +607,15 @@ export function BrowserSession({
 
   useEffect(() => onBrowserFillAvailability(setFillAvailable, scopeId), [scopeId])
 
+  useEffect(
+    () =>
+      onBrowserPanelDisplaced(
+        (displaced) => setDisplacedScopeId(displaced ? scopeId : null),
+        scopeId
+      ),
+    [scopeId]
+  )
+
   useEffect(() => {
     let active = true
     void loadDesktopBrowserAppearanceTheme().then((next) => {
@@ -600,8 +645,23 @@ export function BrowserSession({
 
   useEffect(
     () =>
-      onBrowserAddToChat(
-        (payload) => addMothershipContext(browserSelectionContext(payload)),
+      onBrowserAddToChat((payload) => {
+        const context = browserSelectionContext(payload)
+        if (context) addMothershipContext(context)
+      }, scopeId),
+    [scopeId]
+  )
+
+  useEffect(
+    () =>
+      onBrowserAddPageToChat(
+        ({ tabId, url, title }) =>
+          addMothershipContext({
+            kind: 'browser_tab',
+            tabId,
+            label: title ? truncateSelectionTitle(title) : 'Browser',
+            ...(url ? { url } : {}),
+          }),
         scopeId
       ),
     [scopeId]
@@ -662,7 +722,7 @@ export function BrowserSession({
     // quiet until the user clicks or types.
     setSuggestionsVisible(mode === 'select')
     setSuggestionQuery(mode === 'select' ? '' : null)
-    setActiveSuggestion(null)
+    setActiveSuggestionKey(null)
     setSuggestionOriginUrl(mode === 'clear' ? '' : pageUrlRef.current)
     setUrlDraft(mode === 'clear' ? '' : pageUrlRef.current)
     if (omniboxFocusRafRef.current !== null) {
@@ -747,22 +807,38 @@ export function BrowserSession({
     return onBrowserFindClose(() => setFindOpen(false), scopeId)
   }, [scopeId])
 
+  /** Installed shells without Ask About This Page get neither the button nor the shortcut. */
+  const canAskAboutPage = supportsBrowserPanelAction('ask-about-page')
+
+  /** Whether a page is open to ask about; the button and the shortcut share it. */
+  const hasPage = Boolean(pageState) && !showEmptyState
+
+  /** The shell attaches the page, with its live selection if it has one. */
+  const askAboutPage = useCallback(() => {
+    if (canAskAboutPage && hasPage) sendBrowserPanelAction('ask-about-page', {}, scopeId)
+  }, [canAskAboutPage, hasPage, scopeId])
+
   useEffect(() => {
     if (!panelVisible) return
     const panel = panelRef.current
     if (!panel) return
-    const handleFindShortcut = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (!hasPrimaryModifier(event) || event.altKey || event.shiftKey) return
       // Caps Lock makes `key` 'F'. The shell-side handler already lowercases,
       // so without this Mod+F worked with the page focused and silently did
       // nothing with Sim's own chrome focused.
-      if (event.key.toLowerCase() !== 'f') return
-      event.preventDefault()
-      openFind()
+      const key = event.key.toLowerCase()
+      if (key === 'f') {
+        event.preventDefault()
+        openFind()
+      } else if (key === 'e' && canAskAboutPage) {
+        event.preventDefault()
+        askAboutPage()
+      }
     }
-    panel.addEventListener('keydown', handleFindShortcut)
-    return () => panel.removeEventListener('keydown', handleFindShortcut)
-  }, [panelVisible, openFind])
+    panel.addEventListener('keydown', handleShortcut)
+    return () => panel.removeEventListener('keydown', handleShortcut)
+  }, [panelVisible, openFind, askAboutPage, canAskAboutPage])
 
   // Unmounting the bar strands focus on a removed node; the shell hands it back
   // to the page when it stops the find, which is where native focus is owned.
@@ -775,7 +851,8 @@ export function BrowserSession({
   // layout change (deferring to the next rAF made the native view trail a
   // live panel drag by a full frame). Viewport resize and captured scroll
   // fire pre-layout, so those defer to rAF for a clean measure. A one-second
-  // heartbeat renews the main-process visibility lease.
+  // heartbeat renews the main-process visibility lease while the window is
+  // visible; a hidden window releases it at once and reclaims it when shown.
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
@@ -821,7 +898,8 @@ export function BrowserSession({
       anchor: BrowserPanelAnchor | null,
       force: boolean
     ) => {
-      if (disposed) return
+      // An occlusion handshake can settle after the window hid; the lease stays released.
+      if (disposed || document.visibilityState === 'hidden') return
       setPanelVisible(true)
       const key = `${bounds.x}:${bounds.y}:${bounds.width}:${bounds.height}`
       if (force || key !== last) {
@@ -830,7 +908,14 @@ export function BrowserSession({
       }
     }
 
+    const releaseBounds = () => {
+      if (last === 'hidden') return
+      last = 'hidden'
+      reportBrowserPanelBounds(null, null, scopeId)
+    }
+
     const reportGeometry = (force: boolean) => {
+      if (document.visibilityState === 'hidden') return
       const rect = host.getBoundingClientRect()
       const bounds = {
         x: Math.round(rect.x),
@@ -847,10 +932,7 @@ export function BrowserSession({
         geometryOcclusionLease.assumeRevealed()
         void geometryOcclusionLease.setDesired(false)
         setPanelVisible(false)
-        if (last !== 'hidden') {
-          last = 'hidden'
-          reportBrowserPanelBounds(null, null, scopeId)
-        }
+        releaseBounds()
         return
       }
 
@@ -934,12 +1016,26 @@ export function BrowserSession({
     window.addEventListener('scroll', handleGeometryChange, true)
     window.addEventListener('focus', handleWindowFocus)
 
-    const heartbeatTimer = window.setInterval(
-      () => scheduleGeometryReport(true),
-      PANEL_HEARTBEAT_INTERVAL_MS
-    )
-
-    scheduleGeometryReport(true)
+    let heartbeatTimer: number | null = null
+    const syncHeartbeat = () => {
+      if (document.visibilityState === 'hidden') {
+        if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer)
+        heartbeatTimer = null
+        // An occlusion handshake still in flight must not report the rect from before the hide.
+        occlusionRequest++
+        releaseBounds()
+        return
+      }
+      if (heartbeatTimer === null) {
+        heartbeatTimer = window.setInterval(
+          () => scheduleGeometryReport(true),
+          PANEL_HEARTBEAT_INTERVAL_MS
+        )
+      }
+      scheduleGeometryReport(true)
+    }
+    document.addEventListener('visibilitychange', syncHeartbeat)
+    syncHeartbeat()
 
     return () => {
       disposed = true
@@ -949,7 +1045,8 @@ export function BrowserSession({
       window.removeEventListener('resize', handleGeometryChange)
       window.removeEventListener('scroll', handleGeometryChange, true)
       window.removeEventListener('focus', handleWindowFocus)
-      window.clearInterval(heartbeatTimer)
+      document.removeEventListener('visibilitychange', syncHeartbeat)
+      if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer)
       if (rafId !== null) {
         cancelAnimationFrame(rafId)
       }
@@ -967,14 +1064,40 @@ export function BrowserSession({
     if (!suggestionsVisible || suggestionQuery === null) return []
     const query = suggestionQuery.trim()
     const live = searchCompletions.query === query ? searchCompletions.values : []
-    return buildOmniboxSuggestions(suggestionCorpus, suggestionQuery, live)
-  }, [searchCompletions, suggestionCorpus, suggestionQuery, suggestionsVisible])
+    return buildOmniboxSuggestions(suggestionQuery, {
+      sites: suggestionCorpus,
+      tabs,
+      searchCompletions: live,
+      inlineAutocomplete,
+    })
+  }, [
+    inlineAutocomplete,
+    searchCompletions,
+    suggestionCorpus,
+    suggestionQuery,
+    suggestionsVisible,
+    tabs,
+  ])
 
-  useEffect(() => {
-    setActiveSuggestion(
-      initialUrlSuggestionIndex(suggestionOriginUrl, suggestions.length, suggestionQuery ?? '')
-    )
-  }, [suggestionOriginUrl, suggestionQuery, suggestions])
+  const activeIndex =
+    activeSuggestionKey === null
+      ? -1
+      : suggestions.findIndex((row) => omniboxSuggestionKey(row) === activeSuggestionKey)
+  const activeSuggestion = activeIndex < 0 ? null : activeIndex
+  const keyAt = (index: number | null) => {
+    const row = index === null ? undefined : suggestions[index]
+    return row ? omniboxSuggestionKey(row) : null
+  }
+
+  // A new query, or a change in which row means what was typed, re-picks the
+  // highlight; rows a background tab or a late completion add never move it.
+  // Before paint, so a typed character never flashes without its inline completion.
+  const initialHighlightKey = keyAt(
+    initialOmniboxHighlight(suggestions, suggestionQuery ?? '', suggestionOriginUrl)
+  )
+  useLayoutEffect(() => {
+    setActiveSuggestionKey(initialHighlightKey)
+  }, [suggestionOriginUrl, suggestionQuery, initialHighlightKey])
 
   // The suggestion list is renderer UI that extends over the native page.
   // Keep the page's exact captured frame underneath it while it is open so
@@ -1007,13 +1130,41 @@ export function BrowserSession({
     ? suggestions.length > 0
     : shouldOpenUrlSuggestions(activeOverlay, suggestions.length)
 
-  const navigateTo = (url: string) => {
-    sendBrowserPanelAction('navigate', { url }, scopeId)
+  const leadingSuggestion = suggestionsOpen && activeSuggestion === 0 ? suggestions[0] : undefined
+  const inlineCompletion =
+    leadingSuggestion?.kind === 'site' ? (leadingSuggestion.inlineCompletion ?? '') : ''
+  const typedValue = urlDraft ?? pageState?.url ?? ''
+  const pageAddress = urlDraft === null && pageState ? hostFirstUrl(pageState.url) : null
+
+  // The completion is selected after the caret, so the next keystroke replaces it.
+  useLayoutEffect(() => {
+    const input = urlInputRef.current
+    if (!inlineCompletion || !input || input.ownerDocument.activeElement !== input) return
+    input.setSelectionRange(typedValue.length, typedValue.length + inlineCompletion.length)
+  }, [inlineCompletion, typedValue])
+
+  const canStop = Boolean(pageState?.loading) && supportsBrowserPanelAction('stop')
+
+  const closeOmnibox = () => {
     setSuggestionsVisible(false)
     setSuggestionQuery(null)
-    setActiveSuggestion(null)
+    setActiveSuggestionKey(null)
     setSuggestionOriginUrl('')
     urlInputRef.current?.blur()
+  }
+
+  const navigateTo = (url: string) => {
+    sendBrowserPanelAction('navigate', { url }, scopeId)
+    closeOmnibox()
+  }
+
+  const openSuggestion = (suggestion: OmniboxSuggestion) => {
+    if (suggestion.kind !== 'tab') {
+      navigateTo(suggestion.url)
+      return
+    }
+    sendBrowserPanelAction('switch-tab', { tabId: suggestion.tabId }, scopeId)
+    closeOmnibox()
   }
 
   const submitUrl = () => {
@@ -1021,7 +1172,7 @@ export function BrowserSession({
     const highlighted =
       suggestionsOpen && activeSuggestion !== null ? suggestions[activeSuggestion] : undefined
     if (highlighted) {
-      navigateTo(highlighted.url)
+      openSuggestion(highlighted)
       return
     }
     const raw = (urlDraft ?? '').trim()
@@ -1045,8 +1196,10 @@ export function BrowserSession({
 
   return (
     <div ref={panelRef} className='flex h-full flex-col overflow-hidden'>
-      <div className='relative shrink-0 border-[var(--border)] border-b bg-[var(--bg)]'>
-        <div className='flex items-center gap-1 px-2.5 py-1.5'>
+      {/* In a narrow panel the address would shrink to a few characters, so the toolbar tightens,
+          drops the address's search icon, and leaves Ask about this page to the menu. */}
+      <div className='@container/browser-toolbar relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
+        <div className='flex items-center gap-1 px-2.5 py-1.5 @max-sm/browser-toolbar:gap-0.5 @max-sm/browser-toolbar:px-1.5'>
           <Button
             type='button'
             variant='ghost-secondary'
@@ -1073,11 +1226,11 @@ export function BrowserSession({
             type='button'
             variant='ghost-secondary'
             size='sm'
-            aria-label='Reload page'
+            aria-label={canStop ? 'Stop loading' : 'Reload page'}
             className='size-[30px] shrink-0 p-0'
-            onClick={() => sendBrowserPanelAction('reload', {}, scopeId)}
+            onClick={() => sendBrowserPanelAction(canStop ? 'stop' : 'reload', {}, scopeId)}
           >
-            <RefreshCw className='size-[14px]' />
+            {canStop ? <X className='size-[14px]' /> : <RefreshCw className='size-[14px]' />}
           </Button>
           {/* URL bar: Enter navigates the agent browser. */}
           <Popover
@@ -1086,7 +1239,7 @@ export function BrowserSession({
               if (open) return
               setSuggestionsVisible(false)
               setSuggestionQuery(null)
-              setActiveSuggestion(null)
+              setActiveSuggestionKey(null)
               urlInputRef.current?.blur()
             }}
             modal={false}
@@ -1096,10 +1249,18 @@ export function BrowserSession({
                 <ChipInput
                   ref={urlInputRef}
                   type='text'
-                  icon={Search}
+                  icon={AddressSearchIcon}
                   spellCheck={false}
                   aria-label='Search Google or enter a URL — press Enter'
-                  value={urlDraft ?? pageState?.url ?? ''}
+                  value={typedValue + inlineCompletion}
+                  displayValue={
+                    pageAddress ? (
+                      <>
+                        {pageAddress.host}
+                        <span className='text-[var(--text-muted)]'>{pageAddress.rest}</span>
+                      </>
+                    ) : null
+                  }
                   placeholder='Search Google or enter a URL'
                   autoComplete='off'
                   role='combobox'
@@ -1161,13 +1322,23 @@ export function BrowserSession({
                     omniboxPointerSelectionRef.current = null
                   }}
                   onChange={(event) => {
+                    const { nativeEvent } = event
+                    // A deletion means "what I typed", and an IME composition must
+                    // never have text written into it.
+                    setInlineAutocomplete(
+                      !(
+                        nativeEvent instanceof InputEvent &&
+                        (nativeEvent.isComposing ||
+                          /^(delete|insertComposition)/.test(nativeEvent.inputType))
+                      )
+                    )
                     setSuggestionsVisible(true)
                     setSuggestionQuery(event.target.value)
                     setSearchCompletions({ query: '', values: [] })
                     setUrlDraft(event.target.value)
                     // The old highlight pointed at a row that may no longer be
                     // in the list, let alone in the same position.
-                    setActiveSuggestion(null)
+                    setActiveSuggestionKey(null)
                   }}
                   onFocus={(event) => {
                     setUrlDraft((current) => current ?? pageState?.url ?? '')
@@ -1183,11 +1354,22 @@ export function BrowserSession({
                     setSuggestionsVisible(false)
                     setSuggestionQuery(null)
                     setUrlDraft(null)
-                    setActiveSuggestion(null)
+                    setActiveSuggestionKey(null)
                     setSuggestionOriginUrl('')
                   }}
                   onKeyDown={(event) => {
                     event.stopPropagation()
+                    if (
+                      canAskAboutPage &&
+                      hasPrimaryModifier(event) &&
+                      !event.altKey &&
+                      !event.shiftKey &&
+                      event.key.toLowerCase() === 'e'
+                    ) {
+                      event.preventDefault()
+                      askAboutPage()
+                      return
+                    }
                     // Keys during an IME composition edit the composed text, not the URL.
                     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -1195,11 +1377,13 @@ export function BrowserSession({
                       if (!suggestionsOpen) return
                       // Otherwise the caret jumps to either end of the text.
                       event.preventDefault()
-                      setActiveSuggestion((current) =>
-                        moveActiveIndex(
-                          current,
-                          event.key === 'ArrowDown' ? 1 : -1,
-                          suggestions.length
+                      setActiveSuggestionKey(
+                        keyAt(
+                          moveActiveIndex(
+                            activeSuggestion,
+                            event.key === 'ArrowDown' ? 1 : -1,
+                            suggestions.length
+                          )
                         )
                       )
                       return
@@ -1209,7 +1393,7 @@ export function BrowserSession({
                       // Back out one step at a time, as Chrome does: the
                       // highlight, then the edited text, then the omnibox.
                       if (activeSuggestion !== null) {
-                        setActiveSuggestion(null)
+                        setActiveSuggestionKey(null)
                       } else if ((urlDraft ?? '') !== (pageState?.url ?? '')) {
                         setUrlDraft(pageState?.url ?? '')
                         setSuggestionsVisible(false)
@@ -1227,21 +1411,20 @@ export function BrowserSession({
               align='start'
               side='bottom'
               sideOffset={4}
-              className='w-[var(--radix-popover-trigger-width)] p-1'
+              className='w-[max(var(--radix-popover-trigger-width),320px)] p-1'
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
+              // The omnibox backs out of Escape one step at a time itself; closing
+              // here first would blur it and skip those steps.
+              onEscapeKeyDown={(event) => event.preventDefault()}
               onInteractOutside={(event) => {
                 if (event.target === urlInputRef.current) event.preventDefault()
               }}
             >
               {suggestions.map((suggestion, index) => (
                 <PopoverItem
-                  key={
-                    suggestion.kind === 'site'
-                      ? `site:${suggestion.hostname}`
-                      : `search:${suggestion.query}`
-                  }
+                  key={omniboxSuggestionKey(suggestion)}
                   id={suggestionRowId(index)}
                   role='option'
                   aria-selected={index === activeSuggestion}
@@ -1249,13 +1432,27 @@ export function BrowserSession({
                   // Without this the input blurs first, which closes the list
                   // and the click lands on nothing.
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => navigateTo(suggestion.url)}
+                  onClick={() => openSuggestion(suggestion)}
                 >
                   <div className='flex w-full min-w-0 items-center gap-2'>
                     {suggestion.kind === 'search' ? (
                       <>
                         <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
-                        <span className='truncate'>{suggestion.query}</span>
+                        <OverflowText label={suggestion.query} className='min-w-0 flex-1' />
+                        <span className='shrink-0 text-[var(--text-muted)]'>Search Google</span>
+                      </>
+                    ) : suggestion.kind === 'tab' ? (
+                      <>
+                        <Favicon
+                          host={suggestion.hostname}
+                          className='size-4 shrink-0 rounded-[3px]'
+                          fallback={<Globe className='size-4 shrink-0 text-[var(--text-icon)]' />}
+                        />
+                        <OverflowText
+                          label={suggestion.title || suggestion.hostname}
+                          className='min-w-0 flex-1'
+                        />
+                        <span className='shrink-0 text-[var(--text-muted)]'>Switch to tab</span>
                       </>
                     ) : (
                       <BrowserSuggestionIcon suggestion={suggestion} />
@@ -1275,8 +1472,19 @@ export function BrowserSession({
               ))}
             </PopoverContent>
           </Popover>
-          {findOpen && (
-            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+          {canAskAboutPage && (
+            <Button
+              type='button'
+              variant='ghost-secondary'
+              size='sm'
+              aria-label='Ask about this page'
+              title={`Ask about this page (${formatShortcut('E')})`}
+              disabled={!hasPage}
+              className='size-[30px] shrink-0 p-0 @max-sm/browser-toolbar:hidden'
+              onClick={askAboutPage}
+            >
+              <MessageSquareText className='size-[14px]' />
+            </Button>
           )}
           <BrowserDownloads
             scopeId={scopeId}
@@ -1315,6 +1523,25 @@ export function BrowserSession({
                 Find in Page
                 <DropdownMenuShortcut>{formatShortcut('F')}</DropdownMenuShortcut>
               </DropdownMenuItem>
+              {canAskAboutPage && (
+                <DropdownMenuItem onSelect={afterToolbarClose(askAboutPage)} disabled={!hasPage}>
+                  Ask About This Page
+                  <DropdownMenuShortcut>{formatShortcut('E')}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+              )}
+              {activeTab && (activeTab.audible || activeTab.muted) && (
+                <DropdownMenuItem
+                  onSelect={afterToolbarClose(() =>
+                    sendBrowserPanelAction(
+                      'set-audio-muted',
+                      { tabId: activeTab.tabId, muted: !activeTab.muted },
+                      scopeId
+                    )
+                  )}
+                >
+                  {activeTab.muted ? 'Unmute Tab' : 'Mute Tab'}
+                </DropdownMenuItem>
+              )}
               <BrowserContinueSignInMenuItems
                 controller={continueSignIn}
                 afterClose={afterToolbarClose}
@@ -1356,6 +1583,12 @@ export function BrowserSession({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
+        {findOpen && (
+          <div className='flex justify-end border-t border-[var(--border)] px-2.5 py-1.5'>
+            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+          </div>
+        )}
         {themeNoticeVersion > 0 && (
           <BrowserThemeNotice key={themeNoticeVersion} scopeId={scopeId} />
         )}
@@ -1369,8 +1602,11 @@ export function BrowserSession({
         )}
         <BrowserLoadingBar loading={Boolean(pageState?.loading)} />
       </div>
-      {/* Host area: the real page is overlaid exactly on this rect. */}
-      <div ref={hostRef} className='relative flex-1 overflow-hidden bg-[var(--bg)]'>
+      {/* Host area: the real page is overlaid exactly on this rect, clear of the divider handle. */}
+      <div
+        ref={hostRef}
+        className='relative ml-[var(--chat-panel-native-inset,0px)] flex-1 overflow-hidden bg-[var(--bg)]'
+      >
         {panelSnapshot &&
           (snapshotLayer === 'modal' || !activeTabId || panelSnapshot.tabId === activeTabId) && (
             <BrowserPanelSnapshotImage
@@ -1382,9 +1618,7 @@ export function BrowserSession({
         {!pageState && (
           <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
             <Globe className='size-[18px] text-[var(--text-tertiary)]' />
-            <p className='text-[var(--text-muted)] text-small'>
-              Waiting for the browser session to start
-            </p>
+            <p className='text-small text-[var(--text-muted)]'>Starting browser...</p>
           </div>
         )}
         {showEmptyState && (
@@ -1405,6 +1639,18 @@ export function BrowserSession({
             focusRecovery={visible}
             onReload={() => sendBrowserPanelAction('reload', {}, scopeId)}
           />
+        )}
+        {panelVisible && displacedScopeId === scopeId && (
+          <section
+            aria-label='Browser in another window'
+            className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
+          >
+            <EmptyState
+              graphic={<Globe className='size-6 text-[var(--text-icon)]' aria-hidden='true' />}
+              title='In use by another window'
+              description='Click to use it in this window.'
+            />
+          </section>
         )}
       </div>
       <BrowserImportDialog

@@ -4,8 +4,8 @@ import {
 } from '@sim/workflow-code/catalog/canonical-index'
 import {
   BLOCK_DIMENSIONS,
-  CONTAINER_DIMENSIONS,
   clampNoteBlockTotalHeight,
+  CONTAINER_DIMENSIONS,
   getNoteBlockHeight,
 } from '@sim/workflow-renderer/dimensions'
 import { isNoteContentEmpty } from '@sim/workflow-renderer/note-content'
@@ -212,7 +212,7 @@ function getVisiblePreviewSubBlocks(block: BlockState): {
     // this filter has to agree with `workflow-block.tsx`'s or blocks lay out
     // with a phantom row of space.
     if (isToolInputOnlySubBlock(subBlock)) return false
-    if (isSubBlockHidden(subBlock)) return false
+    if (isSubBlockHidden(subBlock, { values: rawValues })) return false
 
     if (effectiveTrigger) {
       const isValidTriggerSubblock = isPureTriggerBlock

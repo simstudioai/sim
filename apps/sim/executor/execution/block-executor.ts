@@ -15,8 +15,10 @@ import { redactApiKeys } from '@/lib/core/security/redaction'
 import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { compactBlockOutput } from '@/lib/execution/payloads/serializer'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-values'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
+import { validateBlockType } from '@/lib/permission-groups/permission-check'
 import {
   containsUserFileWithMetadata,
   hydrateUserFilesWithBase64,
@@ -24,7 +26,6 @@ import {
 import { sanitizeInputFormat, sanitizeTools } from '@/lib/workflows/comparison/normalize'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { getBlock } from '@/blocks/registry'
-import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import {
   BlockType,
   buildResumeApiUrl,
@@ -38,6 +39,7 @@ import {
   isWorkflowBlockType,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
+import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
 import { isRetryableBlockError, resolveBlockRetryPolicy } from '@/executor/execution/block-retry'
 import type {
@@ -392,6 +394,7 @@ export class BlockExecutor {
           allowLargeValueWorkflowScope: blockCtx.allowLargeValueWorkflowScope,
           userId: blockCtx.userId,
           principal: blockCtx.principal,
+          reader: createToolFileReader(blockCtx),
           maxBytes: blockCtx.base64MaxBytes,
           preserveLargeValueMetadata: true,
         })) as NormalizedBlockOutput
@@ -910,7 +913,9 @@ export class BlockExecutor {
       )
     }
 
-    const hasErrorPort = this.hasErrorPortEdge(node)
+    // A refused pause fails its own run, or the caller would carry on past the approval. Only the
+    // pausing block throws this type itself; a block that called the workflow keeps its error port.
+    const hasErrorPort = this.hasErrorPortEdge(node) && !isChildWorkflowPauseError(error)
     if (hasErrorPort) {
       if (blockLog) {
         blockLog.errorHandled = true

@@ -7,10 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
+import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import {
   loadSlackAppConfiguration,
   resolveSlackAppCredentials,
-  slackBotCredentialVersion,
 } from '@/lib/slack-search/app-configuration'
 import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
 

@@ -1,3 +1,4 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { vi } from 'vitest'
 
 /**
@@ -102,16 +103,11 @@ function getEnvDefaultImpl(variable: string): string | undefined {
   return value === undefined ? undefined : String(value)
 }
 
-/** Mirrors the real `isFalsy` from `@/lib/core/config/env`. */
-const isFalsyImpl = (value: string | boolean | number | undefined): boolean =>
-  typeof value === 'string' ? value.toLowerCase() === 'false' || value === '0' : value === false
-
 /** Mirrors the real `envBoolean` from `@/lib/core/config/env`. */
 function envBooleanImpl(value: boolean | string | undefined | null): boolean | undefined {
   if (typeof value === 'boolean') return value
   if (value === undefined || value === null || value === '') return undefined
-  const normalized = String(value).trim().toLowerCase()
-  return normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on'
+  return isTruthyEnv(value)
 }
 
 /** Mirrors the real `envNumber` from `@/lib/core/config/env`. */
@@ -168,7 +164,6 @@ export function createEnvMock(overrides: Record<string, string | undefined> = {}
   return {
     env: envValues,
     getEnv: createMockGetEnv(envValues),
-    isFalsy: isFalsyImpl,
     envBoolean: envBooleanImpl,
     envNumber: envNumberImpl,
   }
@@ -189,7 +184,6 @@ export function createEnvMock(overrides: Record<string, string | undefined> = {}
 export const envMock = {
   env: mockEnvObject,
   getEnv: envMockFns.getEnv,
-  isFalsy: isFalsyImpl,
   envBoolean: envBooleanImpl,
   envNumber: envNumberImpl,
   /**

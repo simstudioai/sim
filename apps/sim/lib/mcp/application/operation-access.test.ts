@@ -63,7 +63,14 @@ describe('trusted MCP operation access', () => {
     const allowed = await loadMcpOperationAccess(principal, target)
     expect(allowed.allows('read')).toBe(true)
     expect(allowed.allows('write')).toBe(false)
-    expect(() => requireMcpOperationAccess(allowed, 'write')).toThrow('not permitted')
+    expect(() =>
+      requireMcpOperationAccess(allowed, {
+        principal,
+        workspaceId: 'workspace-1',
+        targetId: 'server-1',
+        name: 'write',
+      })
+    ).toThrow('not permitted')
   })
 
   it.each(['agent', 'mothership'])(

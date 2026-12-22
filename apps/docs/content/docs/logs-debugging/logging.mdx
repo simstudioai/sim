@@ -32,7 +32,7 @@ Select an entry to open **Log Details**. The run records its execution ID, workf
 
 ### Overview
 
-**Overview** shows run metadata and available **Workflow Input**, **Workflow Output**, and cost details. Current usage-ledger itemization can include **Base Run**, model and tool usage, and token totals. Older runs may have a total without itemized rows.
+**Overview** shows run metadata and available **Workflow Input**, **Workflow Output**, and cost details. Cost details can include **Base Run**, model and tool usage, and token totals. Some runs show only a total, without itemized rows.
 
 ### Trace
 
@@ -48,11 +48,11 @@ During manual or chat runs, the workflow builder's console highlights active blo
 
 Select **View Snapshot** to inspect the saved workflow structure, block configurations, and connections from that run, where available. Inspect its blocks and recorded inputs and outputs to compare the version that ran with your current draft.
 
-Some older migrated logs have no saved workflow state and show **Logged State Not Found**. A log's existence does not guarantee that a snapshot is available or that your access settings allow it.
+Some runs have no saved workflow state and show **Logged State Not Found**. A log's existence does not guarantee that a snapshot is available or that your access settings allow it.
 
 ## Retention
 
-Sim Cloud Free defaults to 30 days. Paid plans and billing-disabled deployments have no plan-based default log expiry. Organization or workspace policies can change effective retention; cleanup removes expired data rather than providing a recoverable archive. See [Data retention](/platform/enterprise/data-retention).
+On Sim Cloud, the **Free** plan defaults to 30 days. Paid plans and billing-disabled deployments have no plan-based default log expiry. Organization or workspace policies can change effective retention; cleanup removes expired data rather than providing a recoverable archive. See [Data retention](/platform/enterprise/data-retention).
 
 ## Related docs
 

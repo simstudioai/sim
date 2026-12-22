@@ -39,13 +39,13 @@ describe('Vision client', () => {
         {
           apiKey: 'secret',
           imageSource: 'https://images.example.com/a.png',
-          model: 'gemini-2.5-pro',
+          model: 'gemini-3.8-flash',
           prompt: 'Describe it',
           remoteImageResolvedIP: '203.0.113.10',
         },
         controller.signal
       )
-    ).resolves.toEqual({ content: 'A lighthouse', model: 'gemini-2.5-pro', tokens: 9 })
+    ).resolves.toEqual({ content: 'A lighthouse', model: 'gemini-3.8-flash', tokens: 9 })
 
     expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledWith(
       'https://images.example.com/a.png',
@@ -59,7 +59,7 @@ describe('Vision client', () => {
     )
     expect(mocks.generateContent).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-2.5-pro',
+        model: 'gemini-3.8-flash',
         config: { abortSignal: controller.signal },
         contents: [
           {
@@ -86,7 +86,7 @@ describe('Vision client', () => {
       analyzeVision({
         apiKey: 'secret',
         imageSource: 'https://images.example.com/a.png',
-        model: 'gemini-2.5-pro',
+        model: 'gemini-3.8-flash',
         prompt: 'Describe it',
         remoteImageResolvedIP: '203.0.113.10',
       })

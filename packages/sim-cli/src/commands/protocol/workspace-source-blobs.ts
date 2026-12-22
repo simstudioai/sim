@@ -50,8 +50,8 @@ import {
   type FileStat,
   fileStatOf,
   isMissing,
-  type StatDigest,
   sameFileStat,
+  type StatDigest,
   type Written,
 } from './source-dir'
 

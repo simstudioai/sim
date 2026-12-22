@@ -1,7 +1,6 @@
 import { vi } from 'vitest'
 
 const WORKSPACE_KEY_PATTERN = /^workspace\/([a-f0-9-]{36})\/(\d+)-([a-z0-9]+)-(.+)$/
-const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 
 /** Structural stand-in for the path fields of `WorkspaceFileRecord`. */
 interface MockWorkspaceFilePathFields {
@@ -95,12 +94,12 @@ function vfsPath(file: MockWorkspaceFilePathFields): string {
  * paths share these `vi.fn()`s).
  *
  * I/O functions are bare `vi.fn()`s. Pure helpers default to ports of the real logic:
- * `matchesWorkspaceFilePattern`, `parseWorkspaceFileKey`, `suffixedName` are faithful;
+ * `matchesWorkspaceFilePattern`, `suffixedName` are faithful;
  * the VFS helpers (`workspaceFileVfsPath`, `getSandboxWorkspaceFilePath`,
  * `parseChatUploadReference`, `findWorkspaceFileRecord`) percent-encode with
  * `encodeURIComponent` and split folder paths on `/` (no escaped-slash folder names).
  * `generateWorkspaceFileKey` is deterministic — `workspace/{workspaceId}/generated-{fileName}`
- * — which `parseWorkspaceFileKey` does not recognize (no timestamp/random segment).
+ * — which `matchesWorkspaceFilePattern` does not recognize (no timestamp/random segment).
  *
  * @example
  * ```ts
@@ -111,11 +110,6 @@ function vfsPath(file: MockWorkspaceFilePathFields): string {
  */
 export const workspaceFileManagerMockFns = {
   mockMatchesWorkspaceFilePattern: vi.fn(matchesWorkspaceFilePattern),
-  mockParseWorkspaceFileKey: vi.fn((key: string): string | null => {
-    if (!matchesWorkspaceFilePattern(key)) return null
-    const workspaceId = key.match(WORKSPACE_KEY_PATTERN)?.[1]
-    return workspaceId && UUID_PATTERN.test(workspaceId) ? workspaceId : null
-  }),
   mockGenerateWorkspaceFileKey: vi.fn(
     (workspaceId: string, fileName: string) => `workspace/${workspaceId}/generated-${fileName}`
   ),
@@ -192,7 +186,6 @@ export const workspaceFileManagerMock = {
   ContentVersionConflictError: MockContentVersionConflictError,
   WorkspaceFileKeyOwnershipError: MockWorkspaceFileKeyOwnershipError,
   matchesWorkspaceFilePattern: fns.mockMatchesWorkspaceFilePattern,
-  parseWorkspaceFileKey: fns.mockParseWorkspaceFileKey,
   generateWorkspaceFileKey: fns.mockGenerateWorkspaceFileKey,
   allocateUniqueWorkspaceFileName: fns.mockAllocateUniqueWorkspaceFileName,
   uploadWorkspaceFile: fns.mockUploadWorkspaceFile,

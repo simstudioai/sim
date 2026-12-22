@@ -12,8 +12,10 @@ import {
   AshbyIcon,
   AtlassianIcon,
   AttioIcon,
+  AutodeskIcon,
   AzureDataExplorerIcon,
   AzureIcon,
+  BambooHRIcon,
   BitbucketIcon,
   BoxCompanyIcon,
   BrexIcon,
@@ -43,6 +45,7 @@ import {
   DocuSignIcon,
   DropboxIcon,
   DubIcon,
+  DuoIcon,
   DynatraceIcon,
   ElevenLabsIcon,
   EmailBisonIcon,
@@ -53,6 +56,7 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
   GithubIcon,
@@ -73,6 +77,7 @@ import {
   GoogleSheetsIcon,
   GoogleTasksIcon,
   GoogleVaultIcon,
+  GoogleWorkspaceAdminIcon,
   GrafanaIcon,
   GrainIcon,
   GranolaIcon,
@@ -90,9 +95,12 @@ import {
   InstantlyIcon,
   IntercomIcon,
   IntuneIcon,
+  IruIcon,
   JamaIcon,
+  JamfIcon,
   JiraIcon,
   JotformIcon,
+  JumpCloudIcon,
   JupyterIcon,
   KalshiIcon,
   LangsmithIcon,
@@ -112,6 +120,7 @@ import {
   MicrosoftExcelIcon,
   MicrosoftIcon,
   MicrosoftOneDriveIcon,
+  MicrosoftOneNoteIcon,
   MicrosoftPlannerIcon,
   MicrosoftSharepointIcon,
   MicrosoftSqlIcon,
@@ -138,6 +147,7 @@ import {
   ProfoundIcon,
   PulseIcon,
   QdrantIcon,
+  QualysIcon,
   QuartrIcon,
   QuickBooksIcon,
   QuiverIcon,
@@ -216,6 +226,95 @@ export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[]
 
 const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedScopesEnabled)
 
+const ONEDRIVE_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'Files.Read',
+  'Files.ReadWrite',
+  'offline_access',
+]
+
+/**
+ * Reach drives the user does not own (shared folders, SharePoint libraries) by drive ID. Delegated,
+ * no admin consent, and available to personal accounts; optional so connections made before they
+ * were requested stay valid.
+ */
+const ONEDRIVE_SHARED_DRIVE_SCOPES = ['Files.Read.All', 'Files.ReadWrite.All']
+
+const MICROSOFT_AD_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'User.ReadWrite.All',
+  'Group.ReadWrite.All',
+  'GroupMember.ReadWrite.All',
+  'LicenseAssignment.Read.All',
+  'LicenseAssignment.ReadWrite.All',
+  'UserAuthenticationMethod.ReadWrite.All',
+  'AuditLog.Read.All',
+  'Application.Read.All',
+  'AppRoleAssignment.ReadWrite.All',
+  'RoleManagement.ReadWrite.Directory',
+  'Device.Read.All',
+  'Policy.Read.All',
+  'offline_access',
+]
+
+/**
+ * Microsoft Graph permissions that `User.ReadWrite.All` does not cover: setting a password
+ * profile, restoring or permanently deleting users, and risky users. Optional, so an account
+ * connected before Sim requested them stays valid; only Set Password, user restores, and the risky
+ * user tools fail for it until it is reconnected.
+ * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+ */
+const MICROSOFT_AD_OPTIONAL_SCOPES = [
+  'User-PasswordProfile.ReadWrite.All',
+  'User.DeleteRestore.All',
+  'IdentityRiskyUser.Read.All',
+  'IdentityRiskyUser.ReadWrite.All',
+]
+
+/**
+ * Excel's own grant. `Files.ReadWrite` covers only the signed-in user's own files and
+ * `Sites.Read.All` is read-only, so together they read SharePoint workbooks but cannot write them.
+ */
+const MICROSOFT_EXCEL_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'Files.Read',
+  'Files.ReadWrite',
+  'Sites.Read.All',
+  'offline_access',
+]
+
+/**
+ * Lets Excel write workbooks in SharePoint libraries the user can open. Optional, so an account
+ * connected before Sim requested it stays valid; only a SharePoint write fails for it, with an
+ * error that asks for a reconnect. User-consentable, like Word's grant of the same scope.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+ */
+const MICROSOFT_EXCEL_SHAREPOINT_WRITE_SCOPES = ['Files.ReadWrite.All']
+
+/**
+ * Scopes every Autodesk tool may rely on. Tools that need more name it in their own
+ * `requiredScopes`, so a connection made before an optional scope existed stays valid.
+ * @see https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/scopes/
+ */
+const AUTODESK_DEFAULT_TOOL_SCOPES = [
+  'data:read',
+  'data:write',
+  'data:create',
+  'data:search',
+  'account:read',
+  'viewables:read',
+]
+
+/** Scopes only some Autodesk tools need: Design Automation and OSS buckets. */
+const AUTODESK_OPTIONAL_SCOPES = ['code:all', 'bucket:create', 'bucket:read', 'bucket:delete']
+
 /**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
  * them stays valid; only those tools fail for it, with an error that asks for a reconnect.
@@ -224,6 +323,85 @@ const JIRA_SOFTWARE_READ_SCOPES = [
   'read:board-scope:jira-software',
   'read:project:jira',
   'read:sprint:jira-software',
+]
+
+const MICROSOFT_TEAMS_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'User.Read',
+  'Chat.Read',
+  'Chat.ReadWrite',
+  'Chat.ReadBasic',
+  'ChatMessage.Send',
+  'Channel.ReadBasic.All',
+  'ChannelMessage.Send',
+  'ChannelMessage.Read.All',
+  'ChannelMessage.ReadWrite',
+  'ChannelMember.Read.All',
+  'Group.Read.All',
+  'Group.ReadWrite.All',
+  'Team.ReadBasic.All',
+  'TeamMember.Read.All',
+  'offline_access',
+  'Files.Read',
+  'Sites.Read.All',
+]
+
+/**
+ * Lets a Teams message carry files, which Graph only accepts as references to items already in
+ * the sender's OneDrive. Optional, so a Teams account connected before Sim requested it stays
+ * valid; sending files from it fails with an error that asks for a reconnect.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-put-content
+ */
+const MICROSOFT_TEAMS_OPTIONAL_SCOPES = ['Files.ReadWrite']
+
+const OUTLOOK_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'Mail.ReadWrite',
+  'Mail.ReadBasic',
+  'Mail.Read',
+  'Mail.Send',
+  'Calendars.ReadWrite',
+  'offline_access',
+]
+
+/**
+ * Scopes for the automatic-reply, inbox-rule, category, and contact tools. None needs admin consent,
+ * and personal Microsoft accounts can grant all of them. The rule and category list endpoints accept
+ * only `MailboxSettings.Read`, not ReadWrite, so both mailbox-settings scopes are requested.
+ * Optional, so an Outlook account connected before Sim requested them stays valid.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+ */
+const OUTLOOK_OPTIONAL_SCOPES = [
+  'MailboxSettings.Read',
+  'MailboxSettings.ReadWrite',
+  'Contacts.ReadWrite',
+]
+
+const AIRTABLE_DEFAULT_TOOL_SCOPES = [
+  'data.records:read',
+  'data.records:write',
+  'schema.bases:read',
+  'user.email:read',
+  'webhook:manage',
+]
+
+/**
+ * Scopes of the record-comment tools and the table and field create/update tools. Optional, so an
+ * Airtable account connected before Sim requested them stays valid; only those tools fail for it,
+ * with an error that asks for a reconnect.
+ *
+ * @see https://airtable.com/developers/web/api/scopes
+ */
+const AIRTABLE_OPTIONAL_SCOPES = [
+  'data.recordComments:read',
+  'data.recordComments:write',
+  'schema.bases:write',
 ]
 
 const JIRA_DEFAULT_TOOL_SCOPES = [
@@ -271,6 +449,39 @@ const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:cmdb-schema:jira',
   'read:cmdb-type:jira',
   'read:cmdb-attribute:jira',
+]
+
+const GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/admin.directory.group',
+  'https://www.googleapis.com/auth/admin.directory.group.member',
+]
+
+/**
+ * The Groups Settings API scope, used only by Get and Update Settings. Optional and not requested
+ * at consent, so Google Groups connections keep their existing consent screen; a
+ * domain-wide-delegation service account mints it only for those two operations.
+ *
+ * @see https://developers.google.com/workspace/admin/groups-settings/auth
+ */
+const GOOGLE_GROUPS_SETTINGS_SCOPES = ['https://www.googleapis.com/auth/apps.groups.settings']
+
+const GOOGLE_WORKSPACE_ADMIN_DEFAULT_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+]
+
+/** Each Google Workspace Admin tool declares the one of these it needs. */
+const GOOGLE_WORKSPACE_ADMIN_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/admin.directory.user',
+  'https://www.googleapis.com/auth/admin.directory.user.security',
+  'https://www.googleapis.com/auth/admin.directory.orgunit',
+  'https://www.googleapis.com/auth/apps.licensing',
+  'https://www.googleapis.com/auth/admin.datatransfer',
+  'https://www.googleapis.com/auth/admin.reports.audit.readonly',
+  'https://www.googleapis.com/auth/admin.directory.device.mobile.readonly',
+  'https://www.googleapis.com/auth/admin.directory.device.chromeos.readonly',
 ]
 
 export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
@@ -543,12 +754,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'google-groups',
         icon: GoogleGroupsIcon,
         baseProviderIcon: GoogleIcon,
-        scopes: [
-          'https://www.googleapis.com/auth/userinfo.email',
-          'https://www.googleapis.com/auth/userinfo.profile',
-          'https://www.googleapis.com/auth/admin.directory.group',
-          'https://www.googleapis.com/auth/admin.directory.group.member',
-        ],
+        scopes: GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES,
+        defaultToolScopes: GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES,
+        optionalScopes: GOOGLE_GROUPS_SETTINGS_SCOPES,
         serviceAccountProviderId: 'google-service-account',
       },
       /**
@@ -584,6 +792,27 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
           'https://www.googleapis.com/auth/meetings.space.created',
           'https://www.googleapis.com/auth/meetings.space.readonly',
         ],
+        serviceAccountProviderId: 'google-service-account',
+      },
+      /**
+       * Its own service id, so Google Groups connections keep their scopes and nobody reconnects.
+       * Each tool asks only for its own scope: a domain-wide-delegation service account mints a
+       * token for just the call it makes, and an OAuth connection missing one admin scope is asked
+       * to reconnect only for the operations that use it.
+       */
+      'google-workspace-admin': {
+        name: 'Google Workspace Admin',
+        description:
+          'Manage Google Workspace users, sign-in security, org units, licenses, data transfers, devices, and audit logs.',
+        providerId: 'google-workspace-admin',
+        icon: GoogleWorkspaceAdminIcon,
+        baseProviderIcon: GoogleIcon,
+        scopes: [
+          ...GOOGLE_WORKSPACE_ADMIN_DEFAULT_TOOL_SCOPES,
+          ...GOOGLE_WORKSPACE_ADMIN_TOOL_SCOPES,
+        ],
+        defaultToolScopes: GOOGLE_WORKSPACE_ADMIN_DEFAULT_TOOL_SCOPES,
+        optionalScopes: GOOGLE_WORKSPACE_ADMIN_TOOL_SCOPES,
         serviceAccountProviderId: 'google-service-account',
       },
       'google-service-account': {
@@ -623,24 +852,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         icon: AzureIcon,
         baseProviderIcon: MicrosoftIcon,
         serviceAccountProviderId: 'microsoft-app-service-account',
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'User.ReadWrite.All',
-          'Group.ReadWrite.All',
-          'GroupMember.ReadWrite.All',
-          'LicenseAssignment.Read.All',
-          'LicenseAssignment.ReadWrite.All',
-          'UserAuthenticationMethod.ReadWrite.All',
-          'AuditLog.Read.All',
-          'Application.Read.All',
-          'AppRoleAssignment.ReadWrite.All',
-          'RoleManagement.ReadWrite.Directory',
-          'Device.Read.All',
-          'Policy.Read.All',
-          'offline_access',
-        ],
+        scopes: [...MICROSOFT_AD_DEFAULT_TOOL_SCOPES, ...MICROSOFT_AD_OPTIONAL_SCOPES],
+        defaultToolScopes: MICROSOFT_AD_DEFAULT_TOOL_SCOPES,
+        optionalScopes: MICROSOFT_AD_OPTIONAL_SCOPES,
       },
       'azure-data-explorer': {
         name: 'Azure Data Explorer',
@@ -675,14 +889,11 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         icon: MicrosoftExcelIcon,
         baseProviderIcon: MicrosoftIcon,
         scopes: [
-          'openid',
-          'profile',
-          'email',
-          'Files.Read',
-          'Files.ReadWrite',
-          'Sites.Read.All',
-          'offline_access',
+          ...MICROSOFT_EXCEL_DEFAULT_TOOL_SCOPES,
+          ...MICROSOFT_EXCEL_SHAREPOINT_WRITE_SCOPES,
         ],
+        defaultToolScopes: MICROSOFT_EXCEL_DEFAULT_TOOL_SCOPES,
+        optionalScopes: MICROSOFT_EXCEL_SHAREPOINT_WRITE_SCOPES,
       },
       'microsoft-intune': {
         name: 'Microsoft Intune',
@@ -701,21 +912,34 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
           'offline_access',
         ],
       },
+      'microsoft-onenote': {
+        name: 'Microsoft OneNote',
+        description: 'Connect to Microsoft OneNote and manage notebooks, sections, and pages.',
+        providerId: 'microsoft-onenote',
+        icon: MicrosoftOneNoteIcon,
+        baseProviderIcon: MicrosoftIcon,
+        /**
+         * Delegated only, with no service-account variant: Microsoft retired
+         * app-only access to the OneNote API on March 31, 2025.
+         *
+         * `Notes.ReadWrite` covers the signed-in user's own notebooks and works
+         * for personal Microsoft accounts. `Notes.ReadWrite.All` (group and
+         * SharePoint notebooks) is work or school only, and Microsoft does not
+         * document what consent does when a personal account is asked for it, so
+         * it is left out rather than risk personal sign-in.
+         *
+         * @see https://learn.microsoft.com/en-us/graph/integrate-with-onenote
+         * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+         */
+        scopes: ['openid', 'profile', 'email', 'Notes.ReadWrite', 'offline_access'],
+      },
       'microsoft-planner': {
         name: 'Microsoft Planner',
         description: 'Connect to Microsoft Planner and manage tasks.',
         providerId: 'microsoft-planner',
         icon: MicrosoftPlannerIcon,
         baseProviderIcon: MicrosoftIcon,
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'Group.ReadWrite.All',
-          'Group.Read.All',
-          'Tasks.ReadWrite',
-          'offline_access',
-        ],
+        scopes: ['openid', 'profile', 'email', 'Tasks.ReadWrite', 'offline_access'],
       },
       'microsoft-powerbi': {
         name: 'Power BI',
@@ -740,28 +964,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'microsoft-teams',
         icon: MicrosoftTeamsIcon,
         baseProviderIcon: MicrosoftIcon,
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'User.Read',
-          'Chat.Read',
-          'Chat.ReadWrite',
-          'Chat.ReadBasic',
-          'ChatMessage.Send',
-          'Channel.ReadBasic.All',
-          'ChannelMessage.Send',
-          'ChannelMessage.Read.All',
-          'ChannelMessage.ReadWrite',
-          'ChannelMember.Read.All',
-          'Group.Read.All',
-          'Group.ReadWrite.All',
-          'Team.ReadBasic.All',
-          'TeamMember.Read.All',
-          'offline_access',
-          'Files.Read',
-          'Sites.Read.All',
-        ],
+        scopes: [...MICROSOFT_TEAMS_DEFAULT_TOOL_SCOPES, ...MICROSOFT_TEAMS_OPTIONAL_SCOPES],
+        defaultToolScopes: MICROSOFT_TEAMS_DEFAULT_TOOL_SCOPES,
+        optionalScopes: MICROSOFT_TEAMS_OPTIONAL_SCOPES,
       },
       'microsoft-word': {
         name: 'Microsoft Word',
@@ -820,17 +1025,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
          *
          * @see https://learn.microsoft.com/en-us/graph/permissions-reference
          */
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'Mail.ReadWrite',
-          'Mail.ReadBasic',
-          'Mail.Read',
-          'Mail.Send',
-          'Calendars.ReadWrite',
-          'offline_access',
-        ],
+        scopes: [...OUTLOOK_DEFAULT_TOOL_SCOPES, ...OUTLOOK_OPTIONAL_SCOPES],
+        defaultToolScopes: OUTLOOK_DEFAULT_TOOL_SCOPES,
+        optionalScopes: OUTLOOK_OPTIONAL_SCOPES,
       },
       onedrive: {
         name: 'OneDrive',
@@ -838,7 +1035,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'onedrive',
         icon: MicrosoftOneDriveIcon,
         baseProviderIcon: MicrosoftIcon,
-        scopes: ['openid', 'profile', 'email', 'Files.Read', 'Files.ReadWrite', 'offline_access'],
+        scopes: [...ONEDRIVE_DEFAULT_TOOL_SCOPES, ...ONEDRIVE_SHARED_DRIVE_SCOPES],
+        defaultToolScopes: ONEDRIVE_DEFAULT_TOOL_SCOPES,
+        optionalScopes: ONEDRIVE_SHARED_DRIVE_SCOPES,
       },
       sharepoint: {
         name: 'SharePoint',
@@ -1016,13 +1215,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         serviceAccountProviderId: 'airtable-service-account',
         icon: AirtableIcon,
         baseProviderIcon: AirtableIcon,
-        scopes: [
-          'data.records:read',
-          'data.records:write',
-          'schema.bases:read',
-          'user.email:read',
-          'webhook:manage',
-        ],
+        scopes: [...AIRTABLE_DEFAULT_TOOL_SCOPES, ...AIRTABLE_OPTIONAL_SCOPES],
+        defaultToolScopes: AIRTABLE_DEFAULT_TOOL_SCOPES,
+        optionalScopes: AIRTABLE_OPTIONAL_SCOPES,
       },
     },
     defaultService: 'airtable',
@@ -1107,7 +1302,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       'manageengine-sdp': {
         name: 'ManageEngine ServiceDesk Plus',
         description:
-          'Manage ServiceDesk Plus Cloud requests, notes, problems, changes, assets, and knowledge base solutions. Connecting requires a Zoho account in the US data center — the authorize and token-exchange legs are pinned to accounts.zoho.com, and a Zoho access token is only valid in the data center that issued it.',
+          'Manage ServiceDesk Plus Cloud requests, notes, problems, changes, assets, and knowledge base solutions. Connecting requires a Zoho account in the US data center.',
         providerId: 'manageengine-sdp',
         icon: ManageEngineIcon,
         baseProviderIcon: ManageEngineIcon,
@@ -1211,6 +1406,43 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'dropbox',
+  },
+  bamboohr: {
+    name: 'BambooHR',
+    icon: BambooHRIcon,
+    services: {
+      bamboohr: {
+        name: 'BambooHR',
+        description: 'Read and update employees in BambooHR.',
+        providerId: 'bamboohr',
+        serviceAccountProviderId: 'bamboohr-service-account',
+        icon: BambooHRIcon,
+        baseProviderIcon: BambooHRIcon,
+        scopes: [
+          'openid',
+          'offline_access',
+          'public.user',
+          'employee',
+          'employee.write',
+          'employee:job',
+          'employee:job.write',
+          'employee_directory',
+          'field',
+          'report',
+          'user',
+          'webhooks',
+          'webhooks.write',
+          'time_off',
+          'time_off:requests',
+          'time_off:requests.write',
+          'employee:file',
+          'employee:file.write',
+          'hiring:applications',
+          'hiring:applications.write',
+        ],
+      },
+    },
+    defaultService: 'bamboohr',
   },
   shopify: {
     name: 'Shopify',
@@ -1856,6 +2088,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'vanta',
   },
+  qualys: {
+    name: 'Qualys',
+    icon: QualysIcon,
+    services: {
+      qualys: {
+        name: 'Qualys',
+        description:
+          'Read Qualys patch jobs, vulnerabilities, threat intelligence, and asset inventory.',
+        providerId: 'qualys',
+        serviceAccountProviderId: 'qualys-service-account',
+        authType: 'service_account',
+        icon: QualysIcon,
+        baseProviderIcon: QualysIcon,
+        scopes: [],
+      },
+    },
+    defaultService: 'qualys',
+  },
   helpscout: {
     name: 'Help Scout',
     icon: HelpScoutIcon,
@@ -1872,6 +2122,27 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'helpscout',
+  },
+  autodesk: {
+    name: 'Autodesk',
+    icon: AutodeskIcon,
+    services: {
+      autodesk: {
+        name: 'Autodesk',
+        description:
+          'Work with Autodesk Construction Cloud, BIM 360, and Autodesk Platform Services data.',
+        providerId: 'autodesk',
+        serviceAccountProviderId: 'autodesk-service-account',
+        authType: 'oauth',
+        icon: AutodeskIcon,
+        baseProviderIcon: AutodeskIcon,
+        // `openid` is consent-only: the userinfo endpoint answers 403 without it, and no tool needs it.
+        scopes: ['openid', ...AUTODESK_DEFAULT_TOOL_SCOPES, ...AUTODESK_OPTIONAL_SCOPES],
+        defaultToolScopes: AUTODESK_DEFAULT_TOOL_SCOPES,
+        optionalScopes: AUTODESK_OPTIONAL_SCOPES,
+      },
+    },
+    defaultService: 'autodesk',
   },
   hubspot: {
     name: 'HubSpot',
@@ -1927,6 +2198,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'jama',
   },
+  jamf: {
+    name: 'Jamf Pro',
+    icon: JamfIcon,
+    services: {
+      jamf: {
+        name: 'Jamf Pro',
+        description: 'Connect a Jamf Pro API client.',
+        providerId: 'jamf',
+        serviceAccountProviderId: 'jamf-service-account',
+        icon: JamfIcon,
+        baseProviderIcon: JamfIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'jamf',
+  },
   flow: {
     name: 'Flow Engineering',
     icon: FlowIcon,
@@ -1943,6 +2231,40 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'flow',
+  },
+  freshservice: {
+    name: 'Freshservice',
+    icon: FreshserviceIcon,
+    services: {
+      freshservice: {
+        name: 'Freshservice',
+        description: 'Manage tickets, service requests and approvals in Freshservice.',
+        providerId: 'freshservice',
+        serviceAccountProviderId: 'freshservice-service-account',
+        icon: FreshserviceIcon,
+        baseProviderIcon: FreshserviceIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'freshservice',
+  },
+  iru: {
+    name: 'Iru',
+    icon: IruIcon,
+    services: {
+      iru: {
+        name: 'Iru',
+        description: 'Find and manage devices, users, and blueprints in Iru (formerly Kandji).',
+        providerId: 'iru',
+        serviceAccountProviderId: 'iru-service-account',
+        icon: IruIcon,
+        baseProviderIcon: IruIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'iru',
   },
   coda: {
     name: 'Coda',
@@ -2011,6 +2333,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'kalshi',
+  },
+  duo: {
+    name: 'Duo',
+    icon: DuoIcon,
+    services: {
+      duo: {
+        name: 'Duo',
+        description: 'Confirm people with Duo and manage Duo users, phones, and groups.',
+        providerId: 'duo',
+        serviceAccountProviderId: 'duo-service-account',
+        icon: DuoIcon,
+        baseProviderIcon: DuoIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'duo',
   },
   splunk: {
     name: 'Splunk',
@@ -3763,6 +4102,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'okta',
+  },
+  jumpcloud: {
+    name: 'JumpCloud',
+    icon: JumpCloudIcon,
+    services: {
+      jumpcloud: {
+        name: 'JumpCloud',
+        description: 'Manage users, groups, and devices in JumpCloud.',
+        providerId: 'jumpcloud',
+        serviceAccountProviderId: 'jumpcloud-service-account',
+        icon: JumpCloudIcon,
+        baseProviderIcon: JumpCloudIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'jumpcloud',
   },
   infisical: {
     name: 'Infisical',

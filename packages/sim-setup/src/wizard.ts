@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process'
+import type { WizardMode } from './arguments'
 import { showBanner } from './banner'
 import { loadCheckContext, runChecks } from './checks'
 import { SETUP_CONTEXT } from './context'
 import { type Detection, runDetection } from './detect'
-import { archiveEnvFile, ROOT } from './env-files'
+import { ROOT } from './env-files'
 import { runComposeMode } from './modes/compose'
 import { runDevMode } from './modes/dev'
 import { runK8sMode } from './modes/k8s'
@@ -11,8 +12,6 @@ import { ensurePortsFree } from './ports'
 import * as p from './prompter'
 import { glyph, theme } from './theme'
 import { signupUrl } from './urls'
-
-type WizardMode = 'compose' | 'dev' | 'k8s'
 
 export interface WizardFlags {
   quick: boolean
@@ -28,6 +27,10 @@ async function handleExistingConfig(detection: Detection): Promise<'continue' | 
     .filter(([, exists]) => exists)
     .map(([target]) => (target === 'root' ? '.env' : `${target}/.env`))
   if (present.length === 0) return 'continue'
+  // Starting over has to delete the data volumes too: the new secrets would not open them.
+  p.log.info(
+    `To start over instead, run ${theme.command('npx sim-setup reset')}: it deletes the data volumes and archives .env.`
+  )
   const choice = await p.select({
     message: `Found existing config (${present.join(', ')}) — what should we do?`,
     options: [
@@ -37,21 +40,18 @@ async function handleExistingConfig(detection: Detection): Promise<'continue' | 
         label: 'Review and update',
         hint: 'walk the wizard with current values prefilled',
       },
-      { value: 'reset', label: 'Reset', hint: 'archive current .env files and start fresh' },
     ],
     initialValue: 'keep',
   })
   if (choice === 'keep') return 'doctor'
-  if (choice === 'reset') {
-    for (const target of ['sim', 'realtime', 'db', 'root'] as const) {
-      const backup = archiveEnvFile(target)
-      if (backup) p.log.step(`Archived ${backup}`)
-    }
-  }
   return 'continue'
 }
 
-const LOW_DOCKER_MEM_GB = 6
+/**
+ * docker-compose.prod.yml caps the app container at 8G. Docker reports a VM set
+ * to 8 GB as about 7.7 GiB, so the threshold sits just under it.
+ */
+const LOW_DOCKER_MEM_GB = 7.5
 const LOW_DISK_GB = 15
 
 async function selectMode(detection: Detection, flags: WizardFlags): Promise<WizardMode> {
@@ -89,8 +89,8 @@ async function selectMode(detection: Detection, flags: WizardFlags): Promise<Wiz
       },
       {
         value: 'k8s',
-        label: 'Kubernetes (helm)',
-        hint: `Test a production-style k8s deploy · ${k8sState}`,
+        label: 'Kubernetes (Helm)',
+        hint: `Test a production-style Kubernetes deploy · ${k8sState}`,
       },
     ],
     // Always Compose: it is the fastest path and the one most people want. A
@@ -109,7 +109,7 @@ function warnLowSpecs(detection: Detection, mode: WizardMode): void {
     dockerMemGb < LOW_DOCKER_MEM_GB
   ) {
     p.log.warn(
-      `Docker's VM has only ${dockerMemGb}GB of memory${mode === 'k8s' ? ' — pods will likely sit Pending or OOM' : ' — containers may OOM'}. Raise it in Docker Desktop → Settings → Resources (8GB+ recommended).`
+      `Docker's VM has only ${dockerMemGb}GB of memory${mode === 'k8s' ? ' — pods will likely sit Pending or OOM' : ' — containers may OOM'}. Raise it to at least 8GB in Docker Desktop → Settings → Resources.`
     )
   }
   if ((mode === 'compose' || mode === 'k8s') && freeDiskGb !== null && freeDiskGb < LOW_DISK_GB) {
@@ -125,6 +125,10 @@ async function finalVerify(): Promise<void> {
 }
 
 export async function runWizard(flags: WizardFlags): Promise<void> {
+  p.requireTerminal('The setup wizard', [
+    `run ${theme.command('npx sim-setup')} in a terminal; over SSH, connect with ssh -t`,
+    'to script an install, write .env yourself and follow https://docs.sim.ai/platform/self-hosting/docker',
+  ])
   // Detection is ~600ms of subprocess work and the banner is ~600ms of animation
   // with nothing to do — overlap them so the spinner below usually resolves at once.
   const detecting = runDetection()
@@ -134,9 +138,7 @@ export async function runWizard(flags: WizardFlags): Promise<void> {
   spin.start('Looking at what you already have…')
   const detection = await detecting
   spin.stop(
-    `Detected: docker ${detection.dockerRunning ? '✓' : '✗'} · postgres ${detection.postgresPortOpen ? '✓' : '✗'} · ` +
-      `${detection.shellLlmKeys.length} shell LLM key${detection.shellLlmKeys.length === 1 ? '' : 's'}` +
-      (detection.kubeContext ? ` · kube: ${detection.kubeContext}` : '')
+    `Detected: docker ${detection.dockerRunning ? '✓' : '✗'} · postgres ${detection.postgresPortOpen ? '✓' : '✗'} · ${detection.shellLlmKeys.length} shell LLM key${detection.shellLlmKeys.length === 1 ? '' : 's'}${detection.kubeContext ? ` · kube: ${detection.kubeContext}` : ''}`
   )
 
   if ((await handleExistingConfig(detection)) === 'doctor') {
@@ -177,7 +179,7 @@ export async function runWizard(flags: WizardFlags): Promise<void> {
   p.note(
     [
       mode === 'k8s' ? `port-forward, then open ${openUrl}` : `open ${openUrl}`,
-      'manage it:  npx sim-setup start · stop · update · status · logs',
+      `manage it:  npx sim-setup ${mode === 'compose' ? 'start · stop · update · status · logs' : 'start · stop · status · logs'}`,
       'check your setup:  npx sim-setup doctor',
       mode === 'dev' && !startDevNow ? `start Sim:  bun run ${devScript}` : null,
     ]
@@ -194,7 +196,7 @@ export async function runWizard(flags: WizardFlags): Promise<void> {
     // dev:full binds 3000 (app) and 3002 (realtime) — resolve any conflict
     // (e.g. another worktree's dev server) before starting, instead of spawning
     // a server that fails to bind. If the user leaves the ports, skip the start.
-    if (await ensurePortsFree([3000, 3002])) {
+    if ((await ensurePortsFree([3000, 3002])).length === 0) {
       const child = spawnSync('bun', ['run', devScript], { cwd: ROOT, stdio: 'inherit' })
       process.exitCode = child.status ?? 0
     } else {

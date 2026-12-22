@@ -14,45 +14,34 @@
 #     --values values-development.yaml \
 #     --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
 #     --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
+#     --set app.env.API_ENCRYPTION_KEY=$(openssl rand -hex 32) \
 #     --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 32) \
 #     --set app.env.CRON_SECRET=$(openssl rand -hex 32) \
 #     --set postgresql.auth.password=$(openssl rand -base64 24 | tr -d '/+=')
 
-# Global configuration
-global:
-  imageRegistry: "ghcr.io"
-
 # Main application
 app:
-  enabled: true
   # Resource allocation for development environment
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
-  
+
   # Development URLs
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    NEXT_PUBLIC_SOCKET_URL: "http://localhost:3002"
-    
+
     # Example secrets for development (replace with secure values for production)
     # For production, generate using: openssl rand -hex 32
     BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
     ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"  # dev only; must be 64 hex characters
     INTERNAL_API_SECRET: "dev-32-char-internal-secret-not-secure"
     CRON_SECRET: "dev-32-char-cron-secret-not-for-prod"
-
-    # Optional: API Key Encryption (leave empty for dev, encrypts API keys at rest)
-    # For production, generate 64-char hex using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional - if not set, API keys stored in plain text
+    API_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"  # dev only; 64 hex characters
 
 # Realtime service
 realtime:
-  enabled: true
   # Resource allocation for realtime WebSocket service in development
   resources:
     limits:
@@ -61,30 +50,14 @@ realtime:
     requests:
       memory: "1Gi"
       cpu: "500m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
 
-# Database migrations
-migrations:
-  enabled: true
-
-# PostgreSQL database
+# PostgreSQL database (the chart's pgvector/pgvector image)
 postgresql:
-  enabled: true
-  
   # Simple authentication for development
   auth:
     password: "postgres"
     database: simstudio
-  
-  # PostgreSQL with pgvector extension for vector operations
-  image:
-    repository: pgvector/pgvector
-    tag: pg17
-    pullPolicy: IfNotPresent
-  
+
   # Minimal resource allocation for development PostgreSQL
   resources:
     limits:
@@ -93,32 +66,19 @@ postgresql:
     requests:
       memory: "512Mi"
       cpu: "250m"
-  
+
   # Persistence disabled for easier development (data will be lost on restart)
   persistence:
     enabled: false
-  
-  # SSL/TLS disabled for local development
-  tls:
-    enabled: false
-  
+
   # Minimal PostgreSQL configuration for development
   config:
     maxConnections: 100
     sharedBuffers: "256MB"
     maxWalSize: "1GB"
-# Ollama AI models (disabled by default for development)
-ollama:
-  enabled: false
 
-# Ingress (disabled for development - use port-forward for local access)
-ingress:
-  enabled: false
+# Ingress stays off for development: use kubectl port-forward for local access.
 
 # Pod disruption budget (disabled for development)
 podDisruptionBudget:
-  enabled: false
-
-# Network policies (disabled for development)
-networkPolicy:
   enabled: false

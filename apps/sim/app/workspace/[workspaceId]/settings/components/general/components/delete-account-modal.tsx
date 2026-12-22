@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { formatQuotedNameList, normalizeEmail } from '@sim/utils/string'
 import { signOut } from '@/lib/auth/client'
+import { getDesktopBridge } from '@/lib/desktop'
 import { useAccountDeletionPlan, useDeleteAccount } from '@/hooks/queries/account-deletion'
 import { clearUserData } from '@/stores'
 
@@ -71,6 +72,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
            * must not strand the user on "Deleting..." forever. The redirect is a
            * full document load, which discards anything the cleanup missed.
            */
+          getDesktopBridge()?.signingOut?.()
           await Promise.race([
             Promise.allSettled([signOut(), clearUserData()]),
             sleep(SIGN_OUT_TIMEOUT_MS),
@@ -112,10 +114,10 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
     >
       {isBlocked ? (
         <div className='flex flex-col gap-2 px-2'>
-          <p className='text-[var(--text-primary)] text-sm'>Your account can’t be deleted yet:</p>
+          <p className='text-sm text-[var(--text-primary)]'>Your account can’t be deleted yet:</p>
           <ul className='flex list-disc flex-col gap-1 pl-4'>
             {blockers.map((blocker) => (
-              <li key={blocker.code} className='text-[var(--text-secondary)] text-sm'>
+              <li key={blocker.code} className='text-sm text-[var(--text-secondary)]'>
                 {blocker.message}
               </li>
             ))}
@@ -123,20 +125,20 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
         </div>
       ) : (
         <div className='flex flex-col gap-2 px-2'>
-          <p className='text-[var(--text-primary)] text-sm'>
+          <p className='text-sm text-[var(--text-primary)]'>
             This permanently deletes <span className='font-medium'>{email}</span> along with its
             workflows, chats, files, knowledge bases and credentials.{' '}
             <span className='text-[var(--text-error)]'>This cannot be undone.</span>
           </p>
           {toDelete.length > 0 && (
-            <p className='text-[var(--text-secondary)] text-sm'>
+            <p className='text-sm text-[var(--text-secondary)]'>
               {toDelete.length === 1 ? 'The workspace ' : 'The workspaces '}
               <span className='text-[var(--text-primary)]'>{names(toDelete)}</span> and everything
               in {toDelete.length === 1 ? 'it' : 'them'} will be deleted.
             </p>
           )}
           {toTransfer.length > 0 && (
-            <p className='text-[var(--text-secondary)] text-sm'>
+            <p className='text-sm text-[var(--text-secondary)]'>
               Billing for <span className='text-[var(--text-primary)]'>{names(toTransfer)}</span>{' '}
               moves to another admin. Nothing in {toTransfer.length === 1 ? 'it' : 'them'} changes.
             </p>

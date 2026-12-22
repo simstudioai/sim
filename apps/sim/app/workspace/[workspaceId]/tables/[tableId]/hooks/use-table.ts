@@ -20,7 +20,7 @@ import {
   useTable as useTableQuery,
 } from '@/hooks/queries/tables'
 import { countLoadedTableRows, hasMoreTableRows } from '@/hooks/queries/utils/table-rows-pagination'
-import { useWorkflowStates, useWorkflows } from '@/hooks/queries/workflows'
+import { useWorkflows, useWorkflowStates } from '@/hooks/queries/workflows'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 import type { BlockIconInfo, ColumnSourceInfo } from '../components/table-grid/types'

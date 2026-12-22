@@ -17,9 +17,9 @@ import { camel } from './derive'
 import { DEFAULT_PAGE_SIZE, defaultListLimit, OTHER_SPELLING_SOURCE } from './options'
 import { renameWarningOptions, warnRenamedFlag } from './renamed'
 import {
-  type BuiltRequest,
   bothSpellingsRefusal,
   buildRequest,
+  type BuiltRequest,
   cursorSlot,
   flagNameFor,
   flagSpecFor,
@@ -530,7 +530,7 @@ export async function executeOperation(
   const { client, profile } = connect(host)
   const hasWorkspaceField = Boolean(
     (operationSpec.query && PROFILE_INJECTED_FIELD in operationSpec.query) ||
-      (operationSpec.body && PROFILE_INJECTED_FIELD in operationSpec.body)
+    (operationSpec.body && PROFILE_INJECTED_FIELD in operationSpec.body)
   )
   const omitsWorkspace = commandSpec.allWorkspaces && requestFlags.allWorkspaces === true
   /**

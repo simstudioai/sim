@@ -6,10 +6,13 @@ import { isEqual } from 'es-toolkit'
 import type { UpdateConnectorBody } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { isContentEngineAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
+import {
+  readSourceSelectionLabels,
+  SOURCE_LABELS_KEY,
+} from '@/lib/knowledge/connectors/source-identity'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import { CREDENTIAL_REMOVED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
-import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
-import { readSourceSelectionLabels, SOURCE_LABELS_KEY } from '@/lib/sim-search/source-identity'
 import {
   derivedAclCapFieldIds,
   isConnectorFieldRequired,
@@ -312,7 +315,7 @@ export function useConnectorSettingsForm({
         })
       : undefined
   const accessSetupHint = missingAdminField
-    ? `Set ${missingAdminField.title} and save your settings before changing the connection method.`
+    ? `Set ${missingAdminField.title} and save before changing the connection method.`
     : undefined
   const accessComplete =
     searchSourceSupported &&
@@ -355,9 +358,11 @@ export function useConnectorSettingsForm({
     complete: permissionsComplete,
     dirty: permissionsDirty,
     input: permissionInput,
+    setDiscovery,
     reset: resetPermissions,
   } = gitlabPermissions
 
+  const organizationId = scope.kind === 'organization' ? scope.organizationId : undefined
   const handleSave = useCallback(() => {
     if (
       !searchSettingsAllowed ||
@@ -431,14 +436,29 @@ export function useConnectorSettingsForm({
       return
     }
 
+    const groupConfig = updates.sourceConfig ?? connector.sourceConfig
+    const discover =
+      showGitLabPermissions &&
+      organizationId &&
+      groupConfig.scope === 'group' &&
+      (updates.sourceConfig || updates.permissionConfig)
+    if (discover) updates.permissionConfig = permissionInput
     updateConnector(
-      { knowledgeBaseId, connectorId: connector.id, updates },
+      {
+        knowledgeBaseId,
+        connectorId: connector.id,
+        updates,
+        ...(discover
+          ? { organizationId, discoveryConfig: groupConfig, onDiscovery: setDiscovery }
+          : {}),
+      },
       {
         onSuccess: (updated) => {
           resetPermissions(updated.permissionConfig)
           onSaved(updated)
         },
         onError: (err) => {
+          if (err.name === 'AbortError') return
           logger.error('Failed to update connector', { error: err.message })
           setError(err.message)
         },
@@ -460,6 +480,8 @@ export function useConnectorSettingsForm({
     onSaved,
     permissionApiKey,
     permissionInput,
+    setDiscovery,
+    organizationId,
     permissionsComplete,
     permissionsDirty,
     persistedCanonicalModes,

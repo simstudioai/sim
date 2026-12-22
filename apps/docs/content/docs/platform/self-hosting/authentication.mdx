@@ -1,11 +1,10 @@
 ---
-title: Authentication
-description: Configure sign-in, registration, SSO, and Sim OAuth access
+title: Sign-in and email
+description: Configure sign-in, registration, SSO, Sim OAuth access, and transactional email
 ---
 
+import { Tabs, Tab } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
-
-Configure the deployment's public origin and shared session secret before choosing login providers or restricting registration.
 
 ## Required configuration
 
@@ -14,13 +13,13 @@ BETTER_AUTH_SECRET=<openssl rand -hex 32>
 NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 ```
 
-Replace the secret placeholder with the output of `openssl rand -hex 32`. Use your exact public origin, including scheme, with no trailing slash. Auth and the realtime server both use it.
+Use your exact public origin, including scheme, with no trailing slash. See [Secrets](/platform/self-hosting/security#secrets) for generating the secret.
 
 <Callout type="warn">
-  The app and realtime services must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
+  The app and realtime must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
 </Callout>
 
-If the deployment serves additional origins, list them explicitly. The app and the realtime server both trust them:
+List any additional origins the deployment serves; the app and realtime trust them:
 
 ```bash
 TRUSTED_ORIGINS=https://www.example.com,https://app.example.com
@@ -36,7 +35,9 @@ Email/password sign-in and signup are enabled by default. To require email verif
 EMAIL_VERIFICATION_ENABLED=true
 ```
 
-Verification is enforced only when a mail provider is configured. Test [email delivery](/platform/self-hosting/email) before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification. Without a provider, verification is not enforced and invitations and password-reset mail are not delivered.
+Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](#email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
+
+Chats and shared files with **SSO** access admit a signed-in visitor only when their email is verified. With verification off, a password account's email is verified the first time its owner signs in with Google, GitHub, or an SSO provider on that email's verified domain. Set up verification or at least one of those sign-in methods. Microsoft sign-in alone does not count as a way to verify, because Microsoft confirms an address only for some accounts. Where nothing can verify an address, these chats and files check only that it is on their allow-list, and Sim logs a warning each time one opens this way.
 
 ## Social login
 
@@ -48,7 +49,7 @@ These providers sign members in to Sim itself. Integration account connections u
 | GitHub | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `https://<host>/api/auth/callback/github` |
 | Microsoft | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | `https://<host>/api/auth/callback/microsoft` |
 
-Set both credentials to make a provider available on the login page. Microsoft is registered only when both values are present.
+Set both credentials to make a provider available on the login page. Microsoft is registered only when both values are present. With `MICROSOFT_TENANT_ID` set, Microsoft login signs in at that tenant, so only its accounts can sign in; see [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). Microsoft login is available only in Microsoft's global cloud: when `MICROSOFT_CLOUD` names a national cloud, it is turned off and members sign in with [SSO](/platform/enterprise/sso) or another method.
 
 To keep credentials for integrations while disabling the corresponding login method:
 
@@ -58,11 +59,11 @@ DISABLE_GITHUB_AUTH=true
 DISABLE_MICROSOFT_AUTH=true
 ```
 
-Google and Microsoft share their client credentials with integrations. Register their login callback alongside the integration callbacks on the same client; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
+Google and Microsoft share their client credentials with integrations. Register their login callback alongside the integration callbacks on the same client; see [Integrations and Sim Search](/platform/self-hosting/integrations-oauth).
 
 ## Control registration and sign-in [#controlling-who-can-sign-up]
 
-`REGISTRATION_MODE` decides who can create an account and whether email/password and email OTP work at all:
+`REGISTRATION_MODE` decides who can create an account and whether email/password and email OTP work at all. Sign-up is open until you set it, so create your own account first, then close it (on Compose, see [Create your account and close sign-up](/platform/self-hosting/docker#close-sign-up)):
 
 | `REGISTRATION_MODE` | New accounts | Email/password and email OTP sign-in |
 | --- | --- | --- |
@@ -74,7 +75,7 @@ Google and Microsoft share their client credentials with integrations. Register 
 
 In the `closed` modes, existing accounts can still sign in, including to accept workspace invitations. No mode affects accounts created by SSO on first sign-in or by SCIM provisioning. An unrecognized value closes self-serve registration (sign-in keeps working) and logs an error until you correct it.
 
-`REGISTRATION_MODE` replaces three variables. They still work and log a deprecation warning; set alongside `REGISTRATION_MODE`, the more restrictive setting wins:
+These deprecated variables still work and log a warning. Set alongside `REGISTRATION_MODE`, the more restrictive setting wins:
 
 | Deprecated variable | Equivalent |
 | --- | --- |
@@ -83,13 +84,11 @@ In the `closed` modes, existing accounts can still sign in, including to accept 
 | `EMAIL_PASSWORD_SIGNUP_ENABLED=false` (or `NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false`) | `no-email` |
 | `DISABLE_REGISTRATION=true` with `EMAIL_PASSWORD_SIGNUP_ENABLED=false` | `closed-no-email` |
 
-`NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false` used to only hide the email form in the browser. It now also turns off email/password and email OTP sign-in on the server for every account, existing ones included; set `REGISTRATION_MODE` explicitly to choose the behavior you want.
-
 The other sign-in controls:
 
 | Variable | Effect |
 | --- | --- |
-| `ALLOWED_LOGIN_DOMAINS` | Comma-separated email domain allowlist, such as `acme.com,acme.co.uk`. Applies to email/password and email OTP sign-in as well as email signup. |
+| `ALLOWED_LOGIN_DOMAINS` | Comma-separated email domain allowlist, such as `acme.com,acme.co.uk`. Applies to every signup and sign-in method, including social login and SSO. Subdomains must be listed separately. |
 | `ALLOWED_LOGIN_EMAILS` | Comma-separated address allowlist. An address or its domain may satisfy the allowlists. |
 | `BLOCKED_SIGNUP_DOMAINS` | Comma-separated blocked domains. Blocks signup, sign-in, and executions for addresses in those domains, including subdomains. |
 | `BLOCKED_EMAILS` | Comma-separated banned addresses. Blocks signup, sign-in, and executions. |
@@ -97,7 +96,7 @@ The other sign-in controls:
 | `BLOCKED_EMAIL_MX_HOSTS` | MX-host substrings to reject when MX validation is enabled. |
 
 <Callout type="warn">
-  Email allowlists do not filter first-time Google, GitHub, or Microsoft sign-in. To restrict social access, disable login providers you have not vetted or restrict membership through your identity provider and use SSO. MX validation applies only to email/password signup, not sign-in or email OTP. The `closed` registration modes and the blocked-domain/address controls also cover social accounts.
+  The allowlists are checked when an account is created and at each sign-in. Adding or narrowing one does not end sessions that are already open. Include the email domains of your SSO users, or they cannot sign in. The check trusts the address the sign-in method reports, so turn on email verification for password signup, and disable Microsoft login unless your app registration is limited to your own tenant and `MICROSOFT_TENANT_ID` names it. MX validation applies only to email/password signup, not sign-in or email OTP.
 </Callout>
 
 For example, an installation using SSO while allowing existing company email accounts to sign in can set:
@@ -108,11 +107,11 @@ REGISTRATION_MODE=no-email-signup
 SSO_ENABLED=true
 ```
 
-This does not restrict enabled social providers to `acme.com`. Configure or disable those login methods separately.
+This also restricts SSO and any enabled social provider to `acme.com` addresses.
 
 ## SSO (SAML and OIDC)
 
-For a standard billing-disabled self-hosted deployment, enable the enterprise suite:
+On a billing-disabled deployment, enable the enterprise suite:
 
 ```bash
 ENTERPRISE_ENABLED=true
@@ -124,7 +123,7 @@ Or enable SSO alone:
 SSO_ENABLED=true
 ```
 
-Restart the app after changing either. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
+Apply the change with `npx sim-setup restart` on Compose (or `docker compose up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
 
 Most other enterprise features read settings from the organization that owns a workspace. Set `INSTANCE_ORG_NAME` to place new members in one organization, or provision organizations through the Admin API. See [SSO](/platform/enterprise/sso) and [Self-hosted enterprise features](/platform/enterprise/self-hosted) for provider setup, organization patterns, and billing-enabled behavior.
 
@@ -138,17 +137,160 @@ AUTH_TRUSTED_PROXIES=10.0.0.0/24,192.0.2.10
 
 Use your proxy addresses or CIDRs. Better Auth reads `X-Forwarded-For` from right to left, skips trusted proxies, and uses the first untrusted address for session records and IP checks. A range that also trusts client traffic defeats this boundary. See [Security](/platform/self-hosting/security).
 
+## Email [#email]
+
+Sim sends workspace invitations, email verification, password resets, and notifications through a mail provider, from a sender address that provider is authorized to send as.
+
+<Callout type="warn">
+  Without a mail provider, Sim skips delivery and reports success. It logs only the warning `Email not sent: no email service configured`, with no recipient, subject, or body. Invitations and password resets do not arrive and cannot be recovered.
+</Callout>
+
+### Provider selection
+
+There is no provider-selection flag. Every configured, usable provider participates in this fallback order:
+
+**Resend → AWS SES → SMTP → Azure Communication Services → Gmail**
+
+The first provider handles normal traffic. Later providers are tried only after a failure. Configure a single provider or verify the sender and permissions for every fallback you enable.
+
+### Shared settings
+
+| Variable | Behavior |
+| --- | --- |
+| `FROM_EMAIL_ADDRESS` | Sender, such as `Sim <noreply@example.com>`. |
+| `EMAIL_DOMAIN` | When the sender is unset, use `noreply@EMAIL_DOMAIN`. |
+
+### Configure a provider [#providers]
+
+<Tabs items={['Resend', 'AWS SES', 'SMTP', 'Azure ACS', 'Gmail']}>
+<Tab value="Resend">
+
+```bash
+RESEND_API_KEY=re_...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Verify your sending domain and add Resend's DNS records before production delivery. See [Resend domain setup](https://resend.com/docs/dashboard/domains/introduction).
+
+</Tab>
+<Tab value="AWS SES">
+
+```bash
+AWS_SES_REGION=us-east-1
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Credentials use the AWS default provider chain: environment/shared configuration, ECS/EKS roles, EC2 instance profile, or SSO. For EKS, an IRSA role can provide `ses:SendEmail` and `ses:SendRawEmail` without static keys. Verify your sending identity and configure DKIM in the chosen SES region.
+
+<Callout type="warn">
+  New SES accounts start in a region-specific sandbox and can send only to verified recipients or the mailbox simulator. Request production access before inviting unverified recipients. See [SES sandbox restrictions](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html).
+</Callout>
+
+</Tab>
+<Tab value="SMTP">
+
+Use a reachable relay such as Postfix, SendGrid, Mailgun, Google Workspace SMTP relay, or a local test relay:
+
+```bash
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=apikey
+SMTP_PASS=...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Set both `SMTP_USER` and `SMTP_PASS` for authenticated relays, or omit both for an unauthenticated relay. Port 465 enables implicit TLS automatically. Leave `SMTP_SECURE` unset for port 587/STARTTLS; forcing implicit TLS there prevents connection. Port 25 uses a non-implicit-TLS connection.
+
+Sim derives its EHLO hostname from `NEXT_PUBLIC_APP_URL`. If the relay needs another identity, set `SMTP_EHLO_NAME` to a fully qualified hostname it accepts.
+
+For a Google Workspace IP-authorized relay:
+
+```bash
+SMTP_HOST=smtp-relay.gmail.com
+SMTP_PORT=587
+```
+
+Configure the relay in Workspace administration to accept the deployment's public egress IP and permitted senders. This path does not require a service-account key or domain-wide delegation. If a stable IP is unavailable, consider authenticated SMTP or the Gmail API path. See [Google SMTP relay settings](https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google).
+
+</Tab>
+<Tab value="Azure ACS">
+
+```bash
+AZURE_ACS_CONNECTION_STRING=endpoint=https://...;accesskey=...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Provision an Email Communication Service, verify its sending domain, and link that domain to the Communication Service. Use a sender from the linked domain. See [Azure's email-domain connection guide](https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/connect-email-communication-resource).
+
+</Tab>
+<Tab value="Gmail">
+
+Use a service account to impersonate a Google Workspace sender:
+
+```bash
+GMAIL_CREDENTIALS_JSON='{"type":"service_account",...}'
+GMAIL_SENDER=noreply@yourdomain.com
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+1. Enable Gmail API in the Google Cloud project.
+2. Create a service account, enable domain-wide delegation, and download its JSON key.
+3. In Workspace administration, open **Security → Access and data control → API controls → Domain-wide delegation → Add new**. Add the service account's numeric `client_id` with `https://www.googleapis.com/auth/gmail.send`.
+4. Set `GMAIL_SENDER` to the Workspace user to impersonate. See [Google service-account credentials](https://developers.google.com/workspace/guides/create-credentials).
+
+<Callout type="warn">
+  `FROM_EMAIL_ADDRESS` must match `GMAIL_SENDER` or a registered alias. Gmail can rewrite an unrecognized sender even when delivery succeeds.
+</Callout>
+
+Check [Google's sending limits](https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace) against your volume.
+
+</Tab>
+</Tabs>
+
+### Apply configuration
+
+On Compose, run `npx sim-setup add email` to choose a provider and write its credentials to `.env` (add `FROM_EMAIL_ADDRESS` yourself), or edit `.env` directly, then run `npx sim-setup restart`.
+
+For a source checkout, save them in `apps/sim/.env` and restart the app.
+
+On Kubernetes, add the credentials through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) and restart the app pods.
+
+### Verify delivery [#verifying]
+
+Invite a test member from workspace settings, confirm the message arrives, and accept it. If verification is required, also test a new account's verification message and a password reset.
+
+A skipped send logs a warning, which appears only at `LOG_LEVEL=WARN` or lower; see [Logs](/platform/self-hosting/scaling#logs).
+
+```bash
+kubectl logs -n simstudio -l app.kubernetes.io/component=app --tail=100 | grep -i mail
+```
+
+For Compose, use `docker compose logs simstudio`.
+
+### Troubleshooting
+
+| Failure | Action |
+| --- | --- |
+| `Email not sent: no email service configured` | Sim skipped delivery. Configure a usable provider. |
+| Provider error | Check that provider's credentials, sender, permissions, and quotas. Later configured providers may be tried. |
+| Provider accepted, no message | Check its delivery status, recipient filtering, SPF, DKIM, and DMARC. |
+| Gmail `unauthorized_client` or delegation denied | Match the JSON `client_id` to the Workspace delegation entry and confirm the exact `gmail.send` scope and impersonated user. |
+| Sender rejected or rewritten | Match the verified sender/domain; for Gmail, use the impersonated sender or its registered alias. |
+| SES rejects an unverified recipient | Request production access in the configured region. |
+| SMTP connection fails | Check host/port, reachability, matching username/password, and implicit TLS versus STARTTLS. |
+| SMTP rejects EHLO, such as `421-4.7.0` | Set `SMTP_EHLO_NAME` to a dotted hostname accepted by the relay. By default, Sim derives the name from `NEXT_PUBLIC_APP_URL`. |
+
 ## Sign in with Sim
 
 Sim also acts as an OAuth 2.0 authorization server, using authorization code with PKCE. It supports API authorization rather than OpenID Connect identity: it does not issue ID tokens. See [CLI authentication](/cli/authentication).
 
 Access tokens are opaque and last one hour. Refresh tokens rotate on use, and each login has a fixed thirty-day lifetime that refresh does not extend. Validation checks current grants: revoking access under **Settings → General → Authorized apps** stops the app on its next request. Scheduled token cleanup runs independently of sign-in activity.
 
-`DISABLE_AUTH=true` disables OAuth sign-in and discovery because these require a real member session. Older servers without OAuth support return `404` from `/.well-known/oauth-authorization-server`; the CLI can fall back to pairing-code login.
+`DISABLE_AUTH=true` disables OAuth sign-in and discovery because these require a real member session.
 
 ### Client registration [#registering-an-app]
 
-MCP clients can use the public registration endpoint at `/api/auth/oauth2/register`. It accepts reviewed callback formats, requires PKCE, and accepts at most 10 redirect URIs in a JSON body capped at 32 KiB. Its per-IP bucket holds 20 registration tokens and refills 20 each minute. Registration grants no resource access by itself. Members must consent, and each MCP grant is narrowed to the API or Search resource it addresses.
+MCP clients can use the public registration endpoint at `/api/auth/oauth2/register`. It accepts reviewed callback formats and requires PKCE. Registration is rate-limited per IP and grants no access by itself. Members must consent, and each MCP grant is narrowed to the API or Search resource it addresses.
 
 The available scopes are `offline_access`, `api:read`, `api:write`, and `search:read`. API and Search resource scope families remain distinct. Public registration permits HTTPS callbacks, loopback HTTP callbacks, and the explicitly supported Cursor native callback; it does not accept arbitrary custom URI schemes.
 
@@ -168,11 +310,9 @@ Add `OAUTH_CLIENT_PUBLIC=true` for a native or CLI app that cannot keep a secret
 
 Operator-registered redirect URIs must use HTTPS or HTTP on a loopback address. They match exactly, except that loopback callbacks may use any port.
 
-### Authorization and upgrades
+### Authorization [#authorization-and-upgrades]
 
 Organization admins can restrict **OAuth App Access** under **Credentials & Access** in [permission groups](/platform/enterprise/access-control). Workspace requests use the group governing that workspace; authorization, issuance, refresh, and account-level billing/audit reads use the organization's default group. **CLI Access** also applies to the Sim CLI. Members can still inspect and revoke existing grants when OAuth app access is restricted.
-
-Apply database migrations before a new app version. When upgrading from a version without the OAuth token-family lifecycle, drain older app instances before accepting OAuth traffic so all instances enforce the same refresh and revocation rules.
 
 ## Disable authentication [#disabling-authentication-entirely]
 
@@ -180,7 +320,7 @@ Apply database migrations before a new app version. When upgrading from a versio
 DISABLE_AUTH=true
 ```
 
-`DISABLE_AUTH` accepts `true`, `TRUE`, or `1`.
+`DISABLE_AUTH` accepts `true`, `1`, `yes`, or `on`, in any case. Every on/off setting reads values the same way: those four mean on, and `false`, `0`, `no`, and `off` mean off.
 
 Requests use a shared anonymous session.
 
@@ -198,10 +338,9 @@ Requests use a shared anonymous session.
 
 ## Verify authentication
 
-Sign out and sign back in at the public origin, then open a workflow in two browser windows and confirm edits propagate. Test each enabled login method. If verification is required, create a test account and confirm the message arrives and the verification succeeds. Use [Verify your install](/platform/self-hosting/verify) for deployment checks.
+Test each enabled login method at the public origin. If verification is required, create a test account and confirm the message arrives and verification succeeds. For the rest, see [Go to production](/platform/self-hosting/production).
 
 ## Related docs
 
-- [Email](/platform/self-hosting/email)
-- [Integrations and OAuth](/platform/self-hosting/integrations-oauth)
+- [Integrations and Sim Search](/platform/self-hosting/integrations-oauth)
 - [Verified domains](/platform/enterprise/verified-domains)

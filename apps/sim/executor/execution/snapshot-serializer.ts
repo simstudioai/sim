@@ -281,6 +281,7 @@ function buildExecutionSnapshot(
      * `null` is the actorless run and must survive as `null`, not as absence.
      */
     capabilityGovernedUserId: metadataFromContext?.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: metadataFromContext?.capabilityGovernedHoldsGrants,
     principal,
     billingAttribution: metadataFromContext?.billingAttribution,
     sessionUserId: metadataFromContext?.sessionUserId,
@@ -310,6 +311,7 @@ function buildExecutionSnapshot(
     stopAfterBlockId: metadataFromContext?.stopAfterBlockId,
     /** A resume by someone other than the run's person stays on the run for every later segment. */
     resumedBy: metadataFromContext?.resumedBy,
+    slackAsk: metadataFromContext?.slackAsk,
   }
 
   const snapshot = new ExecutionSnapshot(

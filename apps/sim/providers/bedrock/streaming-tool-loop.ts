@@ -1,4 +1,17 @@
-import { prepareConversationGeneration } from '@/providers/conversation-generation'
+import {
+  type BedrockRuntimeClient,
+  type ContentBlock,
+  type ConversationRole,
+  type ConverseCommandInput,
+  ConverseStreamCommand,
+  type Message as BedrockMessage,
+  type SystemContentBlock,
+  type TokenUsage,
+  type Tool,
+  type ToolConfiguration,
+  type ToolResultBlock,
+  type ToolUseBlock,
+} from '@aws-sdk/client-bedrock-runtime'
 /**
  * Live Bedrock ConverseStream tool loop.
  *
@@ -7,31 +20,25 @@ import { prepareConversationGeneration } from '@/providers/conversation-generati
  * deltas and a `turn_end` event classifies each turn, so the pump projects
  * only final-turn text to the answer channel. Abort → cancelled.
  */
-
-import {
-  type Message as BedrockMessage,
-  type BedrockRuntimeClient,
-  type ContentBlock,
-  type ConversationRole,
-  ConverseStreamCommand,
-  type SystemContentBlock,
-  type TokenUsage,
-  type Tool,
-  type ToolConfiguration,
-  type ToolResultBlock,
-  type ToolUseBlock,
-} from '@aws-sdk/client-bedrock-runtime'
 import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
 import {
+  addBedrockUsage,
+  buildBedrockUsageCost,
+  buildBedrockUsageTokens,
+  createBedrockUsageAccumulator,
+  toBedrockConversationUsage,
+} from '@/providers/bedrock/usage'
+import {
   checkForForcedToolUsage,
   generateToolUseId,
+  getBedrockReasoningText,
   getBedrockStreamError,
   supportsToolResultStatus,
-  toBedrockConversationUsage,
 } from '@/providers/bedrock/utils'
+import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
@@ -40,13 +47,13 @@ import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-events'
 import {
   isAbortError,
-  type StreamingToolLoopComplete,
   settleOpenTools,
+  type StreamingToolLoopComplete,
   terminateToolLoop,
 } from '@/providers/streaming-tool-loop-shared'
 import { enrichLastModelSegment } from '@/providers/trace-enrichment'
 import type { ProviderRequest, TimeSegment } from '@/providers/types'
-import { calculateCost, prepareToolExecution, sumToolCosts } from '@/providers/utils'
+import { prepareToolExecution, sumToolCosts } from '@/providers/utils'
 
 export interface CreateBedrockStreamingToolLoopStreamOptions {
   client: BedrockRuntimeClient
@@ -55,6 +62,8 @@ export interface CreateBedrockStreamingToolLoopStreamOptions {
   messages: BedrockMessage[]
   system?: SystemContentBlock[]
   inferenceConfig: { temperature?: number; maxTokens?: number }
+  /** Model-specific fields such as Claude's thinking configuration, sent on every turn. */
+  additionalModelRequestFields?: ConverseCommandInput['additionalModelRequestFields']
   bedrockTools: Tool[]
   toolChoice: ToolConfiguration['toolChoice']
   logger: Logger
@@ -151,6 +160,9 @@ async function drainBedrockTurn(
         if (delta.reasoningContent.redactedContent) {
           reasoning.redacted.push(delta.reasoningContent.redactedContent)
         }
+        if (delta.reasoningContent.text) {
+          controller.enqueue({ type: 'thinking_delta', text: delta.reasoningContent.text })
+        }
       }
       if (delta?.text) {
         text += delta.text
@@ -239,6 +251,7 @@ export function createBedrockStreamingToolLoopStream(
     messages: initialMessages,
     system,
     inferenceConfig,
+    additionalModelRequestFields,
     bedrockTools,
     logger,
     timeSegments,
@@ -270,25 +283,22 @@ export function createBedrockStreamingToolLoopStream(
       let modelTime = 0
       let toolsTime = 0
       let firstResponseTime = 0
-      const tokens = { input: 0, output: 0, total: 0 }
-      let costInput = 0
-      let costOutput = 0
-      let costTotal = 0
-      let latestPricing: ReturnType<typeof calculateCost>['pricing'] | undefined
+      const usage = createBedrockUsageAccumulator(request.model)
       const toolCalls: unknown[] = []
       const toolResults: Record<string, unknown>[] = []
       const openToolStarts = new Map<string, string>()
       const reportProgress = () => {
         const toolCost = sumToolCosts(toolResults)
+        const cost = buildBedrockUsageCost(usage)
         onComplete({
           content,
-          tokens,
+          tokens: buildBedrockUsageTokens(usage),
           cost: {
-            input: costInput,
-            output: costOutput,
+            input: cost.input,
+            output: cost.output,
             toolCost: toolCost || undefined,
-            total: costTotal + toolCost,
-            pricing: latestPricing,
+            total: cost.total + toolCost,
+            pricing: cost.pricing,
           },
           toolCalls:
             toolCalls.length > 0 ? { list: toolCalls, count: toolCalls.length } : undefined,
@@ -325,6 +335,7 @@ export function createBedrockStreamingToolLoopStream(
               messages: currentMessages,
               system: system && system.length > 0 ? system : undefined,
               inferenceConfig,
+              ...(additionalModelRequestFields ? { additionalModelRequestFields } : {}),
               toolConfig,
             })
           )
@@ -353,15 +364,10 @@ export function createBedrockStreamingToolLoopStream(
             duration: thisModelTime,
           })
 
-          tokens.input += drained.inputTokens
-          tokens.output += drained.outputTokens
-          tokens.total += drained.inputTokens + drained.outputTokens
-
-          const turnCost = calculateCost(request.model, drained.inputTokens, drained.outputTokens)
-          costInput += turnCost.input
-          costOutput += turnCost.output
-          costTotal += turnCost.total
-          latestPricing = turnCost.pricing
+          addBedrockUsage(usage, drained)
+          const turnUsage = createBedrockUsageAccumulator(request.model)
+          addBedrockUsage(turnUsage, drained)
+          const turnCost = buildBedrockUsageCost(turnUsage)
 
           /**
            * Only execute tools when the model actually stopped to call them.
@@ -422,8 +428,10 @@ export function createBedrockStreamingToolLoopStream(
             { requestHistory: currentMessages }
           )
 
+          const thinkingContent = getBedrockReasoningText(assistantMessage.content ?? [])
           enrichLastModelSegment(timeSegments, {
             assistantContent: drained.text || undefined,
+            thinkingContent: thinkingContent || undefined,
             toolCalls:
               assembledToolUses.length > 0
                 ? assembledToolUses.map((t) => ({
@@ -433,11 +441,7 @@ export function createBedrockStreamingToolLoopStream(
                   }))
                 : undefined,
             finishReason: drained.stopReason,
-            tokens: {
-              input: drained.inputTokens,
-              output: drained.outputTokens,
-              total: drained.inputTokens + drained.outputTokens,
-            },
+            tokens: buildBedrockUsageTokens(turnUsage),
             cost: {
               input: turnCost.input,
               output: turnCost.output,

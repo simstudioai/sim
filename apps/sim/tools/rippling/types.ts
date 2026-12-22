@@ -1,4 +1,4 @@
-import type { OutputProperty } from '@/tools/types'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 /** Worker fields beyond the core profile: later-documented ids and dates, plus objects filled by `expand` */
 export const WORKER_DETAIL_OUTPUT_PROPERTIES = {
@@ -411,6 +411,234 @@ export const OBJECT_CATEGORY_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Category name' },
   description: { type: 'string', description: 'Description' },
 } as const satisfies Record<string, OutputProperty>
+
+/** Worker change event types (Worker Changes API) */
+export const WORKER_CHANGE_EVENT_TYPES = [
+  'HIRE',
+  'CHANGE',
+  'SCHEDULED_CHANGE',
+  'OFFBOARD',
+  'SCHEDULED_OFFBOARD',
+  'IMPORT',
+  'UNDO',
+  'EFFECTIVE_DATE_AMENDMENT',
+] as const
+
+/** Field-level change on a worker change event */
+const WORKER_CHANGE_FIELD_CHANGE_PROPERTIES = {
+  field_key: { type: 'string', description: 'Field key' },
+  field_display_name: { type: 'string', description: 'UI label for the field' },
+  value_type: {
+    type: 'string',
+    description: 'STRING, NUMBER, BOOLEAN, DATE, DATETIME, CURRENCY, ENUM, or REFERENCE',
+  },
+  display_type: {
+    type: 'string',
+    description: 'VISIBLE, or REDACTED when the token cannot read the field (values are null)',
+  },
+  from_value: { type: 'string', description: 'Value before the change, as display text' },
+  to_value: { type: 'string', description: 'Value after the change, as display text' },
+} as const satisfies Record<string, OutputProperty>
+
+/** Worker change event output properties */
+export const WORKER_CHANGE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Change event ID (not the worker ID)' },
+  created_at: { type: 'string', description: 'Record creation date' },
+  updated_at: { type: 'string', description: 'Record update date' },
+  referenced_transaction_id: {
+    type: 'string',
+    description: 'For amendments or undos, the ID of the change event being modified',
+  },
+  worker_id: { type: 'string', description: 'Worker affected by the change' },
+  worker: {
+    type: 'json',
+    description: 'Current worker object, including terminated workers (expand=worker)',
+  },
+  changed_by_id: {
+    type: 'string',
+    description: 'User who made the change; null for system-initiated events',
+  },
+  changed_by: { type: 'json', description: 'The user who made the change (expand=changed_by)' },
+  applied_on: {
+    type: 'string',
+    description: 'When Rippling saved or approved the change (UTC)',
+  },
+  effective_on: {
+    type: 'string',
+    description: 'When the change takes effect (UTC); can be in the future',
+  },
+  event_type: {
+    type: 'string',
+    description:
+      'HIRE, CHANGE, SCHEDULED_CHANGE, OFFBOARD, SCHEDULED_OFFBOARD, IMPORT, UNDO, or EFFECTIVE_DATE_AMENDMENT',
+  },
+  import_type: { type: 'string', description: 'INITIAL or HISTORICAL, for IMPORT events' },
+  reason_code: { type: 'string', description: 'Structured transition reason, such as PROMOTION' },
+  changes: {
+    type: 'array',
+    description: 'Field-level changes captured by the event',
+    items: { type: 'object', properties: WORKER_CHANGE_FIELD_CHANGE_PROPERTIES },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Worker change field output properties */
+export const WORKER_CHANGE_FIELD_OUTPUT_PROPERTIES = {
+  field_key: { type: 'string', description: 'Field key, usable as the field key filter' },
+  field_display_name: { type: 'string', description: 'UI label for the field' },
+  category: {
+    type: 'string',
+    description: 'PERSONAL, JOB, COMPENSATION, BENEFITS, CUSTOM, or COUNTRY_SPECIFIC',
+  },
+  value_type: {
+    type: 'string',
+    description: 'STRING, NUMBER, BOOLEAN, DATE, DATETIME, CURRENCY, ENUM, or REFERENCE',
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Leave type output properties */
+export const LEAVE_TYPE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Leave type ID' },
+  created_at: { type: 'string', description: 'Record creation date' },
+  updated_at: { type: 'string', description: 'Record update date' },
+  type: { type: 'string', description: 'The type of leave' },
+  name: { type: 'string', description: 'Leave type name' },
+  description: { type: 'string', description: 'Leave type description' },
+  is_paid: { type: 'boolean', description: 'Whether the leave is paid' },
+  is_managed_by_external_system: {
+    type: 'boolean',
+    description: 'Whether the leave is managed by an external system',
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Leave balance output properties */
+export const LEAVE_BALANCE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Leave balance ID' },
+  created_at: { type: 'string', description: 'Record creation date' },
+  updated_at: { type: 'string', description: 'Record update date' },
+  worker_id: { type: 'string', description: 'Worker ID' },
+  worker: { type: 'json', description: 'Expanded worker (expand=worker)' },
+  leave_type_id: { type: 'string', description: 'Leave type ID' },
+  leave_type: { type: 'json', description: 'Expanded leave type (expand=leave_type)' },
+  is_balance_unlimited: { type: 'boolean', description: 'Whether the balance is unlimited' },
+  balance_including_future_requests: {
+    type: 'number',
+    description: 'Balance including future requests (null when unlimited)',
+  },
+  balance_excluding_future_requests: {
+    type: 'number',
+    description: 'Balance excluding future requests (null when unlimited)',
+  },
+  balance_including_future_requests_in_days: {
+    type: 'number',
+    description: 'Balance in days including future requests (null when unlimited)',
+  },
+  balance_excluding_future_requests_in_days: {
+    type: 'number',
+    description: 'Balance in days excluding future requests (null when unlimited)',
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Leave request output properties */
+export const LEAVE_REQUEST_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Leave request ID' },
+  created_at: { type: 'string', description: 'Record creation date' },
+  updated_at: { type: 'string', description: 'Record update date' },
+  worker_id: { type: 'string', description: 'Worker taking the leave' },
+  worker: { type: 'json', description: 'Expanded worker (expand=worker)' },
+  requester_id: { type: 'string', description: 'Worker who made the request' },
+  requester: { type: 'json', description: 'Expanded requester (expand=requester)' },
+  status: { type: 'string', description: 'PENDING, APPROVED, REJECTED, or CANCELED' },
+  start_date: { type: 'string', description: 'Start date' },
+  start_time: { type: 'string', description: 'Start time' },
+  end_date: { type: 'string', description: 'End date' },
+  end_time: { type: 'string', description: 'End time' },
+  comments: { type: 'string', description: 'Comments on the request' },
+  number_of_minutes_requested: { type: 'number', description: 'Minutes requested' },
+  leave_policy_id: { type: 'string', description: 'Leave policy ID' },
+  leave_type_id: { type: 'string', description: 'Leave type ID' },
+  leave_event_id: { type: 'string', description: 'Leave event ID, if any' },
+  leave_type: { type: 'json', description: 'Expanded leave type (expand=leave_type)' },
+  reason_for_leave: { type: 'string', description: 'Reason for the leave' },
+  reviewer_id: { type: 'string', description: 'Worker who reviewed the request' },
+  reviewer: { type: 'json', description: 'Expanded reviewer (expand=reviewer)' },
+  reviewed_at: { type: 'string', description: 'When the request was reviewed' },
+  days_take_off: {
+    type: 'array',
+    description: 'Each date off and the minutes taken off that day',
+    items: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date of the day off' },
+        number_of_minutes_taken_off: {
+          type: 'number',
+          description: 'Minutes taken off that day',
+        },
+      },
+    },
+  },
+  is_managed_by_external_system: {
+    type: 'boolean',
+    description: 'Whether the request is managed by an external system',
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Leave request fields a create or update can set, other than status */
+export const LEAVE_REQUEST_FIELD_PARAMS = {
+  startTime: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Start time on the start date, for a partial-day leave',
+  },
+  endTime: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'End time on the end date, for a partial-day leave',
+  },
+  startDateCustomHours: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Hours to take off on the start date, for a partial-day leave',
+  },
+  endDateCustomHours: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Hours to take off on the end date, for a partial-day leave',
+  },
+  leaveTypeId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Leave type ID from List Leave Types; set this or leavePolicyId',
+  },
+  leavePolicyId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Leave policy ID; set this or leaveTypeId',
+  },
+  leaveEventId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Leave event the request belongs to, if any',
+  },
+  reasonForLeave: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Reason for the leave',
+  },
+  comments: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Comments on the request',
+  },
+} as const satisfies ToolConfig['params']
 
 /** Workers */
 export interface RipplingListWorkersParams {
@@ -940,4 +1168,81 @@ export interface RipplingTriggerReportRunParams {
 export interface RipplingCreateDraftHiresParams {
   apiKey: string
   draftHires: unknown
+}
+
+/** Worker changes */
+export interface RipplingListWorkerChangesParams {
+  apiKey: string
+  since?: string
+  workerId?: string
+  eventType?: string
+  fieldKey?: string
+  expand?: string
+  cursor?: string
+}
+export interface RipplingGetWorkerChangeParams {
+  apiKey: string
+  id: string
+  expand?: string
+}
+export interface RipplingListWorkerChangeFieldsParams {
+  apiKey: string
+  cursor?: string
+}
+
+/** Leave */
+export interface RipplingListLeaveRequestsParams {
+  apiKey: string
+  filter?: string
+  expand?: string
+  orderBy?: string
+  limit?: number
+  cursor?: string
+}
+export interface RipplingGetLeaveRequestParams {
+  apiKey: string
+  id: string
+  expand?: string
+}
+/** Leave request fields a create or update can set */
+export interface RipplingLeaveRequestFieldParams {
+  status?: string
+  startDate?: string
+  endDate?: string
+  startTime?: string
+  endTime?: string
+  startDateCustomHours?: number
+  endDateCustomHours?: number
+  comments?: string
+  leaveTypeId?: string
+  leavePolicyId?: string
+  leaveEventId?: string
+  reasonForLeave?: string
+}
+export interface RipplingCreateLeaveRequestParams extends RipplingLeaveRequestFieldParams {
+  apiKey: string
+  workerId: string
+  startDate: string
+  endDate: string
+  requesterId?: string
+}
+export interface RipplingUpdateLeaveRequestParams extends RipplingLeaveRequestFieldParams {
+  apiKey: string
+  id: string
+  workerId?: string
+}
+export interface RipplingListLeaveBalancesParams {
+  apiKey: string
+  filter?: string
+  expand?: string
+  orderBy?: string
+  limit?: number
+  cursor?: string
+}
+export interface RipplingListLeaveTypesParams {
+  apiKey: string
+  filter?: string
+  orderBy?: string
+  limit?: number
+  cursor?: string
 }

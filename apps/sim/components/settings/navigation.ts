@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Credit,
   Database,
+  Download,
   Globe,
   GridOffset,
   HexSimple,
@@ -13,6 +14,7 @@ import {
   ListChecks,
   Lock,
   LogIn,
+  Mic,
   PanelLeft,
   Send,
   Server,
@@ -22,11 +24,13 @@ import {
   Sprout,
   TerminalWindow,
   Trash,
+  Unlock,
   Upload,
   Users,
+  Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/predicates'
 import { CodeIcon, McpIcon, SlackIcon } from '@/components/icons'
 import type { SettingsHeaderMeta } from '@/components/settings/settings-header'
 import type { DeploymentFeatures, DeploymentShape } from '@/lib/api/contracts/workspaces'
@@ -35,12 +39,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 export type SettingsPlane = 'account' | 'selfhost' | 'workspace'
 
 export type AccountSettingsSection =
-  | 'general'
-  | 'desktop'
-  | 'billing'
-  | 'api-keys'
-  | 'admin'
-  | 'mothership'
+  'general' | 'desktop' | 'billing' | 'personal-api-keys' | 'admin' | 'mothership'
 
 /**
  * Settings a self-hoster needs from the managed service: their profile, what
@@ -56,15 +55,20 @@ export type OrganizationSettingsSection =
   | 'search-mcp'
   | 'search-slack'
   | 'members'
+  | 'workspaces'
   | 'billing'
   | 'usage'
   | 'access-control'
+  | 'grants'
   | 'requests'
   | 'audit-logs'
   | 'sso'
   | 'security'
   | 'data-retention'
   | 'data-drains'
+  | 'meetings'
+  | 'api-keys'
+  | 'glean-import'
 
 export type WorkspaceSettingsSection =
   | 'requests'
@@ -177,8 +181,10 @@ export interface UnifiedSettingsNavigationItem {
   organizationSection?: OrganizationSettingsSection
 }
 
-interface UnifiedSettingsProjection
-  extends Omit<UnifiedSettingsNavigationItem, 'label' | 'icon' | 'section' | 'docsLink'> {
+interface UnifiedSettingsProjection extends Omit<
+  UnifiedSettingsNavigationItem,
+  'label' | 'icon' | 'section' | 'docsLink'
+> {
   group: UnifiedNavigationSection
 }
 
@@ -266,7 +272,8 @@ export function getWorkspaceSettingsHref(
 }
 
 export const ACCOUNT_SETTINGS_PATH_ALIASES = {
-  apikeys: 'api-keys',
+  apikeys: 'personal-api-keys',
+  'api-keys': 'personal-api-keys',
 } as const satisfies Readonly<Record<string, AccountSettingsSection>>
 
 export const WORKSPACE_SETTINGS_PATH_ALIASES = {
@@ -493,7 +500,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Users,
     unified: {
       id: 'organization',
-      description: 'Members and workspace access in your organization.',
+      description: 'Manage members and workspace access in your organization.',
       group: 'organization',
       order: 0,
       organizationSection: 'members',
@@ -580,7 +587,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
     planes: {
       account: {
-        id: 'api-keys',
+        id: 'personal-api-keys',
+        label: 'Personal API keys',
         description: 'Create and manage your personal Sim API keys.',
         group: 'developer',
         order: 2,
@@ -614,7 +622,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
       description: 'Bring your own model-provider API keys.',
       group: 'workspace',
       order: 4,
-      requiresHosted: true,
     },
     planes: {
       workspace: { id: 'byok', group: 'workspace', order: 2 },
@@ -630,6 +637,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
       group: 'workspace',
       order: 8,
       requiresMax: true,
+      requiresHosted: true,
       selfHostedOverride: 'sandboxes',
       showWhenLocked: true,
     },
@@ -730,8 +738,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     docsLink: 'https://docs.sim.ai/platform/enterprise/data-retention',
     unified: {
       id: 'data-retention',
-      description:
-        'Control data retention windows and PII redaction. Workspaces without an override inherit the organization defaults.',
+      description: 'Control data retention and PII redaction.',
       group: 'organization',
       order: 9,
       requiresHosted: true,
@@ -862,10 +869,10 @@ export const WORKSPACE_SETTINGS_ITEMS: SettingsNavigationItem<WorkspaceSettingsS
   buildPlaneSettingsItems('workspace')
 
 /**
- * Unified sections that resolve to organization-plane settings. The workspace
- * settings section page routes these through the organization gate (host
- * organization present + org-admin viewer), so workspace-plane navigation must
- * apply the same requirement before surfacing them.
+ * Unified sections that resolve to organization-plane settings. They live in the
+ * organization's own settings: the workspace settings page redirects them there,
+ * and workspace-plane navigation never lists them (a personal workspace keeps its
+ * own billing).
  */
 export const ORGANIZATION_PLANE_UNIFIED_SECTIONS: ReadonlySet<UnifiedSettingsSection> = new Set(
   SETTINGS_SECTION_REGISTRY.flatMap((entry) =>
@@ -894,19 +901,24 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     billing: 'account',
     'knowledge-graphs': 'account',
     members: 'organization',
+    workspaces: 'organization',
     'connected-accounts': 'organization',
     usage: 'organization',
     'recently-deleted': 'organization',
     requests: 'organization',
+    'api-keys': 'organization',
     'audit-logs': 'governance',
     'access-control': 'governance',
+    grants: 'governance',
     sso: 'governance',
     security: 'governance',
     'data-retention': 'governance',
     'data-drains': 'governance',
+    meetings: 'governance',
     integrations: 'sim-search',
     'search-mcp': 'sim-search',
     'search-slack': 'sim-search',
+    'glean-import': 'sim-search',
   }
 
 export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSettingsSection>[] = (
@@ -917,8 +929,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Knowledge graphs',
-      description:
-        'Your private knowledge across this organization’s workspaces. New chats use the active graph; existing chats keep their original graph.',
+      description: 'Manage your private knowledge in this organization.',
       icon: Database,
       group,
     }
@@ -950,6 +961,42 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       group,
     }
   }
+  if (id === 'meetings') {
+    return {
+      id,
+      label: 'Meeting notes',
+      description: 'Manage meeting recording and sharing.',
+      icon: Mic,
+      group,
+    }
+  }
+  if (id === 'workspaces') {
+    return {
+      id,
+      label: 'Workspaces',
+      description: "Find and open your organization's workspaces.",
+      icon: Workspaces,
+      group,
+    }
+  }
+  if (id === 'grants') {
+    return {
+      id,
+      label: 'Grants',
+      description: 'Give people access beyond their permission group.',
+      icon: Unlock,
+      group,
+    }
+  }
+  if (id === 'api-keys') {
+    return {
+      id,
+      label: 'Organization API keys',
+      description: "Create keys for your organization's automation.",
+      icon: TerminalWindow,
+      group,
+    }
+  }
   if (id === 'search-mcp') {
     return {
       id,
@@ -957,6 +1004,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       description: 'Search your sources from other apps.',
       docsLink: 'https://docs.sim.ai/search/mcp',
       icon: Server,
+      group,
+    }
+  }
+  if (id === 'glean-import') {
+    return {
+      id,
+      label: 'Import',
+      description: 'Bring what you have in Glean into Sim.',
+      icon: Download,
       group,
     }
   }
@@ -1028,7 +1084,12 @@ export function resolveOrganizationSectionAccess({
   isTargetOrganizationAdmin,
 }: ResolveOrganizationSectionAccessOptions): OrganizationSectionAccess {
   if (!isTargetOrganizationMember) return 'unavailable'
-  if (section === 'search-mcp' || section === 'recently-deleted' || section === 'knowledge-graphs')
+  if (
+    section === 'search-mcp' ||
+    section === 'recently-deleted' ||
+    section === 'knowledge-graphs' ||
+    section === 'glean-import'
+  )
     return 'view'
   if (section === 'members' || section === 'requests')
     return isTargetOrganizationAdmin ? 'manage' : 'view'
@@ -1040,8 +1101,9 @@ export interface OrganizationSettingsFeatures {
   hasEnterprisePlan: boolean
   /**
    * Whether the organization's permission-group regime is in force, which outlives the plan gate
-   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control reads
-   * it, because only that section edits something that keeps applying while the gate is closed.
+   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control and
+   * Grants read it, because only those sections edit something that keeps applying while the gate
+   * is closed.
    */
   governanceActive: boolean
   hosted: boolean
@@ -1063,12 +1125,14 @@ export function getOrganizationSettingsFeatures(
     selfHosted: {
       'connected-accounts': true,
       'access-control': features.accessControl,
+      grants: features.accessControl,
       'audit-logs': features.auditLogs,
       sso: features.sso,
       security: true,
       'data-retention': features.dataRetention,
       'data-drains': features.dataDrains,
       usage: features.usageMonitoring,
+      'api-keys': !deployment.billingEnabled || hasEnterprisePlan,
     },
   }
 }
@@ -1083,10 +1147,13 @@ export function isOrganizationSettingsSectionAvailable(
 ): boolean {
   if (
     section === 'members' ||
+    section === 'workspaces' ||
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||
-    section === 'requests'
+    section === 'requests' ||
+    section === 'meetings' ||
+    section === 'glean-import'
   )
     return true
   if (section === 'billing') return features.billingEnabled
@@ -1094,11 +1161,12 @@ export function isOrganizationSettingsSectionAvailable(
   if (section === 'integrations' || section === 'search-slack')
     return !features.hosted || features.hasEnterprisePlan
   /**
-   * Access Control follows governance rather than the plan gate: its restrictions keep applying
-   * through a failing payment, so hiding the page that edits them would leave an organization
-   * governed by rules it cannot see or loosen until the invoice clears.
+   * Access Control and its grants follow governance rather than the plan gate: its restrictions
+   * keep applying through a failing payment, so hiding the page that edits them would leave an
+   * organization governed by rules it cannot see or loosen until the invoice clears.
    */
-  if (section === 'access-control' && features.hosted) return features.governanceActive
+  if ((section === 'access-control' || section === 'grants') && features.hosted)
+    return features.governanceActive
   if (features.hosted) return features.hasEnterprisePlan
   return features.selfHosted[section] ?? false
 }
@@ -1192,8 +1260,7 @@ function isWorkspaceSectionOfferedByDeployment(
   return true
 }
 
-export interface ResolvedWorkspaceNavigationItem
-  extends SettingsNavigationItem<WorkspaceSettingsSection> {
+export interface ResolvedWorkspaceNavigationItem extends SettingsNavigationItem<WorkspaceSettingsSection> {
   canMutate: boolean
   locked: boolean
 }
@@ -1206,7 +1273,7 @@ const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, Permission
   sandboxes: 'admin',
   'custom-tools': 'write',
   mcp: 'write',
-  'workflow-mcp-servers': 'write',
+  'workflow-mcp-servers': 'admin',
   'api-keys': 'admin',
   inbox: 'admin',
   'recently-deleted': 'write',

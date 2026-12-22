@@ -14,11 +14,12 @@ import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import { createLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
+import { validateBlockType } from '@/lib/permission-groups/permission-check'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { getBlock } from '@/blocks/registry'
-import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import { BlockType, EDGE } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
+import { ChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
 import { BlockExecutor } from '@/executor/execution/block-executor'
 import { ExecutionState } from '@/executor/execution/state'
@@ -39,7 +40,7 @@ const blockExecutorBaseLogger =
   loggerMock.createLogger.mock.results[blockExecutorLoggerCallIndex]?.value
 if (!blockExecutorBaseLogger) throw new Error('BlockExecutor logger mock was not initialized')
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 /** The Function block's real config, whose declared error outputs every failure writes. */
 const registryGetBlock = vi.mocked(getBlock)
@@ -1595,6 +1596,39 @@ describe('BlockExecutor retry', () => {
     expect(execute).toHaveBeenCalledTimes(3)
     expect(ctx.blockLogs[0]?.errorHandled).toBe(true)
     expect(output).toMatchObject({ error: expect.stringContaining('down') })
+  })
+
+  it("routes a call to the caller's error port when the called workflow refused to pause", async () => {
+    const block = createBlock()
+    const refusal = new ChildWorkflowError({
+      message: 'child failed',
+      childWorkflowName: 'Offboard',
+      cause: new ChildWorkflowPauseError('Approve'),
+    })
+    const state = new ExecutionState()
+    const ctx = createContext(state)
+    const executor = buildExecutor(
+      block,
+      { canHandle: () => true, execute: () => Promise.reject(refusal) },
+      state
+    )
+
+    const output = await executor.execute(ctx, createNode(block, true), block)
+
+    expect(ctx.blockLogs[0]?.errorHandled).toBe(true)
+    expect(output).toMatchObject({ error: 'child failed' })
+  })
+
+  it('fails a refused pause on the first try, past its retries and its error port', async () => {
+    const block = createBlock(enabled)
+    const execute = vi.fn().mockRejectedValue(new ChildWorkflowPauseError())
+    const state = new ExecutionState()
+    const executor = buildExecutor(block, { canHandle: () => true, execute }, state)
+
+    await expect(
+      executor.execute(createContext(state), createNode(block, true), block)
+    ).rejects.toThrow('inside a called workflow')
+    expect(execute).toHaveBeenCalledTimes(1)
   })
 
   it('does not start another try once the run is cancelled', async () => {

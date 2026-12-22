@@ -2,6 +2,7 @@ import { Command } from 'commander'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { V2_OPERATIONS, type V2OperationName } from '../generated/v2-api'
 import { buildGeneratedCommands } from '../runtime/build'
+import { deriveCommandPath } from '../runtime/derive'
 import { flagNameFor, flagSpecFor } from '../runtime/request'
 import type { OperationSpec } from '../runtime/types'
 import { CLI_CONTRACT } from './commands'
@@ -63,6 +64,33 @@ describe('the command tree', () => {
     // single-document one.
     const paths = leafPaths()
     expect(paths.length).toBe(new Set(paths).size)
+  })
+
+  it('files a command acting on one member of a sub-collection under that sub-collection', () => {
+    // `organizations webhooks redeliver` acted on one delivery, beside the
+    // `organizations webhooks deliveries` group that lists them, so the same
+    // noun was reached by two different paths.
+    const commandPaths = (Object.keys(V2_OPERATIONS) as V2OperationName[])
+      .filter((operation) => !CLI_CONTRACT[operation]?.hidden)
+      .map((operation) => ({
+        segments: CLI_CONTRACT[operation]?.command?.split(' ') ?? deriveCommandPath(operation),
+        route: V2_OPERATIONS[operation].path,
+      }))
+    const groups = new Set(
+      commandPaths.flatMap(({ segments }) =>
+        segments.slice(1, -1).map((_, index) => segments.slice(0, index + 2).join(' '))
+      )
+    )
+    const misfiled = commandPaths.flatMap(({ segments, route }) => {
+      const parent = segments.slice(0, -1).join(' ')
+      return [...groups]
+        .filter(
+          (group) => group.startsWith(`${parent} `) && !group.slice(parent.length + 1).includes(' ')
+        )
+        .filter((group) => route.includes(`/${group.slice(parent.length + 1)}/[`))
+        .map((group) => `sim ${segments.join(' ')} belongs under sim ${group}`)
+    })
+    expect(misfiled).toEqual([])
   })
 
   it('spells one concept with one flag name across the contract', () => {

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { ZodError, type z } from 'zod'
+import { type z, ZodError } from 'zod'
 import type {
   AnyApiRouteContract,
   ApiSchema,
@@ -14,22 +14,17 @@ import {
 } from '@/lib/api/server/blank-query-values'
 import { nulByteValidationError } from '@/lib/api/server/nul-bytes'
 import { env } from '@/lib/core/config/env'
+import { PROXY_CLIENT_MAX_BODY_BYTES } from '@/lib/core/utils/proxied-body'
 import {
   assertContentLengthWithinLimit,
   isPayloadSizeLimitError,
   readStreamToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 
-/**
- * Next.js buffers the client body for the proxy and *silently truncates* anything
- * past `experimental.proxyClientMaxBodySize` (default 10 MB), and `apps/sim/proxy.ts`
- * matches every `/api` route except the few its matcher excludes (see
- * {@link ParseRequestOptions.bypassesProxy}). A larger body therefore reaches the
- * handler as a truncated prefix, which fails JSON parsing — so an oversized request
- * has to be rejected on its declared size before it is read, or the truncation gets
- * misreported as a malformed body.
- */
-const PROXY_CLIENT_MAX_BODY_BYTES = 10 * 1024 * 1024
+/** The 413 body text `parseJsonBody` answers with, reused by routes that refuse an oversized body another way. */
+export function bodyTooLargeMessage(maxBytes: number): string {
+  return `Request body exceeds the maximum allowed size of ${maxBytes} bytes`
+}
 
 /**
  * Default upper bound on the JSON request body that contract routes will read
@@ -235,10 +230,7 @@ export async function parseJsonBody(
       return {
         success: false,
         reason: 'too_large',
-        response: NextResponse.json(
-          { error: `Request body exceeds the maximum allowed size of ${limit} bytes` },
-          { status: 413 }
-        ),
+        response: NextResponse.json({ error: bodyTooLargeMessage(limit) }, { status: 413 }),
       }
     }
     return {
@@ -296,10 +288,7 @@ export async function parseOptionalJsonBody(
       return {
         success: false,
         reason: 'too_large',
-        response: NextResponse.json(
-          { error: `Request body exceeds the maximum allowed size of ${limit} bytes` },
-          { status: 413 }
-        ),
+        response: NextResponse.json({ error: bodyTooLargeMessage(limit) }, { status: 413 }),
       }
     }
     return {

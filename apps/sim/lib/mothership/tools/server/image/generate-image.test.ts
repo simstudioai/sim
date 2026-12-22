@@ -4,6 +4,11 @@
  * attached a face and got a "v4" without it, and without an error, is the defect
  * these assertions pin.
  */
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import {
   workspaceFileReferenceMock,
   workspaceFileReferenceMockFns,
@@ -12,14 +17,12 @@ import {
   workspaceFileSecretProvenanceMock,
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGenerateContent, mockReadWorkspaceFileContent, mockWriteWorkspaceFileByPath } =
-  vi.hoisted(() => ({
-    mockGenerateContent: vi.fn(),
-    mockReadWorkspaceFileContent: vi.fn(),
-    mockWriteWorkspaceFileByPath: vi.fn(),
-  }))
+const { mockGenerateContent, mockWriteWorkspaceFileByPath } = vi.hoisted(() => ({
+  mockGenerateContent: vi.fn(),
+  mockWriteWorkspaceFileByPath: vi.fn(),
+}))
 
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class GoogleGenAI {
@@ -34,16 +37,15 @@ vi.mock(
   '@/lib/workspace-files/application/resolve-workspace-file-reference',
   () => workspaceFileReferenceMock
 )
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', async () => {
-  /** The Copilot adapter admits a use case only by its registered operation object. */
-  const { fileOperations } = await import('@/lib/workspace-files/application/operations')
-  return {
-    readWorkspaceFileContent: {
-      operation: fileOperations.readContent,
-      execute: mockReadWorkspaceFileContent,
-    },
-  }
-})
+/** The Copilot adapter admits a use case only by its registered operation object. */
+vi.mock('@/lib/workspace-files/application/read-workspace-file-content', async () => ({
+  ...readWorkspaceFileContentMock,
+  readWorkspaceFileContent: {
+    ...readWorkspaceFileContentMock.readWorkspaceFileContent,
+    operation: (await import('@/lib/workspace-files/application/operations')).fileOperations
+      .readContent,
+  },
+}))
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',
   () => workspaceFileSecretProvenanceMock
@@ -55,6 +57,7 @@ import { generateImageServerTool } from '@/lib/mothership/tools/server/image/gen
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+const { mockReadWorkspaceFileContent } = readWorkspaceFileContentMockFns
 const { mockResolveWorkspaceFileReference } = workspaceFileReferenceMockFns
 workspaceFileSecretProvenanceMockFns.mockCreateWorkspaceFileSecretProvenanceFromRegistry.mockImplementation(
   async () => ({ safe: true, provenance: { status: 'exact', entries: [] } })
@@ -185,6 +188,22 @@ describe('generate_image reference images', () => {
         ),
       })
     )
+    expect(mockGenerateContent).not.toHaveBeenCalled()
+  })
+})
+
+describe('generate_image provider allowlist', () => {
+  afterEach(() => {
+    resetEnvFlagsMock()
+  })
+
+  it('refuses before sending the prompt to Gemini when ALLOWED_MODEL_PROVIDERS leaves out google', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    const result = await generate([])
+    expect(result).toMatchObject({
+      success: false,
+      message: expect.stringContaining('ALLOWED_MODEL_PROVIDERS does not include google'),
+    })
     expect(mockGenerateContent).not.toHaveBeenCalled()
   })
 })

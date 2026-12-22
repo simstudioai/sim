@@ -18,8 +18,7 @@ import { invalidValue, uniqueness } from '@/ee/scim/lib/protocol/errors'
  */
 
 export type IdentityResolution =
-  | { action: 'create' }
-  | { action: 'link'; userId: string; via: 'tombstone' | 'verified-domain' }
+  { action: 'create' } | { action: 'link'; userId: string; via: 'tombstone' | 'verified-domain' }
 
 /** Domains this organization has proven it owns, through the SSO domain flow. */
 async function listVerifiedDomains(tx: DbOrTx, organizationId: string): Promise<Set<string>> {

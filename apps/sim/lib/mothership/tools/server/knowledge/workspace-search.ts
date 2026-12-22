@@ -6,6 +6,10 @@ import {
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { parseDocumentLinks } from '@/lib/knowledge/live/links'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import { SearchDeadlineError } from '@/lib/knowledge/search/budget'
 import { liveCitationId } from '@/lib/knowledge/search/citation'
 import { withSearchDiagnostics } from '@/lib/knowledge/search/diagnostics'
@@ -17,10 +21,6 @@ import {
   requireCopilotKnowledgeScope,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { connectorDisplayName } from '@/lib/sim-search/connectors'
-import { readLiveDocument, searchLiveKnowledge } from '@/lib/sim-search/live/application'
-import { parseDocumentLinks } from '@/lib/sim-search/live/links'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('WorkspaceSearchTool')
@@ -89,7 +89,10 @@ export const searchWorkspaceServerTool: BaseServerTool = {
                   workspaceId: scope.workspaceId,
                 })
           /** Every searched account reports a status, so none means no account could serve it. */
-          const nothingSearched = data.live?.accounts.length === 0
+          const nothingSearched =
+            data.live?.accounts.length === 0 &&
+            data.results.length === 0 &&
+            data.retrieval.status === 'partial'
           return {
             success: true,
             message: nothingSearched

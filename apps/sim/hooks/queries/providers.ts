@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { queryOptions, type UseQueryResult, useQueries, useQuery } from '@tanstack/react-query'
+import { queryOptions, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getBaseProviderModelsContract,
@@ -16,6 +16,7 @@ import {
   getVllmProviderModelsContract,
   type ProviderModelsResponse,
 } from '@/lib/api/contracts/providers'
+import { refetchCatalogOnFocus } from '@/hooks/queries/utils/refetch-catalog-on-focus'
 import type { ProviderName } from '@/stores/providers'
 
 type ProviderModelSource = ProviderName | 'openrouter-embeddings'
@@ -117,6 +118,7 @@ function providerModelsQueryOptions(provider: ProviderModelSource, workspaceId?:
     queryKey: providerKeys.list(provider, workspaceId),
     queryFn: ({ signal }) => fetchProviderModels(provider, signal, workspaceId),
     staleTime: PROVIDER_MODELS_STALE_TIME,
+    refetchOnWindowFocus: refetchCatalogOnFocus,
   })
 }
 

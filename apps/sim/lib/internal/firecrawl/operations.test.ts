@@ -41,7 +41,13 @@ const FILE = {
 }
 
 function createContext(headers = new Headers()) {
-  return { headers, userId: 'user-1', requestId: 'request-1' }
+  return {
+    headers,
+    userId: 'user-1',
+    workspaceId: 'workspace-1',
+    fileReader: () => null,
+    requestId: 'request-1',
+  }
 }
 
 describe('executeFirecrawlParse', () => {

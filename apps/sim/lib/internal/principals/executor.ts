@@ -1,6 +1,7 @@
 import {
   type DelegatedPrincipal,
   EXECUTOR_DELEGATION_TTL_MS,
+  type ExecutorGovernedSubject,
   type ExecutorOrganizationDelegatedPrincipal,
   requirePrincipalSubjectUserId,
   resolvePrincipalSubject,
@@ -9,8 +10,12 @@ import { generateId } from '@sim/utils/id'
 import { bindInternalExecutorDelegation } from '@/lib/auth/internal-delegation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
+import { requireSlackAskerUserId } from '@/lib/internal/principals/slack-asker'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
-import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import {
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
+} from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
@@ -46,14 +51,18 @@ export function resolveExecutorOriginSubject(origin: ExecutorDelegationOrigin): 
 export async function createExecutorPrincipalFromDelegationOrigin(
   origin: ExecutorDelegationOrigin,
   audience: string,
-  resourceScope?: DelegatedPrincipal['resourceScope'],
-  expiresAt?: Date,
-  compatibilityActorUserId?: string
+  options: {
+    resourceScope?: DelegatedPrincipal['resourceScope']
+    expiresAt?: Date
+    compatibilityActorUserId?: string
+    governedSubject?: ExecutorGovernedSubject
+  } = {}
 ) {
   // A workspace chat outside any workflow reaches here with no workflowId despite the type.
   if (typeof origin.workflowId !== 'string' || !origin.workflowId.trim()) {
     throw new ExecutorDelegationOriginRequiredError()
   }
+  const { resourceScope, expiresAt, compatibilityActorUserId, governedSubject } = options
   const subjectUserId = resolveExecutorOriginSubject(origin)
   const issuedAt = new Date()
   return bindInternalExecutorDelegation(
@@ -72,6 +81,7 @@ export async function createExecutorPrincipalFromDelegationOrigin(
       audience,
       ...(resourceScope ? { resourceScope } : {}),
       ...(!subjectUserId && compatibilityActorUserId ? { compatibilityActorUserId } : {}),
+      ...(governedSubject ? { governedSubject } : {}),
     }
   )
 }
@@ -93,15 +103,25 @@ export async function createExecutorPrincipalFromExecutionContext({
   if (!origin) throw new ExecutorDelegationOriginRequiredError()
   const isMcpAudience =
     audience === MCP_SERVER_DELEGATION_AUDIENCE || audience === MANAGED_MCP_DELEGATION_AUDIENCE
-  return createExecutorPrincipalFromDelegationOrigin(
-    origin,
-    audience,
-    isMcpAudience && context.mcpBlockId
-      ? { ...resourceScope, mcpBlockId: context.mcpBlockId }
-      : resourceScope,
+  return createExecutorPrincipalFromDelegationOrigin(origin, audience, {
+    resourceScope:
+      isMcpAudience && context.mcpBlockId
+        ? { ...resourceScope, mcpBlockId: context.mcpBlockId }
+        : resourceScope,
     expiresAt,
-    context.userId
-  )
+    compatibilityActorUserId: context.userId,
+    /** Present only inside a run's tool loop, which resolved it from the run's own metadata. */
+    ...(context.governedUserId !== undefined
+      ? {
+          governedSubject: {
+            userId: context.governedUserId,
+            holdsGrants:
+              context.governedUserId !== null &&
+              internalToolHoldsGrants(context, context.governedUserId),
+          },
+        }
+      : {}),
+  })
 }
 
 /**
@@ -125,11 +145,12 @@ class ExecutorOrganizationRequiredError extends OrchestrationError {
 }
 
 /**
- * Organization authority for a workflow run, acting as the run's person. The executor delegation
- * is bound first, so the workflow, run and deployment are re-validated as for any executor call;
- * a run without a Sim user (a schedule, a workspace API key, an external webhook or chat sender)
- * fails with {@link PrincipalSubjectUserRequiredError} instead of borrowing anyone. The
- * organization is the workspace's own, never tool input.
+ * Organization authority for a workflow run, acting as the run's person: the Sim user who started
+ * it, or the member who asked a customer's Slack bot. The executor delegation is bound first, so
+ * the workflow, run and deployment are re-validated as for any executor call; a run without a
+ * person (a schedule, a workspace API key, another webhook or a chat sender) fails with
+ * {@link PrincipalSubjectUserRequiredError} instead of borrowing anyone. The organization is the
+ * workspace's own, never tool input.
  */
 export async function createExecutorOrganizationPrincipal({
   context,
@@ -139,19 +160,29 @@ export async function createExecutorOrganizationPrincipal({
   audience: string
 }): Promise<ExecutorOrganizationDelegatedPrincipal> {
   const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
-  // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
-  const subjectUserId = requirePrincipalSubjectUserId(bound)
-  const { resumedBy } = context.executorDelegationOrigin ?? {}
-  if (resumedBy && resumedBy.subjectUserId !== subjectUserId) {
-    throw new ExecutorResumedByAnotherError()
-  }
   const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
   if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()
+  const organizationId = workspace.workspaceOrganizationId
+  const { resumedBy, slackAsk } = context.executorDelegationOrigin ?? {}
+  const subject = resolvePrincipalSubject(bound)
+  let subjectUserId: string
+  if (subject?.kind === 'external_user' && subject.provider === 'slack') {
+    if (resumedBy) throw new ExecutorResumedByAnotherError()
+    subjectUserId = await requireSlackAskerUserId(subject, slackAsk, {
+      workspaceId: bound.workspaceId,
+      organizationId,
+    })
+  } else {
+    // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
+    subjectUserId = requirePrincipalSubjectUserId(bound)
+    if (resumedBy && resumedBy.subjectUserId !== subjectUserId)
+      throw new ExecutorResumedByAnotherError()
+  }
   const { workflowId, executionId } = bound.delegationContext
   return {
     kind: 'organization_delegated',
     serviceId: 'executor',
-    organizationId: workspace.workspaceOrganizationId,
+    organizationId,
     subjectUserId,
     delegationId: bound.delegationId,
     audience,
@@ -162,5 +193,6 @@ export async function createExecutorOrganizationPrincipal({
       workspaceId: bound.workspaceId,
       ...(executionId ? { executionId } : {}),
     },
+    delegationContext: bound.delegationContext,
   }
 }

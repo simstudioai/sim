@@ -49,8 +49,8 @@ import { DeviceRequestError } from '@/main/desktop-executor/client'
 import type { DesktopToolRunner } from '@/main/desktop-executor/executor'
 import type {
   ClaimedDesktopCall,
-  DesktopImportEntryRequest,
   DesktopImportedEntry,
+  DesktopImportEntryRequest,
 } from '@/main/desktop-executor/protocol'
 
 const logger = createLogger('DesktopExecutorRunner')

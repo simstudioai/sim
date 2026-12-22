@@ -23,6 +23,11 @@ import {
   isTimeoutAbortReason,
   type TimeoutAbortController,
 } from '@/lib/core/execution-limits'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  guardExecutionMemory,
+  isMemoryLimitAbortReason,
+} from '@/lib/core/execution-limits/memory'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { RateLimiter } from '@/lib/core/rate-limiter/rate-limiter'
 import {
@@ -59,6 +64,7 @@ import { flattenWorkflowOutputs } from '@/lib/workflows/blocks/flatten-outputs'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import type { DeployedWorkflowData } from '@/lib/workflows/persistence/utils'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export type { WorkflowGroupCellPayload }
@@ -142,14 +148,20 @@ export function buildTableAbortState(args: {
   workflowId: string
   timedOut: boolean
   timeoutMs?: number
+  /** The aborted signal's reason, which tells a memory-guard stop from a cancellation. */
+  stopReason: unknown
 }): RowExecutionMetadata {
-  const { executionId, workflowId, timedOut, timeoutMs } = args
+  const { executionId, workflowId, timedOut, timeoutMs, stopReason } = args
   return {
     status: 'error',
     executionId,
     jobId: null,
     workflowId,
-    error: timedOut ? getTimeoutErrorMessage(timeoutMs) : 'Cancelled',
+    error: timedOut
+      ? getTimeoutErrorMessage(timeoutMs)
+      : isMemoryLimitAbortReason(stopReason)
+        ? EXECUTION_MEMORY_LIMIT_ERROR
+        : 'Cancelled',
     runningBlockIds: [],
   }
 }
@@ -172,6 +184,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
     workflowId: payload.enrichmentId ?? payload.workflowId,
     timedOut: isTimeoutAbortReason(signal.reason),
     timeoutMs,
+    stopReason: signal.reason,
   })
   const [updated] = await db
     .update(tableRowExecutions)
@@ -213,7 +226,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
   return true
 }
 
-/** Builds the guarded null patch used to clear a usage-blocked cell pre-stamp. */
+/** Builds the guarded null patch that clears a halted cell's pre-stamp (usage limit, retired workspace). */
 export function buildTableUsageLimitClear(args: {
   tableId: string
   rowId: string
@@ -232,6 +245,7 @@ export function buildTableUsageLimitClear(args: {
     executionsPatch: { [groupId]: null },
     /** Clearing a pre-stamp writes no cell values and fires no enrichment. */
     capabilityGovernedUserId: null,
+    capabilityGovernedHoldsGrants: false,
     cancellationGuard: { groupId, executionId },
   }
 }
@@ -340,7 +354,7 @@ export async function executeWorkflowGroupCellJob(
       const hasQueuedMarker = nextExec?.status === 'pending' && nextExec.executionId == null
       if (!hasQueuedMarker) break
       currentPayload = {
-        ...currentPayload,
+        ...payload,
         groupId: next.id,
         workflowId: next.workflowId,
         // Re-derive so a workflow group after an enrichment group doesn't keep a stale enrichmentId.
@@ -352,7 +366,7 @@ export async function executeWorkflowGroupCellJob(
          * belongs to the person who asked for it, so take the subject off the
          * stamp rather than carrying our own into someone else's request.
          */
-        capabilityGovernedUserId: await readStampedCapabilitySubject(rowId, next.id),
+        ...(await readStampedCapabilitySubject(rowId, next.id)),
       }
     }
   } finally {
@@ -378,7 +392,10 @@ export async function runRowCascadeLoop(
   // Fresh executionId per iteration: SQL guard rejects writes whose id ≠
   // row.executions[gid].executionId, so we need a new claim per group.
   let currentExecutionId = payload.executionId
-  let currentCapabilityGovernedUserId = payload.capabilityGovernedUserId
+  let currentSubject = {
+    capabilityGovernedUserId: payload.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
+  }
 
   while (true) {
     if (signal?.aborted) {
@@ -388,7 +405,7 @@ export async function runRowCascadeLoop(
           groupId: currentGroupId,
           workflowId: currentWorkflowId,
           executionId: currentExecutionId,
-          capabilityGovernedUserId: currentCapabilityGovernedUserId,
+          ...currentSubject,
         },
         signal
       )
@@ -398,6 +415,11 @@ export async function runRowCascadeLoop(
     const freshTable = await getTableById(tableId)
     if (!freshTable) {
       logger.warn(`Table ${tableId} vanished mid-cascade`)
+      break
+    }
+    /** Queued before the table was moved: it would be billed to, and look for its row in, the old workspace. */
+    if (freshTable.workspaceId !== workspaceId) {
+      logger.info('Table is in another workspace; dropping the cell', { tableId, rowId })
       break
     }
     const currentGroup = freshTable.schema.workflowGroups?.find((g) => g.id === currentGroupId)
@@ -412,7 +434,7 @@ export async function runRowCascadeLoop(
         groupId: currentGroupId,
         workflowId: currentWorkflowId,
         executionId: currentExecutionId,
-        capabilityGovernedUserId: currentCapabilityGovernedUserId,
+        ...currentSubject,
       },
       signal,
       freshTable,
@@ -436,10 +458,10 @@ export async function runRowCascadeLoop(
      * request from another dispatch that this cascade is draining — so it runs
      * under the subject stamped with that request.
      */
-    currentCapabilityGovernedUserId =
+    currentSubject =
       nextExec?.status === 'pending' && nextExec.executionId == null
         ? await readStampedCapabilitySubject(rowId, next.id)
-        : currentCapabilityGovernedUserId
+        : currentSubject
     currentGroupId = next.id
     currentWorkflowId = next.workflowId
     currentExecutionId = generateId()
@@ -474,9 +496,8 @@ async function runWorkflowAndWriteTerminal(
         writeWorkflowGroupState,
         markWorkflowGroupPickedUp,
       } = await import('@/lib/table/cell-write')
-      const { classifyWorkflowCellTerminalResult } = await import(
-        '@/lib/table/workflow-cell-result'
-      )
+      const { classifyWorkflowCellTerminalResult } =
+        await import('@/lib/table/workflow-cell-result')
       const { stashCellContextForResume } = await import('@/lib/table/workflow-columns')
 
       const cellCtx = { tableId, rowId, workspaceId, groupId, executionId, requestId, table }
@@ -525,6 +546,26 @@ async function runWorkflowAndWriteTerminal(
           )
           return 'cancelled'
         }
+      }
+
+      /**
+       * Nothing runs in a retired workspace, workflows and enrichments alike. The cell reverts to
+       * un-run rather than being marked failed, so it can simply be run again after a restore.
+       */
+      if (await isWorkspaceRetired(workspaceId)) {
+        logger.info('Workspace is retired; halting the cell', { tableId, rowId, groupId })
+        const { updateRow } = await import('@/lib/table/rows/service')
+        /** Not swallowed: a failed clear retries the job rather than leaving the cell pending. */
+        await updateRow(
+          buildTableUsageLimitClear({ tableId, rowId, workspaceId, groupId, executionId }),
+          table,
+          requestId
+        )
+        if (dispatchId) {
+          const { completeDispatchFromCell } = await import('@/lib/table/dispatcher')
+          await completeDispatchFromCell(dispatchId)
+        }
+        return 'blocked'
       }
 
       /** Pre-execution cancellation guard: a cell cancelled while it sat in the
@@ -671,6 +712,7 @@ async function runWorkflowAndWriteTerminal(
                 workflowId: statusId,
                 timedOut: timeoutController.isTimedOut(),
                 timeoutMs: timeoutController.timeoutMs,
+                stopReason: attemptSignal.reason,
               }),
               enrichmentDetails: skippedEnrichmentDetail(enrichment, { aborted: true }),
             })
@@ -695,10 +737,9 @@ async function runWorkflowAndWriteTerminal(
                  * an actorless request is wrong in both directions — it fails cells
                  * nobody meant to govern, and it skips the denylist for the person
                  * who actually triggered one. The governed subject is carried
-                 * separately from the dispatch. `null` means no per-tool gate
-                 * applies, which is the documented behavior for an actorless run —
-                 * stated, because the field is required precisely so it cannot be
-                 * skipped by omission.
+                 * separately from the dispatch. `null` is an actorless run, held to
+                 * the workspace's group alone — stated, because the field is required
+                 * precisely so it cannot be skipped by omission.
                  */
                 userId: payload.capabilityGovernedUserId ?? null,
                 signal: attemptSignal,
@@ -714,6 +755,7 @@ async function runWorkflowAndWriteTerminal(
                 workflowId: statusId,
                 timedOut: timeoutController.isTimedOut(),
                 timeoutMs: timeoutController.timeoutMs,
+                stopReason: attemptSignal.reason,
               }),
               enrichmentDetails: detail,
             })
@@ -801,7 +843,8 @@ async function runWorkflowAndWriteTerminal(
           .where(eq(workflowTable.id, workflowId))
           .limit(1)
 
-        if (!workflowRecord) {
+        /** One in another workspace would run with that workspace's secrets, into this table. */
+        if (!workflowRecord || workflowRecord.workspaceId !== workspaceId) {
           await writeState({
             status: 'error',
             executionId,
@@ -948,6 +991,7 @@ async function runWorkflowAndWriteTerminal(
               workflowId,
               timedOut: timeoutController.isTimedOut(),
               timeoutMs: timeoutController.timeoutMs,
+              stopReason: attemptSignal.reason,
             })
           )
           return 'error'
@@ -1121,6 +1165,7 @@ async function runWorkflowAndWriteTerminal(
              * this worker already does.
              */
             capabilityGovernedUserId: payload.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
             principal: {
               kind: 'system',
               serviceId: 'table',
@@ -1176,6 +1221,7 @@ async function runWorkflowAndWriteTerminal(
              * claimed, and the resume worker's own payload has no dispatch.
              */
             capabilityGovernedUserId: payload.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: payload.capabilityGovernedHoldsGrants,
           })
           return 'paused'
         }
@@ -1183,6 +1229,7 @@ async function runWorkflowAndWriteTerminal(
         const terminalResult = classifyWorkflowCellTerminalResult(result, {
           timedOut: timeoutController.isTimedOut(),
           timeoutMs: timeoutController.timeoutMs,
+          stopReason: timeoutController.signal.reason,
         })
         const terminalState =
           terminalResult.status === 'cancelled'
@@ -1255,6 +1302,7 @@ export const workflowGroupCellTask = task({
     name: 'workflow-group-cell',
     concurrencyLimit: getMaxTableDispatchConcurrency(),
   },
-  run: (payload: QueuedWorkflowGroupCellPayload, { signal }) =>
-    executeWorkflowGroupCellJob(payload, signal),
+  run: guardExecutionMemory((payload: QueuedWorkflowGroupCellPayload, signal: AbortSignal) =>
+    executeWorkflowGroupCellJob(payload, signal)
+  ),
 })

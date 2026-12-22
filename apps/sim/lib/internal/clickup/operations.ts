@@ -6,8 +6,9 @@ import { ClickUpOperationError } from '@/lib/internal/clickup/errors'
 import type { ClickUpUploadAttachmentInput } from '@/lib/internal/clickup/schema'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { mapClickUpAttachment } from '@/tools/clickup/shared'
 
@@ -18,6 +19,8 @@ export interface ClickUpOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -45,7 +48,7 @@ export async function executeClickUpUploadAttachment(
     throw new ClickUpOperationError('No valid file provided for upload', 400)
   }
 
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) {
     throw new ClickUpOperationError('File not found', denied.status, await deniedBody(denied))
@@ -56,6 +59,7 @@ export async function executeClickUpUploadAttachment(
   let downloadedContentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_UPLOAD_SIZE_BYTES,
       signal: context.signal,
     })

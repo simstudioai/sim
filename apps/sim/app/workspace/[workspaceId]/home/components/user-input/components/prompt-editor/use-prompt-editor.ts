@@ -22,7 +22,10 @@ import {
   type PlusMenuHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
 import type { SkillsMenuHandle } from '@/app/workspace/[workspaceId]/home/components/user-input/components/skills-menu-dropdown/skills-menu-dropdown'
-import { useSkillAutoMention } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-skill-auto-mention'
+import {
+  hasTypedSkillTrigger,
+  useSkillAutoMention,
+} from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-skill-auto-mention'
 import { computeMentionRanges } from '@/app/workspace/[workspaceId]/home/components/user-message-content/utils'
 import type {
   ChatMessageContext,
@@ -47,7 +50,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import { getIntegrationMatcher } from '@/blocks/integration-matcher'
 import { type McpServer, useMcpToolServers } from '@/hooks/queries/mcp'
-import { type SkillDefinition, useSkills } from '@/hooks/queries/skills'
+import { isSkillListLoading, type SkillOption, useSkills } from '@/hooks/queries/skills'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
@@ -125,6 +128,24 @@ export interface PromptEditorKeyPolicy {
   onNavigateHistory?: (direction: -1 | 1) => boolean
 }
 
+/**
+ * Whether sending now could drop a skill: the skills are loading and the text holds a typed
+ * `/name` they may yet chip, one that is not already a loaded MCP server.
+ */
+function isResolvingSkill(
+  skillsLoading: boolean,
+  text: string,
+  mcpServers: readonly McpServer[]
+): boolean {
+  return (
+    skillsLoading &&
+    hasTypedSkillTrigger(
+      text,
+      mcpServers.map((server) => server.name)
+    )
+  )
+}
+
 export interface UsePromptEditorProps {
   /** Whether this surface accepts workspace context, skills and attachments. */
   contextsEnabled?: boolean
@@ -142,7 +163,9 @@ export interface UsePromptEditorProps {
    * post-mount `setContexts` would clobber those auto-registered contexts.
    */
   initialContexts?: ChatContext[]
-  availableSkills?: (SkillDefinition & { workspaceName?: string })[]
+  availableSkills?: SkillOption[]
+  /** `availableSkills` is still loading, so a `/name` waits rather than going out as text. */
+  availableSkillsLoading?: boolean
   /**
    * Notified when a context is added through an interactive path — a mention
    * pick, a resource drop, or a skill pick. Paste re-registration is
@@ -185,15 +208,19 @@ export function usePromptEditor({
   initialValue = '',
   initialContexts,
   availableSkills,
+  availableSkillsLoading = false,
   onContextAdd,
   onPasteFiles,
 }: UsePromptEditorProps) {
   const contextsEnabledRef = useRef(contextsEnabled)
   contextsEnabledRef.current = contextsEnabled
-  const { data: queriedSkills = [], isPlaceholderData: skillsAreStale } = useSkills(
-    contextsEnabled ? workspaceId : ''
-  )
-  const skills = availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
+  const skillsQuery = useSkills(contextsEnabled ? workspaceId : '')
+  const { data: queriedSkills = [], isPlaceholderData: skillsAreStale } = skillsQuery
+  const skills: SkillOption[] =
+    availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
+  const skillsLoading = availableSkills ? availableSkillsLoading : isSkillListLoading(skillsQuery)
+  const skillsLoadingRef = useRef(skillsLoading)
+  skillsLoadingRef.current = skillsLoading
   const { data: allMcpServers = [] } = useMcpToolServers(
     contextsEnabled && !organizationId ? workspaceId : ''
   )
@@ -201,6 +228,8 @@ export function usePromptEditor({
     () => allMcpServers.filter((server) => server.enabled && server.workspaceId === workspaceId),
     [allMcpServers, workspaceId]
   )
+  const mcpServersRef = useRef(mcpServers)
+  mcpServersRef.current = mcpServers
 
   const [value, setValueState] = useState(initialValue)
   const valueRef = useRef(value)
@@ -320,7 +349,8 @@ export function usePromptEditor({
    * Canonicalize integration `@`-mentions and skill `/` triggers for any
    * seeded `initialValue`. The skill matcher is built from a React Query
    * result, so on a cold cache the mount pass runs before skills resolve —
-   * the effect re-runs once when the skill list first fills and re-chipifies
+   * the effect re-runs once the skill list has filled and finished loading
+   * (an organization list starts with the built-ins alone), and re-chipifies
    * the still-untouched seed. Mid-typing conversion is intentionally NOT
    * handled here — the keystroke fast-path in `handleInputChange` covers that
    * case via `processChange`, and running it on every value change would
@@ -339,8 +369,9 @@ export function usePromptEditor({
       valueRef.current = converted
       setValueState(converted)
     }
-    seedRef.current = skills.length > 0 || mcpServers.length > 0 ? null : converted
-  }, [skills.length, mcpServers.length, applyAutoMentions])
+    seedRef.current =
+      (skills.length > 0 || mcpServers.length > 0) && !skillsLoading ? null : converted
+  }, [skills.length, mcpServers.length, skillsLoading, applyAutoMentions])
 
   /**
    * Programmatically replaces the editor text. Chipifies by default so any
@@ -628,10 +659,10 @@ export function usePromptEditor({
    */
   const insertResources = useCallback(
     (resources: MothershipResource[]) => {
-      let selected = contextManagementRef.current.selectedContexts
+      const selected = [...contextManagementRef.current.selectedContexts]
       for (const resource of resources) {
         const context = insertResource(resource, selected)
-        if (context) selected = [...selected, context]
+        if (context) selected.push(context)
       }
       atInsertPosRef.current = null
     },
@@ -639,7 +670,7 @@ export function usePromptEditor({
   )
 
   const handleSkillSelect = useCallback(
-    (skill: SkillDefinition, ownerWorkspaceId?: string) => {
+    (skill: SkillOption, ownerWorkspaceId?: string) => {
       const owner = isBuiltinSkillId(skill.id)
         ? undefined
         : (ownerWorkspaceId ?? skill.workspaceId ?? workspaceIdRef.current)
@@ -738,13 +769,13 @@ export function usePromptEditor({
    */
   const insertContextChips = useCallback(
     (contexts: ChatContext[]) => {
-      let attached = contextManagementRef.current.selectedContexts
+      const attached = [...contextManagementRef.current.selectedContexts]
       const prepared: ChatContext[] = []
       for (const context of contexts) {
         const next = prepareContextForInsert(context, attached)
         if (!next) continue
         prepared.push(next)
-        attached = [...attached, next]
+        attached.push(next)
       }
       if (prepared.length === 0) {
         textareaRef.current?.focus()
@@ -1024,9 +1055,11 @@ export function usePromptEditor({
           return
         }
         if ((e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey) {
-          // Confirm the highlighted skill if there is one. If no items match, fall
-          // through so Enter still submits and Tab still does its default thing.
-          if (skillsMenuRef.current?.selectActive()) {
+          // Confirm the highlighted skill if there is one, and hold the key while the
+          // skills are still loading. If nothing matches, fall through so Enter still
+          // submits and Tab still does its default thing.
+          const result = skillsMenuRef.current?.selectActive()
+          if (result === 'selected' || result === 'hydrating') {
             e.preventDefault()
             return
           }
@@ -1064,6 +1097,9 @@ export function usePromptEditor({
         policy?.onSubmit
       ) {
         e.preventDefault()
+        if (isResolvingSkill(skillsLoadingRef.current, valueRef.current, mcpServersRef.current)) {
+          return
+        }
         policy.onSubmit()
         return
       }
@@ -1289,7 +1325,7 @@ export function usePromptEditor({
       if (!admission.accepted) {
         e.preventDefault()
         toast.warning('Paste is too large for a message', {
-          description: `Messages support up to ${PASTE_LIMITS.CHAT_CHARACTERS.toLocaleString()} characters. Attach the content as a file to send more without slowing the editor.`,
+          description: `Messages support up to ${PASTE_LIMITS.CHAT_CHARACTERS.toLocaleString()} characters. Attach a file to send more.`,
         })
         return
       }
@@ -1470,6 +1506,8 @@ export function usePromptEditor({
     openResourceMenu,
     /** The editor's textarea element — focus management, caret restore. */
     textareaRef,
+    /** Send waits while a `/name` may yet become a skill chip. */
+    skillsResolving: isResolvingSkill(skillsLoading, value, mcpServers),
 
     /** @internal Wiring consumed by the {@link PromptEditor} view. */
     workspaceId,
@@ -1477,6 +1515,8 @@ export function usePromptEditor({
     contextsEnabled,
     /** @internal */
     skills,
+    /** @internal */
+    skillsLoading,
     /** @internal */
     mcpServers,
     /** @internal */

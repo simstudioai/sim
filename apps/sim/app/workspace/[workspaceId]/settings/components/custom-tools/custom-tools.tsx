@@ -29,9 +29,7 @@ import { useCustomTools } from '@/hooks/queries/custom-tools'
  * boundary of its own.
  */
 const loadCustomToolDetail = () =>
-  import(
-    '@/app/workspace/[workspaceId]/settings/components/custom-tools/components/custom-tool-detail'
-  )
+  import('@/app/workspace/[workspaceId]/settings/components/custom-tools/components/custom-tool-detail')
 const CustomToolDetail = dynamic(() => loadCustomToolDetail().then((m) => m.CustomToolDetail), {
   loading: () => null,
 })
@@ -89,12 +87,11 @@ export function CustomTools() {
     : []
 
   /**
-   * Hold the first paint while a deep-linked id could still resolve — the tools
-   * query and the workspace permissions context both gate the detail, so a valid
+   * Hold the first paint while a deep-linked id could still resolve, so a valid
    * link never flashes the list before jumping to it. A dead id still falls back
    * to the list.
    */
-  if (selectedToolId !== null && (isLoading || workspacePermissions.isLoading)) return null
+  if (selectedToolId !== null && isLoading) return null
 
   if ((isCreating && canEdit) || selectedTool) {
     return (
@@ -125,9 +122,7 @@ export function CustomTools() {
       {error ? (
         <SettingsEmptyState>{getErrorMessage(error, 'Failed to load tools')}</SettingsEmptyState>
       ) : isLoading ? null : showEmptyState ? (
-        <SettingsEmptyState>
-          {canEdit ? 'Click "Add tool" above to get started' : 'No custom tools configured'}
-        </SettingsEmptyState>
+        <SettingsEmptyState>No custom tools yet</SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>
           {filteredTools.map((tool) => (

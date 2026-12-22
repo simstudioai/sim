@@ -1,4 +1,5 @@
 import type { OneDriveDownloadResponse, OneDriveToolParams } from '@/tools/onedrive/types'
+import { DRIVE_ID_PARAM } from '@/tools/onedrive/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const downloadTool: InternalToolConfig<OneDriveToolParams, OneDriveDownloadResponse> = {
@@ -20,6 +21,7 @@ export const downloadTool: InternalToolConfig<OneDriveToolParams, OneDriveDownlo
       visibility: 'hidden',
       description: 'The access token for the Microsoft Graph API',
     },
+    driveId: DRIVE_ID_PARAM,
     fileId: {
       type: 'string',
       required: true,
@@ -37,6 +39,7 @@ export const downloadTool: InternalToolConfig<OneDriveToolParams, OneDriveDownlo
   operation: {
     input: (params) => ({
       accessToken: params.accessToken,
+      driveId: params.driveId,
       fileId: params.fileId,
       fileName: params.fileName,
     }),

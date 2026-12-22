@@ -203,16 +203,16 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
       <ChipModal
         open={open}
         onOpenChange={(openState) => !openState && handleCloseAttempt()}
-        srTitle='Edit API Info'
+        srTitle='Edit API info'
       >
-        <ChipModalHeader onClose={() => onOpenChange(false)}>Edit API Info</ChipModalHeader>
+        <ChipModalHeader onClose={() => onOpenChange(false)}>Edit API info</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
             type='textarea'
             title='Description'
             value={description}
             onChange={setDescription}
-            placeholder='Describe what this workflow API does...'
+            placeholder='Describe what this API does...'
             minHeight={80}
           />
 
@@ -222,14 +222,14 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                 value={accessMode}
                 onValueChange={(val) => setAccessMode(val as 'api_key' | 'public')}
               >
-                <ChipButtonGroupItem value='api_key'>API Key</ChipButtonGroupItem>
+                <ChipButtonGroupItem value='api_key'>API key</ChipButtonGroupItem>
                 <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
               </ChipButtonGroup>
-              <p className='mt-1 text-[var(--text-secondary)] text-caption'>
-                {accessMode === 'public'
-                  ? 'Anyone can call this API without authentication. You will be billed for all usage.'
-                  : 'Requires a valid API key to call this endpoint.'}
-              </p>
+              {accessMode === 'public' && (
+                <p className='mt-1 text-caption text-[var(--text-secondary)]'>
+                  Anyone can call this API without authentication. You will be billed for all usage.
+                </p>
+              )}
             </ChipModalField>
           )}
 
@@ -243,7 +243,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                   >
                     <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                       <div className='flex min-w-0 flex-1 items-center gap-2'>
-                        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+                        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                           {field.name}
                         </span>
                         <Badge variant='type' size='sm'>
@@ -251,13 +251,13 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                         </Badge>
                       </div>
                     </div>
-                    <div className='rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                    <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                       <div className='flex flex-col gap-1.5'>
                         <Label className='text-small'>Description</Label>
                         <Input
                           value={paramDescriptions[field.name] || ''}
                           onChange={(e) => handleParamDescriptionChange(field.name, e.target.value)}
-                          placeholder={`Enter description for ${field.name}`}
+                          placeholder={`Describe ${field.name}`}
                         />
                       </div>
                     </div>
@@ -283,12 +283,12 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
       <ChipConfirmModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved Changes'
-        title='Unsaved Changes'
-        text='You have unsaved changes. Are you sure you want to discard them?'
+        srTitle='Unsaved changes'
+        title='Unsaved changes'
+        text='Discard unsaved changes?'
         dismissLabel='Keep editing'
         confirm={{
-          label: 'Discard Changes',
+          label: 'Discard changes',
           onClick: handleDiscardChanges,
         }}
       />

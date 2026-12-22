@@ -22,6 +22,8 @@ import {
 
 const SNAPSHOT_DECODE_TIMEOUT_MS = 3_000
 const SNAPSHOT_PAINT_TIMEOUT_MS = 1_000
+/** How long the window must hold its size before the picture behind a modal is retaken. */
+const MODAL_RESIZE_SETTLE_MS = 100
 const OVERLAY_RETRY_LIMIT = 3
 
 /** Full-screen modal/takeover effects that must composite above the native page. */
@@ -108,8 +110,13 @@ export function createBrowserPanelGeometryOcclusionLease(
   }
 }
 
+/** A captured frame and the URL its replacement image loads from. */
+export interface BrowserPanelFrame extends Omit<BrowserPanelSnapshot, 'dataUrl' | 'png'> {
+  src: string
+}
+
 interface SnapshotRender {
-  frame: BrowserPanelSnapshot
+  frame: BrowserPanelFrame
   layer: BrowserPanelSnapshotLayer
   paintId: number
 }
@@ -121,7 +128,7 @@ interface PendingPaint {
 
 interface BrowserPanelOcclusion extends BrowserPanelOverlayController {
   activeOverlay: BrowserPanelOverlay | null
-  snapshot: BrowserPanelSnapshot | null
+  snapshot: BrowserPanelFrame | null
   snapshotLayer: BrowserPanelSnapshotLayer
   onSnapshotError: () => void
   /** Allows the bounds reporter to release its modal lease without revealing through another overlay. */
@@ -155,11 +162,28 @@ export function mutationsTouchNativeSurfaceOcclusion(records: MutationRecord[]):
   })
 }
 
+/** Unchanged frames an overlay layout is re-measured for before the loop sleeps. */
+const OVERLAY_STABLE_FRAMES = 10
+
+/** Document events after which an overlay may have moved, resized, or changed visibility. */
+const OVERLAY_WAKE_EVENTS = [
+  'pointermove',
+  'keydown',
+  'scroll',
+  'transitionrun',
+  'transitionend',
+  'animationstart',
+  'animationend',
+  'visibilitychange',
+] as const
+
 /**
  * Watches marked overlays only while any exist. Sampling their painted bounds
  * also catches cursor-following tooltips and CSS transitions that do not resize
- * the element. DOM churn elsewhere (including streamed chat text) does not
- * rescan the document or start an animation-frame loop.
+ * the element. Once their layout holds still the sampling sleeps until an
+ * overlay changes, the pointer moves, or something scrolls, resizes, or
+ * animates. DOM churn elsewhere (including streamed chat text) does not rescan
+ * the document or wake the loop.
  */
 function observeOverlappingOverlays(
   getHostRect: () => DOMRect | null,
@@ -169,6 +193,8 @@ function observeOverlappingOverlays(
   let frame: number | null = null
   let overlapping = false
   let hostGeometry = ''
+  let layout = ''
+  let stableFrames = 0
   let disposed = false
   let revision = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -189,41 +215,77 @@ function observeOverlappingOverlays(
     frame = null
     const host = getHostRect()
     const geometry = host ? `${host.x}:${host.y}:${host.width}:${host.height}` : ''
+    const rects = overlays.map((overlay) => overlay.getBoundingClientRect())
     const next = Boolean(
       host &&
-        host.width > 0 &&
-        host.height > 0 &&
-        overlays.some((overlay) => {
-          const bounds = overlay.getBoundingClientRect()
-          if (
-            bounds.width <= 0 ||
-            bounds.height <= 0 ||
-            bounds.right <= host.left ||
-            bounds.left >= host.right ||
-            bounds.bottom <= host.top ||
-            bounds.top >= host.bottom
-          )
-            return false
-          const style = getComputedStyle(overlay)
-          return (
-            style.visibility !== 'hidden' &&
-            style.visibility !== 'collapse' &&
-            style.display !== 'none' &&
-            style.opacity !== '0' &&
-            (overlay.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
-          )
-        })
+      host.width > 0 &&
+      host.height > 0 &&
+      overlays.some((overlay, index) => {
+        const bounds = rects[index]
+        if (
+          bounds.width <= 0 ||
+          bounds.height <= 0 ||
+          bounds.right <= host.left ||
+          bounds.left >= host.right ||
+          bounds.bottom <= host.top ||
+          bounds.top >= host.bottom
+        )
+          return false
+        const style = getComputedStyle(overlay)
+        return (
+          style.visibility !== 'hidden' &&
+          style.visibility !== 'collapse' &&
+          style.display !== 'none' &&
+          style.opacity !== '0' &&
+          (overlay.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
+        )
+      })
     )
     if (next !== overlapping || (next && geometry !== hostGeometry)) {
       overlapping = next
       reconcile()
     }
     hostGeometry = geometry
-    if (overlays.length > 0) frame = requestAnimationFrame(measure)
+    const nextLayout = [
+      geometry,
+      next,
+      ...rects.map((rect) => `${rect.x}:${rect.y}:${rect.width}:${rect.height}`),
+    ].join('|')
+    stableFrames = nextLayout === layout ? stableFrames + 1 : 0
+    layout = nextLayout
+    if (overlays.length > 0 && stableFrames < OVERLAY_STABLE_FRAMES) {
+      frame = requestAnimationFrame(measure)
+    }
   }
 
+  const wake = () => {
+    stableFrames = 0
+    if (frame === null && overlays.length > 0) frame = requestAnimationFrame(measure)
+  }
+
+  /** Restyling or re-rendering an overlay can move or resize it without any document event. */
+  const overlayChanges = new MutationObserver(wake)
   const refresh = () => {
     overlays = Array.from(document.querySelectorAll<HTMLElement>(NATIVE_SURFACE_OVERLAY_SELECTOR))
+    overlayChanges.disconnect()
+    for (const overlay of overlays) {
+      overlayChanges.observe(overlay, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'hidden', 'data-state', 'data-side'],
+      })
+      // Floating UI positions a popper by restyling the wrapper around the marked content.
+      if (overlay.parentElement) {
+        overlayChanges.observe(overlay.parentElement, {
+          attributes: true,
+          attributeFilter: ['style'],
+        })
+      }
+    }
+    // Also once after the last overlay leaves, to report it gone.
+    stableFrames = 0
     if (frame === null) frame = requestAnimationFrame(measure)
   }
   const observer = new MutationObserver((records) => {
@@ -244,12 +306,21 @@ function observeOverlappingOverlays(
     attributes: true,
     attributeFilter: ['data-native-surface-overlay'],
   })
+  for (const event of OVERLAY_WAKE_EVENTS) {
+    document.addEventListener(event, wake, { capture: true, passive: true })
+  }
+  window.addEventListener('resize', wake)
   refresh()
   return () => {
     disposed = true
     revision++
     clearTimeout(retryTimer)
     observer.disconnect()
+    overlayChanges.disconnect()
+    for (const event of OVERLAY_WAKE_EVENTS) {
+      document.removeEventListener(event, wake, { capture: true })
+    }
+    window.removeEventListener('resize', wake)
     if (frame !== null) cancelAnimationFrame(frame)
   }
 }
@@ -260,9 +331,9 @@ function observeOverlappingOverlays(
  * image between commit and listener delivery, which left the handshake parked
  * until its timeout and silently opened the native fallback menu instead.
  */
-async function decodeSnapshot(dataUrl: string): Promise<boolean> {
+async function decodeSnapshot(src: string): Promise<boolean> {
   const image = new Image()
-  image.src = dataUrl
+  image.src = src
   let timeoutId: number | null = null
   try {
     await Promise.race([
@@ -338,14 +409,37 @@ export function useBrowserPanelOcclusion(
   const reconcileChainRef = useRef<Promise<boolean>>(Promise.resolve(true))
   const mountedRef = useRef(true)
   const getHostRectRef = useRef(getHostRect)
+  const frameObjectUrlsRef = useRef<string[]>([])
   activeTabIdRef.current = activeTabId
   panelVisibleRef.current = panelVisible
   getHostRectRef.current = getHostRect
 
-  const updateSnapshotRender = useCallback((render: SnapshotRender | null) => {
-    snapshotRenderRef.current = render
-    if (mountedRef.current) setSnapshotRender(render)
+  /** PNG bytes become an object URL, owned here until no render can show it. */
+  const toFrame = useCallback((snapshot: BrowserPanelSnapshot): BrowserPanelFrame | null => {
+    const { dataUrl, png, ...frame } = snapshot
+    if (png) {
+      const src = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+      frameObjectUrlsRef.current.push(src)
+      return { ...frame, src }
+    }
+    return dataUrl ? { ...frame, src: dataUrl } : null
   }, [])
+
+  const releaseFrameUrls = useCallback((keep?: string) => {
+    for (const url of frameObjectUrlsRef.current) {
+      if (url !== keep) URL.revokeObjectURL(url)
+    }
+    frameObjectUrlsRef.current = keep && frameObjectUrlsRef.current.includes(keep) ? [keep] : []
+  }, [])
+
+  const updateSnapshotRender = useCallback(
+    (render: SnapshotRender | null) => {
+      releaseFrameUrls(render?.frame.src)
+      snapshotRenderRef.current = render
+      if (mountedRef.current) setSnapshotRender(render)
+    },
+    [releaseFrameUrls]
+  )
 
   const updateSnapshotLayer = useCallback(
     (layer: BrowserPanelSnapshotLayer) => {
@@ -418,7 +512,7 @@ export function useBrowserPanelOcclusion(
   )
 
   const reconcile = useCallback(
-    async (version: number): Promise<boolean> => {
+    async (version: number, resized: boolean): Promise<boolean> => {
       if (!mountedRef.current || version !== transitionVersionRef.current) return false
 
       let desired = desiredLayer()
@@ -441,13 +535,14 @@ export function useBrowserPanelOcclusion(
       /** Reuse valid frames across layer changes to avoid revealing through an overlay. */
       if (nativeHiddenRef.current) {
         const frame = snapshotRenderRef.current?.frame
-        if (
-          desired === 'modal' ||
-          (frame &&
-            (!activeTabIdRef.current || frame.tabId === activeTabIdRef.current) &&
-            snapshotMatchesHost(frame, getHostRectRef.current?.() ?? null))
-        ) {
-          if (frame) updateSnapshotLayer(desired)
+        const fits = frame && snapshotMatchesHost(frame, getHostRectRef.current?.() ?? null)
+        // An opening modal stays invisible until this settles, so it never waits for a new frame.
+        const reusable =
+          desired === 'modal'
+            ? !resized || !frame || fits
+            : fits && (!activeTabIdRef.current || frame.tabId === activeTabIdRef.current)
+        if (reusable) {
+          updateSnapshotLayer(desired)
           return true
         }
       }
@@ -459,19 +554,23 @@ export function useBrowserPanelOcclusion(
         const cancelled = new Promise<null>((resolve) => {
           cancelPreparationRef.current = () => resolve(null)
         })
-        const frame = await Promise.race([
+        const captured = await Promise.race([
           captureBrowserPanelSnapshot(scopeId).catch(() => null),
           cancelled,
         ])
         if (!mountedRef.current || version !== transitionVersionRef.current) return false
         desired = desiredLayer()
         if (!desired) return false
-        if (!frame || (activeTabIdRef.current && frame.tabId !== activeTabIdRef.current)) {
+        const frame =
+          captured && (!activeTabIdRef.current || captured.tabId === activeTabIdRef.current)
+            ? toFrame(captured)
+            : null
+        if (!frame) {
           cancelPreparationRef.current = null
           continue
         }
 
-        const decoded = await Promise.race([decodeSnapshot(frame.dataUrl), cancelled])
+        const decoded = await Promise.race([decodeSnapshot(frame.src), cancelled])
         cancelPreparationRef.current = null
         if (!mountedRef.current || version !== transitionVersionRef.current) return false
         desired = desiredLayer()
@@ -561,28 +660,44 @@ export function useBrowserPanelOcclusion(
       }
       return false
     },
-    [desiredLayer, scopeId, settlePaint, updateSnapshotLayer, updateSnapshotRender]
+    [desiredLayer, scopeId, settlePaint, toFrame, updateSnapshotLayer, updateSnapshotRender]
   )
 
-  const scheduleReconcile = useCallback(async (): Promise<boolean> => {
-    const version = ++transitionVersionRef.current
-    cancelPreparationRef.current?.()
-    cancelPreparationRef.current = null
-    cancelPendingPaint()
-    const run = reconcileChainRef.current.then(
-      () => reconcile(version),
-      () => reconcile(version)
-    )
-    reconcileChainRef.current = run
-    let current = run
-    let ready = await current
-    /** A newer request can service the same overlay while superseding its original transition. */
-    while (!ready && mountedRef.current && current !== reconcileChainRef.current) {
-      current = reconcileChainRef.current
-      ready = await current
-    }
-    return ready
-  }, [cancelPendingPaint, reconcile])
+  const scheduleReconcile = useCallback(
+    async (resized = false): Promise<boolean> => {
+      const version = ++transitionVersionRef.current
+      cancelPreparationRef.current?.()
+      cancelPreparationRef.current = null
+      cancelPendingPaint()
+      // A capture the transition dropped (superseded, undecodable, misaligned) frees its image now.
+      const settle = () =>
+        reconcile(version, resized).finally(() =>
+          releaseFrameUrls(snapshotRenderRef.current?.frame.src)
+        )
+      const run = reconcileChainRef.current.then(settle, settle)
+      reconcileChainRef.current = run
+      let current = run
+      let ready = await current
+      /** A newer request can service the same overlay while superseding its original transition. */
+      while (!ready && mountedRef.current && current !== reconcileChainRef.current) {
+        current = reconcileChainRef.current
+        ready = await current
+      }
+      // A modal that opened over an outdated frame, or cut a retake short, still gets a new one.
+      const frame = snapshotRenderRef.current?.frame
+      if (
+        ready &&
+        !resized &&
+        screenOcclusionPresentRef.current &&
+        frame &&
+        !snapshotMatchesHost(frame, getHostRectRef.current?.() ?? null)
+      ) {
+        void scheduleReconcile(true)
+      }
+      return ready
+    },
+    [cancelPendingPaint, reconcile, releaseFrameUrls]
+  )
 
   const clearBrowserOverlay = useCallback(() => {
     const onOwnershipLost = activeOverlayOwnershipLostRef.current
@@ -715,8 +830,18 @@ export function useBrowserPanelOcclusion(
       attributes: true,
       attributeFilter: ['data-native-surface-occlusion'],
     })
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
+    const handleResize = () => {
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(() => {
+        if (screenOcclusionPresentRef.current) void scheduleReconcile(true)
+      }, MODAL_RESIZE_SETTLE_MS)
+    }
+    window.addEventListener('resize', handleResize)
     return () => {
       observer.disconnect()
+      clearTimeout(settleTimer)
+      window.removeEventListener('resize', handleResize)
       if (screenOcclusionPresentRef.current) {
         screenOcclusionPresentRef.current = false
         void scheduleReconcile()
@@ -754,6 +879,7 @@ export function useBrowserPanelOcclusion(
       cancelPreparationRef.current?.()
       cancelPreparationRef.current = null
       cancelPendingPaint()
+      releaseFrameUrls()
       // Run once now and once behind any in-flight capture/hide. The second
       // reveal closes the only race where unmount lands during the hide IPC.
       void setBrowserPanelOccluded(false, scopeId).catch(() => false)
@@ -762,7 +888,7 @@ export function useBrowserPanelOcclusion(
         () => setBrowserPanelOccluded(false, scopeId).catch(() => false)
       )
     }
-  }, [cancelPendingPaint, scopeId])
+  }, [cancelPendingPaint, releaseFrameUrls, scopeId])
 
   useEffect(() => {
     const frame = snapshotRenderRef.current?.frame

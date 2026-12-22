@@ -65,6 +65,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile, type RawFileInput } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { cleanHtmlContent, isNumericConfluenceSpaceId } from '@/tools/confluence/utils'
 import { parseAtlassianErrorMessage } from '@/tools/jira/utils'
@@ -76,6 +77,8 @@ export interface ConfluenceOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 type Connection = { domain: string; accessToken: string; cloudId?: string }
@@ -361,7 +364,7 @@ export async function executeConfluenceUploadAttachment(
   input: ConfluenceUploadAttachmentBody,
   context: ConfluenceOperationContext
 ) {
-  const { signal, userId } = context
+  const { signal, userId, workspaceId } = context
   if (!userId) throw new ConfluenceOperationError('Unauthorized', 401)
   assertId(input.pageId, 'pageId')
   let file = input.file as RawFileInput | RawFileInput[]
@@ -375,7 +378,12 @@ export async function executeConfluenceUploadAttachment(
   } catch (error) {
     throw new ConfluenceOperationError(getErrorMessage(error, 'Failed to process file'), 400)
   }
-  const denied = await assertToolFileAccess(userFile.key, userId, 'confluence-upload', logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    'confluence-upload',
+    logger
+  )
   if (denied) {
     throw new ConfluenceOperationError('File not found', 404, {
       success: false,
@@ -387,6 +395,7 @@ export async function executeConfluenceUploadAttachment(
   let contentType: string
   try {
     const servable = await downloadServableFileFromStorage(userFile, 'confluence-upload', logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
     })
     fileBuffer = servable.buffer

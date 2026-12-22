@@ -131,7 +131,12 @@ describe('executeAshbyUpload', () => {
         onBehalfOfUserId: 'user-1',
       },
       'resume',
-      { userId: 'sim-user', requestId: 'request-1' }
+      {
+        userId: 'sim-user',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toMatchObject({
@@ -168,7 +173,12 @@ describe('executeAshbyUpload', () => {
         onBehalfOfUserId: null,
       },
       'file',
-      { userId: 'sim-user', requestId: 'request-1' }
+      {
+        userId: 'sim-user',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
     expect(response.status).toBe(404)
     expect(mockDownloadServableFileFromStorage).not.toHaveBeenCalled()
@@ -192,7 +202,12 @@ describe('executeAshbyUpload', () => {
         onBehalfOfUserId: null,
       },
       'file',
-      { userId: 'sim-user', requestId: 'request-1' }
+      {
+        userId: 'sim-user',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
     expect(response.status).toBe(413)
     expect(fetch).not.toHaveBeenCalled()

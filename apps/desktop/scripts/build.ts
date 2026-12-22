@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { createLogger } from '@sim/logger'
-import { type BuildOptions, build } from 'esbuild'
+import { build, type BuildOptions } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
 import { identityForOrigin } from './channels'
@@ -54,6 +54,19 @@ const common = {
   },
 }
 
+/** The preloads of the small windows beside the main one. */
+const windowPreloads: BuildOptions = {
+  ...common,
+  entryPoints: {
+    'recorder-preload': 'src/preload/recorder.ts',
+    'agent-cursor-preload': 'src/preload/agent-cursor.ts',
+    'meeting-pill-preload': 'src/preload/meeting-pill.ts',
+    'meeting-window-preload': 'src/preload/meeting-window.ts',
+  },
+  outdir: 'dist',
+  outExtension: { '.js': '.cjs' },
+}
+
 /** Bundles the shared EMCN components and app tokens for offline shell use. */
 const renderer: BuildOptions = {
   entryPoints: {
@@ -61,6 +74,9 @@ const renderer: BuildOptions = {
     offline: 'src/renderer/offline/index.tsx',
     dialog: 'src/renderer/dialog/index.tsx',
     'credential-picker': 'src/renderer/credential-picker/index.tsx',
+    'meeting-pill': 'src/renderer/meeting-pill/index.tsx',
+    recorder: 'src/renderer/recorder/index.ts',
+    'recorder-worklet': 'src/renderer/recorder/worklet.ts',
   },
   outdir: 'dist/renderer',
   bundle: true,
@@ -119,6 +135,7 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     })
+    const windowPreloadsCtx = await context(windowPreloads)
     const mainCtx = await context({
       ...common,
       entryPoints: ['src/main/index.ts'],
@@ -143,6 +160,7 @@ async function run(): Promise<void> {
       rendererCtx.watch(),
       shellPreloadCtx.watch(),
       credentialPickerPreloadCtx.watch(),
+      windowPreloadsCtx.watch(),
     ])
     return
   }
@@ -153,6 +171,7 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     }),
+    build(windowPreloads),
     build({ ...common, entryPoints: ['src/preload/shell.ts'], outfile: 'dist/shell-preload.cjs' }),
     build({ ...common, entryPoints: ['src/main/index.ts'], outfile: 'dist/main.cjs' }),
     build({ ...common, entryPoints: ['src/preload/index.ts'], outfile: 'dist/preload.cjs' }),

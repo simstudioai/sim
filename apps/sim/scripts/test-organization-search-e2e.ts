@@ -13,7 +13,8 @@ import { truncate } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
-import { type CreateEventInput, createEvent } from '@/lib/mothership/request/session/event'
+import { createEvent, type CreateEventInput } from '@/lib/mothership/request/session/event'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /**
  * Runs against a local app and disposable PostgreSQL with member Search and Access Control enabled.
@@ -219,8 +220,8 @@ async function check(name: string, run: () => Promise<void>) {
   }
 }
 
-async function capture(name: string, timeout = 10_000) {
-  await page.screenshot({
+async function capture(name: string, timeout = 10_000, target = page) {
+  await target.screenshot({
     path: resolve(artifactDirectory, `${name}.png`),
     style: 'nextjs-portal { display: none; }',
     timeout,
@@ -316,6 +317,9 @@ async function verifyLegacyDraft(
     const drafts = toRecord(toRecord(toRecord(stored).state).drafts)
     assert.deepEqual(toRecord(drafts[draftKey]).fileAttachments, expectedDraft.fileAttachments)
     assert.equal(drafts[`${prefix}new`], undefined)
+  } catch (error) {
+    await capture('legacy-draft-failure', 5000, legacyPage).catch(() => {})
+    throw error
   } finally {
     await legacyContext.close()
   }
@@ -376,11 +380,12 @@ try {
     'Search and Assistant preserve independent drafts across tabs and reloads',
     async () => {
       await page.goto(`${baseUrl.origin}${root}/search`)
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Search views' })
-          .getByRole('button', { name: 'Search', exact: true })
-      ).toHaveAttribute('aria-current', 'page')
+      const views = page.getByRole('navigation', { name: 'Search views' })
+      await expect(views.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+      await views.getByRole('button', { name: 'Search', exact: true }).click()
       const searchInput = page.getByRole('textbox', { name: 'Search your sources' })
       await searchInput.fill('Launch notes')
       await page
@@ -811,7 +816,8 @@ try {
         .map((tag) => truncate(tag, DIAGNOSTIC_LIMITS.text)),
     }
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    const response = await page.request.get(
+    const response = await requestOnOwnConnection(
+      page.request,
       `${baseUrl.origin}/api/mothership/chats/${deniedChatId}`
     )
     assert.equal(response.status(), 404)
@@ -1034,6 +1040,55 @@ try {
   )
   await check('Search-only members recover legacy drafts without a remembered mode', () =>
     verifyLegacyDraft(undefined, 'assistant')
+  )
+  await check(
+    'Admins allow apps by name, and Search MCP setup offers only those apps',
+    async () => {
+      const [group] = await sql<{ id: string }[]>`update permission_group
+        set config = ${sql.json({ disableWorkspaceCreation: true, allowedOAuthApps: ['claude', 'command-line'] })}
+        where organization_id = ${organizationId} and is_default returning id`
+      assert(group, 'The default group was not created')
+
+      await page.goto(`${baseUrl.origin}${root}/settings/search-mcp`)
+      const picker = page.getByRole('button', { name: /^MCP app: / })
+      await expect(picker).toHaveAccessibleName('MCP app: Claude')
+      await picker.click()
+      await expect(page.getByRole('menuitemradio')).toHaveText([
+        'Claude',
+        'Codex',
+        'Claude Code',
+        'Gemini CLI',
+        'GitHub Copilot CLI',
+        'OpenCode',
+        'Kiro CLI',
+        'Devin CLI',
+      ])
+      await capture('search-mcp-allowed-apps')
+      await page.keyboard.press('Escape')
+
+      await page.goto(
+        `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
+      )
+      await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
+      const claude = page.getByRole('checkbox', { name: 'Claude', exact: true })
+      const commandLine = page.getByRole('checkbox', { name: 'Command-line apps', exact: true })
+      const cursor = page.getByRole('checkbox', { name: 'Cursor', exact: true })
+      await expect(claude).toBeChecked()
+      await expect(commandLine).toBeChecked()
+      await expect(cursor).not.toBeChecked()
+      await cursor.scrollIntoViewIfNeeded()
+      await capture('access-control-allowed-apps')
+      await cursor.click()
+      await expect(cursor).toBeChecked()
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect
+        .poll(async () => {
+          const [row] = await sql<{ config: { allowedOAuthApps?: string[] } }[]>`
+            select config from permission_group where id = ${group.id}`
+          return row?.config.allowedOAuthApps
+        })
+        .toEqual(['claude', 'command-line', 'cursor'])
+    }
   )
   await check('The UI completes without unexpected browser runtime errors', async () => {
     const handledRedirectCount = () =>

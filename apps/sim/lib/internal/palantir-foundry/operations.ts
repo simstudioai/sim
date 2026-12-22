@@ -11,6 +11,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { extractErrorMessage } from '@/tools/error-extractors'
 import { FOUNDRY_ERROR_EXTRACTOR } from '@/tools/palantir_foundry/utils'
@@ -20,6 +21,8 @@ const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000
 
 interface FoundryUploadContext {
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -41,17 +44,23 @@ export async function uploadToFoundry(
   input: FoundryUploadInput,
   buildUrl: (storedName: string) => string,
   mapOutput: (row: Record<string, unknown>) => Record<string, unknown>,
-  { userId, requestId, signal }: FoundryUploadContext
+  { userId, workspaceId, fileReader, requestId, signal }: FoundryUploadContext
 ): Promise<Response> {
   const userFile = processFilesToUserFiles([input.file], requestId, logger)[0]
   if (!userFile) return failure('Invalid file input', 400)
-  const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+  const denied = await assertToolFileAccess(
+    userFile.key,
+    { userId, workspaceId },
+    requestId,
+    logger
+  )
   signal?.throwIfAborted()
   if (denied) return denied
 
   let buffer: Buffer
   try {
     const stored = await downloadServableFileFromStorage(userFile, requestId, logger, {
+      reader: fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal,
     })

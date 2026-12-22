@@ -1,6 +1,7 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   assertExcelSuccess,
+  EXCEL_RETRY_CONFIG,
   EXCEL_TABLE_PARAM,
   EXCEL_WORKBOOK_PARAMS,
   excelHeaders,
@@ -15,9 +16,14 @@ export const deleteTableTool: ToolConfig<ExcelTableParams, ExcelDeleteResponse> 
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: { ...EXCEL_WORKBOOK_PARAMS, tableName: EXCEL_TABLE_PARAM },
-  request: { url: excelTableUrl, method: 'DELETE', headers: excelHeaders },
+  request: {
+    url: excelTableUrl,
+    method: 'DELETE',
+    headers: excelHeaders,
+    retry: EXCEL_RETRY_CONFIG,
+  },
   transformResponse: async (response) => {
     await assertExcelSuccess(response)
     return { success: true, output: { deleted: true } }

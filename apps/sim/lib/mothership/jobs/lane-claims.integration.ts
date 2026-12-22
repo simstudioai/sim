@@ -142,6 +142,7 @@ import {
   usageOutage,
   userId,
   waitFor,
+  waitForChatRelease,
   workspaceId,
 } from '@/lib/mothership/jobs/lane.test-helpers'
 import { MIN_JOB_CADENCE_MS } from '@/lib/mothership/jobs/occurrence'
@@ -298,6 +299,7 @@ describe('the scheduled job lane', () => {
         secretAuthority: {
           secretMountPolicy: { secretScope: 'selected', mountedSecrets: [] },
           secretActorUserId: userId,
+          userIsActing: true,
         },
       })
     ).toBe('duplicate')
@@ -440,7 +442,7 @@ describe('the scheduled job lane', () => {
   }, 60_000)
 
   it('briefs a retried occurrence with its own run number, not the job count a later claim moved', async () => {
-    const { scheduleId, occurrenceId } = await seedJob()
+    const { chatId, scheduleId, occurrenceId } = await seedJob()
     await claimDueJobOccurrences(new Date(), 10)
     const later = await dueAgain(scheduleId)
     await claimDueJobOccurrences(new Date(), 10)
@@ -449,6 +451,7 @@ describe('the scheduled job lane', () => {
     for (const id of [occurrenceId, later]) {
       await dispatchJobOccurrence(id)
       await reconcileUntilSettled(id)
+      await waitForChatRelease(chatId, id)
     }
 
     expect(legsFor(occurrenceId)[0]?.body.message).toContain('(Run 1, scheduled for')

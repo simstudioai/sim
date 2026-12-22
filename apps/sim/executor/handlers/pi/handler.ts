@@ -9,12 +9,15 @@
 import { createLogger } from '@sim/logger'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import type { SandboxCostSink } from '@/lib/execution/remote-sandbox/types'
-import type { BlockOutput } from '@/blocks/types'
-import { parseOptionalNumberInput } from '@/blocks/utils'
 import {
   assertPermissionsAllowed,
+  IntegrationNotAllowedError,
   ToolNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+  validateModelProvider,
+} from '@/lib/permission-groups/permission-check'
+import { getBlockTypesByToolName } from '@/blocks/registry'
+import type { BlockOutput } from '@/blocks/types'
+import { parseOptionalNumberInput } from '@/blocks/utils'
 import { BlockType } from '@/executor/constants'
 import { runCloudBranchPi, runCloudPi } from '@/executor/handlers/pi/cloud/authoring/backend'
 import { runCloudPlanPi } from '@/executor/handlers/pi/cloud/plan/backend'
@@ -41,8 +44,8 @@ import type { PiRunTotals } from '@/executor/handlers/pi/core/events'
 import { streamTextForEvent } from '@/executor/handlers/pi/core/events'
 import {
   computePiCost,
-  PI_SEARCH_PROVIDERS,
   parsePiSearchProvider,
+  PI_SEARCH_PROVIDERS,
   resolvePiModelKey,
   resolvePiSearchKey,
 } from '@/executor/handlers/pi/core/keys'
@@ -59,16 +62,56 @@ import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ModelCost } from '@/providers/cost-policy'
+import { requirePiDefaultModel } from '@/providers/deployment-default-model'
 import { isPiSupportedProvider, resolvePiModelId } from '@/providers/pi-providers'
+import { getPiModelSuccessor } from '@/providers/pi-successor'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 
 const logger = createLogger('PiBlockHandler')
-const DEFAULT_MODEL = 'claude-sonnet-4-6'
 const REVIEW_EVENTS = ['COMMENT', 'REQUEST_CHANGES'] as const
 const MAX_REVIEW_MENTIONS = 10
 const MAX_REVIEW_MENTION_LENGTH = 200
 const MAX_REVIEW_MENTIONS_INPUT_LENGTH = 2_000
+
+type PiCloudMode = Exclude<PiRunParams['mode'], 'local'>
+
+/**
+ * The GitHub tools each cloud mode may call. The cloud backends call them with no
+ * execution context, so `executeTool` judges none of them: the handler checks
+ * them all before the run starts (SIM-1786).
+ */
+const PI_CLOUD_GITHUB_TOOL_IDS: Record<PiCloudMode, readonly string[]> = {
+  cloud: ['github_create_pr'],
+  cloud_branch: [
+    'github_list_prs_v2',
+    'github_pr_v2',
+    'github_update_pr',
+    'github_repo_info_v2',
+    'github_create_pr',
+  ],
+  cloud_plan: [],
+  cloud_review: ['github_pr_v2', 'github_create_pr_review_v2'],
+}
+
+/** The GitHub tools Babysit Mode may call after Create PR or Update PR. */
+const PI_BABYSIT_GITHUB_TOOL_IDS = [
+  'github_pr_v2',
+  'github_list_review_threads',
+  'github_status_check_rollup',
+  'github_job_logs',
+  'github_reply_review_thread',
+  'github_resolve_review_thread',
+  'github_issue_comment_v2',
+  'github_list_issue_comments_v2',
+] as const
+
+const PI_CLOUD_MODE_LABELS: Record<PiCloudMode, string> = {
+  cloud: 'Create PR',
+  cloud_branch: 'Update PR',
+  cloud_plan: 'Plan',
+  cloud_review: 'Review Code',
+}
 
 function asOptString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
@@ -214,7 +257,9 @@ export class PiBlockHandler implements BlockHandler {
       })
     }
     const task = taskProjection.value.task
-    const model = asOptString(inputs.model) ?? DEFAULT_MODEL
+    const configuredModel = asOptString(inputs.model) ?? requirePiDefaultModel()
+    const successor = getPiModelSuccessor(configuredModel)
+    const model = successor ?? configuredModel
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
@@ -226,7 +271,14 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
-    noticeDeprecatedModel(ctx, model)
+    await validateModelProvider(
+      ctx.userId,
+      ctx.workspaceId,
+      configuredModel,
+      ctx,
+      successor ?? null
+    )
+    noticeDeprecatedModel(ctx, configuredModel, successor ?? null)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,
@@ -238,6 +290,7 @@ export class PiBlockHandler implements BlockHandler {
     })
 
     const search = await this.resolveSearch(ctx, inputs, mode)
+    if (mode !== 'local') await this.assertCloudGitHubAllowed(ctx, mode, inputs)
 
     const base = {
       model,
@@ -248,6 +301,7 @@ export class PiBlockHandler implements BlockHandler {
       task,
       thinkingLevel: asOptString(inputs.thinkingLevel),
       ...(search ? { search } : {}),
+      auditRun: ctx,
     }
 
     if (mode === 'cloud_review') {
@@ -325,9 +379,9 @@ export class PiBlockHandler implements BlockHandler {
     const repo = asOptString(inputs.repo)
     const githubToken = asRawString(inputs.githubToken)
     if (!owner || !repo || !githubToken) {
-      const label =
-        mode === 'cloud_branch' ? 'Update PR' : mode === 'cloud_plan' ? 'Plan' : 'Create PR'
-      throw new Error(`${label} requires repository owner, name, and a GitHub token`)
+      throw new Error(
+        `${PI_CLOUD_MODE_LABELS[mode]} requires repository owner, name, and a GitHub token`
+      )
     }
 
     if (mode === 'cloud_plan') {
@@ -349,8 +403,9 @@ export class PiBlockHandler implements BlockHandler {
     const babysitMode = isSwitchEnabled(inputs.babysitMode)
     const reviewMentions = babysitMode ? parsePiReviewMentions(inputs.reviewMentions) : []
     if (babysitMode && reviewMentions.length === 0) {
-      const label = mode === 'cloud_branch' ? 'Update PR' : 'Create PR'
-      throw new Error(`${label} Babysit Mode requires at least one reviewer mention`)
+      throw new Error(
+        `${PI_CLOUD_MODE_LABELS[mode]} Babysit Mode requires at least one reviewer mention`
+      )
     }
     const maxRounds = babysitMode
       ? (parseOptionalNumberInput(inputs.maxRounds, 'maxRounds', {
@@ -420,6 +475,37 @@ export class PiBlockHandler implements BlockHandler {
   }
 
   /**
+   * Refuses a cloud run the permission group would refuse GitHub to: the GitHub
+   * integration itself, then each GitHub tool the mode may call. Runs before the
+   * sandbox, so a refused run costs nothing.
+   */
+  private async assertCloudGitHubAllowed(
+    ctx: ExecutionContext,
+    mode: PiCloudMode,
+    inputs: Record<string, unknown>
+  ): Promise<void> {
+    const babysit =
+      (mode === 'cloud' || mode === 'cloud_branch') && isSwitchEnabled(inputs.babysitMode)
+    const toolIds = new Set([
+      ...PI_CLOUD_GITHUB_TOOL_IDS[mode],
+      ...(babysit ? PI_BABYSIT_GITHUB_TOOL_IDS : []),
+    ])
+    const scope = { userId: ctx.userId, workspaceId: ctx.workspaceId, ctx }
+    try {
+      await assertPermissionsAllowed({
+        ...scope,
+        toolOwnerBlockTypes: getBlockTypesByToolName('github_pr_v2'),
+      })
+      for (const toolId of toolIds) await assertPermissionsAllowed({ ...scope, toolId })
+    } catch (error) {
+      if (error instanceof IntegrationNotAllowedError || error instanceof ToolNotAllowedError) {
+        throw new Error(`${PI_CLOUD_MODE_LABELS[mode]} uses GitHub. ${error.message}.`)
+      }
+      throw error
+    }
+  }
+
+  /**
    * Resolves optional web search before mode dispatch, so a missing key fails the run with a setup
    * error instead of after a sandbox and a clone have been paid for.
    *
@@ -448,10 +534,11 @@ export class PiBlockHandler implements BlockHandler {
         userId: ctx.userId,
         workspaceId: ctx.workspaceId,
         toolId,
+        toolOwnerBlockTypes: getBlockTypesByToolName(toolId),
         ctx,
       })
     } catch (error) {
-      if (error instanceof ToolNotAllowedError) {
+      if (error instanceof IntegrationNotAllowedError || error instanceof ToolNotAllowedError) {
         throw new Error(
           `${label} search is not allowed based on your permission group settings. Set Internet Search to None or ask an admin to allow it.`
         )

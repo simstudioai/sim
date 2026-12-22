@@ -1,5 +1,4 @@
 import { BROWSER_TOOL_OBSERVES_ONLY, isBrowserToolName } from '@sim/browser-protocol'
-import { isCopilotToolPermissionsEnabled } from '@/lib/core/config/env-flags'
 import { cliRequestRequiresApproval } from '@/lib/mothership/agent-cli/approval'
 import { TOOL_CATALOG, type ToolCatalogEntry } from '@/lib/mothership/generated/tool-catalog-v1'
 
@@ -37,28 +36,4 @@ export function toolRequiresApproval(toolId: string, args?: Record<string, unkno
   if (isBrowserToolName(toolId)) return !BROWSER_TOOL_OBSERVES_ONLY[toolId]
   if (toolId === 'sim_cli') return cliRequestRequiresApproval(args?.request)
   return getToolEntry(toolId)?.requiresApproval === true
-}
-
-/**
- * Whether a tool may only run on a lane that is able to hold an approval prompt.
- *
- * `toolCallNeedsApproval` answers for the dispatch lane, where a streaming
- * context exists to gate against. The in-band route has neither a context nor a
- * waiter — the mothership executes those calls itself — so it asks this instead,
- * before running anything, and refuses rather than blocks: a background lane
- * must never hang on a prompt with no row behind it.
- *
- * Lives here rather than beside the dispatch gate so that asking the question
- * costs only the catalog and the CLI's parser. The gate module reaches the
- * permission persistence layer, which opens a pub/sub channel when it loads.
- *
- * Deliberately blind to the stored auto-allow list. Consulting it here would add
- * a database read to every in-band call to reach the same place by a longer
- * route: an auto-allowed tool sent to the checkpoint lane is admitted there
- * without prompting anyone. Refusing unconditionally keeps this fail-closed and
- * leaves the one implementation of "has the user allowed this" on the lane that
- * already owns it.
- */
-export function toolRequiresApprovalLane(toolId: string, args?: Record<string, unknown>): boolean {
-  return isCopilotToolPermissionsEnabled && toolRequiresApproval(toolId, args)
 }

@@ -1,3 +1,8 @@
+import {
+  InvitationApprovalChangedError,
+  invitationNeedsApproval,
+  INVITER_NEEDS_APPROVAL_MESSAGE,
+} from '@/lib/access-requests/invitation-approval'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
@@ -13,9 +18,9 @@ import {
 } from '@/lib/invitations/core'
 import { WorkspaceInvitationError } from '@/lib/invitations/workspace-invitations'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
-import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
 /**
  * Revalidates resend policy on the mutation connection. Invitation/workspace locks
@@ -25,6 +30,7 @@ export async function lockInvitationResendPolicy(
   tx: DbTransaction,
   invitation: InvitationWithGrants,
   actorUserId: string,
+  actorHoldsGrants: boolean,
   assertedOrganizationId?: string
 ): Promise<void> {
   const workspaces: WorkspaceWithOwner[] = []
@@ -62,9 +68,25 @@ export async function lockInvitationResendPolicy(
   /** permission-group-enforced: invitations.send — fresh transaction reads bypass request-scoped config caches. */
   const admissionOrganizationId = await resolveInvitationAdmissionOrganizationId(invitation, tx)
   if (admissionOrganizationId)
-    await validateInvitationsAllowed(actorUserId, { organizationId: admissionOrganizationId }, tx)
+    await validateInvitationsAllowed(
+      actorUserId,
+      actorHoldsGrants,
+      { organizationId: admissionOrganizationId },
+      tx
+    )
   for (const workspace of workspaces) {
-    await validateInvitationsAllowed(actorUserId, { workspaceId: workspace.id }, tx)
+    await validateInvitationsAllowed(
+      actorUserId,
+      actorHoldsGrants,
+      { workspaceId: workspace.id },
+      tx
+    )
+    /**
+     * Acceptance honours an invitation by its inviter's approval, whoever resends it, so resending
+     * checks the same: an invitation its inviter could no longer send unapproved is not sent again.
+     */
+    if (await invitationNeedsApproval(invitation.inviterId, workspace.id, tx))
+      throw new InvitationApprovalChangedError(INVITER_NEEDS_APPROVAL_MESSAGE)
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)
       throw new WorkspaceInvitationError({

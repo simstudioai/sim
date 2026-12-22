@@ -4,8 +4,14 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { toast } from '@sim/emcn'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { saveBlob } from '@/lib/uploads/client/download'
+import {
+  type FileTextEncoding,
+  restoreByteOrderMark,
+  splitByteOrderMark,
+} from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { GENERATED_DOCUMENT_SOURCE_TYPES } from '@/lib/uploads/utils/file'
+import { fetchFailureReason } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import {
   INITIAL_TEXT_EDITOR_CONTENT_STATE,
   type SyncTextEditorContentStateOptions,
@@ -97,6 +103,8 @@ interface EditableFileContent {
   reloadLatestContent: () => Promise<void>
   downloadDraft: () => void
   acceptedBaselineContent?: string
+  /** How the file is stored. An `unsupported` one is never saved, so surfaces render read-only. */
+  encoding?: FileTextEncoding
 }
 
 /**
@@ -111,6 +119,7 @@ function useFileContentState(options: SyncTextEditorContentStateOptions) {
     prev === null ||
     prev.canReconcileToFetchedContent !== options.canReconcileToFetchedContent ||
     prev.fetchedContent !== options.fetchedContent ||
+    prev.fetchedEncoding !== options.fetchedEncoding ||
     prev.fetchedVersion !== options.fetchedVersion ||
     prev.streamingContent !== options.streamingContent
   ) {
@@ -132,7 +141,8 @@ function useFileContentState(options: SyncTextEditorContentStateOptions) {
     []
   )
   const acceptReload = useCallback(
-    (content: string, version: string) => dispatch({ type: 'reload', content, version }),
+    (content: string, version: string, encoding?: FileTextEncoding) =>
+      dispatch({ type: 'reload', content, version, encoding }),
     []
   )
 
@@ -147,6 +157,7 @@ function useFileContentState(options: SyncTextEditorContentStateOptions) {
     savedVersion: state.savedVersion,
     hasConflict: Boolean(state.conflict),
     acceptedBaselineContent: state.acceptedBaselineContent,
+    encoding: state.encoding,
     markConflict,
     restoreConflictingDraft,
     acceptReload,
@@ -163,7 +174,7 @@ export function useEditableFileContent({
   file,
   workspaceId,
   canEdit,
-  streamingContent,
+  streamingContent: streamedContent,
   isAgentEditing,
   onDirtyChange,
   onSaveStatusChange,
@@ -173,6 +184,10 @@ export function useEditableFileContent({
   normalizeBaseline,
   canAutosave = true,
 }: UseEditableFileContentOptions): EditableFileContent {
+  /** A patch of a file with a byte order mark streams it too, where a fetch reports it apart. */
+  const streamingContent =
+    streamedContent === undefined ? undefined : splitByteOrderMark(streamedContent).text
+
   const onDirtyChangeRef = useRef(onDirtyChange)
   const onSaveStatusChangeRef = useRef(onSaveStatusChange)
   const onSaveErrorRef = useRef(onSaveError)
@@ -198,6 +213,7 @@ export function useEditableFileContent({
 
   const {
     data: fetchedContent,
+    encoding: fetchedEncoding,
     isLoading,
     error,
   } = useWorkspaceFileContent(
@@ -230,19 +246,22 @@ export function useEditableFileContent({
   const everStreamed = baseline.everStreamed || isStreamObserved
   const sourceChanged =
     baseline.source !== fetchedContent || baseline.normalizer !== normalizeBaseline
+  /** Read in this same pass, so a new version or encoding is never paired with the old content. */
+  let baselineContent = baseline.content
   if (sourceChanged || everStreamed !== baseline.everStreamed) {
+    if (sourceChanged) {
+      baselineContent =
+        fetchedContent !== undefined && normalizeBaseline && !everStreamed
+          ? normalizeBaseline(fetchedContent)
+          : fetchedContent
+    }
     setBaseline({
       source: fetchedContent,
       normalizer: normalizeBaseline,
       everStreamed,
-      content: sourceChanged
-        ? fetchedContent !== undefined && normalizeBaseline && !everStreamed
-          ? normalizeBaseline(fetchedContent)
-          : fetchedContent
-        : baseline.content,
+      content: baselineContent,
     })
   }
-  const baselineContent = baseline.content
   const everStreamedRef = useRef(everStreamed)
 
   const updateContent = useUpdateWorkspaceFileContent()
@@ -260,12 +279,14 @@ export function useEditableFileContent({
     savedVersion,
     hasConflict,
     acceptedBaselineContent,
+    encoding,
     markConflict,
     restoreConflictingDraft,
     acceptReload,
   } = useFileContentState({
     canReconcileToFetchedContent: file.key.length > 0,
     fetchedContent: baselineContent,
+    fetchedEncoding,
     fetchedVersion:
       fetchedContent !== undefined && file.contentUpdatedAt
         ? new Date(file.contentUpdatedAt).toISOString()
@@ -289,6 +310,7 @@ export function useEditableFileContent({
   const contentRef = useRef(content)
   const saveVersionRef = useRef(savedVersion)
   const conflictRef = useRef(hasConflict)
+  const encodingRef = useRef(encoding)
 
   /** Publish one committed draft/baseline to asynchronous saves, reloads, and query polling. */
   useLayoutEffect(() => {
@@ -303,6 +325,7 @@ export function useEditableFileContent({
     contentRef.current = content
     saveVersionRef.current = savedVersion
     conflictRef.current = hasConflict
+    encodingRef.current = encoding
   })
 
   const onSave = useCallback(
@@ -319,7 +342,7 @@ export function useEditableFileContent({
         const result = await updateContentRef.current.mutateAsync({
           workspaceId,
           fileId: file.id,
-          content: next,
+          content: restoreByteOrderMark(next, encodingRef.current),
           expectedUpdatedAt,
         })
         const version = result.file.contentUpdatedAt
@@ -352,6 +375,7 @@ export function useEditableFileContent({
     [workspaceId, file.id, markSavedContent, markConflict]
   )
 
+  const isUnsupportedEncoding = encoding === 'unsupported'
   const autosaveEnabled =
     canEdit &&
     isInitialized &&
@@ -370,14 +394,13 @@ export function useEditableFileContent({
     savedContent,
     onSave,
     enabled: autosaveEnabled,
-    pauseSaving: hasConflict || isStreamInteractionLocked,
+    pauseSaving: hasConflict || isStreamInteractionLocked || isUnsupportedEncoding,
     draftKey: autosaveEnabled ? `${workspaceId}:${file.id}` : undefined,
-    onRestoreDraft: setDraftContent,
+    /** A draft that can no longer be saved comes back as a conflict, which offers its download. */
+    onRestoreDraft: isUnsupportedEncoding ? restoreConflictingDraft : setDraftContent,
     onRestoreConflictingDraft: restoreConflictingDraft,
     onDiscardCorrectionFailed: () =>
-      toast.error(
-        `Failed to discard "${file.name}" — the server may still have the discarded edit`
-      ),
+      toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),
   })
   const saveStatus = hasConflict ? 'error' : autosaveStatus
 
@@ -403,7 +426,7 @@ export function useEditableFileContent({
     const version = new Date(result.file.contentUpdatedAt).toISOString()
     saveVersionRef.current = version
     conflictRef.current = false
-    acceptReload(latestContent, version)
+    acceptReload(latestContent, version, result.encoding)
   }, [
     reloadContent.mutateAsync,
     workspaceId,
@@ -416,7 +439,9 @@ export function useEditableFileContent({
 
   const downloadDraft = useCallback(() => {
     saveBlob(
-      new Blob([contentRef.current], { type: 'text/plain;charset=utf-8' }),
+      new Blob([restoreByteOrderMark(contentRef.current, encodingRef.current)], {
+        type: 'text/plain;charset=utf-8',
+      }),
       `${file.name}.local-draft.txt`
     )
   }, [file.name])
@@ -476,7 +501,7 @@ export function useEditableFileContent({
     // hand-off, scroll, and parsed doc) until the fetch lands.
     isContentLoading: streamingContent === undefined && isLoading && !isInitialized,
     hasContentError: streamingContent === undefined && Boolean(error) && !isInitialized,
-    contentError: error?.message,
+    contentError: error ? fetchFailureReason(error) : undefined,
     saveStatus,
     saveImmediately,
     isDirty: isDirtyForCaller,
@@ -485,5 +510,6 @@ export function useEditableFileContent({
     reloadLatestContent,
     downloadDraft,
     acceptedBaselineContent,
+    encoding,
   }
 }

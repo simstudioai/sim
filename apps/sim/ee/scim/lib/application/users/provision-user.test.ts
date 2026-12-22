@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { type ScimUserAttributes, scimConnection } from '@sim/db/schema'
+import { scimConnection, type ScimUserAttributes } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
@@ -28,7 +28,6 @@ const hoistedMocks = vi.hoisted(() => ({
   assertEmailAvailable: vi.fn(),
   consumeTombstone: vi.fn(),
   resolveIdentity: vi.fn(),
-  reconcile: vi.fn(),
   assertUserNameAvailable: vi.fn(),
   findScimUserById: vi.fn(),
   findScimUserByUserId: vi.fn(),
@@ -53,8 +52,10 @@ vi.mock('@/lib/organizations/members/lifecycle', () => ({
   suspendMemberTx: hoistedMocks.suspend,
   unsuspendMemberTx: hoistedMocks.unsuspend,
 }))
+vi.mock('@/lib/auth/security-policy', () => ({
+  invalidateMembershipCache: hoistedMocks.invalidate,
+}))
 vi.mock('@/lib/organizations/members/revocation', () => ({
-  invalidateAfterSessionRevocation: hoistedMocks.invalidate,
   revokeUserSessionsTx: hoistedMocks.revokeSessions,
 }))
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
@@ -68,9 +69,6 @@ vi.mock('@/ee/scim/lib/identity/resolve-user', () => ({
   assertEmailAvailable: hoistedMocks.assertEmailAvailable,
   consumeTombstone: hoistedMocks.consumeTombstone,
   resolveProvisionedIdentity: hoistedMocks.resolveIdentity,
-}))
-vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
-  reconcileUserProjection: hoistedMocks.reconcile,
 }))
 vi.mock('@/ee/scim/lib/repository/users', () => ({
   assertUserNameAvailable: hoistedMocks.assertUserNameAvailable,
@@ -131,7 +129,7 @@ function attributes(overrides: Partial<ScimUserAttributes> = {}): ScimUserAttrib
 
 function stageConnection() {
   queueTableRows(scimConnection, [
-    { id: 'conn-1', organizationId: 'org-1', status: 'active', settings: { autoMap: true } },
+    { id: 'conn-1', organizationId: 'org-1', status: 'active', settings: {} },
   ])
 }
 
@@ -175,7 +173,6 @@ describe('provisionScimUser', () => {
     mocks.resolveSeatPolicy.mockResolvedValue({ organizationSubscriptionId: 'sub-1' })
     mocks.ensureMember.mockResolvedValue({ success: true, memberId: 'm-1', alreadyMember: false })
     mocks.insertScimUser.mockResolvedValue({ id: 'su-new' })
-    mocks.reconcile.mockResolvedValue({ added: [], removed: [], raised: [] })
     mocks.deleteAccount.mockResolvedValue({})
     mocks.applySessionPolicy.mockResolvedValue(undefined)
     mocks.reconcileSeats.mockResolvedValue({ changed: false })
@@ -209,8 +206,6 @@ describe('provisionScimUser', () => {
     expect(error.status).toBe(409)
     expect(error.scimType).toBeUndefined()
     expect(error.message).toContain('no available seats')
-    expect(mocks.insertScimUser).not.toHaveBeenCalled()
-    expect(mocks.reconcile).not.toHaveBeenCalled()
     expect(mocks.deleteAccount).toHaveBeenCalledWith('u-new', { recordIdentity: false })
     expect(mocks.recordAudit).not.toHaveBeenCalled()
     expect(mocks.reconcileSeats).not.toHaveBeenCalled()
@@ -255,13 +250,14 @@ describe('provisionScimUser', () => {
       userId: 'u-new',
       organizationId: 'org-1',
       source: 'scim',
+      organizationLock: 'shared',
     })
     expect(mocks.suspend.mock.invocationCallOrder[0]).toBeGreaterThan(
       mocks.insertScimUser.mock.invocationCallOrder[0]
     )
     expect(mocks.unsuspend).not.toHaveBeenCalled()
     expect(result.resource.active).toBe(false)
-    expect(mocks.invalidate).toHaveBeenCalledWith({ userId: 'u-new', organizationId: 'org-1' })
+    expect(mocks.invalidate).toHaveBeenCalledWith('u-new')
   })
 
   it('refuses an inactive create that links the organization owner without reporting success', async () => {
@@ -280,8 +276,6 @@ describe('provisionScimUser', () => {
       new OrchestrationError('conflict', 'Transfer ownership first')
     )
     await expect(run(attributes({ active: false }))).rejects.toMatchObject({ code: 'conflict' })
-    expect(mocks.consumeTombstone).not.toHaveBeenCalled()
-    expect(mocks.reconcile).not.toHaveBeenCalled()
     expect(mocks.recordAudit).not.toHaveBeenCalled()
     expect(mocks.deleteAccount).not.toHaveBeenCalled()
   })

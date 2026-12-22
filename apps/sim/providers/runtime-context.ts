@@ -26,7 +26,7 @@ import type { TokenUsageCost } from '@/providers/pricing'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import { getPreparedProviderToolInputProvenance } from '@/providers/tool-input-provenance'
 import type { ProviderId } from '@/providers/types'
-import { type ExecuteToolOptions, executeTool } from '@/tools'
+import { executeTool, type ExecuteToolOptions } from '@/tools'
 import { getToolParams } from '@/tools/metadata'
 import type { ToolResponse } from '@/tools/types'
 
@@ -44,6 +44,8 @@ export interface ProviderRuntimeContext {
   failedFunctionToolCost?: { total: number }
   /** Billed cost of this request's settled model steps and tool calls, charged if the run stops it. */
   settledCost?: TokenUsageCost
+  /** The worst case of this request's model call under way, held in the run's `heldCallCost`. */
+  heldCallCost?: number
 }
 
 export type ExecuteProviderToolOptions = ExecuteToolOptions

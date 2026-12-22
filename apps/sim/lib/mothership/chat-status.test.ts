@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  type ChatStatusEvent,
   chatPubSub,
+  type ChatStatusEvent,
   publishChatStatusChanged,
 } from '@/lib/mothership/chat-status'
 

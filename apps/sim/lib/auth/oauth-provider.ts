@@ -81,9 +81,7 @@ export const OAUTH_TOKEN_FAMILY_MAX_GENERATION = 1_000
 /** How long an authorization code stays redeemable — the plugin's default. */
 export const OAUTH_CODE_TTL_SECONDS = 10 * 60
 export type OAuthApiScope =
-  | typeof OAUTH_API_READ_SCOPE
-  | typeof OAUTH_API_WRITE_SCOPE
-  | typeof OAUTH_SEARCH_READ_SCOPE
+  typeof OAUTH_API_READ_SCOPE | typeof OAUTH_API_WRITE_SCOPE | typeof OAUTH_SEARCH_READ_SCOPE
 
 /** One plain-English line per scope, rendered on the consent page. */
 export const OAUTH_SCOPE_DESCRIPTIONS: Record<OAuthScope, string> = {

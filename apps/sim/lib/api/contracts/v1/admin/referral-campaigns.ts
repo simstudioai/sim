@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { type ContractBody, defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1FutureIsoDateSchema,
+  adminV1QueryIntegerOr,
   adminV1QueryStringSchema,
   adminV1SingleResponseSchema,
   lastQueryValue,
@@ -34,16 +35,10 @@ const adminV1PromoCodeSchema = z.object({
 })
 
 const adminV1ReferralCampaignQuerySchema = z.object({
-  limit: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().catch(50))
-    .catch(50)
-    .transform((limit) => {
-      if (limit < 1) return 50
-      return Math.min(limit, 100)
-    }),
+  limit: adminV1QueryIntegerOr(50).transform((limit) => {
+    if (limit < 1) return 50
+    return Math.min(limit, 100)
+  }),
   starting_after: adminV1QueryStringSchema,
   active: z
     .preprocess(lastQueryValue, z.enum(['true', 'false']).optional().catch(undefined))

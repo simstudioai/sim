@@ -1,8 +1,9 @@
 import { db } from '@sim/db'
 import {
+  knowledgeConnectorPermissionImport as imports,
   knowledgeConnectorPermissionImportGrant as grants,
   knowledgeConnectorPermissionImportIdentity as identities,
-  knowledgeConnectorPermissionImport as imports,
+  knowledgeConnectorPermissionImportReaders as readers,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { isPlainRecord } from '@sim/utils/object'
@@ -12,6 +13,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   PERMISSION_IMPORT_MAX_BYTES,
+  PERMISSION_IMPORT_MAX_READERS,
   PERMISSION_IMPORT_PART_MAX_BYTES,
   PERMISSION_IMPORT_PART_MAX_ROWS,
 } from '@/lib/knowledge/connectors/permission-import-limits'
@@ -63,6 +65,7 @@ export async function appendPermissionImportPart(
       {
         bytes: PERMISSION_IMPORT_PART_MAX_BYTES,
         rows: PERMISSION_IMPORT_PART_MAX_ROWS,
+        format: manifest.projectPermissions.format,
       }
     )
   } catch (error) {
@@ -70,6 +73,12 @@ export async function appendPermissionImportPart(
       throw new OrchestrationError('validation', error.message)
     throw error
   }
+  const readerCount = record.readerCount + parsed.readerCount
+  if (readerCount > PERMISSION_IMPORT_MAX_READERS)
+    throw new OrchestrationError(
+      'validation',
+      'The compact snapshot exceeds 50 million project memberships.'
+    )
   const userRows = record.userRows + (input.field === 'userMapping' ? parsed.recordCount : 0)
   const projectRows =
     record.projectRows + (input.field === 'projectPermissions' ? parsed.recordCount : 0)
@@ -112,12 +121,20 @@ export async function appendPermissionImportPart(
     }
     if (input.field === 'userMapping') {
       const rows = parsed.rows.map(([userId, email]) => ({ userId, subjectToken: `u:${email}` }))
+      // Two EXISTS joined by OR stay per-row index probes. A join or a single EXISTS can become a
+      // nested loop over every saved identity while a new import's statistics are stale.
       const [conflict] = await tx.execute<{ conflict: boolean }>(sql`
         select exists (
           select 1 from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as incoming("userId" text, "subjectToken" text)
-          join ${identities} saved on saved.import_id = ${record.id}
-            and (saved.user_id = incoming."userId" or saved.subject_token = incoming."subjectToken")
-          where saved.user_id <> incoming."userId" or saved.subject_token <> incoming."subjectToken"
+          where exists (
+            select 1 from ${identities} saved
+            where saved.import_id = ${record.id} and saved.user_id = incoming."userId"
+              and saved.subject_token <> incoming."subjectToken"
+          ) or exists (
+            select 1 from ${identities} saved
+            where saved.import_id = ${record.id} and saved.subject_token = incoming."subjectToken"
+              and saved.user_id <> incoming."userId"
+          )
         ) as conflict`)
       if (conflict?.conflict)
         throw new OrchestrationError(
@@ -128,6 +145,32 @@ export async function appendPermissionImportPart(
         .insert(identities)
         .values(rows.map((row) => ({ importId: record.id, ...row })))
         .onConflictDoNothing()
+    } else if (manifest.projectPermissions.format === 'project-readers') {
+      const inserted = await tx
+        .insert(readers)
+        .values(
+          parsed.rows.map(([projectPath, ids]) => {
+            const groupKey = projectGroups.get(projectPath)
+            if (!groupScoped || !groupKey)
+              throw new OrchestrationError(
+                'validation',
+                'Compact reader lists require a project in the configured group.'
+              )
+            return {
+              importId: record.id,
+              projectPath,
+              groupKey,
+              userIds: sql`string_to_array(${ids}, ' ')`,
+            }
+          })
+        )
+        .onConflictDoNothing()
+        .returning({ projectPath: readers.projectPath })
+      if (inserted.length !== parsed.recordCount)
+        throw new OrchestrationError(
+          'validation',
+          'List each project only once in a compact snapshot.'
+        )
     } else {
       await tx
         .insert(grants)
@@ -147,6 +190,7 @@ export async function appendPermissionImportPart(
         partDigests: [...record.partDigests, digest],
         userRows,
         projectRows,
+        readerCount,
         bytes: record.bytes + bytes,
       })
       .where(eq(imports.id, record.id))
@@ -180,15 +224,19 @@ export async function validatePermissionImportScope(
       'The GitLab source scope changed. Start a new permission import.'
     )
   if ('group' in metadata) {
+    const manifest = permissionImportManifestSchema.parse(record.manifest)
+    const table = manifest.projectPermissions.format === 'project-readers' ? readers : grants
     const catalog = JSON.stringify(metadata.projects)
     const [invalid] = await db
-      .execute<{ invalid: boolean }>(sql`
+      .execute<{ invalid: boolean }>(
+        sql`
       select exists (
-        select 1 from ${grants} grant_row
+        select 1 from ${table} grant_row
         left join jsonb_to_recordset(${catalog}::jsonb) project(id bigint, path text)
           on project.path = grant_row.project_path and 'project:' || project.id::text = grant_row.group_key
         where grant_row.import_id = ${record.id} and project.id is null
-      ) as invalid`)
+      ) as invalid`
+      )
       .catch(() => {
         throw new OrchestrationError(
           'internal',
@@ -206,6 +254,7 @@ export async function validatePermissionImportScope(
 /** Counts are small scalar results even when the import holds millions of rows. */
 export async function permissionImportSummaries(record: PermissionImportRecord) {
   const manifest = permissionImportManifestSchema.parse(record.manifest)
+  const table = manifest.projectPermissions.format === 'project-readers' ? readers : grants
   const [users, projects] = await Promise.all([
     db
       .select({ count: sql<number>`count(*)::integer` })
@@ -213,8 +262,8 @@ export async function permissionImportSummaries(record: PermissionImportRecord) 
       .where(eq(identities.importId, record.id)),
     db
       .select({ count: sql<number>`count(*)::integer` })
-      .from(grants)
-      .where(eq(grants.importId, record.id)),
+      .from(table)
+      .where(eq(table.importId, record.id)),
   ])
   const uploadedAt = new Date().toISOString()
   return {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { resolveEmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { openCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
   connectReturnHref,
@@ -14,7 +15,6 @@ import {
 } from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import {
   AlreadyConnected,
   ChooseConnectOption,
@@ -55,7 +55,7 @@ function getSearchParam(
 
 const UNAVAILABLE_MESSAGE =
   'This link isn’t available. Ask whoever sent it to check it’s still set up.'
-const TRY_AGAIN_MESSAGE = 'Something went wrong. Try again in a moment.'
+const TRY_AGAIN_MESSAGE = 'Try again in a moment.'
 
 /**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
@@ -111,10 +111,10 @@ export default async function CredentialGroupConnectPage({
       slackHref={slackHref}
     />
   )
-  const verifyEmail = async () => (
+  const verifyEmail = async (email: string) => (
     <VerifyEmail
       callbackUrl={callbackUrl}
-      verification={await resolveEmailVerificationRoute()}
+      verification={await resolveEmailVerificationRoute(email)}
       slackHref={slackHref}
     />
   )
@@ -124,7 +124,7 @@ export default async function CredentialGroupConnectPage({
     case 'sign_in':
       return redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
     case 'verify_email':
-      return verifyEmail()
+      return verifyEmail(session.email)
   }
   switch (startError) {
     case 'rate_limited':
@@ -174,7 +174,7 @@ export default async function CredentialGroupConnectPage({
         />
       )
     case 'verify_email':
-      return verifyEmail()
+      return verifyEmail(session.email)
     case 'different_email':
       return (
         <DifferentEmail

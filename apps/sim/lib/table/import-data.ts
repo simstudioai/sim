@@ -18,6 +18,7 @@ import { nKeysBetween } from '@/lib/table/order-key'
 import type { DbTransaction } from '@/lib/table/planner'
 import { lockLiveTableSchema, refitRowToSchema, withLiveSchema } from '@/lib/table/rows/live-schema'
 import { guardBatch, type MutationRevalidator } from '@/lib/table/rows/ordering'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import {
   createExactEmptyTableRowSecretProvenance,
   mutateTableRowsWithSecretProvenance,
@@ -191,7 +192,7 @@ export async function deleteAllTableRows(
     await trx
       .delete(userTableRows)
       .where(
-        and(eq(userTableRows.tableId, table.id), eq(userTableRows.workspaceId, table.workspaceId))
+        and(eq(userTableRows.tableId, table.id), tableInWorkspace(table.id, table.workspaceId))
       )
   })
 }
@@ -287,6 +288,8 @@ export async function importAppendRows(
     /** Gate subject for cells the appended rows auto-fire — the subject the
      *  importing surface resolved from its principal, or `null` for none. */
     capabilityGovernedUserId: string | null
+    /** Whether that person's access grants count: their own write, never a stand-in's. */
+    capabilityGovernedHoldsGrants: boolean
   }
 ): Promise<{ inserted: TableRow[]; table: TableDefinition }> {
   // Gate capacity before opening the tx — the lookup is a separate pool read.
@@ -314,6 +317,7 @@ export async function importAppendRows(
           workspaceId: ctx.workspaceId,
           userId: ctx.userId,
           capabilityGovernedUserId: ctx.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: ctx.capabilityGovernedHoldsGrants,
           secretProvenance: batch.map(createExactEmptyTableRowSecretProvenance),
         },
         working,

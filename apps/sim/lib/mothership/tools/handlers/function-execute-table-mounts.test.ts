@@ -2,12 +2,12 @@ import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/fold
 import { foldersOrchestrationMock } from '@sim/testing/mocks/folders-orchestration.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { tableMock } from '@sim/testing/mocks/table.mock'
 import {
   tableRowsSecretProvenanceMock,
   tableRowsSecretProvenanceMockFns,
 } from '@sim/testing/mocks/table-rows-secret-provenance.mock'
 import { tableServiceMock, tableServiceMockFns } from '@sim/testing/mocks/table-service.mock'
+import { tableMock } from '@sim/testing/mocks/table.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
@@ -250,6 +250,7 @@ describe('Mothership table mounts through code calls', () => {
           principal: {
             kind: 'delegated',
             serviceId: 'copilot',
+            userIsActing: true,
             subjectUserId: 'actor',
             workspaceId: mode === 'workspace' ? 'other' : 'workspace',
             delegationId: 'call',

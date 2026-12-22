@@ -67,10 +67,12 @@ describe('internal execution status route projection subject', () => {
 
     await GET(request(), context())
 
-    expect(mockGetStatus).toHaveBeenCalledWith(expect.objectContaining({ viewerUserId: 'user-1' }))
+    expect(mockGetStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ viewer: { userId: 'user-1', grants: true } })
+    )
   })
 
-  it('names no subject for a workspace API key', async () => {
+  it("judges a workspace API key by its workspace's group alone, never its creator", async () => {
     grantAccess({
       success: true,
       userId: 'key-creator-1',
@@ -80,7 +82,9 @@ describe('internal execution status route projection subject', () => {
 
     await GET(request(), context())
 
-    expect(mockGetStatus).toHaveBeenCalledWith(expect.objectContaining({ viewerUserId: null }))
+    expect(mockGetStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ viewer: { userId: null, grants: false } })
+    )
   })
 
   it('names no subject for an executor delegation', async () => {
@@ -88,6 +92,6 @@ describe('internal execution status route projection subject', () => {
 
     await GET(request(), context())
 
-    expect(mockGetStatus).toHaveBeenCalledWith(expect.objectContaining({ viewerUserId: null }))
+    expect(mockGetStatus).toHaveBeenCalledWith(expect.objectContaining({ viewer: null }))
   })
 })

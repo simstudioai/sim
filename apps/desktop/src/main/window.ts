@@ -93,7 +93,7 @@ export function resolvePermission(
  * prompt, so this resolves false and the renderer surfaces the "blocked"
  * message rather than the click doing nothing at all.
  */
-async function ensureMicrophoneAccess(): Promise<boolean> {
+export async function ensureMicrophoneAccess(): Promise<boolean> {
   if (process.platform !== 'darwin') {
     return true
   }
@@ -178,7 +178,7 @@ function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds | undefi
 }
 
 /** Keeps restored bounds fully visible within the display Electron matched to them. */
-function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): WindowBounds {
+export function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): WindowBounds {
   const width = Math.min(bounds.width, workArea.width)
   const height = Math.min(bounds.height, workArea.height)
   const x = Math.min(

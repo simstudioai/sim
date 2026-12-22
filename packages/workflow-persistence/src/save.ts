@@ -1,4 +1,5 @@
 import { db, workflowBlocks, workflowEdges, workflowSubflows } from '@sim/db'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
@@ -91,6 +92,15 @@ function sortedKeys(_key: string, value: unknown): unknown {
       .sort()
       .map((key) => [key, record[key]])
   )
+}
+
+/**
+ * Block rows with their type's secret fields sealed, for writing. Sealing happens after the diff,
+ * which compares plaintext: the `sub_blocks` column only knows the ids that are a secret in every
+ * block, and a sealed value never equals its plaintext.
+ */
+function withSealedSecrets<T extends Pick<BlockRow, 'type' | 'subBlocks'>>(rows: T[]): T[] {
+  return rows.map((row) => ({ ...row, subBlocks: sealBlockSubBlocks(row.type, row.subBlocks) }))
 }
 
 /**
@@ -283,9 +293,15 @@ export async function saveWorkflowToNormalizedTables(
     await deleteRows(tx, workflowSubflows, workflowId, subflows.deleteIds)
 
     if (blocks.inserts.length > 0) {
-      await tx.insert(workflowBlocks).values(inCreationOrder(blocks.inserts))
+      await tx.insert(workflowBlocks).values(withSealedSecrets(inCreationOrder(blocks.inserts)))
     }
-    await updateRows(tx, workflowBlocks, workflowId, blocks.updates, BLOCK_UPDATE_SET)
+    await updateRows(
+      tx,
+      workflowBlocks,
+      workflowId,
+      withSealedSecrets(blocks.updates),
+      BLOCK_UPDATE_SET
+    )
 
     if (rewriteEdges) {
       for (const batch of chunkArray(inCreationOrder(desiredEdges), EDGE_INSERT_BATCH)) {

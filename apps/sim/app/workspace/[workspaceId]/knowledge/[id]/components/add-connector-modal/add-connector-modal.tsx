@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import {
   Checkbox,
   Chip,
@@ -17,11 +17,18 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, ChevronRight, Plus, Search } from '@sim/emcn/icons'
+import { getErrorMessage } from '@sim/utils/errors'
+import { RequestAccessAction } from '@/components/access-requests/request-access-action'
+import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import { initialConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
+import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/knowledge/connectors/search-sync-interval'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getCanonicalScopesForProvider,
   getProviderIdFromServiceId,
@@ -29,10 +36,7 @@ import {
   type OAuthProvider,
 } from '@/lib/oauth'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { getSearchConnectionLabels } from '@/lib/sim-search/connection-labels'
-import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
-import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/sim-search/constants'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
+import { isAbortError } from '@/lib/uploads/utils/file'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   ConnectServiceAccountModal,
@@ -76,7 +80,7 @@ import {
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import { useCreateConnector } from '@/hooks/queries/kb/connectors'
+import { type CreateConnectorParams, useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
@@ -86,6 +90,13 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useConnectorSetupStore } from '@/stores/connector-setup/store'
 
 const CONNECTOR_ENTRIES = Object.entries(CONNECTOR_META_REGISTRY)
+
+/** Bounds one GitLab group submission, since each group runs its own discovery. */
+const MAX_GITLAB_GROUPS = 100
+
+function parseGitLabGroups(value: string): string[] {
+  return Array.from(new Set(value.split('\n').map((line) => line.trim()))).filter(Boolean)
+}
 
 /** The settings a new connector's form starts from; a Search source adds its own defaults. */
 function startingSourceConfig(
@@ -108,6 +119,8 @@ interface AddConnectorModalProps {
   initialConnectorType?: string | null
   initialAccessMode?: ConnectorAccessSelection['accessMode']
   lockConnectorType?: boolean
+  /** The organization's policy on connecting a new account; a workspace's is read here. */
+  canConnectAccount?: boolean
   /** The entry point has already chosen how this source connects. */
   lockedAccessMode?: 'members' | 'admin'
   initialSyncIntervalMinutes?: number
@@ -126,6 +139,7 @@ export function AddConnectorModal({
   initialConnectorType,
   initialAccessMode = 'workspace',
   lockConnectorType = false,
+  canConnectAccount = true,
   lockedAccessMode,
   initialSyncIntervalMinutes = 1440,
   onCreated,
@@ -133,8 +147,19 @@ export function AddConnectorModal({
   scope: explicitScope,
 }: AddConnectorModalProps) {
   const metadataId = useId()
+  const {
+    isCapabilityAllowed,
+    integrationAvailability,
+    oauthServiceAvailability,
+    isIntegrationAvailabilityReady,
+    isIntegrationAvailabilityFetching,
+    isIntegrationAvailabilityLoading,
+    integrationAvailabilityError,
+    refetchIntegrationAvailability,
+  } = usePermissionConfig()
   const initialType =
     initialConnectorType &&
+    isCapabilityAllowed('knowledge.connectors', initialConnectorType) &&
     (!isSearchIndex || CONNECTOR_META_REGISTRY[initialConnectorType]?.search)
       ? initialConnectorType
       : null
@@ -145,6 +170,10 @@ export function AddConnectorModal({
     setupDraftKey ? useConnectorSetupStore.getState().getDraft(setupDraftKey) : undefined
   )
   const [step, setStep] = useState<Step>(() => (initialType ? 'configure' : 'select-type'))
+  const connectorAccess = useKnowledgeConnectorAccess({
+    scope,
+    enabled: step === 'select-type',
+  })
   const [selectedType, setSelectedType] = useState<string | null>(initialType)
   const [syncInterval, setSyncInterval] = useState(
     isSearchIndex ? SIM_SEARCH_SYNC_INTERVAL_MINUTES : initialSyncIntervalMinutes
@@ -190,7 +219,23 @@ export function AddConnectorModal({
     selectedType ?? undefined,
     scope
   )
-  const { mutate: createConnector, isPending: isCreating } = useCreateConnector()
+  const {
+    mutate: createConnector,
+    mutateAsync: createConnectorAsync,
+    isPending: isCreatingConnector,
+  } = useCreateConnector()
+  const [groupProgress, setGroupProgress] = useState<{ done: number; total: number } | null>(null)
+  /** The running bulk add; closing or leaving the dialog stops it before its next group. */
+  const groupRun = useRef<{ stopped: boolean; discovery?: AbortController } | null>(null)
+  /** Stops the running bulk add, cancelling the group read in progress. */
+  const stopGroupRun = () => {
+    if (!groupRun.current) return
+    groupRun.current.stopped = true
+    groupRun.current.discovery?.abort()
+    groupRun.current = null
+  }
+  useEffect(() => stopGroupRun, [])
+  const isCreating = isCreatingConnector || groupProgress !== null
 
   const liveSearch = isSearchIndex
   const canSetUpGitHubInstallation =
@@ -223,15 +268,6 @@ export function AddConnectorModal({
     connectorConfig?.auth.mode === 'apiKey'
       ? !savedCredentialConfig || useApiKey
       : Boolean(apiKeyConfig && !isMembersMode && useApiKey)
-  const {
-    integrationAvailability,
-    oauthServiceAvailability,
-    isIntegrationAvailabilityReady,
-    isIntegrationAvailabilityFetching,
-    isIntegrationAvailabilityLoading,
-    integrationAvailabilityError,
-    refetchIntegrationAvailability,
-  } = usePermissionConfig()
   const { admin: allowAdmin, members: allowMembers } = connectorConfig
     ? getConnectorAccessAvailability(connectorConfig, integrationAvailability, {
         memberAccessAvailable,
@@ -316,6 +352,8 @@ export function AddConnectorModal({
   const canConnectOAuth =
     connectorConfig?.auth.mode === 'oauth' &&
     isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')
+  const canAddOAuthAccount =
+    canConnectOAuth && canConnectAccount && isCapabilityAllowed('credentials.personal')
   const effectiveCredentialId =
     selectedCredentialId && credentials.some((credential) => credential.id === selectedCredentialId)
       ? selectedCredentialId
@@ -434,6 +472,7 @@ export function AddConnectorModal({
           onFieldChange: handleFieldChange,
           onToggleCanonicalMode: toggleCanonicalMode,
           disabled: isCreating,
+          multiLineFieldId: showGitLabPermissions ? 'group' : undefined,
         }
       : null
 
@@ -450,7 +489,7 @@ export function AddConnectorModal({
               value: credential.id,
               label: credential.name || credential.provider,
             })),
-            ...(canConnectOAuth
+            ...(canAddOAuthAccount
               ? [
                   {
                     value: '__connect_new__',
@@ -477,7 +516,7 @@ export function AddConnectorModal({
         {!showCredentialPicker && credentialsError && rawCredentials.length === 0 && (
           <SettingsQueryErrorState
             error={credentialsError}
-            fallback='Could not load accounts'
+            fallback='Failed to load accounts'
             isRetrying={credentialsFetching}
             onRetry={() => void refetchCredentials()}
             variant='inline'
@@ -488,6 +527,10 @@ export function AddConnectorModal({
 
   const closeSetup = (nextOpen: boolean) => {
     if (!nextOpen && setupDraftKey) useConnectorSetupStore.getState().clearDraft(setupDraftKey)
+    if (!nextOpen && groupRun.current) {
+      stopGroupRun()
+      setGroupProgress(null)
+    }
     if (!nextOpen) {
       gitlabPermissions.reset()
       setApiKeyValue('')
@@ -532,25 +575,25 @@ export function AddConnectorModal({
     !isSearchIndex ||
     Boolean(
       connectorConfig?.search &&
-        access.accessMode !== 'workspace' &&
-        (!isMembersMode || allowMembers) &&
-        (access.accessMode !== 'admin' || allowAdmin)
+      access.accessMode !== 'workspace' &&
+      (!isMembersMode || allowMembers) &&
+      (access.accessMode !== 'admin' || allowAdmin)
     )
   const canSubmit = Boolean(
     connectorConfig &&
-      hasRequiredCredential &&
-      (!showGitLabPermissions || gitlabPermissions.complete) &&
-      hasSearchAccess &&
-      (access.accessMode !== 'admin' || allowAdmin) &&
-      (!isMembersMode || allowMembers) &&
-      !slackSetupRequired &&
-      connectorConfig.configFields.every(
-        (field) =>
-          !isConnectorFieldRequired(field, connectorConfig, access.accessMode) ||
-          !isFieldVisible(field) ||
-          hiddenCapFieldIds.has(field.id) ||
-          isFieldPopulated(field)
-      )
+    hasRequiredCredential &&
+    (!showGitLabPermissions || gitlabPermissions.complete) &&
+    hasSearchAccess &&
+    (access.accessMode !== 'admin' || allowAdmin) &&
+    (!isMembersMode || allowMembers) &&
+    !slackSetupRequired &&
+    connectorConfig.configFields.every(
+      (field) =>
+        !isConnectorFieldRequired(field, connectorConfig, access.accessMode) ||
+        !isFieldVisible(field) ||
+        hiddenCapFieldIds.has(field.id) ||
+        isFieldPopulated(field)
+    )
   )
 
   /** Key-only settings typed before switching to a saved credential are never sent with it. */
@@ -559,6 +602,54 @@ export function AddConnectorModal({
       .filter((field) => !isConnectorFieldForAuth(field, isApiKeyMode))
       .map((field) => field.canonicalParamId ?? field.id)
   )
+
+  /** Sequential, so groups not added stay in the field to retry. */
+  const createGroups = async (request: CreateConnectorParams, groups: string[]) => {
+    const run: NonNullable<typeof groupRun.current> = { stopped: false }
+    groupRun.current = run
+    const groupRequest: CreateConnectorParams = {
+      ...request,
+      onDiscovery: (progress) => {
+        if (run.stopped) return
+        run.discovery = progress?.controller
+        request.onDiscovery?.(progress)
+      },
+    }
+    const left: string[] = []
+    const failures: string[] = []
+    for (const [index, group] of groups.entries()) {
+      if (run.stopped) return
+      setGroupProgress({ done: index, total: groups.length })
+      try {
+        await createConnectorAsync({
+          ...groupRequest,
+          sourceConfig: { ...request.sourceConfig, group },
+        })
+      } catch (err) {
+        if (run.stopped) return
+        if (isAbortError(err)) {
+          left.push(...groups.slice(index))
+          break
+        }
+        left.push(group)
+        failures.push(`${group}: ${getErrorMessage(err)}`)
+      }
+    }
+    if (run.stopped) return
+    groupRun.current = null
+    setGroupProgress(null)
+    if (left.length === 0) {
+      closeSetup(false)
+      return
+    }
+    handleFieldChange('group', left.join('\n'))
+    setError(
+      [
+        `Added ${groups.length - left.length} of ${groups.length} groups. Save again to retry the rest.`,
+        ...failures,
+      ].join('\n')
+    )
+  }
 
   const handleSubmit = () => {
     if (!selectedType || !canSubmit) return
@@ -583,49 +674,91 @@ export function AddConnectorModal({
       resolvedConfig._canonicalModes = canonicalModes
     }
     const finalSourceConfig = resolvedConfig
+    const groups =
+      showGitLabPermissions &&
+      finalSourceConfig.scope === 'group' &&
+      typeof finalSourceConfig.group === 'string'
+        ? parseGitLabGroups(finalSourceConfig.group)
+        : []
+    if (groups.length > MAX_GITLAB_GROUPS) {
+      setError(`Add up to ${MAX_GITLAB_GROUPS} groups at a time.`)
+      return
+    }
+    const { userMapping, projectPermissions } = gitlabPermissions.input
+    if (groups.length > 1 && (userMapping || projectPermissions)) {
+      setError(
+        "Attach CSV files only when adding one group. Import each group's permissions with the CI uploader."
+      )
+      return
+    }
+    if (groups.length === 1) finalSourceConfig.group = groups[0]
 
-    createConnector(
-      {
-        knowledgeBaseId,
-        connectorType: selectedType,
-        ...(showGitLabPermissions ? { permissionConfig: gitlabPermissions.input } : {}),
-        accessMode: access.accessMode,
-        ...(isApiKeyMode
-          ? apiKeyValue.trim()
-            ? { apiKey: apiKeyValue }
-            : {}
-          : isMembersMode
-            ? {
-                accessMode: 'members' as const,
-                credentialId: effectiveContentCredentialId ?? undefined,
-              }
-            : { accessMode: access.accessMode, credentialId: effectiveCredentialId! }),
-        sourceConfig: finalSourceConfig,
-        syncIntervalMinutes: syncInterval,
+    const request: CreateConnectorParams = {
+      knowledgeBaseId,
+      connectorType: selectedType,
+      ...(showGitLabPermissions
+        ? {
+            permissionConfig: gitlabPermissions.input,
+            organizationId: scope.kind === 'organization' ? scope.organizationId : undefined,
+            onDiscovery: gitlabPermissions.setDiscovery,
+          }
+        : {}),
+      accessMode: access.accessMode,
+      ...(isApiKeyMode
+        ? apiKeyValue.trim()
+          ? { apiKey: apiKeyValue }
+          : {}
+        : isMembersMode
+          ? {
+              accessMode: 'members' as const,
+              credentialId: effectiveContentCredentialId ?? undefined,
+            }
+          : { accessMode: access.accessMode, credentialId: effectiveCredentialId! }),
+      sourceConfig: finalSourceConfig,
+      syncIntervalMinutes: syncInterval,
+    }
+    if (groups.length > 1) {
+      void createGroups(request, groups)
+      return
+    }
+
+    createConnector(request, {
+      onSuccess: (connector) => {
+        closeSetup(false)
+        onCreated?.(selectedType, connector)
       },
-      {
-        onSuccess: (connector) => {
-          closeSetup(false)
-          onCreated?.(selectedType, connector)
-        },
-        onError: (err) => {
-          setError(err.message)
-        },
-      }
-    )
+      onError: (err) => {
+        if (isAbortError(err)) return
+        setError(err.message)
+      },
+    })
+  }
+
+  const submitLabel = () => {
+    if (groupProgress) return `Connecting ${groupProgress.done + 1} of ${groupProgress.total}...`
+    if (isCreating) return isMembersMode ? 'Creating...' : 'Connecting...'
+    if (isMembersMode)
+      return scope.kind === 'organization'
+        ? (searchLabels?.add ?? 'Add connection')
+        : 'Create and invite'
+    return liveSearch ? 'Save connection' : 'Connect and sync'
   }
 
   const term = searchTerm.toLowerCase().trim()
-  const entries = isSearchIndex
-    ? CONNECTOR_ENTRIES.filter(([, config]) => config.search)
-    : CONNECTOR_ENTRIES
-  const filteredEntries = term
-    ? entries.filter(
-        ([, config]) =>
-          config.name.toLowerCase().includes(term) ||
-          config.description.toLowerCase().includes(term)
-      )
-    : entries
+  const isListed = (config: ConnectorMeta) =>
+    (!isSearchIndex || config.search) &&
+    (config.name.toLowerCase().includes(term) || config.description.toLowerCase().includes(term))
+  const availableEntries = CONNECTOR_ENTRIES.filter(
+    ([type, config]) => isListed(config) && connectorAccess.isAvailable(type)
+  )
+  const requestableEntries = connectorAccess.requestable.flatMap(
+    ({ type, pendingRequestId, pendingRequestByAnother }) => {
+      const config = CONNECTOR_META_REGISTRY[type]
+      return config && isListed(config)
+        ? [{ type, config, pendingRequestId, pendingRequestByAnother }]
+        : []
+    }
+  )
 
   return (
     <>
@@ -634,7 +767,7 @@ export function AddConnectorModal({
         onOpenChange={closeSetup}
         srTitle={step === 'select-type' ? 'Add source' : modalTitle}
         size='md'
-        dismissDisabled={isCreating}
+        dismissDisabled={isCreatingConnector && groupProgress === null}
       >
         <ChipModalHeader onClose={() => closeSetup(false)}>
           {step === 'configure' ? (
@@ -643,6 +776,7 @@ export function AddConnectorModal({
                 <Chip
                   leftIcon={ArrowLeft}
                   aria-label='Choose another source'
+                  disabled={isCreating}
                   onClick={() => {
                     if (setupDraftKey) useConnectorSetupStore.getState().clearDraft(setupDraftKey)
                     setStep('select-type')
@@ -674,9 +808,9 @@ export function AddConnectorModal({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
-              <div className='max-h-[390px] min-h-0 overflow-y-auto [scrollbar-gutter:stable]'>
+              <div className='max-h-[390px] min-h-0 [scrollbar-gutter:stable] overflow-y-auto'>
                 <div className='flex flex-col gap-0.5 pt-2.5 pr-1 pb-4.5'>
-                  {filteredEntries.map(([type, config]) => (
+                  {availableEntries.map(([type, config]) => (
                     <ConnectorTypeCard
                       key={type}
                       type={type}
@@ -684,12 +818,42 @@ export function AddConnectorModal({
                       onClick={() => handleSelectType(type)}
                     />
                   ))}
-                  {filteredEntries.length === 0 && (
-                    <SettingsEmptyState variant='inline'>
-                      {CONNECTOR_ENTRIES.length === 0
-                        ? 'No connectors available.'
-                        : `No sources found matching "${searchTerm}"`}
-                    </SettingsEmptyState>
+                  {requestableEntries.map(
+                    ({ type, config, pendingRequestId, pendingRequestByAnother }) => (
+                      <ConnectorTypeCard
+                        key={type}
+                        type={type}
+                        config={config}
+                        trailing={
+                          <RequestAccessAction
+                            scope={scope}
+                            target={{ kind: 'knowledge_connector', id: type }}
+                            label={config.name}
+                            pendingRequestId={pendingRequestId}
+                            pendingRequestByAnother={pendingRequestByAnother}
+                          />
+                        }
+                      />
+                    )
+                  )}
+                  {connectorAccess.hasFailed ? (
+                    <SettingsQueryErrorState
+                      variant='inline'
+                      error={connectorAccess.discovery.error}
+                      isRetrying={connectorAccess.discovery.isFetching}
+                      fallback='Failed to load the sources you can request'
+                      onRetry={() => void connectorAccess.discovery.refetch()}
+                    />
+                  ) : (
+                    availableEntries.length + requestableEntries.length === 0 && (
+                      <SettingsEmptyState variant='inline'>
+                        {connectorAccess.discovery.isLoading
+                          ? 'Loading...'
+                          : term
+                            ? 'No sources found'
+                            : 'No sources available'}
+                      </SettingsEmptyState>
+                    )
                   )}
                 </div>
               </div>
@@ -700,11 +864,11 @@ export function AddConnectorModal({
                 <GitLabPermissionTabs form={gitlabPermissions} disabled={isCreating} />
               )}
               {integrationAvailabilityError && (
-                <ChipModalField type='custom' title='Connection availability'>
+                <ChipModalField type='custom' title='Connection options'>
                   <SettingsQueryErrorState
                     error={integrationAvailabilityError}
                     isRetrying={isIntegrationAvailabilityFetching}
-                    fallback='Could not load connection availability'
+                    fallback='Failed to load connection options'
                     onRetry={() => void refetchIntegrationAvailability()}
                     variant='inline'
                   />
@@ -778,7 +942,7 @@ export function AddConnectorModal({
                       {credentialsError && rawCredentials.length === 0 ? (
                         <SettingsQueryErrorState
                           error={credentialsError}
-                          fallback='Could not load accounts'
+                          fallback='Failed to load accounts'
                           isRetrying={credentialsFetching}
                           onRetry={() => void refetchCredentials()}
                           variant='inline'
@@ -786,14 +950,12 @@ export function AddConnectorModal({
                       ) : (
                         <ChipCombobox
                           options={[
-                            ...credentials.map(
-                              (cred): ComboboxOption => ({
-                                label: cred.name || cred.provider,
-                                value: cred.id,
-                                icon: withBrandIcon(connectorConfig.icon),
-                              })
-                            ),
-                            ...(canConnectOAuth
+                            ...credentials.map((cred): ComboboxOption => ({
+                              label: cred.name || cred.provider,
+                              value: cred.id,
+                              icon: withBrandIcon(connectorConfig.icon),
+                            })),
+                            ...(canAddOAuthAccount
                               ? [
                                   {
                                     label:
@@ -947,7 +1109,7 @@ export function AddConnectorModal({
                   {!isSearchIndex && (!hasOptionalSetupFields || showMetadata) && (
                     <ChipModalField
                       type='custom'
-                      title='Sync Frequency'
+                      title='Sync frequency'
                       hint={
                         showGitLabPermissions && gitlabPermissions.mode === 'csv'
                           ? undefined
@@ -976,7 +1138,7 @@ export function AddConnectorModal({
                     </ChipModalField>
                   )}
 
-                  <ChipModalError>
+                  <ChipModalError className='whitespace-pre-line'>
                     {error ??
                       (lockedAccessMode &&
                       isIntegrationAvailabilityReady &&
@@ -1003,17 +1165,7 @@ export function AddConnectorModal({
               onCancel={() => closeSetup(false)}
               secondaryActions={setupGuideActions}
               primaryAction={{
-                label: isCreating
-                  ? isMembersMode
-                    ? 'Creating…'
-                    : 'Connecting…'
-                  : isMembersMode
-                    ? scope.kind === 'organization'
-                      ? (searchLabels?.add ?? 'Add connection')
-                      : 'Create & Invite'
-                    : liveSearch
-                      ? 'Save connection'
-                      : 'Connect & Sync',
+                label: submitLabel(),
                 onClick: handleSubmit,
                 disabled: !canSubmit || isCreating || githubSetup.pending,
               }}
@@ -1072,10 +1224,12 @@ export function AddConnectorModal({
 interface ConnectorTypeCardProps {
   type: string
   config: ConnectorMeta
-  onClick: () => void
+  /** Opens the connector's setup; leave it out for one the viewer can only request. */
+  onClick?: () => void
+  trailing?: ReactNode
 }
 
-function ConnectorTypeCard({ type, config, onClick }: ConnectorTypeCardProps) {
+function ConnectorTypeCard({ type, config, onClick, trailing }: ConnectorTypeCardProps) {
   return (
     <SettingsResourceRow
       iconVariant='custom'
@@ -1084,7 +1238,8 @@ function ConnectorTypeCard({ type, config, onClick }: ConnectorTypeCardProps) {
       description={config.description}
       onClick={onClick}
       clickLabel={config.name}
-      navigable
+      navigable={Boolean(onClick)}
+      trailing={trailing}
     />
   )
 }

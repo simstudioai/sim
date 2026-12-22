@@ -17,6 +17,7 @@ import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { buildQuickBooksCompanyUrl, buildQuickBooksHeaders } from '@/tools/quickbooks/client'
 import {
@@ -40,7 +41,8 @@ const logger = createLogger('QuickBooksInternalOperations')
 export interface QuickBooksOperationContext {
   userId: string
   requestId: string
-  workspaceId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   workflowId?: string
   executionId?: string
   signal: AbortSignal
@@ -243,12 +245,13 @@ export async function executeQuickBooksAddAttachment(
     )
     const resolvedName = sanitizeQuickBooksFileName(data.fileName ?? undefined, file.name)
     assertQuickBooksAttachmentExtension(resolvedName)
-    const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
     if (denied) await errorFromResponse(denied, 'Unable to access QuickBooks attachment file')
 
     let downloaded: Awaited<ReturnType<typeof downloadServableFileFromStorage>>
     try {
       downloaded = await downloadServableFileFromStorage(file, context.requestId, logger, {
+        reader: context.fileReader,
         maxBytes: QUICKBOOKS_MAX_ATTACHMENT_BYTES,
         signal: context.signal,
       })

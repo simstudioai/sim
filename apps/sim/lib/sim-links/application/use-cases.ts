@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
@@ -8,7 +8,6 @@ import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
-import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
 import {
   type OrganizationMembershipContext,
   requireOrganizationSubjectMembership,
@@ -16,11 +15,13 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import type { DbTransaction } from '@/lib/db/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { simLinkOperations } from '@/lib/sim-links/application/operations'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
+import { savedSimLinkMetadata, simLinkAudit } from '@/lib/sim-links/audit'
 import { resolveSimLinkTarget, type SimLinkTarget } from '@/lib/sim-links/destination'
 import { requireSimLinksEnabled } from '@/lib/sim-links/feature-flag'
-import type { SimLinkAccess, SimLinkRecord, SimLinkViewer } from '@/lib/sim-links/repository'
+import type { LockedSimLink, SimLinkRecord, SimLinkViewer } from '@/lib/sim-links/repository'
 import * as repository from '@/lib/sim-links/repository'
 import {
   type SimLinkFields,
@@ -78,8 +79,8 @@ async function lockEditableSimLink(
   tx: DbTransaction,
   { organizationId, linkId }: LinkInput,
   viewer: SimLinkViewer
-): Promise<SimLinkAccess> {
-  const access = await repository.lockSimLinkAccess(tx, organizationId, linkId)
+): Promise<LockedSimLink> {
+  const access = await repository.lockSimLink(tx, organizationId, linkId)
   if (!access) throw new OrchestrationError('not_found', 'Link not found')
   if (!canEdit(access.restrictEdit, access.createdBy, viewer)) {
     throw new OrchestrationError(
@@ -105,33 +106,6 @@ async function withUniqueName<T>(
       'conflict',
       `A link named ${existing?.name ?? name} already exists`
     )
-  }
-}
-
-/** The audit entry for a link `verb`ed by this operation, named as members type it. */
-function auditOf(
-  action: WorkspaceUseCaseAuditEntry['action'],
-  verb: string,
-  link: { id: string; name: string },
-  metadata?: Record<string, unknown>
-): WorkspaceUseCaseAuditEntry {
-  return {
-    action,
-    resourceType: AuditResourceType.SIM_LINK,
-    resourceId: link.id,
-    resourceName: `sim/${link.name}`,
-    description: `${verb} sim/${link.name}`,
-    metadata,
-  }
-}
-
-/** What a saved link now does, for its audit entry. */
-function savedMetadata(link: SimLinkView): Record<string, unknown> {
-  return {
-    url: link.url,
-    defaultUrl: link.defaultUrl,
-    unlisted: link.unlisted,
-    restrictEdit: link.restrictEdit,
   }
 }
 
@@ -202,7 +176,11 @@ export const getSimLinkView = defineAuthorizedOrganizationUseCase({
 export const createSimLink = defineAuthorizedOrganizationUseCase({
   operation: simLinkOperations.create,
   ...rollout,
-  async execute({ input, context }: OrganizationUseCaseContext<OrganizationInput & SimLinkFields>) {
+  async execute({
+    input,
+    context,
+    principal,
+  }: OrganizationUseCaseContext<OrganizationInput & SimLinkFields>) {
     const { organizationId, ...fields } = input
     return withUniqueName(organizationId, fields.name, () =>
       db.transaction(async (tx) => {
@@ -212,6 +190,7 @@ export const createSimLink = defineAuthorizedOrganizationUseCase({
           organizationId,
           'member',
           'none',
+          principalHoldsGrants(principal, context.userId),
           undefined,
           {
             executor: tx,
@@ -224,7 +203,7 @@ export const createSimLink = defineAuthorizedOrganizationUseCase({
     )
   },
   projectAudit: ({ result }) =>
-    auditOf(AuditAction.SIM_LINK_CREATED, 'Created', result, savedMetadata(result)),
+    simLinkAudit(AuditAction.SIM_LINK_CREATED, result, savedSimLinkMetadata(result)),
 })
 
 export const updateSimLink = defineAuthorizedOrganizationUseCase({
@@ -251,7 +230,7 @@ export const updateSimLink = defineAuthorizedOrganizationUseCase({
     )
   },
   projectAudit: ({ result }) =>
-    auditOf(AuditAction.SIM_LINK_UPDATED, 'Updated', result, savedMetadata(result)),
+    simLinkAudit(AuditAction.SIM_LINK_UPDATED, result, savedSimLinkMetadata(result)),
 })
 
 export const deleteSimLink = defineAuthorizedOrganizationUseCase({
@@ -264,7 +243,7 @@ export const deleteSimLink = defineAuthorizedOrganizationUseCase({
       return { id: input.linkId, name }
     })
   },
-  projectAudit: ({ result }) => auditOf(AuditAction.SIM_LINK_DELETED, 'Deleted', result),
+  projectAudit: ({ result }) => simLinkAudit(AuditAction.SIM_LINK_DELETED, result),
 })
 
 /** Visit counts rank links; failing to record one must never block the redirect it describes. */

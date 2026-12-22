@@ -6,7 +6,7 @@ import {
   type MonacoGetAccountParams,
   type MonacoGetAccountResponse,
 } from '@/tools/monaco/types'
-import { MONACO_API_BASE, mapMonacoAccountDetail, monacoHeaders } from '@/tools/monaco/utils'
+import { mapMonacoAccountDetail, MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 

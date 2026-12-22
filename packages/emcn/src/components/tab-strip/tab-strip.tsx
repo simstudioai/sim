@@ -1,8 +1,8 @@
 'use client'
 
 import {
-  forwardRef,
   type DragEvent as ReactDragEvent,
+  forwardRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -23,9 +23,9 @@ import {
   scrollFadeXClass,
 } from '@sim/emcn'
 import {
+  animate,
   AnimatePresence,
   type AnimationPlaybackControls,
-  animate,
   motion,
   useReducedMotion,
 } from 'framer-motion'
@@ -377,7 +377,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       data-tab-strip-button={tab.id}
       tabIndex={focusable ? 0 : -1}
       className={cn(
-        'h-[var(--tab-strip-band,30px)] w-full select-none bg-transparent py-0 text-caption',
+        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 text-caption select-none',
         tab.pinned ? 'justify-center px-0' : 'justify-start gap-1.5 px-2',
         closeable && 'pr-8',
         closeable &&
@@ -393,7 +393,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     >
       {tab.icon}
       {!tab.pinned && (
-        <span className='min-w-0 flex-1 select-none text-left'>
+        <span className='min-w-0 flex-1 text-left select-none'>
           <OverflowText
             label={tab.title}
             focusTarget='nearest-interactive'
@@ -429,7 +429,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       className={cn(
         'group relative select-none',
         rowActionsGroupClass,
-        tab.pinned ? 'w-[34px] min-w-[34px] max-w-[34px] flex-none' : TAB_WIDTH[variant],
+        tab.pinned ? 'w-[34px] max-w-[34px] min-w-[34px] flex-none' : TAB_WIDTH[variant],
         variant === 'floating' &&
           closeable &&
           '[@media(any-pointer:coarse)]:min-w-36 [@media(hover:none)]:min-w-36',
@@ -447,13 +447,13 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       }}
     >
       {showDivider && (
-        <div className='-translate-y-1/2 -left-1 pointer-events-none absolute top-1/2 h-4 w-px bg-[var(--border)]' />
+        <div className='pointer-events-none absolute top-1/2 -left-1 h-4 w-px -translate-y-1/2 bg-[var(--border)]' />
       )}
       {showDropBefore && (
-        <div className='-translate-x-1/2 -translate-y-1/2 pointer-events-none absolute top-1/2 left-0 z-30 h-4 w-[2px] rounded-full bg-[var(--text-subtle)]' />
+        <div className='pointer-events-none absolute top-1/2 left-0 z-30 h-4 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-subtle)]' />
       )}
       {showDropAfter && (
-        <div className='-translate-y-1/2 pointer-events-none absolute top-1/2 right-0 z-30 h-4 w-[2px] translate-x-1/2 rounded-full bg-[var(--text-subtle)]' />
+        <div className='pointer-events-none absolute top-1/2 right-0 z-30 h-4 w-[2px] translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-subtle)]' />
       )}
       {tab.tooltip || tab.pinned ? (
         <Tooltip.Root>
@@ -472,7 +472,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
               <span className='size-1.5 rounded-full bg-[var(--brand-blue)]' aria-hidden='true' />
             ) : undefined
           }
-          className='-translate-y-1/2 absolute top-1/2 right-0.5 z-20'
+          className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
         >
           <Button
             type='button'
@@ -895,11 +895,11 @@ export function TabStrip({
       // `var()` calls, so a caller resizes the strip by setting a property
       // rather than by passing a utility class that has to out-merge this one.
       className={cn(
-        'flex h-[var(--tab-strip-height,34px)] shrink-0 select-none gap-1 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)]',
+        'flex h-[var(--tab-strip-height,34px)] shrink-0 gap-1 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
         size === 'large' && '[--tab-strip-band:42px] [&_[data-tab-strip-button]]:text-base',
         size === 'large' &&
           (variant === 'attached' ? '[--tab-strip-height:46px]' : '[--tab-strip-height:42px]'),
-        dividers && 'border-[var(--border)] border-b',
+        dividers && 'border-b border-[var(--border)]',
         // Attached tabs hang from the top so the active one can reach the strip's
         // bottom border and cover it; floating tabs are centred in the bar.
         variant === 'attached' ? 'items-end pt-1' : 'items-center',
@@ -967,7 +967,7 @@ export function TabStrip({
             ref={scrollNodeRef}
             {...scrollFadeAttributes({ left: canScrollLeft, right: canScrollRight })}
             className={cn(
-              'flex min-w-0 shrink select-none gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+              'flex min-w-0 shrink [scrollbar-width:none] gap-0.5 overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
               variant === 'attached' ? 'items-end' : 'items-center gap-2',
               scrollFadeXClass
             )}

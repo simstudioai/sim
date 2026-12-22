@@ -37,7 +37,9 @@ interface GateAction {
   onClick: () => void
 }
 
-function gateActionFor(state: DesktopUpdateState): GateAction {
+/** Null when the organization manages updates, so there is nothing to click. */
+function gateActionFor(state: DesktopUpdateState): GateAction | null {
+  if (state.disabledByPolicy) return null
   const updates = getDesktopUpdates()
   if (!updates) {
     // Shells too old to expose the updater surface still auto-update in the
@@ -49,11 +51,11 @@ function gateActionFor(state: DesktopUpdateState): GateAction {
   }
   switch (state.status) {
     case 'checking':
-      return { label: 'Checking for updates…', disabled: true, onClick: () => {} }
+      return { label: 'Checking for updates...', disabled: true, onClick: () => {} }
     case 'downloading':
       return {
         label:
-          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update…',
+          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update...',
         disabled: true,
         onClick: () => {},
       }
@@ -102,18 +104,23 @@ export function DesktopUpdateGate() {
       data-native-surface-occlusion='takeover'
     >
       <div className='flex max-w-sm flex-col gap-2'>
-        <h1 className='text-[var(--text-primary)] text-lg'>Update Sim to continue</h1>
-        <p className='text-[var(--text-secondary)] text-sm'>
-          This version of the Sim desktop app is no longer compatible with the latest Sim. Install
-          the update to keep going.
+        <h1 className='text-lg text-[var(--text-primary)]'>Update Sim to continue</h1>
+        <p className='text-sm text-[var(--text-secondary)]'>
+          This version of the Sim desktop app is no longer supported.
         </p>
       </div>
-      <Chip variant='primary' disabled={action.disabled} onClick={action.onClick}>
-        {action.label}
-      </Chip>
+      {action ? (
+        <Chip variant='primary' disabled={action.disabled} onClick={action.onClick}>
+          {action.label}
+        </Chip>
+      ) : (
+        <p className='text-sm text-[var(--text-secondary)]'>
+          Your organization manages Sim updates. Ask your IT team for the newest version.
+        </p>
+      )}
       {updateState.status === 'error' && (
-        <p className='text-[var(--text-error)] text-xs'>
-          The update could not be downloaded. Check your connection and try again.
+        <p className='text-xs text-[var(--text-error)]'>
+          Failed to download the update. Check your connection and try again.
         </p>
       )}
     </div>

@@ -1,5 +1,5 @@
-import { mockEnvObject, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { mockEnvObject, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeatureFlagContext, FeatureFlagName } from '@/lib/core/config/feature-flags'
 
@@ -26,13 +26,13 @@ vi.mock('@/lib/permissions/super-user', () => ({
  * fresh with the mocks above.
  */
 declare module '@/lib/core/config/feature-flags?feature-flags-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/config/feature-flags'
 }
 
 import {
   getFeatureFlags,
   isFeatureEnabled,
+  isFeatureKnownEnabled,
 } from '@/lib/core/config/feature-flags?feature-flags-test'
 
 const envRef = mockEnvObject
@@ -61,6 +61,19 @@ const enabled = (flag: string, ctx?: FeatureFlagContext) =>
   isFeatureEnabled(flag as FeatureFlagName, ctx)
 
 afterAll(resetEnvFlagsMock)
+
+describe('isFeatureKnownEnabled', () => {
+  it('answers from the document, and not at all when it could not be read', async () => {
+    const known = () =>
+      isFeatureKnownEnabled('meetings-included' as FeatureFlagName, { orgId: 'org-1' })
+    withAppConfig({ 'meetings-included': { orgIds: ['org-1'] } })
+    expect(await known()).toBe(true)
+    withAppConfig({})
+    expect(await known()).toBe(false)
+    mockFetch.mockResolvedValue(null)
+    expect(await known()).toBeNull()
+  })
+})
 
 describe('getFeatureFlags', () => {
   beforeEach(() => {

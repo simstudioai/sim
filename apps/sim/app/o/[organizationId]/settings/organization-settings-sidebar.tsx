@@ -12,7 +12,7 @@ import {
   hasUsableSubscriptionAccess,
 } from '@/lib/billing/subscriptions/utils'
 import { hasDesktopSettings } from '@/lib/desktop'
-import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
+import { organizationRoutes, WORKSPACES_PATH } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   organizationSurfaceSettingsNavigation,
@@ -29,8 +29,15 @@ interface OrganizationSettingsSidebarProps {
 }
 
 export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarProps) {
-  const { organization, viewer, connectedAccountsAvailable, searchAccess, settingsFeatures } =
-    useOrganizationContext()
+  const {
+    organization,
+    viewer,
+    connectedAccountsAvailable,
+    meetingsAvailable,
+    gleanImportAvailable,
+    searchAccess,
+    settingsFeatures,
+  } = useOrganizationContext()
   const knowledgeGraphs = useFeatureFlag('mothership-memory-spaces')
   const pathname = usePathname()
   const hydrated = useHydrated()
@@ -78,6 +85,8 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
         {
           connectedAccounts: connectedAccountsAvailable,
           search: searchAccess.memberScoped,
+          meetings: meetingsAvailable,
+          gleanImport: gleanImportAvailable,
           knowledgeGraphs,
           desktopSettings: hydrated && hasDesktopSettings(),
         },
@@ -91,7 +100,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
           section
         )
       }
-      backHref={searchAccess.memberScoped ? routes.home : WORKSPACE_SETTINGS_PATH}
+      backHref={searchAccess.memberScoped ? routes.home : WORKSPACES_PATH}
     />
   )
 }

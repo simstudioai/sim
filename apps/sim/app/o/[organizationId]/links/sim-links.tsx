@@ -7,6 +7,7 @@ import { createLogger } from '@sim/logger'
 import { useQueryStates } from 'nuqs'
 import type { SimLink } from '@/lib/api/contracts/sim-links'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
 import { simLinkPath, simLinkUrl } from '@/lib/navigation/paths'
 import { SIM_LINK_SEARCH_MAX_LENGTH, toSimLinkName } from '@/lib/sim-links/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -46,9 +47,6 @@ import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('SimLinks')
 
-const SIM_FOR_CHROME_URL =
-  'https://chromewebstore.google.com/detail/sim/oanlcahddodnjpdoopcpjlcageejjpmg'
-
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name' },
   { id: 'popular', label: 'Opens' },
@@ -70,7 +68,7 @@ async function copyLink(name: string) {
     toast.success('Link copied')
   } catch (error) {
     logger.error('Failed to copy Sim link', { error })
-    toast.error('Unable to copy link')
+    toast.error('Failed to copy link')
   }
 }
 

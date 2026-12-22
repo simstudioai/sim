@@ -2,10 +2,12 @@ import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
+import { isPlainRecord } from '@sim/utils/object'
 import { APIError } from 'better-auth/api'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
 import { holdsMarketplaceLicense } from '@/lib/billing/aws-marketplace/repository'
+import { SKIP_PRO_TRIAL_METADATA_KEY } from '@/lib/billing/constants'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import {
@@ -90,7 +92,9 @@ const MAX_CHECKOUT_SEATS = 1000
  * Refuse what a self-serve checkout may not carry. Enterprise is issued by the Sim team with its
  * own Stripe price and terms, so it is never a checkout plan. Subscription metadata is Sim's own:
  * the Stripe plugin copies a request's `metadata` onto the Stripe subscription, where billing
- * reads plan terms, and Sim's client never sends any. Seats must be a whole number in range.
+ * reads plan terms, so the only metadata a checkout may carry is the request to skip the Pro trial
+ * ({@link SKIP_PRO_TRIAL_METADATA_KEY}), which checkout honors only where allowed. Seats must be a
+ * whole number in range.
  */
 export function assertSelfServeCheckoutRequest(body: {
   plan?: unknown
@@ -103,7 +107,7 @@ export function assertSelfServeCheckoutRequest(body: {
       message: 'Enterprise plans are set up by our team. Contact sales to get started.',
     })
   }
-  if (body.metadata !== undefined) {
+  if (body.metadata !== undefined && !isSkipTrialRequest(body.metadata)) {
     logger.warn('Blocking checkout - request carries subscription metadata')
     throw new APIError('BAD_REQUEST', { message: 'Checkout does not accept metadata.' })
   }
@@ -120,6 +124,15 @@ export function assertSelfServeCheckoutRequest(body: {
       message: `Seats must be a whole number from 1 to ${MAX_CHECKOUT_SEATS}.`,
     })
   }
+}
+
+function isSkipTrialRequest(metadata: unknown): boolean {
+  const entries = isPlainRecord(metadata) ? Object.entries(metadata) : []
+  return (
+    entries.length === 1 &&
+    entries[0][0] === SKIP_PRO_TRIAL_METADATA_KEY &&
+    entries[0][1] === 'true'
+  )
 }
 
 /**

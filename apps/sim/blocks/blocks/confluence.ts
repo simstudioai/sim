@@ -3,7 +3,12 @@ import { ConfluenceIcon, PagerDutyIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  normalizeFileInput,
+  toolCallArg,
+} from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /** Canonical basic/advanced pair for the page target, shared by both versions. */
@@ -355,12 +360,12 @@ export const ConfluenceBlock: BlockConfig = {
 
         if (mapperOperation(params, context) === 'upload_attachment') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
-            file: attachmentFile,
-            fileName: attachmentFileName,
-            comment: attachmentComment,
-            ...rest,
+            file: blockFieldOrToolArg(context, attachmentFile, rest.file),
+            fileName: blockFieldOrToolArg(context, attachmentFileName, rest.fileName),
+            comment: blockFieldOrToolArg(context, attachmentComment, rest.comment),
           }
         }
 
@@ -1517,56 +1522,56 @@ export const ConfluenceV2Block: BlockConfig = {
 
         if (op === 'add_label') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
-            prefix: labelPrefix || 'global',
-            ...rest,
+            prefix: blockFieldOrToolArg(context, labelPrefix, rest.prefix) || 'global',
           }
         }
 
         if (op === 'create_blogpost') {
           return {
-            credential: oauthCredential,
-            status: blogPostStatus || 'current',
             ...rest,
+            credential: oauthCredential,
+            status: blockFieldOrToolArg(context, blogPostStatus, rest.status) || 'current',
           }
         }
 
         if (op === 'delete') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
             purge: purge || false,
-            ...rest,
           }
         }
 
         if (op === 'list_comments') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
             bodyFormat: bodyFormat || 'storage',
             cursor: cursor || undefined,
             commentType: commentType || undefined,
-            ...rest,
           }
         }
 
         if (op === 'create_comment') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
             parentCommentId: parentCommentId ? String(parentCommentId).trim() : undefined,
-            ...rest,
           }
         }
 
         if (op === 'search') {
           return {
+            ...rest,
             credential: oauthCredential,
             cql: cql || undefined,
             cursor: searchCursor || toolCallArg(context, cursor) || undefined,
-            ...rest,
           }
         }
 
@@ -1590,11 +1595,11 @@ export const ConfluenceV2Block: BlockConfig = {
 
         if (supportsCursor.includes(op) && cursor) {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId || undefined,
             cursor,
             ...scopedBodyFormat,
-            ...rest,
           }
         }
 
@@ -1603,37 +1608,37 @@ export const ConfluenceV2Block: BlockConfig = {
             throw new Error('Property key is required for this operation.')
           }
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
-            key: propertyKey,
-            value: propertyValue,
-            ...rest,
+            key: blockFieldOrToolArg(context, propertyKey, rest.key),
+            value: blockFieldOrToolArg(context, propertyValue, rest.value),
           }
         }
 
         if (op === 'delete_page_property') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
             propertyId,
-            ...rest,
           }
         }
 
         if (op === 'get_pages_by_label') {
           return {
+            ...rest,
             credential: oauthCredential,
             labelId,
             cursor: cursor || undefined,
-            ...rest,
           }
         }
 
         if (op === 'list_space_labels') {
           return {
+            ...rest,
             credential: oauthCredential,
             cursor: cursor || undefined,
-            ...rest,
           }
         }
 
@@ -1646,135 +1651,135 @@ export const ConfluenceV2Block: BlockConfig = {
             throw new Error('File is required for upload attachment operation.')
           }
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
             file: normalizedFile,
-            fileName: attachmentFileName,
-            comment: attachmentComment,
-            ...rest,
+            fileName: blockFieldOrToolArg(context, attachmentFileName, rest.fileName),
+            comment: blockFieldOrToolArg(context, attachmentComment, rest.comment),
           }
         }
 
         if (op === 'get_user') {
           return {
+            ...rest,
             credential: oauthCredential,
             accountId: accountId ? String(accountId).trim() : undefined,
-            ...rest,
           }
         }
 
         if (op === 'update_blogpost' || op === 'delete_blogpost') {
           return {
+            ...rest,
             credential: oauthCredential,
             blogPostId: blogPostId || undefined,
-            ...rest,
           }
         }
 
         if (op === 'create_space') {
           return {
-            credential: oauthCredential,
-            name: spaceName,
-            key: spaceKey,
-            description: spaceDescription,
             ...rest,
+            credential: oauthCredential,
+            name: blockFieldOrToolArg(context, spaceName, rest.name),
+            key: blockFieldOrToolArg(context, spaceKey, rest.key),
+            description: blockFieldOrToolArg(context, spaceDescription, rest.description),
           }
         }
 
         if (op === 'search_in_space') {
           return {
+            ...rest,
             credential: oauthCredential,
             spaceKey: selectedSpaceKey || toolCallArg(context, spaceKey),
             cursor: searchCursor || toolCallArg(context, cursor) || undefined,
-            ...rest,
           }
         }
 
         if (op === 'update_space') {
           return {
-            credential: oauthCredential,
-            name: spaceName || rest.title,
-            description: spaceDescription,
             ...rest,
+            credential: oauthCredential,
+            name: blockFieldOrToolArg(context, spaceName || rest.title, rest.name),
+            description: blockFieldOrToolArg(context, spaceDescription, rest.description),
           }
         }
 
         if (op === 'delete_space') {
           return {
-            credential: oauthCredential,
             ...rest,
+            credential: oauthCredential,
           }
         }
 
         if (op === 'create_space_property') {
           return {
-            credential: oauthCredential,
-            key: spacePropertyKey,
-            value: spacePropertyValue,
             ...rest,
+            credential: oauthCredential,
+            key: blockFieldOrToolArg(context, spacePropertyKey, rest.key),
+            value: blockFieldOrToolArg(context, spacePropertyValue, rest.value),
           }
         }
 
         if (op === 'delete_space_property') {
           return {
+            ...rest,
             credential: oauthCredential,
             propertyId: spacePropertyId || toolCallArg(context, propertyId),
-            ...rest,
           }
         }
 
         if (op === 'list_space_permissions' || op === 'list_space_properties') {
           return {
+            ...rest,
             credential: oauthCredential,
             cursor: cursor || undefined,
-            ...rest,
           }
         }
 
         if (op === 'get_page_descendants') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId,
             cursor: cursor || undefined,
-            ...rest,
           }
         }
 
         if (op === 'get_task') {
           return {
+            ...rest,
             credential: oauthCredential,
             taskId,
-            ...rest,
           }
         }
 
         if (op === 'update_task') {
           return {
+            ...rest,
             credential: oauthCredential,
             taskId,
-            status: taskStatus,
-            ...rest,
+            status: blockFieldOrToolArg(context, taskStatus, rest.status),
           }
         }
 
         if (op === 'list_tasks') {
           return {
+            ...rest,
             credential: oauthCredential,
             pageId: effectivePageId || undefined,
-            assignedTo: taskAssignedTo || undefined,
-            status: taskStatus || undefined,
+            assignedTo: blockFieldOrToolArg(context, taskAssignedTo, rest.assignedTo) || undefined,
+            status: blockFieldOrToolArg(context, taskStatus, rest.status) || undefined,
             cursor: cursor || undefined,
-            ...rest,
           }
         }
 
         return {
+          ...rest,
           credential: oauthCredential,
           pageId: effectivePageId || undefined,
           blogPostId: blogPostId || undefined,
           versionNumber: versionNumber ? Number.parseInt(String(versionNumber), 10) : undefined,
           ...scopedBodyFormat,
-          ...rest,
         }
       },
     },

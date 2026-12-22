@@ -63,7 +63,7 @@ export const OutputContextMenu = memo(function OutputContextMenu({
             onClose()
           }}
         >
-          Copy Selection
+          Copy selection
         </PopoverItem>
         <PopoverItem
           onClick={() => {
@@ -71,7 +71,7 @@ export const OutputContextMenu = memo(function OutputContextMenu({
             onClose()
           }}
         >
-          Copy All
+          Copy all
         </PopoverItem>
         <PopoverItem
           onClick={() => {
@@ -85,13 +85,13 @@ export const OutputContextMenu = memo(function OutputContextMenu({
         {/* Display settings - toggles don't close menu */}
         <PopoverDivider />
         <PopoverItem showCheck={structuredView} onClick={onToggleStructuredView}>
-          Structured View
+          Structured view
         </PopoverItem>
         <PopoverItem showCheck={wrapText} onClick={onToggleWrap}>
-          Wrap Text
+          Wrap text
         </PopoverItem>
         <PopoverItem showCheck={openOnRun} onClick={onToggleOpenOnRun}>
-          Open on Run
+          Open on run
         </PopoverItem>
 
         {/* Destructive action */}
@@ -102,7 +102,7 @@ export const OutputContextMenu = memo(function OutputContextMenu({
             onClose()
           }}
         >
-          Clear Console
+          Clear console
         </PopoverItem>
       </PopoverContent>
     </Popover>

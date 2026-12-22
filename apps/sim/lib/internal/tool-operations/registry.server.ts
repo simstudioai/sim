@@ -99,11 +99,20 @@ const IAM_TOOL_IDS = [
   'iam_create_access_key',
   'iam_create_role',
   'iam_create_user',
+  'iam_deactivate_mfa_device',
   'iam_delete_access_key',
+  'iam_delete_login_profile',
   'iam_delete_role',
+  'iam_delete_service_specific_credential',
+  'iam_delete_signing_certificate',
+  'iam_delete_ssh_public_key',
   'iam_delete_user',
+  'iam_delete_user_permissions_boundary',
+  'iam_delete_user_policy',
+  'iam_delete_virtual_mfa_device',
   'iam_detach_role_policy',
   'iam_detach_user_policy',
+  'iam_get_access_key_last_used',
   'iam_get_policy',
   'iam_get_role',
   'iam_get_user',
@@ -111,9 +120,16 @@ const IAM_TOOL_IDS = [
   'iam_list_attached_role_policies',
   'iam_list_attached_user_policies',
   'iam_list_groups',
+  'iam_list_groups_for_user',
+  'iam_list_mfa_devices',
   'iam_list_policies',
   'iam_list_roles',
+  'iam_list_service_specific_credentials',
+  'iam_list_signing_certificates',
+  'iam_list_ssh_public_keys',
+  'iam_list_user_policies',
   'iam_list_users',
+  'iam_list_virtual_mfa_devices',
   'iam_remove_user_from_group',
   'iam_simulate_principal_policy',
   'iam_update_access_key',
@@ -136,6 +152,12 @@ const IDENTITY_CENTER_TOOL_IDS = [
   'identity_center_describe_user',
   'identity_center_describe_group',
   'identity_center_list_group_memberships',
+  'identity_center_create_group_membership',
+  'identity_center_create_user',
+  'identity_center_delete_group_membership',
+  'identity_center_delete_user',
+  'identity_center_list_group_memberships_for_member',
+  'identity_center_list_users',
 ] as const
 
 const SECRETS_MANAGER_TOOL_IDS = [
@@ -707,6 +729,7 @@ const CROWDSTRIKE_TOOL_IDS = [
   'crowdstrike_execute_rtr_command',
   'crowdstrike_get_alert_details',
   'crowdstrike_get_case_details',
+  'crowdstrike_get_host_details',
   'crowdstrike_get_host_group_details',
   'crowdstrike_get_indicator_details',
   'crowdstrike_get_rtr_command_status',
@@ -719,6 +742,7 @@ const CROWDSTRIKE_TOOL_IDS = [
   'crowdstrike_query_alerts',
   'crowdstrike_query_cases',
   'crowdstrike_query_host_groups',
+  'crowdstrike_query_hosts',
   'crowdstrike_query_indicators',
   'crowdstrike_query_sensors',
   'crowdstrike_query_vulnerabilities',
@@ -882,6 +906,26 @@ const ASANA_TOOL_IDS = [
   'asana_update_task',
 ] as const
 
+const AUTODESK_DESIGN_AUTOMATION_TOOL_IDS = [
+  'autodesk_design_automation_get_work_item_report',
+] as const
+
+const AUTODESK_DOCS_TOOL_IDS = ['autodesk_docs_download_file', 'autodesk_docs_upload_file'] as const
+
+const AUTODESK_FORMA_TOOL_IDS = ['autodesk_forma_export_sheets'] as const
+
+const AUTODESK_MODEL_DERIVATIVE_TOOL_IDS = [
+  'autodesk_model_derivative_download_derivative',
+  'autodesk_model_derivative_get_object_tree',
+  'autodesk_model_derivative_get_properties',
+  'autodesk_model_derivative_query_properties',
+] as const
+
+const AUTODESK_OSS_TOOL_IDS = [
+  'autodesk_oss_download_object',
+  'autodesk_oss_upload_object',
+] as const
+
 const DOCUSIGN_TOOL_IDS = [
   'docusign_create_from_template',
   'docusign_download_document',
@@ -999,6 +1043,13 @@ const NETSUITE_TOOL_IDS = [
   'netsuite_upsert_record',
 ] as const
 
+const IRU_TOOL_IDS = ['iru_lock_device'] as const
+const JUMPCLOUD_TOOL_IDS = [
+  'jumpcloud_erase_device',
+  'jumpcloud_lock_device',
+  'jumpcloud_restart_device',
+  'jumpcloud_shutdown_device',
+] as const
 const OKTA_TOOL_IDS = ['okta_update_group'] as const
 const SALESFORCE_TOOL_IDS = ['salesforce_update_custom_field'] as const
 
@@ -1020,10 +1071,13 @@ const SEARCH_TOOL_IDS = ['search_tool'] as const
 
 const SMS_TOOL_IDS = ['sms_send'] as const
 
+const POWERBI_TOOL_IDS = ['powerbi_export_report'] as const
+
 const MICROSOFT_WORD_TOOL_IDS = [
   'microsoft_word_append',
   'microsoft_word_create',
   'microsoft_word_create_from_template',
+  'microsoft_word_download',
   'microsoft_word_export_pdf',
   'microsoft_word_read',
   'microsoft_word_replace_text',
@@ -1136,6 +1190,12 @@ const ZOOM_TOOL_IDS = ['zoom_get_meeting_recordings'] as const
 
 const ZOHO_DESK_TOOL_IDS = ['zoho_desk_get_attachment'] as const
 
+const FRESHSERVICE_TOOL_IDS = [
+  'freshservice_create_ticket',
+  'freshservice_reply_to_ticket',
+  'freshservice_add_ticket_note',
+] as const
+
 const WORDPRESS_TOOL_IDS = ['wordpress_upload_media'] as const
 
 const ELEVENLABS_TOOL_IDS = [
@@ -1166,11 +1226,14 @@ const GOOGLE_SLIDES_TOOL_IDS = ['google_slides_export_presentation'] as const
 
 const GOOGLE_VAULT_TOOL_IDS = ['google_vault_download_export_file'] as const
 
+const GOOGLE_WORKSPACE_ADMIN_TOOL_IDS = ['google_workspace_admin_update_user'] as const
+
 const GOOGLE_DRIVE_TOOL_IDS = [
   'google_drive_download',
   'google_drive_export',
   'google_drive_move',
   'google_drive_upload',
+  'google_docs_export',
 ] as const
 
 const STAGEHAND_TOOL_IDS = ['stagehand_agent', 'stagehand_extract'] as const
@@ -1186,6 +1249,8 @@ const GITHUB_TOOL_IDS = [
 
 const TWILIO_VOICE_TOOL_IDS = ['twilio_voice_get_recording'] as const
 
+const DUO_TOOL_IDS = ['duo_send_push', 'duo_verify_passcode'] as const
+
 const PERSONA_TOOL_IDS = ['persona_import_accounts'] as const
 
 const SHAREPOINT_TOOL_IDS = ['sharepoint_download_file', 'sharepoint_upload_file'] as const
@@ -1200,6 +1265,8 @@ const QUIVER_TOOL_IDS = [
 const TELEGRAM_TOOL_IDS = ['telegram_send_document'] as const
 
 const MICROSOFT_TEAMS_TOOL_IDS = [
+  'microsoft_teams_create_channel',
+  'microsoft_teams_create_chat',
   'microsoft_teams_delete_chat_message',
   'microsoft_teams_write_chat',
   'microsoft_teams_write_channel',
@@ -1211,6 +1278,10 @@ const SAILPOINT_TOOL_IDS = [
   'sailpoint_approve_access_request',
   'sailpoint_cancel_access_request',
   'sailpoint_decide_certification_review_items',
+  'sailpoint_disable_account',
+  'sailpoint_disable_identity',
+  'sailpoint_enable_account',
+  'sailpoint_enable_identity',
   'sailpoint_get_access_request_config',
   'sailpoint_get_account_selections',
   'sailpoint_get_access_profile',
@@ -1237,22 +1308,50 @@ const SAILPOINT_TOOL_IDS = [
   'sailpoint_list_entitlements',
   'sailpoint_list_identities',
   'sailpoint_list_identity_entitlements',
+  'sailpoint_list_identity_profiles',
+  'sailpoint_list_lifecycle_states',
   'sailpoint_list_pending_access_request_approvals',
   'sailpoint_list_roles',
   'sailpoint_list_sources',
   'sailpoint_load_accounts',
   'sailpoint_load_entitlements',
   'sailpoint_reject_access_request',
+  'sailpoint_remove_account',
   'sailpoint_request_access',
   'sailpoint_search',
   'sailpoint_search_aggregate',
   'sailpoint_search_count',
+  'sailpoint_set_lifecycle_state',
   'sailpoint_sign_off_certification',
+  'sailpoint_unlock_account',
 ] as const
 
 const LATEX_TOOL_IDS = ['latex_compile'] as const
 
-const ONEDRIVE_TOOL_IDS = ['onedrive_download', 'onedrive_upload'] as const
+const ONEDRIVE_TOOL_IDS = ['onedrive_copy', 'onedrive_download', 'onedrive_upload'] as const
+
+const QUALYS_TOOL_IDS = [
+  'qualys_count_assets',
+  'qualys_get_asset',
+  'qualys_get_cve_scores',
+  'qualys_get_kb_vulnerabilities',
+  'qualys_list_host_detections',
+  'qualys_list_hosts',
+  'qualys_mtg_get_job_results',
+  'qualys_mtg_list_jobs',
+  'qualys_pm_create_job_progress_report',
+  'qualys_pm_download_report',
+  'qualys_pm_get_job',
+  'qualys_pm_get_job_results',
+  'qualys_pm_get_patches',
+  'qualys_pm_get_remediation_insights',
+  'qualys_pm_list_assets',
+  'qualys_pm_list_job_runs',
+  'qualys_pm_list_jobs',
+  'qualys_pm_list_patches',
+  'qualys_pm_list_reports',
+  'qualys_search_assets',
+] as const
 
 const VANTA_TOOL_IDS = [
   'vanta_download_document_file',
@@ -1345,12 +1444,30 @@ const AZURE_DATA_EXPLORER_TOOL_IDS = [
 ] as const
 
 const ZOOMINFO_TOOL_IDS = [
+  'zoominfo_ask_account_question',
   'zoominfo_enrich_companies',
   'zoominfo_enrich_contacts',
+  'zoominfo_enrich_corporate_hierarchy',
+  'zoominfo_enrich_hashtags',
+  'zoominfo_enrich_intent',
+  'zoominfo_enrich_news',
+  'zoominfo_enrich_org_chart',
+  'zoominfo_enrich_scoops',
+  'zoominfo_enrich_technologies',
+  'zoominfo_find_similar_companies',
+  'zoominfo_find_similar_contacts',
+  'zoominfo_get_account_summary',
+  'zoominfo_get_company_insights',
+  'zoominfo_get_usage',
+  'zoominfo_lookup_data',
+  'zoominfo_lookup_enrich_fields',
+  'zoominfo_lookup_search_fields',
+  'zoominfo_recommend_contacts',
   'zoominfo_search_companies',
   'zoominfo_search_contacts',
   'zoominfo_search_intent',
   'zoominfo_search_news',
+  'zoominfo_search_scoops',
 ] as const
 
 const SAP_CONCUR_TOOL_IDS = [
@@ -1437,6 +1554,8 @@ const PALANTIR_FOUNDRY_TOOL_IDS = [
   'palantir_foundry_upload_dataset_file',
 ] as const
 
+const BAMBOOHR_TOOL_IDS = ['bamboohr_upload_employee_file'] as const
+
 const BOX_TOOL_IDS = ['box_upload_file'] as const
 
 const DROPBOX_TOOL_IDS = ['dropbox_upload'] as const
@@ -1462,6 +1581,7 @@ const EMBEDDINGS_TOOL_IDS = [
   'embeddings_cohere',
   'embeddings_mistral',
   'embeddings_ollama',
+  'embeddings_bedrock',
   'openai_embeddings',
 ] as const
 
@@ -1739,6 +1859,23 @@ registerFamily(handlerLoaders, SSH_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, ASANA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/asana/execute-tool')).executeAsanaTool
 })
+registerFamily(handlerLoaders, AUTODESK_DESIGN_AUTOMATION_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-design-automation/execute-tool'))
+    .executeAutodeskDesignAutomationTool
+})
+registerFamily(handlerLoaders, AUTODESK_DOCS_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-docs/execute-tool')).executeAutodeskDocsTool
+})
+registerFamily(handlerLoaders, AUTODESK_FORMA_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-forma/execute-tool')).executeAutodeskFormaTool
+})
+registerFamily(handlerLoaders, AUTODESK_MODEL_DERIVATIVE_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-model-derivative/execute-tool'))
+    .executeAutodeskModelDerivativeTool
+})
+registerFamily(handlerLoaders, AUTODESK_OSS_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-oss/execute-tool')).executeAutodeskOssTool
+})
 registerFamily(handlerLoaders, DOCUSIGN_TOOL_IDS, async () => {
   return (await import('@/lib/internal/docusign/execute-tool')).executeDocuSignTool
 })
@@ -1772,6 +1909,12 @@ registerFamily(handlerLoaders, MICROSOFT_AD_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, NETSUITE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/netsuite/execute-tool')).executeNetsuiteTool
 })
+registerFamily(handlerLoaders, IRU_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/iru/execute-tool')).executeIruTool
+})
+registerFamily(handlerLoaders, JUMPCLOUD_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/jumpcloud/execute-tool')).executeJumpCloudTool
+})
 registerFamily(handlerLoaders, OKTA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/okta/execute-tool')).executeOktaTool
 })
@@ -1786,6 +1929,9 @@ registerFamily(handlerLoaders, SEARCH_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, SMS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/sms/execute-tool')).executeSmsTool
+})
+registerFamily(handlerLoaders, POWERBI_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/powerbi/execute-tool')).executePowerBITool
 })
 registerFamily(handlerLoaders, MICROSOFT_WORD_TOOL_IDS, async () => {
   return (await import('@/lib/internal/microsoft-word/execute-tool')).executeMicrosoftWordTool
@@ -1832,6 +1978,9 @@ registerFamily(handlerLoaders, ZOOM_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, ZOHO_DESK_TOOL_IDS, async () => {
   return (await import('@/lib/internal/zoho-desk/execute-tool')).executeZohoDeskTool
 })
+registerFamily(handlerLoaders, FRESHSERVICE_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/freshservice/execute-tool')).executeFreshserviceTool
+})
 registerFamily(handlerLoaders, WORDPRESS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/wordpress/execute-tool')).executeWordPressTool
 })
@@ -1856,6 +2005,10 @@ registerFamily(handlerLoaders, GOOGLE_SLIDES_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, GOOGLE_VAULT_TOOL_IDS, async () => {
   return (await import('@/lib/internal/google-vault/execute-tool')).executeGoogleVaultTool
 })
+registerFamily(handlerLoaders, GOOGLE_WORKSPACE_ADMIN_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/google-workspace-admin/execute-tool'))
+    .executeGoogleWorkspaceAdminTool
+})
 registerFamily(handlerLoaders, GOOGLE_DRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/google-drive/execute-tool')).executeGoogleDriveTool
 })
@@ -1870,6 +2023,9 @@ registerFamily(handlerLoaders, GITHUB_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, TWILIO_VOICE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/twilio-voice/execute-tool')).executeTwilioVoiceTool
+})
+registerFamily(handlerLoaders, DUO_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/duo/execute-tool')).executeDuoTool
 })
 registerFamily(handlerLoaders, PERSONA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/persona/execute-tool')).executePersonaTool
@@ -1898,6 +2054,9 @@ registerFamily(handlerLoaders, LATEX_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, ONEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/onedrive/execute-tool')).executeOneDriveTool
 })
+registerFamily(handlerLoaders, QUALYS_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/qualys/execute-tool')).executeQualysTool
+})
 registerFamily(handlerLoaders, VANTA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/vanta/execute-tool')).executeVantaTool
 })
@@ -1925,6 +2084,9 @@ registerFamily(handlerLoaders, SMTP_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, PALANTIR_FOUNDRY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/palantir-foundry/execute-tool')).executePalantirFoundryTool
+})
+registerFamily(handlerLoaders, BAMBOOHR_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/bamboohr/execute-tool')).executeBambooHRTool
 })
 registerFamily(handlerLoaders, BOX_TOOL_IDS, async () => {
   return (await import('@/lib/internal/box/execute-tool')).executeBoxTool
@@ -1994,8 +2156,7 @@ registerFamily(handlerLoaders, PIPEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/pipedrive/execute-tool')).executePipedriveTool
 })
 registerFamily(handlerLoaders, ORGANIZATION_SEARCH_TOOL_IDS, async () => {
-  return (await import('@/lib/internal/organization-search/execute-tool'))
-    .executeOrganizationSearchTool
+  return (await import('@/ee/sim-search/internal/execute-tool')).executeOrganizationSearchTool
 })
 registerFamily(handlerLoaders, MEMORY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/memory/execute-tool')).executeMemoryTool

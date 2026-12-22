@@ -5,8 +5,12 @@ import { vi } from 'vitest'
  * Mutable value-export state for the shared `@/lib/core/config/env-flags` mock.
  * Defaults mirror the real module evaluated under the vitest environment
  * (NODE_ENV=test, no feature env vars set): `registrationMode` is `open`, and
- * only `isTest`, `isChatEnabled` (opt-out, on unless `NEXT_PUBLIC_CHAT_DISABLED`
- * is set), `isInboxEnabled`, and `isSessionPoliciesEnabled` are true. The
+ * only `isTest`, `isChatEnabled`, `isInboxDeploymentEntitled`, `isInboxConfigured`,
+ * `isInboxEnabled`, and `isSessionPoliciesEnabled` are true. The departures: the real
+ * `isChatEnabled` needs `COPILOT_API_KEY` off Sim Cloud, and the real
+ * `isInboxConfigured` (and so `isInboxEnabled`) needs `COPILOT_API_KEY` and
+ * `AGENTMAIL_API_KEY`, which the mock treats as set so chat and inbox tests need
+ * not configure them. The
  * registration booleans are not state: they derive from `registrationMode`
  * (see {@link registrationFlagAccessors}), so set the mode instead.
  */
@@ -18,10 +22,11 @@ interface EnvFlagsMockState {
   isChatEnabled: boolean
   isStatusNoticePreviewEnabled: boolean
   isCopilotToolPermissionsEnabled: boolean
-  isMothershipBenchmarkEnabled: boolean
+  isMothershipPlanEnabled: boolean
   isMcpOauthClientMetadataDocumentEnabled: boolean
   isBillingEnabled: boolean
   isEmailVerificationEnabled: boolean
+  isEmailConfigured: boolean
   isAuthDisabled: boolean
   egressAllowedHosts: string | undefined
   egressAllowedIpRanges: string | undefined
@@ -34,6 +39,8 @@ interface EnvFlagsMockState {
   isUsageMonitoringEnabled: boolean
   isAccessControlEnabled: boolean
   isOrganizationsEnabled: boolean
+  isInboxDeploymentEntitled: boolean
+  isInboxConfigured: boolean
   isInboxEnabled: boolean
   isSandboxDeploymentEntitled: boolean
   isSandboxesEnabled: boolean
@@ -51,6 +58,7 @@ interface EnvFlagsMockState {
   isOllamaConfigured: boolean
   isAzureConfigured: boolean
   isCohereConfigured: boolean
+  isBedrockDeploymentCredentialsEnabled: boolean
   isPiCloudEnabled: boolean
   isInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
@@ -69,10 +77,11 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isChatEnabled: true,
   isStatusNoticePreviewEnabled: false,
   isCopilotToolPermissionsEnabled: false,
-  isMothershipBenchmarkEnabled: false,
+  isMothershipPlanEnabled: false,
   isMcpOauthClientMetadataDocumentEnabled: false,
   isBillingEnabled: false,
   isEmailVerificationEnabled: false,
+  isEmailConfigured: false,
   isAuthDisabled: false,
   egressAllowedHosts: undefined,
   egressAllowedIpRanges: undefined,
@@ -87,6 +96,8 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isOrganizationsEnabled: false,
   // True with billing off and no flags set: their `selfHostedDefault` is `true`
   // in ENTERPRISE_FEATURES (`@sim/deployment-config/enterprise-features`).
+  isInboxDeploymentEntitled: true,
+  isInboxConfigured: true,
   isInboxEnabled: true,
   isSandboxDeploymentEntitled: false,
   isSandboxesEnabled: false,
@@ -104,6 +115,7 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isOllamaConfigured: false,
   isAzureConfigured: false,
   isCohereConfigured: false,
+  isBedrockDeploymentCredentialsEnabled: false,
   isPiCloudEnabled: false,
   isInvitationsDisabled: false,
   isPublicApiDisabled: false,
@@ -140,6 +152,7 @@ export const envFlagsMockFns = {
   getAllowedIntegrationsFromEnv: vi.fn<() => string[] | null>(() => null),
   getPreviewBlocksFromEnv: vi.fn<() => string[]>(() => []),
   getBlacklistedProvidersFromEnv: vi.fn<() => string[]>(() => []),
+  getAllowedModelProvidersFromEnv: vi.fn<() => string[] | null>(() => null),
   getAllowedMcpDomainsFromEnv: vi.fn<() => string[] | null>(() => null),
   getCostMultiplier: vi.fn<() => number>(() => 1),
   getRegistrationMode: vi.fn<() => RegistrationMode>(() => envFlagsState.registrationMode),
@@ -170,6 +183,7 @@ export function resetEnvFlagsMock(): void {
   envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReset().mockImplementation(() => null)
   envFlagsMockFns.getPreviewBlocksFromEnv.mockReset().mockImplementation(() => [])
   envFlagsMockFns.getBlacklistedProvidersFromEnv.mockReset().mockImplementation(() => [])
+  envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReset().mockImplementation(() => null)
   envFlagsMockFns.getAllowedMcpDomainsFromEnv.mockReset().mockImplementation(() => null)
   envFlagsMockFns.getCostMultiplier.mockReset().mockImplementation(() => 1)
   envFlagsMockFns.getRegistrationMode

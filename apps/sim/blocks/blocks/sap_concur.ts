@@ -2472,8 +2472,7 @@ Return ONLY the JSON object - no explanations, no extra text.`,
             }
           case 'sap_concur_upload_receipt_image': {
             const normalizedReceipt = normalizeFileInput(params.receipt, { single: true }) as
-              | UserFileLike
-              | undefined
+              UserFileLike | undefined
             return {
               ...auth,
               userId: params.userId,
@@ -2482,8 +2481,7 @@ Return ONLY the JSON object - no explanations, no extra text.`,
           }
           case 'sap_concur_create_quick_expense_with_image': {
             const normalizedReceipt = normalizeFileInput(params.receipt, { single: true }) as
-              | UserFileLike
-              | undefined
+              UserFileLike | undefined
             return {
               ...auth,
               userId: params.userId,

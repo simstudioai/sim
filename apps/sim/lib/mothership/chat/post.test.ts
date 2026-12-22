@@ -154,6 +154,12 @@ vi.mock('@/lib/credentials/application/personal-credentials', () => ({
   listPersonalCredentials: { execute: listPersonal },
 }))
 
+const { loadChatPolicy } = vi.hoisted(() => ({ loadChatPolicy: vi.fn() }))
+vi.mock('@/lib/mothership/chat/policy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mothership/chat/policy')>()),
+  loadChatPolicy,
+}))
+
 vi.mock('@/lib/mothership/entitlements', () => ({ computeWorkspaceEntitlements }))
 
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
@@ -215,6 +221,7 @@ vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScop
 
 vi.mock('@/lib/mothership/chat-status', () => mothershipChatStatusMock)
 
+import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { handleUnifiedChatPost } from './post'
@@ -256,6 +263,7 @@ describe('handleUnifiedChatPost', () => {
     flags.models.mockResolvedValue(true)
     flags.plan.mockResolvedValue(false)
     resetDbChainMock()
+    loadChatPolicy.mockResolvedValue(null)
     atomicallyClaimChatSend.mockResolvedValue({
       claimed: true,
       normalizedKey: 'chat-send:user-message:msg-1:userId=user-1',
@@ -360,6 +368,9 @@ describe('handleUnifiedChatPost', () => {
       expect.objectContaining({ organizationId: 'org-1', mode: 'agent' })
     )
     expect(getEffectiveEnvironmentSnapshot).not.toHaveBeenCalled()
+    expect(loadCopilotSearchIntegrations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', actionAccountScope: 'workspace' })
+    )
   })
 
   it.each([
@@ -412,6 +423,9 @@ describe('handleUnifiedChatPost', () => {
     expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1', mode: 'assistant', contexts: [] })
     )
+    expect(loadCopilotSearchIntegrations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', actionAccountScope: 'organization' })
+    )
     expect(createSSEStream).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: 'org-1',
@@ -428,6 +442,65 @@ describe('handleUnifiedChatPost', () => {
         }),
       })
     )
+  })
+
+  describe('a chat held to a policy', () => {
+    const policy = {
+      tools: ['search_workspace'],
+      guidance: [],
+      references: [{ type: 'meeting', id: 'meeting-1' }],
+    }
+    const send = (body: object) =>
+      handleUnifiedChatPost(
+        new NextRequest('http://localhost/api/mothership/chat', {
+          method: 'POST',
+          body: JSON.stringify({
+            message: 'What was decided?',
+            organizationId: 'org-1',
+            chatId: 'chat-1',
+            mode: 'assistant',
+            ...body,
+          }),
+        })
+      )
+    beforeEach(() => {
+      loadChatPolicy.mockResolvedValue(policy)
+      resolveOrCreateChat.mockResolvedValue({
+        chatId: 'chat-1',
+        chat: { id: 'chat-1', type: 'meeting' },
+        isNew: false,
+      })
+    })
+
+    it.each([
+      ['agent mode', { mode: 'agent' }],
+      [
+        'a file',
+        {
+          fileAttachments: [
+            { id: 'f', key: 'k', filename: 'a.png', media_type: 'image/png', size: 1 },
+          ],
+        },
+      ],
+      ['context', { contexts: [{ kind: 'docs', label: 'Docs' }] }],
+      ['an open tab', { resourceAttachments: [{ type: 'file', id: 'f', title: 'a' }] }],
+    ])('refuses a turn with %s', async (_name, widened) => {
+      expect((await send(widened)).status).toBe(400)
+      expect(admitTurn).not.toHaveBeenCalled()
+      expect(createSSEStream).not.toHaveBeenCalled()
+    })
+
+    it('admits a question restricted, so a recovered turn is too', async () => {
+      buildCopilotRequestPayload.mockResolvedValue({
+        message: 'What was decided?',
+        mode: 'assistant',
+        integrationCatalog: { mcpServerIds: [] },
+      })
+      expect((await send({})).status).toBe(200)
+      const request = admitTurn.mock.calls[0]?.[0].input.recovery.request
+      expect(request).toMatchObject({ mode: 'assistant', chatPolicy: policy })
+      expect(request).not.toHaveProperty('integrationCatalog')
+    })
   })
 
   it.each([
@@ -1032,6 +1105,7 @@ describe('handleUnifiedChatPost', () => {
       'table-1',
       'ws-1',
       'user-1',
+      true,
       'chat-1',
       'qualified-view',
       currentView
@@ -1102,12 +1176,14 @@ describe('handleUnifiedChatPost', () => {
         },
       ],
       'user-1',
+      true,
       'Explain these selections',
       'ws-1',
       'chat-1',
       expect.any(ResolvedSecretTraceRegistry),
       undefined,
-      'agent'
+      'agent',
+      false
     )
   })
 
@@ -1730,7 +1806,9 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
 
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual(REFUSAL_BODY)
-    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined)
+    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined, {
+      grants: true,
+    })
     expect(createSSEStream).not.toHaveBeenCalled()
   })
 

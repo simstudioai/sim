@@ -30,7 +30,7 @@ export const quickbooksVoidSalesReceiptTool: ToolConfig<
 > = {
   id: 'quickbooks_void_sales_receipt',
   name: 'QuickBooks Void Sales Receipt',
-  description: 'Void a sales receipt after explicit confirmation',
+  description: 'Void a sales receipt',
   version: '1.0.0',
   effect: 'write',
   params: {
@@ -64,12 +64,6 @@ export const quickbooksVoidSalesReceiptTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Current sales receipt sync token',
     },
-    confirmVoid: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit confirmation that the sales receipt should be voided',
-    },
   },
   oauth: {
     required: true,
@@ -88,9 +82,6 @@ export const quickbooksVoidSalesReceiptTool: ToolConfig<
     method: 'POST',
     headers: (params) => getQuickBooksToolHeaders(params.accessToken, 'application/json'),
     body: (params) => {
-      if (params.confirmVoid !== true) {
-        throw new Error('Confirm void before voiding the sales receipt')
-      }
       const body = {
         Id: requiredQuickBooksString(params.transactionId, 'transactionId'),
         SyncToken: requiredQuickBooksString(params.syncToken, 'syncToken'),

@@ -116,7 +116,7 @@ export function InboxTaskList() {
             <SettingsEmptyState>
               {config?.address
                 ? `No email tasks yet. Send an email to ${config.address} to get started.`
-                : 'No email tasks yet.'}
+                : 'No email tasks yet'}
             </SettingsEmptyState>
           )
         ) : (
@@ -134,28 +134,28 @@ export function InboxTaskList() {
                 <>
                   <div className='flex min-w-0 flex-1 flex-col'>
                     <div className='flex min-w-0 items-center gap-1.5'>
-                      <span className='truncate text-[var(--text-body)] text-sm'>
+                      <span className='truncate text-sm text-[var(--text-body)]'>
                         {task.subject}
                       </span>
                       {task.hasAttachments && (
                         <Paperclip className='size-[12px] shrink-0 text-[var(--text-muted)]' />
                       )}
                     </div>
-                    <span className='truncate text-[var(--text-muted)] text-caption'>
+                    <span className='truncate text-caption text-[var(--text-muted)]'>
                       {task.fromName || task.fromEmail}
                     </span>
                     {task.status === 'rejected' && task.rejectionReason && (
-                      <span className='truncate text-[var(--text-muted)] text-caption line-through'>
+                      <span className='truncate text-caption text-[var(--text-muted)] line-through'>
                         {formatRejectionReason(task.rejectionReason)}
                       </span>
                     )}
                     {task.status === 'failed' && task.errorMessage && (
-                      <span className='truncate text-[var(--text-error)] text-caption'>
+                      <span className='truncate text-caption text-[var(--text-error)]'>
                         {task.errorMessage}
                       </span>
                     )}
                     {task.status === 'completed' && task.resultSummary && (
-                      <span className='truncate text-[var(--text-muted)] text-caption'>
+                      <span className='truncate text-caption text-[var(--text-muted)]'>
                         {task.resultSummary}
                       </span>
                     )}
@@ -163,13 +163,13 @@ export function InboxTaskList() {
                       task.status !== 'failed' &&
                       task.status !== 'rejected' &&
                       task.bodyPreview && (
-                        <span className='truncate text-[var(--text-muted)] text-caption'>
+                        <span className='truncate text-caption text-[var(--text-muted)]'>
                           {task.bodyPreview}
                         </span>
                       )}
                   </div>
                   <div className='flex shrink-0 items-center gap-2'>
-                    <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                    <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                       {formatRelativeTime(task.createdAt)}
                     </span>
                     <Badge variant={statusBadge.variant} size='sm'>

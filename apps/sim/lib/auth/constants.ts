@@ -12,7 +12,7 @@
  * session for the matching existing user. SSO uses a separate `/sign-in/sso`
  * endpoint and is unaffected by this list.
  */
-const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
+export const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
 
 const signInProviderIdSet: ReadonlySet<string> = new Set(SIGN_IN_PROVIDER_IDS)
 
@@ -142,6 +142,26 @@ export const TWO_FACTOR_ISSUER = 'Sim'
  * redirect, which the SSO sign-in page explains.
  */
 export const SSO_PROVISIONING_FAILED_ERROR_CODE = 'sso_provisioning_failed'
+
+/**
+ * How a sign-up or sign-in refused by the deployment's blocked or allowed email lists identifies
+ * itself, so the pages a provider redirects back to can explain the refusal.
+ */
+export const ACCESS_RESTRICTED_ERROR_CODE = 'ACCESS_RESTRICTED'
+
+export const ACCESS_RESTRICTED_MESSAGE = 'Access restricted. Please contact your administrator.'
+
+/**
+ * Whether a provider callback's `error` param is this refusal. Better Auth 1.6 redirects a refused
+ * session with the code and a refused account creation with the message, whose spaces the social
+ * and SAML callbacks turn into underscores and the OIDC callback keeps.
+ */
+export function isAccessRestrictedRedirect(error: string): boolean {
+  return (
+    error === ACCESS_RESTRICTED_ERROR_CODE ||
+    error.replaceAll('_', ' ') === ACCESS_RESTRICTED_MESSAGE
+  )
+}
 
 /**
  * How an account creation refused for a disposable email domain identifies itself, so the OAuth

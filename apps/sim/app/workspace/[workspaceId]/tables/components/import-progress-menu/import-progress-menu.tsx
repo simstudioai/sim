@@ -57,7 +57,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
     if (!row.jobId) return
     void downloadExportResult(row.workspaceId, row.jobId).catch((err) => {
       logger.error('Export download failed', { jobId: row.jobId, err })
-      toast.error('Download failed — the export may have expired')
+      toast.error('Failed to download. The export may have expired.')
     })
   }
 
@@ -80,7 +80,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
           </span>
         </Chip>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='min-w-[320px] max-w-[420px]'>
+      <DropdownMenuContent align='end' className='max-w-[420px] min-w-[320px]'>
         {imports.map((row) => {
           const stage = getImportStage(row)
           const isReadyExport = row.jobType === 'export' && row.phase === 'ready' && row.hasResult

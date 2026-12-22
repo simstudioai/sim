@@ -15,9 +15,9 @@ vi.mock('@sim/db', async () => ({
 }))
 
 import {
-  type PerformUpdateWorkflowMcpServerParams,
   performCreateWorkflowMcpServer,
   performUpdateWorkflowMcpServer,
+  type PerformUpdateWorkflowMcpServerParams,
 } from '@/lib/mcp/orchestration/workflow-mcp-lifecycle'
 
 /**

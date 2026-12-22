@@ -4,7 +4,7 @@ import { environment, workspaceEnvironment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
-import { eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
+import { eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
@@ -764,7 +764,7 @@ export async function upsertWorkspaceEnvVars(
     // Written inside this transaction because a value committed without its
     // credential row cannot be repaired by retrying: the key is in the map by
     // then, so the next attempt reads it as pre-existing and creates nothing.
-    const newKeys = updatedKeys.filter((key) => !(key in existing))
+    const newKeys = updatedKeys.filter((key) => !Object.hasOwn(existing, key))
     await createWorkspaceEnvCredentials({
       workspaceId,
       newKeys,

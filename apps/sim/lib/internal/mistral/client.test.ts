@@ -16,7 +16,7 @@ vi.mock('@/lib/core/rate-limiter/provider-capacity', () => ({ acquireProviderCap
 import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
 import { submitMistralOcr } from '@/lib/internal/mistral/client'
 
-const { error: errorLog } = getMockLogger('MistralClient')
+const { error: errorLog, warn: warnLog } = getMockLogger('MistralClient')
 const fetchPinned = inputValidationMockFns.mockSecureFetchWithPinnedIP
 const validate = inputValidationMockFns.mockValidateUrlWithDNS
 
@@ -96,6 +96,26 @@ describe('Mistral provider transport', () => {
       expect.objectContaining({ status: 400, bodyFormat: 'unavailable' })
     )
   })
+
+  /** A refused customer key is the customer's to fix; anything else must keep alerting. */
+  it.each([
+    { isBYOK: true, status: 401, level: 'warn' },
+    { isBYOK: true, status: 402, level: 'warn' },
+    { isBYOK: true, status: 403, level: 'warn' },
+    { isBYOK: true, status: 500, level: 'error' },
+    { isBYOK: false, status: 402, level: 'error' },
+  ] as const)(
+    'logs a provider $status for a customer key ($isBYOK) at $level',
+    async ({ isBYOK, status, level }) => {
+      fetchPinned.mockResolvedValue(new Response(null, { status }))
+      await expect(
+        submitMistralOcr('key', {}, undefined, 1024, Date.now() + 120_000, { isBYOK })
+      ).rejects.toMatchObject({ source: 'provider', status })
+      const [logged, silent] = level === 'warn' ? [warnLog, errorLog] : [errorLog, warnLog]
+      expect(logged).toHaveBeenCalledWith('Mistral API error', expect.objectContaining({ status }))
+      expect(silent).not.toHaveBeenCalledWith('Mistral API error', expect.anything())
+    }
+  )
 
   it('identifies provider request rejection without retaining echoed document contents', async () => {
     fetchPinned.mockResolvedValue(

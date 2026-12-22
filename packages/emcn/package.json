@@ -9,7 +9,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=20.0.0"
   },
   "imports": {
@@ -33,12 +33,8 @@
     "./components/code/code.css": "./src/components/code/code.css"
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
-    "test": "vitest run",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "type-check": "bun check",
+    "test": "vitest run"
   },
   "dependencies": {
     "@sim/utils": "workspace:*",
@@ -87,11 +83,10 @@
     "@types/react-dom": "^19",
     "class-variance-authority": "0.7.1",
     "framer-motion": "^12.5.0",
-    "next": "16.4.5",
+    "next": "16.5.3",
     "prismjs": "^1.30.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   }
 }

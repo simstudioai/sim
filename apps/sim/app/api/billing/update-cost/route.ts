@@ -3,9 +3,9 @@ import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  billingUpdateCostContract,
   type BillingUpdateCostResponse,
   type BillingUsageVerdict,
-  billingUpdateCostContract,
 } from '@/lib/api/contracts/subscription'
 import { parseRequest } from '@/lib/api/server'
 import {
@@ -36,6 +36,7 @@ import {
   CumulativeUsagePeriodLimitError,
   recordCumulativeUsage,
 } from '@/lib/billing/core/usage-log'
+import { recordSearchAnswerCost } from '@/lib/billing/search-requests/record'
 import {
   checkAndBillOverageThreshold,
   checkAndBillPayerOverageThreshold,
@@ -295,9 +296,9 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       (isMarkerlessLegacy &&
         Boolean(
           organizationId ||
-            billingRequestId ||
-            suppliedAttributionHeader ||
-            suppliedAccountDecisionHeader
+          billingRequestId ||
+          suppliedAttributionHeader ||
+          suppliedAccountDecisionHeader
         )) ||
       (isAttributedProtocol && !suppliedAttributionHeader) ||
       (isDirectProtocol && !suppliedAccountDecisionHeader) ||
@@ -440,6 +441,8 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       ...(rolloverSubscriptionId ? { payerSubscriptionId: rolloverSubscriptionId } : {}),
     })
     const billed = result.billed
+    if (idempotencyKey && billingAttribution?.organizationId && !billingAttribution.workspaceId)
+      await recordSearchAnswerCost(idempotencyKey, cost)
     logger.info('Cumulative cost top-up', {
       userId,
       billingPayer: billingContext?.billingEntity ?? { type: 'user', id: userId },

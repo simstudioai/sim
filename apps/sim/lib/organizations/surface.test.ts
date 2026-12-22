@@ -37,8 +37,10 @@ permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive.mockImpl
   (...args: unknown[]) => mockEnterprisePlan(...args)
 )
 
-afterAll(resetDbChainMock)
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('getOrganizationSurfaceContext', () => {
   beforeEach(() => {
@@ -113,33 +115,30 @@ describe('getOrganizationSurfaceContext', () => {
       await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
         viewer: { canInviteMembers: allowed },
       })
-      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
+      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
     }
   )
 
   it.each([
     { disablePersonalApiKeys: false, disableOAuthAppAccess: false, allowed: true },
-    { disablePersonalApiKeys: true, disableOAuthAppAccess: false, allowed: false },
+    { disablePersonalApiKeys: true, disableOAuthAppAccess: false, allowed: true },
     { disablePersonalApiKeys: false, disableOAuthAppAccess: true, allowed: false },
     { disablePersonalApiKeys: true, disableOAuthAppAccess: true, allowed: false },
-  ])(
-    'projects Search MCP policy as $allowed for %j',
-    async ({ disablePersonalApiKeys, disableOAuthAppAccess, allowed }) => {
-      queueTableRows(member, [{ role: 'member' }])
-      queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
-      queueTableRows(member, [{ memberCount: 1 }])
-      mockPermissionConfig.mockResolvedValue({
-        ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        disablePersonalApiKeys,
-        disableOAuthAppAccess,
-      })
+    { hideKnowledgeBaseTab: true, allowed: false },
+  ])('projects Search MCP policy as $allowed for %j', async ({ allowed, ...config }) => {
+    queueTableRows(member, [{ role: 'member' }])
+    queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
+    queueTableRows(member, [{ memberCount: 1 }])
+    mockPermissionConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      ...config,
+    })
 
-      await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
-        viewer: { canUseSearchMcp: allowed },
-      })
-      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
-    }
-  )
+    await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
+      viewer: { canUseSearchMcp: allowed },
+    })
+    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
+  })
 
   it('permits Search MCP when only managing API keys is disabled', async () => {
     queueTableRows(member, [{ role: 'member' }])
@@ -151,7 +150,7 @@ describe('getOrganizationSurfaceContext', () => {
     })
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
-      viewer: { canUsePersonalApiKeys: false, canUseSearchMcp: true },
+      viewer: { canUseSearchMcp: true },
     })
   })
 

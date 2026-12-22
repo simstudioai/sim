@@ -58,6 +58,7 @@ const inv = {
   membershipIntent: 'internal',
   status: 'pending',
   token: 'SECRET',
+  seatClass: 'platform' as const,
   grants: [],
   createdAt: new Date('2026-01-01'),
   expiresAt: new Date('2099-01-01'),

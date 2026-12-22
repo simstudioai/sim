@@ -36,6 +36,7 @@ import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { MessageActions } from '@/app/workspace/[workspaceId]/components/message-actions'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
@@ -104,7 +105,8 @@ interface MothershipChatProps {
   composerModelSelectorOptions?: ModelSelectorOptions
   messages: ChatMessage[]
   isSending: boolean
-  isReconnecting?: boolean
+  /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
+  onRetryLoad?: () => void
   isLoading?: boolean
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
@@ -123,6 +125,8 @@ interface MothershipChatProps {
   onCancelQueueEdit: () => void
   userId?: string
   chatId?: string
+  /** Replies can only be copied, for a chat whose text must not be kept or moved elsewhere. */
+  copyOnly?: boolean
   onContextAdd?: (context: ChatContext) => void
   /**
    * Receives the input's context list AFTER the removal, so the owner can tell
@@ -276,7 +280,7 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
   const Icon = origin === 'task' ? Clock : Calendar
   return (
     <div className={rowClassName}>
-      <div className='flex items-center gap-1.5 text-[var(--text-muted)] text-caption'>
+      <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
         <Icon className='size-[12px] text-[var(--text-icon)]' />
         {label}
       </div>
@@ -310,7 +314,7 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 items-start gap-1.5 text-left text-[var(--text-muted)] text-caption transition-colors',
+              'flex min-w-0 items-start gap-1.5 text-left text-caption text-[var(--text-muted)] transition-colors',
               canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
               attachmentWidthClassName
             )}
@@ -469,7 +473,7 @@ export function MothershipChat({
   composerModelSelectorOptions,
   messages: messagesProp,
   isSending,
-  isReconnecting = false,
+  onRetryLoad,
   isLoading = false,
   onSubmit,
   onComposerSubmit,
@@ -483,6 +487,7 @@ export function MothershipChat({
   onCancelQueueEdit,
   userId,
   chatId,
+  copyOnly,
   onContextAdd,
   onContextRemove,
   onViewSources,
@@ -500,9 +505,8 @@ export function MothershipChat({
 }: MothershipChatProps) {
   const queryClient = useQueryClient()
   const styles = LAYOUT_STYLES[layout]
-  const isStreamActive = isSending || isReconnecting
   /** The deferred list may still end in the previous turn when a new send starts. */
-  const streamingMessageId = isStreamActive ? messagesProp.at(-1)?.id : undefined
+  const streamingMessageId = isSending ? messagesProp.at(-1)?.id : undefined
   /**
    * Defer the streamed message list so its re-render (virtualizer + rows) is
    * low-priority: React yields it to urgent interactions (dragging/panning the
@@ -560,7 +564,7 @@ export function MothershipChat({
    * the rest of the stream. Instant-clears when the debt is sub-pixel or the
    * user isn't pinned (shrinking below-viewport space is invisible then).
    */
-  const floorActive = isStreamActive || lastRowAnimating
+  const floorActive = isSending || lastRowAnimating
   useLayoutEffect(() => {
     const sizer = sizerRef.current
     const el = scrollElementRef.current
@@ -620,6 +624,16 @@ export function MothershipChat({
     }
     cancelAnimationFrame(floorDrainRafRef.current)
     floorDrainRafRef.current = 0
+    /**
+     * Rows not measured yet count at their estimated height, and a floor taken from that holds
+     * space no content fills until the turn ends, with the messages pushed out above it. A chat
+     * opened mid-turn starts this way.
+     */
+    const renderedRows = virtualizer.getVirtualItems()
+    /** `itemSizeCache` holds only sizes measured from the DOM, never estimates. */
+    const isMeasured =
+      renderedRows.length > 0 && renderedRows.every((row) => virtualizer.itemSizeCache.has(row.key))
+    if (!isMeasured) return
     if (!scrollerPaddingRef.current) {
       const style = getComputedStyle(el)
       scrollerPaddingRef.current = {
@@ -649,9 +663,10 @@ export function MothershipChat({
   })
 
   const hasMessages = messages.length > 0
+  const showsLoadError = Boolean(onRetryLoad) && !hasMessages
   const scrollEdges = useScrollEdges(scrollElementRef, {
     contentRef: sizerRef,
-    enabled: !isLoading || hasMessages,
+    enabled: (!isLoading && !showsLoadError) || hasMessages,
   })
 
   /**
@@ -827,7 +842,7 @@ export function MothershipChat({
     release: releaseAutoScroll,
     follow: followAutoScroll,
     isAtLatest,
-  } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
+  } = useAutoScroll(isSending || lastRowAnimating, find.isOpen)
   const setScrollElement = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElementRef.current = el
@@ -936,7 +951,7 @@ export function MothershipChat({
 
   /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
   const { pendingQuote, clearPendingQuote, replyChipRef } = useQuoteSelection({
-    enabled: !composer && !isLoading,
+    enabled: !composer && !isLoading && !showsLoadError,
     sizerRef,
     scrollElementRef,
   })
@@ -1030,6 +1045,7 @@ export function MothershipChat({
       SearchConnectionComponent={SearchConnectionComponent}
       chatId={chatId}
       userId={userId}
+      copyOnly={copyOnly}
       onContextAdd={onContextAdd}
       onContextRemove={onContextRemove}
       onViewSources={onViewSources}
@@ -1073,6 +1089,8 @@ export function MothershipChat({
         >
           {isLoading && !hasMessages ? (
             <MothershipChatSkeleton layout={layout} />
+          ) : onRetryLoad && showsLoadError ? (
+            <ResourceLoadError message='Could not load this chat' onRetry={onRetryLoad} />
           ) : (
             <div
               ref={sizerRef}
@@ -1165,7 +1183,7 @@ export function MothershipChat({
                   onPointerDown={preventSelectionLoss}
                   onClick={handleReplyToSelection}
                   className={cn(
-                    '-translate-x-1/2 absolute z-10 select-none',
+                    'absolute z-10 -translate-x-1/2 select-none',
                     pendingQuote.side === 'above' && '-translate-y-full'
                   )}
                   style={{ top: pendingQuote.y, left: pendingQuote.left }}
@@ -1201,6 +1219,7 @@ export function MothershipChat({
               onCancelEdit={onCancelQueueEdit}
             />
             {!isLoading &&
+              !showsLoadError &&
               (composer ?? (
                 <UserInput
                   key={composerKey ?? draftScopeKey}
@@ -1211,7 +1230,7 @@ export function MothershipChat({
                   resourceActions={composerResourceActions}
                   toolbarActions={composerToolbarActions}
                   modelSelectorOptions={composerModelSelectorOptions}
-                  isSending={isStreamActive}
+                  isSending={isSending}
                   onStopGeneration={onStopGeneration}
                   isInitialView={false}
                   onSendQueuedHead={handleSendQueuedHead}

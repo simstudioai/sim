@@ -11,8 +11,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   ShieldCheck,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
@@ -25,6 +25,7 @@ import {
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
 import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useToolPermissionStore } from '@/stores/tool-permission/store'
 
 const logger = createLogger('ToolPermissionCard')
@@ -83,6 +84,7 @@ export function ToolPermissionCard({
   params,
 }: ToolPermissionCardProps) {
   const queryClient = useQueryClient()
+  const { isCapabilityAllowed } = usePermissionConfig()
   const [submitting, setSubmitting] = useState<Decision | null>(null)
   const [expired, setExpired] = useState(false)
 
@@ -129,7 +131,7 @@ export function ToolPermissionCard({
         }
         // Anything else may be transient. Put the cards back so the user can
         // try again, since the turn is still blocked on this answer.
-        toast.error('Could not record your choice. Please try again.')
+        toast.error('Failed to save your choice. Try again.')
         clearSubmitted(ids)
         setSubmitting(null)
       }
@@ -149,7 +151,7 @@ export function ToolPermissionCard({
         >
           <ShieldCheck className='size-full' />
         </span>
-        <span className='truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='truncate text-sm text-[var(--text-tertiary)]'>
           {displayTitle} — this request is no longer active
         </span>
       </div>
@@ -169,19 +171,19 @@ export function ToolPermissionCard({
           {preview ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-[var(--text-body)] text-sm'>
+                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-body)]'>
                   {displayTitle}
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>
                 <div className='max-w-[320px]'>
                   <div className='mb-1 text-xs'>{toolName}</div>
-                  <pre className='whitespace-pre-wrap break-all font-mono text-xs'>{preview}</pre>
+                  <pre className='font-mono text-xs break-all whitespace-pre-wrap'>{preview}</pre>
                 </div>
               </Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            <span className='mr-1 min-w-0 flex-1 truncate text-[var(--text-body)] text-sm'>
+            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
               {displayTitle}
             </span>
           )}
@@ -193,21 +195,23 @@ export function ToolPermissionCard({
           >
             Allow
           </Chip>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
-                Don't ask again
-              </Chip>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='start'>
-              <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
-                {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void submit('always_allow', [toolCallId])}>
-                {isBrowserTool ? 'Browser actions in every chat' : 'For every chat'}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {isCapabilityAllowed('copilot.tool_auto_approval') && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
+                  Don't ask again
+                </Chip>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='start'>
+                <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
+                  {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void submit('always_allow', [toolCallId])}>
+                  {isBrowserTool ? 'Browser actions in every chat' : 'For every chat'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Chip disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
             Skip
           </Chip>
@@ -217,7 +221,7 @@ export function ToolPermissionCard({
       {showBulkActions && (
         <ActivityTextColumn>
           <div className='flex flex-wrap items-center gap-1'>
-            <span className='mr-1 text-[var(--text-tertiary)] text-xs'>
+            <span className='mr-1 text-xs text-[var(--text-tertiary)]'>
               {outstandingIds.length} tools need permission
             </span>
             <Chip disabled={busy} onClick={() => void submit('allow', outstandingIds)}>

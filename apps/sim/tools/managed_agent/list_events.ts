@@ -56,10 +56,7 @@ export const managedAgentListEventsTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      // Written out rather than interpolated: the docs generator extracts this
-      // string statically, so a template literal ships as a raw `${...}` to
-      // readers. `DEFAULT_EVENT_LIMIT` is asserted against this in tests.
-      description: 'Maximum events to return, keeping the most recent (default 500).',
+      description: `Maximum events to return, keeping the most recent (default ${DEFAULT_EVENT_LIMIT}).`,
     },
   },
 

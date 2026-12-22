@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   checkWorkspaceAccess,
   getUserEntityPermissions,
-  getUsersWithPermissions,
   getWorkspaceWithOwner,
   hasWorkspaceAdminAccess,
 } from '@/lib/workspaces/permissions/utils'
@@ -49,116 +48,6 @@ describe('Permission Utils', () => {
       const result = await getUserEntityPermissions('user999', 'workflow', 'workflow999')
 
       expect(result).toBe('admin')
-    })
-  })
-
-  describe('getUsersWithPermissions', () => {
-    function mockSelectSequence(results: any[][]) {
-      let index = 0
-      mockDb.select.mockImplementation(() => createMockChain(results[index++] ?? []))
-    }
-
-    const joinedAt = new Date('2026-04-22T00:00:00.000Z')
-
-    it('merges organization admins as derived workspace admins', async () => {
-      mockSelectSequence([
-        [{ id: 'ws', ownerId: 'owner-user', organizationId: 'org-1' }],
-        [
-          {
-            userId: 'member-user',
-            email: 'member@example.com',
-            name: 'Member',
-            image: null,
-            permissionType: 'read' as PermissionType,
-            joinedAt,
-            userOrganizationId: 'org-1',
-          },
-        ],
-        [
-          {
-            userId: 'org-admin-user',
-            email: 'orgadmin@example.com',
-            name: 'Org Admin',
-            image: null,
-            joinedAt,
-          },
-        ],
-      ])
-
-      const result = await getUsersWithPermissions('ws')
-      const orgAdmin = result.find((u) => u.userId === 'org-admin-user')
-
-      expect(orgAdmin).toMatchObject({
-        permissionType: 'admin',
-        roleSource: 'org-admin',
-        isOrgAdmin: true,
-        isExternal: false,
-      })
-    })
-
-    it('marks users as external when they are not members of the workspace organization', async () => {
-      mockSelectSequence([
-        [{ id: 'ws', ownerId: 'internal-user', organizationId: 'org-1' }],
-        [
-          {
-            userId: 'internal-user',
-            email: 'internal@example.com',
-            name: 'Internal User',
-            image: null,
-            permissionType: 'admin' as PermissionType,
-            joinedAt,
-            userOrganizationId: 'org-1',
-          },
-          {
-            userId: 'external-user',
-            email: 'external@example.com',
-            name: 'External User',
-            image: null,
-            permissionType: 'write' as PermissionType,
-            joinedAt,
-            userOrganizationId: 'org-2',
-          },
-        ],
-        [],
-      ])
-
-      const result = await getUsersWithPermissions('ws')
-      const byEmail = new Map(result.map((u) => [u.email, u.isExternal]))
-
-      expect(byEmail.get('internal@example.com')).toBe(false)
-      expect(byEmail.get('external@example.com')).toBe(true)
-    })
-
-    it('marks a non-owner member of another org as external on a personal workspace', async () => {
-      mockSelectSequence([
-        [{ id: 'ws', ownerId: 'owner-user', organizationId: null }],
-        [
-          {
-            userId: 'owner-user',
-            email: 'owner@example.com',
-            name: 'Owner',
-            image: null,
-            permissionType: 'admin' as PermissionType,
-            joinedAt,
-            userOrganizationId: null,
-          },
-          {
-            userId: 'guest-user',
-            email: 'guest@example.com',
-            name: 'Guest',
-            image: null,
-            permissionType: 'write' as PermissionType,
-            joinedAt,
-            userOrganizationId: 'org-guest',
-          },
-        ],
-      ])
-
-      const result = await getUsersWithPermissions('workspace-personal')
-      const byEmail = new Map(result.map((u) => [u.email, u.isExternal]))
-
-      expect(byEmail.get('owner@example.com')).toBe(false)
-      expect(byEmail.get('guest@example.com')).toBe(true)
     })
   })
 

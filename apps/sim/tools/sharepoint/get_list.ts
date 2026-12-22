@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointGetListResponse,
   SharepointList,
@@ -57,7 +58,8 @@ export const getListTool: ToolConfig<SharepointToolParams, SharepointGetListResp
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     listId: {
       type: 'string',
@@ -117,7 +119,7 @@ export const getListTool: ToolConfig<SharepointToolParams, SharepointGetListResp
       const listId = optionalTrim(params.listId)
 
       if (!listId) {
-        const baseUrl = `https://graph.microsoft.com/v1.0/sites/${encodedSiteId}/lists`
+        const baseUrl = microsoftGraphUrl(`/v1.0/sites/${encodedSiteId}/lists`)
         const url = new URL(baseUrl)
         const finalUrl = url.toString()
         logger.info('SharePoint List All Lists URL', {
@@ -132,7 +134,7 @@ export const getListTool: ToolConfig<SharepointToolParams, SharepointGetListResp
 
       if (wantsItems && !params.includeColumns) {
         const itemsUrl = new URL(
-          `https://graph.microsoft.com/v1.0/sites/${encodedSiteId}/lists/${listSegment}/items`
+          microsoftGraphUrl(`/v1.0/sites/${encodedSiteId}/lists/${listSegment}/items`)
         )
         const selectFields = optionalTrim(params.selectFields)
         itemsUrl.searchParams.set(
@@ -168,7 +170,7 @@ export const getListTool: ToolConfig<SharepointToolParams, SharepointGetListResp
         )
       }
 
-      const baseUrl = `https://graph.microsoft.com/v1.0/sites/${encodedSiteId}/lists/${listSegment}`
+      const baseUrl = microsoftGraphUrl(`/v1.0/sites/${encodedSiteId}/lists/${listSegment}`)
       const url = new URL(baseUrl)
       const expandParts: string[] = []
       if (params.includeColumns) expandParts.push('columns')

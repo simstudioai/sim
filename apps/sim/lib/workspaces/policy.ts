@@ -1,11 +1,23 @@
 import { db } from '@sim/db'
-import { member, type WorkspaceMode, workspace } from '@sim/db/schema'
+import {
+  member,
+  type MemberSeatClass,
+  organization,
+  workspace,
+  type WorkspaceMode,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
+import {
+  getOrganizationSubscription,
+  getOrganizationSubscriptionsByIds,
+} from '@/lib/billing/core/billing'
+import {
+  getHighestPrioritySubscription,
+  getHighestPrioritySubscriptionsByUser,
+} from '@/lib/billing/core/plan'
 import {
   acquireOrganizationUserMutationLocks,
   getUserOrganization,
@@ -36,16 +48,48 @@ const logger = createLogger('WorkspacePolicy')
 /** Permission only: quotas and subscription availability are enforced when a workspace is created. */
 export function canCreateOrganizationWorkspace(
   role: OrganizationRole | null,
+  seatClass: MemberSeatClass,
   config: PermissionGroupConfig | null
 ): boolean {
   return (
-    organizationWorkspaceCreationRoleAllowed(role) &&
+    organizationWorkspaceCreationRoleAllowed(role, seatClass) &&
     !capabilityDeniedBy('workspace.create', config)
   )
 }
 
-function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
-  return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
+function organizationWorkspaceCreationRoleAllowed(
+  role: string | null | undefined,
+  seatClass: MemberSeatClass | undefined
+): boolean {
+  return (
+    Boolean(role) && !isSearchOnlySeat(seatClass) && (!isBillingEnabled || isOrgAdminRole(role))
+  )
+}
+
+/** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+function subscriptionHoldsOrganizationWorkspaces(
+  subscription: Awaited<ReturnType<typeof getOrganizationSubscription>>,
+  { memberWorkspace }: { memberWorkspace: boolean }
+): boolean {
+  return Boolean(
+    subscription &&
+    hasUsableSubscriptionStatus(subscription.status) &&
+    (memberWorkspace
+      ? isEnterprise(subscription.plan)
+      : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+  )
+}
+
+/**
+ * Whether an organization's plan lets it hold workspaces, for a preflight with a clear refusal.
+ * The creation lock checks the plan again, under the subscription row lock.
+ */
+export async function isOrganizationWorkspacePlanActive(organizationId: string): Promise<boolean> {
+  if (!isBillingEnabled) return true
+  return subscriptionHoldsOrganizationWorkspaces(
+    await getOrganizationSubscription(organizationId, { onError: 'throw' }),
+    { memberWorkspace: false }
+  )
 }
 
 export const WORKSPACE_MODE = {
@@ -129,8 +173,8 @@ export interface WorkspaceCreationPolicy {
 
 /**
  * The acting user's row is gone, so no workspace can reference it. Reached
- * when a request still carrying a cached session cookie arrives after the
- * account was deleted; the caller should answer as unauthenticated.
+ * when the account is deleted while a request it authenticated is still in
+ * flight; the caller should answer as unauthenticated.
  */
 export class WorkspaceOwnerMissingError extends Error {
   constructor(userId: string) {
@@ -209,7 +253,8 @@ export async function resolveGoverningPermissionGroupOrganization(params: {
  * {@link resolveGoverningPermissionGroupOrganization}.
  *
  * LOCK ORDER: `organization-mutation:<org>` → `user-billing-identity:<user>` →
- * `<user>:<org>` → `permission_group:<org>` (a leaf lock — see
+ * `<user>:<org>` → `organization-seats:<org>` (taken only by an admission that
+ * validates seats) → `permission_group:<org>` (a leaf lock — see
  * `lib/permission-groups/locks.ts`). The permission-group lock is taken LAST,
  * and only AFTER live membership has been confirmed, so a caller who turns out
  * not to belong to the organization never serializes against its admins.
@@ -221,6 +266,13 @@ export async function resolveGoverningPermissionGroupOrganization(params: {
  * the caller's inserts need its protection. The refusal order shifts with it:
  * an organization that BOTH lapsed and withholds the capability now reports the
  * lapse, which is the condition the admin must fix first anyway.
+ *
+ * A member workspace holds the organization lock shared and row-locks the
+ * subscription `FOR SHARE`: it changes nothing organization-wide, and everything
+ * it rechecks (membership, owner, plan, the setting) is written under the
+ * exclusive lock or by an `UPDATE` that a `FOR SHARE` holder blocks. Joining a
+ * whole directory queues one creation per person; they must not run one at a
+ * time, or hold every admission back while each seeds its starter workflow.
  */
 export async function lockWorkspaceCreationContext(
   tx: DbTransaction,
@@ -229,16 +281,24 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
+    grant,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
+    /**
+     * The organization authorizes this creation, so the member's role is not checked: `member` is
+     * the member workspace its setting gives every member, `managed` one it created through its
+     * API.
+     */
+    grant?: 'member' | 'managed'
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
     userId,
     organizationIds: organizationId ? [organizationId] : [],
+    organizationLock: grant === 'member' ? 'shared' : 'exclusive',
   })
   const currentMembership = await getUserOrganization(userId, tx)
   if (
@@ -250,22 +310,41 @@ export async function lockWorkspaceCreationContext(
 
   let billedAccountUserId = userId
   if (organizationId) {
+    if (isSearchOnlySeat(currentMembership?.seatClass)) {
+      throw new WorkspaceCreationContextChangedError()
+    }
     if (isBillingEnabled) {
-      if (!currentMembership || !organizationWorkspaceCreationRoleAllowed(currentMembership.role)) {
+      if (
+        !currentMembership ||
+        (!grant &&
+          !organizationWorkspaceCreationRoleAllowed(
+            currentMembership.role,
+            currentMembership.seatClass
+          ))
+      ) {
         throw new WorkspaceCreationContextChangedError()
       }
       const currentSubscription = await getOrganizationSubscription(organizationId, {
         executor: tx,
         onError: 'throw',
-        forUpdate: true,
+        ...(grant === 'member' ? { forShare: true } : { forUpdate: true }),
       })
       if (
-        !currentSubscription ||
-        !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        !subscriptionHoldsOrganizationWorkspaces(currentSubscription, {
+          memberWorkspace: grant === 'member',
+        })
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
+    }
+
+    if (grant === 'member') {
+      const [settings] = await tx
+        .select({ enabled: organization.memberWorkspacesEnabled })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+      if (!settings?.enabled) throw new WorkspaceCreationContextChangedError()
     }
 
     const currentOwnerId = await getOrganizationOwnerId(organizationId, tx)
@@ -280,6 +359,7 @@ export async function lockWorkspaceCreationContext(
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
+        userId,
         'workspace.create',
         tx
       )
@@ -423,20 +503,37 @@ async function resolveBilledPlanCategory(
   return getInvitePlanCategoryForUser(workspaceState.billedAccountUserId, executor)
 }
 
+/** `'free'` unless the organization's subscription is usable, so lapsed orgs are blocked. */
+function organizationInvitePlanCategory(
+  orgSub: { status: string | null; plan: string | null } | null
+): PlanCategory {
+  if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
+  return getPlanType(orgSub.plan)
+}
+
+/** `'free'` unless the user has a usable paid subscription; a trial cannot take on seats yet. */
+function userInvitePlanCategory(
+  sub: { status: string | null; plan: string | null } | null
+): PlanCategory {
+  if (!sub || !hasUsableSubscriptionStatus(sub.status) || isTrialingSubscription(sub)) {
+    return 'free'
+  }
+  return getPlanType(sub.plan)
+}
+
 /**
  * Resolve the invite-governing plan category for an organization from its
- * subscription. Exposed so bulk callers can batch by unique organization id.
- * Returns `'free'` when there is no usable subscription so lapsed orgs are
- * blocked consistently with accept-time provisioning.
+ * subscription. Returns `'free'` when there is no usable subscription so lapsed
+ * orgs are blocked consistently with accept-time provisioning.
  */
 export async function getInvitePlanCategoryForOrganization(
   organizationId: string,
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
-    const orgSub = await getOrganizationSubscription(organizationId, { executor })
-    if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
-    return getPlanType(orgSub.plan)
+    return organizationInvitePlanCategory(
+      await getOrganizationSubscription(organizationId, { executor })
+    )
   } catch (error) {
     logger.error('Failed to resolve organization subscription for invite policy', {
       organizationId,
@@ -448,23 +545,43 @@ export async function getInvitePlanCategoryForOrganization(
 
 /**
  * Resolve the invite-governing plan category for a single billed account
- * user. Exposed so bulk callers can batch by unique user id. Returns
- * `'free'` when there is no usable paid subscription.
+ * user. Returns `'free'` when there is no usable paid subscription.
  */
 export async function getInvitePlanCategoryForUser(
   userId: string,
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
-    const sub = await getHighestPrioritySubscription(userId, { executor })
-    // A trial cannot take on seats until it converts, so it invites like a free account.
-    if (!sub || !hasUsableSubscriptionStatus(sub.status) || isTrialingSubscription(sub)) {
-      return 'free'
-    }
-    return getPlanType(sub.plan)
+    return userInvitePlanCategory(await getHighestPrioritySubscription(userId, { executor }))
   } catch (error) {
     logger.error('Failed to resolve subscription for invite policy', { userId, error })
     return 'free'
+  }
+}
+
+/**
+ * {@link getInvitePlanCategoryForUser} for many billed account users and
+ * {@link getInvitePlanCategoryForOrganization} for many organizations, in three
+ * statements however many there are. Anything unresolved is `'free'`.
+ */
+export async function getInvitePlanCategories(input: {
+  billedUserIds: readonly string[]
+  organizationIds: readonly string[]
+}): Promise<{
+  byBilledUser: Map<string, PlanCategory>
+  byOrganization: Map<string, PlanCategory>
+}> {
+  const [userSubs, orgSubs] = await Promise.all([
+    getHighestPrioritySubscriptionsByUser(input.billedUserIds),
+    getOrganizationSubscriptionsByIds(input.organizationIds),
+  ])
+  return {
+    byBilledUser: new Map(
+      Array.from(userSubs, ([userId, sub]) => [userId, userInvitePlanCategory(sub)])
+    ),
+    byOrganization: new Map(
+      Array.from(orgSubs, ([orgId, sub]) => [orgId, organizationInvitePlanCategory(sub)])
+    ),
   }
 }
 
@@ -474,11 +591,21 @@ export async function getWorkspaceCreationPolicy({
   pinOrganization = false,
 }: GetWorkspaceCreationPolicyParams): Promise<WorkspaceCreationPolicy> {
   const membership = await getUserOrganization(userId)
-  const organizationId = pinOrganization
+  const requestedOrganizationId = pinOrganization
     ? (activeOrganizationId ?? null)
     : (activeOrganizationId ?? membership?.organizationId ?? null)
+  /**
+   * A Search-only member creates nothing in the organization. What they create without naming it is
+   * a personal workspace on their own plan, as for someone in no organization.
+   */
+  const searchOnlyInOrganization =
+    requestedOrganizationId !== null &&
+    requestedOrganizationId === membership?.organizationId &&
+    isSearchOnlySeat(membership.seatClass)
+  const organizationId =
+    searchOnlyInOrganization && !pinOrganization ? null : requestedOrganizationId
   const orgRole =
-    organizationId == null
+    organizationId == null || searchOnlyInOrganization
       ? undefined
       : membership?.organizationId === organizationId
         ? membership.role
@@ -500,11 +627,11 @@ export async function getWorkspaceCreationPolicy({
   })
   if (governingPermissionGroupOrganizationId) {
     /**
-     * A new workspace carries no `permissionGroupWorkspace` row, so a member of
-     * a scoped group would land in a workspace that group does not target — the
-     * one place the whole regime can be stepped out of. Gating the policy rather
-     * than the create route also covers forking and the "can I create?" signal
-     * the sidebar renders from the same decision.
+     * A new workspace carries no `permissionGroupWorkspace` row, so it falls to
+     * the default group: someone a stricter workspace group governs could step
+     * out of it by creating one — the one place the whole regime can be escaped.
+     * Gating the policy rather than the create route also covers forking and the
+     * "can I create?" signal the sidebar renders from the same decision.
      *
      * Governed by the organization the caller belongs to even when the resulting
      * workspace would be personal: a personal workspace is precisely the escape,
@@ -514,6 +641,7 @@ export async function getWorkspaceCreationPolicy({
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
+        userId,
         'workspace.create',
         db
       )
@@ -539,13 +667,13 @@ export async function getWorkspaceCreationPolicy({
     }
   }
 
-  if (activeOrganizationId && !orgRole) {
-    const billedAccountUserId = await requireOrganizationOwnerId(activeOrganizationId)
+  if (organizationId && !orgRole) {
+    const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
     return {
       canCreate: false,
       workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-      organizationId: activeOrganizationId,
+      organizationId,
       billedAccountUserId,
       maxWorkspaces: null,
       currentWorkspaceCount: 0,
@@ -613,7 +741,7 @@ export async function getWorkspaceCreationPolicy({
     ) {
       const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
-      if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+      if (!organizationWorkspaceCreationRoleAllowed(orgRole, membership?.seatClass)) {
         return {
           canCreate: false,
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
@@ -651,7 +779,7 @@ export async function getWorkspaceCreationPolicy({
      * of the hierarchy, so there is no purview to escape, and after a
      * downgrade they are usually back on a personal plan they still pay for.
      */
-    if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+    if (!organizationWorkspaceCreationRoleAllowed(orgRole, membership?.seatClass)) {
       return {
         canCreate: false,
         workspaceMode: WORKSPACE_MODE.ORGANIZATION,

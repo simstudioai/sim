@@ -74,7 +74,7 @@ export function PreviewContextMenu({
           <>
             <PopoverDivider />
             <PopoverItem showCheck={wrapText} onClick={onToggleWrap}>
-              Wrap Text
+              Wrap text
             </PopoverItem>
           </>
         )}

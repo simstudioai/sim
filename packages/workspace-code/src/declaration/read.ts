@@ -14,7 +14,7 @@
  * names, each read as `{ $call: 'column.string', args: [...] }`. Every value's span is kept by its
  * JSON Pointer, so a kind's validator reports at the line that holds the value.
  */
-import { type ParserOptions, parse } from '@babel/parser'
+import { parse, type ParserOptions } from '@babel/parser'
 import type { Expression, Node, ObjectExpression } from '@babel/types'
 import { isRecordLike } from '@sim/utils/object'
 import { utf8ByteLength } from '@sim/utils/paste'
@@ -26,8 +26,8 @@ import {
   ENV_VAR_NAME,
   type Json,
   pointerSegment,
-  type SourceSpan,
   sdkHeader,
+  type SourceSpan,
 } from '@sim/workflow-code'
 import { SDK_MAJOR } from '@sim/workflow-code/sdk'
 import {

@@ -31,7 +31,8 @@ describe.concurrent('Blocks Module', () => {
       expect(advancedSubBlock?.canonicalParamId).toBe('files')
       expect(block?.inputs.files).toEqual({
         type: 'array',
-        description: 'Files to include with the latest user message',
+        description:
+          'Files sent with the latest user message, or beside the state to a decision model',
       })
 
       expect(

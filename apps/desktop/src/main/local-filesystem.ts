@@ -32,7 +32,7 @@ import {
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
 import { showShellDialog } from '@/main/dialogs'
-import { type FileIdentity, fileEntryKind, sameFileIdentity } from '@/main/file-identity'
+import { fileEntryKind, type FileIdentity, sameFileIdentity } from '@/main/file-identity'
 import type {
   LocalFilesystemGrantStore,
   PersistedLocalFilesystemGrant,
@@ -1240,7 +1240,7 @@ export class LocalFilesystemService {
     if (!uri) {
       throw new LocalFilesystemError(
         'MOUNT_NOT_FOUND',
-        'That local folder is not shared with Sim. Ask the user to select it again.'
+        "That path is not in a local folder shared with Sim. Use a shared folder's user-local/ path, ask the user to share the folder, or copy the file in with import_local_files and attach it from files/."
       )
     }
     const resolved = await this.resolveUri(uri)

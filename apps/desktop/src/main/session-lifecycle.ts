@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
+import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import type { Session, WebContents } from 'electron'
 import { BrowserWindow } from 'electron'
 import {
@@ -16,9 +17,16 @@ import type { EventRecorder } from '@/main/observability'
 const logger = createLogger('DesktopSessionLifecycle')
 
 const SESSION_PROBE_TIMEOUT_MS = 5000
+/**
+ * Asking who is signed in is not activity, so it must not slide the session:
+ * a slide re-sends the session cookie, and an idle timeout would never lapse.
+ */
+const SESSION_READ_PATH = '/api/auth/get-session?disableRefresh=true'
 const START_ROUTE_PROBE_TIMEOUT_MS = 1500
 const TEARDOWN_COOLDOWN_MS = 3000
 const TEARDOWN_WAIT_TIMEOUT_MS = 5000
+/** How long a page that is about to sign out may take over it. */
+const SIGN_OUT_EXPECTED_MS = 60_000
 
 const CLEARED_STORAGES = [
   'cookies',
@@ -38,8 +46,30 @@ export type SessionProbeResult = 'valid' | 'invalid' | 'unknown'
  * a Sim UI redirect URL, and it catches every sign-out path (settings, invite
  * page, stale-session recovery) uniformly.
  */
-export function isSessionCookieName(name: string): boolean {
+function isSessionCookieName(name: string): boolean {
   return name.endsWith('session_token')
+}
+
+/**
+ * Calls `onChange` when the partition's session token takes a new value: a
+ * sign-in or a token rotation. Better Auth re-sends the same token with a later
+ * expiry each time it slides a session forward, which for a session an
+ * organization's idle timeout keeps short is every read of it; answering that
+ * resend with another read would never stop. Electron reports a resend as an
+ * `overwrite` removal followed by the set, so only a real removal forgets the token.
+ */
+export function onSessionTokenChanged(session: Session, onChange: () => void): void {
+  let token: string | undefined
+  session.cookies.on('changed', (_event, cookie, cause, removed) => {
+    if (!isSessionCookieName(cookie.name)) return
+    if (removed) {
+      if (cause !== 'overwrite') token = undefined
+      return
+    }
+    if (cookie.value === token) return
+    token = cookie.value
+    onChange()
+  })
 }
 
 /**
@@ -140,7 +170,7 @@ export async function probeSession(
   // outlive the timeout.
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await session.fetch(`${origin}/api/auth/get-session`, {
+    const response = await session.fetch(`${origin}${SESSION_READ_PATH}`, {
       signal: controller.signal,
       headers: { accept: 'application/json' },
       cache: 'no-store',
@@ -175,10 +205,41 @@ export async function readSessionUserId(
   origin: string,
   timeoutMs: number = SESSION_PROBE_TIMEOUT_MS
 ): Promise<string | null> {
+  return (await readSessionAccount(session, origin, timeoutMs))?.userId ?? null
+}
+
+/** Who is signed in, and the organization they are in, from one read of the session. */
+export async function readSessionAccount(
+  session: Session,
+  origin: string,
+  timeoutMs: number = SESSION_PROBE_TIMEOUT_MS
+): Promise<{ userId: string; organizationId: string | null } | null> {
+  const data = await readSession(session, origin, timeoutMs)
+  const userId = isRecordLike(data?.user) ? data.user.id : null
+  if (typeof userId !== 'string') return null
+  const organizationId = isRecordLike(data?.session) ? data.session.activeOrganizationId : null
+  return { userId, organizationId: typeof organizationId === 'string' ? organizationId : null }
+}
+
+/** The organization the app partition's session is in, or null when there is none to be known. */
+export async function readSessionOrganizationId(
+  session: Session,
+  origin: string
+): Promise<string | null> {
+  const data = await readSession(session, origin, SESSION_PROBE_TIMEOUT_MS)
+  const id = isRecordLike(data?.session) ? data.session.activeOrganizationId : null
+  return typeof id === 'string' ? id : null
+}
+
+async function readSession(
+  session: Session,
+  origin: string,
+  timeoutMs: number
+): Promise<Record<string, unknown> | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await session.fetch(`${origin}/api/auth/get-session`, {
+    const response = await session.fetch(`${origin}${SESSION_READ_PATH}`, {
       signal: controller.signal,
       headers: { accept: 'application/json' },
       cache: 'no-store',
@@ -186,10 +247,8 @@ export async function readSessionUserId(
     if (!response.ok) {
       return null
     }
-    const data = (await response.json().catch(() => null)) as {
-      user?: { id?: unknown }
-    } | null
-    return typeof data?.user?.id === 'string' ? data.user.id : null
+    const data: unknown = await response.json().catch(() => null)
+    return toRecordOrNull(data)
   } catch {
     return null
   } finally {
@@ -308,6 +367,11 @@ interface SessionLifecycleDeps {
   /** Stops live device actions before account persistence or server revocation can block. */
   stopLocalActions: () => void
   clearHandoffState: () => void | Promise<void>
+  /**
+   * Deletes what the account has yet to send. Only a sign-out does: a session that ends by itself
+   * leaves it for the person's return.
+   */
+  deleteUnsent: () => void | Promise<void>
   /** Clears the embedded browser's own partition. See {@link tearDownSession}. */
   clearBrowserProfile: () => Promise<void>
 }
@@ -321,6 +385,11 @@ export interface SessionLifecycleCoordinator {
    * watcher into a second concurrent teardown.
    */
   signOut(): Promise<boolean>
+  /**
+   * A page is about to sign out, so a session that ends soon was signed out of. Only
+   * {@link SessionLifecycleDeps.deleteUnsent} depends on it, and nothing happens by itself.
+   */
+  expectSignOut(): void
   /** Waits for an active teardown without allowing shutdown to hang indefinitely. */
   awaitTeardown(timeoutMs?: number): Promise<boolean>
   isTeardownActive(): boolean
@@ -350,15 +419,41 @@ export function createSessionLifecycleCoordinator(
   let teardownPromise: Promise<boolean> | null = null
   let teardownSettled = true
   let lastTeardownSucceeded: boolean | null = null
-  const runTeardown = (): Promise<boolean> => {
+  let signOutExpectedUntil = 0
+  /** Whether the teardown under way deletes what is unsent, and whether it has come to that yet. */
+  let deletesUnsent = false
+  let pastUnsent = false
+  const failed = (error: unknown): false => {
+    logger.error('Session teardown failed; refusing to report a clean sign-out', { error })
+    void showShellDialog({
+      type: 'error',
+      message: 'Sim could not finish signing out',
+      detail:
+        'Some account data could not be removed from this device. Try signing out again before another account uses the app.',
+      buttons: ['OK'],
+    })
+    lastTeardownSucceeded = false
+    return false
+  }
+  const runTeardown = (signedOut: boolean): Promise<boolean> => {
     if (teardownPromise) return teardownPromise
+    deletesUnsent = signedOut || performance.now() < signOutExpectedUntil
+    pastUnsent = false
+    signOutExpectedUntil = 0
     teardownSettled = false
     lastTeardownSucceeded = null
     logger.info('Sign-out detected; clearing partition')
     const pending = tearDownSession(
       deps.appSession,
       deps.origin(),
-      deps.clearHandoffState,
+      async () => {
+        try {
+          await deps.clearHandoffState()
+        } finally {
+          pastUnsent = true
+          if (deletesUnsent) await deps.deleteUnsent()
+        }
+      },
       deps.events,
       deps.clearBrowserProfile,
       // One revoke, not one per window: every window shares the partition's
@@ -382,18 +477,7 @@ export function createSessionLifecycleCoordinator(
         lastTeardownSucceeded = true
         return true
       })
-      .catch((error) => {
-        logger.error('Session teardown failed; refusing to report a clean sign-out', { error })
-        void showShellDialog({
-          type: 'error',
-          message: 'Sim could not finish signing out',
-          detail:
-            'Some account data could not be removed from this device. Try signing out again before another account uses the app.',
-          buttons: ['OK'],
-        })
-        lastTeardownSucceeded = false
-        return false
-      })
+      .catch(failed)
       .finally(() => {
         teardownSettled = true
         // Re-arm after clearStorageData's own cookie-removal events have
@@ -421,17 +505,32 @@ export function createSessionLifecycleCoordinator(
     }
     void probeSession(deps.appSession, deps.origin()).then((state) => {
       if (state === 'invalid') {
-        runTeardown()
+        runTeardown(false)
       }
     })
   })
 
+  const signOut = (): Promise<boolean> => {
+    // The cookie of a page that signs out can go before the page says so.
+    if (teardownPromise && !pastUnsent) deletesUnsent = true
+    if (!teardownPromise || !pastUnsent) return runTeardown(true)
+    return teardownPromise.then((clean) =>
+      Promise.resolve()
+        .then(deps.deleteUnsent)
+        .then(() => clean, failed)
+    )
+  }
+
   return {
-    signOut: runTeardown,
+    signOut,
+    expectSignOut() {
+      signOutExpectedUntil = performance.now() + SIGN_OUT_EXPECTED_MS
+    },
     async awaitTeardown(timeoutMs = TEARDOWN_WAIT_TIMEOUT_MS) {
       const pending = teardownPromise
       if (!pending) return lastTeardownSucceeded !== false
-      return Promise.race([pending, sleep(timeoutMs).then(() => false)])
+      const clean = pending.then((succeeded) => succeeded && lastTeardownSucceeded !== false)
+      return Promise.race([clean, sleep(timeoutMs).then(() => false)])
     },
     isTeardownActive() {
       return teardownPromise !== null && !teardownSettled
@@ -439,7 +538,7 @@ export function createSessionLifecycleCoordinator(
     attachWindow(win) {
       const onNavigation = (url: string) => {
         if (isLogoutNavigation(url, deps.origin())) {
-          runTeardown()
+          void signOut()
         }
       }
       // The web app signs out with a Next.js soft navigation to

@@ -1,6 +1,8 @@
 import {
-  PrincipalSubjectUserRequiredError,
   parsePrincipal,
+  parsePrincipalFields,
+  type Principal,
+  PrincipalSubjectUserRequiredError,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
   resolvePrincipalAuditAttribution,
@@ -8,9 +10,14 @@ import {
   resolvePrincipalSubject,
   resolvePrincipalSubjectUserId,
   serializePrincipal,
+  serializePrincipalFields,
   toPrincipalActor,
+  type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { describe, expect, it } from 'vitest'
+import { admitsPersonalApiKey } from '@/lib/core/application/oauth-authorization'
+import { peopleOperations } from '@/lib/people/application/operations'
+import { tableOperations } from '@/lib/table/application/operations'
 
 describe('principal subject users', () => {
   it('does not assign a human, billing owner, or workflow authority to a Slack installation', () => {
@@ -56,6 +63,7 @@ describe('principal subject users', () => {
       requirePrincipalSubjectUserId({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'delegated-user',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -215,6 +223,7 @@ describe('principal persistence', () => {
     const principal = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'delegation-1',
@@ -224,7 +233,7 @@ describe('principal persistence', () => {
       resourceScope: { executionId: 'execution-1' },
     }
 
-    const restored = parsePrincipal(structuredClone(serializePrincipal(principal)))
+    const restored = parsePrincipalFields(structuredClone(serializePrincipalFields(principal)))
 
     expect(restored).toEqual(principal)
     expect(restored.kind === 'delegated' && restored.issuedAt).toBeInstanceOf(Date)
@@ -265,6 +274,27 @@ describe('principal persistence', () => {
         principal: { ...readKey, access: 'admin' },
       })
     ).toThrow('access must be read or write')
+  })
+
+  it('leaves a key’s scopes out of a run, so a deployed parser reads it and Search stays closed', () => {
+    const key = {
+      kind: 'personal_api_key' as const,
+      userId: 'user-1',
+      keyId: 'key-1',
+      access: 'write' as const,
+      scopes: ['api:write', 'search:read'] as const,
+      keyName: 'Deploy key',
+    }
+    const serialized = serializePrincipal(key)
+    expect(serialized.principal).toEqual({
+      kind: 'personal_api_key',
+      userId: 'user-1',
+      keyId: 'key-1',
+    })
+    const restored = parsePrincipal(serialized)
+    if (restored.kind !== 'personal_api_key') throw new Error('Expected a personal key')
+    expect(admitsPersonalApiKey(restored, peopleOperations.list)).toBe(false)
+    expect(admitsPersonalApiKey(restored, tableOperations.create)).toBe(true)
   })
 
   it('rejects unknown versions, fields, and invalid dates', () => {
@@ -481,6 +511,7 @@ describe('principal actors', () => {
       resolvePrincipalAuditAttribution({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-2',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
@@ -523,6 +554,71 @@ describe('principal actors', () => {
     })
   })
 
+  describe('a Chat turn answering someone Sim could not identify', () => {
+    const turn = {
+      subjectUserId: 'user-1',
+      delegationId: 'delegation-1',
+      audience: 'sim:test',
+      issuedAt: new Date('2026-01-01T00:00:00Z'),
+      expiresAt: new Date('2026-01-01T00:05:00Z'),
+    }
+    const chatTurn = (userIsActing: boolean) => ({
+      ...turn,
+      kind: 'delegated' as const,
+      serviceId: 'copilot' as const,
+      workspaceId: 'workspace-1',
+      userIsActing,
+    })
+    const run = (
+      startedBy: WorkflowExecutionPrincipal | undefined,
+      holdsGrants?: boolean
+    ): Principal => ({
+      ...turn,
+      kind: 'delegated',
+      serviceId: 'executor',
+      workspaceId: 'workspace-1',
+      delegationContext: {
+        kind: 'workflow_execution',
+        workflowId: 'workflow-1',
+        ...(startedBy ? { principal: startedBy } : {}),
+        ...(holdsGrants === undefined
+          ? {}
+          : { governedSubject: { userId: 'user-1', holdsGrants } }),
+      },
+    })
+    const organizationTurn = (userIsActing: boolean): Principal => ({
+      ...turn,
+      kind: 'organization_delegated',
+      serviceId: 'copilot',
+      organizationId: 'org-1',
+      resourceScope: { chatId: 'chat-1' },
+      userIsActing,
+    })
+    /** A carrier that dropped the bit beside the principal, as the integration catalog's does. */
+    const restoredWithoutBit = parsePrincipal(serializePrincipal(chatTurn(true)))
+
+    it.each<[string, Principal]>([
+      ['its own operations', chatTurn(false)],
+      ['its organization operations', organizationTurn(false)],
+      ['a run it started', run(chatTurn(false))],
+      ['a tool call bound to no run', run(undefined, false)],
+    ])('names no one for %s', (_label, principal) => {
+      expect(resolvePrincipalAuditAttribution(principal)).toMatchObject({
+        actorId: null,
+        actorName: 'Unattributed chat turn',
+      })
+    })
+
+    it.each<[string, Principal]>([
+      ['their own turn', organizationTurn(true)],
+      ['a run they started', run(chatTurn(true), false)],
+      ['a run decided as theirs, restored without the bit', run(restoredWithoutBit, true)],
+      ['a run bound without a decision', run(undefined)],
+    ])('still names the person for %s', (_label, principal) => {
+      expect(resolvePrincipalAuditAttribution(principal).actorId).toBe('user-1')
+    })
+  })
+
   it('projects principals into their shared actor identity', () => {
     expect(
       toPrincipalActor({
@@ -537,18 +633,22 @@ describe('principal actors', () => {
       toPrincipalActor({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-1',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',
         audience: 'sim:workspace-files',
         issuedAt: new Date('2026-01-01T00:00:00Z'),
         expiresAt: new Date('2026-01-01T00:05:00Z'),
+        resourceScope: { chatId: 'chat-1', executionId: 'turn-1', fileId: 'file-1' },
       })
     ).toEqual({
       kind: 'delegated',
       serviceId: 'copilot',
       subjectUserId: 'user-1',
       delegationId: 'delegation-1',
+      chatId: 'chat-1',
+      chatExecutionId: 'turn-1',
     })
   })
 
@@ -580,6 +680,7 @@ describe('principal actors', () => {
       resolvePrincipalAttribution({
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'user-3',
         workspaceId: 'workspace-1',
         delegationId: 'delegation-1',

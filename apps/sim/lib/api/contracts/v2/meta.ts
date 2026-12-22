@@ -23,9 +23,9 @@ const v2MetaSchema = z
         'ISO 8601 timestamp when the calling credential expires, or null when it does not.'
       ),
     scopes: z
-      .array(z.enum(['api:read', 'api:write', 'search:read']))
+      .array(z.enum(['api:read', 'api:write', 'search:read', 'assistant:use']))
       .describe(
-        'API scopes the calling credential can use. api:write implies api:read, and either implies search:read. A read-only API key holds api:read and search:read: it is refused every operation that changes state and every operation that declares no API scope, so api:read alone does not authorize those. A full-access key holds all three; an OAuth access token holds what it was granted and what that implies.'
+        'API scopes the calling credential holds. api:write includes api:read. A personal API key holds the scopes chosen when it was created: search:read for organization Search, assistant:use for the Assistant, and api:read or api:write for the rest of the API. A read-only key is refused every operation that changes state. For an OAuth access token, api:read and api:write also include search:read. An organization can still withhold Search and the Assistant from a key that holds their scopes.'
       ),
     keyId: z
       .string()

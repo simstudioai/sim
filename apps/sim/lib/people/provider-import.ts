@@ -5,6 +5,7 @@ import { PEOPLE_IMPORT_MAX_ROWS, type PeopleImportBody } from '@/lib/api/contrac
 import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { managerFinder } from '@/lib/people/manager-reference'
 import {
   checkedDirectoryNextLink,
@@ -52,6 +53,9 @@ const oktaPage = z
         managerId: z.unknown(),
         employeeNumber: optionalText.catch(null),
         timezone: optionalText.catch(null),
+        costCenter: displayText.catch(null),
+        division: displayText.catch(null),
+        userType: displayText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
         startDate: optionalText.catch(null),
         hireDate: optionalText.catch(null),
@@ -72,6 +76,11 @@ const entraPage = z.object({
         department: z.unknown(),
         officeLocation: z.unknown(),
         employeeHireDate: optionalText.catch(null),
+        employeeOrgData: z
+          .object({ costCenter: displayText.catch(null), division: displayText.catch(null) })
+          .nullish()
+          .catch(null),
+        employeeType: displayText.catch(null),
         manager: z.unknown(),
       })
     )
@@ -105,8 +114,7 @@ function fieldReader() {
 }
 
 type DirectoryAccess =
-  | { source: 'okta'; domain: string; token: string }
-  | { source: 'entra'; token: string }
+  { source: 'okta'; domain: string; token: string } | { source: 'entra'; token: string }
 
 /**
  * Okta statuses of people who still work here: signed in, awaiting activation, or briefly locked out
@@ -122,10 +130,10 @@ const OKTA_CURRENT_STATUSES = [
 
 function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
   if (input.source === 'entra') {
-    const url = new URL('https://graph.microsoft.com/v1.0/users')
+    const url = new URL(microsoftGraphUrl('/v1.0/users'))
     url.searchParams.set(
       '$select',
-      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate'
+      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate,employeeOrgData,employeeType'
     )
     if (appOnly) url.searchParams.set('$filter', 'accountEnabled eq true')
     else url.searchParams.set('$expand', 'manager($select=id)')
@@ -207,6 +215,9 @@ function parseDirectoryPage(
           location: read(person.officeLocation, displayText, 'location') || null,
           startDate: parseStartDate(person.employeeHireDate),
           timezone: null,
+          costCenter: person.employeeOrgData?.costCenter || null,
+          division: person.employeeOrgData?.division || null,
+          employeeType: person.employeeType || null,
           managerExternalId: appOnly
             ? null
             : (read(person.manager, managerRef, 'manager')?.id ?? null),
@@ -243,6 +254,9 @@ function parseDirectoryPage(
           : truncateDirectoryText(place.filter(Boolean).join(', ')) || null,
         startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
         timezone: directoryTimeZone(profile.timezone),
+        costCenter: profile.costCenter || null,
+        division: profile.division || null,
+        employeeType: profile.userType || null,
         managerExternalId: appOnly
           ? null
           : read(profile.managerId, optionalText, 'manager') || null,

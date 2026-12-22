@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   CALENDAR_API_BASE,
   type GoogleCalendarApiEventResponse,
@@ -59,6 +60,7 @@ export const moveTool: ToolConfig<GoogleCalendarMoveParams, GoogleCalendarMoveRe
   description: 'Move an event to a different calendar',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_ERRORS,
 
   oauth: {
     required: true,
@@ -176,6 +178,7 @@ export const moveV2Tool: ToolConfig<GoogleCalendarMoveParams, GoogleCalendarMove
   description: 'Move an event to a different calendar.',
   version: '2.0.0',
   effect: 'write',
+  errorExtractor: moveTool.errorExtractor,
   oauth: moveTool.oauth,
   params: moveTool.params,
   request: moveTool.request,

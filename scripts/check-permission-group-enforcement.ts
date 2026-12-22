@@ -23,6 +23,10 @@
  *      parsers. Everything above can only speak about what they found, and an
  *      operation minted in a form they do not follow yields nothing — which
  *      reads exactly like a clean file
+ *   H  every `grant` key is read by the resolver that applies it. No capability
+ *      rule can read one, since a grant from any group counts
+ *   G  every capability is read by a page, or exempt with the reason no page
+ *      offers it. A server gate alone leaves a button that can only fail
  *
  * A capability the funnel cannot apply — one needing a request value, like an
  * auth mode — is declared at its call site instead:
@@ -71,6 +75,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { escapeRegExp } from '@sim/utils/string'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
@@ -85,9 +90,36 @@ const ROOT = resolve(SCRIPT_DIR, '..')
 const SCAN_ROOTS = ['apps/sim/lib', 'apps/sim/app', 'apps/sim/ee', 'apps/sim/executor']
 const CAPABILITIES_FILE = 'apps/sim/lib/permission-groups/capabilities.ts'
 const FIELDS_FILE = 'apps/sim/lib/permission-groups/fields.ts'
+const GRANT_RESOLVER_FILE = 'apps/sim/lib/permission-groups/resolve.server.ts'
 const ENFORCED_ANNOTATION = 'permission-group-enforced:'
 const EXEMPT_ANNOTATION = 'permission-group-exempt:'
 const MAX_ANNOTATION_LOOKBACK = 3
+/** Where a page decides what to offer. API routes are the server's half, checked above. */
+const PAGE_ROOTS = [
+  'apps/sim/app',
+  'apps/sim/components',
+  'apps/sim/hooks',
+  'apps/sim/ee/sim-search/components',
+  'apps/sim/ee/sim-search/hooks',
+  'apps/sim/ee/slack-search/components',
+  'apps/sim/ee/slack-search/hooks',
+]
+const API_ROOT = 'apps/sim/app/api/'
+
+/** Capabilities no page reads, each with how the interface stays honest without it. */
+const NO_PAGE_READS: Readonly<Record<string, string>> = {
+  'workspace.create': 'the server sends the creation policy the create buttons read',
+  'organization.member_directory': 'the server leaves other members out of the rosters it returns',
+  'cli.use': 'the CLI sign-in page exists only to approve, and shows the refusal in place',
+  'oauth_apps.use': 'refused at OAuth consent; pages read the organization context instead',
+  'project_issues.use': 'the server leaves out the Issues a viewer may not open',
+  'computer_use.use': 'the server reports computer use availability to the desktop app',
+  'browser.saved_logins':
+    'the server leaves the agent sign-in tool out of chats whose permission group withholds it',
+  'meetings.record': 'the server sends the recording policy the record button reads',
+  'telemetry.browser':
+    'the account settings response sends the telemetry policy the Privacy switch reads',
+}
 
 /**
  * The naming convention every operation-minting builder follows:
@@ -158,12 +190,12 @@ function balancedGroup(source: string, openIndex: number): string {
   return source.slice(openIndex)
 }
 
-function walk(directory: string, into: string[]): string[] {
+function walk(directory: string, into: string[], extension = /\.ts$/): string[] {
   for (const entry of readdirSync(directory)) {
     if (entry === 'node_modules' || entry === '.next') continue
     const full = join(directory, entry)
-    if (statSync(full).isDirectory()) walk(full, into)
-    else if (full.endsWith('.ts') && !full.endsWith('.test.ts')) into.push(full)
+    if (statSync(full).isDirectory()) walk(full, into, extension)
+    else if (extension.test(full) && !/\.test\.tsx?$/.test(full)) into.push(full)
   }
   return into
 }
@@ -211,6 +243,52 @@ export function parseFieldEnforcement(source: string): Map<string, string> {
     if (declared) enforcement.set(match[1], declared)
   }
   return enforcement
+}
+
+/** The `grant` keys in the field registry, which are written as literals rather than through a builder. */
+function parseGrantKeys(source: string): string[] {
+  return [...source.matchAll(/\n {2}([A-Za-z0-9_]+): \{\n {4}kind: 'grant'/g)].map(
+    (match) => match[1]
+  )
+}
+
+/** Removes comments, so prose naming a capability is not taken for a page reading it. */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+}
+
+/**
+ * Capabilities no page reads, and exemptions that no longer hold.
+ *
+ * A page reads a capability through `isCapabilityAllowed` or `capabilityDeniedBy`,
+ * or by the config key its rule lists first. Later keys belong to a broader capability the rule also honors, so
+ * reading one of those says nothing about this one.
+ */
+export function findPageReadGaps(
+  rules: ReadonlyMap<string, { configKeys: string[] }>,
+  pageSources: readonly string[],
+  exempt: Readonly<Record<string, string>>
+): { unread: string[]; stale: string[] } {
+  const pages = pageSources.map(stripComments).join('\n')
+  const isCapabilityRead = (capability: string) =>
+    new RegExp(
+      `(?:isCapabilityAllowed|capabilityDeniedBy)\\(\\s*'${escapeRegExp(capability)}'`
+    ).test(pages)
+  const isKeyRead = (key: string | undefined) =>
+    key !== undefined &&
+    new RegExp(`\\.${key}\\b|configKey='${key}'|\\b[\\w'-]+: '${key}'`).test(pages)
+
+  const unread: string[] = []
+  const stale = Object.keys(exempt).filter((capability) => !rules.has(capability))
+  for (const [capability, { configKeys }] of rules) {
+    const read = isCapabilityRead(capability) || isKeyRead(configKeys[0])
+    if (Object.hasOwn(exempt, capability)) {
+      if (read) stale.push(capability)
+    } else if (!read) {
+      unread.push(capability)
+    }
+  }
+  return { unread, stale }
 }
 
 interface OperationDeclaration {
@@ -678,6 +756,32 @@ function main(): void {
         message: `config key '${key}' is declared '${declared}' but a capability rule reads it — set enforcement to 'capability' so the key stops being documented as something weaker`,
       })
     }
+  }
+
+  const grantResolver = stripComments(readFileSync(join(ROOT, GRANT_RESOLVER_FILE), 'utf8'))
+  for (const key of parseGrantKeys(fieldsSource)) {
+    if (new RegExp(`\\.${key}\\b`).test(grantResolver)) continue
+    findings.push({
+      file: FIELDS_FILE,
+      message: `grant '${key}' is never read by ${GRANT_RESOLVER_FILE}, so giving it changes nothing`,
+    })
+  }
+
+  const pageSources = PAGE_ROOTS.flatMap((root) => walk(join(ROOT, root), [], /\.tsx?$/))
+    .filter((file) => !relative(ROOT, file).startsWith(API_ROOT))
+    .map((file) => readFileSync(file, 'utf8'))
+  const { unread, stale } = findPageReadGaps(rules, pageSources, NO_PAGE_READS)
+  for (const capability of unread) {
+    findings.push({
+      file: CAPABILITIES_FILE,
+      message: `capability '${capability}' is refused by the server but no page reads it, so members are offered something that can only fail — leave the action out with isCapabilityAllowed('${capability}') from usePermissionConfig, or add it to NO_PAGE_READS with the reason no page offers it`,
+    })
+  }
+  for (const capability of stale) {
+    findings.push({
+      file: 'scripts/check-permission-group-enforcement.ts',
+      message: `'${capability}' is in NO_PAGE_READS but a page reads it, or it no longer exists — remove the entry`,
+    })
   }
 
   if (findings.length > 0) {

@@ -1,7 +1,7 @@
 import { dbReplica } from '@sim/db'
 import { usageLog, user, workflow, workspace } from '@sim/db/schema'
 import { assertValidTimezone } from '@sim/utils/timezone'
-import { and, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import {
   buildUsageAnalyticsScope,
   mergeRowsByKey,
@@ -9,7 +9,6 @@ import {
   USAGE_MODEL_DIMENSIONS,
   type UsageAnalyticsWindow,
   type UsageBreakdownDimension,
-  type UsageBucket,
   type UsageGroupRow,
   usageWindowSegments,
 } from '@/lib/billing/core/usage-analytics'
@@ -23,81 +22,16 @@ import type { DbClient } from '@/lib/db/types'
  * semantics for itself.
  *
  * Index note (`usage_log_billing_entity_created_at_cost_idx` covers
- * `entityType, entityId, createdAt, userId, source, cost`): the series, the totals,
- * and the member/source breakdowns are index-only. `workspace_id`, `workflow_id`,
- * `description`, `metadata`, and `execution_id` are NOT in it, so the remaining
- * reads heap-fetch per row — which is why they are issued only for the dimension
- * actually being viewed. Narrowed to one workspace over a `created_at` window (a range
- * or a reporting period), the totals, the series, and the member, source and workflow
- * breakdowns are index-only on `usage_log_workspace_created_at_cost_idx` instead, which
- * also covers `workspace_id` and `workflow_id`; the model breakdowns still heap-fetch,
- * and a Stripe-period drill-down matches the period stamps, which that index lacks.
+ * `entityType, entityId, createdAt, userId, source, cost`): the member and source breakdowns,
+ * and the totals and series summed from the source one, are index-only. `workspace_id`,
+ * `workflow_id`, `description`, `metadata`, and `execution_id` are NOT in it, so the remaining
+ * reads heap-fetch per row — which is why they are issued only for the dimension actually being
+ * viewed. Narrowed to one workspace over a `created_at` window (a range or a reporting period),
+ * the member, source and workflow breakdowns are index-only on
+ * `usage_log_workspace_created_at_cost_idx` instead, which also covers `workspace_id` and
+ * `workflow_id`; the model breakdowns still heap-fetch, and a Stripe-period drill-down matches
+ * the period stamps, which that index lacks.
  */
-
-export interface UsageTimeSeriesRow {
-  bucketStart: string | null
-  cost: string
-  events: number
-}
-
-/** Index-only: reads `created_at` and `cost`, both covered. */
-export async function readUsageTimeSeries(
-  scope: SQL[],
-  bucket: UsageBucket,
-  timezone: string,
-  executor: DbClient = dbReplica
-): Promise<UsageTimeSeriesRow[]> {
-  assertValidTimezone(timezone)
-  const buckets = executor
-    .select({
-      bucketStart:
-        sql`date_trunc(${bucket}, (${usageLog.createdAt} AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})`.as(
-          'bucket_start'
-        ),
-      cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`.as('cost'),
-      events: sql<number>`COUNT(*)`.mapWith(Number).as('events'),
-    })
-    .from(usageLog)
-    .where(and(...scope))
-    .groupBy(sql`bucket_start`)
-    .as('buckets')
-
-  /** Format the aggregated buckets rather than every ledger entry. */
-  return executor
-    .select({
-      bucketStart: sql<string | null>`to_char(${buckets.bucketStart}, 'YYYY-MM-DD"T"HH24:MI:SS')`,
-      cost: buckets.cost,
-      events: buckets.events,
-    })
-    .from(buckets)
-}
-
-export interface UsageTotals {
-  cost: number
-}
-
-/**
- * The headline figure, and the only one first paint waits on.
- *
- * Deliberately just `SUM(cost)`. A `COUNT(DISTINCT user_id)` alongside it forces a
- * sort over every matching row — measured at 830ms of a 909ms query on production's
- * largest organization (342k rows in a 30-day window), and the summary runs it twice
- * because the delta compares two windows. Without it the same query is 79ms. Any
- * per-actor figure added here must earn that cost by actually being displayed.
- */
-export async function readUsageTotals(
-  scope: SQL[],
-  executor: DbClient = dbReplica
-): Promise<UsageTotals> {
-  const [row] = await executor
-    .select({
-      cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-    })
-    .from(usageLog)
-    .where(and(...scope))
-
-  return { cost: Number.parseFloat(row?.cost ?? '0') || 0 }
-}
 
 export interface UsageBreakdownRow {
   key: string | null
@@ -130,9 +64,10 @@ function breakdownConditions(scope: SQL[], dimension: UsageBreakdownDimension): 
   /**
    * `description` holds a model name only for the model categories; a tool or fixed
    * row would otherwise appear as a phantom "model". The two model dimensions split
-   * on who paid: `model` is what Sim charged for, `byok` is the customer's own key.
+   * on who paid: `model` is what Sim charged for, `byok` is the customer's own key. A `model`
+   * row at no cost is usage the payer's plan includes, which nobody was charged for.
    */
-  if (dimension === 'model') conditions.push(eq(usageLog.category, 'model'))
+  if (dimension === 'model') conditions.push(eq(usageLog.category, 'model'), gt(usageLog.cost, '0'))
   if (dimension === 'byok') conditions.push(eq(usageLog.category, 'model_unbilled'))
   /**
    * Only `source = 'workflow'` rows ever carry a `workflow_id` — Chat, Agent block,
@@ -226,6 +161,21 @@ export async function readUsageBreakdownOverTime(
  */
 const USAGE_SEGMENT_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
+/**
+ * The most ledger time one statement reads for the cache. The replica cancels a read that holds up
+ * replication for 30 seconds, and a large organization's month takes about that long uncached.
+ */
+const USAGE_SEGMENT_MAX_RANGE_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Whether a window matches rows on `created_at` — any range, or a reporting period — and so cuts
+ * cleanly at the viewer's midnights and hours. A stripe or default period matches the stamps rows
+ * carry instead.
+ */
+function isSegmentableWindow(window: UsageAnalyticsWindow): boolean {
+  return window.kind === 'range' || window.period.source === 'reporting'
+}
+
 interface ReadUsageDaysArgs {
   entity: BillingEntity
   window: UsageAnalyticsWindow
@@ -238,11 +188,8 @@ interface ReadUsageDaysArgs {
  * {@link readUsageBreakdownOverTime} for a whole window as `[day, rows]` entries, with
  * settled days and hours from the cache. A day can appear in more than one entry.
  *
- * A window matched on `created_at` — any range, or a reporting period — cuts cleanly
- * at the viewer's midnights and hours, so each settled stretch is read once and
- * reused by every later view. A stripe or default period matches the stamps rows
- * carry rather than when they were created, so it has nothing to cut and reads the
- * ledger directly.
+ * Each settled stretch of a segmentable window is read once and reused by every later
+ * view. Any other window has nothing to cut and reads the ledger directly.
  */
 export async function readUsageDays({
   entity,
@@ -251,7 +198,7 @@ export async function readUsageDays({
   dimension,
   workspaceId,
 }: ReadUsageDaysArgs): Promise<[string, UsageGroupRow[]][]> {
-  if (window.kind === 'period' && window.period.source !== 'reporting') {
+  if (!isSegmentableWindow(window)) {
     return [
       ...(await readUsageBreakdownOverTime(
         buildUsageAnalyticsScope(entity, window, workspaceId),
@@ -267,6 +214,7 @@ export async function readUsageDays({
     empty: [],
     combine: (values) => mergeRowsByKey(values.flat(), (key) => key),
     ttlMs: USAGE_SEGMENT_TTL_MS,
+    maxRangeMs: USAGE_SEGMENT_MAX_RANGE_MS,
     fetchRange: (from, to) =>
       readUsageBreakdownOverTime(
         buildUsageAnalyticsScope(entity, { kind: 'range', from, to }, workspaceId),
@@ -278,7 +226,7 @@ export async function readUsageDays({
 }
 
 interface ReadUsageGroupsArgs extends ReadUsageDaysArgs {
-  /** Refuses a window with more groups than this — the public API's bound. */
+  /** Stops a ledger read one row past this many groups — the public API's bound. */
   maxRows?: number
 }
 
@@ -286,19 +234,17 @@ interface ReadUsageGroupsArgs extends ReadUsageDaysArgs {
  * One dimension's usage per key over a whole window — the one entry point a ranking
  * reads through, whichever store answers it.
  *
- * Every dimension but `workflow` has at most a few hundred keys a day and reads
- * through the segment cache. Workflows can number in the thousands, so a window of
- * them per hour would be a large cache entry for a list only the Workspaces drill-down
- * shows. They, and any read with a `maxRows` bound — the public API's — go to the
- * ledger directly, where the bound stops the scan instead of a full window being
- * summed first. A capped read can return one row past `maxRows`, which is how the
- * caller knows the window was too large.
+ * Workflows can number in the thousands, so a window of them per hour would be a large cache
+ * entry for a list only the Workspaces drill-down shows. They, and windows the cache cannot
+ * cut, are read from the ledger, where `maxRows` stops the read one row past the bound; every
+ * other dimension reads through the segment cache. Either way more than `maxRows` rows tells
+ * the caller the window was too large.
  */
 export async function readUsageGroups({
   maxRows,
   ...args
 }: ReadUsageGroupsArgs): Promise<UsageGroupRow[]> {
-  if (args.dimension === 'workflow' || maxRows !== undefined) {
+  if (args.dimension === 'workflow' || !isSegmentableWindow(args.window)) {
     const rows = await readUsageBreakdown(
       buildUsageAnalyticsScope(args.entity, args.window, args.workspaceId),
       args.dimension,
@@ -346,8 +292,8 @@ export async function readUsageBreakdown(
        * As a `HAVING` on the aggregate rather than a `category` predicate on purpose:
        * `category` is not in `usage_log_billing_entity_created_at_cost_idx`, so
        * filtering on it would force a heap fetch on `member` and `source` — the two
-       * dimensions that are index-only today. `cost` is in that index, and only an
-       * unbilled row can sum to zero, since `recordUsage` admits nothing else at zero.
+       * dimensions that are index-only today. `cost` is in that index, and only rows
+       * nobody was charged for sum to zero: unbilled ones, and those a plan includes.
        */
       .having(sql`COALESCE(SUM(${usageLog.cost}), 0) > 0`)
     return maxRows === undefined ? query : query.limit(maxRows + 1)

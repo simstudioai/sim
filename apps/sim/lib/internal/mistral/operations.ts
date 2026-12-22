@@ -30,6 +30,7 @@ import {
   resolveInternalFileUrl,
   type ServableFile,
 } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { MAX_OCR_EXTRACTED_IMAGES } from '@/tools/mistral/types'
 
@@ -47,11 +48,15 @@ export interface MistralOperationContext {
   /** Exact page count already measured by the trusted knowledge PDF splitter. */
   expectedPages?: number
   headers: Headers
+  /** Whether the key is the customer's own, as resolved by trusted ingestion code. */
+  isBYOK?: boolean
   maxResponseBytes?: number
   requestId: string
   signal?: AbortSignal
   trustedCaller?: 'knowledge-ingestion'
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 function fileSizeError(): MistralOperationError {
@@ -95,7 +100,7 @@ async function buildInlineDocument(
   if (!base64) {
     const denied = await assertToolFileAccess(
       userFile.key,
-      context.userId ?? '',
+      { userId: context.userId ?? '', workspaceId: context.workspaceId },
       context.requestId,
       logger
     )
@@ -113,6 +118,7 @@ async function buildInlineDocument(
     let servableFile: ServableFile
     try {
       servableFile = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MISTRAL_OCR_REQUEST_POLICY.maxBytes,
         signal: context.signal,
       })
@@ -167,7 +173,7 @@ async function buildUrlDocument(
     }
     const resolution = await resolveInternalFileUrl(
       filePath,
-      context.userId ?? '',
+      { userId: context.userId ?? '', workspaceId: context.workspaceId },
       context.requestId,
       logger
     )
@@ -346,6 +352,7 @@ async function executeMistralParseWithinDeadline(
     {
       expectedPages: trustedPages ?? prepared?.expectedPages,
       maxAdmissionWaitMs: context.trustedCaller === 'knowledge-ingestion' ? 5000 : undefined,
+      isBYOK: context.isBYOK,
     }
   )
   context.signal?.throwIfAborted()

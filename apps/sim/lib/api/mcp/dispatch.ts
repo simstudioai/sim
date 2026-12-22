@@ -1,4 +1,4 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/server'
 import { createLogger } from '@sim/logger'
 import { CLIENT_INFO_HEADER } from '@sim/utils/client-info'
 import { isPlainRecord } from '@sim/utils/object'
@@ -121,9 +121,7 @@ function buildHeaders(
  * (not JSON, or too large). An unreadable answer still means the operation ran.
  */
 type McpDispatchOutcome =
-  | { rejected: string }
-  | { status: number; ok: boolean; text: string }
-  | UnreadableAnswer
+  { rejected: string } | { status: number; ok: boolean; text: string } | UnreadableAnswer
 
 /** An answer the route gave that cannot be returned, and why. */
 interface UnreadableAnswer {

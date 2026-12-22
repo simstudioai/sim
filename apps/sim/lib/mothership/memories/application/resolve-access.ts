@@ -18,6 +18,7 @@ import type {
 } from '@/lib/mothership/generated/memory-notes-access'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import {
   requireCurrentCopilotProjectInvocation,
@@ -60,7 +61,8 @@ async function workspaceProject(tx: DbTransaction, workspaceId: string) {
   return row ?? null
 }
 
-async function workspaceAccess(tx: DbTransaction, userId: string, workspaceId: string) {
+async function workspaceAccess(tx: DbTransaction, principal: MemoryPrincipal, workspaceId: string) {
+  const userId = principal.subjectUserId
   const [target] = await tx
     .select({
       workspaceId: workspace.id,
@@ -77,7 +79,10 @@ async function workspaceAccess(tx: DbTransaction, userId: string, workspaceId: s
     userId,
     workspaceId,
     'copilot.use',
-    target.workspaceOrganizationId,
+    {
+      grants: principalHoldsGrants(principal, userId),
+      organizationId: target.workspaceOrganizationId,
+    },
     tx
   )
   return { target, sharedMutation: permissionSatisfies(permission, 'write') }
@@ -106,6 +111,7 @@ async function projectAccess(
     tx,
     {
       subjectUserId: principal.subjectUserId,
+      userIsActing: principalHoldsGrants(principal, principal.subjectUserId),
       invocation: { kind: 'chat', chatId },
     },
     access,
@@ -116,7 +122,11 @@ async function projectAccess(
   let sharedMutation = owner.canWrite
   if (sharedMutation) {
     try {
-      await requireProjectFileOwnerCapabilities(tx, principal, access, 'files.use')
+      /**
+       * The worker reports no turn identity, so a shared write counts no grants: a stand-in turn
+       * must not borrow its user's Files grant.
+       */
+      await requireProjectFileOwnerCapabilities(tx, principal, access, 'files.use', false)
     } catch (error) {
       if (!(error instanceof PermissionGroupCapabilityError)) throw error
       sharedMutation = false
@@ -205,7 +215,7 @@ const resolveAccess = defineAuthorizedChatUseCase({
           ? await workspaceProject(tx, chat.workspaceId)
           : null
       const originAccess = chat.workspaceId
-        ? await workspaceAccess(tx, principal.subjectUserId, chat.workspaceId)
+        ? await workspaceAccess(tx, principal, chat.workspaceId)
         : null
       const scope = {
         organizationId: chat.organizationId ?? origin?.organizationId ?? null,
@@ -231,8 +241,7 @@ const resolveAccess = defineAuthorizedChatUseCase({
         if (!membership || membership.organizationId !== scope.organizationId)
           throw new OrchestrationError('not_found', 'Workspace not found in this conversation')
         const access =
-          originAccess ??
-          (await workspaceAccess(tx, principal.subjectUserId, input.target.workspaceId))
+          originAccess ?? (await workspaceAccess(tx, principal, input.target.workspaceId))
         if (access.target.workspaceOrganizationId !== scope.organizationId)
           throw new OrchestrationError('not_found', 'Workspace not found in this conversation')
         const currentProject = projectsEnabled

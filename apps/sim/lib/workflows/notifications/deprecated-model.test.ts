@@ -19,7 +19,7 @@ const releaseLockMock = redisConfigMockFns.mockReleaseLock
 
 const WORKFLOW_ROW = { name: 'Support triage', userId: 'owner-1', workspaceId: 'ws-1' }
 const OWNER = { email: 'owner@example.com', name: 'Ada' }
-const NOTICE = { workflowId: 'wf-1', model: 'claude-sonnet-4-5' }
+const NOTICE = { workflowId: 'wf-1', model: 'claude-sonnet-4-5', successor: 'claude-sonnet-4-6' }
 
 describe('notifyDeprecatedModelUsed', () => {
   beforeEach(() => {
@@ -28,9 +28,8 @@ describe('notifyDeprecatedModelUsed', () => {
     sendEmailSpy.mockReset().mockResolvedValue({ success: true })
     emailTemplatesMockFns.mockRenderDeprecatedModelEmail.mockResolvedValue('<html></html>')
     urlsMockFns.mockGetBaseUrl.mockReturnValue('https://app.sim.ai')
-    permissionsMockFns.mockGetUsersWithPermissions.mockResolvedValue([
+    permissionsMockFns.mockFindWorkspaceMembers.mockResolvedValue([
       { userId: 'u-a', email: 'admin@example.com', name: 'Admin', permissionType: 'admin' },
-      { userId: 'u-w', email: 'writer@example.com', name: 'Writer', permissionType: 'write' },
     ])
   })
 

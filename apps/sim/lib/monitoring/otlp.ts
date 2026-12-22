@@ -1,3 +1,5 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
+
 /**
  * Parse OTLP headers per the OTEL spec format `key1=value1,key2=value2`.
  * Values are URL-decoded; the raw value is preserved if decoding fails.
@@ -33,9 +35,9 @@ export function parseOtlpHeaders(raw: string): Record<string, string> {
  */
 export const ANONYMOUS_TELEMETRY_ENDPOINT = 'https://telemetry.simstudio.ai/v1/traces'
 
-/** True when the operator turned telemetry off (`NEXT_TELEMETRY_DISABLED=1`). */
+/** True when the operator turned telemetry off (`NEXT_TELEMETRY_DISABLED=1`, `true`, …). */
 export function isTelemetryDisabled(): boolean {
-  return process.env.NEXT_TELEMETRY_DISABLED === '1'
+  return isTruthyEnv(process.env.NEXT_TELEMETRY_DISABLED)
 }
 
 /** True when `endpoint` names the anonymous collector's host, however the URL is spelled. */

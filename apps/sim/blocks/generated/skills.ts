@@ -599,6 +599,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Report Pipeline Health\n\nSummarize recent pipeline reliability.\n\n## Steps\n1. Use List Pipelines to enumerate the pipelines you care about.\n2. For each, use List Pipeline Runs to pull recent runs within your window.\n3. Compute pass rate (succeeded vs total), average duration, and the count of recent failures per pipeline.\n4. Flag pipelines whose pass rate dropped or whose duration increased noticeably versus prior runs.\n\n## Output\nReturn a per-pipeline summary table (name, pass rate, avg duration, recent failures) and a short narrative calling out regressions and any pipeline that is consistently red.',
     },
   ],
+  bamboohr: [
+    {
+      name: 'look-up-employee',
+      description: 'Find a BambooHR employee and read their job, department, and manager.',
+      content:
+        '# Look Up Employee\n\nFind an employee in BambooHR and summarize their role.\n\n## Steps\n1. Run Get Directory or List Employees to find the employee and their internal employee ID.\n2. Run Get Employee with that ID and the fields you need, such as jobTitle, department, and supervisor.\n3. Run Get Table Rows on the jobInfo table when the history of their role matters.\n\n## Output\nThe employee name and ID, current job title, department, and manager, plus recent job changes when asked.',
+    },
+    {
+      name: 'review-time-off',
+      description: 'Review pending BambooHR time off requests and approve or deny them.',
+      content:
+        "# Review Time Off\n\nWork through pending time off requests in BambooHR.\n\n## Steps\n1. Run List Time Off Requests filtered to requested status for the date range.\n2. For each request, run Get Time Off Balances for the employee and List Who's Out for the same dates to check team coverage.\n3. Run Approve Time Off Request or Deny Time Off Request only when the decision is clear, and add a note explaining it.\n\n## Output\nA list of requests with employee, dates, balance, and the decision taken or recommended.",
+    },
+    {
+      name: 'record-job-change',
+      description: 'Record a promotion, transfer, or new manager in BambooHR.',
+      content:
+        '# Record Job Change\n\nAdd a job change to an employee in BambooHR.\n\n## Steps\n1. Find the employee with List Employees or Get Directory to get their internal employee ID.\n2. Run Get Table Rows on the jobInfo table to see their current job title, department, and manager.\n3. Run Create Table Row on the jobInfo table with the effective date and the new values.\n\n## Output\nConfirm the employee, the effective date, and the old and new values.',
+    },
+  ],
   bitbucket: [
     {
       name: 'review-bitbucket-pull-request',
@@ -1898,6 +1918,27 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Validate Claim Online\n\nVerify whether a claim is supported by public web sources via DuckDuckGo.\n\n## Steps\n1. Turn the claim into a focused search query and run it with Remove HTML enabled.\n2. Compare the instant answer, abstract, and source against the claim.\n3. Decide whether the result supports, contradicts, or is silent on the claim.\n\n## Output\nReturn a verdict — supported, contradicted, or unverified — with the source name and URL. If unverified, recommend a more targeted query or a dedicated source.',
     },
   ],
+  duo: [
+    {
+      name: 'verify-user-with-push',
+      description: 'Confirm a person is who they say they are with a Duo verification push.',
+      content:
+        '# Verify User With Push\n\nConfirm a caller or requester with Duo before acting for them.\n\n## Steps\n1. Run Find User or Get User to confirm the Duo user and their enrolled phones.\n2. Run Send Verification Push to the user, then read the result with Get Verification Push.\n3. Treat anything other than a confirmed match as unverified.\n\n## Output\nState whether the person was verified, and the time of the check.',
+    },
+    {
+      name: 'investigate-sign-ins',
+      description: 'Review a Duo user sign-in history for denied or suspicious attempts.',
+      content:
+        '# Investigate Sign-Ins\n\nReview recent Duo activity for one user.\n\n## Steps\n1. Run Find User to get the Duo user.\n2. Run Get Authentication Logs for the time window, filtered to that user.\n3. Group the results by result, factor, application, and location, and call out denied or fraud-reported attempts.\n\n## Output\nA short timeline of sign-ins with any attempts that need follow-up.',
+    },
+    {
+      name: 'reset-lost-phone',
+      description:
+        'Handle a lost phone by removing it from the user and sending a new activation link.',
+      content:
+        '# Reset Lost Phone\n\nRecover Duo access for a user who lost their phone.\n\n## Steps\n1. Run Find User, then List User Phones to find the lost phone.\n2. Run Remove Phone from User for the lost phone.\n3. Add the new phone with Create Phone and Add Phone to User, then run Text Activation Link.\n4. Only run Create Bypass Codes when the user must sign in before the new phone is active.\n\n## Output\nConfirm which phone was removed, which was added, and whether bypass codes were issued.',
+    },
+  ],
   dynamodb: [
     {
       name: 'lookup-item-by-key',
@@ -2110,29 +2151,6 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Summarize Email Bison campaign performance — sends, opens, replies, and positive reply rate.',
       content:
         '# Report Campaign Performance\n\nProduce a performance snapshot across Email Bison campaigns.\n\n## Steps\n1. Call List Campaigns to get the active campaigns and their stats.\n2. For reply-level detail, call List Replies per campaign and tally interested versus total to compute positive reply rate.\n3. Rank campaigns by reply rate and identify top and bottom performers.\n\n## Output\nReturn a digest: per-campaign sends, opens, replies, and positive reply rate, with the best and worst performers called out and a one-line takeaway for each.',
-    },
-  ],
-  embeddings: [
-    {
-      name: 'embed-text',
-      description:
-        'Generate an embedding vector for a piece of text to use in semantic search or similarity.',
-      content:
-        '# Embed Text\n\nConvert text into an embedding vector.\n\n## Steps\n1. Take the input text. If it is long, ensure it fits the model context; otherwise chunk it first.\n2. Choose a provider and model — text-embedding-3-small for cost-efficient general use, gemini-embedding-001 for the highest retrieval quality, embed-v4.0 for multilingual work, or codestral-embed for code. Keep the model consistent with any existing vectors it will be compared against.\n3. Set the task type to Query or Document when the model supports it, so the vector is conditioned for how it will be used.\n4. Generate the embedding.\n\n## Output\nReturn the embedding vector, the provider and model used, the dimensionality, and token usage. Vectors are only comparable when they come from the same model at the same dimensionality.',
-    },
-    {
-      name: 'embed-documents-for-retrieval',
-      description:
-        'Chunk and embed a set of documents so they can be upserted into a vector store for retrieval.',
-      content:
-        '# Embed Documents for Retrieval\n\nPrepare documents for semantic retrieval by chunking and embedding them.\n\n## Steps\n1. Split each document into reasonably sized chunks with light overlap so context is preserved.\n2. Embed each chunk with a single consistent model, using the Document task type where the model supports it.\n3. Pair each vector with its source metadata (document ID, chunk index, title) ready for upsert into the vector store.\n\n## Output\nReturn the embeddings with their associated metadata, the model used, and the dimensionality. Report how many chunks were produced and flag any chunk that failed to embed.',
-    },
-    {
-      name: 'find-semantic-duplicates',
-      description:
-        'Embed items and compare vectors by cosine similarity to flag near-duplicate content.',
-      content:
-        '# Find Semantic Duplicates\n\nDetect items that mean the same thing even when worded differently.\n\n## Steps\n1. Embed each candidate item with the same model and dimensionality used for the existing set.\n2. Compare each new vector against existing vectors using cosine similarity.\n3. Flag pairs above a similarity threshold (e.g. 0.9) as likely duplicates; treat lower scores as distinct.\n\n## Output\nReturn the flagged duplicate pairs with their similarity scores, sorted highest first, so they can be merged or deduplicated.',
     },
   ],
   enrich: [
@@ -2431,6 +2449,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Trace engineering changes through the documented history API.',
       content:
         '# Audit Requirement Changes\n\n## Steps\n1. Identify the project, branch, and entity IDs.\n2. Read history pages, preserving the same scope and passing each nextCursor.\n3. If a rebase invalidates the cursor, restart from the first page.\n4. Correlate changes with the current entity values.\n\n## Output\nReport actors, timestamps, and field or relationship changes without treating a partial history page as complete.',
+    },
+  ],
+  freshservice: [
+    {
+      name: 'triage-ticket',
+      description: 'Read a Freshservice ticket, suggest a fix, and route it to the right group.',
+      content:
+        '# Triage Ticket\n\nRoute a new Freshservice ticket and suggest a fix.\n\n## Steps\n1. Run Get Ticket to read the subject, description, and requester.\n2. Run Search Articles with the key terms to find a matching solution article.\n3. Run Update Ticket to set the priority and group, using List Agent Groups to resolve group IDs.\n4. Run Add Ticket Note with the suggested fix as a private note.\n\n## Output\nThe priority and group set, and the article suggested.',
+    },
+    {
+      name: 'request-service-item',
+      description: 'Raise a Freshservice service request for a catalog item on behalf of a user.',
+      content:
+        '# Request Service Item\n\nRaise a service request from the Freshservice catalog.\n\n## Steps\n1. Run List Service Items, or Get Service Item when the item is known, to find the item and its fields.\n2. Confirm the requester with List Requesters or Get Requester.\n3. Run Create Service Request with the item, quantity, and any required fields.\n\n## Output\nThe new service request ID and the item requested.',
+    },
+    {
+      name: 'chase-approvals',
+      description: 'Find stalled Freshservice approvals and remind the approvers.',
+      content:
+        '# Chase Approvals\n\nMove stalled approvals forward in Freshservice.\n\n## Steps\n1. Run List Approvals filtered to requested status.\n2. For each approval waiting too long, run Send Approval Reminder.\n3. Only run Cancel Approval when the request is no longer needed.\n\n## Output\nA list of approvals with how long each has waited and the action taken.',
     },
   ],
   gamma: [
@@ -2979,7 +3017,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'read-sheet-data',
       description: 'Read rows from a Google Sheet, optionally filtering by a column value.',
       content:
-        '# Read Sheet Data\n\nPull data out of a spreadsheet tab.\n\n## Steps\n1. Select the spreadsheet and the Sheet (tab) to read.\n2. Optionally set a Cell Range (e.g., A1:D100); leave blank to read the used range.\n3. To narrow rows, set Filter Column (a header name), Filter Value, and Match Type (contains, exact, gt, etc.).\n4. Run the Read Data operation and treat the first row as headers if present.\n\n## Output\nReturn the rows (as a 2D array or labeled objects keyed by header), the range read, and a filter summary if a filter was applied. Note the row count.',
+        '# Read Sheet Data\n\nPull data out of a spreadsheet tab.\n\n## Steps\n1. Select the spreadsheet and the Sheet (tab) to read.\n2. Optionally set a Cell Range (e.g., A1:D100); leave blank to read A1:Z1000, and check mayBeTruncated to see whether the data reached its edge.\n3. To narrow rows, set Filter Column (a header name), Filter Value, and Match Type (contains, exact, gt, etc.).\n4. Run the Read Data operation and treat the first row as headers if present.\n\n## Output\nReturn the rows (as a 2D array or labeled objects keyed by header), the range read, and a filter summary if a filter was applied. Note the row count.',
     },
     {
       name: 'append-rows-to-sheet',
@@ -3596,6 +3634,20 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Provision IAM Principal\n\nStand up a new IAM user or role with the right permissions.\n\n## Steps\n1. Decide whether to create a user (for a person or app) or a role (for a service or cross-account access).\n2. For a user, create the user, then add them to the relevant groups or attach the needed managed policy ARNs. For a role, create the role with a trust policy that names the allowed principal, then attach the policy ARNs.\n3. Prefer attaching existing managed policies over broad wildcards; grant only the actions required.\n4. Confirm the result by listing the attached user or role policies.\n\n## Output\nReport the created principal name and ARN and the policies now attached. Do not print any generated secret values.',
     },
     {
+      name: 'remove-iam-user',
+      description:
+        'Strip an IAM user of every credential, policy, and group, then delete the user. Use for offboarding, since AWS refuses Delete User while anything is still attached.',
+      content:
+        '# Remove IAM User\n\nDelete an IAM user completely. AWS rejects Delete User with a DeleteConflict while the user still has any of the items below, so remove them first.\n\n## Steps\n1. Delete the login profile to remove the console password. AWS answers NoSuchEntity when the user has no console password (common for service users); after confirming the user exists, treat that as done.\n2. List access keys and delete each one.\n3. List signing certificates, SSH public keys, and service-specific credentials, and delete each one.\n4. List MFA devices and deactivate each. Then delete the virtual ones: devices whose serial number is an ARN containing :mfa/. Passkeys and security keys are not virtual devices and need no delete.\n5. List the user inline policies and delete each; list attached user policies and detach each.\n6. List groups for the user and remove the user from each group.\n7. Delete the user.\n\n## Output\nReport the user and everything removed at each step. If Delete User still fails, quote the conflict AWS names and remove that item.',
+    },
+    {
+      name: 'find-unused-access-keys',
+      description:
+        'Find IAM access keys that have not been used recently and deactivate them. Use for credential hygiene reviews.',
+      content:
+        '# Find Unused Access Keys\n\nLocate stale long-term credentials.\n\n## Steps\n1. List users, then list the access keys of each user.\n2. For each key, get access key last used. A key with no last-used date has not been used since IAM began tracking.\n3. Flag keys unused past your threshold, and deactivate them by updating their status to Inactive before any deletion.\n\n## Output\nA table of user, key ID, status, created date, and last used date and service, with the keys that were deactivated.',
+    },
+    {
       name: 'rotate-access-keys',
       description:
         'Create a fresh IAM access key for a user and delete the old one to complete a safe rotation. Use for scheduled key rotation and remediating aged keys.',
@@ -3617,6 +3669,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Remove a permission set assignment from a user or group in Identity Center and confirm deletion. Use to wind down temporary or expired access.',
       content:
         '# Revoke Access\n\nRemove an account assignment to revoke access.\n\n## Steps\n1. List account assignments for principal to confirm the principal currently holds the permission set on the account.\n2. Delete the account assignment for that principal, permission set, and account.\n3. Poll check assignment deletion status until it reports SUCCEEDED.\n4. Re-list assignments to verify the grant is gone.\n\n## Output\nConfirm what was revoked and the final deletion status. Note if the assignment did not exist.',
+    },
+    {
+      name: 'offboard-identity-center-user',
+      description:
+        'Remove a departing user from every Identity Center group and account assignment, then delete the user. Use for offboarding when Identity Center is the user directory.',
+      content:
+        '# Offboard Identity Center User\n\nRemove a user and all of their AWS access.\n\n## Steps\n1. Get the user by email to find the user ID.\n2. List group memberships for the user, and remove the user from each group by its membership ID.\n3. List account assignments for the user as principal, delete each, and poll check assignment deletion status until it reports SUCCEEDED.\n4. If access must end now, revoke the active sessions of the user in the Identity Center console before deleting; they cannot be revoked there afterwards.\n5. Delete the user.\n\n## Output\nReport the groups and assignments removed and confirm the user was deleted. Note that a session already open can keep working until it ends. If users are synced from an external identity provider, remove the user there too; a later SCIM sync may not correct the difference.',
     },
     {
       name: 'access-audit-report',
@@ -3838,6 +3897,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Retire Approved Device\n\n## Steps\n1. Read the managed device and verify its Intune ID, owner, and platform against the approved request.\n2. Explain that retirement removes company data and management; verify the administrator has completed their backup and recovery-key procedures where applicable.\n3. Only with explicit user confirmation, request retirement for that device.\n\n## Output\nReport request acceptance without claiming completion. Retirement occurs when the device checks in, and availability depends on platform and administrator permissions.\n\n## Reference\n[Microsoft documentation](https://learn.microsoft.com/en-us/intune/device-management/actions/retire)',
     },
   ],
+  iru: [
+    {
+      name: 'device-health-check',
+      description: 'Check an Iru device status, apps, and recent commands to explain a problem.',
+      content:
+        '# Device Health Check\n\nExplain the state of one Iru device.\n\n## Steps\n1. Run List Devices filtered by user or serial number to find the device ID.\n2. Run Get Device Status and Get Device Details for its library items and settings.\n3. Run List Device Commands and List Device Activity to see what ran recently.\n4. If the device looks stuck, run Send Blank Push or Run Daily Check-in.\n\n## Output\nThe device, its last check-in, failing items, and any action taken.',
+    },
+    {
+      name: 'secure-lost-iru-device',
+      description: 'Lock or put a lost device into lost mode in Iru.',
+      content:
+        '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Devices to find the device by user or serial number, and confirm it with Get Device.\n2. Run Enable Lost Mode for iPhone and iPad, or Lock Device for a Mac.\n3. Only run Erase Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
+    },
+    {
+      name: 'vulnerability-exposure',
+      description: 'Find which Iru devices are affected by a vulnerability.',
+      content:
+        '# Vulnerability Exposure\n\nShow where a vulnerability is present across the fleet.\n\n## Steps\n1. Run List Vulnerabilities, or Get Vulnerability for a known CVE.\n2. Run List Vulnerability Devices to list the affected devices.\n3. Group the devices by assigned user or blueprint, using List Blueprints for names.\n\n## Output\nThe vulnerability, its severity, and the affected devices grouped for follow-up.',
+    },
+  ],
   jama: [
     {
       name: 'find-jama-requirements',
@@ -3868,6 +3947,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Explain how a requirement changed across its saved versions.',
       content:
         '# Review Jama Item History\n\n## Steps\n1. List the item versions.\n2. Read the historical snapshots needed for the question.\n3. Compare the requested fields and associate changes with the version metadata.\n\n## Output\nProvide a timeline with version numbers, recorded authors, and dates. Separate recorded change comments from your interpretation.',
+    },
+  ],
+  jamf: [
+    {
+      name: 'computer-health-check',
+      description: 'Read a Jamf computer inventory and history to explain a problem.',
+      content:
+        '# Computer Health Check\n\nExplain the state of one Jamf computer.\n\n## Steps\n1. Run List Computers filtered by name, serial number, or user to find the computer ID.\n2. Run Get Computer for its OS version, last check-in, and user.\n3. Run Get Computer History with policy logs or MDM commands to see what ran recently.\n4. If the computer looks stuck, run Send Blank Push or Redeploy Management Framework.\n\n## Output\nThe computer, its last check-in, recent failures, and any action taken.',
+    },
+    {
+      name: 'secure-lost-jamf-device',
+      description: 'Lock or put a lost device into lost mode in Jamf.',
+      content:
+        '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Mobile Devices or List Computers to find the device.\n2. Run Enable Lost Mode for an iPhone or iPad, or Lock Device for a computer.\n3. Run Request Device Location when lost mode is on.\n4. Only run Erase Computer or Erase Mobile Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
+    },
+    {
+      name: 'patch-status',
+      description: 'Report which Jamf computers are behind on a patch title.',
+      content:
+        '# Patch Status\n\nShow how far a patch title is rolled out.\n\n## Steps\n1. Run List Patch Titles to find the title ID.\n2. Run Get Patch Summary for the counts on each version.\n3. Run Get Patch Report with Other Than Version set to the latest version from the summary to list the computers still behind.\n4. Run List Patch Policies and Get Patch Policy Logs to see failed installs, and Retry Patch Policy when asked.\n\n## Output\nThe latest version, how many computers run it, and the computers still behind.',
     },
   ],
   jina: [
@@ -3987,6 +4086,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Create a Jotform report over the chosen submission fields and return its shareable link.',
       content:
         '# Share A Report\n\nProduce a shareable view of a form responses.\n\n## Steps\n1. List the questions on the form to pick which question IDs belong in the report.\n2. Build the fields string from `ip`, `dt` for the submission date, and the chosen question IDs, e.g. `ip,dt,3,4`.\n3. Create the report with a title and a type: excel, csv, grid, table, calendar, rss, or visual.\n4. Return the report URL.\n\n## Output\nThe report URL, its type, and which fields it exposes. Note whether it is password protected.',
+    },
+  ],
+  jumpcloud: [
+    {
+      name: 'offboard-jumpcloud-user',
+      description: 'Suspend a JumpCloud user and remove their group and device access.',
+      content:
+        '# Offboard User\n\nRevoke access for a departing user in JumpCloud.\n\n## Steps\n1. Run Search Users to find the user and confirm them with Get User.\n2. Run Suspend User to block sign-in.\n3. Run List User Memberships and Remove User from Group for each group.\n4. Run List User Devices and Remove User from Device for each device.\n5. Only run Delete User when permanent removal is explicitly requested.\n\n## Output\nConfirm the user status, the groups and devices removed, and whether the user was deleted.',
+    },
+    {
+      name: 'unlock-and-reset-mfa',
+      description: 'Help a locked-out JumpCloud user by unlocking them and resetting MFA.',
+      content:
+        '# Unlock and Reset MFA\n\nRestore sign-in for a locked-out user.\n\n## Steps\n1. Run Search Users to find the user.\n2. Run Unlock User when the account is locked.\n3. Run Reset User MFA when they lost their authenticator.\n4. Run Expire User Password when their password must be changed at next sign-in.\n\n## Output\nConfirm each action taken on the user.',
+    },
+    {
+      name: 'review-sign-in-events',
+      description: 'Query JumpCloud events for one user to review recent sign-in activity.',
+      content:
+        '# Review Sign-In Events\n\nReview recent JumpCloud activity for one user.\n\n## Steps\n1. Run Search Users to confirm the username.\n2. Run Query Events for the time window, filtered to that user.\n3. Group the events by type, result, and source address, and call out failures.\n\n## Output\nA short timeline of events with any that need follow-up.',
     },
   ],
   kalshi: [
@@ -4786,6 +4905,42 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Sort a range or table by a column and clear stale cells so the sheet stays tidy.',
       content:
         '# Sort and Clean Range\n\nKeep a worksheet ordered and free of leftover data.\n\n## Steps\n1. Use Sort Range with the target range or table name and the column index to sort on.\n2. Choose ascending or descending order.\n3. Use Clear Range on any obsolete cells, choosing to clear contents, formats, or both.\n\n## Output\nConfirmation of the sort and which cells were cleared.',
+    },
+  ],
+  microsoft_onenote: [
+    {
+      name: 'prepare-meeting-page',
+      description:
+        'Create a OneNote page for an upcoming meeting with its title, time, attendees, and an agenda, ready for notes.',
+      content:
+        '# Prepare Meeting Page\n\nCreate a OneNote page before a meeting so notes have a home.\n\n## Steps\n1. Get the meeting title, start time, and attendees from the calendar event.\n2. Pick the section for meeting notes (List Notebooks, then List Sections, if it is not known).\n3. Create Page in that section, titled "<meeting title> - <date>", with the time and attendees, an Agenda heading with any agenda items, and an empty Notes heading.\n\n## Output\nThe new page title and its OneNote link (webUrl).',
+    },
+    {
+      name: 'save-meeting-summary',
+      description:
+        'Write a meeting summary with decisions and action items to a new OneNote page in a chosen section.',
+      content:
+        '# Save Meeting Summary\n\n## Steps\n1. Summarize the transcript or notes into Decisions, Action Items (with owners and dates), and Open Questions.\n2. Format them as HTML headings and lists.\n3. Create Page in the requested section with the meeting name and date as the title.\n\n## Output\nThe page link (webUrl) and the action items listed.',
+    },
+    {
+      name: 'append-to-onenote-page',
+      description:
+        'Add new content to the end of an existing OneNote page without changing what is already there.',
+      content:
+        '# Append to OneNote Page\n\n## Steps\n1. Find the page: List Pages in its section and match the title, or use the page ID you were given.\n2. Update Page with changes [{"target": "body", "action": "append", "content": "<p>...</p>"}].\n3. To add under a specific heading or list, first Get Page Content with includeIds, then target that element\'s generated ID.\n\n## Output\nConfirm the page that was updated.',
+    },
+    {
+      name: 'answer-from-notebook',
+      description: 'Answer a question from the pages of a OneNote notebook, citing the pages used.',
+      content:
+        '# Answer From Notebook\n\n## Steps\n1. List Sections in the notebook and pick the sections likely to hold the answer.\n2. List Pages in each of those sections (one section at a time) and pick relevant titles.\n3. Get Page Content for the most relevant pages, reading as few as needed.\n4. Answer from what the pages say only.\n\n## Output\nThe answer, followed by the titles and links of the pages it came from. Say so if the notebook does not contain the answer.',
+    },
+    {
+      name: 'extract-onenote-action-items',
+      description:
+        'Pull action items and owners out of recent OneNote meeting pages for follow-up.',
+      content:
+        '# Extract OneNote Action Items\n\n## Steps\n1. List Pages in the meeting-notes section; pages come newest first.\n2. Get Page Content for pages changed in the requested period.\n3. Collect each action item with its owner, due date, and the page it came from.\n\n## Output\nA list of action items grouped by owner, each linking its source page.',
     },
   ],
   microsoft_planner: [
@@ -6114,6 +6269,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Fetch Points By ID\n\nLook up known points directly.\n\n## Steps\n1. Use the Fetch operation with the Qdrant URL, Collection, and API Key.\n2. Provide the IDs as a JSON array of the points to retrieve.\n3. Choose the Return Data option to control whether payloads and vectors are included.\n\n## Output\nThe requested points with their payloads (and vectors if requested), plus a note on any IDs that were not found.',
     },
   ],
+  qualys: [
+    {
+      name: 'explain-cve-exposure',
+      description: 'Show how exposed the estate is to one CVE in Qualys.',
+      content:
+        '# Explain CVE Exposure\n\nShow where a CVE is present and how serious it is.\n\n## Steps\n1. Run Get CVE Scores for the CVE.\n2. Find the QIDs that cover the CVE: run List Patches for the CVE, once for Windows and once for Linux, and read the QIDs on each patch, or ask for them when no patch lists the CVE. Never guess a QID.\n3. Run Get Vulnerability Details for those QIDs with Details set to All to read the title, impact, and solution.\n4. Run List Host Detections filtered to those QIDs to list affected hosts.\n\n## Output\nThe CVE, its score, the fix, and the affected hosts.',
+    },
+    {
+      name: 'host-vulnerability-summary',
+      description: 'Summarize the open vulnerabilities on one host in Qualys.',
+      content:
+        '# Host Vulnerability Summary\n\nList what is open on one host.\n\n## Steps\n1. Run Search Assets or List Hosts to find the host.\n2. Run List Host Detections filtered to that host ID.\n3. Run Get Vulnerability Details for the most severe findings, with Details set to All to include the fixes.\n\n## Output\nThe host, its open vulnerabilities by severity, and the fixes for the worst ones.',
+    },
+    {
+      name: 'patch-job-status',
+      description: 'Check how a Qualys patch job ran and which patches failed.',
+      content:
+        '# Patch Job Status\n\nReport on one Qualys patch job.\n\n## Steps\n1. Run List Patch Jobs to find the job, then Get Patch Job for its settings.\n2. Run List Patch Job Runs to find the latest run.\n3. Run Get Patch Job Results for that run and group failures by asset.\n\n## Output\nThe job, when it last ran, and which patches failed on which assets.',
+    },
+  ],
   quartr: [
     {
       name: 'summarize-earnings-call',
@@ -6174,7 +6349,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'record-quickbooks-accounting-adjustments',
       description: 'Post approved balanced journal entries, record deposits, and review transfers.',
       content:
-        '# Record QuickBooks Accounting Adjustments\n\n## Steps\n1. Read the approved account IDs from Master Data.\n2. For a journal entry, verify that positive debit and credit lines balance and require explicit posting confirmation; for a deposit, verify the destination and source account IDs.\n3. Store the returned `recordId` and `recordVersion`; connect `recordVersion` to the Sync Token input for later updates, and use Read Accounting Transactions to review journal entries, deposits, or read-only transfers.\n4. Run an approved Trial Balance or financial statement on cash or accrual basis when an accountant requests post-adjustment review.\n\n## Output\nReturn the native accounting transaction and identifiers plus the native report hierarchy when requested. Do not claim to create transfers, replace transaction lines, or administer currencies.',
+        '# Record QuickBooks Accounting Adjustments\n\n## Steps\n1. Read the approved account IDs from Master Data.\n2. For a journal entry, verify that positive debit and credit lines balance; for a deposit, verify the destination and source account IDs.\n3. Store the returned `recordId` and `recordVersion`; connect `recordVersion` to the Sync Token input for later updates, and use Read Accounting Transactions to review journal entries, deposits, or read-only transfers.\n4. Run an approved Trial Balance or financial statement on cash or accrual basis when an accountant requests post-adjustment review.\n\n## Output\nReturn the native accounting transaction and identifiers plus the native report hierarchy when requested. Do not claim to create transfers, replace transaction lines, or administer currencies.',
     },
     {
       name: 'prepare-quickbooks-estimates',
@@ -7103,13 +7278,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description:
         'Raise a ServiceNow change request and drive it through its approval state machine.',
       content:
-        '# Manage a Change Request\n\nRaise a change and move it through its lifecycle.\n\n## Steps\n1. Use Create Change Request, choosing the type — normal, standard, or emergency — that matches the risk. Standard changes are pre-approved; emergency changes skip the usual review.\n2. Use Update Change Request for field edits such as the plans, schedule, or assignment group.\n3. Do not write the state field directly. Call Get Change Next States first to learn which transitions the state machine currently permits, then Move Change State to take one — the machine rejects a transition whose conditions have not been met, and the error will not say which condition failed.\n4. Use List Change Tasks to see the work items under the change.\n\n## Output\nReport the change number, its current state, and the transitions that are still available from here.',
+        '# Manage a Change Request\n\nRaise a change and move it through its lifecycle.\n\n## Steps\n1. Use Create Change Request, choosing the type — normal, standard, or emergency — that matches the risk. Standard changes are pre-approved; emergency changes skip the usual review. To create through the change model instead, use Create Normal Change, Create Emergency Change, or Create Standard Change from a template.\n2. Use Update Change Request for field edits such as the plans, schedule, or assignment group.\n3. Do not write the state field directly. Call Get Change Next States first to learn which transitions the state machine currently permits, then Move Change State to take one — the machine rejects a transition whose conditions have not been met, and the error will not say which condition failed.\n4. Use List Change Tasks to see the work items under the change.\n5. To record your own approval, use Approve or Reject Change; a rejection needs comments.\n\n## Output\nReport the change number, its current state, and the transitions that are still available from here.',
     },
     {
       name: 'order-catalog-item',
       description: 'Order a ServiceNow catalog item and track the requested item it produces.',
       content:
-        '# Order a Catalog Item\n\nSubmit a service catalog request on behalf of a requester.\n\n## Steps\n1. Use List Catalog Items to find the item and its sys_id; ordering needs the sys_id, not the display name.\n2. Use Order Catalog Item with that sys_id, the quantity, and the item variables. Variables are item-specific — read them off the catalog item rather than assuming a shape.\n3. Track the result with List Requested Items or Get Requested Item, which is where the fulfillment state lives.\n\n## Output\nReturn the request number, the requested-item number, and the current fulfillment state.',
+        '# Order a Catalog Item\n\nSubmit a service catalog request on behalf of a requester.\n\n## Steps\n1. Use List Catalog Items to find the item and its sys_id; ordering needs the sys_id, not the display name.\n2. Use Order Catalog Item with that sys_id, the quantity, and the item variables. Variables are item-specific — read them off the catalog item rather than assuming a shape.\n3. If ordered comes back false, no request came back; check List Requested Items before retrying so the item is not ordered twice.\n4. To order several items as one request, use Add to Cart for each, Update Cart Item or Remove Cart Item to adjust, then Check Out Cart. If checkout returns ordered false (two-step checkout), call Submit Cart to place the order.\n5. Track the result with List Requested Items or Get Requested Item, which is where the fulfillment state lives.\n\n## Output\nReturn the request number, the requested-item number, and the current fulfillment state.',
     },
     {
       name: 'handle-approvals',
@@ -7906,14 +8081,14 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description:
         'Read rows from a Supabase table with PostgREST filters, ordering, and pagination.',
       content:
-        '# Query Supabase Table Rows\n\nFetch records from a Supabase table using PostgREST filters so downstream steps work with exactly the rows they need.\n\n## Steps\n1. Use the Get Many Rows operation with the project ID, service role secret, and target table.\n2. Set Select Columns to the fields you need (for example id,name,email) instead of returning every column.\n3. Add a PostgREST Filter such as status=eq.active or created_at=gte.2024-01-01 to narrow the result set.\n4. Set Order By (for example created_at DESC) plus Limit and Offset for predictable pagination.\n5. For a single record use Get a Row with a filter like id=eq.123.\n\n## Output\nReturn the matched rows as structured JSON. Note how many rows came back and surface the key fields each consumer needs.',
+        '# Query Supabase Table Rows\n\nFetch records from a Supabase table using PostgREST filters so downstream steps work with exactly the rows they need.\n\n## Steps\n1. Use the Get Many Rows operation with the project ID, secret key, and target table.\n2. Set Select Columns to the fields you need (for example id,name,email) instead of returning every column.\n3. Add a PostgREST Filter such as status=eq.active or created_at=gte.2024-01-01 to narrow the result set.\n4. Set Order By (for example created_at DESC) plus Limit and Offset for predictable pagination.\n5. For a single record use Get a Row with a filter like id=eq.123.\n\n## Output\nReturn the matched rows as structured JSON. Note how many rows came back and surface the key fields each consumer needs.',
     },
     {
       name: 'upsert-record',
       description:
         'Insert a new Supabase row or update it if it already exists in one idempotent call.',
       content:
-        '# Upsert a Supabase Record\n\nWrite a record without first checking whether it exists, so repeated runs stay idempotent.\n\n## Steps\n1. Choose the Upsert a Row operation with the project ID, service role secret, and table.\n2. Provide the Data as a JSON object whose keys match the table columns, including the conflict key (such as id or email).\n3. Supabase inserts the row when the conflict key is new and updates the existing row otherwise.\n4. For a guaranteed new row use Create a Row instead; for a known existing row use Update a Row with a filter like id=eq.123.\n\n## Output\nConfirm whether the row was inserted or updated and report the resulting record fields back to the caller.',
+        '# Upsert a Supabase Record\n\nWrite a record without first checking whether it exists, so repeated runs stay idempotent.\n\n## Steps\n1. Choose the Upsert a Row operation with the project ID, secret key, and table.\n2. Provide the Data as a JSON object whose keys match the table columns, including the conflict key (such as id or email).\n3. Supabase inserts the row when the conflict key is new and updates the existing row otherwise.\n4. For a guaranteed new row use Create a Row instead; for a known existing row use Update a Row with a filter like id=eq.123.\n\n## Output\nConfirm whether the row was inserted or updated and report the resulting record fields back to the caller.',
     },
     {
       name: 'semantic-vector-search',
@@ -7932,7 +8107,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'invoke-edge-function',
       description: 'Call a deployed Supabase Edge Function over HTTP and use its JSON response.',
       content:
-        '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, service role secret, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
+        '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, secret key, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
     },
   ],
   tailscale: [

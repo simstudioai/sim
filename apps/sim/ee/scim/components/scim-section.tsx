@@ -11,6 +11,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSelect,
+  ChipSwitch,
   ChipTag,
   Expandable,
   ExpandableContent,
@@ -20,9 +21,11 @@ import {
 } from '@sim/emcn'
 import { Key } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type {
   ScimActivityEntry,
+  ScimConnectionSettingsInput,
   ScimConnectionView,
   ScimCredentialView,
 } from '@/lib/api/contracts/organization-scim'
@@ -50,8 +53,8 @@ import {
   useReconcileScimConnection,
   useRevokeScimCredential,
   useScimActivity,
-  useScimConnection,
 } from '@/ee/scim/hooks/scim'
+import { useScimConnection } from '@/hooks/queries/scim'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface ScimSectionProps {
@@ -166,6 +169,7 @@ interface ConnectionDetailsProps {
 }
 
 function ConnectionDetails({ organizationId, connection, active }: ConnectionDetailsProps) {
+  const { instanceOrganization } = useDeploymentShape()
   const configure = useConfigureScimConnection()
   const issueCredential = useIssueScimCredential()
   const revokeCredential = useRevokeScimCredential()
@@ -186,10 +190,10 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
   const pendingRevoke =
     connection.credentials.find((credential) => credential.id === pendingRevokeId) ?? null
 
-  async function handleToggleSetting(key: (typeof SETTING_TOGGLES)[number]['key'], value: boolean) {
+  /** Only the changed key is sent; the server merges it, so a concurrent edit elsewhere is not reverted. */
+  async function handleChangeSetting(settings: ScimConnectionSettingsInput) {
     try {
-      /** Only the changed key is sent; the server merges it, so a concurrent edit elsewhere is not reverted. */
-      await configure.mutateAsync({ organizationId, settings: { [key]: value } })
+      await configure.mutateAsync({ organizationId, settings })
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to update setting'))
     }
@@ -251,7 +255,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           </SettingRow>
 
           <SettingRow label='Status'>
-            <p className='text-[var(--text-muted)] text-small'>
+            <p className='text-small text-[var(--text-muted)]'>
               {connection.userCount} provisioned member{connection.userCount === 1 ? '' : 's'},{' '}
               {connection.groupCount} group{connection.groupCount === 1 ? '' : 's'}. Last request{' '}
               {formatRelative(connection.lastRequestAt)}; last reconciled{' '}
@@ -313,8 +317,8 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           </Chip>
         }
       >
-        <p className='text-[var(--text-muted)] text-caption'>
-          Control managed membership, first sign-in, and automatic group matching.
+        <p className='text-caption text-[var(--text-muted)]'>
+          Control managed membership and first sign-in.
         </p>
         <Expandable expanded={showRules}>
           <ExpandableContent id='scim-rules'>
@@ -323,16 +327,35 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                 <div key={toggle.key} className='flex items-center justify-between gap-4'>
                   <div className='flex flex-col gap-1'>
                     <Label htmlFor={`scim-${toggle.key}`}>{toggle.label}</Label>
-                    <p className='text-[var(--text-muted)] text-caption'>{toggle.description}</p>
+                    <p className='text-caption text-[var(--text-muted)]'>{toggle.description}</p>
                   </div>
                   <Switch
                     id={`scim-${toggle.key}`}
                     checked={connection.settings[toggle.key] ?? false}
-                    onCheckedChange={(checked) => void handleToggleSetting(toggle.key, checked)}
+                    onCheckedChange={(checked) =>
+                      void handleChangeSetting({ [toggle.key]: checked })
+                    }
                     disabled={configure.isPending}
                   />
                 </div>
               ))}
+              {!instanceOrganization && (
+                <div className='flex items-center justify-between gap-4'>
+                  <div className='flex flex-col gap-1'>
+                    <Label>Access for new members</Label>
+                    <p className='text-caption text-[var(--text-muted)]'>
+                      Search-only members have Sim Search and use no seat.
+                    </p>
+                  </div>
+                  <ChipSwitch
+                    value={connection.settings.defaultSeatClass ?? 'platform'}
+                    onChange={(defaultSeatClass) => void handleChangeSetting({ defaultSeatClass })}
+                    aria-label='Access for new directory members'
+                    options={SEAT_CLASS_OPTIONS}
+                    disabled={configure.isPending}
+                  />
+                </div>
+              )}
             </div>
           </ExpandableContent>
         </Expandable>
@@ -341,15 +364,9 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       <SettingsSection label='Group mappings'>
         <SettingRow
           label='Directory groups'
-          description='Map directory groups to permission groups, workspaces, or the organization admin role.'
+          description='Map directory groups to workspaces or the organization admin role. Use Grants to give a directory group extra capabilities.'
         >
-          <GroupMappings
-            organizationId={organizationId}
-            active={active}
-            autoMapByName={connection.settings.autoMapPermissionGroupsByName === true}
-            onReconcile={handleReconcile}
-            reconciling={reconcile.isPending}
-          />
+          <GroupMappings organizationId={organizationId} active={active} />
         </SettingRow>
       </SettingsSection>
 
@@ -382,7 +399,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
             title='Token'
             value={issuedSecret ?? ''}
             copyLabel='Copy token'
-            hint='Copy it into your identity provider now. Sim stores only a digest and cannot show it again.'
+            hint='Copy it now. You won’t see it again.'
           />
         </ChipModalBody>
         <ChipModalFooter
@@ -460,7 +477,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
           <div className='flex items-center justify-between gap-4'>
             <div className='flex flex-col gap-1'>
               <Label htmlFor='scim-enabled'>Enable directory provisioning</Label>
-              <p className='text-[var(--text-muted)] text-caption'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 Create, update, and deactivate members from your identity provider with SCIM 2.0.
               </p>
             </div>
@@ -476,7 +493,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
 
           {!enabled && (
             <div className='flex flex-wrap items-center justify-between gap-2'>
-              <p className='text-[var(--text-muted)] text-caption'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 Verify an email domain, then enable provisioning to connect your directory.
               </p>
               <Chip onClick={onOpenDomains}>Manage domains</Chip>

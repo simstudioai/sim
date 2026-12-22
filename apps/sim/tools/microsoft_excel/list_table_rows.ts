@@ -2,6 +2,7 @@ import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   EXCEL_LIST_PARAMS,
   EXCEL_PAGE_OUTPUTS,
+  EXCEL_RETRY_CONFIG,
   EXCEL_ROW_OUTPUT,
   EXCEL_TABLE_PARAM,
   EXCEL_WORKBOOK_PARAMS,
@@ -20,12 +21,13 @@ export const listTableRowsTool: ToolConfig<ExcelListRowsParams, ExcelRowsRespons
   version: '1.0.0',
   effect: 'read',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: { ...EXCEL_WORKBOOK_PARAMS, ...EXCEL_LIST_PARAMS, tableName: EXCEL_TABLE_PARAM },
   request: {
     url: (params) => excelPageUrl(`${excelTableUrl(params)}/rows`, params),
     method: 'GET',
     headers: excelHeaders,
+    retry: EXCEL_RETRY_CONFIG,
   },
   transformResponse: async (response) => {
     const data = await readExcelJson(response)

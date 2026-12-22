@@ -15,9 +15,9 @@ The Helm chart installs Sim's workloads; it does not create cloud resources. Pro
 | App, realtime, migrations, scheduled jobs | Deployed | Deployed by the chart |
 | PostgreSQL | One in-cluster pod on a 10 GiB volume | Managed PostgreSQL with `vector`: `postgresql.enabled: false` and `externalDatabase.*` |
 | Redis | One in-cluster pod | A managed cache, or keep the bundled one; it holds no committed data |
-| Object storage | None (pod filesystem) | Required: S3, Azure Blob, or GCS. See [Object storage](/platform/self-hosting/object-storage) |
+| Object storage | None (pod filesystem) | Required: S3, Azure Blob, or GCS. See [Object storage](/platform/self-hosting/storage#object-storage) |
 | Ingress controller and TLS | None | You install the controller and provide the certificate |
-| Remote sandbox | Off | A provider and its images, for Python, Shell, imported JavaScript, and Pi. See [Sandboxes](/platform/self-hosting/sandboxes) |
+| Remote sandbox | Off | A provider and its images, for Python, Shell, imported JavaScript, and Pi. See [Code sandboxes](/platform/self-hosting/sandboxes) |
 
 <Callout type="warn">
   The AWS and GCP examples enable `networkPolicy`, whose egress allows only the bundled pods, DNS, and port 443. When you move PostgreSQL or Redis out of the cluster, add their ports to `networkPolicy.egress` (or set `networkPolicy.allowExternalEgress: true`) in the same change. See [NetworkPolicy](/platform/self-hosting/security#networkpolicy).
@@ -39,10 +39,10 @@ Each tab names the chart's example values file. Fetch it at your chart's `helm-c
 | AWS Load Balancer Controller | ALB ingress |
 | ACM certificate | ALB discovers it from the ingress hosts, or pin it with `alb.ingress.kubernetes.io/certificate-arn`. ALB cannot use a Kubernetes TLS Secret |
 | RDS or Aurora PostgreSQL | Reachable from the cluster subnets |
-| S3 buckets | One per file purpose |
+| S3 buckets | Two: general and execution files. See [Object storage](/platform/self-hosting/storage#set-up-aws-s3) |
 | ElastiCache | Optional; the bundled Redis also works |
 
-**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes, except in GovCloud (below); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/sandboxes#amazon-eks-auto-mode)).
+**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [AWS (ALB ingress)](#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes, except in GovCloud (below); see [Kubernetes sandboxes](/platform/self-hosting/kubernetes-sandboxes). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/kubernetes-sandboxes#amazon-eks-auto-mode)).
 
 #### AWS GovCloud (US)
 
@@ -51,12 +51,35 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 | Area | Change |
 | --- | --- |
 | ARNs | Use the `aws-us-gov` partition in IAM policies, the IRSA role annotation, and the ACM certificate ARN |
-| Region | Set `AWS_REGION` and `AWS_SES_REGION` to your GovCloud Region. Bedrock follows `AWS_REGION` unless you set `AWS_BEDROCK_REGION` |
+| Region | Set `AWS_REGION` to your GovCloud Region, and `AWS_SES_REGION` too if you send email with SES. Bedrock follows `AWS_REGION` unless you set `AWS_BEDROCK_REGION` |
 | FIPS | Set `AWS_USE_FIPS_ENDPOINT=true`; every AWS client in Sim then uses FIPS endpoints, and a service without one in the Region fails. Leave `S3_ENDPOINT` unset, since it replaces the FIPS endpoint |
 | Images | Mirror them to ECR and set `global.imageRegistry` with `global.useRegistryForAllImages: true`; see [Air-gapped installs](/platform/self-hosting/kubernetes#air-gapped-installs) |
-| Not available | AWS Marketplace metering; leave `AWS_MARKETPLACE_PRODUCTS` unset |
 
-**Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles and the models they route to. Claude models resolve to their `us-gov.` profiles. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in `us-gov-west-1`.
+**Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles, the models they route to, and the foundation models called in-Region (`arn:aws-us-gov:bedrock:<region>::foundation-model/*` covers Titan and Nova). Models GovCloud serves through a cross-Region profile (current Claude models, GPT-5.6 Terra and Luna) resolve to their `us-gov.` profiles; the rest, such as the Nova models, are called in-Region by their model ID. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in your GovCloud Region.
+
+To put every model call on Bedrock, add these to the values you layer on `values-aws.yaml`, with your Region and ARNs. [Environment variables](/platform/self-hosting/environment-variables) explains each; on Compose, run `npx sim-setup add llm` and choose **AWS Bedrock only** to write them to `.env`.
+
+```yaml
+app:
+  env:
+    AWS_REGION: "us-gov-west-1"                 # Also the Bedrock Region in GovCloud
+    AWS_USE_FIPS_ENDPOINT: "true"
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"  # Sign with the IRSA role below
+    ALLOWED_MODEL_PROVIDERS: "bedrock"
+    DEFAULT_MODEL: "bedrock/anthropic.claude-sonnet-5-5"
+    KB_EMBEDDING_MODEL: "amazon.titan-embed-text-v2:0"
+    EMBEDDING_OUTPUT_DIMS: "1024"
+ingress:
+  annotations:
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws-us-gov:acm:us-gov-west-1:123456789012:certificate/your-cert-arn"
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws-us-gov:iam::123456789012:role/SimStudioServiceRole"
+```
+
+**Knowledge-base embeddings.** Amazon Titan Text Embeddings V2 is the text-embedding model Bedrock serves in both GovCloud Regions. Knowledge bases created before the switch keep their original model, and stop working once `ALLOWED_MODEL_PROVIDERS` leaves out its provider. To index large documents faster, raise your Titan quota in Service Quotas, then the [embedding rate limit](/platform/self-hosting/environment-variables#embedding-admission) settings to match.
+
+**Model providers.** With `ALLOWED_MODEL_PROVIDERS=bedrock`, every other provider, including providers added in later releases, is hidden and refused for models, embeddings, OCR, reranking, media reads and generation, and AI field generation (see [Allowed model providers](/platform/self-hosting/environment-variables#allowed-model-providers) for what each falls back to). It does not configure the Mothership's own models, or integration blocks that call other vendors, which `ALLOWED_INTEGRATIONS` governs.
 
 **Sandboxes.** [Nitro Sandboxes are not available in GovCloud](https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html), so use gVisor on a dedicated managed node group (not Auto Mode, whose nodes cannot be customized). Network policies alone do not contain sandboxes on the VPC CNI: it applies them seconds after a pod starts and can briefly drop them later. The chart's [`sandbox-node-eks-al2023.sh`](https://github.com/simstudioai/sim/blob/main/helm/sim/examples/sandbox-node-eks-al2023.sh) adds a firewall on the node itself, and turns gVisor on only once the firewall is loaded.
 
@@ -100,7 +123,7 @@ sandbox:
             cidr: 172.20.0.10/32
 ```
 
-**Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route every model to Bedrock in the same Region. The pods use the chart's ServiceAccount, so the IRSA role above covers them and no provider key is needed:
+**Chat.** [Run the Mothership](/platform/enterprise/mothership) in the cluster with the chart's `copilot` values and route every model to Bedrock in the same Region. The pods use the chart's ServiceAccount, so the IRSA role above covers them and no provider key is needed:
 
 ```yaml
 copilot:
@@ -116,7 +139,7 @@ copilot:
       COPILOT_SEARCH_MODEL: claude-sonnet-5-5
 ```
 
-Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Chat service](/platform/self-hosting/chat).
+Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Network access](/platform/enterprise/mothership#network-access).
 
   </Tab>
   <Tab value="Azure (AKS)">
@@ -128,11 +151,11 @@ Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; se
 | AKS cluster | Kubernetes 1.25 or later |
 | Ingress controller and certificates | For a controller that reads TLS Secrets, cert-manager with a ClusterIssuer can issue them |
 | Azure Database for PostgreSQL Flexible Server | Allow `vector` in `azure.extensions` |
-| Blob Storage containers | One per file purpose |
+| Blob Storage containers | Two: general and execution files. See [Object storage](/platform/self-hosting/storage#set-up-azure-blob-storage) |
 | Azure Managed Redis | Optional; choose a non-clustered or proxy configuration. Azure Cache for Redis is [retiring](https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq) |
 | GPU node pool | Only for Ollama; taint it `sku=gpu:NoSchedule` to match the example |
 
-**Identity.** Blob authenticates with an account key or connection string; Sim has no workload-identity path for Blob. Supply `AZURE_ACCOUNT_KEY` or `AZURE_CONNECTION_STRING` through an existing Secret or External Secrets. **Sandboxes.** AKS sandboxes run under Pod Sandboxing; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).
+**Identity.** Blob authenticates with an account key or connection string; Sim has no workload-identity path for Blob. Supply `AZURE_ACCOUNT_KEY` or `AZURE_CONNECTION_STRING` through an existing Secret or External Secrets. **Sandboxes.** AKS sandboxes run under Pod Sandboxing; see [Kubernetes sandboxes](/platform/self-hosting/kubernetes-sandboxes).
 
   </Tab>
   <Tab value="GCP (GKE)">
@@ -145,13 +168,99 @@ Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; se
 | Global static IP | The example references `simstudio-ip`; the chart does not create it |
 | ManagedCertificate | The example references `simstudio-ssl-cert`; create it before the first deploy and keep `ingress.tls.enabled: false` |
 | Cloud SQL for PostgreSQL | Enable `vector` |
-| GCS buckets | One per file purpose; each falls back to the general bucket |
+| GCS bucket | One; per-purpose buckets are optional |
 | Memorystore | Optional; the bundled Redis also works |
 
-**Identity.** Grant the Google service account object access to the buckets and `roles/iam.serviceAccountTokenCreator` on itself, or signed upload URLs fail; see [Object storage](/platform/self-hosting/object-storage#set-up-google-cloud-storage). **Timeouts.** The load balancer closes WebSockets after 30 seconds by default; see [GKE](/platform/self-hosting/networking#gke-gce-ingress). **Sandboxes.** GKE sandboxes run under GKE Sandbox (gVisor); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).
+**Identity.** Grant the Google service account object access to the buckets and `roles/iam.serviceAccountTokenCreator` on itself, or signed upload URLs fail; see [Object storage](/platform/self-hosting/storage#set-up-google-cloud-storage). **Timeouts.** The load balancer closes WebSockets after 30 seconds by default; see [GKE (GCE ingress)](#gke-gce-ingress). **Sandboxes.** GKE sandboxes run under GKE Sandbox (gVisor); see [Kubernetes sandboxes](/platform/self-hosting/kubernetes-sandboxes).
 
   </Tab>
 </Tabs>
+
+## Cloud load balancers
+
+Cloud load balancers time out idle connections sooner than WebSockets and streamed responses need. The ingress examples below also drop the chart's default ingress-nginx annotation with `null`. The general proxy settings are in [Networking](/platform/self-hosting/networking).
+
+### GKE (GCE ingress)
+
+<Callout type="warn">
+  The GCE load balancer defaults to a **30-second backend timeout**, which closes every WebSocket every 30 seconds. Fix it with a `BackendConfig` on the realtime Service.
+</Callout>
+
+```yaml
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: sim-realtime-backendconfig
+  namespace: simstudio
+spec:
+  timeoutSec: 3600
+  connectionDraining:
+    drainingTimeoutSec: 60
+```
+
+The chart renders no Service annotations (`realtime.service` accepts only `type`, `port`, and `targetPort`), so annotate the realtime Service directly:
+
+```bash
+kubectl annotate service -n '<namespace>' \
+  -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component=realtime' \
+  cloud.google.com/backend-config='{"default": "sim-realtime-backendconfig"}'
+```
+
+Re-apply it after any `helm upgrade` that recreates the Service, or manage the annotation with a kustomize patch so it survives.
+
+TLS on GKE typically uses a **ManagedCertificate** and a global static IP, which the example values reference but the chart **does not create**. Create both before the first deploy:
+
+```bash
+gcloud compute addresses create simstudio-ip --global
+```
+
+```yaml
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: simstudio-ssl-cert
+  namespace: simstudio
+spec:
+  domains:
+    - sim.yourdomain.com
+```
+
+```yaml
+ingress:
+  className: ""
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null
+    kubernetes.io/ingress.class: "gce"
+    kubernetes.io/ingress.global-static-ip-name: "simstudio-ip"
+    networking.gke.io/managed-certificates: "simstudio-ssl-cert"
+    kubernetes.io/ingress.allow-http: "false"
+  # TLS comes from the ManagedCertificate — leaving the chart's secret-based
+  # TLS on makes the ingress reference a Secret that does not exist.
+  tls:
+    enabled: false
+```
+
+GKE requires the `kubernetes.io/ingress.class: gce` annotation; it does not use `ingressClassName` for this controller. Certificate and load-balancer provisioning can take an hour or more. Check `kubectl describe managedcertificate -n simstudio simstudio-ssl-cert` for `CertificateStatus: Active`. See [Google's secure Ingress guide](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/secure-traffic-management).
+
+### AWS (ALB ingress)
+
+```yaml
+ingress:
+  className: alb
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:..."
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
+```
+
+ALB defaults to a 60-second **idle** timeout; raise it for connections that can stay idle longer. See [ALB attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html).
+
+### Azure (Application Gateway)
+
+Application Gateway's backend request timeout defaults to **20 seconds**; raise it for long-running responses. See [Azure backend settings](https://learn.microsoft.com/en-us/azure/application-gateway/configuration-http-settings). For another AKS ingress controller, configure its corresponding stream, body-size, and timeout settings.
 
 ## Managed PostgreSQL
 
@@ -164,4 +273,4 @@ The database must have the `vector` extension available and let the migration us
 | Azure Database for PostgreSQL Flexible Server | [Allow `vector`](https://learn.microsoft.com/en-us/azure/postgresql/extensions/how-to-allow-extensions) in `azure.extensions`, then enable it |
 | Supabase / Neon | Enable [`vector`](https://neon.com/docs/extensions/pgvector) in the database Sim uses |
 
-Point Helm at it with [`externalDatabase`](/platform/self-hosting/kubernetes#external-database), or Compose with an [overlay](/platform/self-hosting/docker#external-postgresql-and-redis). Behind a transaction pooler such as PgBouncer, give migrations a direct URL; see [Migration environment](/platform/self-hosting/upgrades#migration-environment).
+Point Helm at it with [`externalDatabase`](/platform/self-hosting/kubernetes#external-database), or Compose with an [overlay](/platform/self-hosting/docker#external-postgresql-and-redis). Behind a transaction pooler such as PgBouncer, give migrations a direct URL; see [Migration reference](/platform/self-hosting/upgrades#migration-environment).

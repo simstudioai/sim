@@ -6,7 +6,7 @@ import { angleToDeg, emuToPx } from '../../parser/units'
 import type { SafeXmlNode } from '../../parser/xml-parser'
 import { type BaseNodeData, parseBaseProps } from './base-node'
 
-interface TextRun {
+export interface TextRun {
   text: string
   /** @internal Raw XML node — opaque to consumers. Use serializePresentation() for JSON-safe data. */
   properties?: SafeXmlNode

@@ -69,7 +69,7 @@ const v1AuditLogEntrySchema = z.object({
 })
 
 /**
- * Admin audit-log entry. Mirrors `toAdminAuditLog` in `app/api/v1/admin/types.ts`,
+ * Admin audit-log entry. Mirrors `toAdminAuditLog` in `lib/admin/audit-logs/application.ts`,
  * which additionally exposes `ipAddress`/`userAgent`.
  */
 const adminV1AuditLogEntrySchema = v1AuditLogEntrySchema.extend({

@@ -1,3 +1,4 @@
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   providersConversationHistoryMock,
@@ -9,7 +10,7 @@ import {
 } from '@sim/testing/mocks/providers-models.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockSend = vi.fn()
 const capturedRequestHistories = vi.hoisted(() => [] as unknown[])
@@ -18,7 +19,10 @@ const mockGetAwsCredentials = vi.hoisted(() => vi.fn(() => 'deployment-credentia
 
 vi.mock('@/providers/conversation-history', () => providersConversationHistoryMock)
 
-vi.mock('@/lib/core/config/aws', () => ({ getAwsCredentials: mockGetAwsCredentials }))
+vi.mock('@/lib/core/config/aws', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/aws')>()),
+  getAwsCredentials: mockGetAwsCredentials,
+}))
 
 vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
   BedrockRuntimeClient: vi.fn().mockImplementation(
@@ -30,19 +34,14 @@ vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
   ConverseStreamCommand: vi.fn(),
 }))
 
-vi.mock('@/providers/bedrock/utils', () => ({
+vi.mock('@/providers/bedrock/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/providers/bedrock/utils')>()),
   getBedrockInferenceProfileId: vi
     .fn()
     .mockReturnValue('us.anthropic.claude-3-5-sonnet-20241022-v2:0'),
   checkForForcedToolUsage: vi.fn(),
   createReadableStreamFromBedrockStream: vi.fn(),
   generateToolUseId: vi.fn().mockReturnValue('tool-1'),
-  getBedrockBaseModelId: (model: string) => model.replace(/^bedrock\//i, ''),
-  getBedrockStreamError: vi.fn().mockReturnValue(null),
-  // The mocked inference profile above is a Claude model, which supports it.
-  supportsToolResultStatus: vi.fn().mockReturnValue(true),
-  toBedrockConversationUsage: (usage?: { inputTokens: number; outputTokens: number }) =>
-    usage ? { input: usage.inputTokens, output: usage.outputTokens } : undefined,
 }))
 
 vi.mock('@/providers/models', () => providersModelsMock)
@@ -56,6 +55,7 @@ import type { StreamingExecution } from '@/executor/types'
 import { bedrockProvider } from '@/providers/bedrock/index'
 import { clearProviderClientCacheForTests } from '@/providers/client-cache'
 import { getModelCapabilities, isKnownModelId } from '@/providers/models'
+import type { ProviderResponse } from '@/providers/types'
 import { prepareToolsWithUsageControl } from '@/providers/utils'
 
 providersModelsMockFns.mockGetModelCapabilities.mockReturnValue({ temperature: { min: 0, max: 1 } })
@@ -90,6 +90,7 @@ toolsMockFns.mockExecuteTool.mockResolvedValue({ success: true, output: false })
 
 describe('bedrockProvider credential handling', () => {
   beforeEach(() => {
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
     capturedRequestHistories.length = 0
     clearProviderClientCacheForTests()
     mockGetAwsCredentials.mockClear()
@@ -98,6 +99,8 @@ describe('bedrockProvider credential handling', () => {
       usage: { inputTokens: 10, outputTokens: 5 },
     })
   })
+
+  afterEach(resetEnvFlagsMock)
 
   const baseRequest = {
     model: 'us.anthropic.claude-3-5-sonnet-20241022-v2:0',
@@ -176,6 +179,73 @@ describe('bedrockProvider credential handling', () => {
       )
     } finally {
       resetEnvMock()
+    }
+  })
+
+  it('signs a call with no keys or saved credential with the deployment credentials once lent', async () => {
+    await bedrockProvider.executeRequest(baseRequest)
+
+    expect(mockGetAwsCredentials).toHaveBeenCalled()
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+      expect.objectContaining({ credentials: 'deployment-credential-chain' })
+    )
+  })
+
+  it('refuses a call with no keys or saved credential on a self-hosted deployment that does not lend its AWS credentials', async () => {
+    setEnvFlags({ isHosted: false, isBedrockDeploymentCredentialsEnabled: false })
+
+    await expect(bedrockProvider.executeRequest(baseRequest)).rejects.toThrow(
+      'This deployment does not lend its AWS credentials to Bedrock calls'
+    )
+    expect(mockGetAwsCredentials).not.toHaveBeenCalled()
+    expect(mockSend).not.toHaveBeenCalled()
+
+    await bedrockProvider.executeRequest({
+      ...baseRequest,
+      bedrockAccessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      bedrockSecretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    })
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        credentials: expect.objectContaining({ accessKeyId: 'AKIAIOSFODNN7EXAMPLE' }),
+      })
+    )
+  })
+
+  it('keeps the AWS error as the cause of the provider error, so callers can tell a credential failure', async () => {
+    const awsError = Object.assign(new Error('Could not load credentials from any providers'), {
+      name: 'CredentialsProviderError',
+    })
+    mockSend.mockRejectedValueOnce(awsError)
+
+    const failure = await bedrockProvider.executeRequest(baseRequest).catch((error) => error)
+
+    expect(failure).toBeInstanceOf(Error)
+    expect(failure.name).toBe('ProviderError')
+    expect(failure.cause).toBe(awsError)
+  })
+
+  /** On hosted Sim the deployment's AWS account is Sim's, so Bedrock never falls back to it. */
+  it('refuses a call with no keys or saved credential on hosted Sim, and keeps keyed calls working', async () => {
+    setEnvFlags({ isHosted: true })
+    try {
+      await expect(bedrockProvider.executeRequest(baseRequest)).rejects.toThrow(
+        'AWS Bedrock needs your AWS access keys or a saved AWS credential'
+      )
+      expect(mockGetAwsCredentials).not.toHaveBeenCalled()
+
+      await bedrockProvider.executeRequest({
+        ...baseRequest,
+        bedrockAccessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+        bedrockSecretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      })
+      expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          credentials: expect.objectContaining({ accessKeyId: 'AKIAIOSFODNN7EXAMPLE' }),
+        })
+      )
+    } finally {
+      resetEnvFlagsMock()
     }
   })
 
@@ -515,5 +585,387 @@ describe('bedrockProvider credential handling', () => {
         turn: 'final',
       },
     })
+  })
+})
+
+describe('bedrockProvider Claude prompt caching and thinking', () => {
+  const lookupTool = {
+    id: 'lookup',
+    name: 'lookup',
+    description: 'Lookup',
+    params: {},
+    parameters: { type: 'object', properties: {}, required: [] },
+  }
+  const preparedLookup = {
+    tools: [
+      {
+        name: 'lookup',
+        description: 'Lookup',
+        input_schema: { type: 'object', properties: {}, required: [] },
+      },
+    ],
+    toolChoice: 'auto' as const,
+    forcedTools: [],
+    hasFilteredTools: false,
+  }
+  const budgetThinking = { levels: ['low', 'medium', 'high'], streamed: 'summary' }
+  const adaptiveThinking = {
+    levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    streamed: 'summary',
+  }
+
+  const lastPayload = () => vi.mocked(ConverseCommand).mock.calls.at(-1)?.[0]
+
+  beforeEach(() => {
+    /** These requests carry no keys; the deployment lends its AWS credentials to them. */
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+    vi.mocked(ConverseCommand).mockClear()
+    mockSend.mockReset()
+    mockSend.mockResolvedValue({
+      output: { message: { content: [{ text: 'response' }] } },
+      stopReason: 'end_turn',
+      usage: { inputTokens: 10, outputTokens: 5 },
+    })
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => null)
+    providersModelsMockFns.mockGetMaxOutputTokensForModel.mockImplementation(() => 64000)
+  })
+
+  afterEach(resetEnvFlagsMock)
+
+  it('places cache points after the system prompt and tools for a Claude model that supports caching', async () => {
+    vi.mocked(getModelCapabilities).mockReturnValueOnce({
+      promptCaching: { minimumCacheableTokens: 512 },
+    })
+    vi.mocked(prepareToolsWithUsageControl).mockReturnValueOnce(preparedLookup)
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-sonnet-5-5',
+      systemPrompt: 'You are helpful.',
+      messages: [{ role: 'user', content: 'Hello' }],
+      promptCaching: true,
+      tools: [lookupTool],
+    })
+
+    const payload = lastPayload()
+    expect(payload?.system).toEqual([
+      { text: 'You are helpful.' },
+      { cachePoint: { type: 'default' } },
+    ])
+    expect(payload?.toolConfig?.tools).toEqual([
+      expect.objectContaining({ toolSpec: expect.objectContaining({ name: 'lookup' }) }),
+      { cachePoint: { type: 'default' } },
+    ])
+    expect(payload?.messages).toEqual([{ role: 'user', content: [{ text: 'Hello' }] }])
+  })
+
+  it('sends no cache points when the model declares no caching or the caller did not opt in', async () => {
+    vi.mocked(getModelCapabilities).mockReturnValueOnce({ maxOutputTokens: 64000 })
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-opus-4-1-20250805-v1:0',
+      systemPrompt: 'You are helpful.',
+      messages: [{ role: 'user', content: 'Hello' }],
+      promptCaching: true,
+    })
+    expect(lastPayload()?.system).toEqual([{ text: 'You are helpful.' }])
+
+    vi.mocked(getModelCapabilities).mockReturnValueOnce({
+      promptCaching: { minimumCacheableTokens: 512 },
+    })
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-sonnet-5-5',
+      systemPrompt: 'You are helpful.',
+      messages: [{ role: 'user', content: 'Hello' }],
+    })
+    expect(lastPayload()?.system).toEqual([{ text: 'You are helpful.' }])
+  })
+
+  it('reports cache reads and writes from a Converse response in block tokens', async () => {
+    mockSend.mockResolvedValueOnce({
+      output: { message: { content: [{ text: 'response' }] } },
+      stopReason: 'end_turn',
+      usage: {
+        inputTokens: 10,
+        outputTokens: 5,
+        cacheReadInputTokens: 300,
+        cacheWriteInputTokens: 40,
+      },
+    })
+
+    const result = (await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-sonnet-5-5',
+      messages: [{ role: 'user', content: 'Hello' }],
+    })) as ProviderResponse
+
+    expect(result.tokens).toEqual({
+      input: 10,
+      output: 5,
+      total: 355,
+      cacheRead: 300,
+      cacheWrite: 40,
+    })
+  })
+
+  it('sends a budget within max tokens and drops temperature for extended thinking', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => budgetThinking)
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0',
+      messages: [{ role: 'user', content: 'Hello' }],
+      temperature: 0.4,
+      maxTokens: 1000,
+      thinkingLevel: 'medium',
+    })
+
+    expect(lastPayload()).toMatchObject({
+      additionalModelRequestFields: { thinking: { type: 'enabled', budget_tokens: 8192 } },
+      inferenceConfig: { maxTokens: 12288 },
+    })
+    expect(lastPayload()?.inferenceConfig).not.toHaveProperty('temperature')
+  })
+
+  it('sends adaptive thinking with effort and summarized display on agent-events runs', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-opus-5-5',
+      messages: [{ role: 'user', content: 'Hello' }],
+      thinkingLevel: 'high',
+      agentEvents: true,
+    })
+
+    expect(lastPayload()?.additionalModelRequestFields).toEqual({
+      thinking: { type: 'adaptive', display: 'summarized' },
+      output_config: { effort: 'high' },
+    })
+    expect(lastPayload()?.inferenceConfig).toEqual({ maxTokens: 64000 })
+  })
+
+  it('relaxes a forced tool to auto while thinking is on', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
+    vi.mocked(prepareToolsWithUsageControl).mockReturnValueOnce({
+      ...preparedLookup,
+      toolChoice: { type: 'tool', name: 'lookup' },
+      forcedTools: ['lookup'],
+    })
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-opus-4-8',
+      messages: [{ role: 'user', content: 'Hello' }],
+      thinkingLevel: 'high',
+      tools: [{ ...lookupTool, usageControl: 'force' }],
+    })
+
+    expect(lastPayload()?.toolConfig?.toolChoice).toEqual({ auto: {} })
+  })
+
+  it('surfaces signed reasoning in the trace and replays it on the next tool turn', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
+    vi.mocked(prepareToolsWithUsageControl).mockReturnValueOnce(preparedLookup)
+    const reasoning = {
+      reasoningContent: { reasoningText: { text: 'Look it up first.', signature: 'sig-1' } },
+    }
+    mockSend
+      .mockResolvedValueOnce({
+        output: {
+          message: {
+            content: [reasoning, { toolUse: { toolUseId: 'tool-1', name: 'lookup', input: {} } }],
+          },
+        },
+        stopReason: 'tool_use',
+        usage: { inputTokens: 1, outputTokens: 1 },
+      })
+      .mockResolvedValueOnce({
+        output: { message: { content: [{ text: 'found it' }] } },
+        stopReason: 'end_turn',
+        usage: { inputTokens: 2, outputTokens: 2 },
+      })
+
+    const result = (await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-opus-5-5',
+      messages: [{ role: 'user', content: 'Hello' }],
+      thinkingLevel: 'high',
+      tools: [lookupTool],
+    })) as ProviderResponse
+
+    expect(result.content).toBe('found it')
+    expect(vi.mocked(ConverseCommand).mock.calls[1][0].messages?.[1]).toEqual({
+      role: 'assistant',
+      content: [reasoning, { toolUse: { toolUseId: 'tool-1', name: 'lookup', input: {} } }],
+    })
+    expect(vi.mocked(ConverseCommand).mock.calls[1][0].additionalModelRequestFields).toEqual({
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high' },
+    })
+    expect(result.timing?.timeSegments?.[0]?.thinkingContent).toBe('Look it up first.')
+  })
+
+  it('never sends native structured output together with a thinking effort', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
+    providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => true)
+    const schema = {
+      type: 'object',
+      properties: { answer: { type: 'string' } },
+      required: ['answer'],
+    }
+    const structuredRequest = {
+      model: 'bedrock/anthropic.claude-opus-5-5',
+      messages: [{ role: 'user' as const, content: 'Hello' }],
+      responseFormat: { name: 'answer', schema },
+    }
+    try {
+      await bedrockProvider.executeRequest(structuredRequest)
+      expect(lastPayload()?.outputConfig).toBeDefined()
+
+      vi.mocked(ConverseCommand).mockClear()
+      await bedrockProvider.executeRequest({ ...structuredRequest, thinkingLevel: 'high' })
+
+      const payloads = vi.mocked(ConverseCommand).mock.calls.map(([payload]) => payload)
+      expect(payloads.length).toBeGreaterThan(0)
+      for (const payload of payloads) {
+        expect(payload.outputConfig).toBeUndefined()
+        expect(payload.additionalModelRequestFields).toMatchObject({
+          output_config: { effort: 'high' },
+        })
+      }
+      expect(
+        lastPayload()
+          ?.system?.map((block) => block.text)
+          .join('\n')
+      ).toContain(JSON.stringify(schema))
+    } finally {
+      providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => false)
+    }
+  })
+
+  it('ends on the forced structured_output call instead of running it as a tool', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => ({
+      ...adaptiveThinking,
+      forcedToolUse: true,
+    }))
+    providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => true)
+    mockSend.mockResolvedValueOnce({
+      output: {
+        message: {
+          content: [
+            { text: 'Here is the answer.' },
+            {
+              toolUse: {
+                toolUseId: 'structured-1',
+                name: 'structured_output',
+                input: { answer: 'formatted' },
+              },
+            },
+          ],
+        },
+      },
+      stopReason: 'tool_use',
+      usage: { inputTokens: 3, outputTokens: 3 },
+    })
+    try {
+      const result = (await bedrockProvider.executeRequest({
+        model: 'bedrock/anthropic.claude-haiku-5-5',
+        messages: [{ role: 'user', content: 'Hello' }],
+        thinkingLevel: 'high',
+        responseFormat: {
+          name: 'answer',
+          schema: {
+            type: 'object',
+            properties: { answer: { type: 'string' } },
+            required: ['answer'],
+          },
+        },
+      })) as ProviderResponse
+
+      expect(mockSend).toHaveBeenCalledTimes(1)
+      expect(lastPayload()?.toolConfig?.toolChoice).toEqual({ tool: { name: 'structured_output' } })
+      expect(result.content).toBe('{\n  "answer": "formatted"\n}')
+      expect(result.toolCalls).toBeUndefined()
+    } finally {
+      providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => false)
+    }
+  })
+
+  it('caches the system prompt but not a lone structured_output tool', async () => {
+    vi.mocked(getModelCapabilities).mockReturnValueOnce({
+      promptCaching: { minimumCacheableTokens: 512 },
+    })
+    mockSend.mockResolvedValueOnce({
+      output: {
+        message: {
+          content: [
+            {
+              toolUse: {
+                toolUseId: 'structured-1',
+                name: 'structured_output',
+                input: { answer: 'formatted' },
+              },
+            },
+          ],
+        },
+      },
+      stopReason: 'tool_use',
+      usage: { inputTokens: 3, outputTokens: 3 },
+    })
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-sonnet-5-5',
+      systemPrompt: 'You are helpful.',
+      messages: [{ role: 'user', content: 'Hello' }],
+      promptCaching: true,
+      responseFormat: {
+        name: 'answer',
+        schema: { type: 'object', properties: { answer: { type: 'string' } } },
+      },
+    })
+
+    const payload = lastPayload()
+    expect(payload?.system).toEqual([
+      { text: 'You are helpful.' },
+      { cachePoint: { type: 'default' } },
+    ])
+    expect(payload?.toolConfig?.tools).toEqual([
+      expect.objectContaining({ toolSpec: expect.objectContaining({ name: 'structured_output' }) }),
+    ])
+  })
+
+  it('runs a Claude block with no saved thinking level exactly as before', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => ({
+      ...adaptiveThinking,
+      default: 'medium',
+    }))
+
+    for (const thinkingLevel of [undefined, '']) {
+      await bedrockProvider.executeRequest({
+        model: 'bedrock/anthropic.claude-sonnet-4-6',
+        messages: [{ role: 'user', content: 'Hello' }],
+        temperature: 0.4,
+        thinkingLevel,
+      })
+      const payload = lastPayload()
+      expect(payload).not.toHaveProperty('additionalModelRequestFields')
+      expect(payload?.inferenceConfig).toEqual({ temperature: 0.4 })
+    }
+  })
+
+  it('leaves a non-Claude model request unchanged when thinking and caching are asked for', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
+    vi.mocked(getModelCapabilities).mockReturnValueOnce({
+      temperature: { min: 0, max: 1 },
+      promptCaching: { minimumCacheableTokens: 1024 },
+    })
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/openai.gpt-6.1-sol',
+      systemPrompt: 'You are helpful.',
+      messages: [{ role: 'user', content: 'Hello' }],
+      temperature: 0.3,
+      thinkingLevel: 'high',
+      promptCaching: true,
+    })
+
+    const payload = lastPayload()
+    expect(payload).not.toHaveProperty('additionalModelRequestFields')
+    expect(payload?.inferenceConfig).toEqual({ temperature: 0.3 })
+    expect(payload?.system).toEqual([{ text: 'You are helpful.' }])
   })
 })

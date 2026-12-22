@@ -1,5 +1,9 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import {
+  requirePrincipalSubjectUserId,
+  resolvePrincipalAuditAttribution,
+} from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
+import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
 import {
   type ExecuteSelectorRequest,
   selectorContextSchema,
@@ -11,6 +15,7 @@ import { requireOrganizationMembership } from '@/lib/core/application/organizati
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   SELECTOR_DELEGATION_AUDIENCE,
   selectorOperations,
@@ -36,15 +41,25 @@ import { resolveSelectorReferences } from '@/lib/selectors/server/references'
 import { getServerSelectorAttachment } from '@/lib/selectors/server/registry'
 import { sanitizeSelectorResult } from '@/lib/selectors/server/sanitize'
 import type { ResolvedSelectorReference, SelectorPrincipal } from '@/lib/selectors/server/types'
-import type { SelectorExecutionResult, SelectorRequest } from '@/lib/selectors/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
+import type {
+  SelectorDetailsResult,
+  SelectorExecutionResult,
+  SelectorRequest,
+} from '@/lib/selectors/types'
 
 const logger = createLogger('ExecuteSelector')
+
+/** Provider lookups one batched detail request runs at once. */
+const DETAIL_LOOKUP_CONCURRENCY = 5
 
 export interface ExecuteSelectorInput extends ExecuteSelectorRequest {
   signal?: AbortSignal
   auditRequest?: CredentialAuditRequest
 }
+
+type SingleSelectorInput = Omit<ExecuteSelectorInput, 'request'> & { request: SelectorRequest }
+
+type ExecuteSelectorResult = SelectorExecutionResult | SelectorDetailsResult
 
 function validateAuthorizedInput(
   input: ExecuteSelectorInput,
@@ -55,7 +70,7 @@ function validateAuthorizedInput(
     throw new SelectorContextUnavailableError()
   }
 
-  if (input.request.kind === 'detail' && !manifest.supportsDetail) {
+  if (input.request.kind !== 'list' && !manifest.supportsDetail) {
     throw new SelectorContextUnavailableError()
   }
   if (
@@ -131,7 +146,7 @@ function getReferencedDetailResolvedId(input: {
 
 async function executeAuthorizedSelector(args: {
   principal: SelectorPrincipal
-  input: ExecuteSelectorInput
+  input: SingleSelectorInput
   context: SelectorApplicationContext
 }): Promise<SelectorExecutionResult> {
   const startedAt = Date.now()
@@ -199,7 +214,9 @@ async function executeAuthorizedSelector(args: {
     })
 
     const credentialAccess = credential?.access
-    const credentialResourceId = credentialAccess?.resolvedCredentialId
+    const credentialResourceId = credential?.organization
+      ? credential.suppliedId
+      : (credentialAccess?.workspaceCredentialId ?? credentialAccess?.resolvedCredentialId)
     let credentialUseRecorded = false
     const recordCredentialUse =
       attachment.auditCredentialUse && credentialResourceId
@@ -208,11 +225,14 @@ async function executeAuthorizedSelector(args: {
             credentialUseRecorded = true
             recordCredentialAccess({
               actorId: requirePrincipalSubjectUserId(args.principal),
+              attribution: resolvePrincipalAuditAttribution(args.principal),
               workspaceId: args.context.workspaceId ?? null,
+              organizationId,
               resourceId: credentialResourceId,
               providerId: credential?.providerId ?? providerId,
               credentialType:
-                credentialAccess?.credentialType === 'service_account'
+                (credential?.credentialType ?? credentialAccess?.credentialType) ===
+                'service_account'
                   ? 'service_account'
                   : 'oauth',
               auditRequest: args.input.auditRequest,
@@ -307,11 +327,57 @@ async function executeAuthorizedSelector(args: {
   }
 }
 
+/**
+ * Runs a batched detail request as one authorized `detail` lookup per id, so every id gets the
+ * same reference, credential, integration, and sanitization checks a single request does. One
+ * id's failure is reported for that id alone; when every id fails, the first failure is thrown
+ * so a shared refusal (connection, integration, rate limit) keeps its own status.
+ */
+async function executeAuthorizedSelectorRequest(args: {
+  principal: SelectorPrincipal
+  input: ExecuteSelectorInput
+  context: SelectorApplicationContext
+}): Promise<ExecuteSelectorResult> {
+  const { request } = args.input
+  if (request.kind !== 'details') {
+    return executeAuthorizedSelector({ ...args, input: { ...args.input, request } })
+  }
+  const ids = [...new Set(request.ids)]
+  const outcomes = await mapSettledWithConcurrency(ids, DETAIL_LOOKUP_CONCURRENCY, async (id) => {
+    args.input.signal?.throwIfAborted()
+    const result = await executeAuthorizedSelector({
+      ...args,
+      input: { ...args.input, request: { kind: 'detail', id } },
+    })
+    if (result.kind !== 'detail') throw new Error('Selector returned an unexpected result')
+    return result.item
+  })
+  args.input.signal?.throwIfAborted()
+  const firstOutcome = outcomes[0]
+  if (
+    firstOutcome?.status === 'rejected' &&
+    outcomes.every((outcome) => outcome.status === 'rejected')
+  ) {
+    throw firstOutcome.reason
+  }
+  return {
+    kind: 'details',
+    results: ids.map((id, index) => {
+      const outcome = outcomes[index]
+      if (outcome.status === 'fulfilled') return { id, item: outcome.value }
+      return outcome.reason instanceof SelectorOptionsUnavailableError &&
+        outcome.reason.status === 429
+        ? { id, failed: true as const, status: 429 as const }
+        : { id, failed: true as const }
+    }),
+  }
+}
+
 const executeWorkspaceSelector = defineAuthorizedWorkspaceUseCase<
   typeof selectorOperations.execute,
   ExecuteSelectorInput,
   WorkspaceSelectorApplicationContext,
-  SelectorExecutionResult
+  ExecuteSelectorResult
 >({
   operation: selectorOperations.execute,
   resolveContext: async ({
@@ -330,14 +396,14 @@ const executeWorkspaceSelector = defineAuthorizedWorkspaceUseCase<
     delegation: { audience: SELECTOR_DELEGATION_AUDIENCE, isWithinScope: () => true },
   },
   authorizeResource: ({ input, context }) => validateAuthorizedInput(input, context),
-  execute: executeAuthorizedSelector,
+  execute: executeAuthorizedSelectorRequest,
 })
 
 /** Organization pickers use the admin's scoped connection without a workspace context. */
 export const executeSelector: OperationUseCase<
   typeof selectorOperations.execute,
   ExecuteSelectorInput,
-  SelectorExecutionResult
+  ExecuteSelectorResult
 > = {
   operation: selectorOperations.execute,
   delegationAudience: executeWorkspaceSelector.delegationAudience,
@@ -366,6 +432,6 @@ export const executeSelector: OperationUseCase<
     })
     validateAuthorizedInput(args.input, context)
     const executionArgs = { principal: args.principal, input: args.input, context }
-    return withResourceOutboundScope(context, () => executeAuthorizedSelector(executionArgs))
+    return withResourceOutboundScope(context, () => executeAuthorizedSelectorRequest(executionArgs))
   },
 }

@@ -108,15 +108,13 @@ describe('live resource effects', () => {
   /** A server whose stored resources the effects below have already changed. */
   function serverChat() {
     let stored = [kept, dropped]
-    const reads = vi.fn(
-      async (): Promise<MothershipChatHistory> => ({
-        id: 'chat-1',
-        title: null,
-        messages: [],
-        activeStreamId: 'stream-1',
-        resources: stored,
-      })
-    )
+    const reads = vi.fn(async (): Promise<MothershipChatHistory> => ({
+      id: 'chat-1',
+      title: null,
+      messages: [],
+      activeStreamId: 'stream-1',
+      resources: stored,
+    }))
     return { reads, persistEffects: () => (stored = [kept, created]) }
   }
 
@@ -184,9 +182,11 @@ describe('live resource effects', () => {
 
 describe('recovered resource events', () => {
   const detailKey = mothershipChatKeys.detail('chat-1')
-  const tables = ['tbl-1', 'tbl-2', 'tbl-3'].map(
-    (id): MothershipResource => ({ type: 'table', id, title: id })
-  )
+  const tables = ['tbl-1', 'tbl-2', 'tbl-3'].map((id): MothershipResource => ({
+    type: 'table',
+    id,
+    title: id,
+  }))
 
   function replayed(resource: MothershipResource, seq: number): ResourceEvent {
     return {
@@ -199,15 +199,13 @@ describe('recovered resource events', () => {
   /** A mounted chat whose every read returns the resources stored when the read began. */
   function mountedChat(queryClient: QueryClient, { cached = true, hangFirstRead = false } = {}) {
     const server = { stored: [] as MothershipResource[] }
-    const reads = vi.fn(
-      async (): Promise<MothershipChatHistory> => ({
-        id: 'chat-1',
-        title: null,
-        messages: [],
-        activeStreamId: 'stream-1',
-        resources: [...server.stored],
-      })
-    )
+    const reads = vi.fn(async (): Promise<MothershipChatHistory> => ({
+      id: 'chat-1',
+      title: null,
+      messages: [],
+      activeStreamId: 'stream-1',
+      resources: [...server.stored],
+    }))
     if (hangFirstRead) reads.mockImplementationOnce(() => new Promise(() => {}))
     if (cached) {
       queryClient.setQueryData(detailKey, {

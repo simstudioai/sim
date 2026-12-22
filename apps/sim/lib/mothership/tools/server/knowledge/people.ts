@@ -5,7 +5,7 @@ import { getValidationErrorMessage } from '@/lib/api/server/validation'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { executeCopilotPeopleRead } from '@/lib/mothership/application/execute-people-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { findDirectoryPeople, readDirectoryPerson } from '@/lib/people/directory-lookup'
+import { searchDirectoryPeople } from '@/lib/people/directory-lookup'
 
 const logger = createLogger('SearchPeopleTool')
 
@@ -23,11 +23,9 @@ export const searchPeopleServerTool: BaseServerTool = {
         message: 'The People directory is available only in organization conversations.',
       }
     try {
-      const { personId, ...filters } = searchPeopleInputSchema.parse(raw)
+      const input = searchPeopleInputSchema.parse(raw)
       const data = await executeCopilotPeopleRead(context, (scope) =>
-        personId
-          ? readDirectoryPerson({ ...scope, personId })
-          : findDirectoryPeople({ ...scope, ...filters })
+        searchDirectoryPeople({ ...scope, ...input })
       )
       return { success: true, data }
     } catch (error) {

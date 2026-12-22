@@ -50,6 +50,7 @@ vi.mock('@/lib/folders/queries', () => folderQueriesMock)
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createFileUploadTransport } from '@/lib/mothership/agent-cli/file-upload-transport'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const mocks = {
   ...hoisted,
@@ -81,7 +82,12 @@ function upload(headers: Record<string, string> = {}) {
     endpoint,
     workspaceId,
     userId: 'reader',
-    invocation: { userId: 'reader', workspaceId, chatId: 'chat' },
+    invocation: {
+      userId: 'reader',
+      workspaceId,
+      chatId: 'chat',
+      secretAuthority: NO_SECRET_AUTHORITY,
+    },
     fallback,
     uploadProvenance: () => ({ status: 'exact', entries: [] }),
   })

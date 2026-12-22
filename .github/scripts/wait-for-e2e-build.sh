@@ -42,18 +42,31 @@ done
 api_failures=0
 
 # Called from ci.yml or validation.yml the name carries a `checks / ` prefix; a directly dispatched
-# checks run has none. `filter=latest` keeps only the newest attempt, so re-running only a failed
-# e2e job still sees the build an earlier attempt finished.
+# checks run has none. Both are asked until one answers, then only that one: every e2e job of every
+# concurrent run polls through the repository's one API budget, and asking for both names on each
+# poll spent it twice as fast (a busy merge queue ran it out and failed every e2e job of a run).
+# `filter=latest` keeps only the newest attempt, so re-running only a failed e2e job still sees the
+# build an earlier attempt finished.
+build_names=('checks%20%2F%20build%20(e2e)' 'build%20(e2e)')
+# Sets `state` (one "<status> <conclusion>" line per matching check run) in this shell, not a
+# subshell, so narrowing `build_names` lasts.
 build_state() {
-  local name
-  for name in 'checks%20%2F%20build%20(e2e)' 'build%20(e2e)'; do
-    gh api "repos/$GITHUB_REPOSITORY/check-suites/$suite_id/check-runs?check_name=$name&filter=latest&per_page=10" \
-      --jq '.check_runs[] | "\(.status) \(.conclusion // "")"' || return 1
+  local name rows found=()
+  state=''
+  for name in "${build_names[@]}"; do
+    rows=$(gh api "repos/$GITHUB_REPOSITORY/check-suites/$suite_id/check-runs?check_name=$name&filter=latest&per_page=10" \
+      --jq '.check_runs[] | "\(.status) \(.conclusion // "")"') || return 1
+    if [ -n "$rows" ]; then
+      found+=("$name")
+      state+="$rows"$'\n'
+    fi
   done
+  if [ "${#found[@]}" -eq 1 ]; then build_names=("${found[0]}"); fi
+  return 0
 }
 
 while :; do
-  if ! state=$(build_state); then
+  if ! build_state; then
     api_failed
     continue
   fi

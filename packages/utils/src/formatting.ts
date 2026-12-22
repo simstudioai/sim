@@ -163,6 +163,17 @@ export function formatDuration(
   return `${hours}h ${remainingMinutes}m`
 }
 
+/** Time elapsed as a clock reads it: "4:07", or "1:04:07" past the first hour. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  return hours > 0
+    ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}`
+    : `${minutes}:${pad(seconds % 60)}`
+}
+
 /**
  * Formats a date string to relative time (e.g., "2h ago", "3d ago")
  * @param dateString - ISO date string to format

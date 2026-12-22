@@ -10,8 +10,8 @@ export const FINDYMAIL_API_KEY_PREFIX = 'FINDYMAIL_API_KEY'
  * Dollar cost of a single Findymail finder credit.
  *
  * Findymail charges per verified result: 1 credit per email, 10 credits per
- * phone, and only when a result is found. Estimated from the $99/month Starter
- * plan (5,000 credits ≈ $0.0198/credit) — https://www.findymail.com/pricing/.
+ * phone, and only when a result is found. Published entry-tier rate
+ * (≈ $0.02/credit) — https://www.findymail.com/pricing/.
  */
 export const FINDYMAIL_CREDIT_USD = 0.02
 

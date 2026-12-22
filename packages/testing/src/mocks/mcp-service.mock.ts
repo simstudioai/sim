@@ -16,6 +16,7 @@ import { vi } from 'vitest'
  */
 export const mcpServiceMockFns = {
   mockDispose: vi.fn((): void => {}),
+  mockOpenManagedMcpSession: vi.fn(),
   mockDiscoverManagedMcpTools: vi.fn(),
   mockExecuteManagedMcpTool: vi.fn(),
   mockExecuteTool: vi.fn(),
@@ -40,6 +41,7 @@ export const mcpServiceMockFns = {
 export const mcpServiceMock = {
   mcpService: {
     dispose: mcpServiceMockFns.mockDispose,
+    openManagedMcpSession: mcpServiceMockFns.mockOpenManagedMcpSession,
     discoverManagedMcpTools: mcpServiceMockFns.mockDiscoverManagedMcpTools,
     executeManagedMcpTool: mcpServiceMockFns.mockExecuteManagedMcpTool,
     executeTool: mcpServiceMockFns.mockExecuteTool,

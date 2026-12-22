@@ -2,13 +2,13 @@ import { UPTIMEROBOT_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import {
   buildMonitorBody,
-  MONITOR_OUTPUT_PROPERTIES,
   mapMonitor,
+  MONITOR_OUTPUT_PROPERTIES,
   UPTIMEROBOT_API_BASE,
   type UptimeRobotCreateMonitorParams,
-  type UptimeRobotMonitorResponse,
   uptimeRobotError,
   uptimeRobotHeaders,
+  type UptimeRobotMonitorResponse,
 } from '@/tools/uptimerobot/types'
 
 export const uptimeRobotCreateMonitorTool: ToolConfig<

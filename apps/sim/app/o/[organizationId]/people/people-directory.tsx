@@ -11,7 +11,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { PEOPLE_COLUMNS, PEOPLE_SEARCH_PLACEHOLDER } from '@/app/o/[organizationId]/people/columns'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import {
   peopleParsers,
   peopleUrlKeys,
@@ -86,7 +85,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   href={profileHref(person.memberId)}
                   prefetch={false}
                   onClick={(event) => event.stopPropagation()}
-                  className='flex min-w-0 items-center gap-2 rounded-sm text-[var(--text-body)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                  className='flex min-w-0 items-center gap-2 rounded-sm text-[var(--text-body)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-secondary)]'
                 >
                   <Avatar size='xs' name={person.name} src={person.image} aria-hidden />
                   <span className='truncate' title={person.name}>
@@ -167,7 +166,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   isLoading={departmentWaiting || departments.isPending}
                   error={departments.error?.message}
                   searchPlaceholder='Search departments...'
-                  emptyMessage='No departments match'
+                  emptyMessage='No departments found'
                   className='w-full'
                 />
                 {departments.isError && (
@@ -195,16 +194,15 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
         isFetching={people.isFetching}
         loadMoreFailed={people.isFetchNextPageError}
         emptyState={
-          people.isPending || changingFilter ? (
-            <LoadingStatus>Loading people…</LoadingStatus>
-          ) : people.isLoadingError || people.isRefetchError ? (
+          people.isPending || changingFilter ? undefined : people.isLoadingError ||
+            people.isRefetchError ? (
             <ResourceLoadError
               message={people.error.message}
               onRetry={() => void people.refetch()}
             />
           ) : !query && !hasDepartment ? (
             <EmptyState
-              title='No people to show'
+              title='No people yet'
               description='Organization members and people from a connected directory appear here.'
             />
           ) : (

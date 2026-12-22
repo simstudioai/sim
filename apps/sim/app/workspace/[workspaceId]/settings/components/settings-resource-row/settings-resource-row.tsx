@@ -87,8 +87,14 @@ interface SettingsResourceRowBaseProps {
  * a `<button>`. An activatable row names its control with `clickLabel`.
  */
 type SettingsResourceRowActivation =
-  | { clickLabel: string; onClick?: () => void; href?: string }
-  | { clickLabel?: undefined; onClick?: undefined; href?: undefined }
+  | {
+      clickLabel: string
+      onClick?: () => void
+      href?: string
+      /** `false` on long lists, where prefetching every visible row downloads them all. */
+      prefetch?: boolean
+    }
+  | { clickLabel?: undefined; onClick?: undefined; href?: undefined; prefetch?: undefined }
 
 type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
@@ -128,6 +134,7 @@ export function SettingsResourceRow({
   badge,
   onClick,
   href,
+  prefetch,
   clickLabel,
   navigable = false,
   flush = false,
@@ -160,22 +167,22 @@ export function SettingsResourceRow({
         {typeof title === 'string' ? (
           <OverflowText
             label={title}
-            className='text-[var(--text-body)] text-sm'
+            className='text-sm text-[var(--text-body)]'
             focusTarget={isActivatable ? 'nearest-interactive' : undefined}
           />
         ) : (
-          <span className='truncate text-[var(--text-body)] text-sm'>{title}</span>
+          <span className='truncate text-sm text-[var(--text-body)]'>{title}</span>
         )}
         {description != null &&
           (typeof description === 'string' ? (
             <span id={describedById} className='min-w-0'>
               <OverflowText
                 label={description}
-                className='block text-[var(--text-muted)] text-caption'
+                className='block text-caption text-[var(--text-muted)]'
               />
             </span>
           ) : (
-            <span id={describedById} className='truncate text-[var(--text-muted)] text-caption'>
+            <span id={describedById} className='truncate text-caption text-[var(--text-muted)]'>
               {description}
             </span>
           ))}
@@ -233,6 +240,7 @@ export function SettingsResourceRow({
       {href ? (
         <Link
           href={href}
+          prefetch={prefetch}
           aria-label={clickLabel}
           aria-describedby={description != null ? describedById : undefined}
           className={controlClass}

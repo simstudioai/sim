@@ -40,15 +40,15 @@ vi.mock('@/lib/knowledge/documents/service', () => knowledgeDocumentsServiceMock
 vi.mock('@/lib/embeddings/keys', () => ({ resolveProviderKey: hoisted.resolveKey }))
 vi.mock('@/lib/core/config/trigger-availability', () => triggerAvailabilityMock)
 
-import { SyncLockLostException, stillHoldsSyncLock } from '@/lib/knowledge/connectors/sync-lock'
+import { stillHoldsSyncLock, SyncLockLostException } from '@/lib/knowledge/connectors/sync-lock'
 import {
   classifyExternalDoc,
   classifyListing,
   createSyncRunState,
   type DocOp,
   loadPageCorpus,
-  type ProcessDocOpsInput,
   processDocOps,
+  type ProcessDocOpsInput,
 } from '@/lib/knowledge/connectors/sync-primitives'
 
 const mocks = {
@@ -170,18 +170,15 @@ function inputFor(count: number, estimatedBytes?: number): ProcessDocOpsInput {
       billingPeriod: { start: '2026-09-01T00:00:00Z', end: '2026-10-01T00:00:00Z' },
       payerSubscription: null,
     },
-    pendingOps: Array.from(
-      { length: count },
-      (_, index): DocOp => ({
-        type: 'add',
-        extDoc: {
-          ...sourceDocument(`source-${index + 1}`),
-          content: '',
-          contentDeferred: true,
-          ...(estimatedBytes === undefined ? {} : { estimatedBytes }),
-        },
-      })
-    ),
+    pendingOps: Array.from({ length: count }, (_, index): DocOp => ({
+      type: 'add',
+      extDoc: {
+        ...sourceDocument(`source-${index + 1}`),
+        content: '',
+        contentDeferred: true,
+        ...(estimatedBytes === undefined ? {} : { estimatedBytes }),
+      },
+    })),
     corpus: { priorByExternalId: new Map() },
     forceRehydrate: false,
     state: createSyncRunState(result),

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   OutlookUpdateMessageParams,
   OutlookUpdateMessageResponse,
@@ -86,7 +87,9 @@ export const outlookUpdateMessageTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}`,
+      microsoftGraphUrl(
+        `/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}`
+      ),
     method: 'PATCH',
     headers: (params) => {
       if (!params.accessToken) {

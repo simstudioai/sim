@@ -17,7 +17,7 @@ Connection guides: [API keys](/integrations/calcom-service-account).
 
 ## OAuth scopes [#oauth-scopes]
 
-Sim requests no OAuth scopes for Cal.com. For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
+For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
 
 | Setting | Value |
 | ------- | ----- |
@@ -53,9 +53,20 @@ Create a new booking on Cal.com
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | object | Created booking details |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
+|   ↳ `start` | string | Start time in ISO 8601 format |
+|   ↳ `end` | string | End time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `meetingUrl` | string | URL to join the meeting |
+|   ↳ `location` | string | Location of the booking |
+|   ↳ `absentHost` | boolean | Whether the host was absent |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -71,17 +82,6 @@ Create a new booking on Cal.com
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `uid` | string | Unique identifier for the booking |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
-|   ↳ `start` | string | Start time in ISO 8601 format |
-|   ↳ `end` | string | End time in ISO 8601 format |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `meetingUrl` | string | URL to join the meeting |
-|   ↳ `location` | string | Location of the booking |
-|   ↳ `absentHost` | boolean | Whether the host was absent |
 |   ↳ `guests` | array | Guest email addresses |
 |   ↳ `bookingFieldsResponses` | json | Custom booking field responses \(dynamic keys based on event type configuration\) |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
@@ -108,9 +108,21 @@ Get details of a specific booking by its UID
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | object | Booking details |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `description` | string | Description of the booking |
+|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
+|   ↳ `start` | string | Start time in ISO 8601 format |
+|   ↳ `end` | string | End time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `meetingUrl` | string | URL to join the meeting |
+|   ↳ `location` | string | Location of the booking |
+|   ↳ `absentHost` | boolean | Whether the host was absent |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -126,18 +138,6 @@ Get details of a specific booking by its UID
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `uid` | string | Unique identifier for the booking |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `description` | string | Description of the booking |
-|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
-|   ↳ `start` | string | Start time in ISO 8601 format |
-|   ↳ `end` | string | End time in ISO 8601 format |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `meetingUrl` | string | URL to join the meeting |
-|   ↳ `location` | string | Location of the booking |
-|   ↳ `absentHost` | boolean | Whether the host was absent |
 |   ↳ `guests` | array | Guest email addresses |
 |   ↳ `bookingFieldsResponses` | json | Custom booking field responses \(dynamic keys based on event type configuration\) |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
@@ -178,9 +178,21 @@ List bookings, optionally filtered by status, attendee email, or time range
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | array | Array of bookings |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `description` | string | Description of the booking |
+|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
+|   ↳ `start` | string | Start time in ISO 8601 format |
+|   ↳ `end` | string | End time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `meetingUrl` | string | URL to join the meeting |
+|   ↳ `location` | string | Location of the booking |
+|   ↳ `absentHost` | boolean | Whether the host was absent |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -196,18 +208,6 @@ List bookings, optionally filtered by status, attendee email, or time range
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `uid` | string | Unique identifier for the booking |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `description` | string | Description of the booking |
-|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
-|   ↳ `start` | string | Start time in ISO 8601 format |
-|   ↳ `end` | string | End time in ISO 8601 format |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `meetingUrl` | string | URL to join the meeting |
-|   ↳ `location` | string | Location of the booking |
-|   ↳ `absentHost` | boolean | Whether the host was absent |
 |   ↳ `guests` | array | Guest email addresses |
 |   ↳ `bookingFieldsResponses` | json | Custom booking field responses \(dynamic keys based on event type configuration\) |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
@@ -252,9 +252,20 @@ Cancel an existing booking
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | object | Cancelled booking details |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `status` | string | Booking status \(should be cancelled\) |
+|   ↳ `cancellationReason` | string | Reason for cancellation if cancelled |
+|   ↳ `cancelledByEmail` | string | Email of person who cancelled the booking |
+|   ↳ `start` | string | Start time in ISO 8601 format |
+|   ↳ `end` | string | End time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `location` | string | Location of the booking |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -270,19 +281,8 @@ Cancel an existing booking
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `uid` | string | Unique identifier for the booking |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `cancellationReason` | string | Reason for cancellation if cancelled |
-|   ↳ `cancelledByEmail` | string | Email of person who cancelled the booking |
-|   ↳ `start` | string | Start time in ISO 8601 format |
-|   ↳ `end` | string | End time in ISO 8601 format |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `location` | string | Location of the booking |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
 |   ↳ `createdAt` | string | When the booking was created |
-|   ↳ `status` | string | Booking status \(should be cancelled\) |
 
 </ReferenceDetails>
 
@@ -306,9 +306,22 @@ Reschedule an existing booking to a new time
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | object | Rescheduled booking details |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the new booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
+|   ↳ `reschedulingReason` | string | Reason for rescheduling if rescheduled |
+|   ↳ `rescheduledFromUid` | string | Original booking UID if this booking was rescheduled |
+|   ↳ `rescheduledByEmail` | string | Email of person who rescheduled the booking |
+|   ↳ `start` | string | New start time in ISO 8601 format |
+|   ↳ `end` | string | New end time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `meetingUrl` | string | URL to join the meeting |
+|   ↳ `location` | string | Location of the booking |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -324,23 +337,10 @@ Reschedule an existing booking to a new time
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `status` | string | Booking status \(e.g., accepted, pending, cancelled\) |
-|   ↳ `reschedulingReason` | string | Reason for rescheduling if rescheduled |
-|   ↳ `rescheduledFromUid` | string | Original booking UID if this booking was rescheduled |
-|   ↳ `rescheduledByEmail` | string | Email of person who rescheduled the booking |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `meetingUrl` | string | URL to join the meeting |
-|   ↳ `location` | string | Location of the booking |
 |   ↳ `guests` | array | Guest email addresses |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
 |   ↳ `icsUid` | string | ICS calendar UID |
 |   ↳ `createdAt` | string | When the booking was created |
-|   ↳ `uid` | string | Unique identifier for the new booking |
-|   ↳ `start` | string | New start time in ISO 8601 format |
-|   ↳ `end` | string | New end time in ISO 8601 format |
 
 </ReferenceDetails>
 
@@ -362,9 +362,19 @@ Confirm a pending booking that requires confirmation
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | object | Confirmed booking details |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `status` | string | Booking status \(should be accepted/confirmed\) |
+|   ↳ `start` | string | Start time in ISO 8601 format |
+|   ↳ `end` | string | End time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `meetingUrl` | string | URL to join the meeting |
+|   ↳ `location` | string | Location of the booking |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -380,20 +390,10 @@ Confirm a pending booking that requires confirmation
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `uid` | string | Unique identifier for the booking |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `start` | string | Start time in ISO 8601 format |
-|   ↳ `end` | string | End time in ISO 8601 format |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `meetingUrl` | string | URL to join the meeting |
-|   ↳ `location` | string | Location of the booking |
 |   ↳ `guests` | array | Guest email addresses |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
 |   ↳ `icsUid` | string | ICS calendar UID |
 |   ↳ `createdAt` | string | When the booking was created |
-|   ↳ `status` | string | Booking status \(should be accepted/confirmed\) |
 
 </ReferenceDetails>
 
@@ -416,9 +416,19 @@ Decline a pending booking request
 | --------- | ---- | ----------- |
 | `status` | string | Response status |
 | `data` | object | Declined booking details |
+|   ↳ `id` | number | Numeric booking ID |
+|   ↳ `uid` | string | Unique identifier for the booking |
+|   ↳ `title` | string | Title of the booking |
+|   ↳ `status` | string | Booking status \(should be cancelled/rejected\) |
+|   ↳ `cancellationReason` | string | Reason for cancellation if cancelled |
+|   ↳ `start` | string | Start time in ISO 8601 format |
+|   ↳ `end` | string | End time in ISO 8601 format |
+|   ↳ `duration` | number | Duration in minutes |
+|   ↳ `eventTypeId` | number | Event type ID |
 |   ↳ `eventType` | object | Event type details |
 |     ↳ `id` | number | Event type ID |
 |     ↳ `slug` | string | Event type slug |
+|   ↳ `location` | string | Location of the booking |
 |   ↳ `attendees` | array | List of attendees |
 |     ↳ `name` | string | Attendee name |
 |     ↳ `email` | string | Attendee actual email address |
@@ -434,18 +444,8 @@ Decline a pending booking request
 |     ↳ `displayEmail` | string | Email shown publicly \(may differ from actual email\) |
 |     ↳ `username` | string | Host Cal.com username |
 |     ↳ `timeZone` | string | Host timezone \(IANA format\) |
-|   ↳ `id` | number | Numeric booking ID |
-|   ↳ `uid` | string | Unique identifier for the booking |
-|   ↳ `title` | string | Title of the booking |
-|   ↳ `cancellationReason` | string | Reason for cancellation if cancelled |
-|   ↳ `start` | string | Start time in ISO 8601 format |
-|   ↳ `end` | string | End time in ISO 8601 format |
-|   ↳ `duration` | number | Duration in minutes |
-|   ↳ `eventTypeId` | number | Event type ID |
-|   ↳ `location` | string | Location of the booking |
 |   ↳ `metadata` | json | Custom metadata attached to the booking \(dynamic key-value pairs\) |
 |   ↳ `createdAt` | string | When the booking was created |
-|   ↳ `status` | string | Booking status \(should be cancelled/rejected\) |
 
 </ReferenceDetails>
 
@@ -877,9 +877,9 @@ Trigger workflow when a booking is cancelled in Cal.com
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -922,9 +922,9 @@ Trigger workflow when a new booking is created in Cal.com
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -967,9 +967,9 @@ Trigger workflow when payment is completed for a paid booking
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -1015,9 +1015,9 @@ Trigger workflow when a booking request is rejected by the host
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -1058,9 +1058,9 @@ Trigger workflow when a booking request is submitted (pending confirmation)
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -1102,9 +1102,9 @@ Trigger workflow when a booking is rescheduled in Cal.com
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -1150,9 +1150,9 @@ Trigger workflow when a Cal.com meeting ends
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -1191,9 +1191,9 @@ Trigger workflow when a meeting recording is ready for download
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 
@@ -1232,9 +1232,9 @@ Trigger workflow on any Cal.com webhook event (configure event types in Cal.com)
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Used to verify webhook requests via X-Cal-Signature-256 header. |
 
 #### Output
 

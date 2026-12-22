@@ -5,8 +5,8 @@ import {
   CASE_OUTPUT_PROPERTIES,
   getNextCursor,
   mapCase,
-  PERSONA_API_BASE,
   parsePersonaResponse,
+  PERSONA_API_BASE,
 } from '@/tools/persona/utils'
 import { PERSONA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'

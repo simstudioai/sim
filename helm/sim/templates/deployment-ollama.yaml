@@ -8,7 +8,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-ollama-data
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.ollama.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "ollama") | nindent 4 }}
 spec:
   {{- if .Values.ollama.persistence.storageClass }}
   {{- if (eq "-" .Values.ollama.persistence.storageClass) }}
@@ -36,12 +36,18 @@ metadata:
   name: {{ include "sim.fullname" . }}-ollama
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.ollama.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "ollama") | nindent 4 }}
 spec:
   replicas: {{ .Values.ollama.replicaCount }}
+  # With a GPU or the ReadWriteOnce model volume, a rolling update would start the new pod
+  # while the old one still holds them, so it could never schedule.
+  strategy:
+    type: Recreate
+    # Clears the RollingUpdate settings an existing Deployment carries; Kubernetes rejects them with Recreate.
+    rollingUpdate: null
   selector:
     matchLabels:
-      {{- include "sim.ollama.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -49,7 +55,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "sim.ollama.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

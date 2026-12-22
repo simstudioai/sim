@@ -5,16 +5,16 @@ import {
   Button,
   ChipCombobox,
   ChipInput,
-  type ComboboxOptionGroup,
   cn,
+  type ComboboxOptionGroup,
   DashedDividerLine,
   FieldDivider,
   Label,
   Loader,
   OverflowText,
   Switch,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, SquareArrowUpRight, X } from '@sim/emcn/icons'
 import { toError } from '@sim/utils/errors'
@@ -213,8 +213,7 @@ export function WorkflowSidebarBody({
     const candidate = TriggerUtils.findStartBlock(blocks, 'manual')
     if (!candidate) return []
     const block = blocks[candidate.blockId] as
-      | { subBlocks?: Record<string, { value?: unknown }> }
-      | undefined
+      { subBlocks?: Record<string, { value?: unknown }> } | undefined
     return normalizeInputFormatValue(block?.subBlocks?.inputFormat?.value)
   }, [workflowState.data])
 
@@ -268,7 +267,7 @@ export function WorkflowSidebarBody({
               fallbackLabel={group.blockName.charAt(0).toUpperCase()}
               size='sm'
             />
-            <span className='text-[var(--text-secondary)] text-caption'>{group.blockName}</span>
+            <span className='text-caption text-[var(--text-secondary)]'>{group.blockName}</span>
           </div>
         ),
         items: group.paths.map((path) => ({
@@ -551,7 +550,7 @@ export function WorkflowSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-[var(--border)] border-b px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
+      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
         <div className='flex min-w-0 items-center gap-1.5'>
           {showBackButton && (
             <Button
@@ -566,7 +565,7 @@ export function WorkflowSidebarBody({
             </Button>
           )}
           <h2 className='flex min-w-0'>
-            <OverflowText label={title} className='text-[var(--text-primary)] text-small' />
+            <OverflowText label={title} className='text-small text-[var(--text-primary)]' />
           </h2>
         </div>
         <Button
@@ -581,7 +580,7 @@ export function WorkflowSidebarBody({
         </Button>
       </div>
 
-      <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 pt-3 pb-2 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* Single-output mode renames this column directly. */}
         {isEditOutputMode && (
           <>
@@ -625,7 +624,7 @@ export function WorkflowSidebarBody({
                   </div>
                 ) : workflowState.data ? (
                   <>
-                    <div className='[&_.react-flow__handle]:hidden! size-full [&_*:active]:cursor-grabbing! [&_*]:cursor-grab!'>
+                    <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
                       <PreviewWorkflow
                         workflowState={workflowState.data}
                         height={160}
@@ -662,8 +661,8 @@ export function WorkflowSidebarBody({
                   </>
                 ) : (
                   <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                    <span className='text-[var(--text-tertiary)] text-small'>
-                      Unable to load preview
+                    <span className='text-small text-[var(--text-tertiary)]'>
+                      Failed to load preview
                     </span>
                   </div>
                 )}
@@ -685,7 +684,7 @@ export function WorkflowSidebarBody({
             onChange={handleWorkflowChange}
             placeholder='Select a workflow'
             disabled={!workflows || workflows.length === 0 || isEditOutputMode || isEnrichment}
-            emptyMessage='No deployed workflows available'
+            emptyMessage='No deployed workflows'
             maxHeight={260}
             searchable
             searchPlaceholder='Search workflows...'
@@ -700,12 +699,12 @@ export function WorkflowSidebarBody({
           <ChipCombobox
             multiSelect={!outputPickerSingleSelect}
             searchable
-            searchPlaceholder='Search outputs…'
+            searchPlaceholder='Search outputs...'
             className='w-full'
             dropdownWidth='trigger'
             maxHeight={280}
             disabled={workflowState.isLoading || blockOutputGroups.length === 0}
-            emptyMessage={workflowState.isLoading ? 'Loading workflow…' : 'No outputs found.'}
+            emptyMessage={workflowState.isLoading ? 'Loading workflow...' : 'No outputs found'}
             // Combobox ignores `options` when `groups` is set (see combobox.tsx),
             // but the prop is required by the type — pass an empty array.
             options={[]}
@@ -763,7 +762,7 @@ export function WorkflowSidebarBody({
                   <button
                     type='button'
                     onClick={() => setShowAdvanced((v) => !v)}
-                    className='flex items-center gap-1.5 whitespace-nowrap text-[var(--text-secondary)] text-small hover-hover:text-[var(--text-primary)]'
+                    className='flex items-center gap-1.5 text-small whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
                   >
                     {showAdvanced ? 'Hide additional fields' : 'Show additional fields'}
                     <ChevronDown
@@ -791,7 +790,7 @@ export function WorkflowSidebarBody({
         )}
       </div>
 
-      <div className='flex items-center justify-end gap-2 border-[var(--border)] border-t px-2 py-3'>
+      <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
         <Button
           variant='default'
           size='sm'
@@ -807,7 +806,7 @@ export function WorkflowSidebarBody({
           disabled={saveDisabled}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
-          {saveDisabled ? 'Saving…' : 'Save'}
+          {saveDisabled ? 'Saving...' : 'Save'}
         </Button>
       </div>
     </div>

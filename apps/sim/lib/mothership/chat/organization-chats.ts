@@ -3,12 +3,24 @@ import { db } from '@sim/db'
 import { copilotChats } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
-import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
-import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
+import {
+  authorizeOrganizationAttempt,
+  withRefusalAudit,
+} from '@/lib/core/application/attempt-authorization'
+import {
+  authorizeOrganizationOperation,
+  type OrganizationMembershipContext,
+} from '@/lib/core/application/organization-authorization'
+import {
+  defineOrganizationOperation,
+  type OrganizationOperation,
+} from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
+import type { DbTransaction } from '@/lib/db/types'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
+import { conversations } from '@/lib/mothership/chat/kind'
+import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
+import type { MeetingChatMark } from '@/lib/mothership/chat/policy'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { selectedMemorySpaceForNewChat } from '@/lib/mothership/memory/spaces'
@@ -51,32 +63,43 @@ interface OrganizationChatInput {
   organizationId: string
 }
 
-export async function requireOrganizationBuildPermission(context: {
-  organizationId: string
-  role: OrganizationRole
-}) {
-  const config = await getUserPermissionConfigForOrganization(context.organizationId)
-  if (!canCreateOrganizationWorkspace(context.role, config))
+export async function requireOrganizationBuildPermission(
+  context: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'seatClass'>
+) {
+  const config = await getUserPermissionConfigForOrganization(
+    context.organizationId,
+    context.userId
+  )
+  if (!canCreateOrganizationWorkspace(context.role, context.seatClass, config))
     throw new OrchestrationError(
       'forbidden',
       'Build requires permission to create organization workspaces'
     )
 }
 
+/** Authorizes a member's attempt on a chat in `input.mode`: Agent and Plan chats also need Build. */
+async function authorizeChatModeAttempt(
+  principal: Principal,
+  operation: OrganizationOperation,
+  input: OrganizationChatInput
+) {
+  const target = { workspaceId: null, organizationId: input.organizationId }
+  const context = await withRefusalAudit({ principal, operation, target }, async () => {
+    const membership = await authorizeOrganizationOperation(principal, operation, input)
+    if (input.mode === 'agent' || input.mode === 'plan')
+      await requireOrganizationBuildPermission(membership)
+    return membership
+  })
+  if (input.mode === 'plan' && !(await isPlanModeEnabled(context.userId)))
+    throw new OrchestrationError('not_found', 'Plan mode is unavailable')
+  return context
+}
+
 /** Rechecks current membership before exposing a private organization conversation. */
 export const authorizeOrganizationChat = {
   operation: organizationChatOperations.read,
   async execute({ principal, input }: { principal: Principal; input: OrganizationChatInput }) {
-    const context = await authorizeOrganizationOperation(
-      principal,
-      organizationChatOperations.read,
-      input
-    )
-    if (input.mode === 'agent' || input.mode === 'plan')
-      await requireOrganizationBuildPermission(context)
-    if (input.mode === 'plan' && !(await isPlanModeEnabled(context.userId)))
-      throw new OrchestrationError('not_found', 'Plan mode is unavailable')
-    return context
+    return authorizeChatModeAttempt(principal, organizationChatOperations.read, input)
   },
 }
 
@@ -102,7 +125,7 @@ export const listOrganizationChats = {
     principal: Principal
     input: OrganizationChatInput & { scope: MothershipChatScope; limit?: number }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationChatOperations.list,
       input
@@ -119,39 +142,44 @@ export const listOrganizationChats = {
 export const createOrganizationChat = {
   operation: organizationChatOperations.create,
   async execute({ principal, input }: { principal: Principal; input: OrganizationChatInput }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeChatModeAttempt(
       principal,
       organizationChatOperations.create,
       input
     )
-    if (input.mode === 'agent' || input.mode === 'plan')
-      await requireOrganizationBuildPermission(context)
-    if (input.mode === 'plan' && !(await isPlanModeEnabled(context.userId)))
-      throw new OrchestrationError('not_found', 'Plan mode is unavailable')
     return createOrganizationChatRecord(context, input.mode ?? 'assistant')
   },
 }
 
-/** Called after canonical membership and mode authorization by ordinary chat or benchmark orchestration. */
+/** What binds a chat to something else for good; a marked chat is never among a person's own. */
+type OrganizationChatMark = { meeting: MeetingChatMark }
+
+/** Called after canonical membership and mode authorization by the operation that needs the chat. */
 export async function createOrganizationChatRecord(
   context: { userId: string; organizationId: string },
   mode: 'agent' | 'assistant' | 'plan',
-  benchmark?: { id: string; operatorUserId: string }
+  mark?: OrganizationChatMark,
+  tx?: DbTransaction
 ) {
-  const [chat] = await db
+  const [chat] = await (tx ?? db)
     .insert(copilotChats)
     .values({
       userId: context.userId,
       organizationId: context.organizationId,
-      memorySpaceId: await selectedMemorySpaceForNewChat(context.userId, context.organizationId),
-      type: 'mothership',
-      config: { conversationMode: mode, ...(benchmark ? { benchmark } : {}) },
+      memorySpaceId: await selectedMemorySpaceForNewChat(
+        context.userId,
+        context.organizationId,
+        undefined,
+        tx
+      ),
+      type: mark ? 'meeting' : 'mothership',
+      config: { conversationMode: mode, ...mark },
       model: MOTHERSHIP_CHAT_DEFAULT_MODEL,
       lastSeenAt: new Date(),
     })
     .returning({ id: copilotChats.id })
   if (!chat) throw new Error('Failed to create organization conversation')
-  if (!benchmark) publishChatStatusChanged(context, { chatId: chat.id, type: 'created' })
+  if (!mark) publishChatStatusChanged(context, { chatId: chat.id, type: 'created' })
   return chat
 }
 
@@ -262,7 +290,7 @@ export const authorizeOrganizationChatDelegation = {
           eq(copilotChats.id, principal.resourceScope.chatId),
           eq(copilotChats.organizationId, context.organizationId),
           eq(copilotChats.userId, context.userId),
-          eq(copilotChats.type, 'mothership'),
+          conversations(),
           isNull(copilotChats.deletedAt)
         )
       )

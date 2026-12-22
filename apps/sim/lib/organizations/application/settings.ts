@@ -5,9 +5,9 @@ import { organization } from '@sim/db/schema'
 import { and, eq, ne } from 'drizzle-orm'
 import type { z } from 'zod'
 import { updateOrganizationBodySchema } from '@/lib/api/contracts/organization'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { organizationSettingsOperations } from '@/lib/organizations/application/operations'
 
@@ -43,7 +43,7 @@ export const readOrganizationSettings: OperationUseCase<
 > = {
   operation: organizationSettingsOperations.read,
   async execute({ principal, input }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationSettingsOperations.read,
       input
@@ -61,7 +61,7 @@ export const readOrganizationSettings: OperationUseCase<
 /** Keeps the metadata route's membership refusal while retaining current delegated scope checks. */
 async function authorizeOrganizationSettingsUpdate(principal: Principal, organizationId: string) {
   try {
-    return await authorizeOrganizationOperation(principal, organizationSettingsOperations.update, {
+    return await authorizeOrganizationAttempt(principal, organizationSettingsOperations.update, {
       organizationId,
     })
   } catch (error) {

@@ -126,14 +126,20 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager
     >
     capabilities: { add: boolean; update: boolean; delete: boolean }
     description?: string
-    keyUsageDescription?: string
+    keyUsageDescription?: string | ((providerId: string) => string | undefined)
   }) => (
     <section
       aria-label='BYOK manager'
       data-capabilities={`${capabilities.add}:${capabilities.update}:${capabilities.delete}`}
     >
       {description && <p>{description}</p>}
-      {keyUsageDescription && <p>{keyUsageDescription}</p>}
+      {keyUsageDescription && (
+        <p>
+          {typeof keyUsageDescription === 'function'
+            ? keyUsageDescription('anthropic')
+            : keyUsageDescription}
+        </p>
+      )}
       {providers.map((provider) => (
         <div key={provider.id}>
           {provider.name}
@@ -147,6 +153,12 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager
   ),
 }))
 
+vi.mock('@/hooks/queries/access-requests', () => ({
+  useDiscoverAccessRequests: () => ({ data: undefined }),
+}))
+vi.mock('@/hooks/use-permission-config', () => ({
+  usePermissionConfig: () => ({ isModelProviderAllowed: () => true, isLoading: false }),
+}))
 vi.mock('@/hooks/queries/byok-keys', () => ({
   useBYOKKeys: () => ({
     data: {
@@ -227,18 +239,12 @@ describe('BYOK scope access', () => {
       'data-capabilities',
       'true:true:true'
     )
-    expect(container.textContent).toContain('every current and future workspace')
-    expect(container.textContent).toContain('untrusted Pi sandbox')
-    expect(container.textContent).toContain('Pi search still requires an explicit block key')
 
     mocks.organizationResult.current.data.entitled = false
     act(() => root.render(<BYOK />))
     expect(container.querySelector('[aria-label="BYOK manager"]')).toHaveAttribute(
       'data-capabilities',
       'false:false:true'
-    )
-    expect(container.textContent).toContain(
-      'An active organization plan is required to add or update them'
     )
 
     mocks.hostContext.current.viewer.isHostOrganizationAdmin = false

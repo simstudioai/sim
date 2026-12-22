@@ -1,11 +1,19 @@
 import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import {
+  customBlockOperationsMock,
+  customBlockOperationsMockFns,
+} from '@sim/testing/mocks/custom-block-operations.mock'
 import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
 import { realtimeNotifyMock, realtimeNotifyMockFns } from '@sim/testing/mocks/realtime-notify.mock'
 import {
   workflowContextMock,
   workflowContextMockFns,
 } from '@sim/testing/mocks/workflow-context.mock'
+import {
+  workflowsPersistenceUtilsMock,
+  workflowsPersistenceUtilsMockFns,
+} from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
@@ -20,6 +28,13 @@ const hoisted = vi.hoisted(() => ({
   folderLock: vi.fn(),
 }))
 
+/** The global mocks resolve every block type, which would hide a custom block left out of scope. */
+vi.unmock('@/blocks/registry')
+vi.unmock('@/tools/metadata')
+vi.mock('@/blocks/registry-maps', async () => {
+  const { partialBlockRegistry } = await import('@sim/testing/mocks/block-registry.mock')
+  return partialBlockRegistry(await import('@/blocks/blocks/agent'))
+})
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/workflows/application/context', () => workflowContextMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
@@ -40,6 +55,9 @@ vi.mock('@/lib/workflows/operations/import-workflow', () => ({
 vi.mock('@/lib/workflows/operations/export-workflow', () => ({
   buildWorkflowExportPayload: hoisted.buildExport,
 }))
+
+vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
+vi.mock('@/lib/workflows/custom-blocks/operations', () => customBlockOperationsMock)
 
 import { WorkflowImportError } from '@/lib/workflows/application/import-error'
 import { exportWorkflow, importWorkflow } from '@/lib/workflows/application/import-export'
@@ -205,5 +223,58 @@ describe('workflow import and export application operations', () => {
         metadata: expect.objectContaining({ includeWorkspaceBindings: true }),
       })
     )
+  })
+
+  it('keeps the inputs of a custom block an agent uses as a tool', async () => {
+    const { buildWorkflowExportPayload } = await vi.importActual<
+      typeof import('@/lib/workflows/operations/export-workflow')
+    >('@/lib/workflows/operations/export-workflow')
+    mocks.buildExport.mockImplementation(buildWorkflowExportPayload)
+    mockResolveWorkflow.mockResolvedValue({
+      ...workspaceContext,
+      workspaceOrganizationId: 'org-1',
+      workflowId: 'workflow-1',
+      workflow: workflowRecord,
+    })
+    customBlockOperationsMockFns.mockListCustomBlocksWithInputsForWorkspace.mockResolvedValue([
+      {
+        type: 'custom_block_enrich',
+        name: 'Enrich',
+        description: '',
+        workflowId: 'workflow-source',
+        inputFields: [{ id: 'field-lead', name: 'lead', type: 'string' }],
+      },
+    ])
+    const tool = {
+      type: 'custom_block_enrich',
+      title: 'Enrich',
+      toolId: 'workflow_executor',
+      params: { 'field-lead': 'ada@example.com' },
+    }
+    workflowsPersistenceUtilsMockFns.mockLoadWorkflowFromNormalizedTables.mockResolvedValue({
+      blocks: {
+        'agent-1': {
+          id: 'agent-1',
+          type: 'agent',
+          name: 'Agent',
+          position: { x: 0, y: 0 },
+          enabled: true,
+          outputs: {},
+          subBlocks: { tools: { id: 'tools', type: 'tool-input', value: [tool] } },
+        },
+      },
+      edges: [],
+      loops: {},
+      parallels: {},
+    })
+
+    const { payload } = await exportWorkflow.execute({
+      principal: createPersonalApiKeyPrincipal(),
+      input: { workflowId: 'workflow-1' },
+    })
+
+    expect(payload.state.blocks['agent-1'].subBlocks.tools.value).toEqual([
+      expect.objectContaining({ params: tool.params }),
+    ])
   })
 })

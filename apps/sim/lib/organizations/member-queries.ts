@@ -1,13 +1,14 @@
 import { db } from '@sim/db'
 import { member, user, userStats } from '@sim/db/schema'
-import { count, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray } from 'drizzle-orm'
 import type { CursorKey } from '@/lib/api/list-query'
 import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
 import {
   listOrganizationMemberRecords,
+  memberSearch,
   type OrganizationListOptions,
-  type OrganizationMemberSortBy,
   organizationMemberSelection,
+  type OrganizationMemberSortBy,
 } from '@/lib/organizations/queries'
 
 export type OrganizationMemberPageInput = OrganizationListOptions<OrganizationMemberSortBy> & {
@@ -36,16 +37,21 @@ export async function readOrganizationMemberPage(
   let nextCursorKeys: CursorKey[] | null = null
   let total: number | undefined
   if (input.offset !== undefined) {
+    const where = and(eq(member.organizationId, organizationId), memberSearch(input.search))
     const [rows, totals] = await Promise.all([
       db
         .select(organizationMemberSelection)
         .from(member)
         .innerJoin(user, eq(member.userId, user.id))
-        .where(eq(member.organizationId, organizationId))
+        .where(where)
         .orderBy(user.name, user.id)
         .limit(input.limit)
         .offset(input.offset),
-      db.select({ value: count() }).from(member).where(eq(member.organizationId, organizationId)),
+      db
+        .select({ value: count() })
+        .from(member)
+        .innerJoin(user, eq(member.userId, user.id))
+        .where(where),
     ])
     data = rows
     total = totals[0]?.value ?? 0

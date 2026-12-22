@@ -50,21 +50,30 @@ const logger = createLogger('OrganizationSidebar')
  */
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
-interface OrganizationChatsProps
-  extends Omit<ComponentProps<typeof ChatsSection>, 'chats' | 'isLoading'> {
+interface OrganizationChatsProps extends Omit<
+  ComponentProps<typeof ChatsSection>,
+  'chats' | 'isLoading' | 'isFailed' | 'onRetry'
+> {
   organizationId: string
 }
 
 interface OrganizationSidebarProps {
-  benchmarkEnabled?: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
+  meetingsEnabled?: boolean
 }
 
 function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps) {
-  const { chats, isLoading } = useOrganizationChats(organizationId)
+  const { chats, isLoading, isFailed, refetch } = useOrganizationChats(organizationId)
   return (
-    <ChatsSection {...props} organizationId={organizationId} chats={chats} isLoading={isLoading} />
+    <ChatsSection
+      {...props}
+      organizationId={organizationId}
+      chats={chats}
+      isLoading={isLoading}
+      isFailed={isFailed}
+      onRetry={refetch}
+    />
   )
 }
 
@@ -76,9 +85,9 @@ function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps)
  * the chrome through {@link useSidebarChrome}.
  */
 export const OrganizationSidebar = memo(function OrganizationSidebar({
-  benchmarkEnabled = false,
   simLinksEnabled = false,
   peopleEnabled = false,
+  meetingsEnabled = false,
 }: OrganizationSidebarProps) {
   const { isCollapsed: railCollapsed, isPeeking, onToggle: toggleCollapsed } = useSidebarChrome()
   /** The peek card always renders the expanded layout, whatever the rail's state. */
@@ -103,9 +112,9 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
     mothershipAvailable: canUseHome,
-    benchmarkEnabled,
     simLinksEnabled,
     peopleEnabled,
+    meetingsEnabled,
   })
   const settingsPath = organizationRoutes(organization.id).settings
   const isSettings = pathname === settingsPath || pathname?.startsWith(`${settingsPath}/`)
@@ -278,7 +287,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
                   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                   scrollFadeClass,
-                  'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+                  'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                 )}
                 {...scrollFadeAttributes(scrollEdges)}
               >

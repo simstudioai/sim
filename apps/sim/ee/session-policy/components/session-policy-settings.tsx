@@ -46,7 +46,7 @@ function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
         placeholder='No limit'
         className='w-[220px]'
       />
-      <p className='text-[var(--text-muted)] text-caption'>{hint}</p>
+      <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
     </div>
   )
 }
@@ -160,9 +160,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   if (billingEnabled && !initialData.isEnterprise) {
     return (
       <SettingsPanel>
-        <SettingsEmptyState>
-          Session policies are available on Enterprise plans only.
-        </SettingsEmptyState>
+        <SettingsEmptyState>Session policies require an Enterprise plan.</SettingsEmptyState>
       </SettingsPanel>
     )
   }
@@ -174,7 +172,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
           <HourField
             id='max-session-hours'
             title='Max session lifetime (hours)'
-            hint='Members must sign in again this many hours after signing in, regardless of activity. Leave empty for the default 30-day sliding session.'
+            hint='Leave empty to sign members out after 30 days without activity.'
             value={maxSessionHours}
             onChange={setMaxSessionHours}
           />

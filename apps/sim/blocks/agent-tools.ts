@@ -12,9 +12,11 @@ const CORE_AGENT_TOOL_TYPES = new Set([
   'workflow',
   'workflow_input',
   'knowledge',
+  'embeddings',
   'function',
   'table',
   'file',
+  'organization',
 ])
 
 /**

@@ -11,9 +11,9 @@ import { hasSuspiciousCharacter, type Json } from '@sim/workflow-code'
 import type { ResourceFingerprint } from '../base'
 import {
   diagnostic,
+  wholeFile,
   type WorkspaceDiagnostic,
   type WorkspaceDiagnosticCode,
-  wholeFile,
 } from '../diagnostics'
 import { fingerprintOf } from '../fingerprint'
 import { type BlobEntry, isWellFormedBlob, KIND_DIRS, type KindCodec } from '../kind'

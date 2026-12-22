@@ -1,0 +1,1092 @@
+---
+title: JumpCloud
+description: Manage JumpCloud users, groups, app access, and devices
+integration:
+  type: "jumpcloud"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Onboard and offboard people in JumpCloud: find, create, update, activate, suspend, and delete users, unlock accounts, reset MFA, expire passwords, manage user group membership and application access, resend activation emails, look up devices and who can sign in to them, lock, restart, shut down, or erase Windows, Linux, and Mac devices, unbind users from devices, delete device records, find and run saved commands and read their results, and query Directory Insights events.
+
+## Actions
+
+### JumpCloud Search Users
+
+Find JumpCloud users by partial text (such as part of an email or username) and/or an exact-match filter. Returns one page; use skip to read the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchTerm` | string | No | Text to match partially, such as "@example.com" or "jdoe" |
+| `searchFields` | string | No | Comma-separated fields the search term is matched against. Defaults to email,username |
+| `filter` | string | No | Exact-match filter as JSON, such as \{"department":"IT"\} or \{"or":\[\{"department":"IT"\},\{"department":"Sales"\}\]\} |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users on this page |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
+| `totalCount` | number | Total users matching the search |
+
+</ReferenceDetails>
+
+### JumpCloud Get User
+
+Read a JumpCloud user by ID, including state, lock, password and MFA status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | json | The user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
+
+</ReferenceDetails>
+
+### JumpCloud Create User
+
+Create a JumpCloud user. Without a state, JumpCloud applies the organization's default for new users. No password is set; run Activate User on a staged user to send the activation email.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | Username, unique in the organization |
+| `email` | string | Yes | Primary email address, unique in the organization |
+| `firstname` | string | No | First name |
+| `lastname` | string | No | Last name |
+| `displayname` | string | No | Display name |
+| `department` | string | No | Department |
+| `jobTitle` | string | No | Job title |
+| `employeeIdentifier` | string | No | Employee ID; must be unique in the organization |
+| `company` | string | No | Company |
+| `location` | string | No | Location |
+| `manager` | string | No | Manager's JumpCloud user ID |
+| `alternateEmail` | string | No | Alternate email, used for the activation email when the user has no password |
+| `state` | string | No | STAGED \(created but not yet active\), ACTIVATED, or SUSPENDED. Omit to use the organization's default |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | json | The created user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
+
+</ReferenceDetails>
+
+### JumpCloud Update User
+
+Update a JumpCloud user. Only the fields you set are sent; everything else is left as it is. Setting the state to ACTIVATED restores a suspended user.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `username` | string | No | New username |
+| `email` | string | No | New primary email address |
+| `firstname` | string | No | First name |
+| `lastname` | string | No | Last name |
+| `displayname` | string | No | Display name |
+| `department` | string | No | Department |
+| `jobTitle` | string | No | Job title |
+| `employeeIdentifier` | string | No | Employee ID; must be unique in the organization |
+| `company` | string | No | Company |
+| `location` | string | No | Location |
+| `manager` | string | No | Manager's JumpCloud user ID |
+| `alternateEmail` | string | No | Alternate email, used for the activation email when the user has no password |
+| `state` | string | No | ACTIVATED or SUSPENDED. Omit to leave the state unchanged |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | json | The updated user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
+
+</ReferenceDetails>
+
+### JumpCloud Suspend User
+
+Set a JumpCloud user to SUSPENDED, the usual first offboarding step. Restore them with Update User and state ACTIVATED.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | The user the action was applied to |
+| `success` | boolean | Whether JumpCloud accepted the action |
+
+</ReferenceDetails>
+
+### JumpCloud Activate User
+
+Activate a STAGED JumpCloud user and, by default, email them a welcome or activation link. To restore a suspended user, use Update User with state ACTIVATED instead.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `sendEmail` | string | No | false to activate without sending an email. Omit or true to send it to the default address |
+| `emailAddress` | string | No | Send the welcome or activation email to this address instead of the default |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | The user the action was applied to |
+| `success` | boolean | Whether JumpCloud accepted the action |
+
+</ReferenceDetails>
+
+### JumpCloud Resend Activation Email
+
+Send a JumpCloud user's activation email again, to their own address or another one.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `emailAddress` | string | No | Send the activation email to this address instead of the user's own |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | The user the action was applied to |
+| `success` | boolean | Whether JumpCloud accepted the action |
+
+</ReferenceDetails>
+
+### JumpCloud Unlock User
+
+Unlock a JumpCloud user whose account was locked after too many failed sign-in attempts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | The user the action was applied to |
+| `success` | boolean | Whether JumpCloud accepted the action |
+
+</ReferenceDetails>
+
+### JumpCloud Reset User MFA
+
+Reset a JumpCloud user's TOTP key and start a new MFA enrollment; they set MFA up again at their next sign-in. Give a grace period (days or an end date) or the user may be locked out of MFA-protected resources until they enroll.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `exclusionDays` | number | No | Days the user may sign in without MFA while they re-enroll \(1 or more\) |
+| `exclusionUntil` | string | No | End of the grace period as an ISO 8601 date-time, such as 2026-01-31T00:00:00Z. Use instead of days |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | The user the action was applied to |
+| `success` | boolean | Whether JumpCloud accepted the action |
+
+</ReferenceDetails>
+
+### JumpCloud Expire User Password
+
+Expire a JumpCloud user's password so they must set a new one at their next sign-in.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | The user the action was applied to |
+| `success` | boolean | Whether JumpCloud accepted the action |
+
+</ReferenceDetails>
+
+### JumpCloud List User Groups
+
+List JumpCloud user groups, optionally filtered, to find the ID of a group by name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter as field:operator:value with no $ before the operator, such as name:eq:Engineering |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | User groups on this page |
+|   ↳ `id` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `email` | string | Group email address |
+|   ↳ `membershipMethod` | string | NOTSET, STATIC, DYNAMIC_REVIEW_REQUIRED, or DYNAMIC_AUTOMATED |
+| `count` | number | Groups on this page; when it equals the limit, read the next page with skip |
+
+</ReferenceDetails>
+
+### JumpCloud List Group Members
+
+List the users who are members of a JumpCloud user group. Returns user IDs; read names with Get User.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | User group ID, as returned by List User Groups |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
+
+</ReferenceDetails>
+
+### JumpCloud List User Memberships
+
+List the user groups a JumpCloud user is a member of. Returns group IDs; find names with List User Groups.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
+
+</ReferenceDetails>
+
+### JumpCloud Add User to Group
+
+Add a JumpCloud user to a user group, giving them the access bound to that group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | User group ID, as returned by List User Groups |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groupId` | string | The user group |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
+
+</ReferenceDetails>
+
+### JumpCloud Remove User from Group
+
+Remove a JumpCloud user from a user group, taking away the access bound to that group. Access the user gets another way stays.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | User group ID, as returned by List User Groups |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groupId` | string | The user group |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
+
+</ReferenceDetails>
+
+### JumpCloud Search Devices
+
+Find JumpCloud devices (systems) by partial text, such as part of a hostname, and/or an exact-match filter. Returns one page; use skip to read the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchTerm` | string | No | Text to match partially, such as part of a hostname |
+| `searchFields` | string | No | Comma-separated fields the search term is matched against. Defaults to hostname,displayName |
+| `filter` | string | No | Exact-match filter as JSON, such as \{"os":"Ubuntu"\} or \{"or":\[\{"hostname":"laptop-1"\},\{"hostname":"laptop-2"\}\]\} |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `devices` | array | Devices on this page |
+|   ↳ `id` | string | Device \(system\) ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `os` | string | Operating system |
+|   ↳ `osFamily` | string | OS family, such as windows or darwin |
+|   ↳ `version` | string | OS version |
+|   ↳ `arch` | string | CPU architecture |
+|   ↳ `active` | boolean | Whether the agent is connected right now |
+|   ↳ `lastContact` | string | When the agent last checked in |
+|   ↳ `agentVersion` | string | JumpCloud agent version |
+|   ↳ `primaryUserId` | string | Primary user's ID |
+|   ↳ `fdeActive` | boolean | Whether full disk encryption is on |
+|   ↳ `fdeKeyPresent` | boolean | Whether JumpCloud holds the recovery key |
+|   ↳ `mdmVendor` | string | MDM vendor: internal, external, none, or unknown |
+|   ↳ `created` | string | When the device was added |
+| `totalCount` | number | Total devices matching the search |
+
+</ReferenceDetails>
+
+### JumpCloud Get Device
+
+Read a JumpCloud device (system) by ID: OS, serial number, agent check-in, primary user, and disk encryption status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `device` | json | The device |
+|   ↳ `id` | string | Device \(system\) ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `os` | string | Operating system |
+|   ↳ `osFamily` | string | OS family, such as windows or darwin |
+|   ↳ `version` | string | OS version |
+|   ↳ `arch` | string | CPU architecture |
+|   ↳ `active` | boolean | Whether the agent is connected right now |
+|   ↳ `lastContact` | string | When the agent last checked in |
+|   ↳ `agentVersion` | string | JumpCloud agent version |
+|   ↳ `primaryUserId` | string | Primary user's ID |
+|   ↳ `fdeActive` | boolean | Whether full disk encryption is on |
+|   ↳ `fdeKeyPresent` | boolean | Whether JumpCloud holds the recovery key |
+|   ↳ `mdmVendor` | string | MDM vendor: internal, external, none, or unknown |
+|   ↳ `created` | string | When the device was added |
+
+</ReferenceDetails>
+
+### JumpCloud List User Devices
+
+List the devices a JumpCloud user can sign in to, directly or through groups. Returns device IDs; read details with Get Device.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
+
+</ReferenceDetails>
+
+### JumpCloud List Device Users
+
+List the JumpCloud users who can sign in to a device, directly or through groups. Returns user IDs; read details with Get User.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
+
+</ReferenceDetails>
+
+### JumpCloud Remove User from Device
+
+Unbind a user from a JumpCloud device. Only the direct binding is removed; a binding through a user group or device group stays.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceId` | string | The device |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud removed the association |
+
+</ReferenceDetails>
+
+### JumpCloud List Applications
+
+List the SSO applications set up in JumpCloud, optionally filtered, to find an application ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Filter as field:$operator:value, with the $ before the operator, such as displayLabel:$eq:Slack. Values are case sensitive |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applications` | array | Applications on this page |
+|   ↳ `id` | string | Application ID |
+|   ↳ `name` | string | Application name |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `displayLabel` | string | Display label |
+|   ↳ `description` | string | Application description |
+|   ↳ `active` | boolean | Whether the application is active |
+|   ↳ `ssoUrl` | string | Single sign-on URL |
+|   ↳ `created` | string | When the application was added |
+| `totalCount` | number | Total number of applications |
+
+</ReferenceDetails>
+
+### JumpCloud List Application Groups
+
+List the user groups with access to a JumpCloud application, directly or through another association; a path with a single hop is direct. Returns group IDs; find names with List User Groups.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | JumpCloud application ID, as returned by List Applications |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
+
+</ReferenceDetails>
+
+### JumpCloud Add Group to Application
+
+Give a user group access to a JumpCloud application.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | JumpCloud application ID, as returned by List Applications |
+| `groupId` | string | Yes | User group ID, as returned by List User Groups |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | The application |
+| `groupId` | string | The user group |
+| `success` | boolean | Whether JumpCloud accepted the change |
+
+</ReferenceDetails>
+
+### JumpCloud Remove Group from Application
+
+Remove a user group's direct access to a JumpCloud application. Access its members get another way stays.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | JumpCloud application ID, as returned by List Applications |
+| `groupId` | string | Yes | User group ID, as returned by List User Groups |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | The application |
+| `groupId` | string | The user group |
+| `success` | boolean | Whether JumpCloud accepted the change |
+
+</ReferenceDetails>
+
+### JumpCloud Add User to Application
+
+Give a single user access to a JumpCloud application. To manage access for several people, use a user group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | JumpCloud application ID, as returned by List Applications |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | The application |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
+
+</ReferenceDetails>
+
+### JumpCloud Remove User from Application
+
+Remove a single user's direct access to a JumpCloud application. Access the user gets another way stays.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `applicationId` | string | Yes | JumpCloud application ID, as returned by List Applications |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | The application |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
+
+</ReferenceDetails>
+
+### JumpCloud Query Events
+
+Query JumpCloud Directory Insights events (directory activity and sign-ins to the console, devices, LDAP, RADIUS, and SSO apps) in a time range. Needs a JumpCloud plan that includes Directory Insights. When hasMore is true, repeat the same query with searchAfter to read the next page.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `services` | string | Yes | Comma-separated services to query, such as all, directory, sso, systems, ldap, radius, or mdm |
+| `startTime` | string | Yes | Start of the range, RFC 3339 in UTC, such as 2026-01-01T00:00:00Z |
+| `endTime` | string | No | End of the range, RFC 3339 in UTC. Defaults to now |
+| `searchTerm` | string | No | Filter as JSON with one of and, or, not, such as \{"and":\[\{"username":"jdoe"\},\{"client_ip":"1.2.3.4"\}\]\} |
+| `sort` | string | No | ASC \(oldest first, the default\) or DESC |
+| `limit` | number | No | Events per page, 1 to 1000. Defaults to 100 |
+| `searchAfter` | string | No | The searchAfter value from the previous page, as JSON, to read the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Events, newest or oldest first per sort. Fields vary by event type; every event has a timestamp |
+| `count` | number | Events on this page |
+| `hasMore` | boolean | Whether another page may follow |
+| `searchAfter` | array | Pass as searchAfter, with the same query, to read the next page |
+
+</ReferenceDetails>
+
+### JumpCloud Lock Device
+
+Lock a Windows, Linux, or Mac device. A Mac must be enrolled in JumpCloud MDM and needs a six-digit PIN, which unlocks it afterwards. An offline Windows or Linux device is locked when it comes back online.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+| `pin` | string | No | Six-digit Find My PIN that unlocks the Mac afterwards; required for a Mac and not used for Windows or Linux. Keep it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceId` | string | The device the action was sent to |
+| `success` | boolean | Whether JumpCloud accepted the action; an offline device runs it when it returns |
+
+</ReferenceDetails>
+
+### JumpCloud Restart Device
+
+Restart a Windows, Linux, or Mac device; unsaved work on it may be lost. A Mac must be enrolled in JumpCloud MDM. An offline Windows or Linux device is restarted when it comes back online.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceId` | string | The device the action was sent to |
+| `success` | boolean | Whether JumpCloud accepted the action; an offline device runs it when it returns |
+
+</ReferenceDetails>
+
+### JumpCloud Shut Down Device
+
+Shut down a Windows, Linux, or Mac device; unsaved work on it may be lost. A Mac must be enrolled in JumpCloud MDM. An offline Windows or Linux device is shut down when it comes back online.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceId` | string | The device the action was sent to |
+| `success` | boolean | Whether JumpCloud accepted the action; an offline device runs it when it returns |
+
+</ReferenceDetails>
+
+### JumpCloud Search Commands
+
+Find saved JumpCloud commands by partial name and/or an exact-match filter, to get the command ID Run Command needs. The script text is not returned. Returns one page; use skip to read the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchTerm` | string | No | Text to match partially, such as part of a command name |
+| `searchFields` | string | No | Comma-separated fields the search term is matched against. Defaults to name |
+| `filter` | string | No | Exact-match filter as JSON, such as \[\{"launchType":"repeated"\}\] or \{"or":\[\{"launchType":"repeated"\},\{"launchType":"one-time"\}\]\} |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commands` | array | Saved commands on this page |
+|   ↳ `id` | string | Command ID |
+|   ↳ `name` | string | Command name |
+|   ↳ `description` | string | Command description |
+|   ↳ `commandType` | string | Operating system the command is for |
+|   ↳ `launchType` | string | How the command runs |
+|   ↳ `trigger` | string | Trigger that runs the command |
+|   ↳ `schedule` | string | Crontab schedule |
+|   ↳ `scheduleRepeatType` | string | When the command repeats |
+|   ↳ `managedBy` | string | Owner type: enterprise or organization |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `totalCount` | number | Total commands matching the search |
+
+</ReferenceDetails>
+
+### JumpCloud Run Command
+
+Run a command saved in JumpCloud on the listed devices only, with whatever access the command is set up to use.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commandId` | string | Yes | ID of the saved JumpCloud command, as returned by Search Commands |
+| `deviceIds` | string | Yes | Comma-separated JumpCloud device \(system\) IDs to run the command on, as returned by Search Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceIds` | array | The devices the command was sent to |
+| `queueIds` | array | IDs of the queued command runs |
+| `workflowInstanceId` | string | ID JumpCloud gave this run |
+
+</ReferenceDetails>
+
+### JumpCloud Search Command Results
+
+Find the results of commands run on JumpCloud devices, such as every result of one Run Command call by its workflowInstanceId. Output and errors are cut to their first 40 characters; read one result with Get Command Result for the full output. Returns one page; use skip to read the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchTerm` | string | No | Text to match partially, such as part of a command name |
+| `searchFields` | string | No | Comma-separated fields the search term is matched against. Defaults to name |
+| `filter` | string | No | Filter as field:$operator:value, such as workflowInstanceId:$eq:62f3c599ec4e928499069c7f, or an exact-match JSON filter |
+| `limit` | number | No | Results per page, 1 to 100. Defaults to 10 |
+| `skip` | number | No | Number of results to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Command results on this page |
+|   ↳ `id` | string | Command result ID |
+|   ↳ `name` | string | Name of the command |
+|   ↳ `deviceId` | string | Device the command ran on |
+|   ↳ `deviceName` | string | Display name of that device |
+|   ↳ `user` | string | User the command ran as |
+|   ↳ `sudo` | boolean | Whether it ran with sudo rights |
+|   ↳ `exitCode` | number | Exit code of the command |
+|   ↳ `output` | string | Output of the command; search results hold only its first 40 characters |
+|   ↳ `error` | string | Error output; search results hold only its first 40 characters |
+|   ↳ `requestTime` | string | When the command was sent |
+|   ↳ `responseTime` | string | When the command finished |
+|   ↳ `workflowId` | string | ID of the saved command |
+|   ↳ `workflowInstanceId` | string | ID of the run, as Run Command returns it |
+| `totalCount` | number | Total command results matching the search |
+
+</ReferenceDetails>
+
+### JumpCloud Get Command Result
+
+Read one result of a command run on a JumpCloud device, with its full output, error output, and exit code.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commandResultId` | string | Yes | Command result ID, as returned by Search Command Results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `result` | json | The command result |
+|   ↳ `id` | string | Command result ID |
+|   ↳ `name` | string | Name of the command |
+|   ↳ `deviceId` | string | Device the command ran on |
+|   ↳ `deviceName` | string | Display name of that device |
+|   ↳ `user` | string | User the command ran as |
+|   ↳ `sudo` | boolean | Whether it ran with sudo rights |
+|   ↳ `exitCode` | number | Exit code of the command |
+|   ↳ `output` | string | Output of the command; search results hold only its first 40 characters |
+|   ↳ `error` | string | Error output; search results hold only its first 40 characters |
+|   ↳ `requestTime` | string | When the command was sent |
+|   ↳ `responseTime` | string | When the command finished |
+|   ↳ `workflowId` | string | ID of the saved command |
+|   ↳ `workflowInstanceId` | string | ID of the run, as Run Command returns it |
+
+</ReferenceDetails>
+
+### JumpCloud Erase Device
+
+Permanently erase a Windows, Linux, or Mac device. This cannot be undone. A Mac must be enrolled in JumpCloud MDM and needs a six-digit PIN. An offline Windows or Linux device is erased when it comes back online.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+| `pin` | string | No | Six-digit PIN for erasing a Mac; required for a Mac and not used for Windows or Linux |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceId` | string | The device the action was sent to |
+| `success` | boolean | Whether JumpCloud accepted the action; an offline device runs it when it returns |
+
+</ReferenceDetails>
+
+### JumpCloud Delete Device
+
+Delete a JumpCloud device (system) record. A connected device uninstalls the JumpCloud agent, which takes about a minute; a device that is not connected is only removed from JumpCloud. This does not erase the device.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | JumpCloud device \(system\) ID, as returned by Search Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `device` | json | The deleted device |
+|   ↳ `id` | string | Device \(system\) ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `os` | string | Operating system |
+|   ↳ `osFamily` | string | OS family, such as windows or darwin |
+|   ↳ `version` | string | OS version |
+|   ↳ `arch` | string | CPU architecture |
+|   ↳ `active` | boolean | Whether the agent is connected right now |
+|   ↳ `lastContact` | string | When the agent last checked in |
+|   ↳ `agentVersion` | string | JumpCloud agent version |
+|   ↳ `primaryUserId` | string | Primary user's ID |
+|   ↳ `fdeActive` | boolean | Whether full disk encryption is on |
+|   ↳ `fdeKeyPresent` | boolean | Whether JumpCloud holds the recovery key |
+|   ↳ `mdmVendor` | string | MDM vendor: internal, external, none, or unknown |
+|   ↳ `created` | string | When the device was added |
+
+</ReferenceDetails>
+
+### JumpCloud Delete User
+
+Permanently delete a JumpCloud user. To take access away and keep the account, use Suspend User instead. With Clear Manager on Reports on, the Manager field of every user who reports to this user is cleared first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | JumpCloud user ID, as returned by Search Users |
+| `cascadeManager` | boolean | No | Clear the Manager field on every user who reports to this user, then delete the user |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | json | The deleted user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
+
+</ReferenceDetails>
+
+

@@ -27,16 +27,16 @@ function eventLabel(event: OrganizationUsageEvent): string {
 function UsageEventRow({ event }: { event: OrganizationUsageEvent }) {
   return (
     <div className='flex items-center gap-2.5 rounded-lg p-2 text-left'>
-      <span className='w-[150px] shrink-0 text-[var(--text-muted)] text-caption'>
+      <span className='w-[150px] shrink-0 text-caption text-[var(--text-muted)]'>
         {formatDateTime(new Date(event.createdAt))}
       </span>
-      <span className='min-w-0 flex-1 truncate text-[var(--text-body)] text-sm'>
+      <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
         {eventLabel(event)}
       </span>
-      <span className='min-w-0 max-w-[180px] shrink truncate text-[var(--text-muted)] text-caption'>
+      <span className='max-w-[180px] min-w-0 shrink truncate text-caption text-[var(--text-muted)]'>
         {event.description}
       </span>
-      <span className='w-[92px] shrink-0 text-right text-[var(--text-muted)] text-caption tabular-nums'>
+      <span className='w-[92px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
         {formatApportionedCreditCost(event.credits, event.hasCost)}
       </span>
     </div>
@@ -74,7 +74,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
     <SettingsPanel
       back={{ text: 'Usage', icon: ArrowLeft, onSelect: () => router.push(backHref) }}
       title='Usage events'
-      description="Every credit-consuming event across your organization's workspaces."
+      description="Every event that used credits in your organization's workspaces."
     >
       <div
         className={cn(
@@ -83,9 +83,9 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
         )}
       >
         {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading usage…</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Loading usage...</SettingsEmptyState>
         ) : isError ? (
-          <SettingsEmptyState variant='inline'>Couldn't load usage events.</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Failed to load usage events</SettingsEmptyState>
         ) : events.length === 0 ? (
           <SettingsEmptyState variant='inline'>No usage in this period.</SettingsEmptyState>
         ) : (
@@ -100,7 +100,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
                 disabled={isFetchingNextPage}
                 aria-label='Load more usage events'
               >
-                {isFetchingNextPage ? 'Loading…' : 'Load more'}
+                {isFetchingNextPage ? 'Loading...' : 'Load more'}
               </Chip>
             )}
           </>

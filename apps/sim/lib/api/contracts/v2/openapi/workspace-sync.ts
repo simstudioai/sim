@@ -29,8 +29,8 @@ import {
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { selectorOperations } from '@/lib/selectors/application/operations'
 import { workflowOperations } from '@/lib/workflows/application/operations'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { workspaceOperations } from '@/lib/workspaces/operations/operations'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
 
 const FORKING_REQUIREMENT =
   'Billing-enabled deployments require Enterprise. Billing-disabled deployments require forking to be enabled by deployment feature configuration, such as `FORKING_ENABLED`.'
@@ -818,7 +818,7 @@ export const workspaceSyncOpenApiRoutes = [
       operationId: 'getWorkspaceOperation',
       summary: 'Get workspace operation',
       description:
-        'Read a committed operation and refresh its copy progress, exact admitted deployment readiness, and structured issues with workspace read access. `applied: true` means the transaction committed even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.',
+        'Read a committed operation and refresh its copy progress, the readiness of the deployments it started, and structured issues with workspace read access. `applied: true` means the changes were saved even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.',
       tags: ['Workspace Sync'],
       errors: [...RESOURCE_CONFLICT_ERRORS, 'PayloadTooLarge'],
       success: { description: 'Refreshed commit, copy progress, and exact deployment readiness.' },

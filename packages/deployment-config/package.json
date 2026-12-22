@@ -39,6 +39,10 @@
       "default": "./src/integration-totals.ts"
     },
     "./integrations.json": "./src/integrations.json",
+    "./microsoft-clouds": {
+      "types": "./src/microsoft-clouds.ts",
+      "default": "./src/microsoft-clouds.ts"
+    },
     "./registration": {
       "types": "./src/registration.ts",
       "default": "./src/registration.ts"
@@ -46,20 +50,23 @@
     "./service-account-metadata": {
       "types": "./src/service-account-metadata.ts",
       "default": "./src/service-account-metadata.ts"
+    },
+    "./aws-region": {
+      "types": "./src/aws-region.ts",
+      "default": "./src/aws-region.ts"
+    },
+    "./speech-provider": {
+      "types": "./src/speech-provider.ts",
+      "default": "./src/speech-provider.ts"
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "type-check": "bun check"
   },
   "dependencies": {
     "@sim/utils": "workspace:*"
   },
   "devDependencies": {
-    "@sim/tsconfig": "workspace:*",
-    "typescript": "^7.0.2"
+    "@sim/tsconfig": "workspace:*"
   }
 }

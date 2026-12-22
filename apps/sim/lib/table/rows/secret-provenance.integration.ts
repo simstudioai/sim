@@ -204,7 +204,8 @@ describe('table provenance in PostgreSQL', () => {
         group_id text NOT NULL, status text NOT NULL, execution_id text, job_id text,
         workflow_id text NOT NULL, error text, running_block_ids text[] NOT NULL DEFAULT '{}',
         block_errors jsonb NOT NULL DEFAULT '{}', cancelled_at timestamp,
-        capability_governed_user_id text, enrichment_details jsonb,
+        capability_governed_user_id text,
+        capability_governed_holds_grants boolean NOT NULL DEFAULT false, enrichment_details jsonb,
         updated_at timestamp NOT NULL DEFAULT now(), PRIMARY KEY (row_id, group_id)
       );
       CREATE TABLE user_table_row_secret_provenance (
@@ -354,6 +355,7 @@ describe('table provenance in PostgreSQL', () => {
         data: { retained: 'patched' },
         secretProvenance: { complete: true, columns: {} },
         capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
       },
       table,
       'request-1',
@@ -417,6 +419,7 @@ describe('table provenance in PostgreSQL', () => {
           data: {},
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: { 'group-1': running },
           cancellationGuard: { ...guard, allowNewExecution: true },
         },
@@ -436,6 +439,7 @@ describe('table provenance in PostgreSQL', () => {
           data: {},
           secretProvenance: { complete: true, columns: {} },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: { 'group-1': null },
           cancellationGuard: guard,
         },
@@ -457,6 +461,7 @@ describe('table provenance in PostgreSQL', () => {
             columns: { derived: { version: 1, complete: true, entries: [], scope } },
           },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: { 'group-1': { ...running, status: 'completed' } },
           cancellationGuard: guard,
         },
@@ -506,6 +511,7 @@ describe('table provenance in PostgreSQL', () => {
             data: {},
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
             executionsPatch: { 'other-group': null, 'group-1': null },
             cancellationGuard: { groupId: 'group-1', executionId: 'old-execution' },
           },
@@ -539,6 +545,7 @@ describe('table provenance in PostgreSQL', () => {
             columns: { retained: { version: 1, complete: true, entries: [], scope } },
           },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: {
             'group-1': {
               status: 'completed',

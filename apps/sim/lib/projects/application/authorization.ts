@@ -1,7 +1,7 @@
 import {
   type Principal,
-  type ResourceDelegatedPrincipal,
   requirePrincipalSubjectUserId,
+  type ResourceDelegatedPrincipal,
   type SessionPrincipal,
 } from '@sim/auth/principal'
 import { member, permissionGroup, permissions, project, workspace } from '@sim/db/schema'
@@ -14,6 +14,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { textArrayLiteral } from '@/lib/db/arrays'
 import type { DbTransaction } from '@/lib/db/types'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/resolve.server'
 import {
@@ -246,6 +247,7 @@ async function evaluateProjectAccess(
         requirePrincipalSubjectUserId(principal),
         environment.id,
         record.organizationId,
+        { grants: principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal)) },
         tx
       )
       if (config && CAPABILITY_RULES['project_issues.use'].deniedBy(config, record.id)) {

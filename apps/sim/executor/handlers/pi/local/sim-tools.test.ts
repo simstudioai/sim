@@ -1,9 +1,10 @@
 import { encryptionMockFns } from '@sim/testing'
 import { toolsUtilsMock } from '@sim/testing/mocks/blocks.mock'
 import { encryptionMock } from '@sim/testing/mocks/encryption.mock'
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/tools', () => toolsMock)
@@ -14,6 +15,7 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 import { buildSimToolSpecs } from '@/executor/handlers/pi/local/sim-tools'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 
 const mockTransformBlockTool = providersUtilsMockFns.mockTransformBlockTool
 const mockExecuteTool = toolsMockFns.mockExecuteTool
@@ -40,6 +42,66 @@ function mockToolAdapter(params: Record<string, unknown> = {}): void {
 describe('buildSimToolSpecs', () => {
   beforeEach(() => {
     encryptionMockFns.mockDecryptSecret.mockReset()
+  })
+
+  afterEach(resetEnvFlagsMock)
+
+  it("drops a model's value for a param the tool keeps from the model", async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'slack_message',
+      name: 'Send Message',
+      description: 'Send a Slack message',
+      params: { channel: 'general' },
+      parameters: { type: 'object', properties: {} },
+      modelBlockedParams: ['botToken'],
+    })
+    mockExecuteTool.mockClear()
+    mockExecuteTool.mockResolvedValue({ success: true, output: {} })
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'slack', operation: 'slack_message', usageControl: 'auto' },
+    ])
+    await spec.execute({ botToken: 'model-chosen' })
+
+    const [, params] = mockExecuteTool.mock.calls[0]
+    expect(params).toMatchObject({ channel: 'general' })
+    expect(params).not.toHaveProperty('botToken')
+  })
+
+  it('fails the call instead of running unmapped arguments', async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'bitbucket_create_branch',
+      name: 'Create Branch',
+      description: 'Create a branch',
+      params: { branchName: 'release-pinned' },
+      parameters: { type: 'object', properties: {} },
+      paramsTransform: () => {
+        throw new Error('pageLen must be a positive integer')
+      },
+    })
+    mockExecuteTool.mockClear()
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'bitbucket', operation: 'bitbucket_create_branch', usageControl: 'auto' },
+    ])
+
+    await expect(spec.execute({ name: 'model-branch', pageLen: '{bad' })).rejects.toThrow(
+      ToolCallParamsError
+    )
+    expect(mockExecuteTool).not.toHaveBeenCalled()
+  })
+
+  it('drops a tool whose block the permission policy refuses', async () => {
+    envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(['exa'])
+    mockToolAdapter()
+
+    const specs = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'exa', operation: 'exa_search', usageControl: 'auto' },
+      { type: 'slack', operation: 'slack_message', usageControl: 'auto' },
+    ])
+
+    expect(specs.map(({ name }) => name)).toEqual(['exa_search'])
+    expect(mockTransformBlockTool).toHaveBeenCalledTimes(1)
   })
 
   it('aliases duplicate instances while executing each with its canonical id and bound params', async () => {

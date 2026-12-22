@@ -177,15 +177,15 @@ Search for leads using 20+ filters to build targeted contact lists.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `free` | boolean | True if the request was free due to 30-day result-set deduplication |
+| `results` | array | Up to 25 search results \(person + company, no email/mobile\) |
+|   ↳ `person` | json | Matched person \(no email/mobile in search response\) |
+|   ↳ `company` | json | Current company of the person |
 | `pagination` | object | Pagination details |
 |   ↳ `current_page` | number | Current page number |
 |   ↳ `per_page` | number | Results per page |
 |   ↳ `total_page` | number | Total number of pages |
 |   ↳ `total_count` | number | Total number of matching records |
-| `free` | boolean | True if the request was free due to 30-day result-set deduplication |
-| `results` | array | Up to 25 search results \(person + company, no email/mobile\) |
-|   ↳ `person` | json | Matched person \(no email/mobile in search response\) |
-|   ↳ `company` | json | Current company of the person |
 
 </ReferenceDetails>
 
@@ -207,14 +207,14 @@ Search for companies using 20+ filters to build account lists.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `free` | boolean | True if the request was free due to 30-day result-set deduplication |
+| `results` | array | Up to 25 matching companies |
+|   ↳ `company` | json | Matched company object |
 | `pagination` | object | Pagination details |
 |   ↳ `current_page` | number | Current page number |
 |   ↳ `per_page` | number | Results per page |
 |   ↳ `total_page` | number | Total number of pages |
 |   ↳ `total_count` | number | Total number of matching records |
-| `free` | boolean | True if the request was free due to 30-day result-set deduplication |
-| `results` | array | Up to 25 matching companies |
-|   ↳ `company` | json | Matched company object |
 
 </ReferenceDetails>
 

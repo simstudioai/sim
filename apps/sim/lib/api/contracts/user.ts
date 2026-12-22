@@ -151,6 +151,14 @@ const userSettingsSchema = z.object({
 
 export type UserSettingsApi = z.output<typeof userSettingsSchema>
 
+/** The stored settings as the current user sees them, with what their organization decides for them. */
+const currentUserSettingsSchema = userSettingsSchema.extend({
+  /** The organization turned browser telemetry off, so `telemetryEnabled` is false and locked. */
+  telemetryManagedByOrganization: z.boolean().default(false),
+})
+
+export type CurrentUserSettingsApi = z.output<typeof currentUserSettingsSchema>
+
 export const updateUserSettingsBodySchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).optional(),
   autoConnect: z.boolean().optional(),
@@ -176,7 +184,7 @@ export const getUserSettingsContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      data: userSettingsSchema,
+      data: currentUserSettingsSchema,
     }),
   },
 })
@@ -269,7 +277,6 @@ const unsubscribePreferencesSchema = z
 const unsubscribeGetResponseSchema = z.object({
   success: z.literal(true),
   email: z.string(),
-  token: z.string(),
   emailType: z.string(),
   isTransactional: z.boolean(),
   currentPreferences: unsubscribePreferencesSchema,

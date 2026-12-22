@@ -28,7 +28,7 @@ Name the table, fields, filters, and time range:
 
 Sim can query the matching rows and compute summaries. It can also read multiple tables and combine their results: describe the relationship, such as matching `company_id` between contacts and companies. This does not create a persistent join between the tables.
 
-Chat can mask tracked secret values or omit rows and selected cells it cannot safely check. Matching-row totals and pagination cursors still describe the database query; a shorter response does not prove that every match was shown. Summaries based on returned rows can be incomplete.
+Chat can omit rows and cells it cannot safely check; see [Permissions and limits](/chat#permissions-and-limits). Matching-row totals still count every match, so a shorter response does not prove that every match was shown, and summaries based on returned rows can be incomplete.
 
 Large reads may need pagination or an export. Name the subset you need instead of requesting every row when a filter can answer the question.
 

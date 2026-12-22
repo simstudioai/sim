@@ -77,7 +77,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       })
       if (!resource) {
         destination.close()
-        toast.error(`Couldn't find "${reference.title}" in this workspace`)
+        toast.error(`"${reference.title}" was not found in this workspace`)
         return
       }
       const kind =
@@ -93,7 +93,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       )
     } catch {
       destination.close()
-      toast.error('Could not open this resource. Try again.')
+      toast.error('Failed to open this resource. Try again.')
     }
   }
 
@@ -134,12 +134,12 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           appHref={appHref}
         />
         {chat.error && (
-          <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
             {chat.error}
           </p>
         )}
         {composer.captureError && (
-          <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
             {composer.captureError}
           </p>
         )}
@@ -155,10 +155,10 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           chatId={chat.resolvedChatId}
           messages={chat.messages}
           isSending={chat.isSending}
-          isReconnecting={chat.isReconnecting}
           isLoading={
             Boolean(selectedChatId) && chat.messages.length === 0 && chat.isChatHistoryPending
           }
+          onRetryLoad={chat.retryChatHistory}
           onSubmit={(message, files, contexts) => submit(message, files, contexts, false)}
           onComposerSubmit={submit}
           onStopGeneration={stop}

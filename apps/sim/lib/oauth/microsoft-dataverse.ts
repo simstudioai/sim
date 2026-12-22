@@ -276,10 +276,7 @@ export function extractMicrosoftDataverseEnvironmentUrl(
 }
 
 export type MicrosoftDataverseCredentialEnvironmentState =
-  | 'unbound'
-  | 'matching'
-  | 'different'
-  | 'invalid'
+  'unbound' | 'matching' | 'different' | 'invalid'
 
 /**
  * Classifies whether a stored Dataverse grant can be used for a requested environment. A bound

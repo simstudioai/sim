@@ -1,11 +1,12 @@
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { withAllowlistRows } from '@/ee/access-control/utils/integration-allowlist-rows'
 import {
   type AccessRequestCatalog,
   type AccessRequestTarget,
   getAccessRequestTargetKey,
   type PermissionGroupAccessState,
-} from '@/ee/access-requests/lib/targets'
+} from '@/lib/access-requests/targets'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { withAllowlistRows } from '@/ee/access-control/utils/integration-allowlist-rows'
 
 /** Changes only the selected row; parent changes preserve every child's saved choice. */
 export function withPermissionGroupAccessState(
@@ -34,13 +35,20 @@ export function withPermissionGroupAccessState(
         allowed
       )
       break
-    case 'provider':
+    case 'provider': {
+      const vendor = asModelVendorId(target.id)
+      if (vendor) {
+        next.deniedModelVendors = config.deniedModelVendors.filter((id) => id !== vendor)
+        if (!allowed) next.deniedModelVendors.push(vendor)
+        break
+      }
       next.allowedModelProviders = setMember(
         config.allowedModelProviders,
-        [...catalog.providers.keys()],
+        [...catalog.providers.keys()].filter((id) => !asModelVendorId(id)),
         target.id
       )
       break
+    }
     case 'model': {
       next.deniedModels = config.deniedModels.filter(
         (id) => id.toLowerCase() !== target.id.toLowerCase()
@@ -74,6 +82,7 @@ export function withPermissionGroupAccessState(
       )
       break
     case 'usage_limit':
+    case 'workspace_usage_limit':
       return config
   }
   const key = getAccessRequestTargetKey(target)

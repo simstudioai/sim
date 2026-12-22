@@ -19,6 +19,7 @@ import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
 } from '@/providers/conversation-history'
+import { isCurrentDateLine } from '@/providers/current-date'
 import { applyGeminiResponseFormat } from '@/providers/gemini/config'
 import { createGeminiStreamingToolLoopStream } from '@/providers/gemini/streaming-tool-loop'
 import { priceGeminiTokens, splitGeminiUsage } from '@/providers/gemini/usage'
@@ -74,7 +75,12 @@ function createInitialState(
 
   return {
     contents,
-    tokens: { ...split, total: initialUsage.totalTokenCount },
+    tokens: {
+      input: split.input,
+      output: split.output,
+      cacheRead: split.cacheRead,
+      total: initialUsage.totalTokenCount,
+    },
     cost: priceGeminiTokens(model, split),
     toolCalls: [],
     toolResults: [],
@@ -476,12 +482,14 @@ export async function executeGeminiRequest(
   const providerStartTimeISO = new Date(providerStartTime).toISOString()
 
   try {
-    const { contents, tools, systemInstruction } = convertToGeminiFormat(request, providerType)
-    /** The SDK refuses empty `contents` with an opaque "contents are required"; a system prompt alone is not enough. */
+    const { contents, tools, ...converted } = convertToGeminiFormat(request, providerType)
+    let { systemInstruction } = converted
+    /** Gemini refuses a request with no contents, so a system prompt alone is sent as the user message. */
     if (contents.length === 0) {
-      throw new EmptyProviderInputError(
-        'The Agent has no user message to send, and Gemini needs one alongside any system prompt. Add a user message, or check that the value it references (for example <start.input>) is not empty.'
-      )
+      const prompt = systemInstruction?.parts?.[0]?.text?.trim()
+      if (!prompt || isCurrentDateLine(prompt)) throw new EmptyProviderInputError()
+      contents.push({ role: 'user', parts: [{ text: prompt }] })
+      systemInstruction = undefined
     }
 
     // Build configuration
@@ -676,7 +684,12 @@ export async function executeGeminiRequest(
           const split = splitGeminiUsage(usage)
 
           streamingResult.execution.output.content = content
-          streamingResult.execution.output.tokens = { ...split, total: usage.totalTokenCount }
+          streamingResult.execution.output.tokens = {
+            input: split.input,
+            output: split.output,
+            cacheRead: split.cacheRead,
+            total: usage.totalTokenCount,
+          }
           streamingResult.execution.output.cost = priceGeminiTokens(request.model, split)
 
           if (thinking) {

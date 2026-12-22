@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
-import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
+import { copyFile, downloadFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { OWNED_FILE_CONTEXTS } from '@/lib/workspace-files/owned-files'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
@@ -38,7 +38,14 @@ export function compiledArtifactKey(
   const cacheInput = referencedInputIdentity
     ? JSON.stringify({ version: 1, source, referencedInputIdentity })
     : source
-  const hash = createHash('sha256').update(cacheInput, 'utf-8').digest('hex')
+  return artifactKeyFromHash(
+    owner,
+    createHash('sha256').update(cacheInput, 'utf-8').digest('hex'),
+    ext
+  )
+}
+
+function artifactKeyFromHash(owner: string | EditableFileOwner, hash: string, ext: string): string {
   return typeof owner === 'string' || owner.entityType === 'workspace'
     ? `copilot-doc-compiled/${typeof owner === 'string' ? owner : owner.entityId}/${hash}.${ext}`
     : `project/${owner.entityId}/compiled/${hash}.${ext}`
@@ -305,4 +312,82 @@ export async function storeCompiledDoc(
     })
     throw toError(err)
   }
+}
+
+/** What is stored as built from one source in a workspace. */
+interface CompiledDocBuilds {
+  /** The binary built from the source alone. */
+  binary: boolean
+  /** A pointer to the binary built with the source's referenced inputs, which public readers use. */
+  published: boolean
+}
+
+/** Finds what was built from a source in a workspace without reading it: two existence checks. */
+export async function findCompiledDocBuilds(
+  workspaceId: string,
+  sourceHash: string,
+  ext: string
+): Promise<CompiledDocBuilds> {
+  const [binary, published] = await Promise.all([
+    headObject(artifactKeyFromHash(workspaceId, sourceHash, ext), 'copilot'),
+    headObject(publishedArtifactPointerKeyFromHash(workspaceId, sourceHash, ext), 'copilot'),
+  ])
+  return { binary: binary !== null, published: published !== null }
+}
+
+/**
+ * Copies what is built from a source to another workspace, for a generated document that moves there:
+ * artifacts are stored per workspace, and those of a deleted workspace are deleted with it. That is
+ * the binary built from the source alone, which nothing builds again, and the published one built with
+ * referenced inputs, which is all that a reader without a file principal can use. The published one
+ * stays valid because a move leaves its inputs' identity unchanged, and it holds no more than the
+ * document already showed, even for an earlier version whose inputs stay behind.
+ *
+ * `sourceHash` is the sha256 (hex) of the source, and `builds` what {@link findCompiledDocBuilds}
+ * found for it. `readSource` reads the source only when something was published. Storage copies
+ * the objects, so their bytes never pass through here, and a copy for a move that then fails is inert.
+ */
+export async function copyCompiledDoc(
+  fromWorkspaceId: string,
+  toWorkspaceId: string,
+  sourceHash: string,
+  builds: CompiledDocBuilds,
+  readSource: () => Promise<Buffer | null>,
+  ext: string
+): Promise<void> {
+  /** False when the source is gone, which leaves nothing to copy. */
+  const copy = async (keyIn: (workspaceId: string) => string): Promise<boolean> => {
+    try {
+      await copyFile({
+        sourceKey: keyIn(fromWorkspaceId),
+        targetKey: keyIn(toWorkspaceId),
+        context: 'copilot',
+      })
+      return true
+    } catch (error) {
+      if (isObjectNotFoundError(error)) return false
+      throw error
+    }
+  }
+  const copyPublished = async () => {
+    const [pointer, source] = await Promise.all([
+      loadPublishedArtifactPointer(
+        publishedArtifactPointerKeyFromHash(fromWorkspaceId, sourceHash, ext)
+      ),
+      readSource().then((bytes) => bytes?.toString('utf-8')),
+    ])
+    if (!pointer || !source) return
+    const { referencedInputIdentity } = pointer
+    /**
+     * Publishes the identity whose binary was copied rather than copying the pointer, which a
+     * concurrent build may repoint in the meantime; going last, it never names a missing binary.
+     */
+    if (await copy((id) => compiledArtifactKey(id, source, ext, referencedInputIdentity))) {
+      await publishCompiledDocArtifact(toWorkspaceId, source, ext, referencedInputIdentity)
+    }
+  }
+  await Promise.all([
+    builds.binary && copy((workspaceId) => artifactKeyFromHash(workspaceId, sourceHash, ext)),
+    builds.published && copyPublished(),
+  ])
 }

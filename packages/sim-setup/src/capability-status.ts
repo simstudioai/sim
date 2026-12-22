@@ -13,17 +13,19 @@ import {
   hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
+  isTruthyEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
   type OAuthClientCapabilityId,
   OCR_CAPABILITY,
+  parseAllowedModelProviders,
   type ProviderConfigurationState,
   type ProviderId,
   type ProviderInspection,
   SANDBOX_CAPABILITY,
-  STORAGE_CAPABILITY,
   selectedProviderInspection,
+  STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
 import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'
@@ -98,6 +100,7 @@ interface LlmKeyPoolStatus {
 }
 
 interface LlmCapabilityStatus extends FeatureStatusBase<'llm'> {
+  bedrockOnly: boolean
   pools: Readonly<Record<LlmKeyPoolId, LlmKeyPoolStatus>>
   configuredPoolCount: number
   configuredKeyCount: number
@@ -372,6 +375,21 @@ function inspectKnowledgeEmbeddings(
   }
 }
 
+/**
+ * Whether Bedrock is the only model provider this deployment allows, signs with the deployment's AWS
+ * credentials, and serves the default model, so it needs no key pool.
+ */
+export function isBedrockOnly(values: EnvCapabilityValues): boolean {
+  const allowed = parseAllowedModelProviders(
+    readConfiguredString(values, 'ALLOWED_MODEL_PROVIDERS')
+  )
+  return (
+    (allowed?.every((id) => id === 'bedrock') ?? false) &&
+    isTruthyEnvCapabilityValue(values, 'BEDROCK_USE_DEPLOYMENT_CREDENTIALS') &&
+    (readConfiguredString(values, 'DEFAULT_MODEL')?.startsWith('bedrock/') ?? false)
+  )
+}
+
 function inspectLlm(values: EnvCapabilityValues): LlmCapabilityStatus {
   const pools = {} as Record<LlmKeyPoolId, LlmKeyPoolStatus>
   let configuredPoolCount = 0
@@ -400,9 +418,11 @@ function inspectLlm(values: EnvCapabilityValues): LlmCapabilityStatus {
     }
   }
 
+  const bedrockOnly = isBedrockOnly(values)
   return {
     ...featureMetadata('llm'),
-    state: configuredPoolCount > 0 ? 'configured' : 'missing',
+    state: bedrockOnly || configuredPoolCount > 0 ? 'configured' : 'missing',
+    bedrockOnly,
     pools,
     configuredPoolCount,
     configuredKeyCount,

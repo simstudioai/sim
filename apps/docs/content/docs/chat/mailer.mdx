@@ -11,19 +11,19 @@ Sim Mailer gives an enabled workspace an email address. Send or forward a messag
 
 A workspace **Admin** configures the inbox. On Sim Cloud, availability follows the workspace's Max or Enterprise plan and active billing, rather than the sender's individual plan.
 
-On self-hosted deployments without billing, the inbox is on by default. Set `INBOX_ENABLED=false` to turn it off; that closes it on the server and removes it from the interface. It still needs the Chat service key and email services configured to work. See [self-hosted environment variables](/platform/self-hosting/environment-variables).
+On self-hosted deployments without billing, the inbox is on by default. Set `INBOX_ENABLED=false` to turn it off; that closes it on the server and removes it from the interface. It appears in **Settings** only once `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` are both set. See [self-hosted environment variables](/platform/self-hosting/environment-variables).
 
-Members keep their own workspace permissions when submitting email tasks. An allowed external email sender can submit read-only tasks; allowlisting does not grant workspace membership, workflow execution, mutation access, or raw-secret access.
+Members keep their own workspace permissions when submitting email tasks. An allowed external email sender can submit read-only tasks; allowlisting does not grant workspace membership, workflow execution, write access, or access to secret values.
 
 ## Enable the inbox [#getting-started]
 
-1. Open **Settings** → **Inbox**.
+1. Open **Settings → Sim Mailer**.
 2. Switch the inbox to **On** and choose **Enable**. You can supply an **Email prefix** or leave it blank to generate one.
 3. Copy the address shown under **Sim's email**.
 4. Configure allowed senders and secret access before submitting tasks that need workspace context.
-5. Send a test message, then inspect its status and conversation in **Inbox**.
+5. Send a test message, then inspect its status and conversation on the same page.
 
-The prefix is customizable. The domain comes from the deployment's email configuration and is not selected in this control; use the address shown in **Inbox**.
+The prefix is customizable. The domain comes from the deployment's email configuration and is not selected in this control; use the address shown under **Sim's email**.
 
 <Callout type="info">
   Changing the address creates a new inbox. The old address stops accepting tasks immediately. Update any forwarding rules or saved contacts that use it.
@@ -33,7 +33,7 @@ Use **Off** to disable the inbox. Existing conversations and task history are pr
 
 ## Configure allowed senders [#allowed-senders]
 
-Manage **Allowed senders** in **Settings** → **Inbox**:
+Manage **Allowed senders** in **Settings → Sim Mailer**:
 
 - Workspace members are allowed by default.
 - An Admin can add an external email address with an optional label, or remove it from the allowlist.
@@ -44,9 +44,9 @@ Emails from unauthorized senders are rejected. A member or allowed address is on
 
 ## Select secret access
 
-Under **Secrets**, **Secret access** defaults to **All secrets**. Choose **Selected secrets** to restrict raw-secret mounts. With **Selected secrets**, choose the permitted names in the **Secrets** selector. Selecting none allows no raw-secret mounts.
+Under **Secrets**, **Secret access** defaults to **All secrets**. Choose **Selected secrets** to limit which secret values tasks can read, then choose the permitted names in the **Secrets** selector. Selecting none lets tasks read no secret values.
 
-This setting narrows which secrets member tasks may mount; it does not grant access to secrets the sender cannot otherwise use. External email-only senders have no raw-secret access. Configure workflow credentials separately according to their access rules.
+This setting narrows which secrets member tasks can read; it does not grant access to secrets the sender cannot otherwise use. External email-only senders cannot read secret values. Configure workflow credentials separately according to their access rules.
 
 Mailer runs without an interactive approval card. Restrict allowed senders and secret access according to the actions members should be able to request; their underlying permissions and organization policies still apply.
 
@@ -66,7 +66,7 @@ Attachments stay with the conversation. Ask Sim to save a copy to workspace **Fi
 
 ## Track tasks [#tracking-tasks]
 
-Open **Settings** → **Inbox** to inspect received messages:
+Open **Settings → Sim Mailer** to inspect received messages:
 
 1. Use **Search tasks...** to match a subject, sender, or body preview in the displayed tasks.
 2. Choose a status from **All statuses** to filter the list.

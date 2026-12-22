@@ -10,9 +10,12 @@ export const selectorContextKeys = [
   'mcpServerId',
   'domain',
   'teamId',
+  'hubId',
   'projectId',
   'knowledgeBaseId',
   'planId',
+  'notebookId',
+  'sectionId',
   'mimeType',
   'fileId',
   'siteId',
@@ -134,3 +137,16 @@ export type SelectorExecutionResult =
       kind: 'detail'
       item: SafeSelectorOption | null
     }
+
+/**
+ * One id's outcome in a batched detail lookup: its option (or `null` when absent), or a failure.
+ * A failure carries `status: 429` when the provider rate-limited that id, so the caller can wait
+ * before retrying it; every other failure stays opaque.
+ */
+export type SelectorDetailOutcome =
+  { id: string; item: SafeSelectorOption | null } | { id: string; failed: true; status?: 429 }
+
+export interface SelectorDetailsResult {
+  kind: 'details'
+  results: SelectorDetailOutcome[]
+}

@@ -16,12 +16,8 @@ docs/
 *.swo
 
 # Environment and config
-.env*
-!.env.example
-.prettierrc
-.prettierignore
-.eslintrc*
-.eslintignore
+**/.env*
+!**/.env.example
 
 # CI/CD and DevOps
 .github
@@ -42,7 +38,7 @@ coverage
 *.log
 
 # Dependencies (will be installed fresh in container)
-node_modules
+**/node_modules
 .bun
 
 # Test files

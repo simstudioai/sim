@@ -3,8 +3,8 @@
 import {
   MemberRow,
   SKILL_EDITOR_ROLE_OPTIONS,
-  type SkillEditorRole,
   skillEditorLockReason,
+  type SkillEditorRole,
 } from '@/components/permissions'
 import { DetailSection } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import type { SkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
@@ -28,10 +28,10 @@ interface SkillEditorsCardProps {
  */
 export function SkillEditorsCard({ editors, canEdit }: SkillEditorsCardProps) {
   return (
-    <DetailSection title={`Skill Editors (${editors.editors.length})`}>
+    <DetailSection title={`Skill editors (${editors.editors.length})`}>
       {editors.editorsError ? (
-        <span className='text-[var(--text-muted)] text-caption'>
-          Couldn't load editors. You may no longer have access to this skill.
+        <span className='text-caption text-[var(--text-muted)]'>
+          Failed to load editors. You may no longer have access to this skill.
         </span>
       ) : editors.editorsLoading ? null : (
         <div className='flex flex-col gap-2'>

@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import {
   type BrowserContext,
-  expect as browserExpect,
   chromium,
+  expect as browserExpect,
   type Frame,
   type Locator,
   type Page,
@@ -31,7 +31,9 @@ import { generateRandomHex } from '@sim/utils/random'
 import postgres from 'postgres'
 import { chatContextsSchema } from '@/lib/api/contracts/mothership-chat-context'
 import { MOTHERSHIP_CHAT_ID_HEADER } from '@/lib/mothership/constants'
+import { SIM_NEW_TAB_ID } from '@/lib/navigation/browser-extension'
 import { dropOnChat } from '@/scripts/browser-extension-e2e/chat-file-drop'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /** Authenticated packaged-browser acceptance against a real local Sim app and disposable Postgres. */
 const logger = createLogger('BrowserExtensionAppE2E')
@@ -44,23 +46,14 @@ type FixtureRequestOptions = Omit<
   'method'
 >
 
-/**
- * A fixture API call through `context`'s request context (its cookies, so its session), always on
- * a connection of its own: `next start` on Node 24 destroys a keep-alive socket idle for 6s
- * (keepAliveTimeout plus its 1s buffer), and a request reusing that socket as it closes hangs up
- * (ECONNRESET). Every fixture call goes through here, so none can forget the header.
- */
+/** A fixture API call through `context`'s session; every fixture call goes through here. */
 function fixtureRequest(
   context: BrowserContext,
   method: 'GET' | 'POST' | 'PATCH',
   url: string,
   options: FixtureRequestOptions = {}
 ) {
-  return context.request.fetch(url, {
-    ...options,
-    method,
-    headers: { ...options.headers, Connection: 'close' },
-  })
+  return requestOnOwnConnection(context.request, url, { ...options, method })
 }
 function required(name: string): string {
   const value = process.env[name]
@@ -77,6 +70,7 @@ assert(
     group === 'native' ||
     group === 'navigation' ||
     group === 'composer' ||
+    group === 'capture' ||
     group === 'access',
   'Unknown extension E2E group'
 )
@@ -188,7 +182,7 @@ function submittedPages(body: Record<string, unknown>) {
 }
 
 async function check(
-  owner: 'navigation' | 'composer' | 'access',
+  owner: 'navigation' | 'composer' | 'capture' | 'access',
   name: string,
   run: () => Promise<void>
 ) {
@@ -213,6 +207,7 @@ async function check(
 }
 const checkNavigation = (name: string, run: () => Promise<void>) => check('navigation', name, run)
 const checkComposer = (name: string, run: () => Promise<void>) => check('composer', name, run)
+const checkCapture = (name: string, run: () => Promise<void>) => check('capture', name, run)
 const checkAccess = (name: string, run: () => Promise<void>) => check('access', name, run)
 
 /**
@@ -442,7 +437,45 @@ try {
   context.setDefaultNavigationTimeout(120_000)
   let worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
   const extensionId = worker.url().split('/')[2]
+  /**
+   * Whether a mouse move at the far corner of `page`'s app frame reaches that frame. Chrome routes
+   * input to a cross-origin frame by the area it last drew, which trails the layout both documents
+   * report. An event outside that area goes to the embedding page, and Playwright reports a click
+   * the target's document never saw as done.
+   */
+  const appFrameReceivesInput = async (page: Page) => {
+    const app = page
+      .frames()
+      .find((frame) => frame.parentFrame() && frame.url().startsWith(base.origin))
+    if (!app) return true
+    const corner = await app.evaluate(() => ({ x: innerWidth - 1, y: innerHeight - 1 }))
+    const element = await app.frameElement()
+    const box = await element.boundingBox().finally(() => element.dispose())
+    assert(box, 'Hosted app frame is not visible')
+    if (corner.x !== box.width - 1 || corner.y !== box.height - 1) return false
+    const move = await app.evaluateHandle(({ x, y }) => {
+      const state = { received: false }
+      const receive = (event: MouseEvent) => {
+        if (event.clientX === x && event.clientY === y) state.received = true
+      }
+      document.addEventListener('mousemove', receive, { capture: true })
+      return {
+        finish: () => {
+          document.removeEventListener('mousemove', receive, { capture: true })
+          return state.received
+        },
+      }
+    }, corner)
+    try {
+      await page.mouse.move(box.x + corner.x, box.y + corner.y)
+      return await move.evaluate(({ finish }) => finish())
+    } finally {
+      await move.dispose()
+    }
+  }
+  /** Resizes `page` in front of its window, as Chrome stops drawing a tab behind another. */
   const setPageViewport = async (page: Page, width: number, height: number) => {
+    await page.bringToFront()
     await page.setViewportSize({ width, height })
     const session = await browserContext.newCDPSession(page)
     try {
@@ -452,6 +485,12 @@ try {
     } finally {
       await session.detach()
     }
+    await expect
+      .poll(() => appFrameReceivesInput(page), {
+        message: 'The resized app frame receives input across its whole area',
+        intervals: [20],
+      })
+      .toBe(true)
   }
   const openPage = async () => {
     const page = await browserContext.newPage()
@@ -685,8 +724,8 @@ try {
       timeout: 120_000,
     })
   })
-  if (group === 'access' || group === 'composer') await signInAndSeed()
-  if (group === 'composer') {
+  if (group === 'access' || group === 'composer' || group === 'capture') await signInAndSeed()
+  if (group === 'composer' || group === 'capture') {
     await navigate(`${base.origin}/extension/${alphaId}`)
     await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
   }
@@ -1472,6 +1511,148 @@ try {
     }
   )
   await checkNavigation(
+    'Sim New Tab keeps drafts offline and restores the prior provider without disabling chat',
+    async () => {
+      const companion = resolve(temporary, 'new-tab')
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/build-new-tab.ts', `--outdir=${companion}`],
+        {
+          cwd: extensionRoot,
+          encoding: 'utf8',
+          timeout: 30_000,
+        }
+      )
+      assert.equal(result.status, 0, result.stderr)
+      for (const file of ['manifest.json', 'new-tab.html']) {
+        const path = resolve(companion, file)
+        await writeFile(
+          path,
+          (await readFile(path, 'utf8')).replaceAll('https://www.sim.ai', base.origin)
+        )
+      }
+      const previous = resolve(temporary, 'previous-new-tab')
+      await mkdir(previous)
+      await writeFile(
+        resolve(previous, 'manifest.json'),
+        JSON.stringify({
+          manifest_version: 3,
+          name: 'Previous new tab fixture',
+          version: '1.0',
+          chrome_url_overrides: { newtab: 'index.html' },
+        })
+      )
+      await writeFile(resolve(previous, 'index.html'), '<title>Previous new tab fixture</title>')
+
+      const isolated = await chromium.launchPersistentContext(
+        resolve(temporary, 'new-tab-profile'),
+        {
+          channel: 'chromium',
+          headless: true,
+          ignoreDefaultArgs: ['--disable-extensions'],
+          args: ['--enable-unsafe-extension-debugging'],
+          viewport: { width: 1280, height: 800 },
+        }
+      )
+      try {
+        const browser = isolated.browser()
+        assert(browser)
+        const cdp = await browser.newBrowserCDPSession()
+        const chat = await cdp.send('Extensions.loadUnpacked', { path: extensionPath })
+        await cdp.send('Extensions.loadUnpacked', { path: previous })
+        const first = await isolated.newPage()
+        await first.goto('chrome://newtab/')
+        await expect(first).toHaveTitle('Previous new tab fixture')
+        const install = await cdp.send('Extensions.loadUnpacked', { path: companion })
+        assert.equal(install.id, SIM_NEW_TAB_ID)
+        for (const [path, id] of [
+          ['/extension/new-tab', install.id],
+          ['/extension', chat.id],
+        ] as const) {
+          const response = await fixtureRequest(isolated, 'GET', `${base.origin}${path}`)
+          const ancestors = response
+            .headers()
+            ['content-security-policy']?.split(';')
+            .map((directive) => directive.trim())
+            .find((directive) => directive.startsWith('frame-ancestors '))
+          assert.equal(ancestors, `frame-ancestors chrome-extension://${id}`)
+          const preflight = await requestOnOwnConnection(
+            isolated.request,
+            `${base.origin}/api/chat/qa`,
+            {
+              method: 'OPTIONS',
+              headers: { origin: `chrome-extension://${id}` },
+            }
+          )
+          assert.equal(
+            preflight.headers()['access-control-allow-credentials'],
+            String(id === chat.id)
+          )
+        }
+        const tab = await isolated.newPage()
+        const homeUrl = `${base.origin}/extension/new-tab`
+        await tab.route(`${homeUrl}*`, (route) => route.abort('internetdisconnected'), { times: 1 })
+        const failedLoad = tab.waitForEvent('requestfailed', (request) =>
+          request.url().startsWith(homeUrl)
+        )
+        await tab.goto('chrome://newtab/')
+        await failedLoad
+        await isolated.setOffline(true)
+        await expect(tab.getByRole('status')).toContainText("You're offline")
+        await isolated.setOffline(false)
+        const home = tab.frameLocator('iframe[title="Sim Home"]')
+        await expect(home.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+        await isolated.addCookies(await browserContext.cookies(base.origin))
+        await tab.reload()
+        await expect(
+          home.getByRole('link', { name: 'Extension QA alpha', exact: true })
+        ).toHaveAttribute('target', '_blank')
+        await seedViewerOrganization()
+        await tab.reload()
+        const draft = home.getByRole('textbox', { name: 'Ask Sim', exact: true })
+        await expect(draft).toBeVisible({ timeout: 120_000 })
+        await screenshot('new-tab-home', tab)
+        await draft.fill('Compare the launch notes')
+        await expect(home.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
+        const another = await isolated.newPage()
+        await another.goto('chrome://newtab/')
+        const blank = another
+          .frameLocator('iframe[title="Sim Home"]')
+          .getByRole('textbox', { name: 'Ask Sim', exact: true })
+        await expect(blank).toHaveValue('')
+        await another.close()
+        await tab.bringToFront()
+        await isolated.setOffline(true)
+        await expect(tab.getByRole('status')).toContainText("You're offline")
+        await expect(tab.getByRole('button', { name: 'Restore previous new tab' })).toBeVisible()
+        await isolated.setOffline(false)
+        await expect(draft).toBeVisible()
+        const endpoint = `${base.origin}/api/mothership/chat`
+        await isolated.route(endpoint, (route) =>
+          route.fulfill({ status: 403, json: { error: 'QA admission rejected' } })
+        )
+        const sending = tab.waitForRequest(
+          (request) => request.url() === endpoint && request.method() === 'POST'
+        )
+        await draft.press('Enter')
+        const body = toRecord((await sending).postDataJSON())
+        assert.equal(body.organizationId, organizationId)
+        assert.equal(body.message, 'Compare the launch notes')
+        assert.equal(submittedPages(body).length, 0)
+        await tab.close()
+        await cdp.send('Extensions.uninstall', { id: install.id })
+        const restored = await isolated.newPage()
+        await restored.goto('chrome://newtab/')
+        await expect(restored).toHaveTitle('Previous new tab fixture')
+        const { extensions } = await cdp.send('Extensions.getExtensions')
+        assert(extensions.some((entry) => entry.id === chat.id && entry.enabled))
+      } finally {
+        await isolated.close()
+        await sql`delete from organization where id=${organizationId}`
+      }
+    }
+  )
+  await checkNavigation(
     'A sanitized link draft saves in the current organization and opens its destination',
     async () => {
       let draft = await openPage()
@@ -1561,7 +1742,15 @@ try {
           tokenRequested = true
           await tokenGate.promise
         }
-        return route.fulfill({ json: { token: 'synthetic-extension-voice' } })
+        return route.fulfill({
+          json: {
+            protocol: 'elevenlabs-realtime',
+            url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=synthetic-extension-voice&model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad',
+            sampleRate: 16_000,
+            maxDurationMs: 180_000,
+            token: 'synthetic-extension-voice',
+          },
+        })
       })
       await shell.routeWebSocket(
         'wss://api.elevenlabs.io/v1/speech-to-text/realtime*',
@@ -1581,6 +1770,8 @@ try {
             session.closed = true
           })
           if (sessions.length === 1) await connectionGate.promise
+          // ElevenLabs announces the session before it takes sound.
+          if (!session.closed) socket.send(JSON.stringify({ message_type: 'session_started' }))
         }
       )
       type VoiceCaptureWindow = typeof window & {
@@ -1690,7 +1881,8 @@ try {
         await expect(stop).toBeVisible()
         await expect.poll(() => sessions[1]?.chunks ?? 0).toBeGreaterThan(0)
         assert.equal(sessions.length, 2, 'Cancelled token request started another session')
-        assert.deepEqual((await captureState()).tracks, ['ended', 'live'])
+        // The microphone opens before the session is asked for; a start cancelled meanwhile releases it.
+        assert.deepEqual((await captureState()).tracks, ['ended', 'ended', 'live'])
         sessions[1].socket.send(
           JSON.stringify({ message_type: 'partial_transcript', text: 'first thought' })
         )
@@ -2192,6 +2384,8 @@ try {
             .text.includes('ORCHID-482')
         )
         await expect(attachments()).toHaveCount(0)
+        // Leaving before the panel reads its answer makes the send unconfirmed, and it goes out again.
+        await expect(frame().getByText('QA admission rejected', { exact: false })).toBeVisible()
       } finally {
         await shell.unroute('**/api/mothership/chat')
       }
@@ -2220,6 +2414,13 @@ try {
     )
     assert.equal(active.status(), 200)
   }
+  /** The organization state the composer checks leave, for groups that start after them. */
+  const seedOrganizationState = async () => {
+    await seedViewerOrganization()
+    await seedOtherOrganization()
+    await seedHostedWorkspace()
+    await setActiveOrganization()
+  }
   await checkComposer(
     'A shared workspace returns to the viewer’s own organization chat',
     async () => {
@@ -2245,7 +2446,11 @@ try {
       await screenshot('shared-workspace-organization-navigation')
     }
   )
-  await checkComposer(
+  if (group === 'capture') {
+    await seedOrganizationState()
+    await setPanelViewport(390, 844)
+  }
+  await checkCapture(
     'A delayed extension handshake lets ordinary and manually attached messages through',
     async () => {
       const endpoint = `${base.origin}/api/mothership/chat`
@@ -2365,7 +2570,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'Reference current page captures the active tab only on Send and preserves denied drafts in both composers',
     async () => {
       const endpoint = `${base.origin}/api/mothership/chat`
@@ -2507,7 +2712,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'Pending page reference freezes body file drops in workspace and organization chat',
     async () => {
       for (const scope of ['workspace', 'organization'] as const) {
@@ -2528,7 +2733,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'A screenshot dropped on the workspace or organization chat body uploads once and can be sent by itself',
     async () => {
       // A previous rejected send can be restored from tab session storage on navigation.
@@ -2618,7 +2823,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'A first-open toolbar capture survives authenticated organization landing',
     async () => {
       await source.bringToFront()
@@ -2656,7 +2861,7 @@ try {
       await screenshot('organization-first-open-capture')
     }
   )
-  await checkComposer('The current-page shortcut attaches in both shared composers', async () => {
+  await checkCapture('The current-page shortcut attaches in both shared composers', async () => {
     for (const path of [`/extension/${alphaId}`, `/extension/o/${organizationId}`]) {
       await navigate(`${base.origin}${path}`)
       await expect(attachments()).toHaveCount(0)
@@ -2675,7 +2880,7 @@ try {
       await attachments().first().getByRole('button', { name: 'Remove page context' }).click()
     }
   })
-  await checkComposer(
+  await checkCapture(
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
       const names = Array.from(
@@ -2787,7 +2992,7 @@ try {
     }
   )
   if (liveChat) {
-    await checkComposer(
+    await checkCapture(
       'Organization live admission preserves queued pages, files, and the admitted conversation mode',
       () =>
         verifyLiveChat({
@@ -2799,7 +3004,7 @@ try {
         })
     )
   }
-  await checkComposer(
+  await checkCapture(
     'Page controls stay reachable above a long organization workspace list',
     async () => {
       assert(userId)
@@ -2853,12 +3058,7 @@ try {
       }
     }
   )
-  if (group === 'access') {
-    await seedViewerOrganization()
-    await seedOtherOrganization()
-    await seedHostedWorkspace()
-    await setActiveOrganization()
-  }
+  if (group === 'access') await seedOrganizationState()
   if ((group === 'all' || group === 'access') && !liveChat) {
     // Install timers before app code in a fresh context; live provider checks keep native timing.
     await browserContext.close()
@@ -3439,6 +3639,8 @@ try {
     if (!userId) return
     const owner = userId
     await sql.begin(async (tx) => {
+      /** The app locks a sender's account before their chat; deleting the account last would reverse that. */
+      await tx`select id from "user" where id in (${owner}, ${otherUserId}) order by id for update`
       await tx`delete from workspace where id=${hostedWorkspaceId}`
       await tx`delete from project where id=${hostProjectId}`
       await tx`delete from organization where id in (${organizationId}, ${otherOrganizationId})`
@@ -3455,7 +3657,7 @@ try {
     group === 'access'
       ? cleanupFixtures()
       : check(
-          group === 'navigation' ? 'navigation' : 'composer',
+          group === 'navigation' || group === 'capture' ? group : 'composer',
           'Disposable database fixtures are removed',
           cleanupFixtures
         )

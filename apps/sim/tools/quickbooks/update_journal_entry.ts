@@ -22,7 +22,7 @@ export const quickbooksUpdateJournalEntryTool: ToolConfig<
 > = {
   id: 'quickbooks_update_journal_entry',
   name: 'QuickBooks Update Journal Entry',
-  description: 'Sparse-update journal-entry header fields after explicit confirmation',
+  description: 'Sparse-update journal-entry header fields',
   version: '1.0.0',
   effect: 'write',
   params: {
@@ -55,12 +55,6 @@ export const quickbooksUpdateJournalEntryTool: ToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description: 'Current journal-entry sync token',
-    },
-    confirmPosting: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit confirmation that this journal-entry update should be posted',
     },
     transactionDate: {
       type: 'string',

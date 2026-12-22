@@ -11,8 +11,11 @@ import type { Principal, PrincipalActor, PrincipalAuditAttribution } from '@sim/
 import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { generateShortId } from '@sim/utils/id'
 import { runDeclaredContentOperation } from '@/lib/core/application/content-delivery'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
+import { recordOperationRefusal, type RefusalTarget } from '@/lib/core/application/refusal-audit'
 import {
   authorizeWorkspaceOperation,
   requireAllowedWorkspacePrincipal,
@@ -26,6 +29,7 @@ import type {
 } from '@/lib/core/application/workspace-operation'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import type { ResourcePolicyBinding } from '@/lib/resource-policies/registry'
 
 const logger = createLogger('WorkspaceUseCaseAudit')
@@ -134,6 +138,55 @@ function isAuthorizationOptionsResolver<
   return typeof options === 'function'
 }
 
+/** Who did what, and where, as every audit entry of a use case records it. */
+export interface UseCaseAuditSource {
+  operation: ApplicationOperation
+  workspaceId?: string | null
+  organizationId?: string
+  principal: Principal
+  request?: OrchestrationRequestContext
+}
+
+function buildUseCaseAuditParams(
+  { operation, workspaceId, organizationId, principal, request }: UseCaseAuditSource,
+  entry: WorkspaceUseCaseAuditEntry
+) {
+  const attribution: PrincipalAuditAttribution = resolvePrincipalAuditAttribution(principal)
+  return {
+    workspaceId: entry.workspaceId === undefined ? workspaceId : entry.workspaceId,
+    actorId: attribution.actorId,
+    actorName: attribution.actorName,
+    action: entry.action,
+    resourceType: entry.resourceType,
+    resourceId: entry.resourceId,
+    resourceName: entry.resourceName,
+    description: entry.description,
+    metadata: {
+      ...entry.metadata,
+      ...(organizationId ? { organizationId } : {}),
+      operation: operation.id,
+      actor: attribution.actor,
+    },
+    request,
+  }
+}
+
+/**
+ * Records an entry in the transaction that makes it true, for a use case that goes on to do
+ * something slow or fallible. Every other entry is projected after the use case succeeds.
+ */
+export async function recordUseCaseAuditTx(
+  tx: DbTransaction,
+  source: UseCaseAuditSource,
+  entry: WorkspaceUseCaseAuditEntry
+): Promise<void> {
+  await recordAuditOnce(
+    entry.idempotencyKey ?? generateShortId(),
+    buildUseCaseAuditParams(source, entry),
+    tx
+  )
+}
+
 export function recordProjectedUseCaseAuditEntries(
   operation: ApplicationOperation,
   workspaceId: string | null | undefined,
@@ -143,29 +196,14 @@ export function recordProjectedUseCaseAuditEntries(
   organizationId?: string
 ): void {
   const attribution: PrincipalAuditAttribution = resolvePrincipalAuditAttribution(principal)
+  const source = { operation, workspaceId, organizationId, principal, request }
   const { actor } = attribution
   const rollupActor =
     actor.kind === 'delegated' && actor.executionId && !request
       ? { ...actor, executionId: actor.executionId }
       : undefined
   for (const { idempotencyKey, executionRollup, ...entry } of entries) {
-    const params = {
-      workspaceId: entry.workspaceId === undefined ? workspaceId : entry.workspaceId,
-      actorId: attribution.actorId,
-      actorName: attribution.actorName,
-      action: entry.action,
-      resourceType: entry.resourceType,
-      resourceId: entry.resourceId,
-      resourceName: entry.resourceName,
-      description: entry.description,
-      metadata: {
-        ...entry.metadata,
-        ...(organizationId ? { organizationId } : {}),
-        operation: operation.id,
-        actor: attribution.actor,
-      },
-      request,
-    }
+    const params = buildUseCaseAuditParams(source, entry)
     if (executionRollup && rollupActor && !idempotencyKey) {
       recordExecutionAuditRollup(params, rollupActor, executionRollup)
       continue
@@ -227,9 +265,9 @@ export function defineAuthorizedWorkspaceUseCase<
 >(definition: AuthorizedWorkspaceUseCaseDefinition<O, I, C, R>): AuthorizingUseCase<O, I, R> {
   const resourceAuthorization = (() => {
     const { authorizeResource, operation } = definition
-    const resourcePolicy = ('resourcePolicy' in operation ? operation.resourcePolicy : undefined) as
-      | ResourcePolicyForOperation<O>
-      | undefined
+    const resourcePolicy = (
+      'resourcePolicy' in operation ? operation.resourcePolicy : undefined
+    ) as ResourcePolicyForOperation<O> | undefined
 
     if (resourcePolicy && !authorizeResource) {
       throw new Error(`Operation ${operation.id} requires resource policy authorization`)
@@ -252,17 +290,28 @@ export function defineAuthorizedWorkspaceUseCase<
    * `HEAD` probe cannot answer a different question from the `GET` it stands
    * for. It hands back the context it already loaded so the two phases together
    * cost the same reads `execute` alone used to.
+   *
+   * `onRefused` is told of a refusal and, once the context has loaded, where it
+   * happened. Only `execute` passes it: `authorize` is a question, not an attempt.
    */
-  async function authorizePhase({
-    principal,
-    input,
-    request,
-  }: {
-    principal: Principal
-    input: I
-    request?: OrchestrationRequestContext
-  }): Promise<AuthorizedWorkspaceUseCaseContext<O, I, C>> {
-    requireAllowedWorkspacePrincipal(principal, definition.operation)
+  async function authorizePhase(
+    {
+      principal,
+      input,
+      request,
+    }: {
+      principal: Principal
+      input: I
+      request?: OrchestrationRequestContext
+    },
+    onRefused?: (error: unknown, target?: RefusalTarget) => void
+  ): Promise<AuthorizedWorkspaceUseCaseContext<O, I, C>> {
+    try {
+      requireAllowedWorkspacePrincipal(principal, definition.operation)
+    } catch (error) {
+      onRefused?.(error)
+      throw error
+    }
     const context = await definition.resolveContext({ principal, input })
     const executionContext: AuthorizedWorkspaceUseCaseContext<O, I, C> = {
       principal,
@@ -270,18 +319,30 @@ export function defineAuthorizedWorkspaceUseCase<
       context,
       request,
     }
-    const authorizationOptions = isAuthorizationOptionsResolver(definition.authorizationOptions)
-      ? await definition.authorizationOptions(executionContext)
-      : definition.authorizationOptions
+    try {
+      const authorizationOptions = isAuthorizationOptionsResolver(definition.authorizationOptions)
+        ? await definition.authorizationOptions(executionContext)
+        : definition.authorizationOptions
 
-    await authorizeWorkspaceOperation(
-      principal,
-      definition.operation,
-      context,
-      authorizationOptions
-    )
-    await resourceAuthorization?.(executionContext)
+      await authorizeWorkspaceOperation(
+        principal,
+        definition.operation,
+        context,
+        authorizationOptions
+      )
+      await resourceAuthorization?.(executionContext)
+    } catch (error) {
+      onRefused?.(error, refusalTarget(context))
+      throw error
+    }
     return executionContext
+  }
+
+  function refusalTarget(context: C): RefusalTarget {
+    return {
+      workspaceId: context.workspaceId,
+      organizationId: context.workspaceOrganizationId,
+    }
   }
 
   return {
@@ -297,32 +358,47 @@ export function defineAuthorizedWorkspaceUseCase<
       await authorizePhase(args)
     },
     async execute(args) {
-      const executionContext = await authorizePhase(args)
+      const recordRefusal = (error: unknown, target?: RefusalTarget) =>
+        recordOperationRefusal({
+          error,
+          principal: args.principal,
+          operation: definition.operation,
+          target,
+        })
+      const executionContext = await authorizePhase(args, recordRefusal)
       const { principal, context, request } = executionContext
-      return runWithOutboundOrganization(context.workspaceOrganizationId, () =>
-        runDeclaredContentOperation(
-          definition.operation,
-          principal,
-          () => withinAuthorizedWorkspaceOperation(() => definition.execute(executionContext)),
-          async (result) => {
-            const resultContext = { ...executionContext, result }
-            const projectedAudit = definition.projectAudit?.(resultContext)
-            if (projectedAudit !== undefined) {
-              const auditEntries = Array.isArray(projectedAudit) ? projectedAudit : [projectedAudit]
-              if (auditEntries.length > 0) {
-                recordProjectedUseCaseAuditEntries(
-                  definition.operation,
-                  context.workspaceId,
-                  principal,
-                  request,
-                  auditEntries
-                )
+      try {
+        return await runWithOutboundOrganization(context.workspaceOrganizationId, () =>
+          runDeclaredContentOperation(
+            definition.operation,
+            principal,
+            () => withinAuthorizedWorkspaceOperation(() => definition.execute(executionContext)),
+            async (result) => {
+              const resultContext = { ...executionContext, result }
+              const projectedAudit = definition.projectAudit?.(resultContext)
+              if (projectedAudit !== undefined) {
+                const auditEntries = Array.isArray(projectedAudit)
+                  ? projectedAudit
+                  : [projectedAudit]
+                if (auditEntries.length > 0) {
+                  recordProjectedUseCaseAuditEntries(
+                    definition.operation,
+                    context.workspaceId,
+                    principal,
+                    request,
+                    auditEntries
+                  )
+                }
               }
+              await definition.afterSuccess?.(resultContext)
             }
-            await definition.afterSuccess?.(resultContext)
-          }
+          )
         )
-      )
+      } catch (error) {
+        /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
+        if (error instanceof ForbiddenOperationError) recordRefusal(error, refusalTarget(context))
+        throw error
+      }
     },
   }
 }

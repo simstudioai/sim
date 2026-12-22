@@ -23,12 +23,12 @@ import { listAllBrowserProfiles } from '@/main/browser-import/chromium-profiles'
 import { readBrowserSites } from '@/main/browser-import/chromium-site-names'
 import {
   bringBackFailure,
-  type ImportServiceDeps,
-  importSignInCookies,
-  listImportableProfiles,
   importChromeCookies as runCookieImport,
   importChromeData as runDataImport,
   importChromePasswords as runPasswordImport,
+  type ImportServiceDeps,
+  importSignInCookies,
+  listImportableProfiles,
 } from '@/main/browser-import/import-service'
 import { type SiteScope, siteScopeFor } from '@/main/browser-import/site-scope'
 import type { BrowserProfile } from '@/main/browser-import/types'

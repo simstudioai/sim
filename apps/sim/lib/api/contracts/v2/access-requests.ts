@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ACCESS_REQUEST_TARGET_KINDS } from '@/lib/access-requests/targets'
 import {
   ACCESS_REQUEST_STATUSES,
   accessRequestDiscoveryEntrySchema,
@@ -7,14 +8,17 @@ import {
   accessRequestRecordSchema,
   accessRequestSettingsSchema,
   createAccessRequestBodySchema,
+  previewAccessRequestQuerySchema,
   resolveAccessRequestBodySchema,
 } from '@/lib/api/contracts/access-requests'
 import {
   noInputSchema,
+  nonEmptyIdSchema,
   organizationIdSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -22,7 +26,6 @@ import {
   v2SearchSchema,
   v2SortFields,
 } from '@/lib/api/contracts/v2/shared'
-import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
 const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
 const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({
@@ -31,6 +34,12 @@ const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.me
 const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
   accessRequestPreviewResponseSchema.options[0].meta({ id: 'V2PermissionAccessRequestPreview' }),
   accessRequestPreviewResponseSchema.options[1].meta({ id: 'V2CreditLimitAccessRequestPreview' }),
+  accessRequestPreviewResponseSchema.options[2].meta({
+    id: 'V2WorkspaceMembershipAccessRequestPreview',
+  }),
+  accessRequestPreviewResponseSchema.options[3].meta({
+    id: 'V2WorkspaceBudgetAccessRequestPreview',
+  }),
 ])
 
 const v2OrganizationAccessRequestParamsSchema = z.object({
@@ -78,12 +87,24 @@ const v2DiscoverAccessRequestsQuerySchema = z
       .enum(['allowed', 'requestable', 'unavailable'])
       .optional()
       .describe(
-        'Filter by the acting user’s current access. Requestable items can be submitted for review.'
+        'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.'
+      ),
+    forUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
       ),
     ...v2SortFields(['label'] as const, { sortBy: 'label', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum access items to return per page.' }),
   })
   .strict()
+const v2AccessRequestContextSchema = v2RequestContextSchema({
+  externalRef: 'Your reference for the request, such as an approval or ticket identifier.',
+  reason: 'Why your system filed the request. Stored with the request and its audit record.',
+  context:
+    'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+})
+
 const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
   .omit({ scope: true })
   .extend({
@@ -91,27 +112,46 @@ const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
       'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.'
     ),
     reason: createAccessRequestBodySchema.shape.reason.describe(
-      'Why the acting user needs this access.'
+      'Why the requester needs this access. Shown to reviewers.'
     ),
+    requesterUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
+      ),
+    context: v2AccessRequestContextSchema.optional(),
   })
   .strict()
 export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   resolveAccessRequestBodySchema.options[0].extend({
     action: z
       .literal('apply')
-      .describe('Apply the reviewed change to the governing group or member credit cap.'),
+      .describe(
+        'Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget.'
+      ),
     expectedFingerprint:
       resolveAccessRequestBodySchema.options[0].shape.expectedFingerprint.describe(
         'Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict.'
       ),
     newLimitCredits: resolveAccessRequestBodySchema.options[0].shape.newLimitCredits.describe(
-      'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.'
+      'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests.'
     ),
+    permission: resolveAccessRequestBodySchema.options[0].shape.permission.describe(
+      'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.'
+    ),
+    newWorkspaceLimitCredits:
+      resolveAccessRequestBodySchema.options[0].shape.newWorkspaceLimitCredits.describe(
+        'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.'
+      ),
+    outcome: resolveAccessRequestBodySchema.options[0].shape.outcome.describe(
+      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
+    ),
+    endsAt: resolveAccessRequestBodySchema.options[0].shape.endsAt,
   }),
   resolveAccessRequestBodySchema.options[1].extend({
     action: z
       .literal('decline')
-      .describe('Decline the request without changing permissions or credit limits.'),
+      .describe('Decline the request without changing permissions, credit limits, or budgets.'),
     reason: resolveAccessRequestBodySchema.options[1].shape.reason.describe(
       'Required explanation for declining this request.'
     ),
@@ -149,7 +189,7 @@ export const v2CreateWorkspaceAccessRequestContract = defineRouteContract({
   params: v2WorkspaceAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelWorkspaceAccessRequestContract = defineRouteContract({
@@ -182,7 +222,7 @@ export const v2CreateOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelOrganizationAccessRequestContract = defineRouteContract({
@@ -205,7 +245,11 @@ export const v2PreviewOrganizationAccessRequestContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/organizations/[organizationId]/access-requests/[requestId]/preview',
   params: v2OrganizationAccessRequestDetailParamsSchema,
-  query: noInputSchema,
+  query: previewAccessRequestQuerySchema.extend({
+    outcome: previewAccessRequestQuerySchema.shape.outcome.describe(
+      'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.'
+    ),
+  }),
   response: { mode: 'json', schema: v2DataResponse(v2AccessRequestPreviewSchema) },
 })
 

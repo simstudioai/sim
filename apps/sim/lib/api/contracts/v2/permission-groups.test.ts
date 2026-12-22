@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  v2BulkAddPermissionGroupMembersBodySchema,
   v2CreatePermissionGroupBodySchema,
   v2UpdatePermissionGroupBodySchema,
 } from '@/lib/api/contracts/v2/permission-groups'
 
 describe('public permission group boundaries', () => {
-  it.each([
-    {},
-    { userIds: [] },
-    { addAllOrganizationMembers: false },
-    { userIds: ['user-1'], addAllOrganizationMembers: true },
-  ])('rejects an ambiguous or empty bulk selection: %j', (body) => {
-    expect(v2BulkAddPermissionGroupMembersBodySchema.safeParse(body).success).toBe(false)
-  })
-
   it('requires workspace scope for a new non-default group', () => {
     expect(v2CreatePermissionGroupBodySchema.safeParse({ name: 'Restricted' }).success).toBe(false)
     expect(

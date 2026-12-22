@@ -1,8 +1,8 @@
 import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
 import {
-  type KalshiAmendOrderV2Params,
   kalshiAmendOrderTool,
+  type KalshiAmendOrderV2Params,
   kalshiAmendOrderV2Tool,
 } from '@/tools/kalshi/amend_order'
 import type { ToolResponse } from '@/tools/types'

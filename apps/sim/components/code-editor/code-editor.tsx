@@ -15,12 +15,12 @@ import type { CodeViewFileItem, SupportedLanguages } from '@pierre/diffs'
 import {
   type EditCompletionDecision,
   type Editor,
+  Editor as PierreEditor,
   type EditorChangeEvent,
   type EditorCommand,
   type EditorFactory,
   type EditorOptions,
   type EditorType,
-  Editor as PierreEditor,
   type Position,
   resolveEditorCommandFromKeyboardEvent,
 } from '@pierre/diffs/edit'
@@ -120,6 +120,11 @@ interface CodeEditorSelection {
   text: string
   startLine: number
   endLine: number
+}
+
+/** `CodeView` hands `onAttach` any editor kind; this view only ever mounts file editors. */
+function isFileEditor(editor: Editor<EditorType>): editor is Editor<'file'> {
+  return editor.type === 'file'
 }
 
 export interface CodeEditorHandle {
@@ -286,14 +291,15 @@ export function CodeEditor({
   )
 
   /* Creation-time options: Pierre reads them once, when it builds the editor. */
-  const [editorOptions] = useState<Omit<EditorOptions<'file', undefined, undefined>, 'onChange'>>(
-    () => ({
-      onAttach: (editor) => {
-        editorRef.current = editor
-        if (autoFocus) editor.focus({ preventScroll: true })
-      },
-    })
-  )
+  const [editorOptions] = useState<
+    Omit<EditorOptions<EditorType, undefined, undefined>, 'onChange'>
+  >(() => ({
+    onAttach: (editor) => {
+      if (!isFileEditor(editor)) return
+      editorRef.current = editor
+      if (autoFocus) editor.focus({ preventScroll: true })
+    },
+  }))
 
   useImperativeHandle(
     ref,

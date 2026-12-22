@@ -1,6 +1,6 @@
 import { ThriveIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
 
 const PAGINATED_OPS = [
   'search_users',
@@ -367,10 +367,14 @@ export const ThriveBlock: BlockConfig = {
       id: 'loginMethod',
       title: 'Login Method',
       type: 'dropdown',
-      options: [
-        { label: 'Email', id: 'email' },
-        { label: 'Ref', id: 'ref' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_user'],
+        [
+          { label: 'Email', id: 'email' },
+          { label: 'Ref', id: 'ref' },
+        ]
+      ),
       condition: { field: 'operation', value: USER_FIELD_OPS },
       mode: 'advanced',
     },
@@ -378,11 +382,15 @@ export const ThriveBlock: BlockConfig = {
       id: 'role',
       title: 'Role',
       type: 'dropdown',
-      options: [
-        { label: 'Learner', id: 'learner' },
-        { label: 'Learner Admin', id: 'learneradmin' },
-        { label: 'Administrator', id: 'administrator' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_user'],
+        [
+          { label: 'Learner', id: 'learner' },
+          { label: 'Learner Admin', id: 'learneradmin' },
+          { label: 'Administrator', id: 'administrator' },
+        ]
+      ),
       condition: { field: 'operation', value: USER_FIELD_OPS },
       mode: 'advanced',
     },

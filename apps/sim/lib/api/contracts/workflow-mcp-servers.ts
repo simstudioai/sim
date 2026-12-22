@@ -63,9 +63,9 @@ const deployedWorkflowSchema = z
   .passthrough()
 export type DeployedWorkflow = z.output<typeof deployedWorkflowSchema>
 
-export const createWorkflowMcpServerBodySchema = z
+const createWorkflowMcpServerBodySchema = z
   .object({
-    workspaceId: z.string().optional(),
+    workspaceId: z.string().min(1),
     name: z.string().min(1),
     description: z.string().optional(),
     isPublic: z.boolean().optional(),
@@ -82,7 +82,7 @@ export const createWorkflowMcpServerBodySchema = z
   })
   .passthrough()
 
-export const updateWorkflowMcpServerBodySchema = z
+const updateWorkflowMcpServerBodySchema = z
   .object({
     workspaceId: z.string().optional(),
     name: z.string().optional(),
@@ -103,7 +103,7 @@ export const createWorkflowMcpToolBodySchema = z
   })
   .passthrough()
 
-export const updateWorkflowMcpToolBodySchema = z
+const updateWorkflowMcpToolBodySchema = z
   .object({
     workspaceId: z.string().optional(),
     toolName: z.string().optional(),
@@ -145,6 +145,7 @@ export const createWorkflowMcpServerContract = defineRouteContract({
   body: createWorkflowMcpServerBodySchema,
   response: {
     mode: 'json',
+    status: 201,
     schema: workflowMcpSuccessResponseSchema(
       z.object({
         server: workflowMcpServerSchema,

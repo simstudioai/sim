@@ -291,7 +291,7 @@ export function applyOperationsToWorkflowState(
 
   // Pass 3: resolve pending connections whose target block now exists. These are
   // forward-reference connections that were recorded (on block.data) when their
-  // target didn't exist yet — possibly in an earlier edit_workflow call. Now
+  // target didn't exist yet — possibly in an earlier batch. Now
   // that this batch's blocks are all created, create the edges that resolve.
   resolvePendingConnections(modifiedState, skippedItems, storedEdges)
 
@@ -423,7 +423,7 @@ function applyAgentToolUsageControlModesAfterEdits(
  * When a connection references a target block that does not exist yet, the edge
  * is recorded as pending on the source block instead of being dropped. This runs
  * after all blocks for the current batch exist (and picks up pending entries
- * persisted from earlier edit_workflow calls), creating any edges whose target
+ * persisted from earlier batches), creating any edges whose target
  * now exists and leaving still-unresolved entries pending.
  */
 function resolvePendingConnections(
@@ -434,8 +434,7 @@ function resolvePendingConnections(
   const blocks = modifiedState.blocks || {}
   for (const [sourceId, block] of Object.entries(blocks) as [string, any][]) {
     const pending = block?.data?.pendingConnections as
-      | Record<string, Array<{ target: string; targetHandle: string }>>
-      | undefined
+      Record<string, Array<{ target: string; targetHandle: string }>> | undefined
     if (!pending) continue
 
     for (const [handle, targets] of Object.entries(pending)) {

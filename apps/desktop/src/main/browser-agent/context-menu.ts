@@ -15,6 +15,7 @@
  */
 
 import { resolveDesktopZoom } from '@sim/desktop-bridge'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import type { ContextMenuParams, MenuItemConstructorOptions, Referrer, WebContents } from 'electron'
 import { clipboard, Menu } from 'electron'
 import {
@@ -83,6 +84,7 @@ type AgentContextMenuParams = Pick<
   ContextMenuParams,
   | 'selectionText'
   | 'linkURL'
+  | 'linkText'
   | 'isEditable'
   | 'editFlags'
   | 'misspelledWord'
@@ -109,6 +111,7 @@ export type PageNavigation = 'back' | 'forward' | 'reload'
  */
 interface AgentContextMenuHandlers {
   addToChat(text: string): void
+  searchWeb(query: string): void
   replaceMisspelling(word: string): void
   addToDictionary(word: string): void
   undo(): void
@@ -120,9 +123,10 @@ interface AgentContextMenuHandlers {
   selectAll(): void
   navigate(kind: PageNavigation): void
   openTab(url: string): void
-  copyLink(url: string): void
+  copyText(text: string): void
   copyImage(): void
-  saveImage(url: string): void
+  download(url: string): void
+  print(): void
   setZoomFactor(factor: number): void
 }
 
@@ -131,6 +135,8 @@ export interface AgentContextMenuHost {
   addToChat(text: string): void
   /** Opens a URL from the page in another tab of the same browser. */
   openTab(url: string, referrer: Referrer): void
+  /** Opens a web search for the selected text in a new foreground tab. */
+  searchWeb(query: string): void
   /** Returns the device's current default page zoom factor. */
   defaultZoomFactor(): number
   history(): Pick<AgentPageContext, 'canGoBack' | 'canGoForward'>
@@ -139,6 +145,23 @@ export interface AgentContextMenuHost {
 }
 
 const isWebUrl = (url: string) => parseHttpUrl(url) !== null
+
+/** Longest selection quoted in a menu label before it is cut with an ellipsis. */
+const MAX_MENU_QUOTE_LENGTH = 32
+
+/**
+ * The selection as a menu label quotes it: one line, cut to a readable length.
+ * Windows and Linux read `&` as a mnemonic marker, so it is doubled there.
+ */
+function menuQuote(text: string): string {
+  // Only the head is shown, so a select-all on a long page is never normalized whole.
+  const line = text
+    .slice(0, MAX_MENU_QUOTE_LENGTH * 4)
+    .replace(/\s+/g, ' ')
+    .trim()
+  const cut = truncateAtCodePoint(line, MAX_MENU_QUOTE_LENGTH, '…')
+  return `“${process.platform === 'darwin' ? cut : cut.replace(/&/g, '&&')}”`
+}
 
 /** Ends the template with one separator, never two in a row or one at the top. */
 function endGroup(template: MenuItemConstructorOptions[]): void {
@@ -172,16 +195,21 @@ export function buildAgentContextMenuTemplate(
   endGroup(template)
 
   if (selectionText.trim()) {
+    const quote = menuQuote(selectionText)
     template.push(
       { label: 'Add to chat', click: () => handlers.addToChat(selectionText) },
+      { label: `Search Google for ${quote}`, click: () => handlers.searchWeb(selectionText) },
       { type: 'separator' }
     )
   }
 
   if (linkUrl) {
+    const linkText = params.linkText.trim()
     template.push(
       { label: 'Open Link in New Tab', click: () => handlers.openTab(linkUrl) },
-      { label: 'Copy Link Address', click: () => handlers.copyLink(linkUrl) },
+      { label: 'Save Link', click: () => handlers.download(linkUrl) },
+      { label: 'Copy Link Address', click: () => handlers.copyText(linkUrl) },
+      ...(linkText ? [{ label: 'Copy Link Text', click: () => handlers.copyText(linkText) }] : []),
       { type: 'separator' }
     )
   }
@@ -194,9 +222,9 @@ export function buildAgentContextMenuTemplate(
       ...(imageUrl
         ? [
             { label: 'Open Image in New Tab', click: () => handlers.openTab(imageUrl) },
-            { label: 'Save Image', click: () => handlers.saveImage(imageUrl) },
+            { label: 'Save Image', click: () => handlers.download(imageUrl) },
             ...copyImage,
-            { label: 'Copy Image Address', click: () => handlers.copyLink(imageUrl) },
+            { label: 'Copy Image Address', click: () => handlers.copyText(imageUrl) },
           ]
         : copyImage)
     )
@@ -227,6 +255,7 @@ export function buildAgentContextMenuTemplate(
     { label: 'Back', enabled: page.canGoBack, click: () => handlers.navigate('back') },
     { label: 'Forward', enabled: page.canGoForward, click: () => handlers.navigate('forward') },
     { label: 'Reload', click: () => handlers.navigate('reload') },
+    { label: 'Print…', click: () => handlers.print() },
     { type: 'separator' }
   )
 
@@ -275,6 +304,7 @@ export function attachAgentContextMenu(contents: WebContents, host: AgentContext
       },
       {
         addToChat: (text) => host.addToChat(text),
+        searchWeb: (query) => host.searchWeb(query),
         replaceMisspelling: (word) => contents.replaceMisspelling(word),
         addToDictionary: (word) => contents.session.addWordToSpellCheckerDictionary(word),
         undo: () => contents.undo(),
@@ -286,14 +316,15 @@ export function attachAgentContextMenu(contents: WebContents, host: AgentContext
         selectAll: () => contents.selectAll(),
         navigate: (kind) => host.navigate(kind),
         openTab: (url) => host.openTab(url, menuReferrer(params)),
-        copyLink: (url) => clipboard.writeText(url),
+        copyText: (text) => clipboard.writeText(text),
         copyImage: () => contents.copyImageAt(params.x, params.y),
         // A download, so the browser's download limits and request guards apply. Electron maps a
-        // Referer header into the download's referrer, so referrer-protected images still save.
-        saveImage: (url) => {
+        // Referer header into the download's referrer, so referrer-protected files still save.
+        download: (url) => {
           const referrer = referrerForRequest(menuReferrer(params), url)
           contents.downloadURL(url, referrer ? { headers: { Referer: referrer } } : undefined)
         },
+        print: () => contents.print({ printBackground: true }),
         setZoomFactor: (factor) => contents.setZoomFactor(factor),
       }
     )

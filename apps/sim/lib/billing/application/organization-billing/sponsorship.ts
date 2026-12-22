@@ -14,8 +14,8 @@ export interface OrganizationSponsorshipView {
   sponsorship: (SponsorshipSummary & { canManage: boolean }) | null
 }
 
-function requireOwner(role: 'admin' | 'owner'): void {
-  if (role !== 'owner') {
+function requireOwner({ userRole }: { userRole: 'admin' | 'owner' }): void {
+  if (userRole !== 'owner') {
     throw new OrchestrationError(
       'forbidden',
       'Only the organization owner can choose how the sponsorship ends'
@@ -44,8 +44,8 @@ export const getOrganizationSponsorship = defineAuthorizedOrganizationBillingUse
 export const startSponsorshipContinuation = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.sponsorshipManage,
   organizationId: (input: { organizationId: string; returnUrl: string }) => input.organizationId,
+  authorizeResource: requireOwner,
   async execute({ input, context }): Promise<{ url: string }> {
-    requireOwner(context.userRole)
     if (new URL(input.returnUrl).origin !== new URL(getBaseUrl()).origin) {
       throw new OrchestrationError('validation', 'Return URL must be on this site')
     }
@@ -62,8 +62,8 @@ export const continueSponsorship = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.sponsorshipManage,
   organizationId: (input: { organizationId: string; setupSessionId: string }) =>
     input.organizationId,
+  authorizeResource: requireOwner,
   async execute({ input, context }): Promise<OrganizationSponsorshipView> {
-    requireOwner(context.userRole)
     const summary = await confirmSponsorshipContinuation({
       organizationId: context.organizationId,
       actorUserId: context.actorUserId,
@@ -77,8 +77,8 @@ export const continueSponsorship = defineAuthorizedOrganizationBillingUseCase({
 export const withdrawSponsorshipContinuationUseCase = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.sponsorshipManage,
   organizationId: (input: { organizationId: string }) => input.organizationId,
+  authorizeResource: requireOwner,
   async execute({ context }): Promise<OrganizationSponsorshipView> {
-    requireOwner(context.userRole)
     const summary = await withdrawSponsorshipContinuation({
       organizationId: context.organizationId,
       actorUserId: context.actorUserId,

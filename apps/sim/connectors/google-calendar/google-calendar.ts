@@ -195,10 +195,10 @@ function isSearchableEvent(event: CalendarEvent): boolean {
   if (event.eventType && event.eventType !== INDEXED_EVENT_TYPE) return false
   return Boolean(
     event.summary?.trim() ||
-      event.description?.trim() ||
-      event.location?.trim() ||
-      event.organizer ||
-      (event.attendees && event.attendees.length > 0)
+    event.description?.trim() ||
+    event.location?.trim() ||
+    event.organizer ||
+    (event.attendees && event.attendees.length > 0)
   )
 }
 

@@ -6,7 +6,7 @@
  */
 
 import type { NextStep } from '#sim-cli/output/next-step'
-import { DEFERRED_INTERRUPT_BOUND_MS, deferInterrupts } from '#sim-cli/terminal/interrupts'
+import { deferInterrupts, DEFERRED_INTERRUPT_BOUND_MS } from '#sim-cli/terminal/interrupts'
 import { setSoftExitCode } from '../../embed-context'
 import { SourceDirError } from './local-errors'
 import {

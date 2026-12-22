@@ -17,6 +17,10 @@ import { validateFileWorkspaceBindingMigration } from '@sim/db/script-migrations
 import { archiveLegacyScheduledJobsMigration } from '@sim/db/script-migrations/0036_archive_legacy_scheduled_jobs'
 import { sealAccountTokensMigration } from '@sim/db/script-migrations/0037_seal_account_tokens'
 import { backfillIssuedSubscriptionOffersMigration } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
+import { encryptLegacyDeploymentPasswordsMigration } from '@sim/db/script-migrations/0039_encrypt_legacy_deployment_passwords'
+import { sealIdTokensAndInboxSecretsMigration } from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
+import { sealWebhookConfigsMigration } from '@sim/db/script-migrations/0041_seal_webhook_configs'
+import { sealMcpHeadersAndSsoConfigsMigration } from '@sim/db/script-migrations/0042_seal_mcp_headers_and_sso_configs'
 import { createLogger } from '@sim/logger'
 import type { Sql } from 'postgres'
 import { backfillTableOrderKeys } from './0001_backfill_table_order_keys'
@@ -74,10 +78,18 @@ export const scriptMigrations: readonly ScriptMigration[] = [
   validateFileWorkspaceBindingMigration,
   /** Scheduled jobs run again from the schedule tick; none written for the retired runner may start. */
   archiveLegacyScheduledJobsMigration,
-  /** Defers until this deployment seals account token writes; see its `up`. */
+  /** Defers until the migrations container has a usable `ENCRYPTION_KEY`; see its `up`. */
   sealAccountTokensMigration,
   /** Copies Enterprise owner claims into the offer table; rerun after the old release drains. */
   backfillIssuedSubscriptionOffersMigration,
+  /** Defers until the migrations container has a usable `ENCRYPTION_KEY`; see its `up`. */
+  encryptLegacyDeploymentPasswordsMigration,
+  /** Records Shopify tenant domains, then seals id tokens and inbox secrets; defers like 0037. */
+  sealIdTokensAndInboxSecretsMigration,
+  /** Seals webhook config secrets within a time budget; the workflow tables use a task instead. */
+  sealWebhookConfigsMigration,
+  /** Seals SSO OIDC configs and MCP headers within a time budget; defers like 0041. */
+  sealMcpHeadersAndSsoConfigsMigration,
 ]
 
 /**

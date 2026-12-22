@@ -26,6 +26,7 @@ import { startUnattendedTurn } from '@/lib/mothership/request/lifecycle/unattend
 import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
+import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('MothershipJobDispatch')
 
@@ -55,6 +56,8 @@ function jobSecretAuthority(run: JobRun, userId: string): TurnSecretAuthority {
       mountedSecrets: run.secretScope === 'selected' ? run.mountedSecrets : [],
     },
     secretActorUserId: userId,
+    /** A scheduled Chat job is its owner's own request. */
+    userIsActing: true,
   }
 }
 
@@ -106,6 +109,14 @@ async function dispatchQueuedOccurrence(executionId: string): Promise<JobDispatc
     return block(run, 'The job has no owner or chat.', 'invalid_schedule')
   if (run.archivedAt || run.scheduleStatus === 'disabled') {
     await endUnstartedJobRun(executionId, 'blocked', 'The job was turned off before this run.')
+    return 'blocked'
+  }
+  /**
+   * Ends this occurrence without counting a failure. The job stays as it was, so its later
+   * occurrences run once the workspace is restored.
+   */
+  if (await isWorkspaceRetired(workspaceId)) {
+    await endUnstartedJobRun(executionId, 'blocked', WORKSPACE_RETIRED_MESSAGE)
     return 'blocked'
   }
 

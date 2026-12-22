@@ -25,8 +25,8 @@ export const revalidate = 0
 
 /**
  * GET /api/v2/workspaces/[workspaceId]/source — the workspace as a source directory: declaration
- * files, workflow folders, binary files by hash, and the base. Unaudited. `headSafe: false`
- * because the first read of a resource with no key allocates one. Draws on its own source-read
+ * files, workflow folders, binary files by hash, and the base. `headSafe: false` because the read
+ * records a `WORKSPACE_EXPORTED` audit event and allocates a key for a resource with none. Draws on its own source-read
  * budget; a server already running as many gets as it allows answers 429.
  */
 export const GET = defineV2JsonRoute({

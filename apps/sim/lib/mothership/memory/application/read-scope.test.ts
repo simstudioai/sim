@@ -27,7 +27,13 @@ vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) 
 const input = { chatId: 'chat-1' }
 function principal() {
   return createTrustedOrganizationCopilotPrincipal(
-    { userId: 'actor', organizationId: 'org-1', chatId: 'chat-1', delegationId: 'memory-1' },
+    {
+      userIsActing: true,
+      userId: 'actor',
+      organizationId: 'org-1',
+      chatId: 'chat-1',
+      delegationId: 'memory-1',
+    },
     { audience: MEMORY_SCOPE_AUDIENCE, ttlMs: 60_000 }
   )
 }
@@ -40,7 +46,7 @@ function queueChat(mode = 'plan', membership = true) {
 describe('private memory scope', () => {
   beforeEach(() => {
     resetDbChainMock()
-    setEnvFlags({ isMothershipBenchmarkEnabled: true })
+    setEnvFlags({ isMothershipPlanEnabled: true })
     queueTableRows(user, [{ role: 'admin' }])
     queueTableRows(settings, [{ superUserModeEnabled: true }])
     authBanMockFns.mockGetActivelyBannedUserIds.mockResolvedValue([])
@@ -60,7 +66,7 @@ describe('private memory scope', () => {
     })
   })
   it('reports Graphiti disabled independently of the chat mode and preserves its graph binding', async () => {
-    setEnvFlags({ isMothershipBenchmarkEnabled: false })
+    setEnvFlags({ isMothershipPlanEnabled: false })
     queueTableRows(copilotChats, [
       {
         userId: 'actor',
@@ -130,7 +136,13 @@ describe('private memory scope', () => {
       ])
     }
     const caller = createTrustedCopilotPrincipal(
-      { userId: 'actor', workspaceId: 'workspace', chatId: 'chat-1', delegationId: 'memory' },
+      {
+        userIsActing: true,
+        userId: 'actor',
+        workspaceId: 'workspace',
+        chatId: 'chat-1',
+        delegationId: 'memory',
+      },
       { audience: MEMORY_SCOPE_AUDIENCE, ttlMs: 60000 }
     )
     queueWorkspace()
@@ -144,7 +156,7 @@ describe('private memory scope', () => {
       'actor',
       'workspace',
       'copilot.use',
-      'canonical-org',
+      { grants: true, organizationId: 'canonical-org' },
       undefined
     )
     resetDbChainMock()

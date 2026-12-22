@@ -1,16 +1,18 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
+import { tryParseJson } from '@/lib/core/utils/stream-limits'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { airtableConnectorMeta } from '@/connectors/airtable/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
-  ConnectorListingScopeUnavailableError,
   computeContentHash,
+  ConnectorListingScopeUnavailableError,
   isListingScopeUnavailableError,
   parseTagDate,
 } from '@/connectors/utils'
+import { isAirtableExpiredIterator } from '@/tools/airtable/errors'
 
 const logger = createLogger('AirtableConnector')
 
@@ -70,7 +72,7 @@ function formatCellValue(value: object): string {
  * Flattens a record's fields into a plain-text representation.
  * Each field is rendered as "Field Name: value" on its own line.
  */
-function recordToPlainText(fields: Record<string, unknown>): string {
+export function recordToPlainText(fields: Record<string, unknown>): string {
   const lines: string[] = []
   for (const [key, value] of Object.entries(fields)) {
     if (value == null) continue
@@ -106,7 +108,7 @@ function renderTitle(value: unknown): string | null {
  * Extracts a human-readable title from a record's fields.
  * Prefers the configured title field, then falls back to common field names.
  */
-function extractTitle(fields: Record<string, unknown>, titleField?: string): string {
+export function extractTitle(fields: Record<string, unknown>, titleField?: string): string {
   if (titleField) {
     const fromConfigured = renderTitle(fields[titleField])
     if (fromConfigured) return fromConfigured
@@ -122,6 +124,9 @@ function extractTitle(fields: Record<string, unknown>, titleField?: string): str
   }
   return 'Untitled'
 }
+
+/** A saved `offset` whose server-side list iterator Airtable has expired. */
+class AirtableListingCursorInvalidError extends Error {}
 
 /**
  * Parses the cursor format: "offset:<airtable_offset>"
@@ -151,6 +156,7 @@ export const airtableConnector: ConnectorConfig = {
   ...airtableConnectorMeta,
 
   isListingScopeUnavailableError: isListingScopeUnavailableError,
+  isListingCursorInvalidError: (error) => error instanceof AirtableListingCursorInvalidError,
 
   /**
    * Lists records from `GET /v0/{baseId}/{tableIdOrName}`.
@@ -223,9 +229,14 @@ export const airtableConnector: ConnectorConfig = {
       /**
        * Airtable expires the list iterator after a period of inactivity and
        * answers a stale `offset` with 422 LIST_RECORDS_ITERATOR_NOT_AVAILABLE.
-       * Throwing aborts the sync before reconciliation, which is the safe
-       * outcome — the next run restarts iteration from the beginning.
+       * The dedicated error lets the shared listing runner drop the saved
+       * cursor and restart the listing from the first page.
        */
+      if (response.status === 422 && isAirtableExpiredIterator(tryParseJson(errorText))) {
+        throw new AirtableListingCursorInvalidError(
+          'Airtable list offset expired (LIST_RECORDS_ITERATOR_NOT_AVAILABLE); restart the listing'
+        )
+      }
       const message = `Failed to list Airtable records: ${response.status}`
       /**
        * Airtable answers a base or table the caller cannot reach with 403

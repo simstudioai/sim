@@ -219,8 +219,10 @@ export const instancesTool: ToolConfig<
   },
 }
 
-interface GoogleCalendarInstancesV2Instance
-  extends Omit<GoogleCalendarEventDetails, 'recurringEventId' | 'originalStartTime'> {
+interface GoogleCalendarInstancesV2Instance extends Omit<
+  GoogleCalendarEventDetails,
+  'recurringEventId' | 'originalStartTime'
+> {
   id: string
   htmlLink: string
   status: string

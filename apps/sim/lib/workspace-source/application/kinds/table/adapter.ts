@@ -22,8 +22,8 @@ import {
   type BaseColumn,
   type BaseResource,
   fingerprintOf,
-  type ResourceFingerprint,
   resourceAddress,
+  type ResourceFingerprint,
 } from '@sim/workspace-code'
 import {
   coercedTableRows,
@@ -32,8 +32,8 @@ import {
   type TableDecl,
 } from '@sim/workspace-code/kinds/table'
 import {
-  type TableRowsDecl,
   tableRowChanges,
+  type TableRowsDecl,
   tableRowsFingerprint,
   tableRowsPath,
 } from '@sim/workspace-code/kinds/table-rows'
@@ -85,9 +85,9 @@ import {
 } from '@/lib/workspace-source/application/kinds/table/rows'
 import {
   printStoredTable,
-  type StoredTableState,
   sourceColumns,
   storedFingerprint,
+  type StoredTableState,
   tableAsDecl,
 } from '@/lib/workspace-source/application/kinds/table/stored'
 import {

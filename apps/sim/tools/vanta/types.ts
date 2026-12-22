@@ -18,8 +18,7 @@ export interface VantaGetFrameworkParams extends VantaCredentialParams {
 }
 
 export interface VantaListFrameworkControlsParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   frameworkId: string
 }
 
@@ -36,8 +35,7 @@ export interface VantaListControlTestsParams extends VantaCredentialParams, Vant
 }
 
 export interface VantaListControlDocumentsParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   controlId: string
 }
 
@@ -70,8 +68,7 @@ export interface VantaGetDocumentParams extends VantaCredentialParams {
 }
 
 export interface VantaListDocumentUploadsParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   documentId: string
 }
 
@@ -114,8 +111,7 @@ export interface VantaGetPolicyParams extends VantaCredentialParams {
 }
 
 export interface VantaListMonitoredComputersParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   complianceStatusFilterMatchesAny?: string
 }
 
@@ -138,8 +134,7 @@ export interface VantaGetRiskScenarioParams extends VantaCredentialParams {
 }
 
 export interface VantaListVulnerabilityRemediationsParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   integrationId?: string
   severity?: string
   isRemediatedOnTime?: boolean
@@ -148,8 +143,7 @@ export interface VantaListVulnerabilityRemediationsParams
 }
 
 export interface VantaListVulnerableAssetsParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   q?: string
   integrationId?: string
   assetType?: string
@@ -170,8 +164,7 @@ export interface VantaGetVendorParams extends VantaCredentialParams {
 }
 
 export interface VantaListVulnerabilitiesParams
-  extends VantaCredentialParams,
-    VantaPaginationParams {
+  extends VantaCredentialParams, VantaPaginationParams {
   q?: string
   severity?: string
   isFixAvailable?: boolean

@@ -44,6 +44,7 @@ export function useWorkspaceImports(
   scopeTableId?: string
 ): ImportRow[] {
   const { data: tables } = useTablesList(workspaceId, 'active', {
+    // rq-lint-allow: cleanup-stale-executions fails table jobs past TABLE_JOB_STALE_THRESHOLD_MINUTES
     refetchInterval: (list) =>
       list?.some((t) => t.jobStatus === 'running') ? POLL_INTERVAL_MS : false,
   })
@@ -73,10 +74,10 @@ export function useWorkspaceImports(
         // and a failed backfill leaves cells unfilled; the user should know why.
         const fallback =
           table.jobType === 'delete'
-            ? `Delete failed for "${table.name}"`
+            ? `Failed to delete rows from "${table.name}"`
             : table.jobType === 'backfill'
-              ? `Column backfill failed for "${table.name}"`
-              : `Import failed for "${table.name}"`
+              ? `Failed to fill a column in "${table.name}"`
+              : `Failed to import into "${table.name}"`
         toast.error(table.jobError || fallback)
         if (table.jobType === 'import') store.notify(table.id)
       }

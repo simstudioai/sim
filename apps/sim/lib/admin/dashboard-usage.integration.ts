@@ -52,11 +52,11 @@ beforeAll(async () => {
       billing_period_end timestamp, execution_id text, created_at timestamp NOT NULL
     );
     CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text);
-    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
+    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, retired_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, entity_type text, entity_id text, user_id text);
 
     INSERT INTO member VALUES ('m1', 'org-a', 'u1');
-    INSERT INTO workspace VALUES ('ws-a', 'org-a'), ('ws-other', 'org-other');
+    INSERT INTO workspace (id, organization_id) VALUES ('ws-a', 'org-a'), ('ws-other', 'org-other');
     INSERT INTO permissions VALUES ('p2', 'workspace', 'ws-a', 'u2'), ('p5', 'workspace', 'ws-other', 'u5');
 
     INSERT INTO usage_log (user_id, category, source, cost, billing_entity_type, billing_entity_id,

@@ -13,11 +13,12 @@ import type { ToolConfig } from '@/tools/types'
 export const createSessionTool: ToolConfig<ExcelCreateSessionParams, ExcelCreateSessionResponse> = {
   id: 'microsoft_excel_create_session',
   name: 'Microsoft Excel Create Session',
-  description: 'Create Session in a Microsoft Excel workbook.',
+  description:
+    'Create a workbook session in a Microsoft Excel workbook. A session expires after about 5 minutes without requests (about 7 minutes when changes are not saved); after that, requests using it fail and you need a new session.',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: {
     accessToken: EXCEL_WORKBOOK_PARAMS.accessToken,
     spreadsheetId: EXCEL_WORKBOOK_PARAMS.spreadsheetId,
@@ -45,7 +46,8 @@ export const createSessionTool: ToolConfig<ExcelCreateSessionParams, ExcelCreate
   outputs: {
     sessionId: {
       type: 'string',
-      description: 'Pass this ID as sessionId on subsequent workbook operations.',
+      description:
+        'Pass this ID as sessionId on later workbook operations. It expires after about 5 minutes without requests (about 7 minutes when changes are not saved).',
     },
     persistChanges: { type: 'boolean', description: 'Whether changes in this session are saved.' },
   },

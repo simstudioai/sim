@@ -46,6 +46,8 @@ export interface HydrateChildTracesOptions {
   viewerUserId?: string
   maxDepth?: number
   maxRows?: number
+  /** Join each child run as an outline: its span content is never read or redacted. */
+  omitTraceSpanContent?: boolean
 }
 
 export interface HydrateChildTracesResult {
@@ -241,7 +243,8 @@ export async function hydrateChildTraces(
               workflowId: row.workflowId,
               executionId: row.executionId,
               userId: options.viewerUserId,
-            }
+            },
+            { omitTraceSpanContent: options.omitTraceSpanContent }
           )
           const raw = executionData?.traceSpans
           if (Array.isArray(raw)) childSpans = raw as TraceSpan[]

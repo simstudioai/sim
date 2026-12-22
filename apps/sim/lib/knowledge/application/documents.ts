@@ -50,6 +50,7 @@ import {
   createSingleDocument,
   deleteDocument,
   deleteKnowledgeDocumentInKnowledgeBase,
+  getDocumentLastUsedAt,
   getDocuments,
   getDocumentsAfter,
   getProcessingConfig,
@@ -59,7 +60,6 @@ import {
 import type { TagFilterCondition } from '@/lib/knowledge/documents/tag-filter'
 import type { DocumentSortField, SortOrder } from '@/lib/knowledge/documents/types'
 import {
-  performMarkKnowledgeDocumentTimedOut,
   performRetryKnowledgeDocumentProcessing,
   performUploadKnowledgeDocument,
   performUploadKnowledgeDocuments,
@@ -183,7 +183,6 @@ export interface UpdateKnowledgeDocumentInput extends ReadKnowledgeDocumentInput
   enabled?: boolean
   tagValues?: KnowledgeDocumentTagValueAssignment[]
   updates?: Parameters<typeof updateDocument>[1]
-  markFailedDueToTimeout?: boolean
   retryProcessing?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
   source?: string
@@ -256,8 +255,11 @@ async function resolveKnowledgeDocumentTagValueUpdates(
 export interface BulkKnowledgeDocumentsInput extends UploadKnowledgeDocumentAdmissionInput {
   operation: 'enable' | 'disable' | 'delete'
   documentIds?: string[]
+  /** Act on every document matching the filters below, rather than `documentIds`. */
   selectAll?: boolean
   enabledFilter?: 'all' | 'enabled' | 'disabled'
+  search?: string
+  tagFilters?: TagFilterCondition[]
 }
 
 export interface UpsertKnowledgeDocumentInput extends UploadKnowledgeDocumentAdmissionInput {
@@ -413,9 +415,13 @@ export const readKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
       throw new OrchestrationError('not_found', 'Document not found')
     }
     await requireAdmittedDocument(principal, context.document)
+    const [tagDefinitions, lastUsedAt] = await Promise.all([
+      getDocumentTagDefinitions(context.knowledgeBaseId),
+      getDocumentLastUsedAt(context.document.id),
+    ])
     return {
-      document: context.document,
-      tagDefinitions: await getDocumentTagDefinitions(context.knowledgeBaseId),
+      document: { ...context.document, lastUsedAt },
+      tagDefinitions,
       workspaceId: context.workspaceId,
     }
   },
@@ -918,23 +924,14 @@ export const updateKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
     input: UpdateKnowledgeDocumentInput
   }) => resolveCanonicalActiveKnowledgeDocumentContext(input, principal),
   async execute({ principal, input, context }) {
-    if (input.markFailedDueToTimeout || input.retryProcessing) {
-      const outcome = input.markFailedDueToTimeout
-        ? await performMarkKnowledgeDocumentTimedOut({
-            knowledgeBaseId: context.knowledgeBaseId,
-            document: context.document,
-          })
-        : await performRetryKnowledgeDocumentProcessing({
-            knowledgeBaseId: context.knowledgeBaseId,
-            document: context.document,
-            billingAttribution: (
-              await resolveKnowledgeUsageAdmission(
-                principal,
-                context,
-                input.resolveBillingAttribution
-              )
-            ).billingAttribution,
-          })
+    if (input.retryProcessing) {
+      const outcome = await performRetryKnowledgeDocumentProcessing({
+        knowledgeBaseId: context.knowledgeBaseId,
+        document: context.document,
+        billingAttribution: (
+          await resolveKnowledgeUsageAdmission(principal, context, input.resolveBillingAttribution)
+        ).billingAttribution,
+      })
       if (!outcome.success) {
         if (outcome.errorCode === 'internal') {
           throw new Error('Knowledge document processing operation failed')
@@ -1019,7 +1016,11 @@ export const bulkUpdateKnowledgeDocuments = defineAuthorizedKnowledgeUseCase({
       ? await bulkDocumentOperationByFilter(
           context.knowledgeBaseId,
           input.operation,
-          input.enabledFilter,
+          {
+            enabledFilter: input.enabledFilter,
+            search: input.search,
+            tagFilters: input.tagFilters,
+          },
           context.access,
           generateRequestId()
         )
@@ -1044,6 +1045,22 @@ export const bulkUpdateKnowledgeDocuments = defineAuthorizedKnowledgeUseCase({
        * a multi-megabyte array on a large knowledge base.
        */
       selectAll: input.selectAll === true,
+    }
+  },
+  projectAudit: ({ context, result }) => {
+    if (result.operation !== 'delete' || result.successCount === 0) return []
+    return {
+      action: AuditAction.DOCUMENT_DELETED,
+      resourceType: AuditResourceType.DOCUMENT,
+      resourceId: context.knowledgeBaseId,
+      resourceName: `${result.successCount} document(s)`,
+      description: `Deleted ${result.successCount} document(s) from knowledge base "${context.knowledgeBase.name}"`,
+      metadata: {
+        knowledgeBaseId: context.knowledgeBaseId,
+        knowledgeBaseName: context.knowledgeBase.name,
+        fileCount: result.successCount,
+        selectAll: result.selectAll,
+      },
     }
   },
 })

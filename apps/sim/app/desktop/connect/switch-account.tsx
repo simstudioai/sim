@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { type AuthButtonProps, AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton as Chip, type AuthButtonProps } from '@sim/auth-ui'
 import { signOut } from '@/lib/auth/client'
 
 interface SwitchAccountProps {
   /** Where to return once the right account is signed in. */
   returnTo: string
   variant?: AuthButtonProps['variant']
+  label?: string
 }
 
 /**
@@ -20,7 +21,11 @@ interface SwitchAccountProps {
  * failed sign-out must not navigate — it would land the user right back where
  * they started with no explanation.
  */
-export function SwitchAccount({ returnTo, variant = 'primary' }: SwitchAccountProps) {
+export function SwitchAccount({
+  returnTo,
+  variant = 'primary',
+  label = 'Switch account',
+}: SwitchAccountProps) {
   const [status, setStatus] = useState<'idle' | 'working' | 'error'>('idle')
 
   const switchAccount = async () => {
@@ -37,10 +42,10 @@ export function SwitchAccount({ returnTo, variant = 'primary' }: SwitchAccountPr
   return (
     <Chip variant={variant} disabled={status === 'working'} onClick={() => void switchAccount()}>
       {status === 'working'
-        ? 'Signing out…'
+        ? 'Signing out...'
         : status === 'error'
-          ? 'Could not sign out — try again'
-          : 'Switch account'}
+          ? 'Failed to sign out. Try again.'
+          : label}
     </Chip>
   )
 }

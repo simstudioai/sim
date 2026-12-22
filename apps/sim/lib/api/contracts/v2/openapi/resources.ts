@@ -32,11 +32,14 @@ import {
   v2UpdateMcpServerContract,
 } from '@/lib/api/contracts/v2/mcp-servers'
 import { v2GetMetaContract } from '@/lib/api/contracts/v2/meta'
+import { accessGrantOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/access-grants'
 import { accessRequestOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/access-requests'
 import { credentialMemberOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/credential-members'
 import { organizationUsageOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organization-usage'
+import { organizationWebhookOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organization-webhooks'
 import { organizationOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organizations'
 import { permissionGroupOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/permission-groups'
+import { retiredWorkspaceOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/retired-workspaces'
 import {
   documentedSchema,
   type ErrorResponseId,
@@ -49,9 +52,9 @@ import {
   V2_AUTH_SECURITY_SCHEMES,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_API_KEY_DENIED,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   SOURCE_CATALOG_HEADERS,
@@ -97,6 +100,7 @@ import {
   v2ListWorkspaceMembersContract,
   v2ListWorkspacesContract,
   v2RemoveWorkspaceMemberContract,
+  v2SetWorkspaceMemberContract,
   v2UpdateWorkspaceContract,
   v2UpdateWorkspaceMemberContract,
 } from '@/lib/api/contracts/v2/workspaces'
@@ -824,6 +828,53 @@ const declaredRoutes = [
     }
   ),
   defineOpenApiRoute(
+    v2SetWorkspaceMemberContract,
+    resourceOperation('Workspaces', {
+      applicationOperation: workspaceMemberOperations.set,
+      operationId: 'setWorkspaceMember',
+      summary: 'Set workspace member',
+      description: `Give a member of the workspace’s organization exactly this workspace role, without an invitation or email. Answers \`201\` when it adds them and \`200\` when they already had access, changing the role if it differs; repeating the call changes nothing and records no audit entry. Requires organization Owner or Admin access, or an organization API key with \`workspace-members:write\`; a workspace Admin who is not an organization Admin is refused. The person must already belong to the organization; anyone else is Not found. Organization Admins already hold Admin through their organization role, so setting them to Admin changes nothing and a lower role is refused. The workspace owner and billing account keep Admin, and the last explicit Admin cannot be lowered. Access managed by an identity provider’s group mapping cannot be changed here. Member workspaces return \`409\`, and retired workspaces are read-only. When access is added or changed, the person’s pending invitations stop granting this workspace. \`context\` is stored with the audit record. ${WORKSPACE_API_KEY_DENIED}`,
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: {
+        description:
+          'The member with their workspace role: `201` when access was added, `200` when they already had access.',
+      },
+    }),
+    {
+      params: documentedSchema(
+        v2SetWorkspaceMemberContract.params,
+        'SetWorkspaceMemberParams',
+        'Set workspace member parameters',
+        'Workspace and organization member identifiers.'
+      ),
+      query: v2SetWorkspaceMemberContract.query,
+      body: documentedSchema(
+        v2SetWorkspaceMemberContract.body,
+        'SetWorkspaceMemberBody',
+        'Set workspace member body',
+        'The workspace role to grant and the request it fulfils.',
+        [
+          {
+            role: 'write',
+            context: {
+              externalRef: 'REQ-4821',
+              reason: 'Joining the finance analytics project',
+              approvedBy: 'jane.doe@example.com',
+              evidence: ['https://example.com/requests/4821'],
+            },
+          },
+        ]
+      ),
+      response: documentedSchema(
+        v2SetWorkspaceMemberContract.response.schema,
+        'SetWorkspaceMemberResponse',
+        'Set workspace member response',
+        'The member with their workspace role.',
+        [{ data: { ...WORKSPACE_MEMBER_EXAMPLE, role: 'write' } }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
     v2UpdateWorkspaceMemberContract,
     resourceOperation('Workspaces', {
       applicationOperation: workspacePermissionOperations.update,
@@ -863,7 +914,7 @@ const declaredRoutes = [
       applicationOperation: workspaceMemberOperations.remove,
       operationId: 'removeWorkspaceMember',
       summary: 'Remove workspace member',
-      description: `Remove a member’s workspace access, or leave the workspace by naming yourself. Removing someone else requires workspace Admin access; any member may leave. The last Admin cannot leave, organization Admins hold access through their organization role and cannot be removed here, and the workspace billing account cannot be removed until billing is reassigned. Removing the workspace owner transfers ownership to the billing account. When this was the member’s last workspace in its organization, their organization membership and seat are removed too and all of their sessions end, since this endpoint is called with an API key or OAuth token rather than from a signed-in browser session. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Remove a member’s workspace access, or leave the workspace by naming yourself. Removing someone else requires workspace Admin access, or an organization API key with \`workspace-members:write\` for the organization’s workspaces; any member may leave. The last explicit Admin cannot leave or be removed, organization Admins hold access through their organization role and cannot be removed here, the workspace billing account cannot be removed until billing is reassigned, and a member workspace’s member cannot be removed from it (\`409\`). Removing the workspace owner transfers ownership to the billing account. \`context\` is stored with the audit record. When this was the member’s last workspace in its organization, their organization membership and seat are removed too and all of their sessions end, since this endpoint is called with an API key or OAuth token rather than from a signed-in browser session. ${WORKSPACE_API_KEY_DENIED}`,
       errors: RESOURCE_CONFLICT_ERRORS,
       success: { description: 'Acknowledgement that workspace access was removed.' },
     }),
@@ -875,6 +926,13 @@ const declaredRoutes = [
         'Workspace and member identifiers.'
       ),
       query: v2RemoveWorkspaceMemberContract.query,
+      body: documentedSchema(
+        v2RemoveWorkspaceMemberContract.body,
+        'RemoveWorkspaceMemberBody',
+        'Remove workspace member body',
+        'Optional: the request this removal fulfils. The body may be omitted.',
+        [{ context: { externalRef: 'REQ-4822', reason: 'Left the project' } }]
+      ),
       response: documentedSchema(
         v2RemoveWorkspaceMemberContract.response.schema,
         'RemoveWorkspaceMemberResponse',
@@ -2503,12 +2561,15 @@ const declaredRoutes = [
   ),
   ...permissionGroupOpenApiRoutes,
   ...organizationOpenApiRoutes,
+  ...organizationWebhookOpenApiRoutes,
+  ...retiredWorkspaceOpenApiRoutes,
   ...ssoOpenApiRoutes,
   ...credentialMemberOpenApiRoutes,
   ...workspacePermissionOpenApiRoutes,
   ...workspaceInvitationOpenApiRoutes,
   ...organizationUsageOpenApiRoutes,
   ...accessRequestOpenApiRoutes,
+  ...accessGrantOpenApiRoutes,
   ...sourceCatalogOpenApiRoutes,
 ] as const
 
@@ -2533,6 +2594,11 @@ export const resourcesOpenApiDocument = defineOpenApiDocument({
   },
   servers: [{ url: 'https://www.sim.ai', description: 'Production' }],
   tags: [
+    {
+      name: 'Access Grants',
+      description:
+        'Give named members items on top of their permission group, and read what decided each member’s access.',
+    },
     {
       name: 'Access Requests',
       description:

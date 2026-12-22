@@ -131,13 +131,7 @@ export interface QueryTimeseriesResponse extends ToolResponse {
 }
 
 export type EventAlertType =
-  | 'error'
-  | 'warning'
-  | 'info'
-  | 'success'
-  | 'user_update'
-  | 'recommendation'
-  | 'snapshot'
+  'error' | 'warning' | 'info' | 'success' | 'user_update' | 'recommendation' | 'snapshot'
 export type EventPriority = 'normal' | 'low'
 
 export interface CreateEventParams extends DatadogWriteOnlyParams {

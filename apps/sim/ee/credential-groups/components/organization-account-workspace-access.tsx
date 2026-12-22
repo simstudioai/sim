@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, Tooltip, toast } from '@sim/emcn'
+import { Chip, toast, Tooltip } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -28,8 +28,7 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 type Grant = WorkspaceAccess['grants'][number]
 type GrantEditor =
-  | { mode: 'create'; revision: number }
-  | { mode: 'edit'; grant: Grant; revision: number }
+  { mode: 'create'; revision: number } | { mode: 'edit'; grant: Grant; revision: number }
 
 interface OrganizationAccountWorkspaceAccessProps {
   organizationId: string
@@ -52,13 +51,13 @@ export function OrganizationAccountWorkspaceAccess({
       {access.error ? (
         <SettingsQueryErrorState
           error={access.error}
-          fallback='Could not load workspace access'
+          fallback='Failed to load workspace access'
           isRetrying={access.isFetching}
           onRetry={() => void access.refetch()}
           variant='inline'
         />
       ) : !access.data ? (
-        <SettingsEmptyState variant='inline'>Loading workspace access…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading workspace access...</SettingsEmptyState>
       ) : (
         <WorkspaceAccessForm
           key={organizationId}
@@ -105,7 +104,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       setEditor(null)
       toast.success('Workspace access updated')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not update workspace access'))
+      toast.error(getErrorMessage(error, 'Failed to update workspace access'))
     }
   }
   const saveGrant = (grant: Grant) => {
@@ -159,13 +158,13 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
         }
       >
         {update.error && (
-          <p role='alert' className='mb-3 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
             {update.error.message}
           </p>
         )}
         {!visibleWorkspaces.length ? (
           <SettingsEmptyState variant='inline'>
-            {normalizedSearch ? 'No workspaces match your search' : 'No workspaces have access'}
+            {normalizedSearch ? 'No workspaces found' : 'No workspaces have access'}
           </SettingsEmptyState>
         ) : (
           <div className={RESOURCE_LIST_STACK}>

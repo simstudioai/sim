@@ -15,6 +15,7 @@ export const workspaceFileOwnerAdapter: CopilotFileOwnerAdapter = {
     }
     const principal = createCopilotChatFilePrincipal({
       userId: ingress.userId,
+      userIsActing: ingress.userIsActing,
       workspaceId: target.owner.entityId,
       chatId: ingress.chatId,
     })

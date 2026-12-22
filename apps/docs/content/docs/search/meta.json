@@ -10,6 +10,7 @@
     "troubleshooting",
     "---Connect sources---",
     "connect-your-account",
+    "airtable",
     "coda",
     "confluence",
     "fireflies",
@@ -31,6 +32,7 @@
     "slack",
     "zoom",
     "mcp",
+    "api",
     "generic-secrets"
   ]
 }

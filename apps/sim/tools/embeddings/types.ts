@@ -7,6 +7,10 @@ export interface EmbeddingsParams {
   model?: string
   taskType?: EmbeddingTaskTypeName
   dimensions?: number
+  /** Bedrock only: AWS access keys, or none for the deployment's own AWS credentials. */
+  bedrockAccessKeyId?: string
+  bedrockSecretKey?: string
+  bedrockRegion?: string
 }
 
 export interface EmbeddingsResponse extends ToolResponse {

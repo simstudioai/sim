@@ -195,6 +195,7 @@ describe('runEnrichment verified-first cascade', () => {
 
     expect(outcome.result).toEqual({ email: 'jane@acme.com' })
     expect(outcome.detail.matchedProvider).toBe('b')
+    expect(outcome.detail.unconfirmed).toBe(false)
     expect(outcome.cost).toBeCloseTo(0.035)
     expect(outcome.detail.providers.map((p) => p.status)).toEqual(['no_match', 'matched'])
   })
@@ -220,6 +221,7 @@ describe('runEnrichment verified-first cascade', () => {
     expect(outcome.provider).toBe('A')
     expect(outcome.error).toBeNull()
     expect(outcome.detail.matchedProvider).toBe('a')
+    expect(outcome.detail.unconfirmed).toBe(true)
     expect(outcome.detail.providers.map((p) => p.status)).toEqual([
       'matched',
       'no_match',

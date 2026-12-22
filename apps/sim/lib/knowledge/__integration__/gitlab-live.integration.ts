@@ -1,4 +1,5 @@
-import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { readFile } from 'node:fs/promises'
 /**
  * Opt-in self-hosted GitLab test. GITLAB_LIVE_FIXTURE_FILE contains {url, token,
  * auditorToken?} for a disposable localhost HTTPS instance. The administrator
@@ -9,9 +10,6 @@ import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
  * headers for authenticated route-handler calls. Cleanup removes only fixture
  * resources and files, including the fixture organization and workspace.
  */
-
-import { AsyncLocalStorage } from 'node:async_hooks'
-import { readFile } from 'node:fs/promises'
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
@@ -28,6 +26,8 @@ import {
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
+import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
@@ -70,12 +70,12 @@ vi.mock('@/lib/embeddings/client', () => ({
   },
 }))
 
+import { decryptApiKey, encryptApiKey } from '@/lib/api-key/crypto'
 import type {
   ConnectorData,
   CreateConnectorBody,
   UpdateConnectorBody,
 } from '@/lib/api/contracts/knowledge/connectors'
-import { decryptApiKey, encryptApiKey } from '@/lib/api-key/crypto'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { seedKnowledgeAclFixture } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { listKnowledgeChunks } from '@/lib/knowledge/application/chunks'
@@ -121,12 +121,8 @@ describe.skipIf(!fixtureFile)('live self-hosted GitLab ingestion and permission 
   let config: Record<string, unknown>
   let adminCookie: string
   let readerCookie: string
-  const principal = (person: GitLabPerson): Principal => ({
-    kind: 'personal_api_key',
-    userId: person.simId,
-    keyId: 'gitlab-live-fixture',
-    access: 'write',
-  })
+  const principal = (person: GitLabPerson): Principal =>
+    createPersonalApiKeyPrincipal({ userId: person.simId, keyId: 'gitlab-live-fixture' })
   const workspaceKey = (): Principal => ({
     kind: 'workspace_api_key',
     workspaceId: ids.workspaceId,

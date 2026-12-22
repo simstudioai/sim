@@ -42,18 +42,20 @@ import {
   toFileDocBytes,
 } from '@sim/realtime-protocol/file-doc'
 import {
-  type FileDocOwner,
-  type FileDocTarget,
+  FILE_DOC_ROOM_TYPES,
   fileDocAdmissionRoom,
+  type FileDocOwner,
   fileDocOwnerWireFields,
   fileDocRoom,
+  type FileDocTarget,
   fileDocTargetFromRoom,
   parseFileDocTarget,
 } from '@sim/realtime-protocol/file-doc-target'
-import { ROOM_TYPES, type RoomRef, roomName } from '@sim/realtime-protocol/rooms'
+import { roomName, type RoomRef } from '@sim/realtime-protocol/rooms'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
+import { backoffWithJitter } from '@sim/utils/retry'
 import * as decoding from 'lib0/decoding'
 import * as encoding from 'lib0/encoding'
 import type { Server } from 'socket.io'
@@ -93,6 +95,9 @@ const PERSIST_DEBOUNCE_MS = 5_000
  * would otherwise never persist until an idle pause, so force a flush at least this often — bounding how
  * many edits are unpersisted (in the stream only) if the task dies mid-burst. */
 const PERSIST_MAX_WAIT_MS = 20_000
+/** Longest wait between retries of a persist the app keeps refusing (an oversized doc, an app error):
+ * failures back off from the debounce up to this, so a rejected write is not re-sent every few seconds. */
+const PERSIST_RETRY_MAX_MS = 120_000
 /** On a FINAL (last-leave/shutdown) flush the version read is the last chance to resolve the If-Match
  * before the room is torn down; a transient Redis blip yielding no version would otherwise defer and
  * strand the session's edits in the TTL'd stream. The version is cluster-wide and heartbeat-refreshed, so
@@ -176,6 +181,8 @@ interface FileDocRoom {
   /** Absolute time (ms) by which a debounced persist must fire even under continuous editing (the
    * max-wait cap); null when no persist is pending. */
   persistDeadline: number | null
+  /** Consecutive failed persists, which back off the next retry; reset by a successful persist. */
+  persistFailures: number
   /**
    * The durable file version (its `updatedAt`, epoch ms) this live doc is known to be synced to — set
    * on seed, advanced when a durable write is merged in (apply-edit) and on each successful persist. It
@@ -315,19 +322,43 @@ function broadcastLocal(
 /**
  * Schedule a debounced server-side persist of the live doc back to durable markdown. Coalesces rapid
  * edits; a no-op until the room knows its workspace (set at join). A {@link PERSIST_MAX_WAIT_MS}
- * max-wait caps the debounce so a continuous burst still persists periodically. The final flush on
- * last-disconnect is separate ({@link flushPersist} with `final`).
+ * max-wait caps the debounce so a continuous burst still persists periodically; `minDelayMs` holds a
+ * retry of a failed persist back past both. The final flush on last-disconnect is separate
+ * ({@link flushPersist} with `final`).
  */
-function schedulePersist(name: string, room: FileDocRoom): void {
+function schedulePersist(name: string, room: FileDocRoom, minDelayMs = 0): void {
   const now = Date.now()
-  if (room.persistDeadline === null) room.persistDeadline = now + PERSIST_MAX_WAIT_MS
+  // A retry may push the deadline past the max-wait; the next edit pulls it back, so a user typing
+  // without a pause after the app recovers still gets a save within the max-wait.
+  const deadline = now + Math.max(PERSIST_MAX_WAIT_MS, minDelayMs)
+  if (room.persistDeadline === null || room.persistDeadline > deadline)
+    room.persistDeadline = deadline
   if (room.persistTimer) clearTimeout(room.persistTimer)
-  const delay = Math.max(0, Math.min(PERSIST_DEBOUNCE_MS, room.persistDeadline - now))
+  const delay = Math.max(minDelayMs, Math.min(PERSIST_DEBOUNCE_MS, room.persistDeadline - now))
   room.persistTimer = setTimeout(() => {
     room.persistTimer = null
     room.persistDeadline = null
     void flushPersist(name, room, false)
   }, delay)
+}
+
+/**
+ * Tries again after a persist that wrote nothing (it failed, or the app deferred it), so the edits are
+ * not stranded until the next one lands, backing off while it keeps not landing. An edit made while
+ * that attempt was in flight has already scheduled a debounced persist that covers it, so that one
+ * is kept.
+ */
+function retryPersist(name: string, room: FileDocRoom): void {
+  if (fileDocRooms.get(name) !== room || room.persistTimer) return
+  room.persistFailures += 1
+  schedulePersist(
+    name,
+    room,
+    backoffWithJitter(room.persistFailures, null, {
+      baseMs: PERSIST_DEBOUNCE_MS,
+      maxMs: PERSIST_RETRY_MAX_MS,
+    })
+  )
 }
 
 /**
@@ -447,9 +478,11 @@ async function persistRoom(name: string, room: FileDocRoom, final: boolean): Pro
       // No version token available (momentarily — a Redis blip on a peer-seeded task). Leave the edits in
       // the stream; a later persist writes them once the version is re-established.
       logger.warn(`Persist deferred for file ${room.fileId} (no synced version available yet)`)
+      if (!final) retryPersist(name, room)
       return
     }
     if (result.status === 'persisted') {
+      room.persistFailures = 0
       room.syncedVersion = Math.max(room.syncedVersion ?? 0, result.version)
       // AWAITED, unlike every other version write: the room's own copy dies with the room, so this
       // cluster key is the only record that survives a teardown or a process restart. Fire-and-forget
@@ -471,6 +504,8 @@ async function persistRoom(name: string, room: FileDocRoom, final: boolean): Pro
     logger.warn(`Persist failed for file ${room.fileId}`, {
       error: getErrorMessage(error),
     })
+    // A retired generation stops the retry at its check.
+    if (!final) retryPersist(name, room)
   }
 }
 
@@ -1004,6 +1039,7 @@ function getOrCreateRoom(io: Server, target: FileDocTarget): FileDocRoom {
     seededObserved: false,
     persistTimer: null,
     persistDeadline: null,
+    persistFailures: 0,
     syncedVersion: null,
     hydrated,
     pendingJoins: 0,
@@ -1146,7 +1182,7 @@ function resolveFileDocPermission(
  * revocation and left the Socket.IO room). Scoped to the evicted room so a socket
  * that has since switched documents keeps the one it legitimately holds.
  */
-for (const type of [ROOM_TYPES.WORKSPACE_FILE_DOC, ROOM_TYPES.PROJECT_FILE_DOC]) {
+for (const type of FILE_DOC_ROOM_TYPES) {
   registerRoomEvictionHandler(type, (socketId, room, io) => {
     if (socketToRoomName.get(socketId) !== roomName(room)) return
     cleanupFileDocForSocket(socketId, io)

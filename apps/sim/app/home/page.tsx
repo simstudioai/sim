@@ -1,7 +1,12 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { canVerifyEmailWithCode } from '@/lib/auth/email-verification-route'
 import { WORKSPACES_PATH } from '@/lib/navigation/paths'
 import { resolveAppEntryPath } from '@/lib/navigation/resolve-app-entry'
+import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
+
+/** How recently a session must have started for arriving here to count as having just signed in. */
+const JUST_SIGNED_IN_MS = 2 * 60 * 1000
 
 /**
  * The signed-in app's front door. Nothing renders here: the viewer is forwarded to
@@ -27,5 +32,20 @@ export default async function AppEntryPage() {
     redirect(WORKSPACES_PATH)
   }
 
-  redirect(await resolveAppEntryPath(session))
+  const destination = await resolveAppEntryPath(session)
+  /** Better Auth's inferred session type omits plugin fields; read them untyped. */
+  const current: Record<string, unknown> = session.session
+  /**
+   * Someone who just signed in with an unverified email is offered a code first, and may skip it.
+   * A code entered from their own session keeps everything the account has.
+   */
+  if (
+    !session.user.emailVerified &&
+    !current.impersonatedBy &&
+    Date.now() - new Date(session.session.createdAt).getTime() < JUST_SIGNED_IN_MS &&
+    canVerifyEmailWithCode()
+  ) {
+    redirect(buildVerifyEmailPath(destination, { skippable: true }))
+  }
+  redirect(destination)
 }

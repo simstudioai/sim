@@ -14,7 +14,6 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
-import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import {
   billingUsageLogMock,
   billingUsageLogMockFns,
@@ -23,6 +22,7 @@ import {
   billingUsageMonitorMock,
   billingUsageMonitorMockFns,
 } from '@sim/testing/mocks/billing-usage-monitor.mock'
+import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import { maskClientMock, maskClientMockFns } from '@sim/testing/mocks/mask-client.mock'
 import { isPlainRecord } from '@sim/utils/object'
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -857,7 +857,11 @@ describe('recordExecutionUsage for a workflow that no longer exists', () => {
     queueTableRows(workflow, [])
     queueTableRows(workspace, [])
 
-    await expect(record()).resolves.toEqual({ recordedIncrement: 0, costTotalRefined: false })
+    await expect(record()).resolves.toEqual({
+      recordedIncrement: 0,
+      costTotalRefined: false,
+      ledgerCurrent: true,
+    })
 
     expect(recordUsage).not.toHaveBeenCalled()
     expect(executionLoggerLog?.error).not.toHaveBeenCalled()

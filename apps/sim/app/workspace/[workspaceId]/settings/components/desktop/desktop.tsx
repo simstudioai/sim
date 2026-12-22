@@ -1,20 +1,29 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type {
-  DesktopPreferenceKey,
-  DesktopPreferences,
-  QuickChatShortcut,
+import {
+  type DesktopPreferenceKey,
+  type DesktopPreferences,
+  MEETING_SHORTCUTS,
+  type MeetingShortcut,
+  type MeetingShortcutAction,
+  QUICK_CHAT_SHORTCUTS,
+  type QuickChatShortcut,
 } from '@sim/desktop-bridge'
 import { Label, Switch, toast } from '@sim/emcn'
 import { usePathname, useRouter } from 'next/navigation'
 import { getDesktopBridge, getDesktopPlatform, getDesktopShellVersion } from '@/lib/desktop'
 import { ComputerUseSettings } from '@/app/workspace/[workspaceId]/settings/components/desktop/computer-use'
-import { QuickChatShortcutSelect } from '@/app/workspace/[workspaceId]/settings/components/desktop/quick-chat-shortcut-select'
+import { ShortcutRow } from '@/app/workspace/[workspaceId]/settings/components/desktop/shortcut-row'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 import { useDesktopUpdateState } from '@/hooks/use-desktop-update-state'
+
+const MEETING_SHORTCUT_ROWS: { action: MeetingShortcutAction; label: string }[] = [
+  { action: 'record', label: 'Record meeting shortcut' },
+  { action: 'hide', label: 'Hide meeting shortcut' },
+]
 
 interface PreferenceRowProps {
   id: string
@@ -95,9 +104,25 @@ export function Desktop() {
       setPreferences
     )
 
+  const { pending: speakerNamesPending, mutate: setSpeakerNames } = useDesktopPreferenceMutation(
+    async (bridge, enabled: boolean) => bridge.settings.setMeetingSpeakerNames?.(enabled),
+    'Could not update desktop settings',
+    setPreferences
+  )
+
+  const { pending: meetingShortcutPending, mutate: setMeetingShortcut } =
+    useDesktopPreferenceMutation(
+      async (bridge, action: MeetingShortcutAction, shortcut: MeetingShortcut | null) =>
+        bridge.settings.setMeetingShortcut?.(action, shortcut),
+      'Could not update the meeting shortcut',
+      setPreferences
+    )
+
   if (!preferences) {
     return null
   }
+
+  const { meetingShortcuts, meetingSpeakerNames } = preferences
 
   const notificationsDisabled =
     !preferences.notificationsEnabled || pendingPreference === 'notificationsEnabled'
@@ -114,7 +139,7 @@ export function Desktop() {
               <Label asChild>
                 <span>Version</span>
               </Label>
-              <span className='text-[var(--text-muted)] text-sm'>
+              <span className='text-sm text-[var(--text-muted)]'>
                 {updateState.status === 'ready' && updateState.version
                   ? `${shellVersion} → ${updateState.version} on restart`
                   : shellVersion}
@@ -149,30 +174,52 @@ export function Desktop() {
             onCheckedChange={(checked) => void updatePreference('trayEnabled', checked)}
           />
           {preferences.quickChatShortcut !== undefined && (
-            <div className='flex items-center justify-between gap-4'>
-              <div className='flex min-w-0 flex-col gap-1'>
-                <Label>Quick chat shortcut</Label>
-                {preferences.quickChatShortcut &&
-                  preferences.quickChatShortcutAvailable === false && (
-                    <p className='text-[var(--text-muted)] text-caption'>
-                      Another app is using this shortcut
-                    </p>
-                  )}
-              </div>
-              <QuickChatShortcutSelect
-                value={preferences.quickChatShortcut}
-                disabled={quickChatShortcutPending}
-                onChange={(shortcut) => void setQuickChatShortcut(shortcut)}
+            <ShortcutRow
+              label='Quick chat shortcut'
+              value={preferences.quickChatShortcut}
+              options={QUICK_CHAT_SHORTCUTS}
+              available={preferences.quickChatShortcutAvailable}
+              disabled={quickChatShortcutPending}
+              onChange={(shortcut) => void setQuickChatShortcut(shortcut)}
+            />
+          )}
+          {meetingShortcuts &&
+            MEETING_SHORTCUT_ROWS.map(({ action, label }) => (
+              <ShortcutRow<MeetingShortcut>
+                key={action}
+                label={label}
+                value={meetingShortcuts[action].shortcut}
+                options={MEETING_SHORTCUTS[action]}
+                available={meetingShortcuts[action].available}
+                disabled={meetingShortcutPending}
+                onChange={(shortcut) => void setMeetingShortcut(action, shortcut)}
               />
+            ))}
+          {meetingSpeakerNames && (
+            <div className='flex flex-col gap-1'>
+              <PreferenceRow
+                id='desktop-meeting-speaker-names'
+                label='Name speakers from Zoom, Meet and Teams'
+                checked={meetingSpeakerNames.enabled}
+                disabled={speakerNamesPending}
+                onCheckedChange={(checked) => void setSpeakerNames(checked)}
+              />
+              <p className='text-sm text-[var(--text-muted)]'>
+                {meetingSpeakerNames.enabled && !meetingSpeakerNames.allowed
+                  ? 'Allow Sim under Privacy & Security, Accessibility in System Settings.'
+                  : 'Reads who is talking in the call to name them in the transcript.'}
+              </p>
             </div>
           )}
-          <PreferenceRow
-            id='desktop-auto-download-updates'
-            label='Automatically download updates'
-            checked={preferences.autoDownloadUpdates}
-            disabled={pendingPreference !== null}
-            onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
-          />
+          {!updateState.disabledByPolicy && (
+            <PreferenceRow
+              id='desktop-auto-download-updates'
+              label='Automatically download updates'
+              checked={preferences.autoDownloadUpdates}
+              disabled={pendingPreference !== null}
+              onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
+            />
+          )}
         </div>
       </SettingsSection>
 

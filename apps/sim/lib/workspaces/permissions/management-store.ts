@@ -4,21 +4,32 @@ import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
   ORG_ADMIN_ROLES,
+  permissionSatisfies,
   type PermissionType as WorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { getPostgresErrorCode } from '@sim/utils/errors'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
+import {
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
 import { ForbiddenOperationError } from '@/lib/core/application'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
 import type { WorkspacePermissionUpdate } from '@/lib/workspaces/permissions/input'
 import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
-import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('WorkspacesPermissionsAPI')
 
@@ -102,14 +113,78 @@ class DirectoryManagedMemberError extends HttpError {
 }
 
 /**
- * Bounds the wait on the row locks below so a stuck holder fails fast
- * (SQLSTATE 55P03) instead of parking a pooled connection indefinitely.
+ * Bounds the wait on every lock a permission write takes so a stuck holder fails
+ * fast (SQLSTATE 55P03) instead of parking a pooled connection indefinitely.
  *
  * Kept short because `withTransactionRetry` retries that timeout: the connection
  * is released between attempts, so three bounded waits contend better than one
  * long one and never pin a pool slot for more than this.
  */
 const PERMISSIONS_LOCK_TIMEOUT_MS = 3000
+
+/**
+ * Applies the workspace access writers' lock bound to `tx`, for a writer running in a transaction
+ * someone else opened. Advisory-lock helpers set their own bound, so call it after taking them.
+ */
+export async function boundWorkspacePermissionLockWaits(tx: DbTransaction): Promise<void> {
+  await tx.execute(
+    sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
+  )
+}
+
+/**
+ * The transaction every workspace access writer runs in: lock waits bounded from
+ * its first statement, retried when the database asks, and contention that
+ * outlives every attempt answered as {@link WorkspaceBusyError} rather than a
+ * driver error that would render as "Internal server error".
+ */
+export async function withWorkspacePermissionTransaction<T>(
+  workspaceId: string,
+  fn: (tx: DbTransaction) => Promise<T>
+): Promise<T> {
+  try {
+    return await withTransactionRetry(async (tx) => {
+      await boundWorkspacePermissionLockWaits(tx)
+      return fn(tx)
+    })
+  } catch (error) {
+    if (!isRetryableTransactionError(error)) throw error
+    logger.warn('Workspace access change exhausted retries under contention', {
+      workspaceId,
+      code: getPostgresErrorCode(error),
+    })
+    throw new WorkspaceBusyError()
+  }
+}
+
+/**
+ * Refuses taking Admin from `userIds` when no other explicit Admin would remain.
+ * Organization admins' derived access does not count: it leaves with their
+ * organization role, and a workspace must keep an admin of its own. Every writer
+ * of workspace access calls it under the workspace row lock, so two concurrent
+ * demotions cannot each see the other as the remaining admin.
+ */
+export async function assertAnotherExplicitWorkspaceAdmin(
+  executor: DbOrTx,
+  workspaceId: string,
+  userIds: readonly string[]
+): Promise<void> {
+  const [other] = await executor
+    .select({ id: permissions.id })
+    .from(permissions)
+    .where(
+      and(
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.entityId, workspaceId),
+        eq(permissions.permissionType, 'admin'),
+        notInArray(permissions.userId, [...userIds])
+      )
+    )
+    .limit(1)
+  if (!other) {
+    throw new OrchestrationError('validation', 'Cannot remove the last admin from a workspace')
+  }
+}
 
 /** Organization owners/admins among `userIds`, empty for a personal workspace. */
 async function loadOrgAdminTargets(
@@ -139,7 +214,7 @@ async function loadOrgAdminTargets(
  * specific reason, and once inside the transaction against the locked row. One
  * function so the two evaluations cannot drift.
  */
-function findInheritedRoleViolation(
+export function findInheritedRoleViolation(
   updates: readonly { userId: string; permissions: WorkspacePermission }[],
   state: {
     ownerId: string
@@ -271,207 +346,254 @@ export async function updateWorkspacePermissionRecords(
 
   /**
    * Retried on contention: the ordered locks below close this route against
-   * itself, but member removal takes the billed account before the departing
-   * user, so a cross-path cycle remains — and the `lock_timeout` above turns a
-   * slow competing writer into an abort of its own. Both are the database
-   * asking for a retry, and answering either with a 500 would surface as
-   * "Internal server error" for a click that would have worked.
+   * itself, and the workspace's invitation key against member removal, which
+   * takes it first too — but the bounded lock wait turns a slow competing
+   * writer into an abort of its own. That is the database asking for a retry,
+   * and answering it with a 500 would surface as "Internal server error" for a
+   * click that would have worked.
    */
-  const { previousRoles, changedUserIds } = await withTransactionRetry(async (tx) => {
-    await tx.execute(
-      sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
-    )
-
-    /**
-     * An inherited org-admin grant lives in `member`, not `permissions`, so it
-     * is fenced separately — and first, so every invocation of this route takes
-     * the tables in the same order. Same order as
-     * `validateLockedWorkspaceInvitationContext`: member, workspace, permissions.
-     */
-    const lockUserIds = [...new Set([actorId, ...targetUserIds])]
-
-    /**
-     * The caller's inherited authority and the targets' inherited-admin standing
-     * both live here, so both are locked — in one ordered statement, so `member`
-     * has a total acquisition order for the same reason `permissions` does
-     * below. Locking only the caller left a target's promotion to organization
-     * admin able to land between the guard and the write.
-     */
-    let orgAdminUserIds: ReadonlySet<string> = new Set()
-    if (organizationId) {
-      const lockedMembers = await tx
-        .select({ userId: member.userId, role: member.role })
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), inArray(member.userId, lockUserIds)))
-        .orderBy(member.userId)
-        .for('update')
-      orgAdminUserIds = new Set(
-        lockedMembers.filter((row) => isOrgAdminRole(row.role)).map((row) => row.userId)
-      )
+  const { previousRoles, changedUserIds } = await withWorkspacePermissionTransaction(
+    workspaceId,
+    async (tx) => {
       /**
-       * A role the directory sets through one of the member's mapped groups is
-       * refused here for the same reason an invitation is: the next sync would
-       * revert it.
+       * The workspace's invitation key first, as every writer holding the workspace membership
+       * locks takes it: resolving a membership request locks the request before these rows, and
+       * closing a request this change answers would otherwise lock them the other way round.
        */
-      for (const userId of targetUserIds) {
-        await assertWorkspaceAccessNotScimManaged({
-          organizationId,
-          userId,
-          workspaceIds: [workspaceId],
-          executor: tx,
-        })
-      }
-    }
+      await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
+      await boundWorkspacePermissionLockWaits(tx)
+      /**
+       * An inherited org-admin grant lives in `member`, not `permissions`, so it
+       * is fenced separately — and first, so every invocation of this route takes
+       * the tables in the same order. Same order as
+       * `validateLockedWorkspaceInvitationContext`: member, workspace, permissions.
+       */
+      const lockUserIds = [...new Set([actorId, ...targetUserIds])]
 
-    /**
-     * `ownerId`, `billedAccountUserId`, and `organizationId` were read
-     * unlocked, and a workspace admin can move all three from other endpoints
-     * — ownership transfers when the owner is removed, and the billed account
-     * is directly settable. Re-reading them under lock is what stops a batch
-     * vetted against the old row from demoting whoever those columns point at
-     * now, which would strand a workspace owner on `read` with no way back.
-     */
-    const lockedWorkspace = await getWorkspaceWithOwner(workspaceId, {
-      executor: tx,
-      forUpdate: true,
-    })
-    if (!lockedWorkspace || lockedWorkspace.organizationId !== organizationId) {
-      throw new WorkspaceContextChangedError()
-    }
-
-    const lockedViolation = findInheritedRoleViolation(updates, {
-      ownerId: lockedWorkspace.ownerId,
-      billedAccountUserId: lockedWorkspace.billedAccountUserId,
-      orgAdminUserIds,
-    })
-    if (lockedViolation) {
-      logger.warn('Permission update raced a workspace change', {
-        workspaceId,
-        reason: lockedViolation,
-      })
-      throw new WorkspaceContextChangedError()
-    }
-
-    /**
-     * One ordered lock over the caller's row and every target's, which is what
-     * makes the batch deadlock-free against another invocation of this route:
-     * `ORDER BY` sits below `FOR UPDATE`, so Postgres acquires the row locks in
-     * userId order no matter what order the request listed them in. Including
-     * the caller matters — two admins editing each other would otherwise take
-     * self-then-target in opposite orders and deadlock.
-     *
-     * It does not order against other writers of these rows (member removal
-     * takes the billed account before the departing user), so it closes this
-     * route against itself rather than closing the table globally.
-     */
-    const lockedRows = await tx
-      .select({ userId: permissions.userId, permissionType: permissions.permissionType })
-      .from(permissions)
-      .where(
-        and(
-          eq(permissions.entityType, 'workspace'),
-          eq(permissions.entityId, workspaceId),
-          inArray(permissions.userId, lockUserIds)
+      /**
+       * The caller's inherited authority and the targets' inherited-admin standing
+       * both live here, so both are locked — in one ordered statement, so `member`
+       * has a total acquisition order for the same reason `permissions` does
+       * below. Locking only the caller left a target's promotion to organization
+       * admin able to land between the guard and the write.
+       */
+      let orgAdminUserIds: ReadonlySet<string> = new Set()
+      if (organizationId) {
+        const lockedMembers = await lockOrganizationMemberRows(tx, organizationId, lockUserIds)
+        orgAdminUserIds = new Set(
+          lockedMembers.filter((row) => isOrgAdminRole(row.role)).map((row) => row.userId)
         )
-      )
-      .orderBy(permissions.userId)
-      .for('update')
+        /**
+         * A role the directory sets through one of the member's mapped groups is
+         * refused here for the same reason an invitation is: the next sync would
+         * revert it.
+         */
+        for (const userId of targetUserIds) {
+          await assertWorkspaceAccessNotScimManaged({
+            organizationId,
+            userId,
+            workspaceIds: [workspaceId],
+            executor: tx,
+          })
+        }
+      }
 
-    const lockedByUserId = new Map(lockedRows.map((row) => [row.userId, row.permissionType]))
-
-    /**
-     * Re-establish the caller's authority now that it cannot change again.
-     * `hasWorkspaceAdminAccess` ran before the body was parsed and several
-     * reads ago, so without this a batch from an admin demoted mid-request
-     * still commits.
-     */
-    const callerPermission = await getEffectiveWorkspacePermission(
-      actorId,
-      { id: workspaceId, organizationId },
-      tx
-    )
-    if (callerPermission !== 'admin') {
-      logger.warn('Permission update raced revocation of the caller', {
-        workspaceId,
-        actorId: actorId,
+      /**
+       * `ownerId`, `billedAccountUserId`, and `organizationId` were read
+       * unlocked, and a workspace admin can move all three from other endpoints
+       * — ownership transfers when the owner is removed, and the billed account
+       * is directly settable. Re-reading them under lock is what stops a batch
+       * vetted against the old row from demoting whoever those columns point at
+       * now, which would strand a workspace owner on `read` with no way back.
+       */
+      const lockedWorkspace = await getWorkspaceWithOwner(workspaceId, {
+        executor: tx,
+        forUpdate: true,
       })
-      throw new WorkspaceAdminRevokedError()
-    }
+      if (!lockedWorkspace || lockedWorkspace.organizationId !== organizationId) {
+        throw new WorkspaceContextChangedError()
+      }
+      /** A retired workspace is read-only: access can still be taken away, not changed. */
+      const [lifecycle] = await tx
+        .select({ retiredAt: workspace.retiredAt })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .limit(1)
+      if (lifecycle?.retiredAt) {
+        throw new ForbiddenOperationError('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
+      }
 
-    /**
-     * The membership check above ran unlocked; this is the authoritative one.
-     * A target missing here was removed in between, so the batch rolls back
-     * rather than reviving it.
-     */
-    const removedUserId = targetUserIds.find((userId) => !lockedByUserId.has(userId))
-    if (removedUserId !== undefined) {
-      logger.warn('Permission update raced a concurrent membership change', {
-        workspaceId,
-        userId: removedUserId,
+      const lockedViolation = findInheritedRoleViolation(updates, {
+        ownerId: lockedWorkspace.ownerId,
+        billedAccountUserId: lockedWorkspace.billedAccountUserId,
+        orgAdminUserIds,
       })
-      throw new StaleWorkspaceMembershipError(removedUserId)
-    }
+      if (lockedViolation) {
+        logger.warn('Permission update raced a workspace change', {
+          workspaceId,
+          reason: lockedViolation,
+        })
+        throw new WorkspaceContextChangedError()
+      }
 
-    /**
-     * Entries that ask for the role the member already holds are dropped
-     * rather than rewritten. Writing them would bump `updatedAt` and emit a
-     * `MEMBER_ROLE_CHANGED` audit entry reading "from admin to admin" — noise
-     * in the trail, and a false positive for anything watching `updatedAt` to
-     * detect real changes.
-     *
-     * Targets sharing a role then share a statement, so the batch costs one
-     * write per distinct role — at most three — instead of one per member.
-     * Every row is already locked, so the order the groups run in has no
-     * bearing on lock acquisition. Relies on the contract rejecting a repeated
-     * `userId`: without that a user could land in two groups and their final
-     * role would depend on which group ran last.
-     */
-    const changedUpdates = updates.filter(
-      (update) => lockedByUserId.get(update.userId) !== update.permissions
-    )
-    const userIdsByPermission = new Map<WorkspacePermission, string[]>()
-    for (const update of changedUpdates) {
-      const group = userIdsByPermission.get(update.permissions)
-      if (group) group.push(update.userId)
-      else userIdsByPermission.set(update.permissions, [update.userId])
-    }
-
-    /**
-     * One timestamp for the batch: it commits atomically, so the rows should
-     * not disagree about when they changed.
-     */
-    const updatedAt = new Date()
-    for (const [permission, userIds] of userIdsByPermission) {
-      await tx
-        .update(permissions)
-        .set({ permissionType: permission, updatedAt })
+      /**
+       * One ordered lock over the caller's row and every target's, which is what
+       * makes the batch deadlock-free against another invocation of this route:
+       * `ORDER BY` sits below `FOR UPDATE`, so Postgres acquires the row locks in
+       * userId order no matter what order the request listed them in. Including
+       * the caller matters — two admins editing each other would otherwise take
+       * self-then-target in opposite orders and deadlock.
+       *
+       * Writers that take these rows in another order (member removal takes the
+       * billed account before the departing user) hold the workspace's
+       * invitation key first, as this route does, so they never interleave.
+       */
+      const lockedRows = await tx
+        .select({ userId: permissions.userId, permissionType: permissions.permissionType })
+        .from(permissions)
         .where(
           and(
             eq(permissions.entityType, 'workspace'),
             eq(permissions.entityId, workspaceId),
-            inArray(permissions.userId, userIds)
+            inArray(permissions.userId, lockUserIds)
           )
         )
-    }
+        .orderBy(permissions.userId)
+        .for('update')
 
-    return {
-      previousRoles: lockedByUserId,
-      changedUserIds: new Set(changedUpdates.map((update) => update.userId)),
+      const lockedByUserId = new Map(lockedRows.map((row) => [row.userId, row.permissionType]))
+
+      /**
+       * Re-establish the caller's authority now that it cannot change again.
+       * `hasWorkspaceAdminAccess` ran before the body was parsed and several
+       * reads ago, so without this a batch from an admin demoted mid-request
+       * still commits.
+       */
+      const callerPermission = await getEffectiveWorkspacePermission(
+        actorId,
+        { id: workspaceId, organizationId },
+        tx
+      )
+      if (callerPermission !== 'admin') {
+        logger.warn('Permission update raced revocation of the caller', {
+          workspaceId,
+          actorId: actorId,
+        })
+        throw new WorkspaceAdminRevokedError()
+      }
+
+      /**
+       * The membership check above ran unlocked; this is the authoritative one.
+       * A target missing here was removed in between, so the batch rolls back
+       * rather than reviving it.
+       */
+      const removedUserId = targetUserIds.find((userId) => !lockedByUserId.has(userId))
+      if (removedUserId !== undefined) {
+        logger.warn('Permission update raced a concurrent membership change', {
+          workspaceId,
+          userId: removedUserId,
+        })
+        throw new StaleWorkspaceMembershipError(removedUserId)
+      }
+
+      /**
+       * Raising a member is adding access, so where the caller's group requires invitation
+       * approval it takes an organization admin, as an invitation would. Their organization role
+       * is locked above; lowering stays theirs to do.
+       */
+      const raisesAccess = updates.some(
+        (update) =>
+          !permissionSatisfies(lockedByUserId.get(update.userId) ?? null, update.permissions)
+      )
+      /** Holds the caller's approval until commit; taken after the rows, as invitation writes do. */
+      await lockInvitationApprovalGroups(tx, [workspaceId])
+      await boundWorkspacePermissionLockWaits(tx)
+      if (
+        raisesAccess &&
+        needsInvitationApproval(
+          await readInvitationApproval(actorId, workspaceId, { executor: tx })
+        )
+      ) {
+        throw new WorkspacePermissionError(
+          403,
+          "Your permission group needs an organization admin to approve raising a member's access. Invite them again with the new permission to send a request."
+        )
+      }
+
+      const demotedAdminIds = updates
+        .filter(
+          (update) =>
+            update.permissions !== 'admin' && lockedByUserId.get(update.userId) === 'admin'
+        )
+        .map((update) => update.userId)
+      /** Judged on the batch's end state: a target promoted to Admin in it keeps the workspace an admin. */
+      const promotesAdmin = updates.some((update) => update.permissions === 'admin')
+      if (demotedAdminIds.length > 0 && !promotesAdmin) {
+        await assertAnotherExplicitWorkspaceAdmin(tx, workspaceId, demotedAdminIds)
+      }
+
+      /**
+       * Entries that ask for the role the member already holds are dropped
+       * rather than rewritten. Writing them would bump `updatedAt` and emit a
+       * `MEMBER_ROLE_CHANGED` audit entry reading "from admin to admin" — noise
+       * in the trail, and a false positive for anything watching `updatedAt` to
+       * detect real changes.
+       *
+       * Targets sharing a role then share a statement, so the batch costs one
+       * write per distinct role — at most three — instead of one per member.
+       * Every row is already locked, so the order the groups run in has no
+       * bearing on lock acquisition. Relies on the contract rejecting a repeated
+       * `userId`: without that a user could land in two groups and their final
+       * role would depend on which group ran last.
+       */
+      const changedUpdates = updates.filter(
+        (update) => lockedByUserId.get(update.userId) !== update.permissions
+      )
+      const userIdsByPermission = new Map<WorkspacePermission, string[]>()
+      for (const update of changedUpdates) {
+        const group = userIdsByPermission.get(update.permissions)
+        if (group) group.push(update.userId)
+        else userIdsByPermission.set(update.permissions, [update.userId])
+      }
+
+      /**
+       * One timestamp for the batch: it commits atomically, so the rows should
+       * not disagree about when they changed.
+       */
+      const updatedAt = new Date()
+      for (const [permission, userIds] of userIdsByPermission) {
+        await tx
+          .update(permissions)
+          .set({ permissionType: permission, updatedAt })
+          .where(
+            and(
+              eq(permissions.entityType, 'workspace'),
+              eq(permissions.entityId, workspaceId),
+              inArray(permissions.userId, userIds)
+            )
+          )
+      }
+
+      if (organizationId) {
+        for (const update of changedUpdates) {
+          await closeSatisfiedMembershipRequestTx(tx, {
+            organizationId,
+            workspaceId,
+            userId: update.userId,
+            permission: update.permissions,
+            grantedBy: { kind: 'user', userId: actorId },
+          })
+        }
+      }
+
+      return {
+        previousRoles: lockedByUserId,
+        changedUserIds: new Set(changedUpdates.map((update) => update.userId)),
+      }
     }
-  }).catch((error) => {
-    /**
-     * Contention that outlived every attempt. Answering with the driver error
-     * would render as "Internal server error" for a request that is simply
-     * queued behind another writer.
-     */
-    if (isRetryableTransactionError(error)) {
-      logger.warn('Permission update exhausted retries under contention', {
-        workspaceId,
-        code: getPostgresErrorCode(error),
-      })
-      throw new WorkspaceBusyError()
-    }
-    if (error instanceof ForbiddenOperationError) throw new DirectoryManagedMemberError(error)
+  ).catch((error) => {
+    if (error instanceof ForbiddenOperationError && error.detailCode === 'SCIM_MANAGED_MEMBERSHIP')
+      throw new DirectoryManagedMemberError(error)
     throw error
   })
 
@@ -488,7 +610,7 @@ export async function updateWorkspacePermissionRecords(
 /** Reconciles credential memberships after the audited permission commit. */
 export async function reconcileWorkspacePermissionCredentials(
   workspaceId: string,
-  actorId: string
+  actingUserId: string | null
 ) {
   /**
    * Credential membership follows workspace access, but it cannot join the
@@ -509,7 +631,7 @@ export async function reconcileWorkspacePermissionCredentials(
       await syncWorkspaceEnvCredentials({
         workspaceId,
         envKeys: wsEnvKeys,
-        actingUserId: actorId,
+        actingUserId,
       })
     }
   } catch (error) {

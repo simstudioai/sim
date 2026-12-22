@@ -72,8 +72,6 @@ Fetch and filter issues from Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `hasNextPage` | boolean | Whether there are more results |
-| `endCursor` | string | Cursor for the next page |
 | `issues` | array | Array of filtered issues from Linear |
 |   ↳ `id` | string | Issue ID |
 |   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
@@ -114,6 +112,8 @@ Fetch and filter issues from Linear
 |     ↳ `id` | string | Label ID |
 |     ↳ `name` | string | Label name |
 |     ↳ `color` | string | Label color \(hex\) |
+| `hasNextPage` | boolean | Whether there are more results |
+| `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -417,9 +417,6 @@ Search for issues in Linear using full-text search
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `issues` | array | Array of matching issues |
 |   ↳ `id` | string | Issue ID |
 |   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
@@ -455,6 +452,9 @@ Search for issues in Linear using full-text search
 |     ↳ `id` | string | Label ID |
 |     ↳ `name` | string | Label name |
 |     ↳ `color` | string | Label color \(hex\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -611,9 +611,6 @@ List all comments on an issue in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `comments` | array | Array of comments on the issue |
 |   ↳ `id` | string | Comment ID |
 |   ↳ `url` | string | Comment URL |
@@ -629,6 +626,9 @@ List all comments on an issue in Linear
 |   ↳ `issue` | object | Issue object |
 |     ↳ `id` | string | Issue ID |
 |     ↳ `title` | string | Issue title |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -652,9 +652,6 @@ List projects in Linear with optional filtering
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `projects` | array | Array of projects |
 |   ↳ `id` | string | Project ID |
 |   ↳ `name` | string | Project name |
@@ -680,6 +677,9 @@ List projects in Linear with optional filtering
 |   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
 |   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -871,9 +871,6 @@ List all users in the Linear workspace
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `users` | array | Array of workspace users |
 |   ↳ `id` | string | User ID |
 |   ↳ `name` | string | User name |
@@ -882,6 +879,9 @@ List all users in the Linear workspace
 |   ↳ `active` | boolean | Whether user is active |
 |   ↳ `admin` | boolean | Whether user is admin |
 |   ↳ `avatarUrl` | string | Avatar URL |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -903,14 +903,14 @@ List all teams in the Linear workspace
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `teams` | array | Array of teams |
 |   ↳ `id` | string | Team ID |
 |   ↳ `name` | string | Team name |
 |   ↳ `key` | string | Team key \(used in issue identifiers\) |
 |   ↳ `description` | string | Team description |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -959,9 +959,6 @@ List all labels in Linear workspace or team
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `labels` | array | Array of labels |
 |   ↳ `id` | string | Label ID |
 |   ↳ `name` | string | Label name |
@@ -974,6 +971,9 @@ List all labels in Linear workspace or team
 |   ↳ `team` | object | Team object |
 |     ↳ `id` | string | Team ID |
 |     ↳ `name` | string | Team name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -1084,9 +1084,6 @@ List all workflow states (statuses) in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `states` | array | Array of workflow states |
 |   ↳ `id` | string | State ID |
 |   ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
@@ -1100,6 +1097,9 @@ List all workflow states (statuses) in Linear
 |   ↳ `team` | object | Team object |
 |     ↳ `id` | string | Team ID |
 |     ↳ `name` | string | Team name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -1194,9 +1194,6 @@ List cycles (sprints/iterations) in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `cycles` | array | Array of cycles |
 |   ↳ `id` | string | Cycle ID |
 |   ↳ `number` | number | Cycle number |
@@ -1209,6 +1206,9 @@ List cycles (sprints/iterations) in Linear
 |   ↳ `team` | object | Team object |
 |     ↳ `id` | string | Team ID |
 |     ↳ `name` | string | Team name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -1356,9 +1356,6 @@ List all attachments on an issue in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `attachments` | array | Array of attachments |
 |   ↳ `id` | string | Attachment ID |
 |   ↳ `title` | string | Attachment title |
@@ -1366,6 +1363,9 @@ List all attachments on an issue in Linear
 |   ↳ `url` | string | Attachment URL |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -1712,9 +1712,6 @@ List all customers in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `customers` | array | Array of customers |
 |   ↳ `id` | string | Customer ID |
 |   ↳ `name` | string | Customer name |
@@ -1728,6 +1725,9 @@ List all customers in Linear
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2057,9 +2057,6 @@ List all customer statuses in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `customerStatuses` | array | List of customer statuses |
 |   ↳ `id` | string | Customer status ID |
 |   ↳ `name` | string | Status name |
@@ -2070,6 +2067,9 @@ List all customer statuses in Linear
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last updated timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2167,9 +2167,6 @@ List all customer tiers in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `customerTiers` | array | List of customer tiers |
 |   ↳ `id` | string | Customer tier ID |
 |   ↳ `name` | string | Tier name |
@@ -2179,6 +2176,9 @@ List all customer tiers in Linear
 |   ↳ `position` | number | Position in list |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2303,9 +2303,6 @@ List all project labels in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `projectLabels` | array | List of project labels |
 |   ↳ `id` | string | Project label ID |
 |   ↳ `name` | string | Label name |
@@ -2315,6 +2312,9 @@ List all project labels in Linear
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2466,9 +2466,6 @@ List all milestones for a project in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `projectMilestones` | array | List of project milestones |
 |   ↳ `id` | string | Project milestone ID |
 |   ↳ `name` | string | Milestone name |
@@ -2480,6 +2477,9 @@ List all milestones for a project in Linear
 |   ↳ `status` | string | Milestone status \(done, next, overdue, unstarted\) |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2590,9 +2590,6 @@ List all project statuses in Linear
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `projectStatuses` | array | List of project statuses |
 |   ↳ `id` | string | Project status ID |
 |   ↳ `name` | string | Status name |
@@ -2604,6 +2601,9 @@ List all project statuses in Linear
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last updated timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2628,9 +2628,6 @@ List Linear documents, optionally filtered by team, project, or title. Use Get D
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `documents` | array | Documents, without their content |
 |   ↳ `id` | string | Document ID |
 |   ↳ `title` | string | Document title |
@@ -2653,6 +2650,9 @@ List Linear documents, optionally filtered by team, project, or title. Use Get D
 |     ↳ `id` | string | Issue ID |
 |     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
 |     ↳ `title` | string | Issue title |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2834,9 +2834,6 @@ Search Linear documents by text and meaning
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `documents` | array | Matching documents, without their content |
 |   ↳ `id` | string | Document ID |
 |   ↳ `title` | string | Document title |
@@ -2859,6 +2856,9 @@ Search Linear documents by text and meaning
 |     ↳ `id` | string | Issue ID |
 |     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
 |     ↳ `title` | string | Issue title |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -2882,9 +2882,6 @@ List Linear initiatives, optionally filtered by status or name
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `initiatives` | array | Initiatives |
 |   ↳ `id` | string | Initiative ID |
 |   ↳ `name` | string | Initiative name |
@@ -2905,6 +2902,9 @@ List Linear initiatives, optionally filtered by status or name
 |   ↳ `leadTeam` | object | Team that leads the initiative |
 |     ↳ `id` | string | ID |
 |     ↳ `name` | string | Name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -3081,15 +3081,15 @@ List the initiatives a Linear project belongs to, with the link ID that removes 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `initiativeLinks` | array | Links between the project and its initiatives |
 |   ↳ `id` | string | Link ID, used to remove the project from the initiative |
 |   ↳ `initiative` | object | Linked initiative |
 |     ↳ `id` | string | Initiative ID |
 |     ↳ `name` | string | Initiative name |
 |     ↳ `status` | string | Initiative status |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -3189,9 +3189,6 @@ List the status updates posted on a Linear initiative
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `updates` | array | Initiative updates |
 |   ↳ `id` | string | Update ID |
 |   ↳ `body` | string | Update message \(Markdown\) |
@@ -3202,6 +3199,9 @@ List the status updates posted on a Linear initiative
 |   ↳ `user` | object | User who posted the update |
 |     ↳ `id` | string | ID |
 |     ↳ `name` | string | Name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -3464,9 +3464,6 @@ List the change history of a Linear issue: status, assignee, priority, project, 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `history` | array | History entries. A change fills its from/to fields; the rest are null |
 |   ↳ `id` | string | History entry ID |
 |   ↳ `createdAt` | string | When the change happened \(ISO 8601\) |
@@ -3513,6 +3510,9 @@ List the change history of a Linear issue: status, assignee, priority, project, 
 |   ↳ `removedLabelIds` | array | IDs of removed labels |
 |   ↳ `updatedDescription` | boolean | Whether the description changed |
 |   ↳ `archived` | boolean | Whether the issue was archived \(true\) or restored \(false\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -3662,9 +3662,6 @@ Find the Linear issues a URL is attached to, such as a pull request, support tic
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `attachments` | array | Attachments for the URL, each with its issue |
 |   ↳ `id` | string | Attachment ID |
 |   ↳ `title` | string | Attachment title |
@@ -3677,6 +3674,9 @@ Find the Linear issues a URL is attached to, such as a pull request, support tic
 |     ↳ `id` | string | Issue ID |
 |     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
 |     ↳ `title` | string | Issue title |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -3803,9 +3803,6 @@ Search Linear projects by text and meaning
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `projects` | array | Matching projects |
 |   ↳ `id` | string | Project ID |
 |   ↳ `name` | string | Project name |
@@ -3823,6 +3820,9 @@ Search Linear projects by text and meaning
 |   ↳ `lead` | object | Project lead |
 |     ↳ `id` | string | ID |
 |     ↳ `name` | string | Name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -3970,9 +3970,6 @@ List the members of a Linear team
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `users` | array | Team members |
 |   ↳ `id` | string | User ID |
 |   ↳ `name` | string | User name |
@@ -3985,6 +3982,9 @@ List the members of a Linear team
 |   ↳ `title` | string | Job title |
 |   ↳ `timezone` | string | Time zone |
 |   ↳ `url` | string | Profile URL |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -4137,9 +4137,6 @@ List the Linear custom views the connected user can open
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `customViews` | array | Custom views |
 |   ↳ `id` | string | Custom view ID |
 |   ↳ `name` | string | View name |
@@ -4155,6 +4152,9 @@ List the Linear custom views the connected user can open
 |   ↳ `team` | object | Team the view belongs to |
 |     ↳ `id` | string | ID |
 |     ↳ `name` | string | Name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -4176,9 +4176,6 @@ List the issues that match a Linear custom view
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `issues` | array | Issues in the view |
 |   ↳ `id` | string | Issue ID |
 |   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
@@ -4219,6 +4216,9 @@ List the issues that match a Linear custom view
 |     ↳ `id` | string | Label ID |
 |     ↳ `name` | string | Label name |
 |     ↳ `color` | string | Label color \(hex\) |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -4274,9 +4274,6 @@ List Linear releases, optionally filtered by pipeline, stage type, or name
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `releases` | array | Releases |
 |   ↳ `id` | string | Release ID |
 |   ↳ `name` | string | Release name |
@@ -4298,6 +4295,9 @@ List Linear releases, optionally filtered by pipeline, stage type, or name
 |   ↳ `pipeline` | object | Release pipeline |
 |     ↳ `id` | string | ID |
 |     ↳ `name` | string | Name |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -4462,9 +4462,6 @@ List Linear release pipelines with their stages
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pageInfo` | object | Pagination information |
-|   ↳ `hasNextPage` | boolean | Whether there are more results |
-|   ↳ `endCursor` | string | Cursor for the next page |
 | `releasePipelines` | array | Release pipelines |
 |   ↳ `id` | string | Pipeline ID |
 |   ↳ `name` | string | Pipeline name |
@@ -4479,6 +4476,9 @@ List Linear release pipelines with their stages
 |     ↳ `name` | string | Stage name |
 |     ↳ `type` | string | Stage type \(planned, started, completed, canceled\) |
 |     ↳ `position` | number | Stage position |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
 
 </ReferenceDetails>
 
@@ -4496,10 +4496,10 @@ Trigger workflow when a new comment is created in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4544,10 +4544,10 @@ Trigger workflow when a comment is updated in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4592,10 +4592,10 @@ Trigger workflow when a new customer request is created in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4638,10 +4638,10 @@ Trigger workflow when a customer request is updated in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4684,10 +4684,10 @@ Trigger workflow when a new cycle is created in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4735,10 +4735,10 @@ Trigger workflow when a cycle is updated in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4786,10 +4786,10 @@ Trigger workflow when a new issue is created in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4856,10 +4856,10 @@ Trigger workflow when an issue is removed/deleted in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4926,10 +4926,10 @@ Trigger workflow when an issue is updated in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -4996,10 +4996,10 @@ Trigger workflow when a new label is created in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -5043,10 +5043,10 @@ Trigger workflow when a label is updated in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -5090,10 +5090,10 @@ Trigger workflow when a new project is created in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -5151,10 +5151,10 @@ Trigger workflow when a new project update is posted in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -5195,10 +5195,10 @@ Trigger workflow when a project is updated in Linear
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 
@@ -5256,10 +5256,10 @@ Trigger workflow from Linear events you select when creating the webhook in Line
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `apiKey` | string | Yes | API Key |
-| `teamId` | string | No | Team ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| API Key | Text | Yes | Enter your Linear API key |
+| Team ID | Text | No | All teams \(optional\) |
 
 #### Output
 

@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType, auditUpdatedFields, recordAudit } from '@sim/audit'
 import { db, mcpServers } from '@sim/db'
-import { credential, mcpServerOauth } from '@sim/db/schema'
+import { credential, mcpServerOauth, workflowBlocks } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
@@ -24,11 +25,7 @@ import { captureServerEvent } from '@/lib/posthog/server'
 const logger = createLogger('McpServerOrchestration')
 
 type McpServerOrchestrationErrorCode =
-  | 'not_found'
-  | 'forbidden'
-  | 'bad_gateway'
-  | 'conflict'
-  | 'internal'
+  'not_found' | 'forbidden' | 'bad_gateway' | 'conflict' | 'internal'
 
 type McpServerTransport = (typeof mcpServers.$inferInsert)['transport']
 
@@ -117,8 +114,7 @@ export interface PerformMcpServerResult {
 export type McpServerMutationAction = 'create' | 'update' | 'delete'
 
 type ValidateMcpServerUrlResult =
-  | { ok: true; resolvedIP: string | null }
-  | { ok: false; result: PerformMcpServerResult }
+  { ok: true; resolvedIP: string | null } | { ok: false; result: PerformMcpServerResult }
 
 /**
  * Checks an MCP server URL the way a create or URL change does before it writes: the domain
@@ -813,4 +809,18 @@ export async function applyMcpServerMutationEffects(params: {
       workspaceId,
     })
   }
+}
+
+/**
+ * Stores an agent block's draft fields after a server refresh rewrote its MCP tool schemas, with
+ * the agent's secret fields sealed as every draft writer seals them.
+ */
+export async function writeAgentBlockToolSchemas(
+  blockId: string,
+  subBlocks: Record<string, unknown>
+): Promise<void> {
+  await db
+    .update(workflowBlocks)
+    .set({ subBlocks: sealBlockSubBlocks('agent', subBlocks), updatedAt: new Date() })
+    .where(eq(workflowBlocks.id, blockId))
 }

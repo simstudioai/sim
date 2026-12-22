@@ -70,17 +70,17 @@ export function RemoveMemberDialog({
       title={title}
       text={
         isSelfRemoval
-          ? 'Are you sure you want to leave this organization? You will lose access to all team resources. This action cannot be undone.'
+          ? 'Leave this organization? You will lose access to all team resources. This cannot be undone.'
           : isExternalRemoval
             ? [
-                'Are you sure you want to remove ',
+                'Remove ',
                 { text: memberName, bold: true },
-                ' from all organization workspaces? Their workspace access and workspace credential access will be revoked. This action cannot be undone.',
+                ' from all organization workspaces? Their workspace access and workspace credential access will be revoked. This cannot be undone.',
               ]
             : [
-                'Are you sure you want to remove ',
+                'Remove ',
                 { text: memberName, bold: true },
-                ' from the team? This action cannot be undone.',
+                ' from the team? This cannot be undone.',
               ]
       }
       confirm={{
@@ -97,14 +97,14 @@ export function RemoveMemberDialog({
       }}
     >
       {credentialImpactPending ? (
-        <p className='mt-1 px-2 text-[var(--text-muted)] text-caption'>
+        <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>
           Checking which connected credentials this affects…
         </p>
       ) : credentialWarning ? (
-        <p className='mt-1 px-2 text-[var(--text-muted)] text-caption'>{credentialWarning}</p>
+        <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>{credentialWarning}</p>
       ) : null}
       {errorMessage ? (
-        <p role='alert' className='mt-1 px-2 text-[var(--text-error)] text-caption'>
+        <p role='alert' className='mt-1 px-2 text-caption text-[var(--text-error)]'>
           {errorMessage}
         </p>
       ) : null}

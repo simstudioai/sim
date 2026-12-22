@@ -4,15 +4,15 @@ import {
   Badge,
   Chip,
   ChipLink,
-  Credit,
   chipVariants,
   cn,
+  Credit,
   Label,
   OverflowText,
   Skeleton,
   Switch,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
@@ -20,7 +20,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useSession, useSubscription } from '@/lib/auth/client'
-import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
 import {
   getCoveredUsage,
@@ -54,10 +54,10 @@ import { EnterpriseSeatsSection } from '@/app/workspace/[workspaceId]/settings/c
 import {
   SponsoredBadge,
   SponsoredExplorePlansChip,
+  sponsoredPriceText,
   SponsorshipEndingCallout,
   SponsorshipModals,
   SponsorshipSubscriptionRows,
-  sponsoredPriceText,
   useSponsorshipActions,
 } from '@/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
@@ -237,20 +237,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       : getEffectiveSeats(subscriptionData?.data),
   }
 
-  const usage = {
-    current: isOrganizationScope
-      ? (organizationBilling?.totalCurrentUsage ?? 0)
-      : (subscriptionData?.data?.usage?.current ?? 0),
-    limit: isOrganizationScope
-      ? (organizationBilling?.totalUsageLimit ?? 0)
-      : (subscriptionData?.data?.usage?.limit ?? 0),
-    percentUsed: isOrganizationScope
-      ? organizationBilling?.totalUsageLimit
-        ? (organizationBilling.totalCurrentUsage / organizationBilling.totalUsageLimit) * 100
-        : 0
-      : (subscriptionData?.data?.usage?.percentUsed ?? 0),
-  }
-
   const isBlocked = isOrganizationScope
     ? Boolean(organizationBilling?.billingBlocked)
     : Boolean(subscriptionData?.data?.billingBlocked)
@@ -281,15 +267,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       ? organizationBilling.minimumBillingAmount
       : (subscriptionData?.data?.includedUsage ?? 0)
 
-  const effectiveUsageLimit =
-    subscription.isOrgScoped && organizationBilling
-      ? organizationBilling.totalUsageLimit
-      : usage.limit
+  const effectiveUsageLimit = isOrganizationScope
+    ? (organizationBilling?.totalUsageLimit ?? 0)
+    : (subscriptionData?.data?.usage?.limit ?? 0)
 
-  const effectiveCurrentUsage =
-    subscription.isOrgScoped && organizationBilling?.totalCurrentUsage != null
-      ? organizationBilling.totalCurrentUsage
-      : usage.current
+  const effectiveCurrentUsage = isOrganizationScope
+    ? (organizationBilling?.totalCurrentUsage ?? null)
+    : (subscriptionData?.data?.usage?.current ?? 0)
 
   /**
    * Goodwill credits are already baked into the usage limit by
@@ -310,13 +294,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     covered,
   })
 
-  /**
-   * When usage already sits above `covered`, turning on-demand off would re-cap
-   * the limit at current usage and the switch would bounce straight back on
-   * (see `getOnDemandOffLimit`). Disable it and explain why via tooltip instead
-   * of accepting a no-op click; it re-enables once usage drops back to/below
-   * covered (e.g. the next billing reset).
-   */
   const onDemandLockedOn = isOnDemandOffDisabled({
     isOnDemandActive,
     effectiveCurrentUsage,
@@ -365,14 +342,14 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
     try {
       if (shouldUseOrganizationBillingContext && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
 
-      const nextLimit = isOnDemandActive
-        ? getOnDemandOffLimit(effectiveCurrentUsage, covered)
-        : ON_DEMAND_UNLIMITED
+      let nextLimit = ON_DEMAND_UNLIMITED
+      if (isOnDemandActive) {
+        if (effectiveCurrentUsage === null) throw new Error(USAGE_UNAVAILABLE_MESSAGE)
+        nextLimit = getOnDemandOffLimit(effectiveCurrentUsage, covered)
+      }
 
       if (shouldUseOrganizationBillingContext) {
         await updateOrgLimit.mutateAsync({
@@ -402,7 +379,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (context === 'organization' && !billingOrganizationId) {
       portalWindow?.close()
       toast.error('Billing unavailable', {
-        description: 'Organization billing context is unavailable. Please refresh and try again.',
+        description: 'Billing is unavailable. Refresh and try again.',
       })
       return
     }
@@ -438,9 +415,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (!betterAuthSubscription.cancel) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       const returnUrl = getBaseUrl() + window.location.pathname
@@ -466,9 +441,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (!betterAuthSubscription.restore) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       await betterAuthSubscription.restore({ referenceId: referenceId || '' })
@@ -554,11 +527,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   // A sponsorship bills nothing past its allowance: its limit is shown, not changed.
   const showOnDemand = hasUsablePaidAccess && hasEditableLimit && !isTrialing && !sponsored
 
-  const usageLimitCurrent =
-    subscription.isOrgScoped && organizationBilling
-      ? organizationBilling.totalUsageLimit
-      : usage.limit
-
   // A self-serve Enterprise limit cannot fall below what the contract already covers.
   const usageLimitMinimum = enterpriseSelfServe ? covered : planIncludedAmount
   const explorePlansLabel = isOrganizationScope
@@ -567,8 +535,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   const weeklyRefreshRow = subscription.isPaid && weeklyRefreshDollars > 0 && (
     <div className='flex items-center justify-between'>
-      <span className='text-[var(--text-body)] text-small'>Weekly refresh</span>
-      <span className='text-[var(--text-muted)] text-small'>
+      <span className='text-small text-[var(--text-body)]'>Weekly refresh</span>
+      <span className='text-small text-[var(--text-muted)]'>
         +{formatCreditCost(weeklyRefreshDollars)}
       </span>
     </div>
@@ -585,10 +553,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           </div>
           <div className='flex min-w-0 flex-col'>
             <div className='flex min-w-0 items-center gap-2'>
-              <OverflowText label={planTitle} className='text-[var(--text-body)] text-sm' />
+              <OverflowText label={planTitle} className='text-sm text-[var(--text-body)]' />
               {sponsored && <SponsoredBadge />}
             </div>
-            <OverflowText label={priceText} className='text-[var(--text-muted)] text-caption' />
+            <OverflowText label={priceText} className='text-caption text-[var(--text-muted)]' />
           </div>
         </div>
         {!subscription.isEnterprise &&
@@ -616,7 +584,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
       {showUsageLimit && (
         <UsageLimitField
-          currentLimit={usageLimitCurrent}
+          currentLimit={effectiveUsageLimit}
           minimumLimit={usageLimitMinimum}
           canEdit={permissions.canEditUsageLimit && !sponsored}
           context={shouldUseOrganizationBillingContext ? 'organization' : 'user'}
@@ -644,9 +612,9 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 </Tooltip.Trigger>
                 <Tooltip.Content className='max-w-[260px]'>
                   <p>
-                    {
-                      "Your usage is above your plan's included amount, so on-demand can't be turned off yet. It turns off once usage drops below it — at the latest when your billing period resets."
-                    }
+                    {effectiveCurrentUsage === null
+                      ? USAGE_UNAVAILABLE_MESSAGE
+                      : "Can't be turned off until your usage is back within your plan."}
                   </p>
                 </Tooltip.Content>
               </Tooltip.Root>
@@ -700,7 +668,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 // Settled without a sponsorship (an error, or none while the summary still says
                 // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
                 <div className='flex items-center justify-between'>
-                  <span className='text-[var(--text-muted)] text-small'>
+                  <span className='text-small text-[var(--text-muted)]'>
                     Couldn't load the sponsorship details
                   </span>
                   <Chip disabled={isSponsorshipFetching} onClick={() => void refetchSponsorship()}>
@@ -711,10 +679,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {periodEnd && !sponsored && (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
                 </span>
-                <span className='text-[var(--text-muted)] text-small'>
+                <span className='text-small text-[var(--text-muted)]'>
                   {new Date(periodEnd).toLocaleDateString()}
                 </span>
               </div>
@@ -722,7 +690,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   End the trial and start paying today
                 </span>
                 <Chip
@@ -751,7 +719,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               />
             ) : (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   {hasPaymentProblem ? paymentProblemLabel : 'Payment method'}
                 </span>
                 <Chip
@@ -766,7 +734,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {!subscription.isEnterprise && !sponsored && (
               <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>
+                <span className='text-small text-[var(--text-body)]'>
                   {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
                 </span>
                 {isCancelledAtPeriodEnd ? (
@@ -815,14 +783,14 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 'flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors'
               const rowContent = (
                 <>
-                  <span className='shrink-0 text-[var(--text-body)] text-sm'>{invoice.date}</span>
+                  <span className='shrink-0 text-sm text-[var(--text-body)]'>{invoice.date}</span>
                   <Badge variant={invoice.badge.variant} size='sm'>
                     {invoice.badge.label}
                   </Badge>
-                  <span className='shrink-0 text-[var(--text-muted)] text-caption'>
+                  <span className='shrink-0 text-caption text-[var(--text-muted)]'>
                     {invoice.amount}
                   </span>
-                  <span className='min-w-0 flex-1 truncate text-[var(--text-muted)] text-caption'>
+                  <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
                     {invoice.description ?? ''}
                   </span>
                   <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
@@ -854,7 +822,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 aria-label='View all invoices'
                 className={cn(
                   chipVariants({ fullWidth: true }),
-                  'text-[var(--text-muted)] text-small'
+                  'text-small text-[var(--text-muted)]'
                 )}
               >
                 View all

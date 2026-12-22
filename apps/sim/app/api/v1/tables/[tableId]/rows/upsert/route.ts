@@ -9,6 +9,7 @@ import { upsertRow } from '@/lib/table'
 import { namedRowMapper } from '@/lib/table/cell-format'
 import { buildIdByName, rowDataNameToId } from '@/lib/table/column-keys'
 import { signalTableRowsChanged } from '@/lib/table/events'
+import { recordTableRowChange } from '@/lib/table/orchestration'
 import { createExactEmptyTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import {
   accessError,
@@ -21,6 +22,7 @@ import {
   checkRateLimit,
   checkWorkspaceScope,
   createRateLimitResponse,
+  requireRateLimitPrincipal,
   requireWorkspaceRequestActor,
   tableAccessPrincipal,
   v1ValidationErrorResponse,
@@ -78,6 +80,8 @@ export const POST = withRouteHandler(async (request: NextRequest, context: Upser
         data: rowData,
         userId: actorUserId,
         capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
         conflictTarget: validated.conflictTarget,
         secretProvenance: createExactEmptyTableRowSecretProvenance(rowData),
       },
@@ -87,6 +91,11 @@ export const POST = withRouteHandler(async (request: NextRequest, context: Upser
 
     // Live-collab: tell open viewers the change landed so they refetch.
     signalTableRowsChanged(tableId)
+    recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+      op: 'upsert',
+      rowId: upsertResult.row.id,
+      ...(upsertResult.operation === 'insert' ? { rowsInserted: 1 } : { rowsUpdated: 1 }),
+    })
 
     return NextResponse.json({
       success: true,

@@ -1,3 +1,4 @@
+import { openOfficeArchive } from '@/lib/file-parsers/office-archive'
 import { declaredUncompressedSize } from '@/lib/file-parsers/office-text'
 import {
   MAX_OOXML_ENTRY_UNCOMPRESSED_BYTES,
@@ -13,8 +14,8 @@ export interface OoxmlPreviewLimits {
 /**
  * Reject an OOXML archive whose declared uncompressed size exceeds the shared
  * OOXML bounds, before a browser preview (docx-preview, SheetJS) inflates it and
- * exhausts the tab. `JSZip.loadAsync` reads the central directory without
- * inflating any entry, so this inspects the declared sizes cheaply.
+ * exhausts the tab. Opening the archive does not inflate any entry, so this
+ * inspects the declared sizes cheaply.
  *
  * Declared sizes are attacker-controlled, so a lying archive can still slip past;
  * the browser has no bounded synchronous inflate to verify them the way the
@@ -27,8 +28,7 @@ export async function assertOoxmlPreviewWithinLimits(
     maxEntryUncompressedBytes = MAX_OOXML_ENTRY_UNCOMPRESSED_BYTES,
   }: Partial<OoxmlPreviewLimits> = {}
 ): Promise<void> {
-  const JSZip = (await import('jszip')).default
-  const zip = await JSZip.loadAsync(data)
+  const zip = await openOfficeArchive(data)
 
   let total = 0
   for (const entry of Object.values(zip.files)) {

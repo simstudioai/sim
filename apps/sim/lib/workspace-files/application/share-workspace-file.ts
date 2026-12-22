@@ -1,15 +1,17 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalExecutionActorUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import {
   type ShareAuthType,
-  type ShareRecord,
   sharePasswordSchema,
+  type ShareRecord,
 } from '@/lib/api/contracts/public-shares'
 import { admitContent, ContentRefusedError, isCopilotPrincipal } from '@/lib/core/application'
 import { resolveCopilotSecretReference } from '@/lib/core/application/environment-reference'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseExactEnvironmentReference } from '@/lib/environment/reference'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validatePublicFileSharing } from '@/lib/permission-groups/permission-check'
 import {
   getShareForResource,
   getWorkspaceSharesForResources,
@@ -34,7 +36,6 @@ import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/appl
 import { resolveActiveWorkspaceFileContext } from '@/lib/workspace-files/application/file-context'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { MAX_WORKSPACE_FILE_BULK_AFFECTED_ITEMS } from '@/lib/workspace-files/limits'
-import { validatePublicFileSharing } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('WorkspaceFileShare')
 
@@ -69,6 +70,8 @@ export interface UpdateWorkspaceFileShareInput {
 
 export interface UpdateWorkspaceFileShareResult {
   share: ShareRecord
+  /** The share as it stood before the update; null when the file had never been shared. */
+  previousShare: ShareRecord | null
 }
 
 class WorkspaceFileShareNoopError extends Error {
@@ -189,6 +192,13 @@ async function resolveSharePassword(
   return validated.data
 }
 
+/** Who a share lets in, as its audit entry compares it. The password itself is never included. */
+function shareAccess(share: ShareRecord | null) {
+  return share
+    ? { isActive: share.isActive, authType: share.authType, allowedEmails: share.allowedEmails }
+    : {}
+}
+
 export const updateWorkspaceFileShare = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.updateShare,
   async resolveContext({ input }: { input: UpdateWorkspaceFileShareInput }) {
@@ -215,7 +225,12 @@ export const updateWorkspaceFileShare = defineAuthorizedWorkspaceFileUseCase({
 
     const effectiveAuthType = input.authType ?? existingShare?.authType ?? 'public'
     if (input.isActive) {
-      await validatePublicFileSharing(userId, context.workspaceId, effectiveAuthType)
+      await validatePublicFileSharing(
+        userId,
+        context.workspaceId,
+        principalHoldsGrants(principal, userId),
+        effectiveAuthType
+      )
       const [shareable] = await admitSharedFiles(principal, context.workspaceId, [context.fileId])
       if (!shareable) throw new ContentRefusedError('workspace-file')
     } else {
@@ -252,13 +267,17 @@ export const updateWorkspaceFileShare = defineAuthorizedWorkspaceFileUseCase({
       fileId: context.fileId,
       principalKind: principal.kind,
     })
-    return { share }
+    return { share, previousShare: existingShare }
   },
-  projectAudit: ({ input, context }) => ({
+  projectAudit: ({ input, context, result }) => ({
     action: input.isActive ? AuditAction.FILE_SHARED : AuditAction.FILE_SHARE_DISABLED,
     resourceType: AuditResourceType.FILE,
     resourceId: context.fileId,
     resourceName: context.file.name,
     description: `${input.isActive ? 'Enabled' : 'Disabled'} public share for "${context.file.name}"`,
+    metadata: {
+      authType: result.share.authType,
+      changes: auditChanges(shareAccess(result.previousShare), shareAccess(result.share)),
+    },
   }),
 })

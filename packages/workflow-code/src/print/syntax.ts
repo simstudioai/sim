@@ -1,7 +1,7 @@
 /**
  * Doc builders for the few expression shapes printed workflow files contain, each laid out the
- * way Biome lays it out: objects and arrays with es5 trailing commas, call arguments with
- * last-argument hugging, and object properties that break after the colon only where Biome does.
+ * way `bun fmt` lays it out: objects and arrays with es5 trailing commas, call arguments with
+ * last-argument hugging, and object properties that break after the colon only where `bun fmt` does.
  */
 
 import {
@@ -20,7 +20,7 @@ import {
   willBreak,
 } from './doc'
 
-/** The syntactic shape of a printed expression, which drives Biome's layout choices. */
+/** The syntactic shape of a printed expression, which drives the formatter's layout choices. */
 type ExprShape =
   | 'string'
   | 'template'
@@ -33,7 +33,7 @@ type ExprShape =
   | 'call'
   | 'arrow'
 
-/** A printed expression: its doc, plus the facts Biome's layout of its parent depends on. */
+/** A printed expression: its doc, plus the facts the layout of its parent depends on. */
 export interface Expr {
   doc: Doc
   shape: ExprShape
@@ -42,13 +42,13 @@ export interface Expr {
    * the printer can bound the entry file's nesting without parsing it ({@link PrintResult}).
    */
   depth: number
-  /** True for a non-empty object or array literal (Biome's `couldExpandArg`). */
+  /** True for a non-empty object or array literal (Prettier's `couldExpandArg`). */
   expandable?: boolean
   /** True for a number literal, or `-` applied to one. */
   numeric?: boolean
   /** Property or element count of an object or array literal. */
   size?: number
-  /** A number-only array, which Biome fills like text instead of one element per line. */
+  /** A number-only array, which `bun fmt` fills like text instead of one element per line. */
   concise?: boolean
 }
 
@@ -76,7 +76,7 @@ function maxDepth(exprs: readonly Expr[]): number {
   return depth
 }
 
-/** Keys narrower than this never break after the colon (Biome's short-key rule: width < tab + 3). */
+/** Keys narrower than this never break after the colon (Prettier's short-key rule: width < tab + 3). */
 const SHORT_KEY_WIDTH = 5
 
 function printProperty(property: Property): Doc {
@@ -90,7 +90,7 @@ function printProperty(property: Property): Doc {
   return [...leading.map((comment) => [comment, hardline]), body]
 }
 
-/** An object literal laid out as Biome does: flat when it fits, else one property per line. */
+/** An object literal laid out as `bun fmt` does: flat when it fits, else one property per line. */
 export function objectExpr(properties: Property[]): Expr {
   if (properties.length === 0) return { doc: '{}', shape: 'object', depth: 1 }
   const parts: Doc[] = []
@@ -113,7 +113,7 @@ export function objectExpr(properties: Property[]): Expr {
   }
 }
 
-/** An array literal laid out as Biome does; a number-only array fills like text. */
+/** An array literal laid out as `bun fmt` does; a number-only array fills like text. */
 export function arrayExpr(elements: Expr[]): Expr {
   if (elements.length === 0) return { doc: '[]', shape: 'array', depth: 1 }
   const depth = 1 + maxDepth(elements)
@@ -165,7 +165,7 @@ export function arrayExpr(elements: Expr[]): Expr {
   }
 }
 
-/** Call arguments with Biome's last-argument hugging (`fn('Name', {` … `})`). */
+/** Call arguments with Prettier's last-argument hugging (`fn('Name', {` … `})`). */
 function callArgs(args: Expr[]): Doc {
   if (args.length === 0) return '()'
   const docs = args.map((arg) => arg.doc)

@@ -12,6 +12,7 @@ import {
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { sleep } from '@sim/utils/helpers'
 import { decodeProtectedHeader, jwtVerify } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -856,6 +857,43 @@ describe('getting a Microsoft app token for a run', () => {
       expect(fetch).not.toHaveBeenCalled()
     }
   )
+
+  describe('in a deployment whose MICROSOFT_CLOUD is a national cloud', () => {
+    beforeEach(() => setEnv({ MICROSOFT_CLOUD: 'usgov' }))
+    afterEach(resetEnvMock)
+
+    it('mints a token for that cloud’s Graph from a credential of the same cloud', async () => {
+      const tokens = fakeMicrosoft(fetch)
+      storeCredential(
+        { authType: 'client_secret', clientSecret: SECRET, cloud: 'usgov' },
+        'ciphertext-deployment-usgov'
+      )
+
+      await expect(
+        resolveMicrosoftAppCredentialToken('cred-deployment-usgov', 'sharepoint')
+      ).resolves.toEqual({ accessToken: 'at:https://graph.microsoft.us/.default' })
+      expect(tokens.map((request) => request.url)).toEqual([
+        `https://login.microsoftonline.us/${TENANT}/oauth2/v2.0/token`,
+      ])
+    })
+
+    it('refuses a global credential for Graph, naming both clouds, without minting', async () => {
+      fakeMicrosoft(fetch)
+      storeCredential(
+        { authType: 'client_secret', clientSecret: SECRET },
+        'ciphertext-deployment-global'
+      )
+
+      await expect(
+        resolveMicrosoftAppCredentialToken('cred-deployment-global', 'microsoft-ad')
+      ).rejects.toMatchObject({
+        code: 'cloud_mismatch',
+        status: 400,
+        userMessage: expect.stringMatching(/US Government \(GCC High\).*Global \(including GCC\)/),
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    })
+  })
 
   it('asks for a reconnect once the stored certificate has expired, without contacting Entra', async () => {
     fakeMicrosoft(fetch)

@@ -6,9 +6,9 @@ import {
   mapMaintenanceWindow,
   UPTIMEROBOT_API_BASE,
   type UptimeRobotCreateMaintenanceWindowParams,
-  type UptimeRobotMaintenanceWindowResponse,
   uptimeRobotError,
   uptimeRobotHeaders,
+  type UptimeRobotMaintenanceWindowResponse,
 } from '@/tools/uptimerobot/types'
 
 export const uptimeRobotCreateMaintenanceWindowTool: ToolConfig<

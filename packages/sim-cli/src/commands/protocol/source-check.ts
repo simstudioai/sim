@@ -9,15 +9,15 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import { collectStringLeaves, findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
 import {
   type BlockCatalog,
+  calledWorkflowKey,
   type CanonicalWorkflow,
+  catalogBlock,
   type ChildResultNode,
   type ChildResults,
-  type CompileInput,
-  calledWorkflowKey,
-  catalogBlock,
   codeFrame,
   codePointLabel,
   compiledResultNode,
+  type CompileInput,
   compileWorkflow,
   didYouMean,
   EDIT_REFUSALS,
@@ -28,12 +28,12 @@ import {
   parseJsonField,
   parseStoredPath,
   parseWorkflowLock,
-  RESPONSE_OUTPUTS,
   raisedMessage,
   refuseEditedFindings,
   refusesEdited,
   resolveChildResults,
   respondsOnEveryRun,
+  RESPONSE_OUTPUTS,
   scriptName,
   startInputs,
   type Value,
@@ -54,8 +54,8 @@ import {
   readFolderWritten,
   readSourceText,
   unchangedTexts,
-  type Written,
   workspaceFolderOf,
+  type Written,
 } from './source-dir'
 import { primerSurface } from './source-primer'
 import { STRICT_FINDINGS } from './source-strict'
@@ -795,20 +795,18 @@ export async function checkWorkflowDir(
     ),
     ...compiled.diagnostics.filter(exempt),
   ]
-  const lockFindings = lockProblems.map(
-    (problem): CheckFinding => ({
-      code: problem.code,
-      severity: 'error',
-      message: `${problem.message} Every apply and status refuses this lock.`,
-      hint: lockRecoveryHint(
-        options.declarations
-          ? '`sim workspaces source get --dir <new dir>`, from the workspace directory'
-          : undefined
-      ),
-      file: `${prefix}${SOURCE_LOCK_FILE}`,
-      ...(problem.path ? { path: problem.path } : {}),
-    })
-  )
+  const lockFindings = lockProblems.map((problem): CheckFinding => ({
+    code: problem.code,
+    severity: 'error',
+    message: `${problem.message} Every apply and status refuses this lock.`,
+    hint: lockRecoveryHint(
+      options.declarations
+        ? '`sim workspaces source get --dir <new dir>`, from the workspace directory'
+        : undefined
+    ),
+    file: `${prefix}${SOURCE_LOCK_FILE}`,
+    ...(problem.path ? { path: problem.path } : {}),
+  }))
   const findings = [
     ...refused.filter((diagnostic) => reported(diagnostic.code, diagnostic.blockKey)),
     ...declared,
