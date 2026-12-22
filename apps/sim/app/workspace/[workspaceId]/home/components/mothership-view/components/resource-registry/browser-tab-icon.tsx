@@ -56,14 +56,14 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
       {agentWorking ? (
         <ThinkingLoader size={14} startVariant='corners' />
       ) : tab?.issue ? (
-        <CircleAlert className='size-[12px] text-[var(--text-icon)]' />
+        <CircleAlert className='size-4 text-[var(--text-icon)]' />
       ) : tab?.audible || tab?.muted ? (
         <span
           aria-hidden
           title={tab.muted ? 'Muted' : 'Playing audio'}
           className='flex size-full items-center justify-center text-[var(--text-icon)]'
         >
-          {tab.muted ? <VolumeX className='size-[14px]' /> : <Volume2 className='size-[14px]' />}
+          {tab.muted ? <VolumeX className='size-4' /> : <Volume2 className='size-4' />}
         </span>
       ) : (
         <>
@@ -72,10 +72,7 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
               key={hostname}
               src={faviconSrc(hostname)}
               alt=''
-              className={cn(
-                'size-[16px] rounded-[3px]',
-                !faviconLoaded && 'pointer-events-none absolute opacity-0'
-              )}
+              className={cn('size-4', !faviconLoaded && 'pointer-events-none absolute opacity-0')}
               onLoad={() => setFavicon({ hostname, status: 'loaded' })}
               onError={() => setFavicon({ hostname, status: 'failed' })}
             />
@@ -83,11 +80,11 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
           {showSpinner ? (
             <Loader
               animate
-              className='size-[14px] text-[var(--text-icon)] [--loader-duration:650ms]'
+              className='size-4 text-[var(--text-icon)] [--loader-duration:650ms]'
               strokeWidth={2}
             />
           ) : !faviconLoaded || faviconFailed ? (
-            <Globe className='size-[12px] text-[var(--text-icon)]' />
+            <Globe className='size-4 text-[var(--text-icon)]' />
           ) : null}
         </>
       )}

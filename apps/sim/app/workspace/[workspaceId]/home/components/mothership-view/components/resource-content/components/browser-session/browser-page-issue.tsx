@@ -150,30 +150,32 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
 
   return (
     <section
-      className='absolute inset-0 flex items-center justify-center bg-[var(--bg)] px-8'
+      className='absolute inset-0 overflow-auto bg-[var(--bg)]'
       role='alert'
       aria-live='polite'
       aria-labelledby='browser-page-issue-heading'
     >
-      <div className='w-full max-w-[360px] -translate-y-8'>
-        <Icon className='mb-7 size-8 text-[var(--text-icon)]' />
+      <div className='mx-auto flex w-full max-w-[680px] flex-col items-start gap-3 px-12 py-4'>
+        <Icon className='size-6 text-[var(--text-icon)]' />
         <h2
           ref={headingRef}
           id='browser-page-issue-heading'
-          className='rounded-[4px] text-base font-medium text-[var(--text-primary)] outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--border-1)]'
+          className='rounded-sm text-sm text-[var(--text-primary)] outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-blue)]'
           tabIndex={-1}
         >
           {copy.headline}
         </h2>
-        <p className='mt-2 text-small text-[var(--text-secondary)]'>{copy.detail}</p>
-        <p className='mt-6 text-small text-[var(--text-secondary)]'>Try:</p>
-        <ul className='mt-2 list-disc space-y-1 pl-5 text-small text-[var(--text-secondary)]'>
+        <p className='text-sm text-[var(--text-muted)]'>{copy.detail}</p>
+        <p className='text-caption leading-[18px] text-[var(--text-muted)]'>Try:</p>
+        <ul className='list-disc space-y-0.5 pl-5 text-sm text-[var(--text-muted)]'>
           {copy.suggestions.map((suggestion) => (
             <li key={suggestion}>{suggestion}</li>
           ))}
         </ul>
-        <p className='mt-6 font-mono text-xs break-all text-[var(--text-muted)]'>{copy.code}</p>
-        <div className='mt-8'>
+        <p className='font-mono text-caption leading-[18px] break-all text-[var(--text-muted)]'>
+          {copy.code}
+        </p>
+        <div>
           <Chip leftIcon={RefreshCw} onClick={onReload}>
             Reload
           </Chip>

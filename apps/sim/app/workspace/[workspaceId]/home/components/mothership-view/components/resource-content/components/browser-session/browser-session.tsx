@@ -154,22 +154,9 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   if (suggestion.icon) {
     if (failedIcon === suggestion.icon) return fallback
     const icon = suggestion.icon
-    return (
-      <img
-        src={icon}
-        alt=''
-        className='size-4 shrink-0 rounded-[3px]'
-        onError={() => setFailedIcon(icon)}
-      />
-    )
+    return <img src={icon} alt='' className='size-4 shrink-0' onError={() => setFailedIcon(icon)} />
   }
-  return (
-    <Favicon
-      host={suggestion.hostname}
-      className='size-4 shrink-0 rounded-[3px]'
-      fallback={fallback}
-    />
-  )
+  return <Favicon host={suggestion.hostname} className='size-4 shrink-0' fallback={fallback} />
 }
 
 /**
@@ -1199,38 +1186,42 @@ export function BrowserSession({
       {/* In a narrow panel the address would shrink to a few characters, so the toolbar tightens,
           drops the address's search icon, and leaves Ask about this page to the menu. */}
       <div className='@container/browser-toolbar relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
-        <div className='flex items-center gap-1 px-2.5 py-1.5 @max-sm/browser-toolbar:gap-0.5 @max-sm/browser-toolbar:px-1.5'>
+        <div className='flex min-h-12 items-center gap-0.5 px-3 @max-sm/browser-toolbar:px-1.5'>
           <Button
             type='button'
-            variant='ghost-secondary'
+            variant='subtle'
             size='sm'
             aria-label='Back'
             disabled={!pageState?.canGoBack}
             className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction('back', {}, scopeId)}
           >
-            <ArrowLeft className='size-[14px]' />
+            <ArrowLeft className='size-4 text-[var(--text-icon)]' />
           </Button>
           <Button
             type='button'
-            variant='ghost-secondary'
+            variant='subtle'
             size='sm'
             aria-label='Forward'
             disabled={!pageState?.canGoForward}
             className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction('forward', {}, scopeId)}
           >
-            <ArrowRight className='size-[14px]' />
+            <ArrowRight className='size-4 text-[var(--text-icon)]' />
           </Button>
           <Button
             type='button'
-            variant='ghost-secondary'
+            variant='subtle'
             size='sm'
             aria-label={canStop ? 'Stop loading' : 'Reload page'}
             className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction(canStop ? 'stop' : 'reload', {}, scopeId)}
           >
-            {canStop ? <X className='size-[14px]' /> : <RefreshCw className='size-[14px]' />}
+            {canStop ? (
+              <X className='size-4 text-[var(--text-icon)]' />
+            ) : (
+              <RefreshCw className='size-4 text-[var(--text-icon)]' />
+            )}
           </Button>
           {/* URL bar: Enter navigates the agent browser. */}
           <Popover
@@ -1411,7 +1402,7 @@ export function BrowserSession({
               align='start'
               side='bottom'
               sideOffset={4}
-              className='w-[max(var(--radix-popover-trigger-width),320px)] p-1'
+              className='w-[var(--radix-popover-trigger-width)] p-1'
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
@@ -1445,7 +1436,7 @@ export function BrowserSession({
                       <>
                         <Favicon
                           host={suggestion.hostname}
-                          className='size-4 shrink-0 rounded-[3px]'
+                          className='size-4 shrink-0'
                           fallback={<Globe className='size-4 shrink-0 text-[var(--text-icon)]' />}
                         />
                         <OverflowText
@@ -1475,7 +1466,7 @@ export function BrowserSession({
           {canAskAboutPage && (
             <Button
               type='button'
-              variant='ghost-secondary'
+              variant='subtle'
               size='sm'
               aria-label='Ask about this page'
               title={`Ask about this page (${formatShortcut('E')})`}
@@ -1483,7 +1474,7 @@ export function BrowserSession({
               className='size-[30px] shrink-0 p-0 @max-sm/browser-toolbar:hidden'
               onClick={askAboutPage}
             >
-              <MessageSquareText className='size-[14px]' />
+              <MessageSquareText className='size-4 text-[var(--text-icon)]' />
             </Button>
           )}
           <BrowserDownloads
@@ -1506,15 +1497,15 @@ export function BrowserSession({
                 type='button'
                 aria-label='Browser menu'
                 title='Browser menu'
-                className={cn(chipVariants(), 'shrink-0')}
+                className={cn(chipVariants(), 'size-[30px] shrink-0 justify-center px-0')}
               >
-                <MoreHorizontal className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-4 shrink-0 text-[var(--text-icon)]' />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align='end'
               sideOffset={5}
-              className='w-[300px]'
+              className='w-60'
               // The menu's deferred focus restoration otherwise races the
               // find input opened by its own action and returns focus here.
               onCloseAutoFocus={(event) => event.preventDefault()}
@@ -1585,7 +1576,7 @@ export function BrowserSession({
         </div>
         {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
         {findOpen && (
-          <div className='flex justify-end border-t border-[var(--border)] px-2.5 py-1.5'>
+          <div className='flex justify-end px-3 py-2'>
             <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
           </div>
         )}
@@ -1617,8 +1608,8 @@ export function BrowserSession({
           )}
         {!pageState && (
           <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
-            <Globe className='size-[18px] text-[var(--text-tertiary)]' />
-            <p className='text-small text-[var(--text-muted)]'>Starting browser...</p>
+            <Globe className='size-4 text-[var(--text-icon)]' />
+            <p className='text-sm text-[var(--text-muted)]'>Starting browser...</p>
           </div>
         )}
         {showEmptyState && (
@@ -1627,7 +1618,7 @@ export function BrowserSession({
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
             <EmptyState
-              graphic={<Globe className='size-6 text-[var(--text-icon)]' aria-hidden='true' />}
+              graphic={<Globe className='size-6 text-[var(--text-muted)]' aria-hidden='true' />}
               title='Browse the web'
               description='Search or enter a URL above.'
             />
@@ -1646,7 +1637,7 @@ export function BrowserSession({
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
             <EmptyState
-              graphic={<Globe className='size-6 text-[var(--text-icon)]' aria-hidden='true' />}
+              graphic={<Globe className='size-6 text-[var(--text-muted)]' aria-hidden='true' />}
               title='In use by another window'
               description='Click to use it in this window.'
             />
