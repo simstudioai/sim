@@ -15,11 +15,11 @@ import {
   type OrganizationSummaryRequest,
 } from '@/app/o/[organizationId]/components/organization-conversation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import {
   organizationSearchParsers,
   organizationSearchUrlKeys,
-} from '@/ee/sim-search/components/search/search-params'
+} from '@/app/o/[organizationId]/search/search-params'
+import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
 const SearchMode = lazy(() =>

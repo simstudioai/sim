@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ActivityRow, Avatar, Badge, Chip } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -36,9 +37,17 @@ import {
   WORKSPACE_ROLE_OPTIONS,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import { useWorkspaceRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
+
+/** Loaded only when an admin who can manage budgets opens one. */
+const WorkspaceBudgetModal = dynamic(
+  () =>
+    import('@/ee/organization-usage/components/workspace-budget-modal').then(
+      (m) => m.WorkspaceBudgetModal
+    ),
+  { loading: () => null }
+)
 
 interface WorkspacePeopleProps {
   workspaceId: string

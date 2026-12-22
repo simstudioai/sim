@@ -489,7 +489,7 @@ export function General() {
               <div className={DROPDOWN_TRIGGER_CLASS}>
                 <ChipCombobox
                   align='start'
-                  matchTriggerWidth={false}
+                  dropdownWidth={240}
                   searchable
                   searchPlaceholder='Search timezones'
                   value={timezonePicker.value}

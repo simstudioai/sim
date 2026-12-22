@@ -52,7 +52,7 @@ export function hasBrowserAgent(): boolean {
 }
 
 /** True when the shell can run an interactive local shell for the agent. */
-export function hasTerminal(): boolean {
+function hasTerminal(): boolean {
   return isDesktopApp()
 }
 

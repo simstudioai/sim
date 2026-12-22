@@ -52,7 +52,7 @@ export const ComposerSubmitButton = forwardRef<HTMLButtonElement, ComposerSubmit
         size='md'
         aria-label={running ? stopLabel : submitLabel}
         disabled={disabled || !active}
-        onClick={running ? onStop : onSubmit}
+        onClick={() => (running ? onStop?.() : onSubmit())}
         className={cn(
           'group/composer-submit size-auto shrink-0 rounded-full border-0 p-0 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11',
           className

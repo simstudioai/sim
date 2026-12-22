@@ -25,7 +25,6 @@ import {
   parseOutputContentSafely,
 } from '@/lib/core/utils/response-format'
 import { readSSEEvents } from '@/lib/core/utils/sse'
-import { formatFileSize } from '@/lib/uploads/utils/file'
 import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { StartBlockPath, TriggerUtils } from '@/lib/workflows/triggers/triggers'

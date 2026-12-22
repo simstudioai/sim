@@ -18,6 +18,10 @@ import { useQueryStates } from 'nuqs'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
+  organizationSearchParsers,
+  organizationSearchUrlKeys,
+} from '@/app/o/[organizationId]/search/search-params'
+import {
   SourceIcon,
   sourceLabel,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
@@ -25,11 +29,7 @@ import {
   useSearchHistoryActions,
   useSourceNavigation,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/ee/sim-search/components/search/search-params'
-import { useClearSearchHistory, useSearchHistory } from '@/ee/sim-search/hooks/search-history'
+import { useClearSearchHistory, useSearchHistory } from '@/hooks/queries/search-history'
 
 const RECENT_CLASS = 'max-w-60 shrink-0'
 

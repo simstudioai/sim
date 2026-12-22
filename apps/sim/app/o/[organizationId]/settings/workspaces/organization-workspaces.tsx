@@ -14,7 +14,6 @@ import {
 } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
-import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -48,15 +47,6 @@ import {
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-
-/** Loaded only when an admin who can manage budgets opens one. */
-const WorkspaceBudgetModal = dynamic(
-  () =>
-    import('@/ee/organization-usage/components/workspace-budget-modal').then(
-      (m) => m.WorkspaceBudgetModal
-    ),
-  { loading: () => null }
-)
 
 const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
