@@ -296,13 +296,13 @@ async function verifyLegacyDraft(
     }
   )
   try {
-    const destinationUrl = `${baseUrl.origin}${root}/${destination === 'assistant' ? 'search?mode=assistant' : 'home'}`
+    const destinationUrl = `${baseUrl.origin}${root}/${destination === 'assistant' ? 'home?mode=assistant' : 'home?mode=agent'}`
     await legacyPage.goto(destinationUrl)
     const input = legacyPage.getByRole('textbox', { name: 'Message' })
     await expect(input).toHaveValue(expectedDraft.text)
     if (mode) {
       await legacyPage.goto(
-        `${baseUrl.origin}${root}/${destination === 'assistant' ? 'home' : 'search?mode=assistant'}`
+        `${baseUrl.origin}${root}/${destination === 'assistant' ? 'home?mode=agent' : 'home?mode=assistant'}`
       )
       await expect(legacyPage.getByRole('textbox', { name: 'Message' })).toHaveValue('')
       await legacyPage.goto(destinationUrl)
