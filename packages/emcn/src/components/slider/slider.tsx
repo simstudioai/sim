@@ -33,7 +33,7 @@ const Slider = React.forwardRef<React.ElementRef<typeof SliderPrimitive.Root>, S
       disabled={disabled}
       className={cn(
         'relative flex w-full touch-none items-center select-none',
-        'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+        'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40',
         className
       )}
       {...props}

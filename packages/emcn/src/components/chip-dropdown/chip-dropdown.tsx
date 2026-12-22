@@ -493,7 +493,7 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
               </Fragment>
             ))
           ) : (
-            <div className={MENU_STYLES.heading}>No results</div>
+            <div className={MENU_STYLES.empty}>No results</div>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

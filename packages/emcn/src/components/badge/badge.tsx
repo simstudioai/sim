@@ -10,7 +10,8 @@ import { cn } from '../../lib/cn'
 import { focusRingOutsetClass } from '../chip/chrome'
 
 /**
- * The platform's one inline label: a 20px, borderless tag.
+ * The platform's one inline label: a borderless tag, 22px for a status (a 5px round
+ * dot when it takes one) and 20px for content.
  *
  * @remarks
  * Two families share the component:
@@ -27,7 +28,7 @@ import { focusRingOutsetClass } from '../chip/chrome'
  *   label ink.
  */
 const badgeVariants = cva(
-  'inline-flex min-h-5 items-center gap-1 rounded-md px-1.5 text-caption transition-colors',
+  'inline-flex min-h-[22px] items-center gap-1.5 rounded-md px-[7px] text-caption leading-[18px] transition-colors',
   {
     variants: {
       variant: {
@@ -67,7 +68,7 @@ const badgeVariants = cva(
     compoundVariants: [
       {
         variant: ['mono', 'field', 'workflow', 'brand'],
-        className: 'gap-[3px] px-1 text-sm leading-5',
+        className: 'min-h-5 gap-[3px] px-1 text-sm leading-5',
       },
       {
         variant: 'workflow',
@@ -170,7 +171,7 @@ function Badge({
       {...props}
     >
       {dot && DOT_VARIANTS.has(resolvedVariant) && (
-        <span className='size-2 shrink-0 rounded-xs bg-current' />
+        <span className='size-[5px] shrink-0 rounded-full bg-current' />
       )}
       {LeftIcon && <LeftIcon className={iconClass} />}
       {children}

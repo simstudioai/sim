@@ -58,9 +58,9 @@ import { Spinner } from '../spinner/spinner'
 import { Tooltip } from '../tooltip/tooltip'
 
 /**
- * The modal's hairline divider — used by the header and footer edges, and
- * exported so body sections (e.g. a settings band below a prompt) can draw the
- * same line instead of re-deriving the `h-px bg-[var(--border)]` string.
+ * The modal's hairline divider, for body sections (e.g. a settings band below a
+ * prompt) instead of re-deriving the `h-px bg-[var(--border)]` string. The
+ * header and footer draw no line: 24px of space separates them from the body.
  */
 export function ChipModalSeparator({ className }: { className?: string }) {
   return <div className={cn('h-px bg-[var(--border)]', className)} />
@@ -69,13 +69,13 @@ export function ChipModalSeparator({ className }: { className?: string }) {
 /**
  * Canonical class string for field-level inline errors rendered inside a
  * {@link ChipModalField}. Horizontal alignment comes from the field wrapper's
- * `px-2`; vertical spacing from its `gap-[9px]` flex layout — no extra margin
+ * `px-2`; vertical spacing from its `gap-2` flex layout — no extra margin
  * or padding needed here. Standalone submit errors ({@link ChipModalError})
  * sit outside any field and therefore manage their own `mt-1 px-2`.
  */
 const CHIP_MODAL_FIELD_ERROR_CLASS = 'text-[var(--text-error)] text-caption'
-/** A dialog title: the large step at the medium weight, tracked tight as large type is. */
-const CHIP_MODAL_TITLE_CLASS = 'text-lg font-medium tracking-[-0.02em]'
+/** A dialog title: 18/28 at the medium weight, tracked -0.01em. */
+const CHIP_MODAL_TITLE_CLASS = 'text-lg leading-7 font-medium tracking-[-0.01em]'
 
 const CHIP_MODAL_DEFAULT_ACTION_SELECTOR =
   '[data-chip-modal-default-action]:not([disabled]):not([aria-disabled="true"])'
@@ -245,7 +245,7 @@ export const ChipModalSurface = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'flex min-h-0 w-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-popup)] text-small shadow-overlay',
+      'flex min-h-0 w-full flex-col rounded-2xl border border-[var(--border-control)] bg-[var(--surface-popup)] text-small shadow-overlay',
       className
     )}
     onKeyDown={(event) => {
@@ -265,10 +265,13 @@ export interface ChipModalDescriptionProps {
   children?: React.ReactNode
 }
 
-/** Canonical message copy shared by web confirmations and native dialog hosts. */
+/** Canonical message copy shared by web confirmations and native dialog hosts: 14/22 in the muted ink. */
 export function ChipModalDescription({ id, children }: ChipModalDescriptionProps) {
   return (
-    <p id={id} className='px-2 text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+    <p
+      id={id}
+      className='px-2 text-sm leading-body break-words whitespace-pre-wrap text-[var(--text-muted)]'
+    >
       {children}
     </p>
   )
@@ -327,8 +330,8 @@ interface ChipModalHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Header row with optional leading icon, title, and a trailing close button.
- * Always renders an inset divider below the title to match the panel's rhythm.
+ * Header row with optional leading icon, title, and a trailing close button, on
+ * the dialog's 24px inset.
  */
 const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
   (
@@ -346,7 +349,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
     const dismissDisabled = useModalDismissDisabled()
     return (
       <div ref={ref} className={cn('flex flex-col', className)} {...props}>
-        <div className='flex min-w-0 items-center justify-between gap-2 px-4 pt-4'>
+        <div className='flex min-w-0 items-center justify-between gap-4 px-6 pt-6'>
           <div className='flex min-w-0 items-center gap-2'>
             {Icon ? <Icon className={chipContentIconClass} /> : null}
             {typeof children === 'string' || typeof children === 'number' ? (
@@ -361,16 +364,15 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
           <Button
             type='button'
             variant='quiet'
-            size='icon-sm'
+            size='icon'
             onClick={onClose}
             disabled={closeDisabled || dismissDisabled}
-            className='-mr-1'
+            className='-my-1 -mr-1.5'
           >
             <X className='size-4' />
             <span className='sr-only'>{closeAriaLabel}</span>
           </Button>
         </div>
-        <ChipModalSeparator className='mt-3' />
       </div>
     )
   }
@@ -462,7 +464,9 @@ const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
       data-chip-modal-body=''
       className={cn(
         'flex min-h-0 flex-1 flex-col',
-        fullBleed ? 'overflow-hidden' : 'gap-4 overflow-x-hidden overflow-y-auto px-2 pt-4 pb-4.5',
+        fullBleed
+          ? 'mt-6 overflow-hidden'
+          : 'gap-5 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-6',
         className
       )}
       {...props}
@@ -746,7 +750,7 @@ function ChipModalField(props: ChipModalFieldProps) {
     props.type === 'file' ||
     props.type === 'emails'
   const label = (
-    <Label htmlFor={associatesLabel ? id : undefined} className='pl-0.5'>
+    <Label htmlFor={associatesLabel ? id : undefined} className='pl-0.5 text-control font-medium'>
       {title}
       {required && (
         <span aria-hidden className='ml-0.5 text-[var(--text-error)]'>
@@ -758,7 +762,7 @@ function ChipModalField(props: ChipModalFieldProps) {
 
   return (
     <div
-      className={cn('flex flex-col gap-[9px]', flush ? 'px-0' : 'px-2', className)}
+      className={cn('flex flex-col gap-2', flush ? 'px-0' : 'px-2', className)}
       data-chip-modal-enter-owner={
         props.type === 'custom' && props.submitOnEnter === false ? '' : undefined
       }
@@ -1120,7 +1124,7 @@ function ChipModalFileControl({
         if (isInteractive) emitFiles(event.dataTransfer.files)
       }}
       className={cn(
-        'flex w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-2.5 text-center outline-hidden transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--surface-4)] hover-hover:border-[var(--surface-7)]',
+        'flex w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-2.5 text-center outline-hidden transition-colors disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[var(--surface-4)] hover-hover:border-[var(--surface-7)]',
         isDragging && 'border-[var(--surface-7)]'
       )}
     >
@@ -1297,10 +1301,9 @@ function ChipModalFooterShell({
 }) {
   return (
     <div className='flex flex-col' data-chip-modal-default-policy={defaultAction}>
-      <ChipModalSeparator />
       <div
         className={cn(
-          'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-popup)] px-4 pt-2 pb-2',
+          'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-popup)] px-6 pb-6',
           leftSlot ? 'justify-between' : 'justify-end'
         )}
       >
@@ -1323,6 +1326,7 @@ function renderFooterSlotAction(action: ChipModalFooterSlotAction): React.ReactN
       type={action.type ?? 'button'}
       form={action.type === 'submit' ? action.form : undefined}
       variant={action.variant}
+      size='md'
       leftAdornment={action.leftAdornment}
       onClick={action.type === 'submit' ? undefined : action.onClick}
       disabled={action.disabled}
@@ -1386,6 +1390,7 @@ function ChipModalFooter({
     >
       {hideCancel ? null : (
         <Chip
+          size='md'
           onClick={onCancel}
           disabled={cancelDisabled || dismissDisabled}
           data-chip-modal-dismiss-action=''

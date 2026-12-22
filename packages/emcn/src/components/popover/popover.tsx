@@ -66,7 +66,7 @@ type PopoverColorScheme = 'default' | 'inverted'
  */
 const STYLES = {
   /** Base classes shared by all interactive items */
-  itemBase: `${MENU_STYLES.rowLayout} cursor-pointer disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed`,
+  itemBase: `${MENU_STYLES.rowLayout} cursor-pointer disabled:pointer-events-none disabled:opacity-40 disabled:cursor-not-allowed`,
 
   /** Content container */
   content: `${MENU_STYLES.surface} ${MENU_STYLES.padding}`,
@@ -649,7 +649,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
           STYLES.size[size].item,
           getItemStateClasses(colorScheme, !!isActive),
           suppressHover && 'hover-hover:bg-transparent!',
-          disabled && 'pointer-events-none cursor-not-allowed opacity-50',
+          disabled && 'pointer-events-none cursor-not-allowed opacity-40',
           className
         )}
         role={showCheck === undefined ? 'menuitem' : 'menuitemcheckbox'}

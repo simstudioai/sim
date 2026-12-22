@@ -446,13 +446,13 @@ const ModalOverlay = React.forwardRef<
 ModalOverlay.displayName = 'ModalOverlay'
 
 /**
- * Modal size variants with responsive viewport-based sizing.
- * Each size uses viewport units with sensible min/max constraints.
+ * Modal size variants with responsive viewport-based sizing: the platform's
+ * 440 / 560 / 760px dialogs, plus 800px and the 1200px dashboard width.
  */
 const MODAL_SIZES = {
   sm: 'w-[90vw] max-w-[440px]',
-  md: 'w-[90vw] max-w-[500px]',
-  lg: 'w-[90vw] max-w-[600px]',
+  md: 'w-[90vw] max-w-[560px]',
+  lg: 'w-[90vw] max-w-[760px]',
   xl: 'w-[90vw] max-w-[800px]',
   full: 'w-[95vw] max-w-[1200px]',
 } as const
@@ -626,7 +626,7 @@ const ModalContent = React.forwardRef<
             className={cn(
               'pointer-events-auto flex max-h-[84vh] flex-col text-small max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
               !bare &&
-                'overflow-hidden rounded-2xl bg-[var(--surface-popup)] shadow-overlay ring-[length:var(--border-width)] ring-[var(--border)]',
+                'overflow-hidden rounded-2xl bg-[var(--surface-popup)] shadow-overlay ring-[length:var(--border-width)] ring-[var(--border-control)]',
               ANIMATION_CLASSES,
               // Times only the open/close animation. `duration-200` would also set a transition
               // duration, turning the readiness `visibility` flip into a transition that keeps the

@@ -27,8 +27,10 @@ interface SectionProps {
 }
 
 /**
- * A titled group: a muted header with optional actions, then a list of buttons or
- * {@link ActivityRow}s 2px apart, 8px below the header. A section always renders, even empty:
+ * A titled group: a header (14px medium body ink on a page, the muted caption in the
+ * sidebar) with optional actions, then a list of buttons or
+ * {@link ActivityRow}s 2px apart. On a page the header is 28px tall and 4px above them; in
+ * the sidebar, 8px. A section always renders, even empty:
  * its `empty` line stands where the first row would.
  */
 export function Section({
@@ -64,14 +66,19 @@ export function Section({
     )
 
   return (
-    <section aria-labelledby={headingId} className='@container/section flex min-w-0 flex-col gap-2'>
+    <section
+      aria-labelledby={headingId}
+      className={cn('@container/section flex min-w-0 flex-col', size === 'sm' ? 'gap-2' : 'gap-1')}
+    >
       <div
         className={cn(
-          'flex items-center gap-0.5 pl-2 text-[var(--text-muted)]',
-          size === 'sm' ? 'h-[18px] text-caption leading-[18px]' : 'h-5 text-sm'
+          'flex items-center gap-0.5',
+          size === 'sm'
+            ? 'h-[18px] pl-2 text-caption leading-[18px] text-[var(--text-muted)]'
+            : 'h-7 px-2 text-sm font-medium text-[var(--text-primary)]'
         )}
       >
-        <h2 id={headingId} className='m-0 min-w-0 flex-1 truncate font-normal text-inherit'>
+        <h2 id={headingId} className='m-0 min-w-0 flex-1 truncate text-inherit'>
           {label}
         </h2>
         {actions != null && (

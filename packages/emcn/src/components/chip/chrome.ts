@@ -1,12 +1,19 @@
-/** The filled FILL (surface only, no border) — used by the borderless `filled` chip variant. */
+/**
+ * The quiet tint fill (`--surface-5` light / `--surface-4` dark), surface only: a
+ * segmented control's track, a source chip, the adaptive bulk-action button.
+ */
 export const chipFilledFillTokens = 'bg-[var(--surface-5)] dark:bg-[var(--surface-4)]'
 /**
- * The filled surface WITH a `--border` border, for chip FIELDS ({@link ChipInput},
- * {@link ChipTextarea}). The `filled` chip variant itself is borderless
- * ({@link chipFilledFillTokens}); pill triggers (`ChipDropdown`/
- * `ChipDatePicker`) opt into the border via `TRIGGER_BORDER_CLASS`.
+ * A field's fill: the reading surface (white light, `#1c1c1c` dark). The `filled`
+ * chip variant (dropdown and date triggers) uses it alone; the trigger adds the
+ * control edge through `TRIGGER_BORDER_CLASS`.
  */
-const chipFilledSurfaceTokens = `border border-[var(--border)] ${chipFilledFillTokens}`
+export const chipFieldFillTokens = 'bg-[var(--surface-2)]'
+/**
+ * A field's surface WITH its control edge (`--border-control`), for chip FIELDS
+ * ({@link ChipInput}, {@link ChipTextarea}).
+ */
+const chipFieldSurfaceTokens = `border border-[var(--border-control)] ${chipFieldFillTokens}`
 /**
  * The primary chip fill at rest — the solid `--surface-primary` ink with inverse
  * text; the token mirrors itself in dark mode. `chipVariants`' `primary` variant
@@ -16,33 +23,33 @@ const chipFilledSurfaceTokens = `border border-[var(--border)] ${chipFilledFillT
  */
 export const chipPrimaryFillTokens = 'bg-[var(--surface-primary)] text-[var(--text-inverse)]'
 /**
- * The one keyboard focus ring: a 2px Sim-blue outline drawn inside the control's
- * box, shown only for keyboard focus. Every button-like control (Chip, Button,
- * tabs, segments, rows, a badge's remove button) uses it; text fields mark
- * focus with their caret instead.
+ * The one keyboard focus ring: a 2px `--focus-ring` outline (30% ink light, the
+ * accent dark) drawn inside the control's box, shown only for keyboard focus.
+ * Every button-like control (Chip, Button, tabs, segments, rows, a badge's remove
+ * button) uses it; text fields mark focus with their caret instead.
  */
 export const focusRingClass =
-  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]'
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]'
 /**
  * {@link focusRingClass} drawn outside the box, for controls too small to hold an
  * inset ring: a switch, a checkbox, a slider thumb, an inline info glyph.
  */
 export const focusRingOutsetClass =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-blue)]'
-/** The default chip corner radius. `chipVariants`' `shape: 'round'` swaps it for `rounded-full`. */
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]'
+/** The default chip corner radius, the control's 8px. `chipVariants`' `shape: 'round'` swaps it for `rounded-full`. */
 export const chipRadiusClass = 'rounded-lg'
-/** Filled surface shared by the chip text fields ({@link ChipInput}, {@link ChipTextarea}) — aligned with `Chip` / `ChipDropdown`. */
-export const chipFieldSurfaceClass = `${chipRadiusClass} ${chipFilledSurfaceTokens} transition-colors`
+/** The field surface shared by the chip text fields ({@link ChipInput}, {@link ChipTextarea}) — aligned with `Chip` / `ChipDropdown`. */
+export const chipFieldSurfaceClass = `${chipRadiusClass} ${chipFieldSurfaceTokens} transition-colors`
 /**
  * The raised "border + drop shadow" ring of the `border-shadow` chip variant: the
- * hairline drawn as a ring (so it follows `--border-width` and `--border`) plus
+ * control edge drawn as a ring (so it follows `--border-width` and `--border-control`) plus
  * the `--shadow-subtle` lift, in both light and dark. Single source for the
  * variant ({@link chipVariants}), the chosen segment of a segmented control, and
  * any non-chip surface that must read as the same raised card — compose it with
  * `rounded-lg` + a fill rather than re-deriving the shadow literal.
  */
 export const chipBorderShadowRing =
-  'shadow-[0_0_0_var(--border-width)_var(--border),var(--shadow-subtle)]'
+  'shadow-[0_0_0_var(--border-width)_var(--border-control),var(--shadow-subtle)]'
 /**
  * Typography shared by the chip text fields — normal weight, `--text-body`, muted
  * placeholder, no focus outline.
@@ -57,12 +64,12 @@ export const chipFieldTextClass =
   'text-[var(--text-body)] text-sm [letter-spacing:inherit] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
 
 /**
- * Icon↔label gap of the canonical chip-content row — the icon↔label pair inside
- * a chip pill. Single source for `chipVariants`' base gap and for any non-chip
+ * Icon↔label gap of the canonical chip-content row (6px) — the icon↔label pair
+ * inside a chip pill. Single source for `chipVariants`' base gap and for any non-chip
  * surface that must visually match chip content (e.g. resource table cells).
  * Like every token in this module, never re-derive the literal; import it.
  */
-export const chipContentGap = 'gap-2'
+export const chipContentGap = 'gap-1.5'
 
 /**
  * Chip pill geometry minus its corner radius — height, centering, gap, padding,

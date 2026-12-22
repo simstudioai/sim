@@ -15,7 +15,7 @@ export function Spinner({ className }: SpinnerProps) {
     <span
       aria-hidden='true'
       className={cn(
-        'block size-[14px] shrink-0 animate-spin rounded-full border-2 border-[var(--border)]/50 border-t-current text-[var(--text-primary)] [animation-duration:800ms] motion-reduce:animate-none',
+        'block size-[14px] shrink-0 animate-spin rounded-full border-2 border-[var(--border)] border-t-current text-[var(--text-primary)] [animation-duration:800ms] motion-reduce:animate-none',
         className
       )}
     />

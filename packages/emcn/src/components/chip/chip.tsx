@@ -20,7 +20,7 @@ import {
   chipBorderShadowRing,
   chipContentIconClass,
   chipContentLabelClass,
-  chipFilledFillTokens,
+  chipFieldFillTokens,
   chipGeometryUnroundedClass,
   chipHoverSurfaceClass,
   chipPrimaryFillTokens,
@@ -29,7 +29,7 @@ import {
 } from './chrome'
 
 /**
- * 30px pill — the platform's most common chrome pattern.
+ * The 30px chip, and the 32px button for its button-like variants — the platform's most common chrome pattern.
  *
  * Render targets:
  * - {@link Chip} → `<button>`
@@ -39,9 +39,9 @@ import {
  * @remarks
  * The implicit **default** variant is the bare pill — transparent, `--surface-hover` on hover, the shared `focusRingClass` on keyboard focus. Omit `variant`
  * to get it (shadcn-style); never write `variant='default'`. Named variants:
- * `filled` (`--surface-5` light / `--surface-4` dark fill, `--surface-hover` layered over it on hover) — a borderless surface reserved for
+ * `filled` (the field fill, `--surface-2`, with `--surface-hover` layered over it on hover) — a borderless surface reserved for
  * chip FIELDS/TRIGGERS ({@link ChipInput}/{@link ChipDropdown}/{@link ChipDatePicker}), **never `Chip`
- * itself**; those triggers add the `--border` outline themselves via `TRIGGER_BORDER_CLASS`;
+ * itself**; those triggers add the `--border-control` edge themselves via `TRIGGER_BORDER_CLASS`;
  * `primary` (`--surface-primary` fill), `destructive` (`--destructive-fill` under white text, AA in both themes), `border-shadow` (raised card-like surface),
  * `border` (the `border-shadow` shadow ring on a transparent surface — an outline drawn purely via box-shadow,
  * no CSS border, no fill); outline (a true border with no shadow or hover fill).
@@ -72,36 +72,49 @@ import {
  * {@link chipHoverSurfaceClass}.
  */
 const chipVariants = cva(
-  `group cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
+  `group cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} transition-colors disabled:cursor-not-allowed disabled:opacity-40 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
   {
     variants: {
       variant: {
         default: '',
-        filled: chipFilledFillTokens,
+        filled: chipFieldFillTokens,
         primary: `${chipPrimaryFillTokens} hover-hover:bg-[var(--surface-primary-hover)]`,
         destructive: 'bg-[var(--destructive-fill)] text-[var(--white)] hover-hover:brightness-106',
         'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-hover)]`,
         border: `${chipBorderShadowRing} ${chipHoverSurfaceClass}`,
         outline:
-          'border border-[var(--border)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border)_80%,var(--text-secondary))]',
+          'border border-[var(--border-control)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border-control)_80%,var(--text-secondary))]',
       },
       shape: { default: '', round: 'rounded-full' },
       active: { true: '', false: '' },
       fullWidth: { true: 'flex w-full', false: 'inline-flex' },
-      /** `sm` is the platform's small control: 24px tall, caption text, a 14px icon. */
-      size: { default: '', sm: 'h-[24px] px-1.5 text-caption' },
+      /**
+       * `default` is the 30px chip (a row, a filter, a picker trigger, a quiet action);
+       * `md` the 32px button (13px control type, 10px inline padding), which every
+       * button-like variant (`primary`, `destructive`, `border-shadow`, `border`,
+       * `outline`) takes unless a size is passed; `sm` the 24px small control
+       * (caption text, a 14px icon).
+       */
+      size: {
+        default: '',
+        md: 'h-8 gap-1.5 px-2.5 text-control',
+        sm: 'h-[24px] px-1.5 text-caption',
+      },
       /** A square, icon-only chip at the chip's height. Requires an `aria-label`. */
       iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
       edge: { none: '', start: '', end: '' },
     },
     compoundVariants: [
-      { shape: 'default', size: 'default', className: chipRadiusClass },
-      /** The small control takes the small radius, like `Button size='icon-sm'`. */
-      { shape: 'default', size: 'sm', className: 'rounded-sm' },
+      { shape: 'default', size: ['default', 'md'], className: chipRadiusClass },
+      /** The small control takes an item's 6px radius. */
+      { shape: 'default', size: 'sm', className: 'rounded-md' },
       { iconOnly: true, size: 'default', className: 'w-[30px]' },
+      { iconOnly: true, size: 'md', className: 'w-8' },
       { iconOnly: true, size: 'sm', className: 'w-[24px]' },
       { iconOnly: false, size: 'default', edge: 'start', className: '-ml-2' },
       { iconOnly: false, size: 'default', edge: 'end', className: '-mr-2' },
+      { iconOnly: false, size: 'md', edge: 'start', className: '-ml-2.5' },
+      { iconOnly: false, size: 'md', edge: 'end', className: '-mr-2.5' },
       { iconOnly: false, size: 'sm', edge: 'start', className: '-ml-1.5' },
       { iconOnly: false, size: 'sm', edge: 'end', className: '-mr-1.5' },
       {
@@ -142,6 +155,16 @@ const CHIP_MOBILE_ICON_ONLY_CLASS =
  * the `active` prop, not a variant.
  */
 type ChipVariant = 'primary' | 'destructive' | 'border-shadow' | 'border' | 'outline'
+
+type ChipSize = NonNullable<VariantProps<typeof chipVariants>['size']>
+
+/**
+ * The size a chip renders at: the one passed, else the 32px button (`md`) for a
+ * button-like variant and the 30px chip for the bare one.
+ */
+function resolveChipSize(variant: ChipVariant | undefined, size: ChipSize | null | undefined) {
+  return size ?? (variant ? 'md' : 'default')
+}
 
 interface ChipBaseProps extends Omit<VariantProps<typeof chipVariants>, 'variant'> {
   variant?: ChipVariant
@@ -184,6 +207,8 @@ function ChipContent({
   )
   const labelClass = cn(
     chipContentLabelClass,
+    size === 'md' && 'text-control',
+    size === 'sm' && 'text-caption',
     hasTrailing && 'flex-1',
     isInverse && 'text-current',
     mobileIconOnly && 'max-md:sr-only'
@@ -237,6 +262,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
     (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
     ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
   )
+  const resolvedSize = resolveChipSize(variant, size)
   return (
     <MobileTouchTarget
       enabled={compactOnMobile || Boolean(mobileCompact)}
@@ -247,7 +273,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
         ref={ref}
         type={type ?? 'button'}
         className={cn(
-          chipVariants({ variant, shape, active, fullWidth, size, iconOnly, edge }),
+          chipVariants({ variant, shape, active, fullWidth, size: resolvedSize, iconOnly, edge }),
           (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
           compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
           className
@@ -256,7 +282,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
       >
         <ChipContent
           variant={variant}
-          size={size}
+          size={resolvedSize}
           leftIcon={leftIcon}
           leftAdornment={leftAdornment}
           rightIcon={rightIcon}
@@ -305,6 +331,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
     (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
     ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
   )
+  const resolvedSize = resolveChipSize(variant, size)
   return (
     <MobileTouchTarget
       enabled={compactOnMobile || Boolean(mobileCompact)}
@@ -314,7 +341,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
       <Link
         ref={ref}
         className={cn(
-          chipVariants({ variant, shape, active, fullWidth, size, iconOnly, edge }),
+          chipVariants({ variant, shape, active, fullWidth, size: resolvedSize, iconOnly, edge }),
           (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
           compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
           className
@@ -323,7 +350,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
       >
         <ChipContent
           variant={variant}
-          size={size}
+          size={resolvedSize}
           leftIcon={leftIcon}
           leftAdornment={leftAdornment}
           rightIcon={rightIcon}
@@ -338,12 +365,12 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
 })
 
 /**
- * 1px border applied to `filled` and default chip triggers to read as
+ * The control edge applied to `filled` and default chip triggers to read as
  * interactive form controls rather than static pills. Omitted on `primary`,
  * `destructive`, and `border-shadow` variants which carry their own surface
  * treatment.
  */
-export const TRIGGER_BORDER_CLASS = 'border border-[var(--border)]'
+export const TRIGGER_BORDER_CLASS = 'border border-[var(--border-control)]'
 
 export { Chip, ChipLink, chipVariants }
 export type { ChipProps }

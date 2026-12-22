@@ -723,9 +723,9 @@ interface ShortcutProps {
  * ```
  */
 const Shortcut = ({ keys, className, children }: ShortcutProps) => (
-  <span className={cn('flex items-center gap-2', className)}>
+  <span className={cn('flex items-center gap-4', className)}>
     {children && <span>{children}</span>}
-    <span className='opacity-70'>{keys}</span>
+    <span className='font-mono text-xs text-[var(--tooltip-kbd)]'>{keys}</span>
   </span>
 )
 Shortcut.displayName = 'Tooltip.Shortcut'

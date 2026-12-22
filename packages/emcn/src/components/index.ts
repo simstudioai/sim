@@ -23,6 +23,7 @@ export {
   chipPrimaryFillTokens,
   chipRadiusClass,
   disclosureChevronClass,
+  focusRingClass,
 } from './chip/chrome'
 export { ChipButtonGroup, ChipButtonGroupItem } from './chip-button-group/chip-button-group'
 export { ChipCombobox } from './chip-combobox/chip-combobox'

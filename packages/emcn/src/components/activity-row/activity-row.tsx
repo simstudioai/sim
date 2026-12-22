@@ -7,7 +7,7 @@ import { focusRingClass } from '../chip/chrome'
 import { OverflowText } from '../overflow-text/overflow-text'
 
 interface ActivityRowBaseProps {
-  /** The 16px mark on the title's line: an icon or a logo. */
+  /** The mark on the title's line, an icon or a logo: 16px, or 24px at `comfortable` density. */
   leading?: ReactNode
   title: string
   /** The muted second line. A string fades when clipped; a node renders as given. */
@@ -18,7 +18,10 @@ interface ActivityRowBaseProps {
   textMetadata?: ReactNode
   /** Unavailable: the title takes muted ink and a selectable row stops being a target. */
   disabled?: boolean
-  /** `comfortable` for a settings list, where each row is a resource rather than a line of activity. */
+  /**
+   * `comfortable` for a settings list, where each row is a resource rather than a line of
+   * activity: a 48px row whose `leading` is a 24px brand mark in a 32px slot.
+   */
   density?: 'regular' | 'comfortable'
 }
 
@@ -53,14 +56,15 @@ type ActivityTarget =
 
 type ActivityRowProps = ActivityRowBaseProps & ActivityTarget
 
-const ROW_CLASS = `flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent p-2 text-left text-[var(--text-primary)] text-sm no-underline ${focusRingClass} disabled:cursor-not-allowed`
+const ROW_CLASS = `flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-2 text-left text-[var(--text-primary)] text-control no-underline ${focusRingClass} disabled:cursor-not-allowed`
 
 function isAbsoluteHref(href: string) {
   return /^https?:\/\//i.test(href)
 }
 
 /**
- * The activity row: a 16px mark on the title's line, the title over its muted detail 2px apart,
+ * The activity row: a 16px mark on the title's line, the 13/18 medium title over its muted 12/16
+ * detail 4px apart,
  * and trailing text or buttons centered against both lines. Rendered as a list item, so it sits
  * inside a {@link Section}.
  */
@@ -89,15 +93,27 @@ export function ActivityRow({
         )}
       >
         {leading != null && (
-          <span className='flex h-5 min-w-4 shrink-0 items-center justify-center text-[var(--text-icon)] [&>img]:size-4 [&>svg]:size-4'>
+          <span
+            className={cn(
+              'flex shrink-0 items-center justify-center text-[var(--text-icon)]',
+              density === 'comfortable'
+                ? 'size-8 [&>img]:size-6 [&>svg]:size-6'
+                : 'h-5 min-w-4 [&>img]:size-4 [&>svg]:size-4'
+            )}
+          >
             {leading}
           </span>
         )}
-        <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-0.5'>
+        <span
+          className={cn(
+            'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]',
+            density === 'comfortable' ? 'gap-0.5' : 'gap-1'
+          )}
+        >
           <OverflowText
             label={title}
             className={cn(
-              'text-sm',
+              'text-control font-medium',
               disabled ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
             )}
             focusTarget={interactive ? 'nearest-interactive' : undefined}
@@ -106,10 +122,10 @@ export function ActivityRow({
             (typeof detail === 'string' && !wrapDetail ? (
               <OverflowText
                 label={detail}
-                className='text-caption leading-[18px] text-[var(--text-muted)]'
+                className='text-caption leading-4 text-[var(--text-muted)]'
               />
             ) : (
-              <span className='min-w-0 text-caption leading-[18px] text-[var(--text-muted)]'>
+              <span className='min-w-0 text-caption leading-4 text-[var(--text-muted)]'>
                 {detail}
               </span>
             ))}
@@ -129,14 +145,14 @@ export function ActivityRow({
   )
   const rowClass = cn(
     ROW_CLASS,
-    density === 'comfortable' && 'min-h-14',
+    density === 'comfortable' && 'min-h-12 py-1.5',
     readOnly && 'cursor-default flex-wrap'
   )
 
   return (
     <li
       className={cn(
-        'flex min-w-0 list-none rounded-md transition-colors',
+        'flex min-w-0 list-none rounded-lg transition-colors',
         interactive && 'hover-hover:bg-[var(--surface-hover)]'
       )}
     >

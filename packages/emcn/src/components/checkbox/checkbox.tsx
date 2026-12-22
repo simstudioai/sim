@@ -23,10 +23,10 @@ import { focusRingOutsetClass } from '../chip/chrome'
 const checkboxVariants = cva(
   [
     'relative peer flex shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
-    'border-[var(--border)] bg-transparent',
+    'border-[var(--border-control)] bg-transparent',
     'before:absolute before:inset-[-12px] before:content-[""]',
     focusRingOutsetClass,
-    'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+    'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40',
     'data-[state=checked]:border-[var(--surface-primary)] data-[state=checked]:bg-[var(--surface-primary)]',
     'data-[state=indeterminate]:border-[var(--surface-primary)] data-[state=indeterminate]:bg-[var(--surface-primary)]',
   ].join(' '),

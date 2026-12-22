@@ -20,7 +20,7 @@ export interface ComposerSubmitButtonProps extends Omit<
 }
 
 /**
- * The one round send/stop action at the end of every composer and search field: a 30px
+ * The one round send/stop action at the end of every composer and search field: a 28px
  * primary circle with the up arrow, or the stop square while a run is in progress.
  * `disabled` blocks the click without dimming, so a populated composer keeps its look while
  * a run elsewhere holds submission. The circle keeps its size when touch enlarges the target.
@@ -60,7 +60,7 @@ export const ComposerSubmitButton = forwardRef<HTMLButtonElement, ComposerSubmit
       >
         <span
           className={cn(
-            'flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--surface-primary)] text-[var(--text-inverse)] transition-colors',
+            'flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-primary)] text-[var(--text-inverse)] transition-colors',
             active ? 'group-hover/composer-submit:bg-[var(--surface-primary-hover)]' : 'opacity-40'
           )}
         >

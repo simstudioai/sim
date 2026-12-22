@@ -450,7 +450,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
               placeholder={hasItems ? placeholderWithTags : placeholder}
               size={hasItems ? placeholderWithTags?.length || 10 : placeholder?.length || 12}
               className={cn(
-                'appearance-none border-none bg-transparent align-middle font-sans outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50',
+                'appearance-none border-none bg-transparent align-middle font-sans outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40',
                 inputValue.trim()
                   ? 'absolute top-0 left-0 size-full p-0 text-sm leading-5 text-inherit'
                   : 'h-5 w-auto min-w-0 p-0 text-sm leading-5 text-[var(--text-body)]',

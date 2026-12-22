@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { CHART_PADDING, type ChartPadding } from './geometry'
 
 const CHART_TOOLTIP_CLASSES =
-  'pointer-events-none absolute rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] px-2 py-1.5 text-xs shadow-medium'
+  'pointer-events-none absolute rounded-xl border border-[var(--border-control)] bg-[var(--surface-popup)] px-2 py-1.5 text-xs shadow-medium'
 
 interface PositionChartTooltipArgs {
   anchorX: number

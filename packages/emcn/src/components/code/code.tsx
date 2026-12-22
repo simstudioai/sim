@@ -607,7 +607,7 @@ export function getCodeEditorProps(options?: {
       'leading-[21px] outline-hidden focus:outline-hidden',
       'min-h-[106px]',
       // Streaming/disabled states
-      (isStreaming || disabled) && 'cursor-not-allowed opacity-50'
+      (isStreaming || disabled) && 'cursor-not-allowed opacity-40'
     ),
     textareaClassName: cn(
       // Reset browser defaults

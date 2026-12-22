@@ -7,14 +7,16 @@ import { extendTailwindMerge } from 'tailwind-merge'
  * anything v4 added or renamed.
  *
  * The `font-size` extension teaches the merger that Sim's own type scale keys
- * are font sizes, not colours — without it `text-small` and `text-sm` do not
- * conflict, so a component that sets one while a consumer passes the other
+ * are font sizes, not colours (and its leading and radius keys likewise) —
+ * without it `text-small` and `text-sm` do not conflict, so a component that sets one while a consumer passes the other
  * emits both and CSS source order decides instead of the caller.
  */
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
-      'font-size': [{ text: ['micro', 'caption', 'small', 'md'] }],
+      'font-size': [{ text: ['micro', 'caption', 'control', 'small', 'md'] }],
+      leading: [{ leading: ['body'] }],
+      rounded: [{ rounded: ['card', 'composer'] }],
     },
   },
 })

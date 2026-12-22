@@ -448,9 +448,12 @@ function SingleCalendarView({
       <button
         type='button'
         onClick={goToToday}
-        className={cn(chipVariants({ variant: 'filled', fullWidth: true }), 'mt-1 justify-center')}
+        className={cn(
+          chipVariants({ variant: 'border-shadow', size: 'md', fullWidth: true }),
+          'mt-1 justify-center'
+        )}
       >
-        <span className={chipContentLabelClass}>Today</span>
+        <span className={cn(chipContentLabelClass, 'text-control')}>Today</span>
       </button>
     </div>
   )

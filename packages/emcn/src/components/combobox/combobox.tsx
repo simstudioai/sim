@@ -27,7 +27,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../po
 import { Spinner } from '../spinner/spinner'
 
 const comboboxVariants = cva(
-  'flex w-full rounded-md border border-[var(--border)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
+  'flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40 max-md:pointer-coarse:min-h-11',
   {
     variants: {
       variant: {
@@ -813,7 +813,7 @@ const Combobox = memo(
               'relative cursor-pointer text-[var(--text-body)] select-none',
               MENU_STYLES.sizes[size ?? 'md'].className,
               isSelected ? chipActiveSurfaceClass : isHighlighted && 'bg-[var(--surface-hover)]',
-              option.disabled && 'cursor-not-allowed opacity-50'
+              option.disabled && 'cursor-not-allowed opacity-40'
             )}
           >
             {option.iconElement
@@ -879,7 +879,7 @@ const Combobox = memo(
                       <div
                         className={cn(
                           'pointer-events-none absolute top-0 right-[42px] bottom-0 left-0 flex items-center bg-transparent px-2 py-1.5 font-sans text-sm max-md:pointer-coarse:text-md',
-                          disabled && 'opacity-50'
+                          disabled && 'opacity-40'
                         )}
                       >
                         {overlayContent ? (
@@ -933,7 +933,7 @@ const Combobox = memo(
                     className={cn(
                       comboboxVariants({ variant, size }),
                       'relative cursor-pointer items-center justify-between',
-                      disabled && 'cursor-not-allowed opacity-50',
+                      disabled && 'cursor-not-allowed opacity-40',
                       className
                     )}
                     onClick={handleToggle}
@@ -1126,7 +1126,7 @@ const Combobox = memo(
                                   isSelected
                                     ? chipActiveSurfaceClass
                                     : isHighlighted && 'bg-[var(--surface-hover)]',
-                                  option.disabled && 'cursor-not-allowed opacity-50'
+                                  option.disabled && 'cursor-not-allowed opacity-40'
                                 )}
                               >
                                 {option.iconElement

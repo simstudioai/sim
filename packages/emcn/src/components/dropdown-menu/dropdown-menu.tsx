@@ -284,7 +284,7 @@ DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
  * is how the `@`-mention list drifted to its own gap, radius, height and text size.
  * Compose this instead of restating the literals.
  */
-export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
+export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
 
 /** Large rows match the sidebar's chip geometry without changing menu behavior. */
 const dropdownMenuItemVariants = cva(dropdownMenuRowClass, {
@@ -456,7 +456,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
       className
     )}
     checked={checked}
@@ -479,7 +479,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
       className
     )}
     {...props}

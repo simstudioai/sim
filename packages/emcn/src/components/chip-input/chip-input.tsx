@@ -92,7 +92,7 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
           chipGeometryClass,
           chipFieldSurfaceClass,
           error && 'border-[var(--text-error)]',
-          disabled && 'opacity-50',
+          disabled && 'opacity-40',
           className
         )}
       >
