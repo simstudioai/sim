@@ -1292,6 +1292,22 @@ describe('places', () => {
     expect(JSON.stringify(await db.select().from(assistantSourceItem))).not.toContain('hunter2')
   })
 
+  it('carry a Confluence space description as Confluence gives it', async () => {
+    const ada = await addConfluence()
+    confluence.spaces = [
+      {
+        id: '5',
+        key: 'HR',
+        name: 'HR',
+        description: { plain: { value: 'People team', representation: 'plain' } },
+      },
+    ] as typeof confluence.spaces
+    await list(ada)
+    expect([...memory.places.values()].map(({ meta }) => meta)).toEqual([
+      { description: 'People team' },
+    ])
+  })
+
   it('carry only the details the memory keeps of them', async () => {
     const ada = await addLinear()
     linear.addTeam({
@@ -1524,6 +1540,70 @@ describe('delivering to the memory service', () => {
     const app = capacity.leases.filter(({ providerId }) => providerId.includes('atlassian'))
     expect(app).toHaveLength(2)
     expect(new Set(app.map(({ providerId, scope }) => `${providerId}/${scope}`)).size).toBe(1)
+  })
+
+  it('keeps trying to take away what the memory refused to', async () => {
+    const ada = await addConfluence()
+    const page = confluence.add({ id: 'plans', readers: [ada.credentialId] })
+    confluence.add({ id: 'other', readers: [ada.credentialId] })
+    await list(ada)
+    await refresh()
+    page.readers = []
+    memory.refuse = ({ action }) => action === 'remove'
+    await list(ada)
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['other', 'plans'])
+    memory.refuse = undefined
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61 * 60_000 })
+    try {
+      await refresh()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['other'])
+  })
+
+  it('holds everything of a source that the provider asked to wait', async () => {
+    const ada = await addConfluence()
+    for (const id of ['x', 'y']) confluence.add({ id, readers: [ada.credentialId] })
+    await list(ada)
+    confluence.refuse = ({ url }) =>
+      /\/pages\/[xy]$/.test(url.pathname)
+        ? Response.json(
+            { message: 'Rate limited' },
+            { status: 429, headers: { 'Retry-After': '120' } }
+          )
+        : undefined
+    await refreshDueItems(Date.now() + 60_000)
+    const documents = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.isDocument, true))
+    expect(documents).toHaveLength(2)
+    for (const { refreshAt } of documents)
+      expect(refreshAt?.getTime()).toBeGreaterThan(Date.now() + 100_000)
+  })
+
+  it('waits to be reconnected when the provider refuses it for a scope it lacks', async () => {
+    const ada = await addDrive()
+    drive.addFolder({ id: 'f', readers: [ada.credentialId] })
+    /** One refusal short of what a connection is given before it waits to be reconnected. */
+    await db.update(assistantSourceAccount).set({ failureCount: 2 })
+    drive.refuse = () =>
+      Response.json(
+        {
+          error: {
+            code: 403,
+            message: 'Request had insufficient authentication scopes.',
+            status: 'PERMISSION_DENIED',
+          },
+        },
+        { status: 403 }
+      )
+    await list(ada)
+    drive.refuse = undefined
+    const [row] = await db.select().from(assistantSourceAccount)
+    expect(row.status).toBe('paused')
   })
 
   it('links a Confluence page at its own address', async () => {

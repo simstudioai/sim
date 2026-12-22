@@ -41,6 +41,9 @@ interface ProviderRefusal {
 }
 
 const RATE_LIMITED = /rate.?limit|abuse detection|too many requests/i
+/** How providers word a refusal for a scope the connection was not granted. */
+const SCOPE_MISSING =
+  /insufficient[\s_-]*(?:authentication[\s_-]*)?scopes?|scope[\s_-]*insufficient|missing[\s_-]*scope|scope does not match/i
 
 /**
  * What a provider's refusal says. Some answer 403, and Linear 400, to a caller over its limit, so
@@ -60,7 +63,9 @@ export function refused(
       message,
       retryAfterMs === undefined ? undefined : Math.min(retryAfterMs, MAX_PROVIDER_WAIT_MS)
     )
-  if (status === 401) return new SourceCallError('unauthorized', message)
+  /** A connection missing a scope is reconnected, not taken as unable to see one item. */
+  if (status === 401 || (status === 403 && SCOPE_MISSING.test(said)))
+    return new SourceCallError('unauthorized', message)
   if (status === 403 || status === 404 || status === 410 || goneMessage?.test(message))
     return new SourceCallError('gone', message)
   return new SourceCallError('failed', message)

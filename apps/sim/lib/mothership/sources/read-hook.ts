@@ -15,7 +15,7 @@ import { inheritsAccess, keepsDocuments, type SourceProvider } from '@/lib/mothe
 /** A connection the crawler isn't bound to is remembered briefly, so its reads cost no query. */
 const notBound = new LRUCache<string, true>({ max: 50_000, ttl: 60_000 })
 
-/** Whether a connection reaches a tenant a read named, by connection and tenant. */
+/** Whether a connection reaches a tenant a read named, by connection, account and tenant. */
 const reaches = new LRUCache<string, boolean>({ max: 50_000, ttl: 60_000 })
 
 async function ownsTenant(
@@ -26,7 +26,8 @@ async function ownsTenant(
   const { userId, credentialId } = account
   if (!provider.ownsTenant) return true
   if (!userId || !credentialId) return false
-  const key = `${credentialId}:${tenant}`
+  /** A connection keeps its id when reconnected as another account, so the account is keyed too. */
+  const key = `${credentialId}:${account.accountToken}:${tenant}`
   const known = reaches.get(key)
   if (known !== undefined) return known
   const session = await openSourceSession(provider, { ...account, userId, credentialId })

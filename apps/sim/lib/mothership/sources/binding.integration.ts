@@ -176,7 +176,9 @@ describe('the accounts the crawler is bound to', () => {
     await deliverEvents()
     const account = await bound(credentialId)
     expect([...memory.accounts.keys()].sort()).toEqual(
-      [account.token, (await bound(theirs)).token].sort()
+      [account.token, (await bound(theirs)).token]
+        .map((token) => `${organizationId}|${token}`)
+        .sort()
     )
     expect(memory.placesOf(account.token)).toEqual([])
     await list(account)
@@ -283,6 +285,29 @@ describe('the accounts the crawler is bound to', () => {
     expect(await bindNew()).toBe(1)
   })
 
+  it('is not paused by a listing that lost its claim on it', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    /** One refusal short of what a connection is given before it waits to be reconnected. */
+    await db.update(assistantSourceAccount).set({ failureCount: 2 })
+    /** Another worker takes the account over, and this one's connection is then refused. */
+    linear.refuse = async () => {
+      linear.refuse = undefined
+      await db
+        .update(assistantSourceAccount)
+        .set({ leaseToken: 'another-worker', leaseExpiresAt: new Date(Date.now() + 60_000) })
+      return Response.json({ errors: [{ message: 'Authentication required' }] }, { status: 401 })
+    }
+    await list(mine)
+    const [row] = await db.select().from(assistantSourceAccount)
+    expect(row.status).toBe('active')
+    const forgets = await db
+      .select()
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload} ->> 'kind' = 'forget'`)
+    expect(forgets).toEqual([])
+  })
+
   it('stays opted out when opted out while it is being listed', async () => {
     const credentialId = await connect(ada, 'slack')
     slack.add({ id: 'C1', name: 'general' })
@@ -343,7 +368,10 @@ describe('the accounts the crawler is bound to', () => {
 
   it('needs a connection that can read channels', async () => {
     const credentialId = await connect(ada, 'slack')
-    await db.update(credential).set({ grantedScopes: ['chat:write'] })
+    await db
+      .update(credential)
+      .set({ grantedScopes: ['chat:write'] })
+      .where(eq(credential.id, credentialId))
     await expect(choose(ada, credentialId, true)).rejects.toMatchObject({
       code: 'conflict',
     })
@@ -577,6 +605,20 @@ describe('what a reader may open', () => {
     expect(await tokensOf(ada)).toContain(row.accountToken)
   })
 
+  it('is nothing, and the account waits to be reconnected, once its connection loses a scope it needs', async () => {
+    const mine = await bind(ada, 'slack')
+    slack.add({ id: 'C1', name: 'general' })
+    await list(mine)
+    await db
+      .update(credential)
+      .set({ grantedScopes: ['channels:read'] })
+      .where(eq(credential.id, mine.credentialId))
+    expect(await tokensOf(ada)).toBeUndefined()
+    await list(mine)
+    const [row] = await db.select().from(assistantSourceAccount)
+    expect(row.status).toBe('paused')
+  })
+
   it('is nothing once their address is no longer verified', async () => {
     await bind(ada, 'linear')
     await db.update(user).set({ emailVerified: false }).where(eq(user.id, ada.userId))
@@ -760,6 +802,20 @@ describe('refreshing one document', () => {
       providers.calls.slice(calls).filter(({ token }) => token !== theirs.credentialId)
     ).toEqual([])
     expect([await items(organizationId), await observations()]).toEqual(before)
+  })
+
+  it("reads with the account of whoever asks, though the crawler reaches it through another member's connection", async () => {
+    const mine = await connect(ada, 'linear', null, 'one-account')
+    const theirs = await connect(grace, 'linear', null, 'one-account')
+    await choose(ada, mine, true)
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine, theirs] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(await bound(mine))
+    await refresh()
+    linear.change(issue, { description: 'Nine' })
+    const reads = linear.readsBy.length
+    expect(await ask(grace, `linear:issue:${issue.id}`)).toMatchObject({ status: 'refreshed' })
+    expect(linear.readsBy.slice(reads)).toEqual([theirs])
   })
 
   it('has a copy that may no longer be kept taken away soon', async () => {

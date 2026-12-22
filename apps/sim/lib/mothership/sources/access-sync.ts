@@ -164,7 +164,7 @@ async function leaveUnfinished(
       accountId: row.id,
       provider: row.provider,
     })
-    await db.transaction((tx) => withdrawAccount(tx, row, 'paused'))
+    await db.transaction((tx) => withdrawAccount(tx, row, 'paused', row.leaseToken))
   }
   await release(row, set)
 }
@@ -181,7 +181,7 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
     return release(row, { nextSyncAt: nextSync() })
   const standing = await accountStanding(row)
   if (standing === 'withdrawn') {
-    await db.transaction((tx) => withdrawAccount(tx, row, 'withdrawn'))
+    await db.transaction((tx) => withdrawAccount(tx, row, 'withdrawn', row.leaseToken))
     return release(row, {})
   }
   if (standing === 'disconnected') return disconnect(row)
@@ -223,7 +223,8 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
 }
 
 async function disconnect(row: SourceAccountRow): Promise<void> {
-  if (row.status === 'active') await db.transaction((tx) => withdrawAccount(tx, row, 'paused'))
+  if (row.status === 'active')
+    await db.transaction((tx) => withdrawAccount(tx, row, 'paused', row.leaseToken))
   await release(row, { nextSyncAt: new Date(Date.now() + RECONNECT_CHECK_MS) })
 }
 

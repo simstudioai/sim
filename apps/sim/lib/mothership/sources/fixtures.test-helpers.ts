@@ -55,7 +55,7 @@ export class FakeMemory {
   /** Latest time each document was heard of, kept after it is removed. */
   latest = new Map<string, string>()
   places = new Map<string, HeldPlace>()
-  /** The accounts the memory has heard of, and when each was last listed. */
+  /** The accounts the memory has heard of, by organization and token, and when each was last listed. */
   accounts = new Map<string, string>()
   /** When each account was last forgotten: nothing observed before then names it again. */
   forgotten = new Map<string, string>()
@@ -98,7 +98,7 @@ export class FakeMemory {
               ? 'off'
               : this.refuse?.(item)
                 ? 'refused'
-                : this.take(item),
+                : this.take(input.organizationId, item),
         }))
       response
         .writeHead(200, { 'content-type': 'application/json' })
@@ -129,7 +129,8 @@ export class FakeMemory {
     return new Promise((resolve) => this.server?.close(resolve))
   }
 
-  private take(item: SourceItem): SourceOutcome {
+  /** As the memory does, each organization's documents, places and accounts are its own. */
+  private take(organizationId: string, item: SourceItem): SourceOutcome {
     /** As the memory does; and since Sim must never send one, the suite fails on it too. */
     if (
       ['save', 'remove', 'retag'].includes(item.action) &&
@@ -143,15 +144,18 @@ export class FakeMemory {
       this.freshUntil = item.until
       return 'applied'
     }
-    const key = (id: string) => `${item.provider}|${item.tenant}|${id}`
+    const key = (id: string) => `${organizationId}|${item.provider}|${item.tenant}|${id}`
+    const accountKey = (account: string) => `${organizationId}|${account}`
     switch (item.action) {
       case 'forget': {
         /** As the memory does: a withdrawal read before the account's latest listing is out of date. */
-        if ((this.accounts.get(item.account) ?? '') > item.observedAt) return 'stale'
-        this.forgotten.set(item.account, item.observedAt)
-        for (const place of this.places.values()) place.accounts.delete(item.account)
+        if ((this.accounts.get(accountKey(item.account)) ?? '') > item.observedAt) return 'stale'
+        this.forgotten.set(accountKey(item.account), item.observedAt)
+        for (const [id, place] of this.places)
+          if (id.startsWith(`${organizationId}|`)) place.accounts.delete(item.account)
         /** As the memory does: a document read after the withdrawal keeps what it was read with. */
         for (const [id, held] of this.documents) {
+          if (!id.startsWith(`${organizationId}|`)) continue
           if ((this.latest.get(id) ?? '') > item.observedAt) continue
           held.access = held.access.filter((token) => token !== item.account)
           if (!held.access.length) this.documents.delete(id)
@@ -160,10 +164,10 @@ export class FakeMemory {
       }
       case 'observe': {
         /** As the memory does: a listing read before, or as, the account was withdrawn is refused. */
-        const forgottenAt = this.forgotten.get(item.account)
+        const forgottenAt = this.forgotten.get(accountKey(item.account))
         if (forgottenAt !== undefined && item.observedAt <= forgottenAt) return 'stale'
-        if ((this.accounts.get(item.account) ?? '') < item.observedAt)
-          this.accounts.set(item.account, item.observedAt)
+        if ((this.accounts.get(accountKey(item.account)) ?? '') < item.observedAt)
+          this.accounts.set(accountKey(item.account), item.observedAt)
         for (const node of item.nodes) {
           const id = key(`${node.type}:${node.externalId}`)
           const place: HeldPlace = this.places.get(id) ?? {
@@ -202,7 +206,7 @@ export class FakeMemory {
       'access' in item
         ? item.access.filter((token) => {
             /** A withdrawal wins a tie. */
-            const forgottenAt = this.forgotten.get(token)
+            const forgottenAt = this.forgotten.get(accountKey(token))
             return forgottenAt === undefined || forgottenAt < observedAt
           })
         : []
@@ -232,7 +236,7 @@ export class FakeMemory {
       [...this.documents.entries()]
         .filter(([, held]) => held.access.some((token) => tokens.includes(token)))
         .map(([id, held]) => [
-          id.split('|').slice(2).join('|'),
+          id.split('|').slice(3).join('|'),
           [...held.parts.values()].map((part) => part.content).join(''),
         ])
         .sort()

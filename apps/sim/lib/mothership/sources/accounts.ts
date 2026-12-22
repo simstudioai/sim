@@ -11,7 +11,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
@@ -25,7 +25,11 @@ import { NO_TENANT_SEGMENT, subjectToken } from '@/lib/knowledge/access/tokens'
 import { canHaveSources, isSourcesKnownEnabled } from '@/lib/mothership/sources/availability'
 import { enqueueSourceDelivery, isForgetPending } from '@/lib/mothership/sources/delivery'
 import { dropObservations } from '@/lib/mothership/sources/items'
-import { SOURCE_PROVIDERS, sourceProviderForCredential } from '@/lib/mothership/sources/providers'
+import {
+  SOURCE_PROVIDERS,
+  sourceProvider,
+  sourceProviderForCredential,
+} from '@/lib/mothership/sources/providers'
 
 const logger = createLogger('AssistantSourceAccounts')
 
@@ -53,7 +57,9 @@ export async function withdrawAccount(
     provider,
     accountToken,
   }: Pick<SourceAccountRow, 'id' | 'organizationId' | 'provider' | 'accountToken'>,
-  status: 'paused' | 'withdrawn' | 'opted_out'
+  status: 'paused' | 'withdrawn' | 'opted_out',
+  /** A listing withdraws only while its lease holds: past it, the account is another's to judge. */
+  heldWith?: string | null
 ): Promise<void> {
   const [withdrawn] = await tx
     .update(assistantSourceAccount)
@@ -64,7 +70,13 @@ export async function withdrawAccount(
       syncState: null,
       removalsHeld: false,
     })
-    .where(and(eq(assistantSourceAccount.id, id), notInArray(assistantSourceAccount.status, ENDED)))
+    .where(
+      and(
+        eq(assistantSourceAccount.id, id),
+        notInArray(assistantSourceAccount.status, ENDED),
+        heldWith === undefined ? undefined : eq(assistantSourceAccount.leaseToken, heldWith ?? '')
+      )
+    )
     .returning({ id: assistantSourceAccount.id })
   if (withdrawn)
     await enqueueSourceDelivery(tx, { kind: 'forget', organizationId, provider, accountToken })
@@ -113,7 +125,11 @@ export async function accountStanding(
     includeExpired: true,
   })
   if (!own || (await credentialToken(credentialId)) !== account.accountToken) return 'withdrawn'
-  return own.needsReauth ? 'disconnected' : 'ready'
+  /** A connection that lost a scope the crawler needs is reconnected the same way. */
+  const scopes = sourceProvider(account.provider)?.requiredScopes ?? []
+  return own.needsReauth || !scopes.every((scope) => own.scopes.includes(scope))
+    ? 'disconnected'
+    : 'ready'
 }
 
 /**
@@ -233,25 +249,46 @@ export async function readerAccountTokens(
 ): Promise<string[]> {
   /** Someone kept from personal connections reads through none of them. */
   if (!(await mayBindPersonalAccounts(userId, organizationId))) return []
-  const reached = await liveAccountTokens(userId, organizationId)
-  if (!reached.length) return []
+  return (await reachedAccounts(userId, organizationId)).map(({ account }) => account.accountToken)
+}
+
+/**
+ * The accounts the crawler is bound to that a person reaches through a connection of their own that
+ * works now, each with that connection, whoever's connection the crawler uses.
+ */
+export async function reachedAccounts(
+  userId: string,
+  organizationId: string
+): Promise<Array<{ account: SourceAccountRow; credentialId: string }>> {
+  const connections = await liveConnections(userId, organizationId)
+  if (!connections.length) return []
   const rows = await db
-    .select({ accountToken: assistantSourceAccount.accountToken })
+    .select()
     .from(assistantSourceAccount)
     .where(
       and(
         eq(assistantSourceAccount.organizationId, organizationId),
-        inArray(assistantSourceAccount.accountToken, reached),
+        inArray(
+          assistantSourceAccount.accountToken,
+          connections.map(({ accountToken }) => accountToken)
+        ),
         eq(assistantSourceAccount.status, 'active')
       )
     )
-  return rows.map((row) => row.accountToken)
+    .orderBy(asc(assistantSourceAccount.id))
+  return rows.flatMap((account) => {
+    const own = connections.find(({ accountToken }) => accountToken === account.accountToken)
+    return own ? [{ account, credentialId: own.credentialId }] : []
+  })
 }
 
-/** The provider accounts a person's own connections that work now name, in one organization. */
-async function liveAccountTokens(userId: string, organizationId: string): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ accountToken: sql<string>`${tokenOfCredential}` })
+/** A person's own connections that work now, in one organization, with the account each names. */
+async function liveConnections(
+  userId: string,
+  organizationId: string
+): Promise<Array<{ credentialId: string; accountToken: string }>> {
+  return db
+    .select({ credentialId: credential.id, accountToken: sql<string>`${tokenOfCredential}` })
     .from(credential)
     .where(
       and(
@@ -260,7 +297,7 @@ async function liveAccountTokens(userId: string, organizationId: string): Promis
         LIVE_CONNECTION
       )
     )
-  return rows.map((row) => row.accountToken)
+    .orderBy(asc(credential.id))
 }
 
 /** Whether a person still reaches an account through a connection of their own that works. */
@@ -269,7 +306,9 @@ export async function reachesAccount(
   organizationId: string,
   accountToken: string
 ): Promise<boolean> {
-  return (await liveAccountTokens(userId, organizationId)).includes(accountToken)
+  return (await liveConnections(userId, organizationId)).some(
+    (connection) => connection.accountToken === accountToken
+  )
 }
 
 /** The token of each connection that names its provider account; one that cannot is left out. */
@@ -491,6 +530,20 @@ const LIVE_CONNECTION = and(
   isNotNull(credential.providerSubjectId),
   eq(credential.type, 'managed_oauth'),
   eq(credential.managedOauthStatus, 'active'),
+  /** With the scopes its provider's listing and reads need. */
+  or(
+    ...Object.values(SOURCE_PROVIDERS).map(({ credentialProviderId, requiredScopes }) =>
+      and(
+        eq(credential.providerId, credentialProviderId),
+        requiredScopes?.length
+          ? sql`${credential.grantedScopes} @> ARRAY[${sql.join(
+              requiredScopes.map((scope) => sql`${scope}`),
+              sql`, `
+            )}]::text[]`
+          : undefined
+      )
+    )
+  ),
   sql`EXISTS (
     SELECT 1 FROM ${credentialGroupEnrollment}
     JOIN ${credentialGroup} ON ${credentialGroup.id} = ${credentialGroupEnrollment.credentialGroupId}
@@ -514,19 +567,6 @@ const LIVE_CONNECTION = and(
 /** What {@link ownSourceAccounts} asks of one connection before the crawler is bound to it. */
 const BINDABLE = and(
   LIVE_CONNECTION,
-  or(
-    ...Object.values(SOURCE_PROVIDERS).map(({ credentialProviderId, requiredScopes }) =>
-      and(
-        eq(credential.providerId, credentialProviderId),
-        requiredScopes?.length
-          ? sql`${credential.grantedScopes} @> ARRAY[${sql.join(
-              requiredScopes.map((scope) => sql`${scope}`),
-              sql`, `
-            )}]::text[]`
-          : undefined
-      )
-    )
-  ),
   /** Bound already, opted out, or still being cleared: any row for the provider account. */
   sql`NOT EXISTS (SELECT 1 FROM ${assistantSourceAccount}
     WHERE ${assistantSourceAccount.organizationId} = ${credential.organizationId}

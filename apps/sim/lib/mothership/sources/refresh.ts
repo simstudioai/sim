@@ -1,11 +1,16 @@
 import { db } from '@sim/db'
-import { assistantSourceAccount, assistantSourceItem } from '@sim/db/schema'
+import { assistantSourceItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
 import { type DocumentLink, parseDocumentLinks } from '@/lib/knowledge/live/links'
-import { accountStanding, type SourceAccountRow } from '@/lib/mothership/sources/accounts'
+import {
+  accountStanding,
+  mayBindPersonalAccounts,
+  reachedAccounts,
+  type SourceAccountRow,
+} from '@/lib/mothership/sources/accounts'
 import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
 import { SourceDeliveryError } from '@/lib/mothership/sources/delivery'
 import { saveDocument, SourcePausedError } from '@/lib/mothership/sources/item-refresh'
@@ -146,17 +151,17 @@ export async function refreshDocumentFor(
   const { organizationId, userId } = person
   const targets = parseTargets(ref.trim())
   if (!targets.length || !(await isSourcesEnabled(organizationId))) return 'not_available'
-  const accounts = await db
-    .select()
-    .from(assistantSourceAccount)
-    .where(
-      and(
-        eq(assistantSourceAccount.organizationId, organizationId),
-        eq(assistantSourceAccount.userId, userId),
-        eq(assistantSourceAccount.status, 'active')
-      )
-    )
-    .orderBy(asc(assistantSourceAccount.id))
+  /**
+   * Read as the person asking: through a connection of their own to each account the crawler is
+   * bound to, whoever's connection the crawler uses for it.
+   */
+  const accounts = (await mayBindPersonalAccounts(userId, organizationId))
+    ? (await reachedAccounts(userId, organizationId)).map(({ account, credentialId }) => ({
+        ...account,
+        userId,
+        credentialId,
+      }))
+    : []
   return withResourceOutboundScope({ organizationId }, async () => {
     for (const target of targets)
       for (const account of accounts) {
@@ -270,7 +275,12 @@ async function save(
       await finishItems([row], new Date())
       return 'unchanged'
     }
-    await finishItems([row], saved ? saved.next : row.refreshAt, saved?.changes)
+    /** Nothing of it may be kept now, so the crawler, which takes the copy away, reads it next. */
+    await finishItems(
+      [row],
+      saved ? saved.next : row.deliveredParts ? new Date() : row.refreshAt,
+      saved?.changes
+    )
     if (!saved || saved.outcomes.includes('refused')) return 'not_available'
     return saved.outcomes.includes('applied') ? 'refreshed' : 'unchanged'
   } catch (error) {

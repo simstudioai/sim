@@ -56,6 +56,8 @@ const logger = createLogger('AssistantItemRefresh')
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
+/** How soon what the memory refused to take back is tried again; its copy stays meanwhile. */
+const REFUSED_RETRY_MS = HOUR_MS
 const DAY_MS = 24 * HOUR_MS
 const CLAIM_SIZE = 40
 const SOURCES_AT_ONCE = 4
@@ -118,8 +120,11 @@ class DocumentsOffError extends SourcePausedError {
 /** What one worker knows while it works on a few of one source's items. */
 interface Batch {
   provider: SourceProvider
-  /** Whether the memory has said it takes no documents, for the rest of this run. */
-  run: { isDocumentsOff: boolean }
+  /**
+   * Whether the memory has said it takes no documents, for the rest of this run, and until when the
+   * provider asked the source to wait, which holds for everything the run did not reach.
+   */
+  run: { isDocumentsOff: boolean; waitUntil?: Date }
   observers: Map<string, SourceObserver[]>
   /**
    * When the observers were loaded, which is what everything the batch delivers says it observed,
@@ -170,7 +175,7 @@ async function refreshSourceItems(
   }
   return withResourceOutboundScope({ organizationId }, async () => {
     let refreshed = 0
-    const run = { isDocumentsOff: false }
+    const run: Batch['run'] = { isDocumentsOff: false }
     while (Date.now() < stopAt) {
       signal?.throwIfAborted()
       const rows = await claimDueItems(scope, CLAIM_SIZE)
@@ -194,7 +199,10 @@ async function refreshSourceItems(
       } finally {
         /** Whatever was not reached stays due, and the next claim need not wait for the lease. */
         refreshed += rows.length - left.size
-        await finishItems([...left], (row) => row.refreshAt)
+        const { waitUntil } = run
+        await finishItems([...left], (row) =>
+          waitUntil && (!row.refreshAt || row.refreshAt < waitUntil) ? waitUntil : row.refreshAt
+        )
       }
     }
     return refreshed
@@ -246,7 +254,8 @@ async function refreshBatch(
       if (isStop(batch, error)) throw error
       const refusal = error instanceof SourceCallError ? error : undefined
       if (refusal?.kind === 'rate_limited') {
-        await finishItems([row], new Date(Date.now() + (refusal.retryAfterMs ?? MINUTE_MS)))
+        batch.run.waitUntil = new Date(Date.now() + (refusal.retryAfterMs ?? MINUTE_MS))
+        await finishItems([row], batch.run.waitUntil)
         left.delete(row)
         throw new SourcePausedError()
       }
@@ -276,11 +285,16 @@ const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers.get(ro
 
 /** Removes the memory's copy of a document that changed since, to be saved anew. */
 async function takeOutOldCopy(row: SourceItemRow): Promise<ItemChanges> {
-  await deliver(row.organizationId, [
+  const outcomes = await deliver(row.organizationId, [
     { itemId: row.id, action: 'remove', ...addressOf(row), observedAt: new Date().toISOString() },
   ])
-  return UNDELIVERED
+  /** Not taken out, it is still the memory's, and is tried again when reading next waits. */
+  return isTakenBack(outcomes.get(row.id)) ? UNDELIVERED : {}
 }
+
+/** Whether a removal took the copy away, or found none to take. */
+const isTakenBack = (outcome: SourceOutcome | undefined) =>
+  outcome === 'applied' || outcome === 'unchanged'
 
 /** Gives a document that could not be read again who can open it now, if that changed. */
 async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<ItemChanges> {
@@ -289,8 +303,10 @@ async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<Item
     return {}
   const outcome = (await retag(row.organizationId, [row], observers, batch.observedAt)).get(row.id)
   if (outcome === 'missing') return UNDELIVERED
-  /** Something newer was there, so this access is not what the memory holds, and goes again. */
-  return outcome === 'stale' ? {} : { deliveredAccess: accessHash(observers) }
+  /** Something newer was there, or nothing was taken, so this access goes again. */
+  return outcome === 'stale' || outcome === 'refused'
+    ? {}
+    : { deliveredAccess: accessHash(observers) }
 }
 
 async function deliver(
@@ -380,6 +396,7 @@ async function passOnAccess(batch: Batch, documents: SourceItemRow[]): Promise<S
         row.id
       )
       if (outcome === 'stale') return finishItems([row], new Date(Date.now() + MINUTE_MS))
+      if (outcome === 'refused') return finishItems([row], new Date(Date.now() + REFUSED_RETRY_MS))
       const isMissing = outcome === 'missing'
       await finishItems(
         [row],
@@ -435,7 +452,7 @@ async function retag(
   )
   const refused = rows.filter((row) => outcomes.get(row.id) === 'refused')
   if (refused.length) {
-    await deliver(
+    const removed = await deliver(
       organizationId,
       refused.map((row) => ({
         itemId: row.id,
@@ -444,7 +461,8 @@ async function retag(
         observedAt,
       }))
     )
-    for (const row of refused) outcomes.set(row.id, 'missing')
+    /** Taken away, it is saved anew; still there, it keeps its refusal and goes again later. */
+    for (const row of refused) if (isTakenBack(removed.get(row.id))) outcomes.set(row.id, 'missing')
   }
   return outcomes
 }
@@ -470,14 +488,19 @@ async function removeDocuments(rows: SourceItemRow[], observedAt: string): Promi
         }))
       )
     : new Map<string, SourceOutcome>()
-  /** One the memory holds something newer of took no removal, so it is looked at again. */
+  /**
+   * One the memory holds something newer of took no removal, and one it refused to take away is
+   * still readable there: both keep what was delivered, and are looked at again.
+   */
   const stale = rows.filter((row) => outcomes.get(row.id) === 'stale')
+  const refused = rows.filter((row) => outcomes.get(row.id) === 'refused')
   await finishItems(
-    rows.filter((row) => !stale.includes(row)),
+    rows.filter((row) => !stale.includes(row) && !refused.includes(row)),
     null,
     GONE
   )
   await finishItems(stale, new Date(Date.now() + MINUTE_MS))
+  await finishItems(refused, new Date(Date.now() + REFUSED_RETRY_MS))
 }
 
 /**
@@ -596,6 +619,8 @@ async function refreshDocument(batch: Batch, row: SourceItemRow): Promise<void> 
       : undefined
     if (outcomes?.get(row.id) === 'stale')
       return finishItems([row], new Date(Date.now() + MINUTE_MS))
+    if (outcomes?.get(row.id) === 'refused')
+      return finishItems([row], new Date(Date.now() + REFUSED_RETRY_MS))
     return finishItems([row], null, {
       ...GONE,
       status: 'active',
@@ -683,9 +708,11 @@ export async function saveDocument(
    * it is remembered as seen, and read again once it changes.
    */
   const isRefused = outcomes.includes('refused')
+  /** Parts the memory would not take away either are still its own, and go again later. */
+  let isLeft = false
   if (isRefused) {
     const removedAt = new Date().toISOString()
-    await deliver(
+    const removed = await deliver(
       row.organizationId,
       Array.from({ length: Math.max(parts.length, row.deliveredParts) }, (_, index) => ({
         itemId: `${row.id}:${index + 1}`,
@@ -695,15 +722,20 @@ export async function saveDocument(
         observedAt: removedAt,
       }))
     )
+    isLeft = [...removed.values()].some((outcome) => !isTakenBack(outcome))
   }
   return {
     outcomes,
-    next: rereadAt,
+    next: isLeft ? new Date(Date.now() + REFUSED_RETRY_MS) : rereadAt,
     changes: {
       status: 'active',
-      deliveredVersion: row.version,
+      deliveredVersion: isLeft ? null : row.version,
       deliveredAccess: isRefused ? null : accessHash(observers),
-      deliveredParts: isRefused ? 0 : parts.length,
+      deliveredParts: isRefused
+        ? isLeft
+          ? Math.max(parts.length, row.deliveredParts)
+          : 0
+        : parts.length,
       progress: rereadAt && { rereadAt: rereadAt.toISOString() },
       attempts: 0,
     },
@@ -770,13 +802,15 @@ async function retagPlace(
     const missing = ids.filter((id) => outcomes.get(id) === 'missing')
     /** One the memory holds something newer of keeps its old access on record, and goes again. */
     const isStale = (id: string) => outcomes.get(id) === 'stale'
-    const taken = ids.filter((id) => !isStale(id))
+    const isRefused = (id: string) => outcomes.get(id) === 'refused'
+    const taken = ids.filter((id) => !isStale(id) && !isRefused(id))
     if (taken.length)
       await db
         .update(assistantSourceItem)
         .set({ deliveredAccess: hash })
         .where(inArray(assistantSourceItem.id, taken))
     await requestItems(ids.filter(isStale), new Date(Date.now() + MINUTE_MS))
+    await requestItems(ids.filter(isRefused), new Date(Date.now() + REFUSED_RETRY_MS))
     await makeUnsaved(missing)
     after = ids[ids.length - 1]
     if (Date.now() > stopAt) return false

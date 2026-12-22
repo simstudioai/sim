@@ -68,6 +68,9 @@ export const listSourceAccounts = defineAuthorizedOrganizationUseCase({
   async execute({ context }: OrganizationUseCaseContext<AccountsInput>) {
     const { organizationId, userId } = context
     if (!(await isSourcesEnabled(organizationId))) return { enabled: false, accounts: [] }
+    /** Connections that come only from a grant are never crawled, so none is listed as if it were. */
+    if (!(await mayBindPersonalAccounts(userId, organizationId)))
+      return { enabled: true, accounts: [] }
     return {
       enabled: true,
       accounts: (await ownSourceAccounts(userId, organizationId)).map(present),
