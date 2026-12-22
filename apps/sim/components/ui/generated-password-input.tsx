@@ -102,13 +102,13 @@ export function GeneratedPasswordInput({
               <Tooltip.Trigger asChild>
                 <Button
                   type='button'
-                  variant='ghost'
+                  variant='quiet'
+                  size='icon-sm'
                   onClick={handleGeneratePassword}
                   disabled={disabled}
                   aria-label='Generate password'
-                  iconPadding='md'
                 >
-                  <RefreshCw className='size-3' />
+                  <RefreshCw className='size-[14px]' />
                 </Button>
               </Tooltip.Trigger>
               <Tooltip.Content>
@@ -120,13 +120,13 @@ export function GeneratedPasswordInput({
             <Tooltip.Trigger asChild>
               <Button
                 type='button'
-                variant='ghost'
+                variant='quiet'
+                size='icon-sm'
                 onClick={() => copy(displayValue)}
                 disabled={!displayValue || disabled}
                 aria-label='Copy password'
-                iconPadding='md'
               >
-                {copied ? <Check className='size-3' /> : <Clipboard className='size-3' />}
+                {copied ? <Check className='size-[14px]' /> : <Clipboard className='size-[14px]' />}
               </Button>
             </Tooltip.Trigger>
             <Tooltip.Content>
@@ -137,18 +137,18 @@ export function GeneratedPasswordInput({
             <Tooltip.Trigger asChild>
               <Button
                 type='button'
-                variant='ghost'
+                variant='quiet'
+                size='icon-sm'
                 onClick={toggleShowPassword}
                 disabled={disabled || isFetchingCurrent}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                iconPadding='md'
               >
                 {isFetchingCurrent ? (
                   <Spinner />
                 ) : showPassword ? (
-                  <EyeOff className='size-3' />
+                  <EyeOff className='size-[14px]' />
                 ) : (
-                  <Eye className='size-3' />
+                  <Eye className='size-[14px]' />
                 )}
               </Button>
             </Tooltip.Trigger>
