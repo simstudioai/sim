@@ -238,7 +238,7 @@ export function Versions({
               className={cn(
                 'flex h-[36px] cursor-pointer items-center px-4 transition-colors duration-100',
                 isSelected
-                  ? 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover-hover:bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]'
+                  ? 'bg-[color-mix(in_srgb,var(--brand-blue)_10%,transparent)] hover-hover:bg-[color-mix(in_srgb,var(--brand-blue)_15%,transparent)]'
                   : 'hover-hover:bg-[var(--surface-hover)]'
               )}
               onClick={() => handleRowClick(v.version)}

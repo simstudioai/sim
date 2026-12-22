@@ -435,13 +435,14 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
                 fullWidth,
               }),
               hasTriggerBorder && TRIGGER_BORDER_CLASS,
+              !fullWidth && !iconOnly && 'max-w-60',
               className
             )}
           >
             {LeftIcon ? <LeftIcon className={iconClass} /> : null}
             {!iconOnly && renderLabel(displayLabel)}
             <span aria-hidden className={chevronSlotClass}>
-              <ChevronDown className='size-[16px]' />
+              <ChevronDown className='size-4' />
             </span>
           </button>
         </DropdownMenuTrigger>
