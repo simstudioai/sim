@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
@@ -118,24 +118,19 @@ function FileCard({ file, isExecutionFile = false, run, workspaceId }: FileCardP
         <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-secondary)]'>
           {file.name}
         </span>
-        <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)]'>
           {formatFileSize(file.size)}
         </span>
       </div>
 
       <div className='flex items-center justify-between'>
-        <span className='text-xs text-[var(--text-subtle)]'>
+        <span className='text-caption text-[var(--text-muted)]'>
           {file.type}
           {file.version === undefined ? '' : ` · v${file.version}`}
         </span>
-        <Button
-          variant='ghost'
-          className='h-[20px]! px-1.5! py-0! text-xs'
-          onClick={handleDownload}
-        >
-          <Download className='mr-1 size-[10px]' />
+        <Chip size='sm' leftIcon={Download} onClick={handleDownload}>
           Download
-        </Button>
+        </Chip>
       </div>
     </div>
   )
@@ -148,7 +143,7 @@ export function FileCards({ files, isExecutionFile = false, run, workspaceId }: 
 
   return (
     <div className='mt-1 flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
-      <span className='text-caption text-[var(--text-tertiary)]'>Files ({files.length})</span>
+      <span className='text-caption text-[var(--text-muted)]'>Files ({files.length})</span>
       {files.map((file, index) => (
         <FileCard
           key={file.id || `file-${index}`}

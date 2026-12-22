@@ -1,8 +1,9 @@
 'use client'
 
 import { Component, type ErrorInfo, type ReactNode, useId } from 'react'
-import { ChipModal, ChipModalBody, ChipModalHeader, Spinner, toast } from '@sim/emcn'
+import { ChipModal, ChipModalBody, ChipModalHeader, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { LoadingStatus } from '@/components/ui'
 
 const logger = createLogger('ExecutionSnapshotBoundary')
 
@@ -42,10 +43,7 @@ export function SnapshotModalFallback({ isOpen, onClose }: SnapshotModalFallback
         <p id={descriptionId} className='sr-only'>
           Loading the workflow for this run
         </p>
-        <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
-          <Spinner />
-          <span className='text-small'>Loading run snapshot...</span>
-        </div>
+        <LoadingStatus>Loading run snapshot…</LoadingStatus>
       </ChipModalBody>
     </ChipModal>
   )

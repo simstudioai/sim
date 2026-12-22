@@ -85,12 +85,37 @@ export const STATUS_CONFIG: Record<
     filterable: boolean
   }
 > = {
-  error: { variant: 'red', label: 'Error', color: 'var(--text-error)', filterable: true },
-  pending: { variant: 'amber', label: 'Pending', color: '#f59e0b', filterable: true },
-  running: { variant: 'amber', label: 'Running', color: '#f59e0b', filterable: true },
-  redacting: { variant: 'amber', label: 'Redacting', color: '#f59e0b', filterable: false },
-  cancelling: { variant: 'amber', label: 'Cancelling...', color: '#f59e0b', filterable: false },
-  cancelled: { variant: 'orange', label: 'Cancelled', color: '#f97316', filterable: true },
+  error: { variant: 'red', label: 'Error', color: 'var(--badge-error-text)', filterable: true },
+  pending: {
+    variant: 'amber',
+    label: 'Pending',
+    color: 'var(--badge-amber-text)',
+    filterable: true,
+  },
+  running: {
+    variant: 'amber',
+    label: 'Running',
+    color: 'var(--badge-amber-text)',
+    filterable: true,
+  },
+  redacting: {
+    variant: 'amber',
+    label: 'Redacting',
+    color: 'var(--badge-amber-text)',
+    filterable: false,
+  },
+  cancelling: {
+    variant: 'amber',
+    label: 'Cancelling...',
+    color: 'var(--badge-amber-text)',
+    filterable: false,
+  },
+  cancelled: {
+    variant: 'orange',
+    label: 'Cancelled',
+    color: 'var(--badge-orange-text)',
+    filterable: true,
+  },
   info: {
     variant: 'gray',
     label: 'Info',

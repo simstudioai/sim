@@ -15,7 +15,6 @@ import {
   Badge,
   Button,
   Chip,
-  ChipInput,
   ChipModalTabs,
   cn,
   Code,
@@ -35,8 +34,6 @@ import {
   useCopyToClipboard,
 } from '@sim/emcn'
 import {
-  ArrowDown,
-  ArrowUp,
   Check,
   ChevronUp,
   CircleAlert,
@@ -60,6 +57,7 @@ import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 import { sendMothershipMessage } from '@/lib/mothership/events'
+import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 /**
  * Deep imports on purpose: importing these back through the parent `logs/components`
  * barrel forms a parent->child cycle that would keep the barrel edge to the snapshot
@@ -218,53 +216,20 @@ const WorkflowOutputSection = memo(
 
         {/* Search Overlay */}
         {isSearchActive && (
-          <div
-            role='presentation'
-            className='absolute top-0 right-0 z-30 flex h-[34px] items-center gap-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-1)] px-1.5 shadow-xs'
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ChipInput
-              ref={searchInputRef}
-              type='text'
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder='Search...'
-              className='mr-0.5 w-[94px]'
+          <div role='presentation' className='contents' onClick={(e) => e.stopPropagation()}>
+            <FindBar
+              ariaLabel='Find in output'
+              query={searchQuery}
+              onQueryChange={setSearchQuery}
+              onNext={goToNextMatch}
+              onPrev={goToPreviousMatch}
+              onClose={closeSearch}
+              count={matchCount}
+              currentIndex={currentMatchIndex}
+              truncated={false}
+              isLoading={false}
+              inputRef={searchInputRef}
             />
-            <span
-              className={cn(
-                'min-w-[45px] text-center text-xs',
-                matchCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-              )}
-            >
-              {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}
-            </span>
-            <Button
-              variant='ghost'
-              iconPadding='sm'
-              onClick={goToPreviousMatch}
-              disabled={matchCount === 0}
-              aria-label='Previous match'
-            >
-              <ArrowUp className='size-[12px]' />
-            </Button>
-            <Button
-              variant='ghost'
-              iconPadding='sm'
-              onClick={goToNextMatch}
-              disabled={matchCount === 0}
-              aria-label='Next match'
-            >
-              <ArrowDown className='size-[12px]' />
-            </Button>
-            <Button
-              variant='ghost'
-              iconPadding='sm'
-              onClick={closeSearch}
-              aria-label='Close search'
-            >
-              <X className='size-[12px]' />
-            </Button>
           </div>
         )}
 
@@ -517,7 +482,7 @@ export function LogDetailsContent({
               {/* Timestamp + Workflow header */}
               <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
                 <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-caption text-[var(--text-tertiary)]'>Timestamp</span>
+                  <span className='text-caption text-[var(--text-muted)]'>Timestamp</span>
                   <span className='text-sm text-[var(--text-secondary)] tabular-nums'>
                     {formattedTimestamp
                       ? `${formattedTimestamp.compactDate} ${formattedTimestamp.compactTime}`
@@ -525,7 +490,7 @@ export function LogDetailsContent({
                   </span>
                 </div>
                 <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-caption text-[var(--text-tertiary)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     {log.trigger === 'mothership' ? 'Job' : 'Workflow'}
                   </span>
                   {openableWorkflowId ? (
@@ -534,7 +499,7 @@ export function LogDetailsContent({
                       target='_blank'
                       rel='noopener noreferrer'
                       prefetch={false}
-                      className='group -mx-1.5 -my-0.5 flex w-fit max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-[5px] px-1.5 py-0.5 transition-colors focus-visible:bg-[var(--surface-active)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--text-muted)_30%,transparent)] focus-visible:outline-hidden hover-hover:bg-[var(--surface-active)]'
+                      className='group -mx-1.5 -my-0.5 flex w-fit max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors focus-visible:bg-[var(--surface-active)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--text-muted)_30%,transparent)] focus-visible:outline-hidden hover-hover:bg-[var(--surface-active)]'
                     >
                       <span className='inline-grid size-[14px] shrink-0 place-items-center'>
                         <Workflow className='col-start-1 row-start-1 size-[14px] text-[var(--text-icon)] opacity-100 blur-none transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-[0.25] group-hover:opacity-0 group-hover:blur-[2px] group-focus-visible:scale-[0.25] group-focus-visible:opacity-0 group-focus-visible:blur-[2px] motion-reduce:transition-none' />
@@ -570,9 +535,7 @@ export function LogDetailsContent({
                       handleKeyboardActivation(event, () => copyRunId(log.executionId!))
                     }
                   >
-                    <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
-                      Run ID
-                    </span>
+                    <span className='shrink-0 text-caption text-[var(--text-muted)]'>Run ID</span>
                     <span className='min-w-0 truncate text-caption text-[var(--text-secondary)] tabular-nums'>
                       {copiedRunId ? 'Copied!' : log.executionId}
                     </span>
@@ -581,13 +544,13 @@ export function LogDetailsContent({
 
                 {/* Level */}
                 <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-caption text-[var(--text-tertiary)]'>Level</span>
+                  <span className='text-caption text-[var(--text-muted)]'>Level</span>
                   <StatusBadge status={logStatus} />
                 </div>
 
                 {/* Trigger */}
                 <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-caption text-[var(--text-tertiary)]'>Trigger</span>
+                  <span className='text-caption text-[var(--text-muted)]'>Trigger</span>
                   {log.trigger ? (
                     <TriggerBadge trigger={log.trigger} />
                   ) : (
@@ -597,7 +560,7 @@ export function LogDetailsContent({
 
                 {/* Duration */}
                 <div className='flex h-10 items-center justify-between px-3'>
-                  <span className='text-caption text-[var(--text-tertiary)]'>Duration</span>
+                  <span className='text-caption text-[var(--text-muted)]'>Duration</span>
                   <span className='text-caption text-[var(--text-secondary)] tabular-nums'>
                     {formatDuration(log.duration, { precision: 2 }) || '—'}
                   </span>
@@ -606,9 +569,7 @@ export function LogDetailsContent({
                 {/* Version */}
                 {log.deploymentVersion && (
                   <div className='flex h-10 items-center gap-2 px-3'>
-                    <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
-                      Version
-                    </span>
+                    <span className='shrink-0 text-caption text-[var(--text-muted)]'>Version</span>
                     <div className='flex w-0 flex-1 justify-end'>
                       <Badge variant='green' className='max-w-full truncate'>
                         {log.deploymentVersionName || `v${log.deploymentVersion}`}
@@ -620,7 +581,7 @@ export function LogDetailsContent({
                 {/* Snapshot */}
                 {showWorkflowState && (
                   <div className='flex h-10 items-center justify-between px-3'>
-                    <span className='text-caption text-[var(--text-tertiary)]'>Snapshot</span>
+                    <span className='text-caption text-[var(--text-muted)]'>Snapshot</span>
                     <Chip leftIcon={Eye} onClick={() => setIsExecutionSnapshotOpen(true)}>
                       View snapshot
                     </Chip>
@@ -630,7 +591,7 @@ export function LogDetailsContent({
                 {/* Troubleshoot */}
                 {canTroubleshoot && (
                   <div className='flex h-10 items-center justify-between px-3'>
-                    <span className='text-caption text-[var(--text-tertiary)]'>Troubleshoot</span>
+                    <span className='text-caption text-[var(--text-muted)]'>Troubleshoot</span>
                     <Chip leftIcon={Wrench} onClick={handleTroubleshoot}>
                       Troubleshoot in Chat
                     </Chip>
@@ -641,7 +602,7 @@ export function LogDetailsContent({
               {/* Workflow Input */}
               {isWorkflowExecutionLog && workflowInput && canViewTrace && (
                 <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
-                  <span className='text-caption text-[var(--text-tertiary)]'>Workflow Input</span>
+                  <span className='text-caption text-[var(--text-muted)]'>Workflow Input</span>
                   <WorkflowOutputSection output={workflowInput} />
                 </div>
               )}
@@ -652,9 +613,7 @@ export function LogDetailsContent({
                   <span
                     className={cn(
                       'text-caption',
-                      workflowOutput.error
-                        ? 'text-[var(--text-error)]'
-                        : 'text-[var(--text-tertiary)]'
+                      workflowOutput.error ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
                     )}
                   >
                     Workflow Output
@@ -673,7 +632,7 @@ export function LogDetailsContent({
                 <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
                   {costBreakdown.rows.map((row) => (
                     <div key={row.key} className='flex h-10 items-center justify-between px-3'>
-                      <span className='min-w-0 truncate text-caption text-[var(--text-tertiary)]'>
+                      <span className='min-w-0 truncate text-caption text-[var(--text-muted)]'>
                         {row.label}
                       </span>
                       <span className='shrink-0 text-caption text-[var(--text-secondary)] tabular-nums'>
@@ -689,14 +648,14 @@ export function LogDetailsContent({
                   </div>
                   {(costBreakdown.tokens.input > 0 || costBreakdown.tokens.output > 0) && (
                     <div className='flex h-10 items-center justify-between px-3'>
-                      <span className='text-caption text-[var(--text-tertiary)]'>Tokens</span>
+                      <span className='text-caption text-[var(--text-muted)]'>Tokens</span>
                       <span className='text-caption text-[var(--text-secondary)] tabular-nums'>
                         {costBreakdown.tokens.input} in · {costBreakdown.tokens.output} out
                       </span>
                     </div>
                   )}
                   <div className='px-3 py-2'>
-                    <p className='text-xs text-[var(--text-tertiary)]'>
+                    <p className='text-caption text-[var(--text-muted)]'>
                       Total includes a {formatCost(BASE_EXECUTION_CHARGE)} base charge plus model
                       and tool usage.
                     </p>
@@ -711,7 +670,7 @@ export function LogDetailsContent({
         {showTraceTab && resolvedTab === 'trace' && (
           <div className='mt-3 min-h-0 flex-1 overflow-hidden focus-visible:outline-hidden'>
             {traceContent.status === 'loading' ? (
-              <div className='flex h-full items-center justify-center gap-2 px-4 text-[var(--text-tertiary)]'>
+              <div className='flex h-full items-center justify-center gap-2 px-4 text-[var(--text-muted)]'>
                 <Spinner />
                 <span className='text-sm'>Loading trace...</span>
               </div>
@@ -729,7 +688,7 @@ export function LogDetailsContent({
               <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-sm text-[var(--text-tertiary)]'>No trace for this run</span>
+                <span className='text-sm text-[var(--text-muted)]'>No trace for this run</span>
               </div>
             )}
           </div>
@@ -855,7 +814,7 @@ export const LogDetails = memo(function LogDetails({
           {/* Header */}
           <div className='flex items-center justify-between'>
             <h2 className='text-sm text-[var(--text-primary)]'>Log details</h2>
-            <div className='flex items-center gap-[1px]'>
+            <div className='flex items-center gap-0.5'>
               {log.status === 'failed' &&
                 (log.workflow?.id || log.workflowId) &&
                 log.trigger !== 'mothership' && (
@@ -863,7 +822,7 @@ export const LogDetails = memo(function LogDetails({
                     <Tooltip.Trigger asChild>
                       <Button
                         variant='ghost'
-                        iconPadding='sm'
+                        size='icon-sm'
                         onClick={() => onRetryExecution?.()}
                         disabled={isRetryPending}
                         aria-label='Retry execution'
@@ -876,7 +835,7 @@ export const LogDetails = memo(function LogDetails({
                 )}
               <Button
                 variant='ghost'
-                iconPadding='sm'
+                size='icon-sm'
                 onClick={() => hasPrev && onNavigatePrev?.()}
                 disabled={!hasPrev}
                 aria-label='Previous log'
@@ -885,14 +844,14 @@ export const LogDetails = memo(function LogDetails({
               </Button>
               <Button
                 variant='ghost'
-                iconPadding='sm'
+                size='icon-sm'
                 onClick={() => hasNext && onNavigateNext?.()}
                 disabled={!hasNext}
                 aria-label='Next log'
               >
                 <ChevronUp className='size-[14px] rotate-180' />
               </Button>
-              <Button variant='ghost' iconPadding='sm' onClick={onClose} aria-label='Close'>
+              <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
                 <X className='size-[14px]' />
               </Button>
             </div>

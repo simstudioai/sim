@@ -12,10 +12,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Duplicate,
-  Spinner,
 } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
+import { LoadingStatus } from '@/components/ui'
 import { Preview } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { useExecutionSnapshot } from '@/hooks/queries/logs'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
@@ -91,10 +91,7 @@ export function ExecutionSnapshot({
           className={cn('flex items-center justify-center', className)}
           style={{ height, width }}
         >
-          <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
-            <Spinner />
-            <span className='text-small'>Loading run snapshot...</span>
-          </div>
+          <LoadingStatus>Loading run snapshot…</LoadingStatus>
         </div>
       )
     }
@@ -107,7 +104,7 @@ export function ExecutionSnapshot({
         >
           <div className='flex items-center gap-2 text-[var(--text-error)]'>
             <CircleAlert className='size-[16px]' />
-            <span className='text-small'>Failed to load run snapshot: {error.message}</span>
+            <span className='text-sm'>Failed to load run snapshot: {error.message}</span>
           </div>
         </div>
       )
@@ -119,10 +116,7 @@ export function ExecutionSnapshot({
           className={cn('flex items-center justify-center', className)}
           style={{ height, width }}
         >
-          <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
-            <Spinner />
-            <span className='text-small'>Loading run snapshot...</span>
-          </div>
+          <LoadingStatus>Loading run snapshot…</LoadingStatus>
         </div>
       )
     }
@@ -133,11 +127,11 @@ export function ExecutionSnapshot({
           className={cn('flex flex-col items-center justify-center gap-4 p-8', className)}
           style={{ height, width }}
         >
-          <div className='flex items-center gap-3 text-[var(--warning)]'>
-            <CircleAlert className='size-[20px]' />
-            <span className='text-base'>Workflow state not found</span>
+          <div className='flex items-center gap-2 text-[var(--warning)]'>
+            <CircleAlert className='size-[16px]' />
+            <span className='text-sm'>Workflow state not found</span>
           </div>
-          <div className='max-w-md text-center text-small text-[var(--text-secondary)]'>
+          <div className='max-w-md text-center text-sm text-[var(--text-secondary)]'>
             The workflow state for this run is not available.
           </div>
         </div>
