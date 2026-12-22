@@ -239,67 +239,63 @@ export function CustomToolDetail({
             : []),
         ]}
       >
-        <>
-          <SettingsSection
-            label='Schema'
-            headerAccessory={
-              schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined
-            }
-            action={
-              controlsDisabled ? undefined : (
-                <GeneratePromptControl
-                  isLoading={schemaGeneration.isLoading}
-                  isStreaming={schemaGeneration.isStreaming}
-                  onSubmit={(prompt) => {
-                    if (!controlsDisabled) schemaGeneration.generateStream({ prompt })
-                  }}
-                />
-              )
-            }
-          >
-            <CustomToolSchemaField
-              value={jsonSchema}
-              onChange={(value) => {
-                if (controlsDisabled) return
-                setJsonSchema(value)
-                setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
-              }}
-              error={!!schemaError}
-              generation={schemaGeneration}
-              disabled={controlsDisabled}
-            />
-          </SettingsSection>
+        <SettingsSection
+          label='Schema'
+          headerAccessory={schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined}
+          action={
+            controlsDisabled ? undefined : (
+              <GeneratePromptControl
+                isLoading={schemaGeneration.isLoading}
+                isStreaming={schemaGeneration.isStreaming}
+                onSubmit={(prompt) => {
+                  if (!controlsDisabled) schemaGeneration.generateStream({ prompt })
+                }}
+              />
+            )
+          }
+        >
+          <CustomToolSchemaField
+            value={jsonSchema}
+            onChange={(value) => {
+              if (controlsDisabled) return
+              setJsonSchema(value)
+              setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
+            }}
+            error={!!schemaError}
+            generation={schemaGeneration}
+            disabled={controlsDisabled}
+          />
+        </SettingsSection>
 
-          <SettingsSection
-            label='Code'
-            headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
-            action={
-              controlsDisabled ? undefined : (
-                <GeneratePromptControl
-                  isLoading={codeGeneration.isLoading}
-                  isStreaming={codeGeneration.isStreaming}
-                  onSubmit={(prompt) => {
-                    if (!controlsDisabled) codeGeneration.generateStream({ prompt })
-                  }}
-                />
-              )
-            }
-          >
-            <CustomToolCodeField
-              value={functionCode}
-              onChange={(value) => {
-                if (controlsDisabled) return
-                setFunctionCode(value)
-                if (codeError) setCodeError(null)
-              }}
-              error={!!codeError}
-              generation={codeGeneration}
-              schemaParameters={schemaParameters}
-              workspaceId={workspaceId}
-              disabled={controlsDisabled}
-            />
-          </SettingsSection>
-        </>
+        <SettingsSection
+          label='Code'
+          headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
+          action={
+            controlsDisabled ? undefined : (
+              <GeneratePromptControl
+                isLoading={codeGeneration.isLoading}
+                isStreaming={codeGeneration.isStreaming}
+                onSubmit={(prompt) => {
+                  if (!controlsDisabled) codeGeneration.generateStream({ prompt })
+                }}
+              />
+            )
+          }
+        >
+          <CustomToolCodeField
+            value={functionCode}
+            onChange={(value) => {
+              if (controlsDisabled) return
+              setFunctionCode(value)
+              if (codeError) setCodeError(null)
+            }}
+            error={!!codeError}
+            generation={codeGeneration}
+            schemaParameters={schemaParameters}
+            workspaceId={workspaceId}
+            disabled={controlsDisabled}
+          />
+        </SettingsSection>
       </SettingsPanel>
 
       <ChipConfirmModal

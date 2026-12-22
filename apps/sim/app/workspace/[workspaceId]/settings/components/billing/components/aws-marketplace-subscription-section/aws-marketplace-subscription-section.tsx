@@ -1,6 +1,5 @@
 'use client'
 
-import { Fragment } from 'react'
 import { Badge } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -55,7 +54,7 @@ export function AwsMarketplaceSubscriptionSection({
           { label: 'Last verified', value: formatDate(new Date(license.lastVerifiedAt)) },
         ]
         return (
-          <Fragment key={license.id}>
+          <div key={license.id} className='flex flex-col gap-6'>
             <SettingsRow label='Status'>
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </SettingsRow>
@@ -64,7 +63,7 @@ export function AwsMarketplaceSubscriptionSection({
                 <span className='text-caption text-[var(--text-muted)]'>{row.value}</span>
               </SettingsRow>
             ))}
-          </Fragment>
+          </div>
         )
       })}
     </SettingsSection>

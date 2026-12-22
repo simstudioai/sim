@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
-import { SETTINGS_COLUMN_CLASS, SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
+import {
+  SETTINGS_COLUMN_CLASS,
+  SETTINGS_FRAME_ATTRIBUTE,
+} from '@/components/settings/settings-frame'
 
 interface CredentialDetailLayoutProps {
   /** Back link rendered at the start of the fixed action bar. */

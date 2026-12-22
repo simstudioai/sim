@@ -16,7 +16,10 @@ import {
 import { Chip, ChipInput, ChipLink, cn, Tooltip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
-import { SETTINGS_COLUMN_CLASS, SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
+import {
+  SETTINGS_COLUMN_CLASS,
+  SETTINGS_FRAME_ATTRIBUTE,
+} from '@/components/settings/settings-frame'
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 

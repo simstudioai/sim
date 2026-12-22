@@ -42,7 +42,9 @@ export function SettingsRow({
           <p className='text-small leading-[18px] text-[var(--text-muted)]'>{description}</p>
         )}
       </div>
-      {children != null && <div className='flex shrink-0 items-center justify-end gap-2'>{children}</div>}
+      {children != null && (
+        <div className='flex shrink-0 items-center justify-end gap-2'>{children}</div>
+      )}
     </div>
   )
 }

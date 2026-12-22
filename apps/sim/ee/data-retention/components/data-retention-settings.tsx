@@ -680,7 +680,7 @@ function PolicyDetail({
               </SettingsRow>
             )}
             {showPiiGrid && (
-              <>
+              <div className='flex flex-col gap-3'>
                 <ChipSwitch
                   value={activeStage}
                   onChange={setActiveStage}
@@ -701,7 +701,7 @@ function PolicyDetail({
                     })
                   }
                 />
-              </>
+              </div>
             )}
           </SettingsSection>
         </fieldset>

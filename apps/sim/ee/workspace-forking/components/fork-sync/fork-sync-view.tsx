@@ -112,7 +112,7 @@ const NEW_TRIGGER_URL_VALUE = '__new_trigger_url__'
  * General). Wide enough to hold a full-length secret key - these are the longest labels the
  * picker shows, and clipping them is what makes two same-prefixed keys indistinguishable.
  */
-const MAPPING_TARGET_TRIGGER_CLASS = 'w-60 shrink-0'
+const MAPPING_TARGET_TRIGGER_CLASS = 'w-95 max-w-full shrink-0'
 
 interface DependentBlock {
   targetBlockId: string
