@@ -144,7 +144,6 @@ export {
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table/table'
 export { TagInput } from './tag-input/tag-input'
 export { Textarea } from './textarea/textarea'
-export { TimePicker } from './time-picker/time-picker'
 export { ToastProvider, toast, useToast } from './toast/toast'
 export {
   FloatingTooltip,

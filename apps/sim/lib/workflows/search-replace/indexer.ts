@@ -306,7 +306,7 @@ function getStaticOptionLabels(subBlockConfig?: WorkflowSearchSubBlockConfig): M
   )
 }
 
-function formatTimeInputDisplayLabel(value: string): string {
+export function formatTimeInputDisplayLabel(value: string): string {
   const [hours, minutes] = value.split(':')
   const hour = Number.parseInt(hours ?? '', 10)
   if (!Number.isFinite(hour) || !minutes) return value
