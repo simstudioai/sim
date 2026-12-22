@@ -37,6 +37,7 @@ const hoisted = vi.hoisted(() => ({
   outcome: vi.fn(),
   lease: vi.fn(),
   stopped: vi.fn(),
+  closeAnswer: vi.fn(),
   onboarding: vi.fn(),
   title: vi.fn(),
   stoppedMessage: vi.fn((message: unknown) => message),
@@ -65,6 +66,10 @@ vi.mock('@/lib/knowledge/application/operations', () => ({
 }))
 vi.mock('@/ee/slack-search/application/repository', () => ({
   recordSlackSearchOutcome: hoisted.outcome,
+}))
+vi.mock('@/lib/billing/search-requests/record', () => ({
+  openSearchAnswer: vi.fn(),
+  closeSearchAnswer: hoisted.closeAnswer,
 }))
 vi.mock('@/ee/slack-search/application/turns', () => ({
   requireSlackSearchTurnLease: hoisted.lease,
@@ -263,6 +268,12 @@ describe('organization Assistant from Slack', () => {
     expect(m.run).not.toHaveBeenCalled()
     expect(m.start).not.toHaveBeenCalled()
     expect(m.release).toHaveBeenCalledOnce()
+  })
+  it('records a turn stopped before its run existed as cancelled', async () => {
+    m.createRun.mockResolvedValueOnce(undefined)
+    m.stopped.mockResolvedValue(true)
+    await expect(run()).rejects.toThrow('persist Assistant execution')
+    expect(m.closeAnswer).toHaveBeenCalledWith(expect.any(String), 'cancelled')
   })
   it('stops delivery after membership changes during the Assistant run', async () => {
     m.run.mockImplementationOnce(async () => {

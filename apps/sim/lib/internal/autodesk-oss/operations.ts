@@ -22,6 +22,7 @@ import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import { autodeskHeaders } from '@/tools/autodesk/shared'
@@ -38,6 +39,7 @@ const DOWNLOADABLE_STATUSES = new Set(['complete', 'fallback'])
 interface AutodeskOssOperationContext {
   userId?: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -79,6 +81,7 @@ async function resolveUploadFile(
 async function readUploadFile(userFile: UserFile, context: AutodeskOssOperationContext) {
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_FILE_SIZE,
       signal: context.signal,
     })

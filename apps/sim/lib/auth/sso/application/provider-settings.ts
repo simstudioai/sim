@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, ssoDomain, ssoProvider } from '@sim/db'
+import type { MemberSeatClass } from '@sim/db/schema'
 import {
   forgetPrimaryProvider,
   isNamedPrimary,
@@ -80,6 +81,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
         userId: ssoProvider.userId,
         organizationId: ssoProvider.organizationId,
         jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+        jitSeatClass: ssoProvider.jitSeatClass,
         domainVerified: ssoProvider.domainVerified,
         domainKey: ssoProviderDomainKey,
         isNamedPrimary,
@@ -101,6 +103,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
       userId: ssoProvider.userId,
       organizationId: ssoProvider.organizationId,
       jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+      jitSeatClass: ssoProvider.jitSeatClass,
       domainVerified: ssoProvider.domainVerified,
       domainKey: ssoProviderDomainKey.as('domain_key'),
       isPrimary:
@@ -143,6 +146,7 @@ export interface SsoProviderSettings {
   userId: string
   organizationId: string | null
   jitProvisioningEnabled: boolean
+  jitSeatClass: MemberSeatClass
   domainVerified: boolean
   domainKey: string
   isPrimary: boolean

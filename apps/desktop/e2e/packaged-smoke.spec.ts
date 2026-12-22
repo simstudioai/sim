@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { FuseV1Options, FuseVersion, getCurrentFuseWire } from '@electron/fuses'
 import { type Browser, chromium } from '@playwright/test'
+import { CHANNEL_IDENTITIES } from '../src/shared/channel-identity'
 import { expect, stopAndRemoveProfile, test } from './harness'
 
 const FUSE_DISABLED = '0'.charCodeAt(0)
@@ -36,6 +37,34 @@ function readDebuggingPort(portFile: string): number {
   }
 }
 
+/** Starts the packaged app on a new profile, against a server that is never there. */
+function launchPackagedApp(): { child: ChildProcess; userDataPath: string } {
+  const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
+  if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
+  const userDataPath = mkdtempSync(join(tmpdir(), 'sim-desktop-packaged-e2e-'))
+  // Cookie encryption and safeStorage key their secret off the app's identity
+  // in the login keychain. A build under test (unsigned locally, or the first
+  // run on a machine that already has the real app's item) would block on a
+  // Keychain prompt on its main thread, and the debugging endpoint with it.
+  const child = spawn(executablePath, ['--remote-debugging-port=0', '--use-mock-keychain'], {
+    // Own process group on POSIX, for stopAndRemoveProfile; on Windows it would open a console.
+    detached: !isWindows,
+    env: {
+      ...process.env,
+      SIM_DESKTOP_ORIGIN: 'http://127.0.0.1:1',
+      SIM_DESKTOP_USER_DATA: userDataPath,
+    },
+    stdio: 'ignore',
+  })
+  return { child, userDataPath }
+}
+
+/** Whether the app has recorded `event` in its profile's event log. */
+function hasRecorded(userDataPath: string, event: string): boolean {
+  const eventLog = join(userDataPath, 'logs', 'desktop-events.log')
+  return existsSync(eventLog) && readFileSync(eventLog, 'utf8').includes(event)
+}
+
 test.skip(
   !process.env.SIM_DESKTOP_EXECUTABLE,
   'Packaged smoke runs only after the desktop executable has been built'
@@ -60,7 +89,10 @@ test('packaged Electron binary has the production fuse policy', async () => {
 // Native addons cannot be dlopen'd from inside app.asar; one left packed fails
 // only when the feature that loads it runs (the Keychain one, during an import).
 test('packaged app ships every native addon outside the asar', () => {
-  test.skip(isWindows, 'Windows builds no native addons: local files use Node fs there')
+  test.skip(
+    isWindows,
+    'Windows builds no native addons, only a helper program, which the policy test runs'
+  )
   const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
   if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
   const unpacked = join(dirname(executablePath), '..', 'Resources', 'app.asar.unpacked')
@@ -75,23 +107,7 @@ test('packaged app ships every native addon outside the asar', () => {
 // in that configuration. Chromium's remote-debugging switch is honoured by the
 // fused binary, which is what lets the test read the rendered page.
 test('packaged shell records its launch and renders the bundled offline page', async () => {
-  const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
-  if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
-  const userDataPath = mkdtempSync(join(tmpdir(), 'sim-desktop-packaged-e2e-'))
-  // Cookie encryption and safeStorage key their secret off the app's identity
-  // in the login keychain. A build under test (unsigned locally, or the first
-  // run on a machine that already has the real app's item) would block on a
-  // Keychain prompt on its main thread, and the debugging endpoint with it.
-  const child = spawn(executablePath, ['--remote-debugging-port=0', '--use-mock-keychain'], {
-    // Own process group on POSIX, for stopAndRemoveProfile; on Windows it would open a console.
-    detached: !isWindows,
-    env: {
-      ...process.env,
-      SIM_DESKTOP_ORIGIN: 'http://127.0.0.1:1',
-      SIM_DESKTOP_USER_DATA: userDataPath,
-    },
-    stdio: 'ignore',
-  })
+  const { child, userDataPath } = launchPackagedApp()
   const portFile = join(userDataPath, 'DevToolsActivePort')
   let browser: Browser | undefined
   let port = 0
@@ -124,10 +140,7 @@ test('packaged shell records its launch and renders the bundled offline page', a
     if (!offline) throw new Error('offline page disappeared')
     await expect(offline.locator('#title')).toHaveText('Can’t connect to Sim')
     await expect(offline.locator('#server')).toBeVisible()
-    const eventLog = join(userDataPath, 'logs', 'desktop-events.log')
-    await expect
-      .poll(() => existsSync(eventLog) && readFileSync(eventLog, 'utf8').includes('app_launch'))
-      .toBe(true)
+    await expect.poll(() => hasRecorded(userDataPath, 'app_launch')).toBe(true)
 
     // The picker is the recovery path from here. Opening it and reading the
     // pre-filled value crosses the local-page IPC gate twice, which packaged
@@ -144,5 +157,35 @@ test('packaged shell records its launch and renders the bundled offline page', a
   } finally {
     await browser?.close().catch(() => {})
     await stopAndRemoveProfile(child, userDataPath)
+  }
+})
+
+// Runs the packaged helper program end to end: Windows cannot run one left inside app.asar.
+test('packaged app obeys a Windows policy that turns updates off', async () => {
+  test.skip(!isWindows, 'Registry policies exist only on Windows')
+  test.skip(
+    !process.env.CI,
+    "Replaces the machine's own policies, so it needs a disposable machine"
+  )
+  const keys = Object.values(CHANNEL_IDENTITIES).map(
+    ({ appId }) => `HKLM\\Software\\Policies\\${appId}`
+  )
+  const reg = (...args: string[]) => execFileSync('reg.exe', args, { stdio: 'ignore' })
+  let app: ReturnType<typeof launchPackagedApp> | undefined
+  try {
+    for (const key of keys) {
+      reg('add', key, '/v', 'disableAutoUpdates', '/t', 'REG_DWORD', '/d', '1', '/f')
+    }
+    const { userDataPath } = (app = launchPackagedApp())
+    await expect
+      .poll(() => hasRecorded(userDataPath, 'update_disabled_by_policy'), { timeout: 30_000 })
+      .toBe(true)
+  } finally {
+    for (const key of keys) {
+      try {
+        reg('delete', key, '/v', 'disableAutoUpdates', '/f')
+      } catch {}
+    }
+    if (app) await stopAndRemoveProfile(app.child, app.userDataPath)
   }
 })

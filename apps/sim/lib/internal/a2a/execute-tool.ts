@@ -15,6 +15,7 @@ import {
   getA2ATask,
   sendA2AMessage,
 } from '@/lib/internal/a2a/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 
@@ -50,6 +51,7 @@ export const executeA2ATool: InternalToolOperationHandler = async (request) => {
     signal: request.signal,
     userId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
   }
 
   try {

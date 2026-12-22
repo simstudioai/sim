@@ -3,7 +3,6 @@ import {
   batchWorkspaceInvitationBodySchema,
   invitationMembershipSchema,
 } from '@/lib/api/contracts/invitations'
-import { updateOrganizationMemberRoleBodySchema } from '@/lib/api/contracts/organization'
 import {
   organizationUsageBreakdownQuerySchema,
   organizationUsageEventsQuerySchema,
@@ -13,6 +12,7 @@ import {
   createPermissionGroupBodySchema,
   updatePermissionGroupBodySchema,
 } from '@/lib/api/contracts/permission-groups'
+import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 import { RETIRED_WORKSPACE_REPORT_KINDS } from '@/lib/api/contracts/v2/retired-workspaces'
 import { updateWorkspacePermissionsBodySchema } from '@/lib/api/contracts/workspaces'
 import { listWorkspaceInvitations } from '@/lib/invitations/application/list-workspace-invitations'
@@ -418,7 +418,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
     ),
     set_role: settingsOperation(
       'write',
-      updateOrganizationMemberRoleBodySchema.extend({ userId: z.string().min(1) }).strict(),
+      z.strictObject({ userId: z.string().min(1), role: organizationRoleSchema }),
       (context, input) =>
         updateOrganizationMember.execute({
           principal: context.principal,

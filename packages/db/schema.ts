@@ -2877,6 +2877,13 @@ export const organizationSearchHistory = pgTable(
   ]
 )
 
+/**
+ * What a membership includes. A `platform` member uses a seat; a `search` member has Sim Search
+ * only, uses no seat, and reaches no workspace of the organization. Owners and admins are always
+ * `platform`: the application refuses a promotion rather than a constraint failing it.
+ */
+export type MemberSeatClass = 'platform' | 'search'
+
 export const member = pgTable(
   'member',
   {
@@ -2889,11 +2896,16 @@ export const member = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     /** 'admin' or 'member' - team-level permissions only */
     role: text('role').notNull(),
+    seatClass: text('seat_class').$type<MemberSeatClass>().notNull().default('platform'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => ({
     userIdUnique: uniqueIndex('member_user_id_unique').on(table.userId), // Users can only belong to one org
     organizationIdIdx: index('member_organization_id_idx').on(table.organizationId),
+    seatClassCheck: check(
+      'member_seat_class_check',
+      sql`${table.seatClass} IN ('platform', 'search')`
+    ),
   })
 )
 
@@ -3405,6 +3417,8 @@ export const invitation = pgTable(
       .notNull()
       .default('internal'),
     role: text('role').notNull(),
+    /** The class the invitee joins with. A `search` invitation carries no workspace grants. */
+    seatClass: text('seat_class').$type<MemberSeatClass>().notNull().default('platform'),
     status: invitationStatusEnum('status').notNull().default('pending'),
     token: text('token').notNull().unique(),
     expiresAt: timestamp('expires_at').notNull(),
@@ -3418,6 +3432,10 @@ export const invitation = pgTable(
     pendingPerOrgEmailUnique: uniqueIndex('invitation_pending_email_org_unique')
       .on(table.email, table.organizationId)
       .where(sql`${table.status} = 'pending' AND ${table.organizationId} IS NOT NULL`),
+    seatClassCheck: check(
+      'invitation_seat_class_check',
+      sql`${table.seatClass} IN ('platform', 'search')`
+    ),
   })
 )
 
@@ -7049,8 +7067,14 @@ export const ssoProvider = pgTable(
      * Defaults to true to preserve existing providers during a rolling deploy.
      */
     jitProvisioningEnabled: boolean('jit_provisioning_enabled').notNull().default(true),
+    /** The class a member provisioned by a first sign-in through this provider joins with. */
+    jitSeatClass: text('jit_seat_class').$type<MemberSeatClass>().notNull().default('platform'),
   },
   (table) => ({
+    jitSeatClassCheck: check(
+      'sso_provider_jit_seat_class_check',
+      sql`${table.jitSeatClass} IN ('platform', 'search')`
+    ),
     // Better Auth resolves providers by `providerId` alone (no org scoping), so
     // a duplicate makes registration and updates ambiguous across tenants.
     providerIdUnique: uniqueIndex('sso_provider_provider_id_unique').on(table.providerId),
@@ -7541,6 +7565,59 @@ export const usageLogSourceEnum = pgEnum('usage_log_source', [
   'workflow-test',
   'meeting',
 ])
+
+/**
+ * One row for each Sim Search request a person or workflow made, on any surface. Searches the
+ * Assistant runs to write an answer belong to that answer and have no row. Holds no question,
+ * result or answer.
+ */
+export const organizationSearchRequest = pgTable(
+  'organization_search_request',
+  {
+    /** The answer's message ID, or a generated ID; writing one request twice keeps one row. */
+    id: text('id').primaryKey(),
+    /** No foreign key, like `usage_log`: a billing record outlives its organization. */
+    organizationId: text('organization_id').notNull(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    requestType: text('request_type').notNull(),
+    surface: text('surface').notNull(),
+    authKind: text('auth_kind'),
+    /** Declared by the client, so it describes a request but never authorizes one. */
+    clientName: text('client_name'),
+    /** `pending` until an answer ends. */
+    outcome: text('outcome')
+      .$type<'pending' | 'success' | 'error' | 'cancelled' | 'rate_limited' | 'refused'>()
+      .notNull(),
+    durationMs: integer('duration_ms'),
+    chatId: text('chat_id'),
+    executionId: text('execution_id'),
+    /** Ties an answer to the cost callbacks of its model run. */
+    billingRequestId: text('billing_request_id'),
+    /** Dollars an answer's model run cost, as `usage_log` charged it; null when none was reported. */
+    cost: decimal('cost'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => ({
+    organizationCreatedAtIdx: index('organization_search_request_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    userIdx: index('organization_search_request_user_idx').on(table.userId),
+    billingRequestUnique: uniqueIndex('organization_search_request_billing_request_unique')
+      .on(table.billingRequestId)
+      .where(sql`${table.billingRequestId} IS NOT NULL`),
+    /** Serves the sweep that ends answers left open. */
+    pendingIdx: index('organization_search_request_pending_idx')
+      .on(table.createdAt)
+      .where(sql`${table.outcome} = 'pending'`),
+    outcomeCheck: check(
+      'organization_search_request_outcome_check',
+      sql`${table.outcome} IN ('pending', 'success', 'error', 'cancelled', 'rate_limited', 'refused')`
+    ),
+  })
+)
 
 /** MCP tool attempts, separate from successful Search invocations and billable usage. */
 export const organizationSearchMcpInvocation = pgTable(
@@ -8695,6 +8772,7 @@ export const pendingCredentialDraft = pgTable(
  * at most one non-default group lists a workspace. Named people get more through
  * `access_grant`, never through a group.
  */
+// contract-pending(after the release that stops declaring it is deployed): drop permission_group.membership_mode — groups have no members and nothing reads it; v0.9.87 still names it when it inserts or returns a group, so dropping it now would break that release mid-rollout
 export const permissionGroup = pgTable(
   'permission_group',
   {
@@ -8711,8 +8789,6 @@ export const permissionGroup = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
     isDefault: boolean('is_default').notNull().default(false),
-    /** No longer read. Kept until the contract migration that drops it with `permission_group_member`. */
-    membershipMode: text('membership_mode').notNull().default('inherit'),
   },
   (table) => ({
     createdByIdx: index('permission_group_created_by_idx').on(table.createdBy),
@@ -8747,43 +8823,13 @@ export const permissionGroupWorkspace = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => ({
-    workspaceIdIdx: index('permission_group_workspace_workspace_id_idx').on(table.workspaceId),
+    /** At most one group lists a workspace, so two groups can never disagree about it. */
+    workspaceUnique: uniqueIndex('permission_group_workspace_workspace_unique').on(
+      table.workspaceId
+    ),
     groupWorkspaceUnique: uniqueIndex('permission_group_workspace_group_workspace_unique').on(
       table.permissionGroupId,
       table.workspaceId
-    ),
-  })
-)
-
-/**
- * Former named members of a `permission_group`. No longer read: groups govern
- * workspaces only, and `scripts/migrate-permission-group-members.ts` moved these
- * people onto access grants. Dropped by a later contract migration.
- */
-export const permissionGroupMember = pgTable(
-  'permission_group_member',
-  {
-    id: text('id').primaryKey(),
-    permissionGroupId: text('permission_group_id')
-      .notNull()
-      .references(() => permissionGroup.id, { onDelete: 'cascade' }),
-    organizationId: text('organization_id')
-      .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    assignedBy: text('assigned_by').references(() => user.id, { onDelete: 'set null' }),
-    assignedAt: timestamp('assigned_at').notNull().defaultNow(),
-  },
-  (table) => ({
-    groupUserUnique: uniqueIndex('permission_group_member_group_user_unique').on(
-      table.permissionGroupId,
-      table.userId
-    ),
-    organizationUserIdx: index('permission_group_member_organization_user_idx').on(
-      table.organizationId,
-      table.userId
     ),
   })
 )
@@ -10531,6 +10577,9 @@ export const SCIM_SCOPES: readonly ScimScope[] = [
   'groups:write',
 ]
 
+/** What a directory group can map to: access to a workspace, or an organization role. */
+export type ScimTargetKind = 'workspace' | 'org_role'
+
 /** Administrator-controlled behavior of one organization's SCIM connection. */
 export interface ScimConnectionSettings {
   /**
@@ -10545,8 +10594,8 @@ export interface ScimConnectionSettings {
    * the directory is the only way into the organization.
    */
   disableJit?: boolean
-  /** Map a pushed group to an existing permission group of the same name. Nothing is created. */
-  autoMapPermissionGroupsByName?: boolean
+  /** The class a member the directory provisions joins with; `platform` when unset. */
+  defaultSeatClass?: MemberSeatClass
 }
 
 /** One email address as the identity provider supplied it. */
@@ -10789,9 +10838,10 @@ export const scimGroupMember = pgTable(
 /**
  * What a directory group means inside Sim, as an administrator configured it.
  *
- * A group may carry several mappings — a permission group, one or more
- * workspaces, and the organization admin role are independent targets.
+ * A group may carry several mappings: one or more workspaces and the
+ * organization admin role are independent targets.
  */
+// contract-pending(after the release that stops declaring them is deployed): drop scim_group_mapping.permission_group_id and scim_group_mapping.source — permission groups are no longer a mapping target and nothing reads either; v0.9.87 still names both when it inserts a mapping, so dropping them now would break that release mid-rollout
 export const scimGroupMapping = pgTable(
   'scim_group_mapping',
   {
@@ -10799,48 +10849,33 @@ export const scimGroupMapping = pgTable(
     groupId: text('group_id')
       .notNull()
       .references(() => scimGroup.id, { onDelete: 'cascade' }),
-    /** `permission_group`, `workspace`, or `org_role`. */
-    targetKind: text('target_kind').notNull(),
-    permissionGroupId: text('permission_group_id').references(() => permissionGroup.id, {
-      onDelete: 'cascade',
-    }),
+    targetKind: text('target_kind').$type<ScimTargetKind>().notNull(),
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'cascade' }),
     /** Permission granted on `workspaceId`, for workspace targets. */
     permissionType: permissionTypeEnum('permission_type'),
     /** Organization role granted, for `org_role` targets. Only `admin` is accepted. */
     role: text('role'),
-    /**
-     * `automatic` mappings were made by name matching and are replaced when the
-     * group is renamed; `manual` ones were made by an administrator and are
-     * never removed by a sync. Kept apart from `createdBy`, which goes null when
-     * its author's account is deleted.
-     */
-    source: text('source').notNull().default('manual'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => ({
-    permissionGroupIdx: index('scim_group_mapping_permission_group_idx').on(
-      table.permissionGroupId
-    ),
     workspaceIdx: index('scim_group_mapping_workspace_idx').on(table.workspaceId),
     /**
-     * One mapping per group and target. `coalesce` collapses the three mutually
+     * One mapping per group and target. `coalesce` collapses the two mutually
      * exclusive target columns into the single value that identifies the target,
      * so a group cannot carry the same workspace twice at two permissions.
      */
-    groupTargetUnique: uniqueIndex('scim_group_mapping_group_target_unique').on(
+    groupTargetUnique: uniqueIndex('scim_group_mapping_target_unique').on(
       table.groupId,
       table.targetKind,
-      sql`coalesce(${table.permissionGroupId}, ${table.workspaceId}, ${table.role})`
+      sql`coalesce(${table.workspaceId}, ${table.role})`
     ),
     /** Exactly the columns belonging to `target_kind` are populated. */
     targetShape: check(
-      'scim_group_mapping_target_shape',
+      'scim_group_mapping_target_check',
       sql`(
-        (${table.targetKind} = 'permission_group' AND ${table.permissionGroupId} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.permissionType} IS NULL AND ${table.role} IS NULL)
-        OR (${table.targetKind} = 'workspace' AND ${table.workspaceId} IS NOT NULL AND ${table.permissionType} IS NOT NULL AND ${table.permissionGroupId} IS NULL AND ${table.role} IS NULL)
-        OR (${table.targetKind} = 'org_role' AND ${table.role} IS NOT NULL AND ${table.permissionGroupId} IS NULL AND ${table.workspaceId} IS NULL AND ${table.permissionType} IS NULL)
+        (${table.targetKind} = 'workspace' AND ${table.workspaceId} IS NOT NULL AND ${table.permissionType} IS NOT NULL AND ${table.role} IS NULL)
+        OR (${table.targetKind} = 'org_role' AND ${table.role} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.permissionType} IS NULL)
       )`
     ),
   })
@@ -10863,8 +10898,8 @@ export const scimProjectionGrant = pgTable(
     scimUserId: text('scim_user_id')
       .notNull()
       .references(() => scimUser.id, { onDelete: 'cascade' }),
-    targetKind: text('target_kind').notNull(),
-    /** Permission group id, workspace id, or the granted organization role. */
+    targetKind: text('target_kind').$type<ScimTargetKind>().notNull(),
+    /** Workspace id, or the granted organization role. */
     targetId: text('target_id').notNull(),
     /** The permission SCIM set, so a later manual upgrade stays detectable. */
     permissionType: permissionTypeEnum('permission_type'),

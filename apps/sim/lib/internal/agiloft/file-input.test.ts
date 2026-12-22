@@ -68,6 +68,7 @@ describe('Agiloft attachment file resolution', () => {
       const result = await resolveAgiloftAttachmentFile(file, {
         userId: 'user-1',
         workspaceId: 'workspace-1',
+        fileReader: () => null,
         requestId: 'request-1',
       })
 

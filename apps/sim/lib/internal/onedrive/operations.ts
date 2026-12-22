@@ -34,6 +34,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { servesStoredBytes } from '@/lib/workspace-files/stored-bytes'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
@@ -356,7 +357,10 @@ async function writeExcelValues(
 
 export async function uploadOneDriveFile(
   input: OneDriveUploadInput,
-  context: OneDriveOperationContext & { workspaceId: string | undefined }
+  context: OneDriveOperationContext & {
+    workspaceId: string | undefined
+    fileReader: FileReader
+  }
 ) {
   context.signal?.throwIfAborted()
   const excelValues = normalizeExcelValues(input.values)
@@ -408,6 +412,7 @@ export async function uploadOneDriveFile(
       try {
         const sized = storedBytes === undefined ? userFile : { ...userFile, size: storedBytes }
         const downloaded = await downloadServableFileFromStorage(sized, requestId, logger, {
+          reader: context.fileReader,
           maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
           signal: context.signal,
         })

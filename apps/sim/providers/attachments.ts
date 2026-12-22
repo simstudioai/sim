@@ -138,6 +138,9 @@ export function shouldUseLargeFilePath(
   return file.size > threshold
 }
 
+/** The text of a user message that exists only to carry files. */
+export const FILES_ONLY_MESSAGE = 'See the attached files.'
+
 const PDF_MIME_TYPE = 'application/pdf'
 
 const DOCUMENT_MIME_TYPES = new Set(
@@ -898,6 +901,9 @@ export function buildBedrockMessageContent(
       } as ContentBlock.DocumentMember)
     }
   }
+
+  // Converse refuses a message that has a document and no text.
+  if (!content && parts.some((part) => part.document)) parts.unshift({ text: FILES_ONLY_MESSAGE })
 
   return parts
 }

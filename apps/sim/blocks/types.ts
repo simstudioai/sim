@@ -356,6 +356,12 @@ export interface SubBlockConfig {
           not?: boolean
         }
       })
+  /**
+   * Whether the block would fail with this field as it is, given the block's values. Marks the
+   * label like `required` and reports the field in workflow lint, but never refuses a run or a
+   * deploy. Return `false` whenever the block might still run.
+   */
+  missingWhen?: (values: Record<string, unknown>) => boolean
   defaultValue?: string | number | boolean | Record<string, unknown> | Array<unknown>
   options?:
     | {

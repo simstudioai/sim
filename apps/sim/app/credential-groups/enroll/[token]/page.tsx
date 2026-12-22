@@ -9,6 +9,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { resolveEmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -33,7 +34,6 @@ import { getCredentialGroupProviderService } from '@/lib/credential-groups/provi
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
-import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import {
@@ -234,7 +234,7 @@ export default async function CredentialGroupEnrollmentPage({
       <VerifyEmail
         token={token}
         callbackUrl={callbackUrl}
-        verification={await resolveEmailVerificationRoute()}
+        verification={await resolveEmailVerificationRoute(session.user.email)}
         slackHref={slackHref}
       />
     )

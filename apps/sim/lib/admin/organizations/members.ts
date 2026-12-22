@@ -22,10 +22,12 @@ import {
   removeUserFromOrganization,
   WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR,
 } from '@/lib/billing/organizations/membership'
+import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 
 const logger = createLogger('AdminOrganizationMembers')
 
@@ -41,6 +43,19 @@ const memberDetailColumns = {
   userEmail: user.email,
   currentUsageLimit: userStats.currentUsageLimit,
   billingBlocked: userStats.billingBlocked,
+}
+
+/** Writes the role unless the member became Search-only since it was checked, which an admin cannot be. */
+async function setMemberRole(memberId: string, role: AssignableRole) {
+  const [updated] = await db
+    .update(member)
+    .set({ role })
+    .where(and(eq(member.id, memberId), role === 'admin' ? memberUsesSeat : undefined))
+    .returning()
+  if (!updated) {
+    throw new OrchestrationError('conflict', 'The membership changed. Refresh and try again.')
+  }
+  return updated
 }
 
 /** The billing flags of an add that created no membership. */
@@ -95,6 +110,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
       .select({
         id: member.id,
         role: member.role,
+        seatClass: member.seatClass,
         createdAt: member.createdAt,
         organizationId: member.organizationId,
       })
@@ -132,7 +148,8 @@ export const addAdminOrganizationMember = defineAdminUseCase(
         }
       }
 
-      await db.update(member).set({ role }).where(eq(member.id, existingMember.id))
+      assertRoleFitsSeatClass(role, existingMember.seatClass)
+      await setMemberRole(existingMember.id, role)
 
       recordAudit({
         workspaceId: null,
@@ -258,7 +275,12 @@ export const getAdminOrganizationMember = defineAdminUseCase(
 async function requireOrganizationMember(organizationId: string, memberId: string) {
   await requireAdminOrganization(organizationId)
   const [existing] = await db
-    .select({ id: member.id, userId: member.userId, role: member.role })
+    .select({
+      id: member.id,
+      userId: member.userId,
+      role: member.role,
+      seatClass: member.seatClass,
+    })
     .from(member)
     .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
     .limit(1)
@@ -277,12 +299,8 @@ export const updateAdminOrganizationMember = defineAdminUseCase(
     if (existing.role === 'owner') {
       throw new OrchestrationError('validation', 'Cannot change owner role')
     }
-
-    const [updated] = await db
-      .update(member)
-      .set({ role })
-      .where(eq(member.id, memberId))
-      .returning()
+    assertRoleFitsSeatClass(role, existing.seatClass)
+    const updated = await setMemberRole(memberId, role)
 
     const [userData] = await db
       .select({ name: user.name, email: user.email })

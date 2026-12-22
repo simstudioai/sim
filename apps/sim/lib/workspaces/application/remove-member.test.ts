@@ -1,4 +1,4 @@
-import type { Principal } from '@sim/auth/principal'
+import { type Principal, UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   auditMock,
@@ -191,6 +191,24 @@ describe('workspace member removal', () => {
       expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
     }
   )
+
+  it.each([
+    ['the person whose Chat turn it was', true, { actorId: 'actor' }],
+    [
+      'no one for a stand-in turn',
+      false,
+      { actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME },
+    ],
+  ])('has the freed seat’s entry name %s', async (_label, userIsActing, audit) => {
+    queueWorkspace({ organizationId: 'org' })
+    mocks.removeOrg.mockResolvedValue({ success: true, removed: true, stoppedRuns: [] })
+    await remove('target', { ...delegated, userIsActing })
+    expect(mocks.seats).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        actor: { userId: 'actor', audit: expect.objectContaining(audit) },
+      })
+    )
+  })
 
   it('rejects wrong-workspace and expired delegation before removing access', async () => {
     await expect(remove('target', { ...delegated, workspaceId: 'foreign' })).rejects.toThrow()

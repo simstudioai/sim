@@ -80,6 +80,7 @@ describe('Mistral ingestion authorization', () => {
       trustedCaller: 'knowledge-ingestion',
       deadlineAt: Date.now() + 120_000,
       workspaceId: 'workspace-1',
+      fileReader: () => null,
     }
   })
   afterEach(() => vi.useRealTimers())
@@ -164,6 +165,7 @@ describe('Mistral ingestion authorization', () => {
       context.requestId,
       expect.any(Object),
       {
+        reader: expect.any(Function),
         maxBytes: 50_000_000,
         signal: expect.any(AbortSignal),
       }

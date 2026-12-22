@@ -33,6 +33,7 @@ type OutboundRoutingErrorCode =
   | 'ROUTE_BLOCKED'
   | 'UNSUPPORTED_TRANSPORT'
   | 'GATEWAY_UNAVAILABLE'
+  | 'GATEWAY_CERTIFICATE_INVALID'
 
 /** Public error text never includes routing configuration, credentials or destination details. */
 export class OutboundRoutingError extends Error {

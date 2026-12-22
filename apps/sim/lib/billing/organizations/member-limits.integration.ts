@@ -40,7 +40,7 @@ beforeAll(async () => {
   await connection.unsafe(`
     CREATE TABLE organization (id text PRIMARY KEY, default_member_usage_limit numeric);
     INSERT INTO organization (id) VALUES ('org');
-    CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text, role text DEFAULT 'member');
+    CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text, role text DEFAULT 'member', seat_class text NOT NULL DEFAULT 'platform');
     CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp, retired_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_type text, entity_id text);
     CREATE TABLE "user" (id text PRIMARY KEY);

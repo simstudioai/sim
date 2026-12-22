@@ -3,6 +3,7 @@ import { member, organization, subscription, subscriptionSponsorship } from '@si
 import { createLogger } from '@sim/logger'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, getTableColumns, inArray } from 'drizzle-orm'
+import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import {
   checkEnterprisePlan,
   checkProPlan,
@@ -130,7 +131,11 @@ function selectPersonalSubscriptions(executor: DbClient | DbOrTx, userIds: strin
     )
 }
 
-/** The `organization` join keeps orphaned memberships from contributing a subscription. */
+/**
+ * The `organization` join keeps orphaned memberships from contributing a subscription. A
+ * Search-only membership contributes none either: the organization pays for its members' Sim
+ * Search, which names it as the payer, and not for what they do outside it on their own plan.
+ */
 function selectMemberOrganizationSubscriptions(executor: DbClient | DbOrTx, userIds: string[]) {
   return executor
     .select({
@@ -145,6 +150,7 @@ function selectMemberOrganizationSubscriptions(executor: DbClient | DbOrTx, user
     .where(
       and(
         inArray(member.userId, userIds),
+        memberUsesSeat,
         inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
       )
     )

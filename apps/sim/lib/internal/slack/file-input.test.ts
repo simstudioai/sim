@@ -45,6 +45,7 @@ describe('resolveSlackAttachmentFiles', () => {
         signal: controller.signal,
         userId: 'user-1',
         workspaceId: 'workspace-1',
+        fileReader: () => null,
       },
       async (file) => {
         contents.push(file.buffer.toString())
@@ -67,10 +68,12 @@ describe('resolveSlackAttachmentFiles', () => {
       logger
     )
     expect(mockDownloadServableFileFromStorage.mock.calls[0]?.[3]).toEqual({
+      reader: expect.any(Function),
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal: controller.signal,
     })
     expect(mockDownloadServableFileFromStorage.mock.calls[1]?.[3]).toEqual({
+      reader: expect.any(Function),
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES - 3,
       signal: controller.signal,
     })
@@ -87,6 +90,7 @@ describe('resolveSlackAttachmentFiles', () => {
           requestId: 'request-1',
           userId: 'user-1',
           workspaceId: 'workspace-1',
+          fileReader: () => null,
         },
         async () => {}
       )

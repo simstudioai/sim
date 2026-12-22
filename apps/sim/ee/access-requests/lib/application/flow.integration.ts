@@ -104,7 +104,8 @@ beforeAll(async () => {
     CREATE TABLE member (
       id text PRIMARY KEY, organization_id text REFERENCES organization(id),
       user_id text REFERENCES "user"(id), role text NOT NULL,
-      created_at timestamp NOT NULL DEFAULT now()
+      created_at timestamp NOT NULL DEFAULT now(),
+      seat_class text NOT NULL DEFAULT 'platform'
     );
     CREATE TABLE user_stats (
       user_id text PRIMARY KEY, billing_blocked boolean DEFAULT false, billing_blocked_reason text

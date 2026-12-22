@@ -10,6 +10,7 @@ import {
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { TelegramSendDocumentResponse } from '@/tools/telegram/types'
 import { convertMarkdownToHTML } from '@/tools/telegram/utils'
@@ -28,6 +29,7 @@ export interface TelegramSendDocumentInput {
 export interface TelegramOperationContext {
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -70,6 +72,7 @@ export async function sendTelegramDocument(
   let contentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_TELEGRAM_DOCUMENT_BYTES,
     })
     buffer = downloaded.buffer

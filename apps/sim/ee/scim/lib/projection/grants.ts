@@ -1,3 +1,4 @@
+import type { ScimTargetKind } from '@sim/db/schema'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { permissionRank } from '@/lib/workspaces/access/workspace-access'
 
@@ -8,14 +9,6 @@ import { permissionRank } from '@/lib/workspaces/access/workspace-access'
  */
 
 /**
- * The mapping targets a directory group can have. Legacy `permission_group` rows, kept until a
- * data cleanup deletes them, are never read, so they grant and withdraw nothing.
- */
-export const PROJECTION_TARGET_KINDS = ['workspace', 'org_role'] as const
-
-export type ProjectionTargetKind = (typeof PROJECTION_TARGET_KINDS)[number]
-
-/**
  * How the directory came to hold a grant: it created the access, or it found the
  * person already holding it by hand and adopted the record so the mapping is
  * satisfied without re-applying it every pass.
@@ -23,7 +16,7 @@ export type ProjectionTargetKind = (typeof PROJECTION_TARGET_KINDS)[number]
 export type ProjectionGrantOrigin = 'directory' | 'adopted'
 
 export interface ProjectionGrant {
-  targetKind: ProjectionTargetKind
+  targetKind: ScimTargetKind
   targetId: string
   permissionType?: PermissionType
   /** Present on grants read back from provenance; a desired grant has no origin yet. */
@@ -34,7 +27,7 @@ export interface ProjectionGrant {
 
 /** One `scim_group_mapping` row the user reaches through a group they belong to. */
 export interface MappingRow {
-  targetKind: ProjectionTargetKind
+  targetKind: ScimTargetKind
   workspaceId: string | null
   permissionType: PermissionType | null
   role: string | null

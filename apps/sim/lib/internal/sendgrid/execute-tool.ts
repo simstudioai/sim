@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { SendGridOperationError } from '@/lib/internal/sendgrid/errors'
 import { executeSendGridSend } from '@/lib/internal/sendgrid/operations'
 import { sendGridSendInputSchema } from '@/lib/internal/sendgrid/schema'
@@ -48,6 +49,7 @@ export const executeSendGridTool: InternalToolOperationHandler = async (request)
       signal: request.signal,
       userId: request.context.userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

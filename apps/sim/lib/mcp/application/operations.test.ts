@@ -145,6 +145,7 @@ const EXPECTED_CAPABILITIES: Record<keyof typeof mcpServerOperations, string> = 
   listWorkflowDeployments: 'deploy.mcp',
   readWorkflowDeploymentServer: 'deploy.mcp',
   listWorkflowDeploymentTools: 'deploy.mcp',
+  serveWorkflowDeployment: 'none',
   createWorkflowDeploymentServer: 'deploy.mcp',
   updateWorkflowDeploymentServer: 'deploy.mcp',
   deleteWorkflowDeploymentServer: 'deploy.mcp',

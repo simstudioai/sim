@@ -389,10 +389,15 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const before = await deadlocks()
     const gate = await holdWorkspaceRow()
 
-    const removing = removeWorkspaceMemberRecord(f.team, f.adminId, {
-      kind: 'user',
-      userId: f.ownerId,
-    })
+    const removing = removeWorkspaceMemberRecord(
+      f.team,
+      f.adminId,
+      {
+        kind: 'user',
+        userId: f.ownerId,
+      },
+      { actorId: f.ownerId }
+    )
     let approving: ReturnType<typeof apply> | undefined
     try {
       const removalPid = await waitForBlockedBy(gate.pid)
@@ -437,10 +442,15 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const before = await deadlocks()
     const gate = await holdUserRow(f.ownerId)
 
-    const removing = removeWorkspaceMemberRecord(f.team, f.adminId, {
-      kind: 'user',
-      userId: f.otherAdminId,
-    })
+    const removing = removeWorkspaceMemberRecord(
+      f.team,
+      f.adminId,
+      {
+        kind: 'user',
+        userId: f.otherAdminId,
+      },
+      { actorId: f.otherAdminId }
+    )
     let approving: ReturnType<typeof apply> | undefined
     try {
       const removalPid = await waitForBlockedBy(gate.pid)
@@ -462,10 +472,15 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const before = await deadlocks()
     const gate = await holdWorkspaceRow()
 
-    const removing = removeWorkspaceMemberRecord(f.team, f.writerId, {
-      kind: 'user',
-      userId: f.otherAdminId,
-    })
+    const removing = removeWorkspaceMemberRecord(
+      f.team,
+      f.writerId,
+      {
+        kind: 'user',
+        userId: f.otherAdminId,
+      },
+      { actorId: f.otherAdminId }
+    )
     let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
     try {
       const removalPid = await waitForBlockedBy(gate.pid)
@@ -490,7 +505,12 @@ describe('access-request writes against role changes and removals, on PostgreSQL
     const started = Date.now()
     try {
       await expect(
-        removeWorkspaceMemberRecord(f.team, f.writerId, { kind: 'user', userId: f.otherAdminId })
+        removeWorkspaceMemberRecord(
+          f.team,
+          f.writerId,
+          { kind: 'user', userId: f.otherAdminId },
+          { actorId: f.otherAdminId }
+        )
       ).rejects.toBeInstanceOf(WorkspaceBusyError)
     } finally {
       await gate.release()

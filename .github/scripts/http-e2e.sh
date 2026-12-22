@@ -57,6 +57,8 @@ app_tag=''
 server_log=''
 status_log=''
 realtime_pid=''
+round_trips_pid=''
+round_trips_log=''
 realtime_tag=''
 realtime_log=''
 browsers_pid=''
@@ -89,6 +91,10 @@ finish() {
     if [ "$status" -ne 0 ]; then
       tail -n 100 "$realtime_log"
     fi
+  fi
+  if [ -n "$round_trips_pid" ]; then
+    kill "$round_trips_pid" 2>/dev/null || true
+    if [ "$status" -ne 0 ]; then tail -n 20 "$round_trips_log"; fi
   fi
   if [ -n "$browsers_pid" ]; then
     kill -- "-$browsers_pid" 2>/dev/null || true
@@ -273,7 +279,18 @@ case "$group" in
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=cli-http-ci-local-secret-at-least-32-characters
     export SIM_MCP_URL=http://mcp.sim.test/mcp
-    start_app cli 3018 CLI
+    # The app reaches Postgres through a relay that counts round trips, for the API contract suite.
+    round_trips_log="$report_dir/postgres-round-trips.log"
+    ROUND_TRIPS_RELAY_PORT=5433 ROUND_TRIPS_CONTROL_PORT=5434 ROUND_TRIPS_DATABASE_URL="$DATABASE_URL" \
+      bun --no-env-file scripts/postgres-round-trips.ts > "$round_trips_log" 2>&1 &
+    round_trips_pid=$!
+    wait_ready "$round_trips_pid" http://127.0.0.1:5434 'Postgres round-trip relay'
+    relay_database_url="${DATABASE_URL/:5432/:5433}"
+    if [ "$relay_database_url" = "$DATABASE_URL" ]; then
+      echo "::error::DATABASE_URL must name port 5432, so the app can be pointed at the relay."
+      exit 1
+    fi
+    DATABASE_URL="$relay_database_url" start_app cli 3018 CLI
     MCP_HOST_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     MCP_HOST_E2E_REPORT_PATH="$report_dir/mcp-host-e2e-report.json" \
       bun --no-env-file scripts/test-mcp-host-e2e.ts
@@ -288,6 +305,11 @@ case "$group" in
     CLI_LATENCY_E2E_WARMUP=1 \
     CLI_LATENCY_E2E_REPORT_PATH="$report_dir/cli-run-latency-report.json" \
       bun run test:cli-run-latency:e2e
+    API_CONTRACT_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    API_CONTRACT_E2E_DATABASE_URL="$DATABASE_URL" \
+    API_CONTRACT_E2E_ROUND_TRIPS_URL=http://127.0.0.1:5434 \
+    API_CONTRACT_E2E_REPORT_PATH="$report_dir/api-contract-report.json" \
+      bun run test:api-contract:e2e
     ;;
 
   # Self-hosted, so runs are not admitted through hosted billing's usage reservation.
@@ -438,6 +460,9 @@ JS
   sign-in-lockout)
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
+    # /sso and /verify show their forms only with these on. No code is ever delivered.
+    export SSO_ENABLED=true EMAIL_VERIFICATION_ENABLED=true
+    export SMTP_HOST=127.0.0.1 SMTP_PORT=1025
     start_browser_install sign-in-lockout "${group_browsers[@]}"
     start_app sign-in-lockout 3030 'sign-in lockout' record-http-status
     wait_for_browsers

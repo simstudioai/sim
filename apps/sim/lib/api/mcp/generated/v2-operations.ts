@@ -176,6 +176,7 @@ import {
   v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
+  v2GetOrganizationSearchRequestsContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2GetOrganizationWorkspaceBudgetContract,
@@ -908,7 +909,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateOrganizationInvitationContract,
     summary: 'Create organization invitation',
     description:
-      'Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan and available seat are required when billing is enabled. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan is required when billing is enabled, and an available seat unless the invitee joins Search-only. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/invitations/route').then(
@@ -1705,11 +1706,22 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  getOrganizationSearchRequests: {
+    contract: v2GetOrganizationSearchRequestsContract,
+    summary: 'Get organization Search requests',
+    description:
+      'Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed and cancelled requests are included; API calls rejected before the search starts, such as rate-limited ones, are not. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/usage/search-requests/route').then(
+        (route) => route.GET
+      ),
+  },
   getOrganizationUsageBreakdown: {
     contract: v2GetOrganizationUsageBreakdownContract,
     summary: 'Get organization usage breakdown',
     description:
-      'Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/breakdown/route').then(
@@ -1720,7 +1732,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationUsageSummaryContract,
     summary: 'Get organization usage summary',
     description:
-      'Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/summary/route').then(
@@ -3434,7 +3446,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationMemberContract,
     summary: 'Update organization member',
     description:
-      'Change a member’s organization role. Requires organization Admin access. The owner’s role and memberships managed by an identity provider cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Change a member’s organization role, seat class, or both together. Requires organization Admin access. The owner, and the role of a member managed by an identity provider, cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/route').then(

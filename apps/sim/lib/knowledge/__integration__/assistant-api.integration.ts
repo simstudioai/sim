@@ -559,12 +559,12 @@ describe('the REST Assistant endpoint', () => {
         () => {
           const after = globalThis.setTimeout
           vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) =>
-            after(run, ms === 180_000 ? 100 : ms)) as typeof setTimeout)
+            after(run, ms === 5 * 60 * 1000 ? 100 : ms)) as typeof setTimeout)
           runs([], cancelledWhenStopped)
         },
         503,
         'SERVICE_UNAVAILABLE',
-        'did not finish within 3 minutes',
+        'did not finish within 5 minutes',
       ],
     ])(
       'reports %s alike in both modes, and keeps no chat',

@@ -3,6 +3,7 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, count, eq } from 'drizzle-orm'
 import {
@@ -93,6 +94,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   organization: OrganizationSurfaceOrganization
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
+  /** Whether the organization has Meetings and the viewer is not Search-only. */
   meetingsAvailable: boolean
   /**
    * Whether importing from Glean has anything to show: an admin has ever set it up, also once it is
@@ -153,7 +155,7 @@ async function resolveOrganizationSurfaceContext(
       .from(member)
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
-    isMeetingsEnabled(organizationId),
+    isSearchOnlySeat(access.seatClass) ? false : isMeetingsEnabled(organizationId),
     isGleanImportSetUp(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
@@ -202,7 +204,12 @@ async function resolveOrganizationSurfaceContext(
     connectedAccountsAvailable,
     meetingsAvailable,
     gleanImportAvailable: gleanImportSetUp && searchAccess.memberScoped,
-    ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
+    ...projectOrganizationChatAccess({
+      role: access.role,
+      seatClass: access.seatClass,
+      config,
+      searchAccess,
+    }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,
       deployment,

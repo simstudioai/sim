@@ -5,6 +5,7 @@ import type { RawFileInput } from '@/lib/uploads/utils/file'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import {
   buildMediaUploadUrl,
@@ -32,6 +33,7 @@ export async function uploadWhatsAppMedia({
   phoneNumberId,
   userId,
   workspaceId,
+  fileReader,
   requestId,
   signal,
 }: {
@@ -40,6 +42,7 @@ export async function uploadWhatsAppMedia({
   phoneNumberId: string
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }): Promise<UploadWhatsAppMediaResult> {
@@ -70,6 +73,7 @@ export async function uploadWhatsAppMedia({
   let contentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+      reader: fileReader,
       maxBytes: declaredLimit.maxBytes,
       signal,
     })

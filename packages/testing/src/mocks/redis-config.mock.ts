@@ -29,11 +29,25 @@ function resolveTlsOptionsImpl(url: string | undefined): { servername: string } 
   return { servername }
 }
 
+/**
+ * An ioredis connector that never finishes connecting. The real one would retry a refused connection
+ * forever, setting timers in the later test files that share the worker. Queued commands never
+ * settle, even after `disconnect()`; mock `ioredis` itself to test a failure.
+ */
+class NeverConnects {
+  connect() {
+    return new Promise<never>(() => {})
+  }
+  disconnect() {}
+}
+
+/** The real defaults, plus {@link NeverConnects}. */
 function getRedisConnectionDefaultsImpl(url?: string): {
   keepAlive: number
   connectTimeout: number
   disconnectTimeout: number
   enableOfflineQueue: boolean
+  Connector: typeof NeverConnects
   tls?: { servername: string }
 } {
   const tls = resolveTlsOptionsImpl(url)
@@ -42,6 +56,7 @@ function getRedisConnectionDefaultsImpl(url?: string): {
     connectTimeout: 10000,
     disconnectTimeout: 2000,
     enableOfflineQueue: true,
+    Connector: NeverConnects,
     ...(tls ? { tls } : {}),
   }
 }

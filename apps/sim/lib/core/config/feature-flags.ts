@@ -141,14 +141,6 @@ const FEATURE_FLAGS = {
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
   },
-  'isolated-vm-local-workers': {
-    description:
-      'Kill switch: run JavaScript sandbox workers as local child processes even where ' +
-      'IVM_REMOTE_WORKER_URL names a dedicated worker host. Global on/off only; off by default, ' +
-      'so a configured host is used unless this is turned on. AppConfig-only: when AppConfig is ' +
-      'unreachable the host stays in use.',
-    fallback: null,
-  },
   'organization-activity-rollup-reads': {
     description:
       'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
@@ -163,22 +155,6 @@ const FEATURE_FLAGS = {
       'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
       'ACTIVITY_ROLLUP_MAINTENANCE.',
     fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
-  },
-  'mothership-abandoned-run-takeover-disabled': {
-    description:
-      'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +
-      're-running their interrupted tool. Global on/off only; on stops every takeover scan. ' +
-      'Off by default, so takeovers run unless this is turned on.',
-    fallback: null,
-  },
-  'sponsored-subscriptions': {
-    description:
-      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
-      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
-      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
-      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
-      'back to SPONSORED_SUBSCRIPTIONS.',
-    fallback: 'SPONSORED_SUBSCRIPTIONS',
   },
 } satisfies Record<string, FeatureFlagDefinition>
 

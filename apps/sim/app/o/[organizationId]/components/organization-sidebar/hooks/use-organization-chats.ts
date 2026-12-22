@@ -26,5 +26,10 @@ export function useOrganizationChats(organizationId: string) {
     isUnread: chat.isUnread,
     isPinned: chat.isPinned,
   }))
-  return { chats, isLoading: query.isPending }
+  return {
+    chats,
+    isLoading: query.isPending,
+    isFailed: query.isLoadingError,
+    refetch: query.refetch,
+  }
 }

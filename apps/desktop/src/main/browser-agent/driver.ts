@@ -39,6 +39,7 @@ import type { BrowserWindow, MenuItemConstructorOptions, WebContents, WebFrameMa
 import { Menu } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import { steppedZoomFactor, zoomPercentOf } from '@/main/browser-agent/context-menu'
+import { AgentCursor } from '@/main/browser-agent/cursor'
 import { ToolError } from '@/main/browser-agent/errors'
 import {
   discardStagedUploads,
@@ -304,6 +305,16 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
+const agentCursor = new AgentCursor({
+  visiblePage: () => {
+    const scopeId = session.getActiveBrowserScopeId()
+    const window = panelWindow()
+    if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+      return null
+    const view = session.withBrowserScope(scopeId, () => session.activeTab()?.view)
+    return view?.getVisible() ? { window, view } : null
+  },
+})
 /** The app origin and authenticated session file transfers use; absent in headless tests. */
 let driverAppSession: session.BrowserAppSession | undefined
 let driverLocalFiles: LocalFileSource | undefined
@@ -844,14 +855,6 @@ export function initDriver(
         contents
       )
     },
-    // Any tab of a chat whose agent has run a browser tool: it can switch to that tab, adopt it
-    // when its own tab closes, or reach a popup it opened. A chat that never asked the agent for
-    // the browser keeps a plain browser.
-    agentReaches: (contents) => {
-      const scopeId = session.browserScopeIdForContents(contents)
-      if (!scopeId) return false
-      return (driverScopeStates.get(resolveDriverScopeId(scopeId))?.toolInvocationEpoch ?? 0) > 0
-    },
     openPasswordSettings: () => {
       const scopeId = session.getActiveBrowserScopeId()
       const window = panelWindow()
@@ -877,9 +880,16 @@ export function initDriver(
       if (scopeId) callbacks.onFillAvailability(available, scopeId)
     },
   })
+  cdp.observeAgentInput({
+    pointer: (contents, x, y, press) => agentCursor.show(contents, x, y, press),
+    typing: (contents) => agentCursor.typing(contents),
+  })
   session.initSession(
     {
-      onPanelGeometryChanged: () => fillCoordinator()?.followPanel(),
+      onPanelGeometryChanged: () => {
+        fillCoordinator()?.followPanel()
+        agentCursor.hide()
+      },
       onSessionClosed: () => {
         driverCallbacks?.onSessionStatus(false, session.getBrowserScopeId())
       },

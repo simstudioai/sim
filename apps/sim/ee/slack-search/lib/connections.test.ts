@@ -24,6 +24,7 @@ const input = {
   token: 'token',
   organizationId: 'org',
   userId: 'person',
+  userIsActing: true,
   chatId: 'chat',
   turnId: 'turn',
   channel: 'D1',

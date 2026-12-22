@@ -121,13 +121,13 @@ interface Module {
 }
 
 /** An expression with the file and parameter bindings its names resolve in. */
-interface Bound {
+export interface Bound {
   file: string
   node: ts.Node
   env: Env
 }
 type Env = ReadonlyMap<string, Bound>
-const NO_BINDINGS: Env = new Map()
+export const NO_BINDINGS: Env = new Map()
 
 /** The policy fields that say whether an operation writes, each with every value it can take. */
 export interface OperationPolicy {
@@ -150,7 +150,7 @@ export interface CoverageFinding {
 
 const modules = new Map<string, Module>()
 
-function loadModule(file: string): Module {
+export function loadModule(file: string): Module {
   const cached = modules.get(file)
   if (cached) return cached
   const source = ts.createSourceFile(
@@ -212,7 +212,7 @@ function boundNames(name: ts.BindingName): string[] {
 }
 
 /** The declaration a name refers to, through imports and barrels. */
-function findDeclaration(
+export function findDeclaration(
   file: string,
   name: string,
   seen = new Set<string>()
@@ -259,7 +259,7 @@ function unwrap(node: ts.Node): ts.Node {
 }
 
 /** Follows names and member accesses to the expression they stand for. */
-function resolveValue({ file, node, env }: Bound, depth = 0): Bound | undefined {
+export function resolveValue({ file, node, env }: Bound, depth = 0): Bound | undefined {
   if (depth > MAX_RESOLUTION_DEPTH) return undefined
   const value = unwrap(node)
   if (ts.isIdentifier(value)) {
@@ -282,7 +282,7 @@ function resolveValue({ file, node, env }: Bound, depth = 0): Bound | undefined 
 }
 
 /** The value of a member of an object, of what a call returns, or of a use case's `operation`. */
-function memberOf(base: Bound, name: string, depth = 0): Bound | undefined {
+export function memberOf(base: Bound, name: string, depth = 0): Bound | undefined {
   const value = resolveValue(base, depth + 1)
   if (!value) return undefined
   if (ts.isCallExpression(value.node)) {
@@ -639,7 +639,7 @@ function objectMember(node: ts.ObjectLiteralExpression, name: string): ts.Node |
 }
 
 /** Every use case a module defines: a factory call, a hand-written one, or an authorizing function. */
-function listUseCasesOf(file: string): UseCase[] {
+export function listUseCasesOf(file: string): UseCase[] {
   const useCases: UseCase[] = []
   const { declarations } = loadModule(file)
   for (const [name, declaration] of declarations) {
@@ -830,7 +830,7 @@ export function auditActions(
 }
 
 /** Non-test source files under a directory. */
-function sourceFiles(directory: string, into: string[] = []): string[] {
+export function sourceFiles(directory: string, into: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (['node_modules', '.next', 'dist'].includes(entry.name)) continue
     const full = path.join(directory, entry.name)

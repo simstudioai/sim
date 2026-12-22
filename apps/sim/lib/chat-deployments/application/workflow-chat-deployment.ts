@@ -3,7 +3,7 @@ import {
   type Principal,
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
-  toPrincipalActor,
+  resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
 import { chatDeploymentDelegationPolicy } from '@/lib/chat-deployments/application/authorization'
 import {
@@ -287,7 +287,7 @@ export const replaceWorkflowChatDeployment = defineAuthorizedWorkspaceUseCase({
           workflowId: context.workflowId,
           userId: attribution.attributedUserId,
           actorId: attribution.attributedUserId,
-          actor: toPrincipalActor(principal),
+          auditActor: resolvePrincipalAuditAttribution(principal),
           identifier: input.identifier,
           title: input.title,
           description: input.description ?? '',

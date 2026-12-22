@@ -759,6 +759,7 @@ export async function executeFunctionExecute(
                 ...(context.executionId ? { executionId: context.executionId } : {}),
               },
               copilotToolExecution: context.copilotToolExecution,
+              userIsActing: runHoldsGrants(context),
               billingAttribution: context.billingAttribution,
               resolvedSecretTraceRegistry: mountedRegistry,
             },

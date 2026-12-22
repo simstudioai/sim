@@ -18,10 +18,11 @@ describe('organization settings access', () => {
     { role: 'admin', isAdmin: true },
     { role: 'member', isAdmin: false },
   ])('derives $role access from the route organization membership', async ({ role, isAdmin }) => {
-    queueTableRows(member, [{ role }])
+    queueTableRows(member, [{ role, seatClass: 'platform' }])
 
     await expect(getOrganizationSettingsAccess('organization-route', 'viewer')).resolves.toEqual({
       role,
+      seatClass: 'platform',
       isMember: true,
       isAdmin,
     })
@@ -37,6 +38,7 @@ describe('organization settings access', () => {
   it('rejects users without membership in the route organization', async () => {
     await expect(getOrganizationSettingsAccess('organization-route', 'viewer')).resolves.toEqual({
       role: null,
+      seatClass: 'platform',
       isMember: false,
       isAdmin: false,
     })

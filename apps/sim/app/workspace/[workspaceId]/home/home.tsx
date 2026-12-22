@@ -20,6 +20,7 @@ import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/comp
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -135,8 +136,9 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
   const {
     messages,
     isChatHistoryPending,
+    retryChatHistory,
+    error,
     isSending,
-    isReconnecting,
     sendMessage,
     stopGeneration,
     resolvedChatId,
@@ -150,6 +152,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     dispatchingHeadId,
     getCurrentRequestId,
   } = chat
+  useChatErrorToast({ error })
   const panel = useChatResourcePanel(chat, controller, userId)
   const {
     isResourceCollapsed,
@@ -375,7 +378,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
   // used to return early, which meant the resource panel and its toggle did
   // not exist until the first message — so there was no way to open a resource
   // while composing the very prompt that needed one.
-  const showEmptyState = !hasMessages && !showChatSkeleton
+  const showEmptyState = !hasMessages && !showChatSkeleton && !retryChatHistory
 
   return (
     <ChatResourcePanel workspaceId={workspaceId} chat={chat} panel={panel}>
@@ -457,8 +460,8 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
             workspaceId={workspaceId}
             messages={messages}
             isSending={isSending}
-            isReconnecting={isReconnecting}
             isLoading={showChatSkeleton}
+            onRetryLoad={retryChatHistory}
             onSubmit={handleSubmit}
             onStopGeneration={handleStopGeneration}
             messageQueue={messageQueue}

@@ -17,7 +17,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { sql } from 'drizzle-orm'
 import type { Sql } from 'postgres'
-import { afterAll, beforeEach, expect, it } from 'vitest'
+import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 import { createProjectRecord } from '@/lib/projects/membership'
 
 /** Mocks feature flags so only `projects` is on, or every flag is off. */
@@ -150,22 +150,22 @@ export async function fixture(org = true, count = 2) {
 
 /**
  * Waits until the operation under test is blocked behind `blockerPid`: a session whose
- * current statement contains `waitingIn` (an advisory lock tag or row-lock clause).
+ * current statement contains `waitingIn` (an advisory lock tag or row-lock clause), or any
+ * session without it. Returns that session's pid.
  */
-export async function waitUntilBlockedBy(blockerPid: number, waitingIn: string) {
-  await expect
-    .poll(
-      async () =>
-        (
-          await db.execute(sql`
-            SELECT 1 FROM pg_stat_activity
-            WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-              AND position(${waitingIn.toLowerCase()} in lower(query)) > 0
-          `)
-        ).length,
-      { timeout: 2000, interval: 10 }
-    )
-    .toBeGreaterThan(0)
+export async function waitUntilBlockedBy(blockerPid: number, waitingIn = ''): Promise<number> {
+  return vi.waitFor(
+    async () => {
+      const [waiting] = await db.execute<{ pid: number }>(sql`
+        SELECT pid FROM pg_stat_activity
+        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
+          AND position(${waitingIn.toLowerCase()} in lower(query)) > 0
+      `)
+      if (!waiting) throw new Error(`Nothing is waiting on backend ${blockerPid}`)
+      return waiting.pid
+    },
+    { timeout: 2000, interval: 10 }
+  )
 }
 
 /** Adds a second project with one workspace to the organization, owned by `ownerId`. */

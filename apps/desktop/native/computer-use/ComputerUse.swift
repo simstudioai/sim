@@ -929,7 +929,13 @@ func appFor(_ bundleId: String?, launch: Bool = false) async throws -> NSRunning
     guard !isProtectedApp(bundle) else {
         throw ComputerError("protected_app", "Computer use does not operate Sim, System Settings, password managers, terminals, scripting apps, disk, process or installer utilities, or macOS permission and password prompts; use the terminal tool for shell work, and ask the user for anything else.")
     }
-    var apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { !$0.isTerminated }
+    var apps: [NSRunningApplication] = []
+    // For a moment after any process starts or exits, macOS can leave a running app out of this list.
+    for attempt in 0..<6 {
+        if attempt > 0 { try await Task.sleep(for: .milliseconds(50)) }
+        apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { !$0.isTerminated }
+        if !apps.isEmpty { break }
+    }
     if apps.isEmpty && launch {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { throw ComputerError("app_unavailable", "No installed app matches this bundle ID.") }
         let configuration = NSWorkspace.OpenConfiguration(); configuration.activates = false
@@ -967,6 +973,21 @@ func windowsFor(_ pid: pid_t) -> [[String: Any]] {
         return layer >= 0 && layer < dockLevel
     }
 }
+func windowBounds(_ entry: [String: Any]) -> CGRect? {
+    (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
+}
+/// Whether the front window at a global point belongs to `pid`. The app's own windows count at every level; another
+/// app's count below the Dock level, above which the system keeps full-screen click-through windows, and as menus.
+func showsApp(_ pid: pid_t, at point: CGPoint) -> Bool {
+    guard let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+    let dockLevel = Int(CGWindowLevelForKey(.dockWindow)), menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
+    let front = entries.first { entry in
+        guard let owner = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, let layer = entry[kCGWindowLayer as String] as? Int,
+              owner == pid || (0..<dockLevel).contains(layer) || layer == menuLevel, (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0 else { return false }
+        return windowBounds(entry)?.contains(point) == true
+    }
+    return (front?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid
+}
 /// Whether the app has a window an observation can list: an Accessibility window whose frame matches
 /// one of its window-list entries, the match `get_app_state` uses. A minimized window counts, since it
 /// is listed and `activate_app` can bring it forward.
@@ -979,15 +1000,14 @@ func hasObservableWindow(_ pid: pid_t) -> Bool {
         return elementRect(window)
     }
     return windowsFor(pid).contains { entry in
-        guard let bounds = entry[kCGWindowBounds as String] as? [String: Any],
-              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), rect.width > 0, rect.height > 0 else { return false }
+        guard let rect = windowBounds(entry), rect.width > 0, rect.height > 0 else { return false }
         return frames.contains(rect)
     }
 }
 func windowRect(_ id: String?, pid: pid_t) throws -> CGRect {
     let id = try required(id, "windowId")
     guard let number = UInt32(id), let entry = windowsFor(pid).first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number }),
-          let bounds = entry[kCGWindowBounds as String] as? [String: Any], let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), rect.width > 0, rect.height > 0 else {
+          let rect = windowBounds(entry), rect.width > 0, rect.height > 0 else {
         throw ComputerError("window_unavailable", "Window no longer belongs to the selected app; observe again.")
     }
     return rect
@@ -1741,6 +1761,7 @@ func discoverApps() throws -> [[String: Any]] {
 }
 @MainActor
 final class Driver {
+    let cursor = AgentCursor()
     var snapshots: [String: Snapshot] = [:]
     /// Each app's latest observation, kept after actions consume `snapshots` so the next read reuses its element ids.
     var lastObserved: [String: Snapshot] = [:]
@@ -1822,13 +1843,12 @@ final class Driver {
             let axWindows = snapshot.nodes.compactMap { node in node["role"] as? String == kAXWindowRole ? (node["elementId"] as? String).flatMap { snapshot.elements[$0] } : nil }
             let axWindowFrames = axWindows.compactMap(elementRect)
             let entries = windowsFor(app.processIdentifier).prefix(100)
-            func bounds(_ entry: [String: Any]) -> CGRect? { (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) } }
             func onScreen(_ entry: [String: Any]) -> Bool { entry[kCGWindowIsOnscreen as String] as? Bool == true }
             // A background tab is an off-screen window with the bounds of the tab in front, which is the
             // only one Accessibility shows, so it can be neither observed nor targeted.
-            let onScreenRects = entries.filter(onScreen).compactMap(bounds)
+            let onScreenRects = entries.filter(onScreen).compactMap(windowBounds)
             let windows = entries.compactMap { entry -> [String: Any]? in
-                guard let id = entry[kCGWindowNumber as String] as? NSNumber, let rect = bounds(entry), rect.width > 0, rect.height > 0, axWindowFrames.contains(rect), onScreen(entry) || !onScreenRects.contains(rect) else { return nil }
+                guard let id = entry[kCGWindowNumber as String] as? NSNumber, let rect = windowBounds(entry), rect.width > 0, rect.height > 0, axWindowFrames.contains(rect), onScreen(entry) || !onScreenRects.contains(rect) else { return nil }
                 snapshot.windowFrames[id.stringValue] = rect
                 // Public APIs match a window-list entry to its Accessibility window only by bounds; when
                 // two windows share bounds that match is ambiguous, so neither gets an identity and
@@ -1882,11 +1902,33 @@ final class Driver {
         } catch let error as ComputerError {
             // Input that reached the app may have changed it, so only an untouched app keeps its references.
             if inputDispatched { snapshots.removeValue(forKey: bundle); throw error }
+            // Nothing landed, so the cursor must not suggest it did.
+            cursor.hide()
             // Only a malformed or unsupported request leaves the observation itself usable.
             let requestError = ["invalid_arguments", "invalid_coordinates", "invalid_window", "unsupported_action", "unsupported_key", "element_unavailable", "secure_element", "protected_control", "foreground_required", "window_occluded"].contains(error.code)
             throw ComputerError(error.code, error.message + (requestError ? " Nothing was sent to the app; this snapshot is still valid." : ""), dispatchState: "not_started")
         } catch {
             snapshots.removeValue(forKey: bundle); throw error
+        }
+    }
+    /// Shows where an action is about to land. Anything unclear shows nothing: the action's own checks decide its outcome.
+    func showCursor(for method: String, _ p: Parameters, pid: pid_t, snapshot: Snapshot) {
+        switch method {
+        case "type_text", "input_sequence", "press_key": cursor.hide()
+        case "click", "set_value", "perform_action", "scroll", "drag":
+            var target: CGPoint?
+            if let elementId = p.elementId {
+                // An element with no size, such as an item of a closed menu, has nowhere to point at.
+                if let element = snapshot.elements[elementId] {
+                    AXUIElementSetMessagingTimeout(element, 0.25)
+                    let values = attributes(element, [kAXPositionAttribute, kAXSizeAttribute])
+                    target = axRect(position: values[kAXPositionAttribute], size: values[kAXSizeAttribute]).flatMap { $0.isEmpty ? nil : CGPoint(x: $0.midX, y: $0.midY) }
+                }
+            } else if let x = p.x, let y = p.y, let frame = (p.windowId ?? snapshot.selectedWindowId).flatMap({ snapshot.windowFrames[$0] }) {
+                target = try? mapPoint(frame: frame, x: x, y: y)
+            }
+            if let target { cursor.show(at: target, in: pid, press: method != "scroll") } else { cursor.hide() }
+        default: break
         }
     }
     func act(_ request: Request, app: NSRunningApplication, bundle: String, snapshot: Snapshot) async throws -> [String: Any] {
@@ -1898,6 +1940,7 @@ final class Driver {
         // A malformed batch is refused before step 1 runs or the app is brought forward.
         if request.method == "batch" { try validateBatchSteps(try required(p.steps, "steps")) }
         if p.activateFirst == true, ["click", "scroll", "drag", "batch"].contains(request.method) { try await activate(app) }
+        showCursor(for: request.method, p, pid: pid, snapshot: snapshot)
         switch request.method {
         case "batch":
             let steps = try required(p.steps, "steps")
@@ -1984,6 +2027,7 @@ final class Driver {
                         guard let error = error as? ComputerError else { throw error }
                         throw ComputerError(error.code, "Batch step 1 failed: " + error.message, dispatchState: error.dispatchState)
                     }
+                    cursor.hide()
                     return stopped("Step \(index + 1) failed: " + ((error as? ComputerError)?.message ?? "its outcome is unknown."))
                 }
                 completed += 1
@@ -2190,6 +2234,7 @@ final class Driver {
                 try postMouse(pid: pid, type: .leftMouseDown, point: start, button: .left, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, dispatch: dispatch)
                 var lastPoint = start
                 defer { try? postMouse(pid: pid, type: .leftMouseUp, point: lastPoint, button: .left, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, release: true, dispatch: dispatch) }
+                cursor.show(at: end, in: pid, press: false)
                 try await Task.sleep(for: .milliseconds(10))
                 for step in 1...10 {
                     try checkCancellation()
@@ -2318,7 +2363,8 @@ struct Main {
             var id = "invalid-request"
             var response: [String: Any]
             do {
-                guard let line = try nextLine() else { break }
+                // Read off the main thread, whose run loop then keeps the agent cursor's window up to date.
+                guard let line = try await Task.detached(operation: { try nextLine() }).value else { break }
                 let request = try JSONDecoder().decode(Request.self, from: Data(line.utf8)); id = request.id
                 guard !id.isEmpty, id.utf8.count <= 128 else { throw ComputerError("invalid_request", "Request ID must contain 1 to 128 bytes.") }
                 response = ["id": id, "result": try await driver.execute(request)]

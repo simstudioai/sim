@@ -22,6 +22,7 @@ import {
   isAppSurfacePath,
   isNoindexPath,
   isTokenLinkPath,
+  ZOOM_MARKETPLACE_PATH,
 } from '@/lib/navigation/paths'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
@@ -448,9 +449,12 @@ export function proxy(request: NextRequest) {
       callbackUrl: url.searchParams.get('callbackUrl'),
       inviteFlow: url.searchParams.get('invite_flow'),
     })
-    const isOAuthSignIn =
-      isOAuthAuthorizationCallback(rawCallbackUrl, url.origin) && !isAuthDisabled
-    if (hasActiveSession && !isOAuthSignIn) {
+    /** The Zoom install page already checked the session. A stale cookie must not lose its callback. */
+    const allowReauthentication =
+      !isAuthDisabled &&
+      (rawCallbackUrl === ZOOM_MARKETPLACE_PATH ||
+        isOAuthAuthorizationCallback(rawCallbackUrl, url.origin))
+    if (hasActiveSession && !allowReauthentication) {
       return applyPathPolicies(request, NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url)))
     }
     const response = NextResponse.next()

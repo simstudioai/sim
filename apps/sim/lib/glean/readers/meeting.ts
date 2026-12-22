@@ -1,8 +1,10 @@
+import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
 import {
+  documentProblemForLog,
   gleanArtifactIdOf,
   type GleanArtifactLocation,
   gleanDocumentsSchema,
@@ -14,6 +16,7 @@ import {
 } from '@/lib/glean/artifacts'
 import {
   createGleanTransientError,
+  gleanFailureFields,
   GleanGoneError,
   GleanToolError,
   GleanUnreadableError,
@@ -38,6 +41,8 @@ import type {
   GleanMeetingRef,
 } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
+
+const logger = createLogger('GleanMeetingReader')
 
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
@@ -363,6 +368,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
     refused: Recording[]
     failed: Recording[]
   }> => {
+    const problems = new Map<string, number>()
     const readBatch = async (batch: Recording[]) => {
       const opened: Transcript[] = []
       const gone: Recording[] = []
@@ -378,6 +384,8 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
         if (document.problemType) {
           const { problemType } = document
+          const code = documentProblemForLog(problemType)
+          problems.set(code, (problems.get(code) ?? 0) + 1)
           const unopened = isLastingProblem(problemType) ? refused : failed
           ;(isGoneProblem(problemType) ? gone : unopened).push(recording)
           continue
@@ -395,12 +403,21 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       return { opened, gone, refused, failed }
     }
     const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
-    const read = await mapWithConcurrency(batches, LOOKUPS_AT_ONCE, readBatch)
-    return {
-      opened: read.flatMap(({ opened }) => opened),
-      gone: read.flatMap(({ gone }) => gone),
-      refused: read.flatMap(({ refused }) => refused),
-      failed: read.flatMap(({ failed }) => failed),
+    try {
+      const read = await mapWithConcurrency(batches, LOOKUPS_AT_ONCE, readBatch)
+      return {
+        opened: read.flatMap(({ opened }) => opened),
+        gone: read.flatMap(({ gone }) => gone),
+        refused: read.flatMap(({ refused }) => refused),
+        failed: read.flatMap(({ failed }) => failed),
+      }
+    } finally {
+      if (problems.size > 0) {
+        logger.warn('Glean could not open meeting transcripts', {
+          recordings: listed.length,
+          problemCounts: Object.fromEntries(problems),
+        })
+      }
     }
   }
 
@@ -678,10 +695,22 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
      */
     async discover({ cursor }) {
       const at = cursor ? cursorSchema.parse(JSON.parse(cursor)) : undefined
+      const step = async <T>(operation: string, work: () => Promise<T>): Promise<T> => {
+        try {
+          return await work()
+        } catch (error) {
+          logger.warn('Glean meeting discovery failed', {
+            operation,
+            recordingsRead: at?.read ?? 0,
+            ...gleanFailureFields(error),
+          })
+          throw error
+        }
+      }
       // The parts before the recordings, or a new one could be found without its recording.
-      const found = await (at ? listedParts.get() : listedParts.refresh())
+      const found = await step('listParts', () => (at ? listedParts.get() : listedParts.refresh()))
       const partsListedAt = at?.partsListedAt ?? Date.now()
-      const all = await (at ? recordings.get() : recordings.refresh())
+      const all = await step('listRecordings', () => (at ? recordings.get() : recordings.refresh()))
       const last = at?.last
       const left = last ? all.filter((one) => comparePlaces(placeOf(one), last) > 0) : all
       const read = at?.read ?? 0
@@ -691,7 +720,9 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       }
       const batch = left.slice(0, PAGE_SIZE)
       const isEachRead = batch.length === left.length
-      const { opened: transcripts, ...unread } = await readTranscripts(batch)
+      const { opened: transcripts, ...unread } = await step('read_document', () =>
+        readTranscripts(batch)
+      )
       const unreadSoFar = (why: keyof typeof unread) =>
         new Set([...(at?.[why] ?? []), ...unread[why].map(({ link }) => link)])
       const [gone, refused, failed] = [
@@ -702,19 +733,23 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
 
       const before = new Set(at?.partIds)
       const parts = found.filter(({ id }) => !before.has(id))
-      const unlisted = await findUnlisted(transcripts, before)
+      const unlisted = await step('findUnlisted', () => findUnlisted(transcripts, before))
       const { meetings: told, unclaimed } = joinByTranscripts([...parts, ...unlisted], transcripts)
       // One made since may be of a recording read before it was, which the next listing can tell.
       const apart = isEachRead
         ? unclaimed.filter(({ createdAt }) => !createdAt || createdAt.getTime() <= partsListedAt)
         : []
       const untold = firstApart(apart, PAGE_SIZE - batch.length)
-      const joined = await joinWithoutTranscript(untold, {
-        failed: all.filter(({ link }) => failed.has(link)),
-        present: all.filter(({ link }) => !failed.has(link) && !gone.has(link)),
-      })
+      const joined = await step('joinWithoutTranscript', () =>
+        joinWithoutTranscript(untold, {
+          failed: all.filter(({ link }) => failed.has(link)),
+          present: all.filter(({ link }) => !failed.has(link) && !gone.has(link)),
+        })
+      )
       const meetings = [...told, ...joined]
-      const worthReading = await mapWithConcurrency(meetings, LOOKUPS_AT_ONCE, hasContent)
+      const worthReading = await step('hasContent', () =>
+        mapWithConcurrency(meetings, LOOKUPS_AT_ONCE, hasContent)
+      )
       const kept = meetings.filter((_meeting, index) => worthReading[index])
       const keptIds = new Set(kept.flatMap(({ summary, notes }) => [summary?.id, notes?.id]))
       // A refused recording's parts are listed without it, so only one with none may be missing,

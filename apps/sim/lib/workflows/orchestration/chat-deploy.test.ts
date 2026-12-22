@@ -24,6 +24,7 @@ const { mockCheckNeedsRedeployment } = workflowDeploymentStatusMockFns
 const basePayload = {
   workflowId: 'workflow-1',
   userId: 'user-1',
+  auditActor: { actorId: 'user-1' },
   identifier: 'my-chat',
   title: 'Support',
   admitDraft: async () => null,

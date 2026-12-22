@@ -683,7 +683,7 @@ describe('moving items out of a retired workspace', () => {
       expect(await open(file.key, recipientId)).toEqual({ status: 200, body: 'PK built document' })
     })
 
-    it('keeps the published build of a document and its input for a reader with no account', async () => {
+    it('keeps the published build of a document for whoever may read its input', async () => {
       setEnvFlags({ isDocSandboxEnabled: true })
       const image = await upload(PNG, 'chart.png', 'image/png')
       const source = `doc.addImage(await getFileBase64('${image.id}'))`
@@ -710,7 +710,7 @@ describe('moving items out of a retired workspace', () => {
           },
           'request',
           createLogger('MoveFixture'),
-          { maxBytes: 1024 }
+          { maxBytes: 1024, reader: asOwner }
         )
         return buffer.toString()
       }

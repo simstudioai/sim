@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
   getFileExtension,
@@ -49,6 +50,7 @@ export async function hydrateFilesForModel(
         group.map(({ file }) => file),
         {
           ...(await resolveExecutorFileMaterializationContext(ctx, group[0].file)),
+          reader: createToolFileReader(ctx),
           logger,
           maxBytes,
           maxSourceBytes,

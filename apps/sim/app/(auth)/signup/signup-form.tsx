@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { createLogger } from '@sim/logger'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -38,7 +38,6 @@ import {
   SocialLoginButtons,
   SSOLoginButton,
 } from '@/app/(auth)/components'
-import SignupLoading from '@/app/(auth)/signup/loading'
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
 import { usePostHog } from '@/hooks/use-posthog'
 
@@ -108,7 +107,7 @@ interface SignupFormProps {
   ssoEnabled: boolean
 }
 
-function SignupFormContent({
+export default function SignupForm({
   githubAvailable,
   googleAvailable,
   microsoftAvailable,
@@ -529,27 +528,5 @@ function SignupFormContent({
 
       <AuthLegalFooter action='creating an account' />
     </div>
-  )
-}
-
-export default function SignupPage({
-  githubAvailable,
-  googleAvailable,
-  microsoftAvailable,
-  emailSignupEnabled,
-  emailVerificationEnabled,
-  ssoEnabled,
-}: SignupFormProps) {
-  return (
-    <Suspense fallback={<SignupLoading />}>
-      <SignupFormContent
-        githubAvailable={githubAvailable}
-        googleAvailable={googleAvailable}
-        microsoftAvailable={microsoftAvailable}
-        emailSignupEnabled={emailSignupEnabled}
-        emailVerificationEnabled={emailVerificationEnabled}
-        ssoEnabled={ssoEnabled}
-      />
-    </Suspense>
   )
 }

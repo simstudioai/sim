@@ -86,7 +86,7 @@ curl --fail-with-body -X POST \
   "https://www.sim.ai/api/v2/organizations/$SIM_ORGANIZATION_ID/assistant" \
   -H "X-API-Key: $SIM_API_KEY" \
   -H 'Content-Type: application/json' \
-  --max-time 200 \
+  --max-time 320 \
   -d '{ "query": "Who owns the launch checklist?" }'
 ```
 
@@ -149,7 +149,7 @@ A request refused before the Assistant starts, such as for a missing scope, gets
 
 ### Timeouts
 
-An answer usually takes 30 to 60 seconds. After three minutes Sim stops and returns `503`. Set your client's timeout above that. If a proxy between your server and Sim closes quiet connections sooner, use `stream`.
+An answer usually takes 30 to 60 seconds. After five minutes Sim stops and returns `503`. Set your client's timeout above that. If a proxy between your server and Sim closes quiet connections sooner, use `stream`.
 
 ### Saved chats
 
@@ -168,7 +168,7 @@ Continuing an unsaved chat through the Search MCP `chat` tool adds it to your li
 | `409` | The conversation is still answering an earlier question, or the answer was stopped from elsewhere, such as in the app. Wait, then ask again. |
 | `413` | The response is over 1 MiB. Lower `topK` for a search, or ask the Assistant a narrower question. |
 | `429` | You reached the API rate limit. Wait for `Retry-After`. |
-| `503` | The Assistant didn't finish in three minutes, or Sim is briefly unavailable. Try again. |
+| `503` | The Assistant didn't finish in five minutes, or Sim is briefly unavailable. Try again. |
 
 ## What is recorded
 

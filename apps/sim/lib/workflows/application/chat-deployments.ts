@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
-  toPrincipalActor,
+  resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
 import {
   ChatIdentifierInUseError,
@@ -159,7 +159,7 @@ export const deployWorkflowChat = defineAuthorizedWorkflowUseCase({
         workflowId: context.workflowId,
         userId: attribution.attributedUserId,
         actorId: attribution.attributedUserId,
-        actor: toPrincipalActor(principal),
+        auditActor: resolvePrincipalAuditAttribution(principal),
         identifier,
         title,
         description,

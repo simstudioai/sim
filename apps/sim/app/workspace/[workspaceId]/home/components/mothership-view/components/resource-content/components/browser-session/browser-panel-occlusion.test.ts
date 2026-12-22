@@ -113,6 +113,16 @@ async function flushOcclusionLifecycle(): Promise<void> {
   }
 }
 
+/** Resizes the window and lets it hold still long enough to count as settled. */
+function resizeWindow(): void {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  act(() => {
+    window.dispatchEvent(new Event('resize'))
+    vi.advanceTimersByTime(100)
+  })
+  vi.useRealTimers()
+}
+
 function addModalOverlay(): HTMLDivElement {
   const overlay = document.createElement('div')
   overlay.setAttribute('data-native-surface-occlusion', 'modal')
@@ -454,6 +464,57 @@ describe('useBrowserPanelOcclusion modal lifecycle', () => {
     await flushOcclusionLifecycle()
     expect(nativeVisible).toBe(true)
     expect(hook.result().snapshot).toBeNull()
+  })
+
+  it('replaces the picture behind a modal once the window has been resized', async () => {
+    let bounds = new DOMRect(500, 64, 800, 700)
+    const hook = renderOcclusionHook(true, () => bounds)
+    addModalOverlay()
+    await flushOcclusionLifecycle()
+    expect(hook.result().snapshot).toEqual(paintedFrame(SNAPSHOT))
+
+    const resized = { ...SNAPSHOT, viewportBounds: { ...SNAPSHOT.viewportBounds, width: 600 } }
+    captureBrowserPanelSnapshot.mockResolvedValue(resized)
+    setBrowserPanelOccluded.mockClear()
+    bounds = new DOMRect(500, 64, 600, 700)
+    resizeWindow()
+    await flushOcclusionLifecycle()
+    await flushOcclusionLifecycle()
+
+    expect(hook.result().snapshot).toEqual(paintedFrame(resized))
+    expect(setBrowserPanelOccluded).not.toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  it('opens a nested modal without waiting for the picture a resize is retaking, then retakes it', async () => {
+    let bounds = new DOMRect(500, 64, 800, 700)
+    const hook = renderOcclusionHook(true, () => bounds)
+    addModalOverlay()
+    await flushOcclusionLifecycle()
+
+    const resized = { ...SNAPSHOT, viewportBounds: { ...SNAPSHOT.viewportBounds, width: 600 } }
+    const captures: Array<(frame: typeof SNAPSHOT) => void> = []
+    captureBrowserPanelSnapshot.mockImplementation(
+      () => new Promise<typeof SNAPSHOT>((resolve) => captures.push(resolve))
+    )
+    bounds = new DOMRect(500, 64, 600, 700)
+    resizeWindow()
+    await flushOcclusionLifecycle()
+
+    const opened = vi.fn()
+    const detail: NativeSurfaceOcclusionPrepareDetail = {
+      kind: 'modal',
+      waitUntil: (ready) => void ready.then(opened),
+    }
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, { detail }))
+    })
+    await flushOcclusionLifecycle()
+    expect(opened).toHaveBeenCalled()
+    expect(captures).toHaveLength(2)
+
+    captures[1](resized)
+    await flushOcclusionLifecycle()
+    expect(hook.result().snapshot).toEqual(paintedFrame(resized))
   })
 
   it('does not hide the page when an overlapping tooltip disappears during capture', async () => {

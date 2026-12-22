@@ -17,6 +17,7 @@ const SOURCES = [
   'native/audio-use.mm',
   'native/meeting-speakers.mm',
   'native/computer-use/ComputerUse.swift',
+  'native/computer-use/AgentCursor.swift',
   'native/computer-use/Info.plist',
   'scripts/build.ts',
   'scripts/build-native.ts',

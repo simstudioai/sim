@@ -3,6 +3,7 @@ import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { executeBoxUploadFile } from '@/lib/internal/box/operations'
 import { boxUploadFileInputSchema } from '@/lib/internal/box/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 export const executeBoxTool: InternalToolOperationHandler = async (request) => {
@@ -43,6 +44,7 @@ export const executeBoxTool: InternalToolOperationHandler = async (request) => {
     return await executeBoxUploadFile(parsed.data, {
       userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       requestId: request.requestId,
       signal: request.signal,
     })

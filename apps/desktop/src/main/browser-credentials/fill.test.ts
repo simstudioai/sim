@@ -133,7 +133,7 @@ function setup(
   promptHost?: FillCoordinatorDeps['promptHost']
 ) {
   const onAvailabilityChanged = vi.fn()
-  const agent = { acting: false, drives: false }
+  const agent = { acting: false }
   let active: Contents | null = contents
   let activeScope = SCOPE
   const contentsScopes = new WeakMap<object, string>()
@@ -147,7 +147,6 @@ function setup(
     pickerHost,
     promptHost,
     agentActing: () => agent.acting,
-    agentReaches: () => agent.drives,
   })
   return {
     agent,
@@ -339,9 +338,8 @@ describe('renderer credential chooser', () => {
     expect(context.contents.send).toHaveBeenCalledTimes(1)
   })
 
-  it('strikes a password the user fills into the tab the agent drives from its reads', async () => {
+  it('strikes a password the user fills from what the agent reads', async () => {
     const context = setup()
-    context.agent.drives = true
     context.coordinator.noteFormState(context.contents as unknown as WebContents, loginFormState())
     await context.coordinator.listFillOptions(SCOPE)
 

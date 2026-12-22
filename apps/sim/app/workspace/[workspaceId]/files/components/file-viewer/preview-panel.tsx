@@ -95,7 +95,7 @@ export const PreviewPanel = memo(function PreviewPanel({
       <CsvPreview
         content={content}
         workspaceId={workspaceId}
-        file={{ id: fileId, key: fileKey, name: filename }}
+        file={{ id: fileId, name: filename }}
         readOnly={readOnly}
       />
     )

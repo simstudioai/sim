@@ -27,7 +27,7 @@ const MIN_FREE_MATCH_LENGTH = 9
 const MIN_READ_LENGTH = 4
 /** URLs decode at most this many times, which unwraps a double-encoded value. */
 const MAX_DECODES = 2
-/** How many popups deep a chain opened from a page holding a password is still watched. */
+/** How many popups deep a chain opened from a page holding a password is still followed. */
 const MAX_OPENER_DEPTH = 8
 /** A world of its own, so a page cannot replace the history methods it calls. */
 const ADDRESS_CLEANUP_WORLD_ID = 1_002
@@ -40,11 +40,10 @@ interface Matcher {
   word: RegExp | null
   /** Whether reads are struck of it. */
   read: boolean
-  /** Whether requests carrying it are refused. */
-  refuse: boolean
 }
 
 interface Entry {
+  secret: string
   /**
    * The forms the password takes as entered, collapsed, escaped and encoded, longest first; a long
    * typed one only as entered and collapsed.
@@ -54,31 +53,9 @@ interface Entry {
   cuts: string[]
   origin: string
   contents: WebContents
-  /** Whether requests from its page are checked now. */
-  guardsRequests: () => boolean
-  /** Whether the user typed it, so it never refuses a request. */
-  typed: boolean
-  /** Whether it was typed and its tab's address has carried it, which going back can bring back. */
+  /** Whether its tab's address has carried it, so it outlives the page: going back can bring it back. */
   inAddress: boolean
 }
-
-interface RememberOptions {
-  /**
-   * Marks a saved password the user filled: its page's requests are checked only while this says
-   * the agent can reach that page, so a tab of a chat that never asked the agent for the browser
-   * keeps a plain browser.
-   */
-  agentReaches?: () => boolean
-  /**
-   * Marks a password the user is typing, by the field it is in: each value replaces the field's
-   * last, so a half-typed one does not stay behind. It is struck from reads but never refuses a
-   * request, since what the user types can be any text their own page also puts in an address.
-   */
-  field?: string
-}
-
-const ALWAYS = () => true
-const NEVER = () => false
 
 function fieldKey(contents: WebContents, field: string): string {
   return `${contents.id}:field:${field}`
@@ -125,29 +102,32 @@ function decodings(text: string): string[] {
 
 /**
  * Every password filled or typed into a page, so it can be struck from
- * everything the agent reads, including a tab the agent reaches only later. A
- * filled one is also kept out of every request a page the agent can reach
- * makes; a typed one never stops a request.
- * A password the agent filled is struck everywhere. One the user entered is
- * struck only from what comes from its own tab, another page on its origin, or
- * a popup that tab opened, since the page could have chosen what was in the
- * field, and so cannot strike chosen words from every other site.
+ * everything the agent reads, including a tab the agent reaches only later.
+ *
+ * One the agent filled is struck everywhere, and no request from its page may
+ * carry it. One the user entered, picked or typed, never stops a request, so
+ * their own sign-ins work as in any browser. It is struck only from what comes
+ * from its own tab, another page on its origin, or a popup that tab opened: the
+ * page could have chosen what was in the field, and so cannot strike chosen
+ * words from every other site.
+ *
  * Each one lives as long as the page it was entered in stays on that origin,
- * which is as long as the field can hold it; a typed one its tab's address has
- * carried lives as long as the tab. Clearing the field, or newer passwords
- * taking its place, ends it sooner.
+ * which is as long as the field can hold it. Clearing the field, or newer
+ * passwords taking its place, ends it sooner. One the user entered that its
+ * tab's address has carried is kept a second time for as long as the tab.
  */
 export class AgentSecrets {
   /** What every check reads, rebuilt only when either list changes. */
   private derived: {
-    pages: Map<WebContents, Array<() => boolean>>
+    /** The pages the agent filled a password into, whose requests are checked. */
+    guarded: Set<WebContents>
     /** The agent's own fills, which apply everywhere. */
     agent: Strikes
     /** Each source page's strikes, its user entries added. */
     scoped: LRUCache<string, Strikes>
   } | null = null
   /** Passwords the agent filled. */
-  private readonly entries = this.createList()
+  private readonly agentEntries = this.createList()
   /** Passwords the user entered, kept apart so however many they type never push out one above. */
   private readonly userEntries = this.createList()
   private readonly watched = new WeakSet<WebContents>()
@@ -161,15 +141,71 @@ export class AgentSecrets {
     })
   }
 
-  remember(
-    secret: string,
-    contents: WebContents,
-    origin: string,
-    { agentReaches, field }: RememberOptions = {}
-  ): void {
-    const typed = field !== undefined
+  /** Remembers a password the agent filled into a page on `origin`. */
+  rememberAgentFill(secret: string, contents: WebContents, origin: string): void {
+    this.agentEntries.set(`${contents.id}:${secret}`, this.entryFor(secret, contents, origin, true))
+    this.entered(contents)
+  }
+
+  /**
+   * Remembers a password the user picked or typed into a page on `origin`. A typed one names its
+   * `field`: each value replaces the field's last, so a half-typed one does not stay behind.
+   */
+  rememberUserEntry(secret: string, contents: WebContents, origin: string, field?: string): void {
+    const key = field === undefined ? `${contents.id}:${secret}` : fieldKey(contents, field)
+    const encoded = field === undefined || secret.length <= MAX_ENCODED_TYPED_LENGTH
+    const entry = this.entryFor(secret, contents, origin, encoded)
+    entry.inAddress = this.carries(contents.getURL(), entry)
+    this.addUserEntry(key, entry)
+  }
+
+  private addUserEntry(key: string, entry: Entry): void {
+    if (!this.userEntries.has(key)) {
+      const onPage = [...this.userEntries.rkeys()].filter(
+        (oldest) => this.userEntries.peek(oldest)?.contents === entry.contents
+      )
+      if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) this.userEntries.delete(onPage[0])
+    }
+    this.userEntries.set(key, entry)
+    this.entered(entry.contents)
+  }
+
+  /**
+   * Keeps every password the user entered in `from` that `url` carries struck in `to` until that
+   * tab closes, whatever happens to the field it was entered in. `to` is the tab itself as it
+   * navigates, or a tab its page opens.
+   */
+  carryInAddress(from: WebContents, to: WebContents, url: string): void {
+    const entries = [...this.userEntries.values()].filter((entry) => entry.contents === from)
+    for (const entry of entries) {
+      const key = `${to.id}:address:${entry.secret}`
+      if (this.userEntries.has(key) || !this.carries(url, entry)) continue
+      this.addUserEntry(key, { ...entry, contents: to, inAddress: true })
+    }
+  }
+
+  /** Hands everything the user entered in a tab to the view that replaces its page. */
+  moveUserEntries(from: WebContents, to: WebContents): void {
+    // Oldest first, so the page limit still drops the oldest.
+    for (const [key, entry] of [...this.userEntries.entries()].reverse()) {
+      if (entry.contents !== from) continue
+      this.userEntries.delete(key)
+      this.addUserEntry(key.replace(`${from.id}:`, `${to.id}:`), { ...entry, contents: to })
+    }
+  }
+
+  private carries(url: string, entry: Entry): boolean {
+    return [url, ...decodings(url)].some((address) => this.readMatches(address, entry))
+  }
+
+  private entered(contents: WebContents): void {
+    this.derived = null
+    this.watch(contents)
+  }
+
+  /** `encoded` false matches the password only as entered. */
+  private entryFor(secret: string, contents: WebContents, origin: string, encoded: boolean): Entry {
     const values = [...new Set([secret, secret.replace(/\s+/g, ' ').trim()])].filter(Boolean)
-    const encoded = !typed || secret.length <= MAX_ENCODED_TYPED_LENGTH
     const forms = new Set<string>()
     const cuts = new Set<string>()
     for (const value of values) {
@@ -193,54 +229,39 @@ export class AgentSecrets {
         if (encoded) cuts.add(escaped)
       }
     }
-    const byUser = typed || agentReaches !== undefined
-    const list = byUser ? this.userEntries : this.entries
-    const entryKey = typed ? fieldKey(contents, field) : `${contents.id}:${secret}`
-    if (byUser && !list.has(entryKey)) {
-      const onPage = [...list.rkeys()].filter((oldest) => list.peek(oldest)?.contents === contents)
-      if (onPage.length >= MAX_USER_SECRETS_PER_PAGE) list.delete(onPage[0])
-    }
-    const entry: Entry = {
+    return {
+      secret,
       // The password itself is always matched; derived forms only when long enough to be its own.
       matchers: [...forms]
         .filter((form) => form.length >= MIN_FORM_LENGTH || values.includes(form))
         .sort((left, right) => right.length - left.length)
         .map((form) => {
           const read = secret.trim().length >= MIN_READ_LENGTH
-          const refuse = !typed
-          if (secret.length >= MIN_FREE_MATCH_LENGTH)
-            return { form, whole: null, word: null, read, refuse }
+          if (secret.length >= MIN_FREE_MATCH_LENGTH) return { form, whole: null, word: null, read }
           const pattern = escapeRegExp(form)
           return {
             form,
             whole: new RegExp(`(^|["'=?&#])${pattern}(?=$|["'&#;])`, 'g'),
             word: new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'gu'),
             read,
-            refuse,
           }
         }),
       cuts: [...cuts],
       origin,
       contents,
-      guardsRequests: typed ? NEVER : (agentReaches ?? ALWAYS),
-      typed,
       inAddress: false,
     }
-    list.set(entryKey, entry)
-    this.noteAddress([entry], contents.getURL())
-    this.derived = null
-    this.watch(contents)
   }
 
   /**
-   * A page that leaves for another origin takes its passwords out of the list, except typed ones
-   * its address has carried; one that closes takes them all.
+   * A page that leaves for another origin takes its passwords out of the list, except those kept
+   * for its address; one that closes takes them all.
    */
   private watch(contents: WebContents): void {
     if (this.watched.has(contents)) return
     this.watched.add(contents)
     const forgetUnless = (keep: (entry: Entry) => boolean) => {
-      for (const list of [this.entries, this.userEntries]) {
+      for (const list of [this.agentEntries, this.userEntries]) {
         for (const [key, entry] of list.entries()) {
           if (entry.contents === contents && !keep(entry)) list.delete(key)
         }
@@ -248,47 +269,35 @@ export class AgentSecrets {
     }
     contents.once('destroyed', () => forgetUnless(() => false))
     contents.on('did-navigate', (_event, url) => {
-      this.noteAddress(this.enteredIn(contents), url)
+      this.carryInAddress(contents, contents, url)
       const origin = normalizeOrigin(url)
       forgetUnless((entry) => entry.inAddress || entry.origin === origin)
     })
-    // A navigation carrying a password is stopped before it commits, so not even an error page
-    // holds its address; every other request carrying one is refused where all requests are.
+    // A navigation carrying a password the agent filled is stopped before it commits, so not even
+    // an error page holds its address; every other request carrying one is refused where all
+    // requests are.
     const refuse = (event: { url: string; preventDefault(): void }) => {
-      if (this.watches(contents) && this.contains(event.url, contents)) event.preventDefault()
+      if (this.watches(contents) && this.contains(event.url)) event.preventDefault()
     }
     contents.on('will-frame-navigate', refuse)
     contents.on('will-redirect', refuse)
-    // A script that puts a password in the address without loading a page
+    // A script that puts one in the address without loading a page
     // (`history.pushState`, a hash) has it taken back out before the address
     // reaches history or a restored tab.
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return
-      this.noteAddress(this.enteredIn(contents), url)
-      if (!this.watches(contents) || !this.contains(url, contents)) return
+      this.carryInAddress(contents, contents, url)
+      if (!this.watches(contents) || !this.contains(url)) return
       const clean = new URL(url)
       clean.search = ''
       clean.hash = ''
-      const safe = this.contains(clean.href, contents) ? clean.origin : clean.href
-      if (this.contains(safe, contents)) return
+      const safe = this.contains(clean.href) ? clean.origin : clean.href
+      if (this.contains(safe)) return
       const code = `if (location.href === ${JSON.stringify(url)}) history.replaceState(history.state, '', ${JSON.stringify(safe)})`
       void contents
         .executeJavaScriptInIsolatedWorld(ADDRESS_CLEANUP_WORLD_ID, [{ code }])
         .catch(() => {})
     })
-  }
-
-  private enteredIn(contents: WebContents): Entry[] {
-    return [...this.userEntries.values()].filter((entry) => entry.contents === contents)
-  }
-
-  /** Marks the typed passwords among `entries` that their tab's address `url` carries. */
-  private noteAddress(entries: Entry[], url: string): void {
-    const typed = entries.filter((entry) => entry.typed)
-    if (!typed.length) return
-    const addresses = [url, ...decodings(url)]
-    for (const entry of typed)
-      entry.inAddress ||= addresses.some((address) => this.readMatches(address, entry))
   }
 
   /** Forgets what the user typed into a field they cleared. */
@@ -297,26 +306,20 @@ export class AgentSecrets {
   }
 
   clear(): void {
-    this.entries.clear()
+    this.agentEntries.clear()
     this.userEntries.clear()
   }
 
   private get empty(): boolean {
-    return !this.entries.size && !this.userEntries.size
+    return !this.agentEntries.size && !this.userEntries.size
   }
 
   private lists(): NonNullable<AgentSecrets['derived']> {
     if (!this.derived) {
-      const pages = new Map<WebContents, Array<() => boolean>>()
-      for (const { contents, guardsRequests } of [
-        ...this.entries.values(),
-        ...this.userEntries.values(),
-      ]) {
-        pages.set(contents, [...(pages.get(contents) ?? []), guardsRequests])
-      }
+      const agentEntries = [...this.agentEntries.values()]
       this.derived = {
-        pages,
-        agent: strikesOf([...this.entries.values()]),
+        guarded: new Set(agentEntries.map((entry) => entry.contents)),
+        agent: strikesOf(agentEntries),
         scoped: new LRUCache({ max: MAX_SCOPED_SOURCES }),
       }
     }
@@ -324,10 +327,10 @@ export class AgentSecrets {
   }
 
   /**
-   * What a read or request from `source` is checked against: the agent's own fills, and what the
+   * What a read from `source` is checked against: the agent's own fills, and what the
    * user entered in `source`, another page on its origin, or a page that opened it, which can
-   * hand a popup the password through `window.opener` or a message. With no source (a service
-   * worker), the agent's own fills alone.
+   * hand a popup the password through `window.opener` or a message. With no source, the agent's
+   * own fills alone.
    */
   private strikesFor(source: WebContents | undefined): Strikes {
     const { agent, scoped } = this.lists()
@@ -340,24 +343,15 @@ export class AgentSecrets {
       const own = [...this.userEntries.values()].filter(
         (entry) => chain.includes(entry.contents) || (origin !== null && entry.origin === origin)
       )
-      strikes = own.length ? strikesOf([...this.entries.values(), ...own]) : agent
+      strikes = own.length ? strikesOf([...this.agentEntries.values(), ...own]) : agent
       scoped.set(cacheKey, strikes)
     }
     return strikes
   }
 
-  /** Whether requests from `contents` itself are checked now. */
-  private guards(contents: WebContents): boolean {
-    return (
-      this.lists()
-        .pages.get(contents)
-        ?.some((guardsRequests) => guardsRequests()) ?? false
-    )
-  }
-
   private matches(text: string, { matchers }: Strikes): boolean {
-    for (const { form, whole, refuse } of matchers) {
-      if (refuse && text.includes(form) && (!whole || text.search(whole) !== -1)) return true
+    for (const { form, whole } of matchers) {
+      if (text.includes(form) && (!whole || text.search(whole) !== -1)) return true
     }
     return false
   }
@@ -370,28 +364,27 @@ export class AgentSecrets {
     return false
   }
 
-  /** Whether `text`, or a URL it decodes to, holds a password a request from `source` must not carry. */
-  contains(text: string, source?: WebContents): boolean {
-    if (this.empty) return false
-    const strikes = this.strikesFor(source)
-    if (this.matches(text, strikes)) return true
-    return /[%+]/.test(text) && decodings(text).some((decoded) => this.matches(decoded, strikes))
+  /** Whether `text`, or a URL it decodes to, holds a password the agent filled. */
+  contains(text: string): boolean {
+    if (!this.agentEntries.size) return false
+    const { agent } = this.lists()
+    if (this.matches(text, agent)) return true
+    return /[%+]/.test(text) && decodings(text).some((decoded) => this.matches(decoded, agent))
   }
 
   /**
-   * Whether a request from `contents` is checked at all: only while a filled
-   * password is live in a page the agent can reach, and only from that page (its
+   * Whether a request from `contents` is checked at all: only while a password
+   * the agent filled is live, and only from the page it was filled into (its
    * frames and workers included), a popup that page opened, or a service
-   * worker, which has no page and is checked for the agent's own fills alone.
-   * Whether the agent can reach a page is asked live, so a tab the user
-   * filled a password in is watched from the moment the agent can reach it.
+   * worker, which has no page. While none is live, a request costs one size check.
    */
   watches(contents: WebContents | null | undefined): boolean {
-    if (this.empty) return false
-    if (!contents) return this.entries.size > 0
+    if (!this.agentEntries.size) return false
+    if (!contents) return true
     // A popup the page opened, or one opened from that popup, is watched with it: it can read
     // the page through `window.opener` and be sent to the password's address.
-    return openerChain(contents).some((page) => this.guards(page))
+    const { guarded } = this.lists()
+    return openerChain(contents).some((page) => guarded.has(page))
   }
 
   /**

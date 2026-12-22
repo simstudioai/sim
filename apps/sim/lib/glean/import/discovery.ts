@@ -30,6 +30,7 @@ import {
   type GleanRunProgress,
   newListing,
   readDiscoveryState,
+  withJob,
 } from '@/lib/glean/import/progress'
 import {
   type GleanRunLease,
@@ -337,7 +338,7 @@ export async function recordPage(
       ),
     }
     if (page.hasMore && !broken) {
-      const next = { ...progress, listing: listed, waits: 0 }
+      const next = withJob(progress, kind, { listing: listed, waits: 0 })
       await saveProgressInTx(tx, held, next)
       return next
     }
@@ -346,11 +347,10 @@ export async function recordPage(
     }
     // An item can move up past the page it was on, so one that is not listed may still be there.
     if (!page.hasMore && listed.full && (await hasUnlisted(tx, held, listed))) {
-      const next: GleanRunProgress = {
-        ...progress,
+      const next = withJob(progress, kind, {
         listing: { ...listed, cursor: undefined, check: { afterId: '', unproven: false } },
         waits: 0,
-      }
+      })
       await saveProgressInTx(tx, held, next)
       return next
     }
@@ -436,7 +436,7 @@ export async function recordChecked(
       .update(sourceImportItem)
       .set({ lastSeenRunId: held.runId, updatedAt: now })
       .where(ofThese(seenIds))
-    const next = { ...progress, listing: { ...listing, check } }
+    const next = withJob(progress, listing.kind, { listing: { ...listing, check } })
     await saveProgressInTx(tx, held, next)
     return next
   })
@@ -494,11 +494,8 @@ async function endListing(
       .where(eq(sourceImport.id, held.importId))
   }
   const next: GleanRunProgress = {
-    ...progress,
-    listing: null,
-    listed: kind,
+    ...withJob(progress, kind, { listing: undefined, listed: true, waits: 0 }),
     unlisted: complete ? progress.unlisted : [...progress.unlisted, kind],
-    waits: 0,
     notImportable: { ...progress.notImportable, ...listed.notImportable },
   }
   await saveProgressInTx(tx, held, next)
@@ -524,14 +521,13 @@ export async function restartListing(
           eq(sourceImportItem.lastSeenRunId, held.runId)
         )
       )
-    const next: GleanRunProgress = {
-      ...progress,
+    const next = withJob(progress, listing.kind, {
       listing: {
         ...newListing(listing.kind, new Date()),
         since: listing.since,
         restarts: listing.restarts + 1,
       },
-    }
+    })
     await saveProgressInTx(tx, held, next)
     return next
   })

@@ -2,7 +2,6 @@ import { db } from '@sim/db'
 import { webhook, workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { isRecordLike } from '@sim/utils/object'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { getWebhookContract, updateWebhookContract } from '@/lib/api/contracts/webhooks'
@@ -18,6 +17,7 @@ import {
 import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { InsufficientWorkspacePermissionsError } from '@/lib/core/application'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { presentWebhook, presentWebhookWithWorkflow } from '@/lib/webhooks/presenter'
 import { internalWorkflowSessionOrExecutorAuth } from '@/lib/workflows/api'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { setWorkflowTriggerEnabled } from '@/lib/workflows/application/triggers'
@@ -47,8 +47,6 @@ export const GET = withRouteHandler(
           workflow: {
             id: workflow.id,
             name: workflow.name,
-            userId: workflow.userId,
-            workspaceId: workflow.workspaceId,
           },
         })
         .from(webhook)
@@ -76,7 +74,10 @@ export const GET = withRouteHandler(
       }
 
       logger.info(`Successfully retrieved webhook: ${id}`)
-      return NextResponse.json({ webhook: webhooks[0] }, { status: 200 })
+      return NextResponse.json(
+        { webhook: presentWebhookWithWorkflow(webhookData) },
+        { status: 200 }
+      )
     } catch (error) {
       logger.error('Error fetching webhook', error)
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -115,13 +116,6 @@ export const PATCH = defineInternalJsonRoute({
   useCase: setWorkflowTriggerEnabled,
   present: ({ record }) => {
     if (record.table !== 'webhook') throw new Error('Webhook update resolved a schedule row')
-    const { row } = record
-    return {
-      webhook: {
-        ...row,
-        path: row.path ?? undefined,
-        providerConfig: isRecordLike(row.providerConfig) ? row.providerConfig : undefined,
-      },
-    }
+    return { webhook: presentWebhook(record.row) }
   },
 })

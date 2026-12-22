@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { toRecord } from '@sim/utils/object'
 import type { UsageUpgradePayload } from '@/lib/api/contracts/subscription'
 import type { CHAT_PLAN_REQUIRED_UPGRADE } from '@/lib/billing/chat-plan'
 import type {
@@ -180,4 +181,18 @@ export type UsageUpgradeTagPayload = UsageUpgradePayload | typeof CHAT_PLAN_REQU
 /** The assistant text that renders {@link payload} as the usage card. */
 export function formatUsageUpgradeTag(payload: UsageUpgradeTagPayload): string {
   return `<usage_upgrade>${JSON.stringify(payload)}</usage_upgrade>`
+}
+
+/**
+ * Whether an answer ends with the upgrade card, as a run stopped at its usage limit does. An answer
+ * that only mentions the tag does not: the card must be complete and last.
+ */
+export function endsWithUsageUpgradeTag(content: string): boolean {
+  const [, card] = content.trimEnd().match(/<usage_upgrade>([^<]*)<\/usage_upgrade>$/) ?? []
+  if (!card) return false
+  try {
+    return typeof toRecord(JSON.parse(card)).message === 'string'
+  } catch {
+    return false
+  }
 }

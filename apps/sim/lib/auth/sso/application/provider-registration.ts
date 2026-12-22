@@ -139,6 +139,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       mapping,
       organizationId: orgId,
       jitProvisioningEnabled,
+      jitSeatClass,
     } = body
 
     /**
@@ -666,12 +667,18 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       }
       const granted = await tx
         .update(ssoProvider)
-        .set({ domainVerified: true, jitProvisioningEnabled })
+        .set({
+          domainVerified: true,
+          jitProvisioningEnabled,
+          /** Omitted keeps the stored one, so a caller unaware of it never starts charging seats. */
+          ...(jitSeatClass ? { jitSeatClass } : {}),
+        })
         .where(and(ownerClause, eq(ssoProvider.id, rowId)))
         .returning({
           issuer: ssoProvider.issuer,
           domain: ssoProvider.domain,
           jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+          jitSeatClass: ssoProvider.jitSeatClass,
           oidcConfig: ssoProvider.oidcConfig,
           samlConfig: ssoProvider.samlConfig,
         })

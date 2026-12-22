@@ -26,6 +26,10 @@ import {
   type RowBudget,
   selectRowsByIdChunks,
 } from '@/lib/cleanup/batch-delete'
+import {
+  deleteChatsForRemoval,
+  lockWorkflowRemovalChatsTx,
+} from '@/lib/cleanup/chat-backend-cleanup'
 import { prepareChatCleanup } from '@/lib/cleanup/chat-cleanup'
 import type { CleanupBudgets, LimitedCleanupPayload } from '@/lib/cleanup/limits'
 import { retentionCleanupQueue } from '@/lib/cleanup/queue'
@@ -545,16 +549,19 @@ async function cleanupExpiredSoftDeletes(
   // spares their backend data and files.
   for (const batch of chunkArray(doomedWorkflowIds, DEFAULT_DELETE_CHUNK_SIZE)) {
     try {
-      const deleted = await cleanupDb
-        .delete(workflow)
-        .where(
-          and(
-            inArray(workflow.id, batch),
-            isNotNull(workflow.archivedAt),
-            lt(workflow.archivedAt, retentionDate)
+      const deleted = await cleanupDb.transaction(async (tx) => {
+        await lockWorkflowRemovalChatsTx(tx, batch)
+        return tx
+          .delete(workflow)
+          .where(
+            and(
+              inArray(workflow.id, batch),
+              isNotNull(workflow.archivedAt),
+              lt(workflow.archivedAt, retentionDate)
+            )
           )
-        )
-        .returning({ id: workflow.id })
+          .returning({ id: workflow.id })
+      })
       totalDeleted += deleted.length
       tally('workflows', deleted.length)
     } catch (error) {
@@ -570,17 +577,15 @@ async function cleanupExpiredSoftDeletes(
   // also re-checks row existence before purging external data).
   for (const batch of chunkArray(softDeletedChatIds, DEFAULT_DELETE_CHUNK_SIZE)) {
     try {
-      const deleted = await cleanupDb
-        .delete(copilotChats)
-        .where(
-          and(
-            inArray(copilotChats.id, batch),
-            cleanupOwnerCondition(copilotChats, scope),
-            isNotNull(copilotChats.deletedAt),
-            lt(copilotChats.deletedAt, retentionDate)
-          )
+      const deleted = await deleteChatsForRemoval(
+        cleanupDb,
+        batch,
+        and(
+          cleanupOwnerCondition(copilotChats, scope),
+          isNotNull(copilotChats.deletedAt),
+          lt(copilotChats.deletedAt, retentionDate)
         )
-        .returning({ id: copilotChats.id })
+      )
       totalDeleted += deleted.length
       tally('chats', deleted.length)
     } catch (error) {

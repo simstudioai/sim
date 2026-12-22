@@ -74,6 +74,19 @@ export async function listSavedSearchCredentials(scope: ResourceScope, userId: s
   }))
 }
 
+/** Each provider's approval in the organization behind `owner`; null when no organization decides. */
+export async function loadSearchApprovals(
+  owner: ResourceOwner
+): Promise<ReadonlyMap<string, boolean> | null> {
+  const scope = resourceScopeFromOwner(owner)
+  const organizationId =
+    scope.kind === 'organization'
+      ? scope.organizationId
+      : (await resolveKnowledgeWorkspaceContext({ workspaceId: scope.workspaceId }))
+          .workspaceOrganizationId
+  return organizationId ? listOrganizationSearchApprovals(organizationId) : null
+}
+
 /** Personal provider accounts and ACL-gated administrator-managed GitLab sources. */
 export async function listLiveAccounts(
   owner: ResourceOwner,

@@ -566,6 +566,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/events/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/usage/search-requests',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage/search-requests/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/usage/summary',
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/summary/route'),
   },

@@ -1,3 +1,4 @@
+import { readWorkspaceFileContentMock } from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { readWorkspaceFileMetadataMock } from '@sim/testing/mocks/read-workspace-file-metadata.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { createMockRedis } from '@sim/testing/mocks/redis.mock'
@@ -40,9 +41,10 @@ vi.mock('@/lib/workspace-files/application/create-workspace-file', () => ({
 vi.mock('@/lib/workspace-files/application/delete-workspace-file', () => ({
   deleteWorkspaceFileOperation: { execute: vi.fn() },
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: vi.fn() },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 vi.mock(
   '@/lib/workspace-files/application/read-workspace-file-metadata',
   () => readWorkspaceFileMetadataMock

@@ -4,6 +4,7 @@ import { UptimeRobotOperationError } from '@/lib/internal/uptimerobot/errors'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles, type RawFileInput } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 export async function appendUptimeRobotPspImage(args: {
@@ -12,11 +13,12 @@ export async function appendUptimeRobotPspImage(args: {
   file: unknown
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   logger: Logger
   signal?: AbortSignal
 }): Promise<void> {
-  const { form, field, file, userId, workspaceId, requestId, logger, signal } = args
+  const { form, field, file, userId, workspaceId, fileReader, requestId, logger, signal } = args
   signal?.throwIfAborted()
   const userFiles = processFilesToUserFiles([file as RawFileInput], requestId, logger)
   if (userFiles.length === 0) {
@@ -53,7 +55,7 @@ export async function appendUptimeRobotPspImage(args: {
     userFile,
     requestId,
     logger,
-    { maxBytes: MAX_BUFFERED_TRANSFER_BYTES, signal }
+    { reader: fileReader, maxBytes: MAX_BUFFERED_TRANSFER_BYTES, signal }
   )
   signal?.throwIfAborted()
   const mimeType = contentType || userFile.type || 'application/octet-stream'

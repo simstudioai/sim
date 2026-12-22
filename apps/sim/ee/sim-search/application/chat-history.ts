@@ -175,6 +175,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     ListMyChatHistoryInput & { organizationId: string }
   >): Promise<ChatHistoryPage> {
+    // actorless-unsupported: the chats listed are the person's own; a workflow run without a person is refused with a clear error before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     const { organizationId } = context
     await requireOrganizationSearchAvailable(organizationId)

@@ -11,6 +11,8 @@ import {
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/knowledge/search'
 import { resolveOrganizationBillingAttribution } from '@/lib/billing/core/attribution'
+import { openSearchAnswer } from '@/lib/billing/search-requests/record'
+import { searchRequester } from '@/lib/billing/search-requests/track'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -64,7 +66,7 @@ import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secr
 
 const logger = createLogger('OrganizationSearchChat')
 const MAX_RESULT_BYTES = 1024 * 1024
-const SEARCH_CHAT_TIMEOUT_MS = 180_000
+const SEARCH_CHAT_TIMEOUT_MS = 5 * 60 * 1000
 
 export interface OrganizationSearchChatInput {
   organizationId: string
@@ -74,6 +76,8 @@ export interface OrganizationSearchChatInput {
   filters?: WorkspaceSearchFilters
   resultSecretRegistry: ResolvedSecretTraceRegistry
   signal?: AbortSignal
+  /** Identifies this question in the caller's own records; also the message ID of its answer. */
+  requestId?: string
   /** Where the question came from; Search MCP unless given. */
   surface?: typeof SEARCH_MCP_CHAT_SURFACE | typeof API_CHAT_SURFACE
   /** Lists the conversation among the person's chats; true unless given. False never unlists one. */
@@ -236,7 +240,7 @@ async function answerSearchChat(
   let listed = chat.listed
 
   const chatId = chat.id
-  const messageId = generateId()
+  const messageId = input.requestId ?? generateId()
   const controller = new AbortController()
   let running = false
   let persisted = false
@@ -272,6 +276,13 @@ async function answerSearchChat(
     registerActiveStream(messageId, controller)
     lockPoller = startAbortPoller(messageId, controller, { chatId })
     controller.signal.throwIfAborted()
+    await openSearchAnswer(messageId, {
+      ...searchRequester(principal),
+      organizationId,
+      surface: isApi ? 'api' : 'mcp',
+      chatId,
+      startedAt: new Date(),
+    })
     input.onStart?.()
     const stream = input.onAnswer && createSearchChatAnswerStream(registry, input.onAnswer)
     running = true
@@ -279,6 +290,7 @@ async function answerSearchChat(
       message: query,
       userMessageId: messageId,
       userId,
+      userIsActing,
       organizationId,
       chatId,
       mode: 'assistant',
@@ -368,7 +380,7 @@ async function answerSearchChat(
     stream?.finish(value.content)
     return value
   } catch (error) {
-    if (isApi && timedOut) {
+    if (timedOut) {
       throw new OrchestrationError(
         'unavailable',
         `The Assistant did not finish within ${SEARCH_CHAT_TIMEOUT_MS / 60_000} minutes. Try again, or ask a narrower question.`,

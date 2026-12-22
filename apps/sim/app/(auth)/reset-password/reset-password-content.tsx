@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -11,7 +11,7 @@ import { SetNewPasswordForm } from '@/app/(auth)/reset-password/reset-password-f
 
 const logger = createLogger('ResetPasswordPage')
 
-function ResetPasswordContent() {
+export default function ResetPasswordPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
@@ -73,17 +73,5 @@ function ResetPasswordContent() {
 
       <AuthNavPrompt href='/login' linkLabel='Back to sign in' />
     </div>
-  )
-}
-
-export default function ResetPasswordPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className='au:flex au:min-h-[320px] au:items-center au:justify-center'>Loading...</div>
-      }
-    >
-      <ResetPasswordContent />
-    </Suspense>
   )
 }

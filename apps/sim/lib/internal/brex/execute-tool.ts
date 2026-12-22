@@ -11,6 +11,7 @@ import {
   brexMatchReceiptInputSchema,
   brexUploadReceiptInputSchema,
 } from '@/lib/internal/brex/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
@@ -50,6 +51,7 @@ async function executeParsed<S extends z.ZodType>(
   const response = await execute(parsed.data, {
     userId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     requestId: request.requestId,
     signal: request.signal,
   })

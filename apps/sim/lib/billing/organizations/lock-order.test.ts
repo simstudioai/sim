@@ -217,6 +217,9 @@ describe('workspace payer-change transaction lock ordering', () => {
         leftJoin() {
           return chain
         },
+        innerJoin() {
+          return chain
+        },
         where() {
           return chain
         },
@@ -436,13 +439,12 @@ describe('cross-organization access mutation lock ordering', () => {
       async () => undefined
     )
 
-    const executedSql = dbChainMockFns.execute.mock.calls.map(([query]) => JSON.stringify(query))
-    const firstOrganizationLock = executedSql.findIndex((query) =>
-      query.includes('organization-mutation:org-a')
-    )
-    const secondOrganizationLock = executedSql.findIndex((query) =>
-      query.includes('organization-mutation:org-z')
-    )
+    // Ordered as PostgreSQL takes them, across statements and within one statement's set.
+    const executedSql = dbChainMockFns.execute.mock.calls
+      .map(([query]) => JSON.stringify(query))
+      .join('\n')
+    const firstOrganizationLock = executedSql.indexOf('organization-mutation:org-a')
+    const secondOrganizationLock = executedSql.indexOf('organization-mutation:org-z')
     expect(firstOrganizationLock).toBeGreaterThanOrEqual(0)
     expect(secondOrganizationLock).toBeGreaterThan(firstOrganizationLock)
   })

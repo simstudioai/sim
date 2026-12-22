@@ -1075,8 +1075,40 @@ export function describePrincipalAuth(principal: Principal): PrincipalAuthDescri
   }
 }
 
+/** What an audit entry calls a Chat turn that answered someone Sim could not identify. */
+export const UNATTRIBUTED_TURN_ACTOR_NAME = 'Unattributed chat turn'
+
+/**
+ * Whether a principal's subject only stands in for whoever a Chat turn answered, on the turn itself
+ * or on a run or tool call it started. A run that decided its subject is the person acting outranks
+ * the principal that started it, which a carrier may have restored without `userIsActing`.
+ */
+export function hasStandInSubject(principal: Principal): boolean {
+  if (
+    principal.kind !== 'delegated' &&
+    principal.kind !== 'resource_delegated' &&
+    principal.kind !== 'organization_delegated'
+  ) {
+    return false
+  }
+  if (principal.serviceId === 'copilot') return !principal.userIsActing
+  if (principal.serviceId !== 'executor' || !principal.delegationContext) return false
+  const { principal: startedBy, governedSubject } = principal.delegationContext
+  const isDecided =
+    governedSubject !== undefined && governedSubject.userId === principal.subjectUserId
+  if (isDecided && governedSubject.holdsGrants) return false
+  return startedBy ? hasStandInSubject(startedBy) : isDecided
+}
+
+/**
+ * Who a principal's work is recorded under. `actorId` is null when no identified person did it,
+ * including when the principal's subject is a stand-in.
+ */
 export function resolvePrincipalAuditAttribution(principal: Principal): PrincipalAuditAttribution {
   const actor = toPrincipalActor(principal)
+  if (hasStandInSubject(principal)) {
+    return { actor, actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME }
+  }
 
   switch (actor.kind) {
     case 'session':

@@ -1,4 +1,6 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { generateId } from '@sim/utils/id'
+import { trackSearchRequest } from '@/lib/billing/search-requests/track'
 import type { OperationUseCase } from '@/lib/core/application'
 import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import {
@@ -15,20 +17,33 @@ import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-tr
  */
 export const askOrganizationAssistant: OperationUseCase<
   typeof organizationSearchChat.operation,
-  Omit<OrganizationSearchChatInput, 'surface' | 'resultSecretRegistry'>,
+  Omit<OrganizationSearchChatInput, 'surface' | 'resultSecretRegistry' | 'requestId'>,
   OrganizationSearchChatResult
 > = {
   operation: organizationSearchChat.operation,
   async execute({ principal, input, request }) {
-    const result = await organizationSearchChat.execute({
-      principal,
-      input: {
-        ...input,
-        surface: API_CHAT_SURFACE,
-        resultSecretRegistry: new ResolvedSecretTraceRegistry(),
+    const requestId = generateId()
+    const result = await trackSearchRequest(
+      {
+        id: requestId,
+        principal,
+        organizationId: input.organizationId,
+        type: 'answer',
+        surface: 'api',
+        signal: input.signal,
       },
-      request,
-    })
+      () =>
+        organizationSearchChat.execute({
+          principal,
+          input: {
+            ...input,
+            requestId,
+            surface: API_CHAT_SURFACE,
+            resultSecretRegistry: new ResolvedSecretTraceRegistry(),
+          },
+          request,
+        })
+    )
     recordMemberActivity({
       userId: requirePrincipalSubjectUserId(principal),
       surface: 'api',

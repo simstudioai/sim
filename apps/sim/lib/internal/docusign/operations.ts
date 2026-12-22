@@ -9,6 +9,7 @@ import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-
 import { processFilesToUserFiles, type RawFileInput } from '@/lib/uploads/utils/file'
 import { FileInputSchema } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type {
   DocuSignCreateFromTemplateParams,
@@ -30,6 +31,7 @@ export interface DocuSignOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   workflowId?: string
   executionId?: string
 }
@@ -101,6 +103,7 @@ export async function executeDocuSignSendEnvelope(
           throw new DocuSignOperationError('Document is too large to send through DocuSign', 413)
         }
         const { buffer } = await downloadServableFileFromStorage(file, context.requestId, logger, {
+          reader: context.fileReader,
           maxBytes: MAX_DOCUSIGN_DOCUMENT_BYTES,
           signal: context.signal,
         })

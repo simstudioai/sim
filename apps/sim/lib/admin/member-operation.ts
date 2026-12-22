@@ -25,6 +25,7 @@ import {
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
@@ -537,7 +538,7 @@ async function applyMembership(
       }
       if (membershipResult.alreadyMember) {
         const [concurrentMembership] = await tx
-          .select({ role: member.role })
+          .select({ role: member.role, seatClass: member.seatClass })
           .from(member)
           .where(eq(member.id, membershipResult.memberId))
           .for('update')
@@ -549,6 +550,7 @@ async function applyMembership(
           throw new Error('Organization ownership changed while the member was being added')
         }
         if (concurrentMembership.role !== request.role) {
+          assertRoleFitsSeatClass(request.role, concurrentMembership.seatClass)
           await tx
             .update(member)
             .set({ role: request.role })
@@ -623,6 +625,7 @@ export const processAdminMemberOperation: OutboxHandler<unknown> = async (rawPay
   const progress = await applyMembership(payload, context)
   await ensureMembershipAudits(context.eventId, payload, progress)
 
+  const { id: actorId } = payload.request.actor
   for (const organizationId of [requestSource(payload), payload.request.organizationId]) {
     if (!organizationId) continue
     try {
@@ -632,7 +635,7 @@ export const processAdminMemberOperation: OutboxHandler<unknown> = async (rawPay
           organizationId === payload.request.organizationId
             ? 'admin-member-added'
             : 'admin-member-transferred-out',
-        actorId: payload.request.actor.id ?? undefined,
+        ...(actorId ? { actor: { userId: actorId, audit: { actorId } } } : {}),
       })
     } catch (error) {
       logger.warn('Member operation seat reconciliation will self-heal', {

@@ -16,6 +16,7 @@ import {
   END_UNSURE,
   type ImportedSection,
   ITEMS_MISSING,
+  MESSAGES_MISSING,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
@@ -52,6 +53,15 @@ const UNSURE = {
   reason: END_UNSURE,
 } as const
 
+/** It came over without its opening question, or Glean does not show it as finished. */
+const UNFINISHED = {
+  filter: 'messages_missing',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'May be missing messages',
+  reason: MESSAGES_MISSING,
+} as const
+
 /** It came over, and Glean counts more in it than it gave. */
 const PARTIAL = {
   filter: 'items_missing',
@@ -64,7 +74,8 @@ const PARTIAL = {
 interface ProblemItemsProps {
   organizationId: string
   section: ImportedSection
-  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof PARTIAL
+  problem:
+    (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof UNFINISHED | typeof PARTIAL
   asOf: string
   /** Null where trying again makes no sense. */
   onRetry: ((id: string) => void) | null
@@ -171,7 +182,21 @@ export function ReportView({
     const counts = report.sections.find((row) => row.section === section)
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })
-  const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
+  const total = (count: (counts: (typeof sections)[number]['counts']) => number) =>
+    sections.reduce((sum, { counts }) => sum + count(counts), 0)
+  const retryable = total((counts) => counts.retryable)
+  /** Retries everything, so it sits on a section whose rows it retries, and on one only. */
+  const retryAll = onRetry && retryable > 1 && (
+    <Chip onClick={() => onRetry()} disabled={!canRetry}>
+      Retry all
+    </Chip>
+  )
+  const retryAllOn =
+    total((counts) => counts.retryableLeftOut) > 0
+      ? 'problems'
+      : total((counts) => counts.retryableInPart) > 0
+        ? UNFINISHED.filter
+        : null
   const problems = sections.flatMap(({ section, counts }) =>
     // A type that is blocked whole says why on its own row, not again for every item.
     PROBLEMS.filter(
@@ -192,7 +217,7 @@ export function ReportView({
     )
   const toLookAt = [
     { problem: KEPT, rows: rowsWith(({ keptSimEdit }) => keptSimEdit > 0) },
-    ...[UNSURE, PARTIAL].map((problem) => ({
+    ...[UNSURE, UNFINISHED, PARTIAL].map((problem) => ({
       problem,
       rows: rowsWith(({ notes }) => notes.some(({ note }) => note === problem.filter)),
     })),
@@ -245,7 +270,11 @@ export function ReportView({
       />
 
       {toLookAt.map(({ problem, rows }) => (
-        <SettingsSection key={problem.filter} label={problem.heading}>
+        <SettingsSection
+          key={problem.filter}
+          label={problem.heading}
+          action={retryAllOn === problem.filter && retryAll}
+        >
           <ul className='flex flex-col'>
             {rows.map((section) => (
               <ProblemItems
@@ -254,7 +283,8 @@ export function ReportView({
                 section={section}
                 problem={problem}
                 asOf={asOf}
-                onRetry={null}
+                onRetry={problem === UNFINISHED && onRetry ? (id) => onRetry([id]) : null}
+                canRetry={canRetry}
               />
             ))}
           </ul>
@@ -262,17 +292,7 @@ export function ReportView({
       ))}
 
       {problems.length > 0 && (
-        <SettingsSection
-          label="Didn't come over"
-          action={
-            onRetry &&
-            retryable > 1 && (
-              <Chip onClick={() => onRetry()} disabled={!canRetry}>
-                Retry all
-              </Chip>
-            )
-          }
-        >
+        <SettingsSection label="Didn't come over" action={retryAllOn === 'problems' && retryAll}>
           <ul className='flex flex-col'>
             {problems.map(({ section, problem }) => (
               <ProblemItems

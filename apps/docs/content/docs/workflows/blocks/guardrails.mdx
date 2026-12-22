@@ -93,7 +93,7 @@ Use `<guardrails.maskedText>` downstream in Mask mode. The original content is s
 | `<guardrails.input>` | Original checked content |
 | `<guardrails.error>` | Why the check failed, for the block on the error port |
 | `<guardrails.score>` / `<guardrails.reasoning>` | Grounding score and explanation for Hallucination Check |
-| `<guardrails.detectedEntities>` | PII entities with type, location, detected text, and confidence |
+| `<guardrails.detectedEntities>` | PII entities with type, location, detected text, and confidence. `start` and `end` count characters as JavaScript does, so most emoji count as two or more |
 | `<guardrails.maskedText>` | Masked text in Mask mode |
 
 ## Check grounding

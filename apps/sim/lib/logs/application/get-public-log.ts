@@ -117,23 +117,23 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
     if (!log || log.workflowId !== context.workflowId) {
       throw new OrchestrationError('not_found', 'Log not found')
     }
-    const folderIndex = await loadActiveFolderPathIndex(
-      context.workspaceId,
-      'workflow',
-      undefined,
-      {
+    /**
+     * The ledger is the itemization of the very total `costTotal` reports, so a
+     * group withholding spend has to lose both — blanking the total alone would
+     * leave the caller able to sum the lines.
+     */
+    const [folderIndex, executionData, costLedger] = await Promise.all([
+      loadActiveFolderPathIndex(context.workspaceId, 'workflow', undefined, {
         maxRows: MAX_FOLDERS_PER_WORKSPACE,
-      }
-    )
-    const executionData = await materializeExecutionDataForDisplay(
-      log.executionData as Record<string, unknown> | null,
-      {
+      }),
+      materializeExecutionDataForDisplay(log.executionData as Record<string, unknown> | null, {
         workspaceId: context.workspaceId,
         workflowId: log.workflowId,
         executionId: log.executionId,
         userId: viewerUserId,
-      }
-    )
+      }),
+      projection.hideCostInfo ? null : buildCostLedger(log.executionId),
+    ])
     /**
      * No assertion on `executedByEmail`. The owner-email version of this field
      * could reasonably insist a non-null user id resolve to an email, because
@@ -142,12 +142,6 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
      * before resolving one legitimately has none — so null is an answer here,
      * not a missing join.
      */
-    /**
-     * The ledger is the itemization of the very total `costTotal` reports, so a
-     * group withholding spend has to lose both — blanking the total alone would
-     * leave the caller able to sum the lines.
-     */
-    const costLedger = projection.hideCostInfo ? null : await buildCostLedger(log.executionId)
     return {
       log: {
         ...log,

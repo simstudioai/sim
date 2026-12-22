@@ -100,19 +100,38 @@ const channelLabel = ({ id, name, archived }: SlackChannel) =>
 const CHANNEL_ACCESS =
   'Slack search covers only what the person whose account is connected can open in the workspace they connected: public channels, and private channels they are a member of. Adding an app to a channel does not change that.'
 
+type ChannelFilter = { id: string } | { name: string }
+
 /**
- * The channel a query or its modifiers filter to, as an `in:<#ID>` ID or an `in:#name` name without
- * a trailing period. A source limited to selected channels adds an ID to each search it runs per
- * channel and drops the notes of the empty ones, so it gets no lookup.
+ * The channel a query and its modifiers filter to, as an `in:<#ID>` ID or an `in:#name` name without
+ * a trailing period, or `several` when they hold any other `in:` filter too. A source limited to
+ * selected channels adds an ID to each search it runs per channel and drops the notes of the empty
+ * ones, so it gets no lookup.
  */
-function filteredChannel(input: NativeSearchInput): { id: string } | { name: string } | undefined {
+function filteredChannel(input: NativeSearchInput): ChannelFilter | 'several' | undefined {
   if (input.policy?.mode === 'selected') return undefined
   const text = [nativeText(input), input.native?.modifiers].join(' ')
-  const id = text.match(/(?:^|\s)in:<#([CG][A-Z0-9]+)(?:\|[^>]*)?>/)?.[1]
-  if (id) return { id }
-  const name = text.match(/(?:^|\s)in:#([\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_-])/iu)?.[1]
-  return name ? { name: name.toLowerCase() } : undefined
+  const ids = Array.from(
+    text.matchAll(/(?:^|\s)in:<#([CG][A-Z0-9]+)(?:\|[^>]*)?>/g),
+    ([, id]) => id
+  )
+  const names = Array.from(
+    text.matchAll(/(?:^|\s)in:#([\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_-])/giu),
+    ([, name]) => name.toLowerCase()
+  )
+  const found = ids.length + names.length
+  if (!found) return undefined
+  const filters = text.match(/(?:^|[\s,])in:(?=\S)/gi)?.length ?? 0
+  if (filters > found || new Set(ids).size + new Set(names).size > 1) return 'several'
+  return ids.length ? { id: ids[0] } : { name: names[0] }
 }
+
+/**
+ * Slack does not document whether several `in:` filters widen or narrow a search, so an empty page
+ * says nothing about any one of them.
+ */
+const SEVERAL_FILTERS_NOTE =
+  'This search has several in: filters, and finding nothing does not show that any one channel is empty, missing or closed to the connected account. Search one channel at a time to check each.'
 
 /**
  * Whether the channel a query filtered to can be searched, said when the query found nothing, since
@@ -126,6 +145,7 @@ async function channelFilterNote(
 ): Promise<string | undefined> {
   const filter = filteredChannel(input)
   if (!filter) return undefined
+  if (filter === 'several') return SEVERAL_FILTERS_NOTE
   try {
     return 'id' in filter
       ? await channelIdNote(client, input, filter.id, channelTypes)

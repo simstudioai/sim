@@ -130,6 +130,8 @@ export const organizationBillingDataSchema = z
     billingInterval: z.enum(['month', 'year']),
     cancelAtPeriodEnd: z.boolean(),
     totalSeats: z.number(),
+    /** Seats committed members use, without Search-only members; `usedSeats` adds pending invitations. */
+    memberSeats: z.number().optional(),
     usedSeats: z.number(),
     seatsCount: z.number(),
     totalCurrentUsage: z.number(),
@@ -200,7 +202,7 @@ const organizationUsageLimitApiResponseSchema = z
   })
   .passthrough()
 
-export const billingPortalBodySchema = z.object({
+const billingPortalBodySchema = z.object({
   context: z.enum(['user', 'organization']).optional().default('user'),
   organizationId: z.string().min(1).optional(),
   returnUrl: z.string().min(1).optional(),

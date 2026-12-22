@@ -34,13 +34,7 @@ export const sendGridCreateListTool: ToolConfig<CreateListParams, ListResult> = 
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => {
-      return {
-        body: JSON.stringify({
-          name: params.name,
-        }),
-      }
-    },
+    body: (params) => ({ name: params.name }),
   },
 
   transformResponse: async (response): Promise<ListResult> => {

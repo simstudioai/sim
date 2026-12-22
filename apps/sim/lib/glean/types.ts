@@ -183,9 +183,10 @@ export interface GleanArtifactComment {
   threadId: string
 }
 
-/** An artifact's content is text or a file. */
+/** An artifact's content is text or a file, which can have an archive of others that go with it. */
 type GleanArtifactContent =
-  { body: string; file?: undefined } | { body?: undefined; file: GleanFile }
+  | { body: string; file?: undefined; otherFiles?: undefined }
+  | { body?: undefined; file: GleanFile; otherFiles?: GleanFile }
 
 export type GleanArtifactItem = GleanItemFields &
   GleanArtifactContent & {
@@ -215,8 +216,12 @@ export interface GleanChatItem extends GleanItemFields {
   kind: 'chat'
   /** Questions and answers, and where something was left out; progress steps are dropped. */
   messages: GleanChatMessage[]
+  /** What the person asked first is not among the messages. */
+  startMissing: boolean
   /** Glean lists a change well after the last message it gave, so the end may be missing. */
   endUnsure: boolean
+  /** Glean marks it as something other than finished, so an answer may be missing or cut off. */
+  unfinished: boolean
 }
 
 /** Something Glean remembers about the person: one topic they asked it to, or one other entry. */

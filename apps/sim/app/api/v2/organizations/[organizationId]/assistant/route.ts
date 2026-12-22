@@ -22,8 +22,8 @@ import { askOrganizationAssistant } from '@/ee/sim-search/application/organizati
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
-/** Above the Assistant's own three-minute limit, which answers with an error the caller can read. */
-export const maxDuration = 300
+/** Above the Assistant's own five-minute limit, which answers with an error the caller can read. */
+export const maxDuration = 360
 
 const logger = createLogger('V2OrganizationAssistantAPI')
 

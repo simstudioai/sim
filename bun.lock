@@ -112,7 +112,7 @@
         "mdast-util-to-string": "4.0.0",
         "next": "16.5.3",
         "next-themes": "^0.4.6",
-        "postgres": "3.4.9",
+        "postgres": "3.4.11",
         "react": "19.2.4",
         "react-dom": "19.2.4",
         "remark-gfm": "4.0.1",
@@ -266,6 +266,7 @@
         "@azure/storage-blob": "12.34.0",
         "@babel/parser": "7.29.9",
         "@babel/types": "7.29.8",
+        "@better-auth/core": "1.6.27",
         "@better-auth/oauth-provider": "1.6.27",
         "@better-auth/sso": "1.6.27",
         "@better-auth/stripe": "1.6.27",
@@ -1017,7 +1018,7 @@
     "next@16.5.3": "patches/next@16.5.3.patch",
     "oracledb@7.0.1": "patches/oracledb@7.0.1.patch",
     "zod@4.3.6": "patches/zod@4.3.6.patch",
-    "postgres@3.4.9": "patches/postgres@3.4.9.patch",
+    "postgres@3.4.11": "patches/postgres@3.4.11.patch",
     "@better-auth/oauth-provider@1.6.27": "patches/@better-auth%2Foauth-provider@1.6.27.patch",
     "drizzle-kit@0.31.11": "patches/drizzle-kit@0.31.11.patch",
     "docx-preview@0.4.1": "patches/docx-preview@0.4.1.patch",
@@ -1047,7 +1048,7 @@
     "mermaid": "11.16.1",
     "next": "16.5.3",
     "postcss": "8.5.32",
-    "postgres": "3.4.9",
+    "postgres": "3.4.11",
     "prosemirror-model": "1.25.12",
     "prosemirror-state": "1.4.4",
     "prosemirror-transform": "1.12.4",
@@ -4081,7 +4082,7 @@
 
     "postcss-selector-parser": ["postcss-selector-parser@6.0.10", "", { "dependencies": { "cssesc": "^3.0.0", "util-deprecate": "^1.0.2" } }, "sha512-IQ7TZdoaqbT+LCpShg46jnZVlhWD2w6iQYAcYXfHARZ7X1t/UGhhceQDs5X0cGqKvYlHNOuv7Oa1xmb0oQuA3w=="],
 
-    "postgres": ["postgres@3.4.9", "", {}, "sha512-GD3qdB0x1z9xgFI6cdRD6xu2Sp2WCOEoe3mtnyB5Ee0XrrL5Pe+e4CCnJrRMnL1zYtRDZmQQVbvOttLnKDLnaw=="],
+    "postgres": ["postgres@3.4.11", "", {}, "sha512-Nq+91BoO4YpEuINyPO+Vq61gyZSqLnhYxxlmTM4yFnJNljC8awbwLlIfUyWlLFLb05Vkx3pPfv6FSvCu/CA2CA=="],
 
     "posthog-js": ["posthog-js@1.445.5", "", { "dependencies": { "@posthog/browser-common": "^0.10.6", "@posthog/core": "^1.63.1", "@posthog/types": "^1.419.0", "core-js": "^3.49.0", "dompurify": "^3.4.13", "fflate": "^0.4.8", "preact": "^10.29.3", "query-selector-shadow-dom": "^1.0.1", "web-vitals": "^6.2.1", "web-vitals-soft-navs": "npm:web-vitals@6.2.1" }, "peerDependencies": { "@types/react": ">=16.8.0", "react": ">=16.8.0" }, "optionalPeers": ["@types/react", "react"] }, "sha512-r1ddGK3eW8WdiOs8McW4h0QA9Pp4KJhUon9kN3uS14R0GLIdTwpzD1ghmPcg7Bp1qGFFMoWd+o5TSMC5M2bstw=="],
 

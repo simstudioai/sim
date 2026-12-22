@@ -4304,6 +4304,7 @@ export type CreateOrganizationInvitationQuery = Record<string, never>
 export type CreateOrganizationInvitationBody = {
   email: string
   role?: 'member' | 'admin'
+  seatClass?: 'platform' | 'search'
 }
 
 type CreateOrganizationInvitationResponseRef0 = {
@@ -4311,6 +4312,7 @@ type CreateOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -9096,6 +9098,7 @@ type GetOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -9127,6 +9130,41 @@ type GetOrganizationMemberUsageLimitResponseRef0 = {
 
 export type GetOrganizationMemberUsageLimitResponse = {
   data: GetOrganizationMemberUsageLimitResponseRef0
+}
+
+/** `GET /api/v2/organizations/[organizationId]/usage/search-requests` */
+export type GetOrganizationSearchRequestsParams = {
+  organizationId: string
+}
+
+export type GetOrganizationSearchRequestsQuery = {
+  preset?: 'current-period' | 'previous-period' | '7d' | '30d' | 'custom'
+  startDate?: string
+  endDate?: string
+  timezone?: string
+  groupBy?: 'member' | 'type' | 'surface' | 'outcome'
+  limit?: number
+}
+
+type GetOrganizationSearchRequestsResponseRef0 = {
+  groupBy: 'member' | 'type' | 'surface' | 'outcome'
+  window: {
+    start: string
+    end: string
+  }
+  rows: Array<{
+    id: string | null
+    label: string
+    requests: number
+    succeeded: number
+    pending: number
+    cost: string
+  }>
+  truncated: boolean
+}
+
+export type GetOrganizationSearchRequestsResponse = {
+  data: GetOrganizationSearchRequestsResponseRef0
 }
 
 /** `GET /api/v2/organizations/[organizationId]/usage/breakdown` */
@@ -9559,7 +9597,7 @@ type GetRetiredWorkspaceReportResponseRef0 = {
   name: string
   memberUserId: string | null
   retiredAt: string
-  deletesAt: string
+  deletesAt: string | null
   deletedAt: string | null
   counts: {
     workflow: {
@@ -10699,6 +10737,7 @@ export type GetSsoProviderResponse = {
     oidcConfig: string | null
     samlConfig: string | null
     jitProvisioningEnabled: boolean
+    jitSeatClass: 'platform' | 'search'
     domainVerified: boolean
     isPrimary: boolean
   }
@@ -14012,6 +14051,7 @@ type ListOrganizationInvitationsResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -14068,6 +14108,7 @@ type ListOrganizationMembersResponseRef0 = {
   name: string
   email: string
   role: 'owner' | 'admin' | 'member'
+  seatClass: 'platform' | 'search'
   joinedAt: string
 }
 
@@ -15033,6 +15074,7 @@ export type ListSsoProvidersResponse = {
     oidcConfig: string | null
     samlConfig: string | null
     jitProvisioningEnabled: boolean
+    jitSeatClass: 'platform' | 'search'
     domainVerified: boolean
     isPrimary: boolean
   }>
@@ -19441,6 +19483,7 @@ type ResendOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -20301,6 +20344,7 @@ export type SaveSsoProviderBody =
       issuer: string
       domain: string
       jitProvisioningEnabled?: boolean
+      jitSeatClass?: 'platform' | 'search'
       mapping?: {
         id?: string
         email?: string
@@ -20323,6 +20367,7 @@ export type SaveSsoProviderBody =
       issuer: string
       domain: string
       jitProvisioningEnabled?: boolean
+      jitSeatClass?: 'platform' | 'search'
       mapping?: {
         id?: string
         email?: string
@@ -21641,7 +21686,8 @@ export type UpdateOrganizationMemberParams = {
 export type UpdateOrganizationMemberQuery = Record<string, never>
 
 export type UpdateOrganizationMemberBody = {
-  role: 'member' | 'admin'
+  role?: 'member' | 'admin'
+  seatClass?: 'platform' | 'search'
 }
 
 type UpdateOrganizationMemberResponseRef0 = {
@@ -21649,6 +21695,7 @@ type UpdateOrganizationMemberResponseRef0 = {
   name: string
   email: string
   role: 'owner' | 'admin' | 'member'
+  seatClass: 'platform' | 'search'
   joinedAt: string
 }
 
@@ -24661,6 +24708,13 @@ export const V2_OPERATIONS = {
         describe:
           'Organization role to offer. Defaults to member; grants no workspace-specific permissions.',
       },
+      seatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        default: 'platform',
+        describe:
+          'What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`.',
+      },
     },
   },
   createOrganizationWebhook: {
@@ -26862,6 +26916,50 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Get organization member credit limit',
     workspaceKeyUnsupported: true,
+  },
+  getOrganizationSearchRequests: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/usage/search-requests',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Get organization Search requests',
+    workspaceKeyUnsupported: true,
+    query: {
+      preset: {
+        kind: 'enum',
+        values: ['current-period', 'previous-period', '7d', '30d', 'custom'] as const,
+        default: '30d',
+        describe:
+          'Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days.',
+      },
+      startDate: {
+        kind: 'string',
+        describe: 'First calendar date included, in the selected timezone. Requires preset=custom.',
+      },
+      endDate: {
+        kind: 'string',
+        describe: 'Last calendar date included, in the selected timezone. Requires preset=custom.',
+      },
+      timezone: {
+        kind: 'string',
+        default: 'UTC',
+        describe: 'IANA timezone for calendar boundaries; defaults to UTC.',
+      },
+      groupBy: {
+        kind: 'enum',
+        values: ['member', 'type', 'surface', 'outcome'] as const,
+        default: 'member',
+        describe: 'What to count requests by: the person, request type, surface, or outcome.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+    },
   },
   getOrganizationUsageBreakdown: {
     method: 'GET',
@@ -32259,6 +32357,12 @@ export const V2_OPERATIONS = {
         describe:
           'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
       },
+      jitSeatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        describe:
+          'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
+      },
       mapping: {
         kind: 'object',
         default: { id: 'sub', email: 'email', name: 'name', image: 'picture' },
@@ -32382,6 +32486,12 @@ export const V2_OPERATIONS = {
             describe:
               'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
           },
+          jitSeatClass: {
+            kind: 'enum',
+            values: ['platform', 'search'] as const,
+            describe:
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
+          },
           mapping: {
             kind: 'object',
             default: { id: 'sub', email: 'email', name: 'name', image: 'picture' },
@@ -32451,6 +32561,12 @@ export const V2_OPERATIONS = {
             default: true,
             describe:
               'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
+          },
+          jitSeatClass: {
+            kind: 'enum',
+            values: ['platform', 'search'] as const,
+            describe:
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
           },
           mapping: {
             kind: 'object',
@@ -33448,9 +33564,14 @@ export const V2_OPERATIONS = {
     body: {
       role: {
         kind: 'enum',
-        required: true,
         values: ['member', 'admin'] as const,
         describe: 'New organization role. Ownership transfers use a separate operation.',
+      },
+      seatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        describe:
+          "New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
       },
     },
   },

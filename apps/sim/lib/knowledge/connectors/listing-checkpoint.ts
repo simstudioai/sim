@@ -2,11 +2,9 @@ import { createHash } from 'node:crypto'
 import { generateId } from '@sim/utils/id'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import { z } from 'zod'
-import {
-  addSourcePagePayloadBytes,
-  ConnectorSyncCapacityError,
-} from '@/lib/knowledge/connectors/sync-primitives'
+import { addSourcePagePayloadBytes } from '@/lib/knowledge/connectors/sync-primitives'
 import { listingFailuresSchema } from '@/connectors/listing-failures'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 
 const checkpointSchema = z.object({

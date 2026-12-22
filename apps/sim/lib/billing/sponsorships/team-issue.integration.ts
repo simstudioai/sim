@@ -63,7 +63,6 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { env } from '@/lib/core/config/env'
 
 const { restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
@@ -82,10 +81,6 @@ const { restoreEnvironment } = vi.hoisted(() => {
     },
   }
 })
-
-// Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
-const previousSponsoredSubscriptions = env.SPONSORED_SUBSCRIPTIONS
-Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
 
 vi.mock('@/lib/billing/stripe-client', async () => {
   const { stripeBillingFake } = await import('@sim/testing/mocks/stripe-billing.mock')
@@ -495,7 +490,6 @@ afterAll(async () => {
     }
   } finally {
     restoreEnvironment()
-    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: previousSponsoredSubscriptions })
   }
 })
 

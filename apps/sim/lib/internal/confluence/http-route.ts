@@ -37,6 +37,7 @@ export function createConfluenceHttpRoute<T>({
           signal: request.signal,
           userId: auth.userId,
           workspaceId: undefined,
+          fileReader: () => auth.principal ?? null,
         })
       )
     } catch (error) {

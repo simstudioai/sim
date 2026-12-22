@@ -23,6 +23,7 @@ import {
   downloadServableFileFromStorage,
   resolveInternalFileUrl,
 } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 type TextractLogger = ReturnType<typeof createLogger>
@@ -91,6 +92,7 @@ export async function resolveDocumentInput(
   input: { file?: RawFileInput; filePath?: string },
   userId: string,
   workspaceId: string | undefined,
+  fileReader: FileReader,
   requestId: string,
   logger: TextractLogger,
   signal?: AbortSignal
@@ -131,6 +133,7 @@ export async function resolveDocumentInput(
     let downloaded: Awaited<ReturnType<typeof downloadServableFileFromStorage>>
     try {
       downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+        reader: fileReader,
         maxBytes: TEXTRACT_SYNC_MAX_DOCUMENT_BYTES,
       })
     } catch (error) {

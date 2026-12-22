@@ -22,6 +22,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { changeMemberRoleTx } from '@/lib/organizations/members/lifecycle'
+import { isSearchOnlyMember } from '@/lib/organizations/members/seat-class'
 import {
   grantWorkspaceAccessTx,
   lowerWorkspaceAccessTx,
@@ -347,6 +348,20 @@ async function withdrawGrant(
 }
 
 /**
+ * The grants the user's groups' mappings call for. A Search-only member is due none: they hold no
+ * workspace access and cannot be an organization admin, so what the directory granted before is
+ * withdrawn, and applied again once they have Platform access.
+ */
+async function mappedGrants(
+  executor: DbOrTx,
+  params: { organizationId: string; scimUserId: string; userId: string }
+): Promise<ProjectionGrant[]> {
+  const mapped = resolveDesiredGrants(await loadMappingRows(executor, params.scimUserId))
+  if (mapped.length === 0) return mapped
+  return (await isSearchOnlyMember(executor, params.organizationId, params.userId)) ? [] : mapped
+}
+
+/**
  * Reads what one user's projection would change: the grants their groups' mappings call for,
  * what the directory granted before, and the access they actually hold. Writes nothing, so the
  * same answer serves the locked projection and the scheduled pass's unlocked look ahead.
@@ -356,7 +371,7 @@ async function planUserProjection(
   params: { organizationId: string; scimUserId: string; userId: string }
 ) {
   const current = await currentGrants(executor, params.scimUserId)
-  const mapped = resolveDesiredGrants(await loadMappingRows(executor, params.scimUserId))
+  const mapped = await mappedGrants(executor, params)
   const foreignWorkspaceIds = await findForeignWorkspaces(
     executor,
     [...mapped, ...current]
@@ -376,8 +391,7 @@ async function planUserProjection(
 }
 
 /**
- * Brings a user's workspace and role grants in line with their directory groups; permission
- * groups are left to the caller's set-based {@link projectPermissionGroupsTx} pass. The caller
+ * Brings a user's workspace and role grants in line with their directory groups. The caller
  * holds the organization lock.
  *
  * Idempotent by construction: it reads the desired set, reads what SCIM granted

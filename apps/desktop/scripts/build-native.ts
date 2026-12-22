@@ -14,9 +14,9 @@ if (args.some((argument) => argument !== '--computer-use') || args.length > 1) {
   throw new Error('Usage: bun run scripts/build-native.ts [--computer-use]')
 }
 if (process.platform === 'win32') {
-  // Windows opens local files through Node fs (win32-native-files.ts) and has
-  // no Help search, so neither module is needed.
-  logger.info('Skipping native desktop modules on Windows: local files use Node fs there')
+  // Windows opens local files through Node fs (win32-native-files.ts) and has no Help search, so it
+  // needs none of the modules below, only its helper.
+  compileWindowsHelper()
   process.exit(0)
 }
 if (process.platform !== 'darwin' && process.platform !== 'linux') {
@@ -101,6 +101,33 @@ for (const module of modules) {
   logger.info('Compiled native desktop module', { module: module.name })
 }
 
+/**
+ * Compiles the helper `src/main/windows-helper.ts` runs, with the C# compiler of the .NET Framework
+ * that is part of Windows 10 and 11.
+ */
+function compileWindowsHelper(): void {
+  const compiler = join(
+    process.env.SystemRoot ?? 'C:\\Windows',
+    'Microsoft.NET',
+    'Framework64',
+    'v4.0.30319',
+    'csc.exe'
+  )
+  mkdirSync(join('dist', 'native'), { recursive: true })
+  execFileSync(
+    compiler,
+    [
+      '/nologo',
+      '/optimize+',
+      '/warnaserror+',
+      `/out:${join('dist', 'native', 'SimHelper.exe')}`,
+      join('native', 'windows-helper.cs'),
+    ],
+    { stdio: 'inherit' }
+  )
+  logger.info('Compiled the Windows helper')
+}
+
 /** Bundle the native helper; packaged builds sign it with the desktop distribution identity. */
 function compileComputerUse(): void {
   if (process.platform !== 'darwin') return
@@ -142,6 +169,7 @@ function compileComputerUse(): void {
         '-Xlinker',
         'ScreenCaptureKit',
         'native/computer-use/ComputerUse.swift',
+        'native/computer-use/AgentCursor.swift',
         '-o',
         output,
       ],

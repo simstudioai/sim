@@ -1233,36 +1233,11 @@ async function run() {
         (await sql`select role from member where user_id = ${aliceUserId}`)[0]?.role,
         'admin'
       )
-      const permissionGroupId = generateId()
-      await sql`insert into permission_group (id, organization_id, name, created_by)
-      values (${permissionGroupId}, ${primary.orgId}, 'SCIM E2E Restrictions', ${primary.ownerId})`
-      try {
-        await admin(primary, '/mappings', {
-          method: 'POST',
-          expected: 400,
-          body: { groupId, targetKind: 'permission_group', permissionGroupId },
-        })
-        /** A legacy row stays out of the listing and grants nothing. */
-        await sql`insert into scim_group_mapping (id, group_id, target_kind, permission_group_id)
-        values (${generateId()}, ${groupId}, 'permission_group', ${permissionGroupId})`
-        const listed = (await admin(primary, '/mappings')).body.groups as unknown[]
-        const listedGroup = listed.map(record).find((group) => group.id === groupId)
-        assert.ok(listedGroup, 'the mapped group is listed')
-        assert.deepEqual(
-          (listedGroup.mappings as unknown[]).map((mapping) => record(mapping).targetKind).sort(),
-          ['org_role', 'workspace']
-        )
-        const reconciledWithLegacy = (await admin(primary, '/reconcile', { method: 'POST' })).body
-        assert.equal(reconciledWithLegacy.grantsAdded, 0)
-        assert.equal(
-          (
-            await sql`select id from permission_group_member where permission_group_id = ${permissionGroupId}`
-          ).length,
-          0
-        )
-      } finally {
-        await sql`delete from permission_group where id = ${permissionGroupId}`
-      }
+      await admin(primary, '/mappings', {
+        method: 'POST',
+        expected: 400,
+        body: { groupId, targetKind: 'permission_group', permissionGroupId: generateId() },
+      })
       await patch(
         token,
         `/Groups/${groupId}`,

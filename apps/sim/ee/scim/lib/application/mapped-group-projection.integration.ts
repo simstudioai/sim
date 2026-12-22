@@ -67,14 +67,11 @@ import {
   member,
   organization,
   outboxEvent,
-  permissionGroup,
-  permissionGroupMember,
   permissions,
   project,
   scimConnection,
   scimGroupMapping,
   scimGroupMember,
-  scimProjectionGrant,
   scimUser,
   ssoDomain,
   ssoProvider,
@@ -83,9 +80,14 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { sleep } from '@sim/utils/helpers'
+import { noop, sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
+/**
+ * Accepting an invitation imports this on demand, and its module graph is large. Loaded there, it
+ * blocks this process, which also runs the projection, while a batch holds the organization lock.
+ */
+import '@/lib/auth/active-organization'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
@@ -577,7 +579,7 @@ async function seedProjectedGroup(directory: Directory, total: number) {
 const longHolds: unknown[] = []
 
 /** What a backend, and every backend it waits on, is running right now. */
-async function attribute(pid: number, heldMs: number) {
+async function attribute(pid: number) {
   const describe = async (target: number) => {
     const [row] = await db.execute<Record<string, unknown>>(sql`
       SELECT pid, state, wait_event_type, wait_event, left(query, 400) AS query,
@@ -587,17 +589,44 @@ async function attribute(pid: number, heldMs: number) {
   }
   const holder = await describe(pid)
   const blockers = Array.isArray(holder.blockers) ? (holder.blockers as number[]) : []
-  return { heldMs, holder, blockers: await Promise.all(blockers.map(describe)) }
+  return { holder, blockers: await Promise.all(blockers.map(describe)) }
+}
+
+const HEARTBEAT_MS = 10
+/** A gap between heartbeats this long means the event loop was blocked, not only busy. */
+const STALL_MS = 50
+
+interface HoldSpan {
+  first: number
+  last: number
+}
+
+/** How long this process's event loop was blocked within a hold: in total, and at a stretch. */
+function stallsDuring(heartbeats: number[], hold: HoldSpan) {
+  let stalledMs = 0
+  let longestStallMs = 0
+  for (let index = 1; index < heartbeats.length; index++) {
+    const gap = Math.min(heartbeats[index], hold.last) - Math.max(heartbeats[index - 1], hold.first)
+    if (gap < STALL_MS) continue
+    stalledMs += gap
+    longestStallMs = Math.max(longestStallMs, gap)
+  }
+  return { stalledMs, longestStallMs }
 }
 
 /**
  * Samples, every few milliseconds, which transaction holds the organization lock exclusively, and
  * returns each one's hold: from the first sample that saw it to the last, an underestimate by at
- * most one interval. Any hold past a second is attributed in {@link longHolds}.
+ * most one interval. Any hold past a second is attributed in {@link longHolds}, with this process's
+ * stalls during it: the projection runs here too, so stalls that fill the hold mean the process was
+ * blocked, and few or none that the work was slow.
  */
 function sampleExclusiveHolds(organizationId: string) {
   const key = `organization-mutation:${organizationId}`
-  const seen = new Map<string, { first: number; last: number; attributed?: boolean }>()
+  const heartbeats = [Date.now()]
+  const heartbeat = setInterval(() => heartbeats.push(Date.now()), HEARTBEAT_MS)
+  const seen = new Map<string, HoldSpan & { attributed?: boolean }>()
+  const attributions: { hold: HoldSpan; details: object }[] = []
   let sampling = true
   const loop = (async () => {
     while (sampling) {
@@ -616,15 +645,26 @@ function sampleExclusiveHolds(organizationId: string) {
         else seen.set(holder, { first: now, last: now })
         if (span && now - span.first >= 1_000 && !span.attributed) {
           span.attributed = true
-          longHolds.push(await attribute(pid, now - span.first))
+          attributions.push({ hold: span, details: await attribute(pid) })
         }
       }
       await sleep(2)
     }
   })()
-  return async () => {
+  const stop = async () => {
     sampling = false
+    clearInterval(heartbeat)
     await loop
+  }
+  /** For a test that failed before stopping it; a sampling error must not end the other cleanups. */
+  cleanups.push(() => stop().catch(noop))
+  return async () => {
+    await stop()
+    heartbeats.push(Date.now())
+    for (const { hold, details } of attributions) {
+      const heldMs = hold.last - hold.first
+      longHolds.push({ ...details, heldMs, ...stallsDuring(heartbeats, hold) })
+    }
     return [...seen.values()].map((span) => span.last - span.first)
   }
 }
@@ -762,6 +802,9 @@ describe('a large group mapped to a workspace', () => {
     }
     await push
     expect(seen.has('processing')).toBe(false)
+    /** A slow request can run out of budget and leave the rest to the worker; settle that event first. */
+    await drainDeferredProjections(directory)
+    expect(await grantedUsers(directory)).toEqual(userIdsOf(joining))
 
     /** A request that dies after its commit leaves the event pending, due within a worker tick. */
     inline.skipped = true
@@ -1056,59 +1099,6 @@ describe('the scheduled reconcile of a settled directory', () => {
     expect(repair.lockingTransactions).toBe(1)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
   }, 600_000)
-
-  it('projects nothing from a legacy permission-group mapping or its recorded grant', async () => {
-    const directory = await seedDirectory()
-    const [mapped, recorded] = [generateId(), generateId()]
-    await db.insert(permissionGroup).values(
-      [mapped, recorded].map((id) => ({
-        id,
-        organizationId: directory.organizationId,
-        name: `Legacy ${id}`,
-        createdBy: directory.ownerId,
-        membershipMode: 'explicit',
-      }))
-    )
-    await db.insert(scimGroupMapping).values({
-      id: generateId(),
-      groupId: directory.groupId,
-      targetKind: 'permission_group',
-      permissionGroupId: mapped,
-    })
-    const people = await seedProjectedGroup(directory, 2)
-    const legacyGrant = generateId()
-    await db.insert(scimProjectionGrant).values({
-      id: legacyGrant,
-      connectionId: directory.connectionId,
-      scimUserId: people[0].scimUserId,
-      targetKind: 'permission_group',
-      targetId: recorded,
-    })
-    await db
-      .update(scimConnection)
-      .set({ reconciledAt: null })
-      .where(eq(scimConnection.id, directory.connectionId))
-    lockingTransactions.clear()
-
-    const report = await reconcileConnection({
-      id: directory.connectionId,
-      organizationId: directory.organizationId,
-    })
-
-    expect(report).toMatchObject({ grantsAdded: 0, grantsRemoved: 0 })
-    expect(lockingTransactions.size).toBe(0)
-    const governed = await db
-      .select({ userId: permissionGroupMember.userId })
-      .from(permissionGroupMember)
-      .where(inArray(permissionGroupMember.permissionGroupId, [mapped, recorded]))
-    expect(governed).toEqual([])
-    const kept = await db
-      .select({ id: scimProjectionGrant.id })
-      .from(scimProjectionGrant)
-      .where(eq(scimProjectionGrant.id, legacyGrant))
-    expect(kept).toEqual([{ id: legacyGrant }])
-    expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
-  }, 120_000)
 })
 
 describe('the backstops', () => {

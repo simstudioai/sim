@@ -89,15 +89,18 @@ payload or `ivm.Reference` wrapper in the worker:
 
 The pool in `isolated-vm.ts` opens each worker either as a local child process
 or, when `IVM_REMOTE_WORKER_URL` is set (with `IVM_REMOTE_WORKER_TOKEN`; a URL
-without a valid token fails executions rather than falling back) and the
-`isolated-vm-local-workers` kill switch is off, as a WebSocket connection to
-`isolated-vm-host.cjs`, which runs the
-same worker in a dedicated service that holds no platform credentials. Every
-rule in this file applies in both modes.
+without a valid token fails executions rather than falling back), as a
+WebSocket connection to `isolated-vm-host.cjs`, which runs the same worker in a
+dedicated service that holds no platform credentials. The env decides the
+target once per process. Every rule in this file applies in both modes.
 
 - `fetch()` and brokers always run in the app. The host only relays the
   worker's messages, so it needs no network access of its own and never gets
   a broker implementation.
+- The app opens another connection, up to `IVM_POOL_SIZE`, whenever every open
+  one is busy, so sustained load spreads across hosts and the fleet's average
+  CPU (what it scales on) follows demand. Work already sent never moves, and
+  such a spare connection failing never makes the host count as unavailable.
 - A remote target never falls back to a local child process. A failed
   connection (unreachable, token refused, worker never ready) is retried on a
   fresh connection after a short backoff, so a load balancer can route around

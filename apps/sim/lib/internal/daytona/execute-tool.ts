@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { DaytonaOperationError } from '@/lib/internal/daytona/errors'
 import { uploadDaytonaFile } from '@/lib/internal/daytona/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { RawFileInputSchema } from '@/lib/uploads/utils/file-schemas'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
@@ -44,6 +45,7 @@ export const executeDaytonaTool: InternalToolOperationHandler = async (request) 
         {
           userId,
           workspaceId: request.context.workspaceId,
+          fileReader: createToolFileReader(request.context),
           requestId: request.requestId,
           signal: request.signal,
         }

@@ -82,11 +82,11 @@ describe('migration targets', () => {
   })
 
   /**
-   * A scope naming an operation the block cannot select never fires, so the
+   * A scope naming an operation or trigger the block cannot select never fires, so the
    * legacy value it was added to rescue stays stranded — a silent no-op that
    * reads as a shipped fix.
    */
-  it('every operation scope names an operation the block offers', () => {
+  it('every operation or trigger scope names one the block offers', () => {
     const offenders: string[] = []
     for (const [blockType, migrations] of Object.entries(SUBBLOCK_ID_MIGRATIONS)) {
       const config = getAllBlocks().find((block) => block.type === blockType)
@@ -96,10 +96,14 @@ describe('migration targets', () => {
           typeof option === 'string' ? option : ((option as { id?: string }).id ?? '')
         )
       )
-      for (const { from, to, whenOperation } of migrations) {
+      const triggers = new Set(config?.triggers?.available)
+      for (const { from, to, whenOperation, whenTrigger } of migrations) {
         for (const operation of whenOperation ?? []) {
           if (!offered.has(operation))
             offenders.push(`${blockType}.${from} -> ${to} @ ${operation}`)
+        }
+        for (const trigger of whenTrigger ?? []) {
+          if (!triggers.has(trigger)) offenders.push(`${blockType}.${from} -> ${to} @ ${trigger}`)
         }
       }
     }
@@ -108,7 +112,7 @@ describe('migration targets', () => {
 
   /**
    * An unconditional rename off an id that is still a live control steals that
-   * control's value on every load. Every such rename must be operation-scoped.
+   * control's value on every load. Every such rename must be scoped.
    */
   it('never renames off an id that is still a live control, unscoped', () => {
     const offenders: string[] = []
@@ -116,8 +120,8 @@ describe('migration targets', () => {
       const config = getAllBlocks().find((block) => block.type === blockType)
       if (!config) continue
       const liveIds = new Set((config.subBlocks ?? []).map((subBlock) => subBlock.id))
-      for (const { from, to, whenOperation } of migrations) {
-        if (whenOperation) continue
+      for (const { from, to, whenOperation, whenTrigger } of migrations) {
+        if (whenOperation || whenTrigger) continue
         if (liveIds.has(from)) offenders.push(`${blockType}.${from} -> ${to}`)
       }
     }
@@ -126,6 +130,138 @@ describe('migration targets', () => {
 })
 
 describe('migrateSubblockIds', () => {
+  describe('Microsoft Teams chat ID', () => {
+    const chatId = { id: 'chatId', type: 'short-input' as const, value: '19:abc@thread.v2' }
+    const teamsBlock = (
+      triggerMode: boolean,
+      selectedTriggerId: string,
+      extra: BlockState['subBlocks'] = {}
+    ) =>
+      makeBlock({
+        type: 'microsoft_teams',
+        triggerMode,
+        subBlocks: {
+          selectedTriggerId: {
+            id: 'selectedTriggerId',
+            type: 'dropdown',
+            value: selectedTriggerId,
+          },
+          chatId,
+          ...extra,
+        },
+      })
+
+    it('moves to the current field of a chat trigger, so the trigger can be redeployed', () => {
+      const { blocks, migrated } = migrateSubblockIds({
+        b1: teamsBlock(true, 'microsoftteams_chat_subscription'),
+      })
+      expect(migrated).toBe(true)
+      expect(blocks.b1.subBlocks.triggerChatId.value).toBe('19:abc@thread.v2')
+      expect(blocks.b1.subBlocks).not.toHaveProperty('chatId')
+    })
+
+    it('moves on a block that names its trigger only in the older triggerId field', () => {
+      const { blocks } = migrateSubblockIds({
+        b1: teamsBlock(true, '', {
+          triggerId: {
+            id: 'triggerId',
+            type: 'short-input',
+            value: 'microsoftteams_chat_subscription',
+          },
+        }),
+      })
+      expect(blocks.b1.subBlocks.triggerChatId.value).toBe('19:abc@thread.v2')
+    })
+
+    it('does not replace a chat already entered in the current field', () => {
+      const { blocks } = migrateSubblockIds({
+        b1: teamsBlock(true, 'microsoftteams_chat_subscription', {
+          triggerChatId: { id: 'triggerChatId', type: 'short-input', value: '19:new@thread.v2' },
+        }),
+      })
+      expect(blocks.b1.subBlocks.triggerChatId.value).toBe('19:new@thread.v2')
+    })
+
+    it.each([
+      ['an action block', false, 'microsoftteams_chat_subscription'],
+      ['the channel trigger', true, 'microsoftteams_webhook'],
+    ])('stays in place on %s', (_label, triggerMode, selectedTriggerId) => {
+      const { blocks, migrated } = migrateSubblockIds({
+        b1: teamsBlock(triggerMode, selectedTriggerId),
+      })
+      expect(migrated).toBe(false)
+      expect(blocks.b1.subBlocks.chatId).toEqual(chatId)
+    })
+  })
+
+  describe('Webflow trigger site and collection', () => {
+    const webflowBlock = (
+      triggerMode: boolean,
+      selectedTriggerId: string,
+      extra: BlockState['subBlocks'] = {}
+    ) =>
+      makeBlock({
+        type: 'webflow',
+        triggerMode,
+        subBlocks: {
+          selectedTriggerId: {
+            id: 'selectedTriggerId',
+            type: 'dropdown',
+            value: selectedTriggerId,
+          },
+          siteId: { id: 'siteId', type: 'dropdown', value: 'site1' },
+          collectionId: { id: 'collectionId', type: 'dropdown', value: 'collection1' },
+          ...extra,
+        },
+      })
+
+    it.each(getAllBlocks().find((block) => block.type === 'webflow')?.triggers?.available ?? [])(
+      'moves the site of a saved %s trigger, so it can be redeployed',
+      (triggerId) => {
+        const { blocks } = migrateSubblockIds({ b1: webflowBlock(true, triggerId) })
+        expect(blocks.b1.subBlocks.triggerSiteId.value).toBe('site1')
+        // The form trigger has no collection field to move the value to.
+        expect(blocks.b1.subBlocks.triggerCollectionId?.value).toBe(
+          triggerId === 'webflow_form_submission' ? undefined : 'collection1'
+        )
+      }
+    )
+
+    it('does not replace a site already chosen in the current field', () => {
+      const { blocks } = migrateSubblockIds({
+        b1: webflowBlock(true, 'webflow_form_submission', {
+          triggerSiteId: { id: 'triggerSiteId', type: 'dropdown', value: 'site2' },
+        }),
+      })
+      expect(blocks.b1.subBlocks.triggerSiteId.value).toBe('site2')
+    })
+
+    it.each([
+      [
+        'the stored trigger',
+        { triggerId: { id: 'triggerId', type: 'short-input', value: 'webflow_form_submission' } },
+        undefined,
+      ],
+      ["the block's first trigger", {}, 'collection1'],
+    ] as Array<[string, BlockState['subBlocks'], string | undefined]>)(
+      'uses %s when none is selected, as deploying does',
+      (_label, extra, collection) => {
+        const block = webflowBlock(true, '', extra)
+        const { selectedTriggerId: _none, ...subBlocks } = block.subBlocks
+        const { blocks } = migrateSubblockIds({ b1: { ...block, subBlocks } })
+        expect(blocks.b1.subBlocks.triggerSiteId.value).toBe('site1')
+        expect(blocks.b1.subBlocks.triggerCollectionId?.value).toBe(collection)
+      }
+    )
+
+    it('leaves an action block alone', () => {
+      const block = webflowBlock(false, 'webflow_collection_item_created')
+      const { blocks, migrated } = migrateSubblockIds({ b1: block })
+      expect(migrated).toBe(false)
+      expect(blocks.b1).toBe(block)
+    })
+  })
+
   it.each([
     { operation: { id: 'operation', type: 'dropdown', value: 'convert_prospect' }, value: '42' },
     { operation: { id: 'operation', type: 'dropdown', value: 'convert_prospect' }, value: '' },

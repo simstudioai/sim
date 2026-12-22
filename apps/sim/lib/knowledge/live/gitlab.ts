@@ -552,18 +552,26 @@ async function commitListingProject(
 const REFUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
 
 /**
+ * Backends that refused `exclude_forks` in the last minute, whose code searches leave it out. GitLab
+ * counts a refused search against the account's searches per minute, so asking every time would
+ * waste half of them; forks can be missing for this long once an instance turns on exact code search.
+ */
+const PAUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 1000 })
+
+/**
  * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other
  * search backend refuses the parameter with a 400, whatever its value, so the search retries
  * without it. For a backend that last refused it, the search without it starts at the same time
- * instead of after the refusal. Which answer is used never changes: the one with the parameter
- * unless it was refused. A backend is remembered as refusing only once the search without the
- * parameter succeeds, so a 400 for the query itself is never mistaken for one, and forgotten as
- * soon as it accepts the parameter.
+ * instead of after the refusal, or alone while the refusal is recent. When both are sent, the
+ * answer with the parameter is used unless it was refused. A backend is remembered as refusing
+ * only once the search without the parameter succeeds, so a 400 for the query itself is never
+ * mistaken for one, and forgotten as soon as it accepts the parameter.
  */
 async function searchGroupCode(
   request: (options?: Record<string, string>) => Promise<unknown>,
   backend: string | undefined
 ): Promise<unknown> {
+  if (backend && PAUSED_FORK_OPTION.has(backend)) return request()
   // The request whose answer is used starts first, so it takes the search's request budget first.
   const withForkOption = request({ exclude_forks: 'false' })
   const withoutForkOption = backend && REFUSED_FORK_OPTION.has(backend) ? request() : undefined
@@ -575,7 +583,10 @@ async function searchGroupCode(
   } catch (error) {
     if (!(error instanceof NativeSearchError && error.httpStatus === 400)) throw error
     const response = await (withoutForkOption ?? request())
-    if (backend) REFUSED_FORK_OPTION.set(backend, true)
+    if (backend) {
+      REFUSED_FORK_OPTION.set(backend, true)
+      PAUSED_FORK_OPTION.set(backend, true)
+    }
     return response
   }
 }

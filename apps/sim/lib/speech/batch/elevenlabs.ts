@@ -12,8 +12,6 @@ const MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 /** A refusal is a short JSON error; more is not read. */
 const MAX_REFUSAL_BYTES = 16 * 1024
 const MAX_REFUSAL_CHARACTERS = 300
-/** ElevenLabs tells at most this many voices apart. */
-const MAX_SPEAKERS = 32
 
 /** Why a batch transcription failed, and whether trying again could help. */
 export class BatchSpeechError extends Error {
@@ -34,8 +32,6 @@ interface BatchRequest {
   /** Tells voices apart and names them. The owner's own track is one person, so it does neither. */
   diarize: boolean
   keyterms: readonly string[]
-  /** The most voices there can be, when known. */
-  numSpeakers?: number
 }
 
 /**
@@ -77,9 +73,6 @@ export function buildBatchRequest(
   if (request.diarize) {
     body.append('diarize', 'true')
     body.append('infer_speaker_names', 'true')
-    if (request.numSpeakers !== undefined && request.numSpeakers > 0) {
-      body.append('num_speakers', String(Math.min(request.numSpeakers, MAX_SPEAKERS)))
-    }
   }
   for (const term of request.keyterms) body.append('keyterms', term)
   return { url: endpoint, body }

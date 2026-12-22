@@ -27,7 +27,14 @@ export const PERIOD_OPTIONS: ComboboxOption[] = USAGE_WINDOW_PRESETS.map((preset
 
 export const USAGE_OVERVIEW_TAB = 'overview' as const
 export type UsageTab =
-  typeof USAGE_OVERVIEW_TAB | 'activity' | 'adoption' | 'member' | 'workspace' | 'model' | 'byok'
+  | typeof USAGE_OVERVIEW_TAB
+  | 'activity'
+  | 'adoption'
+  | 'search'
+  | 'member'
+  | 'workspace'
+  | 'model'
+  | 'byok'
 
 /**
  * Activity ranks retained executions; the member, workspace, and model tabs rank
@@ -38,6 +45,7 @@ export const USAGE_TAB_ORDER: readonly UsageTab[] = [
   USAGE_OVERVIEW_TAB,
   'activity',
   'adoption',
+  'search',
   'member',
   'workspace',
   'model',
@@ -53,6 +61,7 @@ export const USAGE_TAB_LABELS: Record<UsageTab, string> = {
   overview: 'Overview',
   activity: 'Activity',
   adoption: 'Adoption',
+  search: 'Search',
   member: 'Members',
   workspace: 'Workspaces',
   model: 'Models',

@@ -159,7 +159,8 @@ function validateOAuthCredentialContext(
  */
 export function recordCredentialAccess(params: {
   actorId: string
-  attribution?: PrincipalAuditAttribution
+  /** Who the entry names; undefined only when the caller has no principal or run to name. */
+  attribution: PrincipalAuditAttribution | undefined
   workspaceId: string | null
   /** The organization the credential was used for when no workspace was. */
   organizationId?: string

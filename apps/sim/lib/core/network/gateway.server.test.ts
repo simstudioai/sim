@@ -18,7 +18,11 @@ import {
   type GatewayTlsFixture,
   startGatewayTlsFixture,
 } from '@/lib/core/network/gateway-tls.test-helpers'
-import { openGatewayTunnel, secureOutboundTunnel } from '@/lib/core/network/gateway.server'
+import {
+  connectThroughGateway,
+  openGatewayTunnel,
+  secureOutboundTunnel,
+} from '@/lib/core/network/gateway.server'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
@@ -311,6 +315,36 @@ describe('organization gateways over real TLS CONNECT sockets', () => {
     const start = fixture.admissions.length
     await expect(
       openGatewayTunnel({ ...gatewayFor('org_a'), token: 'denied' }, '1.1.1.1', 443)
+    ).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' })
+    expect(fixture.admissions.length).toBe(start + 1)
+  })
+
+  it.each([
+    ['has expired', () => ({ servername: 'expired.invalid', ca: fixture.expiredCert })],
+    ['is not the pinned one', () => ({ ca: fixture.expiredCert })],
+    ['names another host', () => ({ servername: 'other.invalid' })],
+  ])('fails at once when the gateway certificate %s', async (_case, overrides) => {
+    const connections = fixture.proxyConnections
+    const requests = fixture.origin.requests
+    const failure = await connectThroughGateway(
+      { ...gatewayFor('org_a'), ...overrides() },
+      { protocol: 'https:', hostname: 'origin.invalid', port: 443 },
+      { profile: 'selfHostedService', resolvedIP: '1.1.1.1' }
+    ).catch((error: unknown) => error)
+    expect(failure).toMatchObject({ code: 'GATEWAY_CERTIFICATE_INVALID' })
+    expect(isUnavailableFailure(failure)).toBe(true)
+    expect(fixture.proxyConnections).toBe(connections + 1)
+    expect(fixture.origin.requests).toBe(requests)
+  })
+
+  it("does not blame the gateway certificate for the destination's own", async () => {
+    const start = fixture.admissions.length
+    await expect(
+      connectThroughGateway(
+        gatewayFor('org_a'),
+        { protocol: 'https:', hostname: 'wrong.invalid', port: 443 },
+        { profile: 'selfHostedService', resolvedIP: '1.1.1.1' }
+      )
     ).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' })
     expect(fixture.admissions.length).toBe(start + 1)
   })

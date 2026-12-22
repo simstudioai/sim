@@ -194,11 +194,7 @@ export async function resolveWorkspaceGroup(
         or(eq(permissionGroup.isDefault, true), isNotNull(permissionGroupWorkspace.id))
       )
     )
-    .orderBy(
-      asc(permissionGroup.isDefault),
-      asc(permissionGroup.createdAt),
-      asc(permissionGroup.id)
-    )
+    .orderBy(asc(permissionGroup.isDefault))
     .limit(1)
   if (!group) return null
   return {
@@ -211,9 +207,7 @@ export async function resolveWorkspaceGroup(
 
 /**
  * The non-default group listing each of `workspaceIds`, by workspace; a workspace no such group
- * lists is absent. Group writes refuse a second group on a workspace, but rows written before that
- * rule can still hold two, so the oldest (then lowest id) wins until the unique index on
- * `permission_group_workspace(workspace_id)` makes it single.
+ * lists is absent.
  */
 async function loadListingGroups(
   organizationId: string,
@@ -239,11 +233,7 @@ async function loadListingGroups(
         inArray(permissionGroupWorkspace.workspaceId, [...workspaceIds])
       )
     )
-    .orderBy(asc(permissionGroup.createdAt), asc(permissionGroup.id))
-  const byWorkspace = new Map<string, (typeof rows)[number]>()
-  for (const row of rows)
-    if (!byWorkspace.has(row.workspaceId)) byWorkspace.set(row.workspaceId, row)
-  return byWorkspace
+  return new Map(rows.map((row) => [row.workspaceId, row]))
 }
 
 /**
@@ -333,6 +323,7 @@ async function resolveUserAccessControlContextForOrganization(
           executor ?? db
         ),
   ])
+
   return {
     organizationId,
     entitled: true,

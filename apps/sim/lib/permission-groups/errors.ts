@@ -25,6 +25,11 @@ export function rethrowPermissionGroupWriteError(error: unknown): never {
         'conflict',
         'Another group was concurrently set as the default. Please refresh and try again.'
       )
+    if (constraint === PERMISSION_GROUP_CONSTRAINTS.workspace)
+      throw new OrchestrationError(
+        'conflict',
+        'A workspace was concurrently added to another group. Please refresh and try again.'
+      )
   }
   throw error
 }

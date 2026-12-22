@@ -92,6 +92,7 @@ import {
   executeConfluenceUpdateSpace,
   executeConfluenceUploadAttachment,
 } from '@/lib/internal/confluence/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
@@ -136,6 +137,7 @@ async function executeSchemaOperation<T>(
       signal: request.signal,
       userId: request.context.userId,
       workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

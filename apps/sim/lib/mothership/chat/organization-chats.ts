@@ -3,12 +3,14 @@ import { db } from '@sim/db'
 import { copilotChats } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
-import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import {
   authorizeOrganizationAttempt,
   withRefusalAudit,
 } from '@/lib/core/application/attempt-authorization'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import {
+  authorizeOrganizationOperation,
+  type OrganizationMembershipContext,
+} from '@/lib/core/application/organization-authorization'
 import {
   defineOrganizationOperation,
   type OrganizationOperation,
@@ -61,16 +63,14 @@ interface OrganizationChatInput {
   organizationId: string
 }
 
-export async function requireOrganizationBuildPermission(context: {
-  organizationId: string
-  userId: string
-  role: OrganizationRole
-}) {
+export async function requireOrganizationBuildPermission(
+  context: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'seatClass'>
+) {
   const config = await getUserPermissionConfigForOrganization(
     context.organizationId,
     context.userId
   )
-  if (!canCreateOrganizationWorkspace(context.role, config))
+  if (!canCreateOrganizationWorkspace(context.role, context.seatClass, config))
     throw new OrchestrationError(
       'forbidden',
       'Build requires permission to create organization workspaces'

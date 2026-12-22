@@ -12,6 +12,10 @@ import {
 } from '@sim/testing'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
 import { isolatedVmMock, isolatedVmMockFns } from '@sim/testing/mocks/isolated-vm.mock'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import { remoteSandboxMock, remoteSandboxMockFns } from '@sim/testing/mocks/remote-sandbox.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
@@ -129,13 +133,10 @@ vi.mock(
   () => workspaceFileReferenceMock
 )
 
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: {
-    execute: vi.fn(async () => ({
-      content: await workspaceFileManagerMockFns.mockFetchWorkspaceFileBuffer(),
-    })),
-  },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 
 vi.mock('@/lib/uploads', () => uploadsMock)
 
@@ -269,6 +270,9 @@ const MOUNT_REF = {
 describe('Function execution request', () => {
   beforeEach(() => {
     resetDbChainMock()
+    readWorkspaceFileContentMockFns.mockReadWorkspaceFileContent.mockImplementation(async () => ({
+      content: await workspaceFileManagerMockFns.mockFetchWorkspaceFileBuffer(),
+    }))
     mockWithCalculatedFormulas.mockImplementation(async (buffer: Buffer) => buffer)
     mockMountContributors.mockReturnValue(undefined)
     mockUnprovenancedMountCount.mockReturnValue(0)
@@ -2949,6 +2953,38 @@ describe('Function execution request', () => {
         'Execution memory limit exceeded: the data is 28.0 MB, more than the 16.0 MB limit. Pass a smaller field or file, or have the blocks that produce it output less.'
       )
     })
+  })
+
+  it('refuses a batch of stored values larger than the sandbox reader sends', async () => {
+    const refs = Array.from({ length: 251 }, () => ({
+      __simLargeValueRef: true,
+      version: 1,
+      id: 'lv_loopresult01',
+      kind: 'array',
+      size: 100,
+      key: 'execution/workspace-1/workflow-1/execution-1/large-value-lv_loopresult01.json',
+      executionId: 'execution-1',
+    }))
+    mockExecuteInIsolatedVM.mockImplementationOnce(async (_input, options) => ({
+      result: await options.brokers['sim.values.readMany']({ refs }).catch(
+        (error: Error) => error.message
+      ),
+      stdout: '',
+    }))
+
+    const response = await POST(
+      createMockRequest('POST', {
+        code: 'return 1',
+        language: 'javascript',
+        workspaceId: 'workspace-1',
+        workflowId: 'workflow-1',
+        executionId: 'execution-1',
+      })
+    )
+
+    expect((await response.json()).output.result).toBe(
+      'Cannot read more than 250 large execution values at once.'
+    )
   })
 
   describe('Template Variable Resolution', () => {

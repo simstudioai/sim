@@ -16,3 +16,4 @@ export {
   workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
 } from './role-lock'
+export { SEAT_CLASS_LABELS, SEAT_CLASS_OPTIONS } from './seat-class-options'

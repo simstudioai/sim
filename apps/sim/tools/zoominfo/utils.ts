@@ -1,3 +1,4 @@
+import { isRecordLike } from '@sim/utils/object'
 import type { OutputProperty } from '@/tools/types'
 
 export async function transformZoomInfoResponse(
@@ -56,4 +57,13 @@ export function extractDataArray(payload: unknown): Array<Record<string, unknown
     if (Array.isArray(data)) return data as Array<Record<string, unknown>>
   }
   return []
+}
+
+/** Reads a required text attribute of a single-resource response. */
+export function extractTextAttribute(payload: unknown, name: string): string {
+  const resource = isRecordLike(payload) ? payload.data : undefined
+  const attributes = isRecordLike(resource) ? resource.attributes : undefined
+  const value = isRecordLike(attributes) ? attributes[name] : undefined
+  if (typeof value !== 'string') throw new Error(`ZoomInfo response is missing ${name}`)
+  return value
 }

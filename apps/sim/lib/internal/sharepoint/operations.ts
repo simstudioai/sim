@@ -30,6 +30,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
@@ -46,6 +47,7 @@ const MAX_SESSION_UPLOAD_BYTES = MAX_WORKSPACE_FILE_SIZE
 export interface SharePointOperationContext {
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -303,6 +305,7 @@ export async function executeSharePointUploadFile(
       let downloadedContentType = ''
       try {
         const result = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+          reader: context.fileReader,
           maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
           signal: context.signal,
         })

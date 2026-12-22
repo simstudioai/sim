@@ -23,6 +23,7 @@ import {
   getNotificationUrl,
 } from '@/lib/webhooks/provider-subscription-utils'
 import { getProviderHandler, listRenewableProviders } from '@/lib/webhooks/providers'
+import { getTeamsSubscriptionChatId } from '@/lib/webhooks/providers/microsoft-teams'
 
 const logger = createLogger('WebhookSubscriptionRenewal')
 
@@ -49,7 +50,7 @@ async function recreateSubscription(
   config: Record<string, any>,
   accessToken: string
 ): Promise<{ id: string; expirationDateTime: string } | null> {
-  const chatId = config.chatId as string | undefined
+  const chatId = getTeamsSubscriptionChatId(config)
   if (!chatId) {
     logger.error(`Missing chatId for webhook ${webhook.id}, cannot recreate subscription`)
     return null

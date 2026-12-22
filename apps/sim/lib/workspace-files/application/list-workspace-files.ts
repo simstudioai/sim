@@ -454,9 +454,7 @@ export const readWorkspaceFileContentStates = defineAuthorizedWorkspaceFileUseCa
         })
         .from(workspaceFiles)
         .where(live),
-      loadWorkspaceFileVersionHeads(
-        db.select({ id: workspaceFiles.id }).from(workspaceFiles).where(live)
-      ),
+      loadWorkspaceFileVersionHeads(live),
     ])
     return new Map(
       rows.flatMap((row): Array<[string, WorkspaceFileContentState]> => {

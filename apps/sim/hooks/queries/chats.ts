@@ -5,6 +5,8 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   authenticateDeployedChatContract,
   type ChatAuthType,
+  type ChatVerifiedEmailRequired,
+  chatVerifiedEmailRequiredSchema,
   type CreateChatBody,
   createChatContract,
   type CreateChatResponse,
@@ -48,11 +50,13 @@ export type { DeployedChatConfig }
  * Result of loading a deployed chat's configuration.
  * When the endpoint responds 401 with an auth_required_* error, the query
  * succeeds with `kind: 'auth'` so consumers can render the auth form without
- * treating it as a fetch error.
+ * treating it as a fetch error. `kind: 'verify_email'` is the same for a visitor
+ * who is signed in but has yet to verify their email.
  */
 export type DeployedChatConfigResult =
   | { kind: 'config'; config: DeployedChatConfig }
   | { kind: 'auth'; authType: 'password' | 'email' | 'sso' }
+  | { kind: 'verify_email'; step: ChatVerifiedEmailRequired['emailVerification'] }
 
 const AUTH_ERROR_MAP: Record<string, 'password' | 'email' | 'sso'> = {
   auth_required_password: 'password',
@@ -72,6 +76,10 @@ async function fetchDeployedChatConfig(
     return { kind: 'config', config }
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
+      const verifyEmail = chatVerifiedEmailRequiredSchema.safeParse(error.body)
+      if (verifyEmail.success) {
+        return { kind: 'verify_email', step: verifyEmail.data.emailVerification }
+      }
       const authType = AUTH_ERROR_MAP[error.message]
       if (authType) {
         return { kind: 'auth', authType }

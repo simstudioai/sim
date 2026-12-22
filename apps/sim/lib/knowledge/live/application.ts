@@ -1,5 +1,5 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
 import { canonicalJson } from '@sim/utils/object'
@@ -49,6 +49,7 @@ import {
 } from '@/lib/knowledge/live/account-session'
 import {
   listLiveAccounts,
+  loadSearchApprovals,
   type ResolvedLiveAccount,
   resolveListedLiveAccount,
   resolveLiveAccount,
@@ -70,6 +71,7 @@ import {
 } from '@/lib/knowledge/live/dates'
 import {
   availableFirstParty,
+  type FirstPartyAsker,
   readFirstParty,
   searchFirstParty,
 } from '@/lib/knowledge/live/first-party'
@@ -79,6 +81,7 @@ import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/lib/k
 import { isManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-config'
 import { joinMessages } from '@/lib/knowledge/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { filtersByPerson, liveSearchGuidance } from '@/lib/knowledge/live/providers'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
@@ -103,6 +106,7 @@ import {
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   LIVE_SEARCH_PROVIDER_IDS,
+  supportsLiveSearchMode,
 } from '@/lib/knowledge/search/live-provider-catalog'
 import {
   encodeFirstPartyReference,
@@ -539,12 +543,58 @@ function nothingSearchedGuidance(
     : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
 }
 
+type UnreachedStatus = Pick<LiveSearchAccountStatus, 'status' | 'message'>
+
+/**
+ * Why a native query reached no account. Only a source the caller can connect themselves is a
+ * `reconnect`, the status that carries where to connect it. Never rejects: it words a status, and
+ * must not fail the search.
+ */
+async function unreachedQueryStatus(
+  { provider, accountId }: NativeSearchQuery,
+  owner: ResourceOwner,
+  source: string | undefined,
+  connected: readonly LiveAccount[],
+  /** Null when no organization decides. */
+  approvals: Promise<ReadonlyMap<string, boolean> | null>
+): Promise<UnreachedStatus> {
+  const unavailable = (message: string): UnreachedStatus => ({ status: 'unavailable', message })
+  if (source && source !== provider) return unavailable(`The source filter leaves ${provider} out.`)
+  /** Its accounts were all tried, so one that is connected can only have failed on the ID. */
+  if (accountId && connected.some((account) => account.provider === provider))
+    return unavailable(
+      `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`
+    )
+  try {
+    const [approved, enabled] = await Promise.all([
+      approvals,
+      isSearchProviderEnabled(provider, resourceScopeFromOwner(owner)),
+    ])
+    if (!enabled) return unavailable(`${provider} is not available for Search here.`)
+    if (approved && approved.get(provider) !== true)
+      return unavailable(
+        `This organization has not approved ${provider} for Search. An organization admin can approve it.`
+      )
+  } catch {
+    return unavailable(`Not searched: no ${provider} account could be found for you. Try again.`)
+  }
+  if (!supportsLiveSearchMode(provider, 'member'))
+    return unavailable(
+      `Admins manage the ${provider} connection, and no ${provider} source is open to you. Ask an admin for access.`
+    )
+  return {
+    status: 'reconnect',
+    message: `Not searched: you have not connected your ${provider} account. Connect it, then search again.`,
+  }
+}
+
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
   resolveContext: ({ input }: { input: LiveSearchInput }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }): Promise<LiveKnowledgeSearchData> {
+  async execute({ principal, input, seatClass }): Promise<LiveKnowledgeSearchData> {
     /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
+    // actorless-unsupported: live search uses the person's own connected accounts; a workflow run reaches it only as its person, and one without is refused before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     input.signal?.throwIfAborted()
@@ -609,8 +659,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       queries || input.onContributions
         ? undefined
         : searchFirstParty(
-            principal,
-            input,
+            { principal, owner: input, seatClass },
             { query: input.query, limit: input.topK, filters, involving: input.involving },
             searchSignal
           )
@@ -653,12 +702,28 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           nativesFor(account).length > 0
       )
       .sort(compareAccounts)
+    const unreached = [...(queries ?? []).entries()].filter(
+      ([, query]) => !reachable.some((account) => targetsAccount(query, account))
+    )
+    /** Worded beside the search, so results do not wait for it. */
+    const approvals = unreached.length ? loadSearchApprovals(input) : Promise.resolve(null)
+    approvals.catch(() => {})
+    const unreachedStatuses = Promise.all(
+      unreached.map(async ([queryIndex, query]): Promise<LiveSearchAccountStatus> => ({
+        accountId: query.accountId ?? '',
+        provider: query.provider,
+        queryIndex,
+        displayName: query.provider,
+        ...(await unreachedQueryStatus(query, input, filters?.source, allAccounts, approvals)),
+      }))
+    )
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
     const eligible = reachable.filter(
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
-    const noAccountSearched = !queries && reachable.length === 0
+    /** A native query's own status says why it reached no account, unless there are none at all. */
+    const noAccountSearched = reachable.length === 0 && (!queries || allAccounts.length === 0)
     const selected = eligible.slice(0, MAX_ACCOUNTS)
     await input.admitReads?.(selected.length)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
@@ -1189,17 +1254,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             status: 'unavailable',
             message,
           })
-    for (const [queryIndex, query] of (queries ?? []).entries()) {
-      if (!reachable.some((account) => targetsAccount(query, account)))
-        accounts.push({
-          accountId: query.accountId ?? '',
-          provider: query.provider,
-          queryIndex,
-          displayName: query.provider,
-          status: 'reconnect',
-          message: 'No connection with this provider is configured and approved in this scope.',
-        })
-    }
+    accounts.push(...(await unreachedStatuses))
     for (const [index, account] of accounts.entries())
       if (account.status === 'reconnect')
         accounts[index] = { ...account, connect: connectHint(account.provider, input) }
@@ -1534,12 +1589,12 @@ async function readLinkedDocument(
 /** Reads a document Sim itself holds, such as a meeting. */
 async function readFirstPartyDocument(
   input: LiveReadInput,
-  principal: Principal,
+  asker: FirstPartyAsker,
   owner: string,
   signal: AbortSignal
 ) {
   const reference = readFirstPartyReference(input.documentId, owner)
-  const document = await waitWithAbort(readFirstParty(principal, input, reference), signal)
+  const document = await waitWithAbort(readFirstParty(asker, reference), signal)
   return {
     documentId: input.documentId,
     reference: { provider: reference.source, kind: reference.kind },
@@ -1551,9 +1606,10 @@ async function readFirstPartyDocument(
 const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.readDocument,
   resolveContext: ({ input }: { input: LiveReadInput }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }) {
+  async execute({ principal, input, seatClass }) {
     /** Live provider documents carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
+    // actorless-unsupported: a live read uses the person's own connected accounts; a workflow run reaches it only as its person, and one without is refused before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 8)
@@ -1576,7 +1632,7 @@ const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
     const { documentId, reference, account, document } = links
       ? await readLinkedDocument(input, userId, links, owner, signal)
       : isFirstPartyReference(input.documentId)
-        ? await readFirstPartyDocument(input, principal, owner, signal)
+        ? await readFirstPartyDocument(input, { principal, owner: input, seatClass }, owner, signal)
         : await readReferencedDocument(input, userId, owner, signal)
     if (!matchesLiveFilters(document, documentId, reference.provider, input.filters))
       throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
@@ -1630,11 +1686,12 @@ export const readLiveDocument = instrumentReadUseCase(liveDocumentRead)
 export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.listPersonalSearchIntegrations,
   resolveContext: ({ input }: { input: ResourceOwner }) => resolveKnowledgeOwnerContext(input),
-  async execute({ principal, input }) {
+  async execute({ principal, input, seatClass }) {
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     const [accounts, firstParty] = await Promise.all([
+      // actorless-unsupported: lists the person's own connected accounts; this operation admits only a session or Mothership acting for a member, never a workflow run.
       listLiveAccounts(input, requirePrincipalSubjectUserId(principal)),
-      availableFirstParty(principal, input),
+      availableFirstParty({ principal, owner: input, seatClass }),
     ])
     return {
       backend: 'live' as const,

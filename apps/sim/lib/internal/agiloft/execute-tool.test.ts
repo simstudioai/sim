@@ -96,6 +96,7 @@ describe('executeAgiloftTool', () => {
       requestId: 'request-1',
       userId: 'user-origin',
       workspaceId: 'workspace-1',
+      fileReader: expect.any(Function),
       signal: controller.signal,
     })
   })
