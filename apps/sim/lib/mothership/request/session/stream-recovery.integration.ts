@@ -172,6 +172,7 @@ async function recoverAndFinish(chatId: string, streamId: string, runId: string)
       .where(eq(copilotRuns.id, runId))
     status = run?.status
   }
+  expect(getLocalChatStreamLease(chatId, streamId)).toBeUndefined()
   return status
 }
 
