@@ -94,7 +94,7 @@ describe('a chat keeps the effort its owner picked', () => {
     await setChatEffort.execute({ principal: owner, input: { chatId: picked, effort: 'low' } })
 
     expect(await loadEffort(untouched)).toBeNull()
-    expect(await nextTurnEffort(untouched)).toBe('high')
+    expect(await nextTurnEffort(untouched)).toBe('medium')
     expect(await nextTurnEffort(picked)).toBe('low')
     const [row] = await db
       .select({ config: copilotChats.config })
