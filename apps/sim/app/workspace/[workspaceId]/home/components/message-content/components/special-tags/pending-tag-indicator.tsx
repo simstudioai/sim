@@ -10,7 +10,7 @@ interface PendingTagIndicatorProps {
  */
 export function PendingTagIndicator({ label }: PendingTagIndicatorProps) {
   return (
-    <div className='animate-stream-fade-in py-2'>
+    <div className='animate-stream-fade-in'>
       <ThinkingLoader size={20} startVariant='corners' label={label} labelRatio={0.7} />
     </div>
   )

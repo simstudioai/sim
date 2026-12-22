@@ -19,7 +19,7 @@ import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/component
 
 /** The action-row button, matching the copy and vote buttons beside it with room for a count. */
 const BUTTON_CLASSES =
-  'flex h-[26px] items-center gap-1 rounded-[6px] px-1.5 text-[var(--text-icon)] text-caption transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden data-[state=open]:bg-[var(--surface-active)] data-[state=open]:hover-hover:bg-[var(--surface-active)]'
+  'flex h-6 items-center gap-1 rounded-sm px-1 text-[var(--text-muted)] text-caption leading-[18px] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden data-[state=open]:bg-[var(--surface-active)] data-[state=open]:hover-hover:bg-[var(--surface-active)]'
 
 interface MessageSourcesProps {
   sources: readonly SourceTagData[]
@@ -52,11 +52,11 @@ export function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         </Tooltip.Trigger>
         <Tooltip.Content side='top'>{label}</Tooltip.Content>
       </Tooltip.Root>
-      <PopoverContent align='start' side='top' sideOffset={4} className='w-[420px] p-0'>
+      <PopoverContent align='start' side='top' sideOffset={4} className='w-80 p-0'>
         <div
           ref={setScrollElement}
           className={cn(
-            'flex max-h-[320px] flex-col overflow-y-auto py-1',
+            'flex max-h-80 flex-col overflow-y-auto py-1',
             scrollFadeClass,
             overflowFadeSizeClass
           )}

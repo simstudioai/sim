@@ -2,15 +2,15 @@ import type { ReactNode } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 
-/** The icon column every activity row shares, sized for the default 14px icon. */
-export const ACTIVITY_ICON_SLOT_CLASS = 'flex size-[14px] shrink-0 items-center justify-center'
+/** The icon column every activity row shares, sized for the default 16px icon. */
+export const ACTIVITY_ICON_SLOT_CLASS = 'flex size-4 shrink-0 items-center justify-center'
 
 /** An activity row: the icon column, then the text column one `gap-2` to its right. */
 export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 
 /** Activity label text, muted until the row is hovered. */
 const ACTIVITY_LABEL_CLASS =
-  'text-[var(--text-tertiary)] text-base leading-5 group-hover/agent:text-[var(--text-body)]'
+  'text-[var(--text-muted)] text-sm leading-5 group-hover/agent:text-[var(--text-primary)]'
 
 export interface ActivityStatusProps {
   label: string
@@ -36,7 +36,7 @@ export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
         focusTarget='nearest-interactive'
       >
         {isActive ? (
-          <ShimmerText className='[--shimmer-rest:var(--text-tertiary)]'>{label}</ShimmerText>
+          <ShimmerText className='[--shimmer-rest:var(--text-muted)]'>{label}</ShimmerText>
         ) : undefined}
       </OverflowText>
     </span>
