@@ -4120,6 +4120,8 @@ async function executeToolInner(
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
       }
+      // A structured field, or the fallback below, takes its text by script without keystrokes.
+      cdp.notifyAgentTyping(contents)
       const valueInput = initialSurface.valueInput === true
       let trusted = !valueInput
       let nativeInserted = false
@@ -4668,7 +4670,17 @@ async function executeToolInner(
       ) {
         throw new ToolError('The page did not return a valid scroll result.')
       }
-      return scrolled
+      const { cursorAt, ...result } = scrolled
+      // A framed page reports a point in its own viewport, not the tab's.
+      if (
+        !targetFrame &&
+        isRecordLike(cursorAt) &&
+        typeof cursorAt.x === 'number' &&
+        typeof cursorAt.y === 'number'
+      ) {
+        cdp.notifyAgentPointer(contents, { x: cursorAt.x, y: cursorAt.y }, false)
+      }
+      return result
     }
 
     case 'browser_select_option': {
@@ -4694,6 +4706,7 @@ async function executeToolInner(
       let surface = await prepareElementSurface(target, elementId, executionDeadline)
       assertCurrentExecution()
       assertElementActionCurrent(contents, elementId, target)
+      let selectPoint = targetFrame ? undefined : pointFromPrepared(surface)
       if (targetFrame) {
         await assertFrameEmbeddingVisible(
           targetFrame,
@@ -4708,14 +4721,16 @@ async function executeToolInner(
         surface = await prepareElementSurface(target, elementId, executionDeadline)
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
-        await assertFrameEmbeddingVisible(
+        const embedding = await assertFrameEmbeddingVisible(
           targetFrame,
           pointFromPrepared(surface),
           executionDeadline
         )
+        selectPoint = embedding.nativePointReliable ? embedding.point : undefined
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
       }
+      if (selectPoint) cdp.notifyAgentPointer(contents, selectPoint, true)
       const selected = unwrapPageResult(
         await execInPage(
           target,
@@ -5416,6 +5431,8 @@ async function executeToolInner(
           )
         }
         assertCurrentExecution()
+        // The page fills the login itself, so no keystroke announces it.
+        cdp.notifyAgentTyping(contents)
       }
       return describeSavedLoginResult(
         await coordinator.signInForAgent(contents, session.getBrowserScopeId(), {

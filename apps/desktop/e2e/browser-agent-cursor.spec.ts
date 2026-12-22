@@ -13,12 +13,15 @@ import {
 const SCOPE = 'browser-agent-cursor-e2e'
 const PANEL_TOP = 120
 const CURSOR_PAGE = 'agent-cursor.html'
-/** A flat green page, so any pixel of the cursor in a capture stands out. Its title is the last click's point. */
+/**
+ * A flat green page, so any pixel of the cursor in a capture stands out, and tall enough to
+ * scroll. Its title is the last click's point.
+ */
 const SITE_PAGE = `<!doctype html><title>ready</title><style>
-  body{margin:0;background:#00b400}
-  button,input{position:absolute;left:200px;width:160px;height:60px;border:0;font-size:0;background:#00b400;outline:0;color:#00b400;caret-color:#00b400}
-  button{top:100px} input{top:260px}
-</style><button aria-label="Add" onclick="document.title=event.clientX+','+event.clientY"></button><input aria-label="Name">`
+  html{scrollbar-width:none} body{margin:0;height:3000px;background:#00b400}
+  button,input,select{position:absolute;left:200px;width:160px;height:60px;border:0;font-size:0;background:#00b400;outline:0;color:#00b400;caret-color:#00b400;appearance:none}
+  button{top:100px} input{top:260px} select{top:420px;left:20px}
+</style><button aria-label="Add" onclick="document.title=event.clientX+','+event.clientY"></button><input aria-label="Name"><select aria-label="Size"><option>S</option><option>M</option></select>`
 
 test('the agent cursor shows where the agent acts without touching the page', async ({
   desktop,
@@ -81,17 +84,20 @@ test('the agent cursor shows where the agent acts without touching the page', as
         const drawn = (await drawing.webContents.executeJavaScript(`(() => {
           const travel = document.getElementById('travel')
           const [x = 0, y = 0] = getComputedStyle(travel).translate.split(' ').map(parseFloat)
-          return { x, y, opacity: Number(getComputedStyle(travel).opacity) }
-        })()`)) as { x: number; y: number; opacity: number }
+          const moving = document.getAnimations().some((entry) => entry.playState === 'running')
+          return { x, y, opacity: Number(getComputedStyle(travel).opacity), moving }
+        })()`)) as { x: number; y: number; opacity: number; moving: boolean }
         return {
           visible: window.isVisible(),
           focused: window.isFocused(),
           offset: viewBounds
             ? [bounds.x - content.x - viewBounds.x, bounds.y - content.y - viewBounds.y]
             : null,
+          size: [bounds.width, bounds.height],
           x: Math.round(drawn.x),
           y: Math.round(drawn.y),
           opacity: drawn.opacity,
+          moving: drawn.moving,
         }
       }, CURSOR_PAGE)
     const elementId = async (name: string) =>
@@ -102,7 +108,7 @@ test('the agent cursor shows where the agent acts without touching the page', as
       await expect.poll(async () => (await cursor())?.visible ?? false).toBe(true)
     })
 
-    await test.step('a click lands, and the cursor settles on the button', async () => {
+    await test.step('a click lands, and the cursor rests still on the button', async () => {
       await execute('browser_click', { elementId: await elementId('Add') })
       await expect.poll(title).toMatch(/^\d+,\d+$/)
       // The page reports CSS pixels, which its zoom scales on screen.
@@ -121,9 +127,11 @@ test('the agent cursor shows where the agent acts without touching the page', as
         visible: true,
         focused: false,
         offset: [0, 0],
+        size: expect.any(Array),
         x: expect.closeTo(x, -1),
         y: expect.closeTo(y, -1),
         opacity: 1,
+        moving: false,
       })
     })
 
@@ -155,6 +163,21 @@ test('the agent cursor shows where the agent acts without touching the page', as
     await test.step('it steps aside while the agent types', async () => {
       await execute('browser_type', { elementId: await elementId('Name'), text: 'Dana' })
       await expect.poll(async () => (await cursor())?.visible ?? false).toBe(false)
+    })
+
+    await test.step('choosing an option brings it back over the dropdown', async () => {
+      await execute('browser_select_option', { elementId: await elementId('Size'), value: 'M' })
+      await expect.poll(async () => (await cursor())?.visible ?? false).toBe(true)
+    })
+
+    await test.step('a scroll points it at the middle of what scrolled', async () => {
+      await execute('browser_scroll', { direction: 'down', amount: 200 })
+      await expect
+        .poll(async () => {
+          const shown = await cursor()
+          return shown && [shown.x - shown.size[0] / 2, shown.y - shown.size[1] / 2]
+        })
+        .toEqual([expect.closeTo(0, -1), expect.closeTo(0, -1)])
     })
 
     await test.step('it leaves with the page', async () => {

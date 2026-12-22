@@ -64,24 +64,6 @@ function stopGliding(): void {
     if (animation.id === GLIDE) animation.cancel()
 }
 
-/** Floats gently until the next move, so a thinking agent never looks stuck. */
-function float(delay: number): void {
-  const hover = element('hover')
-  const from = getComputedStyle(hover).translate
-  for (const animation of hover.getAnimations()) animation.cancel()
-  hover.animate({ translate: [from, '0 0'] }, { duration: 150, easing: 'ease-out' })
-  hover.animate(
-    { translate: ['0 0', '0 -4px'] },
-    {
-      duration: 1200,
-      delay: delay + 600,
-      direction: 'alternate',
-      easing: 'ease-in-out',
-      iterations: Number.POSITIVE_INFINITY,
-    }
-  )
-}
-
 function dip(delay: number): void {
   element('mark').animate({ scale: [1, 0.86, 1] }, { duration: 200, delay, easing: 'ease-out' })
   element('edge').animate({ strokeOpacity: [1, 0.72] }, { duration: 400, delay })
@@ -105,9 +87,7 @@ function show({ x, y, press }: NonNullable<AgentCursorTarget>): void {
     const travelTime = glide(x - from.x, y - from.y)
     if (travelTime > 0) arrivesAt = now + travelTime
   }
-  const delay = Math.max(0, arrivesAt - now)
-  float(delay)
-  if (press) dip(delay)
+  if (press) dip(Math.max(0, arrivesAt - now))
 }
 
 ipcRenderer.on(AGENT_CURSOR_CHANNEL, (_event, target: AgentCursorTarget) => {
@@ -122,6 +102,6 @@ ipcRenderer.on(AGENT_CURSOR_CHANNEL, (_event, target: AgentCursorTarget) => {
 reducedMotion.addEventListener('change', () => {
   if (!reducedMotion.matches) return
   stopGliding()
-  for (const id of ['hover', 'mark', 'edge'])
+  for (const id of ['mark', 'edge'])
     for (const animation of element(id).getAnimations()) animation.cancel()
 })

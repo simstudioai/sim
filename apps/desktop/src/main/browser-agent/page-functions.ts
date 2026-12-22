@@ -3252,6 +3252,21 @@ export function scrollPage(direction: string, amount?: number, elementId?: numbe
     ? (targetWindow?.innerHeight ?? target.clientHeight)
     : target.clientHeight
   const after = position()
+  // The agent cursor points at the middle of what scrolled, as far as this viewport shows it.
+  let anchor: Element | null | undefined = isDocumentScroller ? targetWindow?.frameElement : target
+  while (anchor && anchor.ownerDocument !== document) {
+    anchor = anchor.ownerDocument.defaultView?.frameElement
+  }
+  const box = anchor?.getBoundingClientRect() ?? {
+    left: 0,
+    top: 0,
+    right: window.innerWidth,
+    bottom: window.innerHeight,
+  }
+  const cursorAt = {
+    x: (Math.max(0, box.left) + Math.min(window.innerWidth, box.right)) / 2,
+    y: (Math.max(0, box.top) + Math.min(window.innerHeight, box.bottom)) / 2,
+  }
   const label =
     target.getAttribute('aria-label') ||
     target.getAttribute('role') ||
@@ -3267,6 +3282,7 @@ export function scrollPage(direction: string, amount?: number, elementId?: numbe
     atTop: scrollTop <= 1,
     atBottom: scrollTop + clientHeight >= scrollHeight - 2,
     windowScrollY: Math.round(window.scrollY),
+    cursorAt,
     ...(horizontal
       ? {
           scrollLeft: Math.round(after),
