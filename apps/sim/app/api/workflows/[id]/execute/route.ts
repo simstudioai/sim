@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
 import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { isRecordLike } from '@sim/utils/object'
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
@@ -298,7 +299,8 @@ async function readExecuteRequestBody(req: NextRequest): Promise<unknown> {
  * The status a failed synchronous run answers with. A status Sim set itself wins, and a usage limit
  * reached mid-run is the same 402 as one reached before it. Otherwise the failure's attribution
  * decides: the author's own mistake is 422 and an external service rejecting a request is 424. An
- * outage or anything unattributed stays 500, never the provider's own status.
+ * outage, an upstream rate limit or timeout (transient, so a client retrying 5xx should retry it),
+ * or anything unattributed stays 500, never the provider's own status.
  */
 function syncExecutionFailureStatus(error: unknown): number {
   if (readStatusCode(error) !== undefined) return getExecutionErrorStatus(error)
@@ -307,8 +309,20 @@ function syncExecutionFailureStatus(error: unknown): number {
   }
   const failureKind = classifyFailure(error)
   if (failureKind === 'user') return 422
-  if (failureKind === 'third_party_client') return 424
+  if (failureKind === 'third_party_client' && !findCause(error, isTransientUpstreamRejection)) {
+    return 424
+  }
   return 500
+}
+
+/** An upstream 408 or 429, unless it says retrying cannot help (an exhausted quota). */
+function isTransientUpstreamRejection(link: unknown): link is Error {
+  return (
+    link instanceof Error &&
+    isRecordLike(link) &&
+    (link.status === 408 || link.status === 429) &&
+    link.retryable !== false
+  )
 }
 
 function clientCancelledResponse(): NextResponse {

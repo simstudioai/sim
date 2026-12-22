@@ -75,7 +75,6 @@ const mockResolveBedrockCredentialSession =
   llmBedrockCredentialMockFns.mockResolveBedrockCredentialSession
 mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValue(true)
 providersUtilsMockFns.mockGetProviderFromModel.mockReturnValue('mock-provider')
-providersUtilsMockFns.mockGetApiKey.mockReturnValue('mock-api-key')
 
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 

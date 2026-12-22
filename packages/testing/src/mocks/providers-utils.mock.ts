@@ -42,7 +42,6 @@ interface MockForcedToolUsage {
  *   `shouldBillModelUsage` and every `supports*`/`is*Model` capability check → `false`;
  * - `getProviderFromModel` → `'openai'`;
  * - `generateSchemaInstructions` → `'SCHEMA_INSTRUCTIONS'`;
- * - `getApiKey` returns the user key, else the real `PROVIDER_PLACEHOLDER_KEY`;
  * - the `MODELS_WITH_*` catalog constants are empty arrays and `providers` is `{}`.
  *
  * @example
@@ -89,10 +88,6 @@ export const providersUtilsMockFns = {
   mockGetModelPricing: vi.fn((_modelId: string): unknown => null),
   mockFormatCost: vi.fn((_cost: number): string => '—'),
   mockShouldBillModelUsage: vi.fn((_model: string): boolean => false),
-  mockGetApiKey: vi.fn(
-    (_provider: string, _model: string, userProvidedKey?: string): string =>
-      userProvidedKey || 'provider-uses-own-credentials'
-  ),
   mockPrepareToolsWithUsageControl: vi.fn(
     (tools: unknown[] | undefined, ..._rest: unknown[]): MockPreparedTools => ({
       tools: tools?.length ? tools : undefined,
@@ -187,7 +182,6 @@ export const providersUtilsMock = {
   getModelPricing: providersUtilsMockFns.mockGetModelPricing,
   formatCost: providersUtilsMockFns.mockFormatCost,
   shouldBillModelUsage: providersUtilsMockFns.mockShouldBillModelUsage,
-  getApiKey: providersUtilsMockFns.mockGetApiKey,
   prepareToolsWithUsageControl: providersUtilsMockFns.mockPrepareToolsWithUsageControl,
   isFunctionToolCall: providersUtilsMockFns.mockIsFunctionToolCall,
   trackForcedToolUsage: providersUtilsMockFns.mockTrackForcedToolUsage,

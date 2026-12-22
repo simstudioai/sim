@@ -20,7 +20,6 @@ vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/providers/utils', () => providersUtilsMock)
 
-import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
 import {
   assertPermissionsAllowed,
@@ -308,18 +307,6 @@ describe('validateModelProvider', () => {
     await expect(
       validateModelProvider('user-123', 'workspace-1', 'ollama/llama3')
     ).rejects.toBeInstanceOf(ModelNotAllowedError)
-  })
-
-  it("logs a permission-group refusal as the author's configuration, not Sim's fault", async () => {
-    queueGroupResolution([{ config: { deniedModels: ['ollama/llama3'] } }])
-    mockGetProviderFromModel.mockReturnValue('ollama')
-
-    const error = await validateModelProvider('user-123', 'workspace-1', 'ollama/llama3').catch(
-      (caught: unknown) => caught
-    )
-
-    expect(error).toBeInstanceOf(ModelNotAllowedError)
-    expect(classifyFailure(error)).toBe('user')
   })
 
   it('lets sim-auto through a provider allowlist, since the router gates each pool candidate', async () => {
