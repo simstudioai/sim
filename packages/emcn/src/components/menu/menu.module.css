@@ -47,6 +47,12 @@ svg {
   display: grid;
   min-inline-size: 0;
 }
+/* Around a bounded list it takes the height the list is given, so the list scrolls and not the page. */
+.contextTrigger:has(> [data-bounded]) {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+}
 .menuItem[data-popup-open]:not(:disabled, [data-disabled], [aria-disabled="true"]),
 .menu[data-navigating]
   .menuItem[tabindex="0"]:not(:disabled, [data-disabled], [aria-disabled="true"]) {

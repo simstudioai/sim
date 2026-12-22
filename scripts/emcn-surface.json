@@ -8757,7 +8757,7 @@
         "handle": "c0b4dd32ace8"
       },
       "src/components/menu/menu.module.css": {
-        "contextTrigger": "46c515185588",
+        "contextTrigger": "1dbe36880287",
         "menu": "ff4bfc9357a9",
         "menuItem": "e5623653f0d7",
         "separator": "e5c8b169e452",
@@ -8983,7 +8983,7 @@
       "src/components/layout/panel-resizer.module.css": "c046b077c4fe",
       "src/components/layout/panel-resizer.tsx": "2e5397a45dd3",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
-      "src/components/menu/menu.module.css": "8f91b5858a7d",
+      "src/components/menu/menu.module.css": "c965efc0cf9d",
       "src/components/menu/menu.tsx": "bcd83518a183",
       "src/components/menu/popup.shared.module.css": "96859722dd9e",
       "src/components/menu/use-popover-container.ts": "935040caac24",

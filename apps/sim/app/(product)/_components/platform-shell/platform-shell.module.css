@@ -84,6 +84,12 @@
   display: grid;
   flex: 1 0 auto;
 }
+/* A tab that holds still takes the pane's height, so its content scrolls and the page never does. */
+.pageContent[data-workspace="page"]:has(> * > [data-bounded]) {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+}
 .desktopBar {
   display: flex;
   align-items: center;
