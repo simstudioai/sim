@@ -119,7 +119,7 @@ export const PdfPage = memo(function PdfPage({
     >
       {/* First, so a find that matched here goes on to the same words in the text layer. */}
       {!hasTextLayer && text && (
-        <div className='absolute inset-0 overflow-clip text-micro leading-none whitespace-pre-wrap text-transparent [content-visibility:auto]'>
+        <div className='absolute inset-0 overflow-clip text-caption leading-none whitespace-pre-wrap text-transparent [content-visibility:auto]'>
           {text}
         </div>
       )}

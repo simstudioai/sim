@@ -29,18 +29,18 @@ export function ToolbarButton({
         <Button
           type='button'
           variant={isActive ? 'active' : 'ghost'}
-          size='icon-sm'
+          size='icon'
           aria-label={label}
           aria-pressed={isActive}
           disabled={disabled}
           onPointerDown={(event) => event.preventDefault()}
           onClick={onClick}
           className={cn(
-            'size-10 focus-visible:bg-[var(--surface-hover)] sm:size-[28px]',
+            'focus-visible:bg-[var(--surface-hover)] max-sm:size-10',
             !isActive && 'hover-hover:bg-[var(--surface-hover)]'
           )}
         >
-          <Icon className={iconSize === 'compact' ? 'size-[12px]' : 'size-[14px]'} />
+          <Icon className={iconSize === 'compact' ? 'size-[14px]' : 'size-[16px]'} />
         </Button>
       </Tooltip.Trigger>
       <Tooltip.Content>

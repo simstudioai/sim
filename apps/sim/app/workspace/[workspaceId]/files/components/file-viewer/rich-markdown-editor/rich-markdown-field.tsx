@@ -452,7 +452,7 @@ function LoadedRichMarkdownField({
             'flex flex-1 flex-col',
             isBare
               ? proseClassName
-              : 'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white'
+              : 'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)]'
           )}
         />
       </MarkdownStreamingContext>

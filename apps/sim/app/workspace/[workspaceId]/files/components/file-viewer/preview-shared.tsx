@@ -29,11 +29,11 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
   const ext = getFileExtension(name)
 
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
-      <p className='text-[14px] text-[var(--text-primary)]'>
+    <div className='flex flex-1 flex-col items-center justify-center gap-2'>
+      <p className='text-sm text-[var(--text-primary)]'>
         Preview not available{reason ? '' : ext ? ` for .${ext} files` : ' for this file'}
       </p>
-      <p className='text-small text-[var(--text-muted)]'>
+      <p className='text-sm text-[var(--text-muted)]'>
         {reason ?? 'Download this file to view it'}
       </p>
     </div>
@@ -42,9 +42,9 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
 
 export function PreviewError({ label, error }: { label: string; error: string }) {
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
-      <p className='text-[14px] text-[var(--text-primary)]'>Failed to preview {label}</p>
-      <p className='text-small text-[var(--text-muted)]'>{error}</p>
+    <div className='flex flex-1 flex-col items-center justify-center gap-2'>
+      <p className='text-sm text-[var(--text-primary)]'>Failed to preview {label}</p>
+      <p className='text-sm text-[var(--text-muted)]'>{error}</p>
     </div>
   )
 }
@@ -58,7 +58,7 @@ export function PreviewNotice({ children }: PreviewNoticeProps) {
   return (
     <p
       role='status'
-      className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-small break-words text-[var(--text-body)]'
+      className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-sm break-words text-[var(--text-body)]'
     >
       {children}
     </p>
@@ -73,7 +73,7 @@ interface PreviewEmptyProps {
 export function PreviewEmpty({ message = 'No data to display' }: PreviewEmptyProps) {
   return (
     <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-      <p className='text-small text-[var(--text-muted)]'>{message}</p>
+      <p className='text-sm text-[var(--text-muted)]'>{message}</p>
     </div>
   )
 }

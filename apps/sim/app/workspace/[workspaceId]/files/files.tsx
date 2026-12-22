@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Avatar,
-  Button,
   Chip,
   ChipCombobox,
   ChipConfirmModal,
@@ -2072,13 +2071,9 @@ function FilesContent() {
           </ResourceFilterSection>
         )}
         {isFilteringFiles && (
-          <Button
-            variant='ghost'
-            onClick={clearFileFilters}
-            className='h-[32px] w-full text-caption hover-hover:bg-[var(--surface-active)]'
-          >
+          <Chip fullWidth className='justify-center' onClick={clearFileFilters}>
             Clear all filters
-          </Button>
+          </Chip>
         )}
       </ResourceFilterPanel>
     )

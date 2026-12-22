@@ -57,9 +57,9 @@ function MermaidSourcePreview({
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
       <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
-        <span className='text-[11px] text-[var(--text-tertiary)]'>mermaid</span>
+        <span className='text-caption text-[var(--text-muted)]'>mermaid</span>
         {(isRendering || error) && (
-          <span className='text-[11px] text-[var(--text-muted)]'>
+          <span className='text-caption text-[var(--text-muted)]'>
             {isRendering ? 'Rendering...' : 'Invalid diagram'}
           </span>
         )}

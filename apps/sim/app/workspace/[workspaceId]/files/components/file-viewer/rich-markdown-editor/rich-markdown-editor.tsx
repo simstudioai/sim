@@ -136,7 +136,7 @@ function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
  * live swap never reflows. Shared as one constant to keep them in lockstep.
  */
 const EDITOR_SURFACE_CLASS = cn(
-  'mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-8 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white'
+  'mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-8 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)]'
 )
 
 /** ProseMirror block positions do not correspond to markdown source line numbers. */
@@ -1411,7 +1411,7 @@ export function LoadedRichMarkdownEditor({
       {canEdit && !isStreaming && settled?.verdict === false && onEditSource && (
         <div
           role='status'
-          className='flex items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]'
+          className='flex items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'
         >
           <p className='flex-1'>Edit this document as source because of its size or content.</p>
           <Chip onClick={onEditSource}>Edit source</Chip>

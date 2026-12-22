@@ -24,7 +24,7 @@ export function CollaborationNotice({
       role='status'
       aria-live='polite'
       className={cn(
-        'border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]',
+        'border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]',
         className
       )}
     >

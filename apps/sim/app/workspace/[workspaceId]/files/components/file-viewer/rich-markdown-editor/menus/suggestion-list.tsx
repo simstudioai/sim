@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useId } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, MENU_STYLES } from '@sim/emcn'
 import type { Editor } from '@tiptap/core'
 import {
   SUGGESTION_GROUP_LABEL_CLASS,
@@ -91,7 +91,7 @@ export function SuggestionList<T>({
   if (!hasOptions) {
     return (
       <div className={SUGGESTION_SURFACE_CLASS}>
-        <p role='status' className='px-2 py-1.5 text-caption text-[var(--text-tertiary)]'>
+        <p role='status' className={MENU_STYLES.heading}>
           {emptyLabel}
         </p>
       </div>

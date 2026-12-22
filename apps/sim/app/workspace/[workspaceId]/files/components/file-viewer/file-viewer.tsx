@@ -565,7 +565,7 @@ function MediaPlayer({
       <div className='relative flex h-full flex-col items-center justify-center gap-4 bg-[var(--surface-1)] p-8'>
         <div className='flex flex-col items-center gap-2 text-center'>
           <Music className='size-[32px] text-[var(--text-muted)]' />
-          <p className='text-[14px] text-[var(--text-primary)]'>{file.name}</p>
+          <p className='text-sm text-[var(--text-primary)]'>{file.name}</p>
         </div>
         {src && (
           // eslint-disable-next-line jsx-a11y/media-has-caption -- audio from workspace files

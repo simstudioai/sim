@@ -45,7 +45,7 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
               <Chip
                 rightIcon={ChevronDown}
                 aria-label={label}
-                className='h-10 w-[76px] sm:h-[28px]'
+                className='w-[76px] max-sm:h-10'
                 onPointerDown={(event) => event.currentTarget.focus()}
               >
                 {value}
@@ -54,15 +54,15 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
               <Button
                 type='button'
                 variant={active ? 'active' : 'ghost'}
-                size='icon-sm'
+                size='icon'
                 aria-label={label}
                 className={cn(
-                  'size-10 focus-visible:bg-[var(--surface-hover)] sm:size-[28px]',
+                  'focus-visible:bg-[var(--surface-hover)] max-sm:size-10',
                   !active && 'hover-hover:bg-[var(--surface-hover)]'
                 )}
                 onPointerDown={(event) => event.currentTarget.focus()}
               >
-                <MoreHorizontal className='size-[14px]' />
+                <MoreHorizontal className='size-[16px]' />
               </Button>
             )}
           </DropdownMenuTrigger>
@@ -71,7 +71,7 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
       </Tooltip.Root>
       <DropdownMenuContent
         align='start'
-        className='w-[220px]'
+        width='menu'
         onCloseAutoFocus={(event) => {
           if (editor.isFocused) event.preventDefault()
         }}
@@ -88,10 +88,10 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
               if (!editor.isDestroyed && editor.isEditable) onSelect()
             }}
           >
-            <Icon className='size-[14px]' />
+            <Icon className='size-[16px]' />
             <DropdownMenuItemLabel label={itemLabel} />
             {shortcut && <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>}
-            {active && <Check className='size-[14px]' />}
+            {active && <Check className='size-[16px]' />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
