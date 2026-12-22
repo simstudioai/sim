@@ -29,14 +29,12 @@ import {
   handleKeyboardActivation,
   Redo,
   Search as SearchIcon,
-  Spinner,
   Tooltip,
   useCopyToClipboard,
 } from '@sim/emcn'
 import {
   Check,
   ChevronUp,
-  CircleAlert,
   Clipboard,
   Search,
   SquareArrowUpRight,
@@ -49,6 +47,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { createPortal } from 'react-dom'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { WorkflowLogRow } from '@/lib/api/contracts/logs'
 import { BASE_EXECUTION_CHARGE } from '@/lib/billing/constants'
 import { apportionCredits, dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -58,6 +57,7 @@ import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-s
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 /**
  * Deep imports on purpose: importing these back through the parent `logs/components`
  * barrel forms a parent->child cycle that would keep the barrel edge to the snapshot
@@ -670,26 +670,17 @@ export function LogDetailsContent({
         {showTraceTab && resolvedTab === 'trace' && (
           <div className='mt-3 min-h-0 flex-1 overflow-hidden focus-visible:outline-hidden'>
             {traceContent.status === 'loading' ? (
-              <div className='flex h-full items-center justify-center gap-2 px-4 text-[var(--text-muted)]'>
-                <Spinner />
-                <span className='text-sm'>Loading trace...</span>
+              <div className='flex h-full'>
+                <LoadingStatus>Loading trace…</LoadingStatus>
               </div>
             ) : traceContent.status === 'error' ? (
-              <div className='flex h-full flex-col items-center justify-center gap-2 px-4 text-center'>
-                <div className='flex items-center gap-2 text-[var(--text-error)]'>
-                  <CircleAlert className='size-[14px]' />
-                  <span className='text-sm'>Failed to load trace</span>
-                </div>
-                <Chip variant='border' onClick={traceContent.retry}>
-                  Retry
-                </Chip>
+              <div className='px-3'>
+                <ResourceLoadError message='Failed to load trace' onRetry={traceContent.retry} />
               </div>
             ) : traceSpans?.length ? (
               <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : (
-              <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-sm text-[var(--text-muted)]'>No trace for this run</span>
-              </div>
+              <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>No trace for this run</p>
             )}
           </div>
         )}

@@ -614,9 +614,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpan | null }) {
   if (!span) {
     return (
-      <div className='flex h-full items-center justify-center p-6 text-caption text-[var(--text-muted)]'>
-        Select a step to see details.
-      </div>
+      <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>Select a step to see details</p>
     )
   }
 
@@ -950,11 +948,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   }, [selectedId])
 
   if (!traceSpans || traceSpans.length === 0) {
-    return (
-      <div className='flex h-full items-center justify-center text-caption text-[var(--text-muted)]'>
-        No trace for this run
-      </div>
-    )
+    return <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>No trace for this run</p>
   }
 
   return (

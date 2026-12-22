@@ -1336,9 +1336,7 @@ export const Terminal = memo(function Terminal() {
             {/* Execution list */}
             <div className='flex-1 overflow-hidden'>
               {executionGroups.length === 0 ? (
-                <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-                  No logs yet
-                </div>
+                <p className='px-4 py-2 text-sm text-[var(--text-muted)]'>No logs yet</p>
               ) : (
                 <TerminalLogsPane
                   executionGroups={executionGroups}
