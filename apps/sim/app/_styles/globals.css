@@ -61,21 +61,18 @@
  */
 @theme inline {
   /**
-   * Pinned to the v3 default stack. v4's own `--font-sans` is an
-   * `-apple-system`-first list, and Preflight resolves the document font through
-   * it, so taking the new default would shift the face on every element that
-   * does not name a font.
+   * One family app-wide: Geist, and Geist Mono for code. `--font-geist` and
+   * `--font-geist-mono` are set on `<body>` by the `next/font` loader
+   * (`app/_styles/fonts/geist/geist.ts`). `font-season` and `font-body` are kept
+   * as names so their call sites need no edit; they resolve to the same family.
    */
   --font-sans:
-    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Noto Color Emoji";
-
-  --font-season: var(--font-season);
-  --font-body:
-    ui-sans-serif, -apple-system, system-ui, Segoe UI, Helvetica, Apple Color Emoji, Arial,
-    sans-serif, Segoe UI Emoji, Segoe UI Symbol;
+    var(--font-geist), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+  --font-season: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono:
-    var(--font-martian-mono, ui-monospace), SFMono-Regular, Menlo, Monaco, Consolas,
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 
   /**
@@ -187,10 +184,15 @@
   --color-gray-900: #171717;
   --color-gray-950: #0a0a0a;
 
+  /**
+   * The platform's radii: a control's corner (6px) for `md` and `lg` alike, a
+   * popup's (10px) for `xl`; `2xl` is Tailwind's 16px, the dialog's.
+   */
   --radius-xs: 2px;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: 10px;
 
   /**
    * These names intentionally match the app's own `:root` custom properties, so
@@ -348,21 +350,19 @@
   --z-takeover: 500;
   --z-shell-gate: 600;
 
-  /* Shadow scale */
-  --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
-  --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
-  --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.11);
+  /* Shadow scale: the platform's elevations. A popup's or dialog's edge is its
+     border, so these are the drop alone. */
+  --shadow-subtle: 0 1px 2px #0000000a; /* a control raised off its track */
+  --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
+  --shadow-overlay: 0 24px 48px -12px #0000001f; /* modals */
   --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
   --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 1px 2px #0000000a;
   /**
-   * The scale's around-shape entry: one layer like every other, borrowing
-   * `--shadow-subtle`'s alpha and `--shadow-medium`'s blur, with the y-offset
-   * dropped so the spread lands evenly on all four sides instead of pooling
-   * underneath. For a raised surface that floats in open space (the chat input);
-   * the directional entries above still own menus, cards, and overlays.
+   * The raised surface that floats in open space (the chat input): a top
+   * highlight plus a short, even drop.
    */
-  --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.08);
+  --shadow-ambient: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a;
 }
 
 /**
@@ -452,23 +452,11 @@ html[data-sim-desktop-title-bar="inset"]
   -webkit-app-region: no-drag;
 }
 
-.workspace-root {
-  letter-spacing: 0.02em;
-}
-
 /* The pane owns the lane whenever the sidebar is not there to own it: collapsed to
    zero width, or slid away for a fullscreen route. */
 .workspace-content-shell[data-sidebar-collapsed],
 .workspace-content-shell[data-content-fullscreen] {
   --workspace-content-title-bar-inset: var(--desktop-title-bar-height);
-}
-
-.workspace-root code,
-.workspace-root kbd,
-.workspace-root samp,
-.workspace-root pre,
-.workspace-root .font-mono {
-  letter-spacing: normal;
 }
 
 .sidebar-container {
@@ -534,7 +522,7 @@ html[data-sim-desktop-title-bar="inset"]
  * Uses brand-secondary color for selection highlighting
  */
 .react-flow__selection {
-  background: rgba(51, 180, 255, 0.08) !important;
+  background: color-mix(in srgb, var(--brand-secondary) 8%, transparent) !important;
   border: 1px solid var(--brand-secondary) !important;
 }
 
@@ -565,35 +553,45 @@ html[data-sim-desktop-title-bar="inset"]
 }
 
 /**
- * Color tokens - single source of truth for all colors
- * Light mode: Warm theme
- * Dark mode: Dark neutral theme
+ * Color tokens - single source of truth for all colors.
+ *
+ * Values follow the platform design registry (emcn `system.css` on the platform
+ * branch): one page color, one quiet tint for hover and fills, one selected step,
+ * one hairline, two inks (text and muted), the #06c accent. Staging has more
+ * surface and text steps than the platform, so several names deliberately resolve
+ * to the same value; the names stay because hundreds of call sites read them.
+ * Opaque equivalents stand in for the platform's alpha tints because staging
+ * stacks surfaces on surfaces, where an alpha fill would compound.
  */
 @layer base {
   :root,
   .light {
-    --bg: #fefefe; /* main canvas - neutral near-white */
-    --surface-1: #fbfbfb; /* sidebar, panels */
-    --surface-2: #ffffff; /* blocks, cards, modals - pure white */
-    --surface-3: #f7f7f7; /* popovers, headers */
-    --surface-4: #f5f5f5; /* buttons base */
-    --surface-5: #f3f3f3; /* inputs, form elements */
-    --surface-6: #e5e5e5; /* popovers, elevated surfaces */
-    --surface-7: #d9d9d9;
-    --surface-hover: #f2f2f2; /* hover state */
-    --surface-active: #ececec; /* active/selected state */
+    --bg: #ffffff; /* page */
+    --surface-1: #ffffff; /* sidebar, panels: the page itself */
+    --surface-2: #ffffff; /* blocks, cards, modals */
+    --surface-3: #ffffff; /* popovers, headers */
+    --surface-4: #f1f1f1; /* buttons base: the quiet tint */
+    --surface-5: #f1f1f1; /* inputs, form elements */
+    --surface-6: #ebebeb; /* elevated fill: the selected step */
+    --surface-7: #e0e0e0;
+    --surface-hover: #f1f1f1; /* hover state */
+    --surface-active: #ebebeb; /* active/selected state: one step above hover so a selected row holds through hover */
 
-    --workflow-edge: #e0e0e0; /* workflow handles/edges - matches border-1 */
+    /* Primary button fill: solid ink, a step darker on hover. */
+    --surface-primary: #3b3b3b;
+    --surface-primary-hover: #0a0a0a;
+
+    --workflow-edge: #e0e0e0; /* workflow handles/edges - matches --border */
 
     /* Text - neutral */
-    --text-primary: #1a1a1a;
-    --text-secondary: #525252;
-    --text-tertiary: #5c5c5c;
-    --text-muted: #7a7a7a;
-    --text-subtle: #8c8c8c;
-    --text-body: #434343;
-    --text-icon: #5a5a5a;
-    --text-icon-muted: #5c5c5c;
+    --text-primary: #191919;
+    --text-secondary: #767676;
+    --text-tertiary: #767676;
+    --text-muted: #767676;
+    --text-subtle: #767676;
+    --text-body: #191919;
+    --text-icon: #767676;
+    --text-icon-muted: #767676;
 
     /* Shared ThinkingLoader ink treatment. */
     --thinking-ink-current: #2c2c2c;
@@ -602,11 +600,11 @@ html[data-sim-desktop-title-bar="inset"]
     --thinking-ink-glow: rgba(255, 255, 255, 0.6);
 
     --text-inverse: #ffffff;
-    --text-muted-inverse: #a0a0a0;
-    --text-error: #ef4444;
+    --text-muted-inverse: #9e9e9e;
+    --text-error: #c83232;
 
     /* Borders / dividers */
-    --border: #d8d8d8;
+    --border: #e0e0e0;
     --border-success: #e0e0e0;
 
     /** Legacy neutral-border aliases. New work should use --border. */
@@ -615,15 +613,15 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Brand & state */
     --brand-agent: #6f3dfa;
-    --brand-secondary: #33b4ff;
+    --brand-secondary: #0066cc;
     --brand-accent: #33c482;
     --brand-accent-hover: #2dac72;
-    /* Progress and completion — the checked step, the done state. Deeper and
-       quieter than --selection, which stays the interactive highlight. */
-    --brand-blue: #3b6fe0;
-    --selection: #1a5cf6;
-    --selection-muted: #1a5cf647;
-    --warning: #ea580c;
+    /* Progress and completion — the checked step, the done state. Shares the
+       accent with --selection, which stays the interactive highlight. */
+    --brand-blue: #0066cc;
+    --selection: #0066cc;
+    --selection-muted: #0066cc47;
+    --warning: #c2410c;
 
     /* Inverted surface (dark chrome on light page, e.g. tag dropdown) */
     --surface-inverted: #1b1b1b;
@@ -638,19 +636,19 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Code editor (theme-aware) */
     --code-bg: #f5f5f5;
-    --code-foreground: #1a1a1a;
+    --code-foreground: #191919;
     --code-line-number: #737373;
 
     /* Workspace: additional text */
-    --text-placeholder: #8d8d8d;
-    --text-success: #22c55e;
+    --text-placeholder: #767676;
+    --text-success: #15803d;
 
     /* Status / semantic colors */
-    --error: #dc2626;
+    --error: #c83232;
     --error-muted: #fecaca;
     --error-emphasis: #b91c1c;
     --caution: #f59e0b;
-    --success: #22c55e;
+    --success: #15803d;
 
     /* Brand extended */
     --brand-knowledge: #00b0b0;
@@ -667,19 +665,19 @@ html[data-sim-desktop-title-bar="inset"]
     --terminal-status-warning-color: #a16207;
 
     /* Badge semantic colors */
-    --badge-success-bg: #bbf7d0;
+    --badge-success-bg: #e7fcee;
     --badge-success-text: #15803d;
-    --badge-error-bg: #fecaca;
-    --badge-error-text: #dc2626;
-    --badge-gray-bg: #e7e5e4;
-    --badge-gray-text: #57534e;
-    --badge-blue-bg: #bfdbfe;
-    --badge-blue-text: #1d4ed8;
+    --badge-error-bg: #c832321a;
+    --badge-error-text: #c83232;
+    --badge-gray-bg: #f1f1f1;
+    --badge-gray-text: #767676;
+    --badge-blue-bg: #0066cc1a;
+    --badge-blue-text: #0066cc;
     --badge-blue-secondary-bg: #bae6fd;
     --badge-blue-secondary-text: #0369a1;
-    --badge-purple-bg: #e9d5ff;
+    --badge-purple-bg: #7c3aed1a;
     --badge-purple-text: #7c3aed;
-    --badge-orange-bg: #fed7aa;
+    --badge-orange-bg: #fff1e1;
     --badge-orange-text: #c2410c;
     --badge-amber-bg: #fde68a;
     --badge-amber-text: #a16207;
@@ -711,28 +709,31 @@ html[data-sim-desktop-title-bar="inset"]
   }
   .dark {
     /* Surface */
-    --bg: #1b1b1b;
-    --surface-1: #1e1e1e;
-    --surface-2: #232323;
+    --bg: #141414;
+    --surface-1: #141414;
+    --surface-2: #1c1c1c;
     --surface-3: #242424;
-    --surface-4: #292929;
-    --surface-5: #363636;
-    --surface-6: #454545;
-    --surface-7: #505050;
-    --surface-hover: #262626; /* hover state */
-    --surface-active: #2c2c2c; /* active/selected state */
+    --surface-4: #2b2b2b;
+    --surface-5: #333333;
+    --surface-6: #3a3a3a;
+    --surface-7: #424242;
+    --surface-hover: #2b2b2b; /* hover state */
+    --surface-active: #333333; /* active/selected state */
 
-    --workflow-edge: #454545; /* workflow handles/edges - same as surface-6 in dark */
+    --surface-primary: #e6e6e6;
+    --surface-primary-hover: #ffffff;
+
+    --workflow-edge: #454545; /* workflow handles/edges */
 
     /* Text */
-    --text-primary: #e6e6e6;
-    --text-secondary: #cccccc;
-    --text-tertiary: #b3b3b3;
-    --text-muted: #6e6e6e;
-    --text-subtle: #7d7d7d;
-    --text-body: #c1c1c1;
-    --text-icon: #969696;
-    --text-icon-muted: #949494;
+    --text-primary: #f0f0f0;
+    --text-secondary: #9e9e9e;
+    --text-tertiary: #9e9e9e;
+    --text-muted: #9e9e9e;
+    --text-subtle: #9e9e9e;
+    --text-body: #f0f0f0;
+    --text-icon: #9e9e9e;
+    --text-icon-muted: #9e9e9e;
 
     /* Shared ThinkingLoader ink treatment. */
     --thinking-ink-current: #d6d6d6;
@@ -740,12 +741,12 @@ html[data-sim-desktop-title-bar="inset"]
     --thinking-ink-outer: #d6d6d6;
     --thinking-ink-glow: rgba(255, 255, 255, 0.9);
 
-    --text-inverse: #1b1b1b;
-    --text-muted-inverse: #b3b3b3;
-    --text-error: #ef4444;
+    --text-inverse: #141414;
+    --text-muted-inverse: #767676;
+    --text-error: #f09a9a;
 
     /* Borders / dividers */
-    --border: #444444;
+    --border: #383838;
     --border-success: #575757;
 
     /** Legacy neutral-border aliases. New work should use --border. */
@@ -754,14 +755,13 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Brand & state */
     --brand-agent: #701ffc;
-    --brand-secondary: #33b4ff;
+    --brand-secondary: #8abeff;
     --brand-accent: #33c482;
     --brand-accent-hover: #2dac72;
-    /* Lifted for contrast on dark surfaces, the same step --selection takes. */
-    --brand-blue: #5b8def;
-    --selection: #4b83f7;
-    --selection-muted: #4b83f759;
-    --warning: #ff6600;
+    --brand-blue: #8abeff;
+    --selection: #8abeff;
+    --selection-muted: #8abeff3d;
+    --warning: #edb27b;
 
     /* Inverted surface (in dark mode, falls back to standard surfaces) */
     --surface-inverted: #242424;
@@ -776,19 +776,19 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Code editor (dark mode overrides) */
     --code-bg: #1f1f1f;
-    --code-foreground: #eeeeee;
+    --code-foreground: #f0f0f0;
     --code-line-number: #a8a8a8;
 
     /* Workspace text */
-    --text-placeholder: #8d8d8d;
-    --text-success: #22c55e;
+    --text-placeholder: #9e9e9e;
+    --text-success: #8ed5a4;
 
     /* Status / semantic (dark overrides where needed) */
-    --error: #f87171;
+    --error: #f09a9a;
     --error-muted: #f6d2d2;
     --error-emphasis: #b91c1c;
     --caution: #f59e0b;
-    --success: #22c55e;
+    --success: #8ed5a4;
 
     /* Brand extended */
     --brand-knowledge: #00b0b0;
@@ -805,20 +805,20 @@ html[data-sim-desktop-title-bar="inset"]
     --terminal-status-warning-color: #d4a72c;
 
     /* Badge semantic colors */
-    --badge-success-bg: rgba(34, 197, 94, 0.2);
-    --badge-success-text: #86efac;
-    --badge-error-bg: #551a1a;
-    --badge-error-text: #fca5a5;
-    --badge-gray-bg: #3a3a3a;
-    --badge-gray-text: #a8a8a8;
-    --badge-blue-bg: rgba(59, 130, 246, 0.2);
-    --badge-blue-text: #93c5fd;
+    --badge-success-bg: #20382a;
+    --badge-success-text: #8ed5a4;
+    --badge-error-bg: #f09a9a1f;
+    --badge-error-text: #f09a9a;
+    --badge-gray-bg: #ffffff0f;
+    --badge-gray-text: #9e9e9e;
+    --badge-blue-bg: #8abeff1f;
+    --badge-blue-text: #8abeff;
     --badge-blue-secondary-bg: rgba(51, 180, 255, 0.2);
     --badge-blue-secondary-text: #7dd3fc;
-    --badge-purple-bg: rgba(168, 85, 247, 0.2);
-    --badge-purple-text: #d8b4fe;
-    --badge-orange-bg: rgba(249, 115, 22, 0.2);
-    --badge-orange-text: #fdba74;
+    --badge-purple-bg: #332b43;
+    --badge-purple-text: #c4a6f2;
+    --badge-orange-bg: #3e3024;
+    --badge-orange-text: #edb27b;
     --badge-amber-bg: rgba(245, 158, 11, 0.2);
     --badge-amber-text: #fcd34d;
     --badge-teal-bg: rgba(20, 184, 166, 0.2);
@@ -848,9 +848,9 @@ html[data-sim-desktop-title-bar="inset"]
     --scrollbar-thumb-hover-color: #6a6a6a;
 
     /* Shadow scale - dark */
-    --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.3);
-    /* Same 2.7x light-to-dark alpha step --shadow-overlay takes (0.11 -> 0.3). */
-    --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.22);
+    --shadow-medium: 0 10px 15px -3px #0006;
+    --shadow-overlay: 0 24px 48px -12px #0009;
+    --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 2px 6px #0006;
   }
 }
 
@@ -898,7 +898,7 @@ html[data-sim-desktop-title-bar="inset"]
     min-height: 100vh;
     scrollbar-gutter: stable;
     text-rendering: optimizeSpeed;
-    letter-spacing: 0.28px;
+    letter-spacing: normal;
   }
 
   /* Completes Preflight, which resets h1-h6 to `inherit` but leaves `th` at the
