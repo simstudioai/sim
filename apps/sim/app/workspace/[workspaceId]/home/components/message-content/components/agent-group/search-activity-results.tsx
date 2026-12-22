@@ -34,13 +34,13 @@ export function SearchActivityResults({ sources, label }: SearchActivityResultsP
   const edges = useScrollEdges(scrollRef)
 
   return (
-    <div className={cn('overflow-hidden border border-[var(--border)]', chipRadiusClass)}>
+    <div className='overflow-hidden rounded-lg bg-[var(--surface-5)]'>
       <div
         ref={scrollRef}
         role='region'
         aria-label={label}
         className={cn(
-          'max-h-[152px] overflow-y-auto overscroll-contain p-1',
+          'max-h-60 overflow-y-auto overscroll-contain p-1',
           scrollFadeClass,
           overflowFadeSizeClass
         )}
@@ -74,7 +74,7 @@ function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
       onClick={navigate}
       onAuxClick={navigate}
       className={cn(
-        'not-prose flex h-8 min-w-0 items-center gap-2 px-2 text-small text-[var(--text-body)] no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
+        'not-prose flex h-[30px] min-w-0 items-center gap-2 px-2 text-sm text-[var(--text-primary)] no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
         chipHoverSurfaceClass,
         chipRadiusClass
       )}
@@ -89,7 +89,7 @@ function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
       />
       <OverflowText
         label={hostname?.replace(/^www\./, '') ?? sourceSiteName(source)}
-        className='max-w-[35%] text-caption text-[var(--text-muted)]'
+        className='max-w-[35%] text-caption leading-[18px] text-[var(--text-muted)]'
       />
     </a>
   )

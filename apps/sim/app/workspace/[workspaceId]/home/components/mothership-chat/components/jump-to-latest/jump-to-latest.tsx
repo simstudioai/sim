@@ -114,7 +114,7 @@ function JumpToLatestControl({
 
   return (
     <div className='relative h-0 shrink-0'>
-      <div className='absolute bottom-6 left-1/2 -translate-x-1/2 animate-in duration-150 ease-out fade-in-0 motion-reduce:animate-none'>
+      <div className='absolute bottom-3 left-1/2 -translate-x-1/2 animate-in duration-150 ease-out fade-in-0 motion-reduce:animate-none'>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Chip
@@ -122,7 +122,7 @@ function JumpToLatestControl({
               shape='round'
               mobileIconOnly
               aria-label={LABEL}
-              leftAdornment={<ArrowDown className='size-[14px] shrink-0 text-[var(--text-icon)]' />}
+              leftAdornment={<ArrowDown className='size-4 shrink-0 text-[var(--text-icon)]' />}
               onClick={handleClick}
             />
           </Tooltip.Trigger>

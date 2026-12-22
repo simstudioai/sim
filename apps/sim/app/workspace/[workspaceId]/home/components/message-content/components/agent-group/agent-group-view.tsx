@@ -344,7 +344,7 @@ export function AgentGroupView({
       )}
       {error && (
         <ActivityTextColumn>
-          <p className='text-caption text-[var(--text-tertiary)]'>{error}</p>
+          <p className='text-sm text-[var(--text-error)]'>{error}</p>
         </ActivityTextColumn>
       )}
       {activeBrowserTakeover && (
@@ -371,7 +371,7 @@ function NarrationText({ content, isStreaming }: NarrationTextProps) {
   const revealed = useSmoothText(content, isStreaming)
 
   return (
-    <span className='text-base leading-5 text-[var(--text-tertiary)]'>
+    <span className='text-sm leading-5 text-[var(--text-muted)]'>
       {renderInlineMarkdown(revealed.trim())}
     </span>
   )

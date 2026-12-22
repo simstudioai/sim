@@ -29,7 +29,7 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
         onClick={navigate}
         onAuxClick={navigate}
       >
-        <span aria-hidden className='mr-1 inline-flex items-center align-middle'>
+        <span aria-hidden className='mr-2 inline-flex items-center align-middle'>
           <SourceIcon source={source} />
         </span>
         {children}

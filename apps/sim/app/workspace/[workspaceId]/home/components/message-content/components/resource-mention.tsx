@@ -42,7 +42,7 @@ export function ResourceMention({
             type='button'
             onClick={onSelect}
             aria-label={ariaLabel}
-            className='inline-flex min-w-0 items-center gap-[3px]'
+            className='inline-flex min-w-0 items-center gap-0.5'
           >
             {content}
           </button>

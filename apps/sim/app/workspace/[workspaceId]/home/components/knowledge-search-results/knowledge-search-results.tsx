@@ -129,7 +129,7 @@ function LiveSearchResults({
       <button
         type='button'
         onClick={() => onAskAssistant(query, filters)}
-        className='text-[var(--text-body)] underline underline-offset-2 transition-colors hover-hover:text-[var(--text-primary)]'
+        className='text-[var(--brand-blue)] transition-colors hover-hover:underline'
       >
         {label}
       </button>
@@ -155,9 +155,9 @@ function LiveSearchResults({
       {(awaitingRange || isError) && (
         <div className='flex items-center gap-2 px-2 py-2'>
           {awaitingRange ? (
-            <p className='text-caption'>Choose the days to search.</p>
+            <p className='text-caption leading-[18px]'>Choose the days to search.</p>
           ) : (
-            <p role='status' className='text-caption text-[var(--text-muted)]'>
+            <p role='status' className='text-caption leading-[18px] text-[var(--text-muted)]'>
               Search couldn’t run.
             </p>
           )}
@@ -190,7 +190,7 @@ function LiveSearchResults({
       )}
       {!isFetching && data?.live && accounts.length === 0 && (
         <div className='flex items-center gap-2 px-2 py-2'>
-          <p role='status' className='text-caption text-[var(--text-muted)]'>
+          <p role='status' className='text-caption leading-[18px] text-[var(--text-muted)]'>
             No connected apps are available for this search.
           </p>
           <ChipLink
@@ -206,14 +206,14 @@ function LiveSearchResults({
         </div>
       )}
       {someUnsearched && (documents.length > 0 || noneSearched) && (
-        <p role='status' className='px-2 py-1 text-caption text-[var(--text-muted)]'>
+        <p role='status' className='px-2 py-1 text-caption leading-[18px] text-[var(--text-muted)]'>
           {noneSearched
             ? 'Your apps couldn’t be searched.'
             : 'Some apps couldn’t be searched. Showing available results.'}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
-        <p className='px-2 py-1 text-caption text-[var(--text-muted)]'>
+        <p className='px-2 py-1 text-caption leading-[18px] text-[var(--text-muted)]'>
           Results are incomplete. Try a narrower search.
         </p>
       )}
@@ -242,7 +242,7 @@ function LiveSearchResults({
         ))}
       </div>
       {settled && documents.length > 0 && questionLike && onAskAssistant && (
-        <p className='px-2 pt-3 pb-2 text-center text-caption text-[var(--text-muted)]'>
+        <p className='px-2 pt-3 pb-2 text-center text-caption leading-[18px] text-[var(--text-muted)]'>
           Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.
         </p>
       )}
