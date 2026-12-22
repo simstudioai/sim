@@ -435,7 +435,7 @@ async function run() {
             waitUntil: 'domcontentloaded',
             timeout: 180_000,
           })
-          await page.getByRole('button', { name: 'Import people', exact: true }).click()
+          await page.getByRole('button', { name: 'Import', exact: true }).click()
           const picker = page.getByRole('dialog', { name: 'Import people data' })
           await picker.getByRole('button', { name: 'SCIM provisioning' }).click()
           await page

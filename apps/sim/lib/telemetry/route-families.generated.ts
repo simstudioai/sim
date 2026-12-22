@@ -79,6 +79,7 @@ export const ROUTE_FAMILIES = [
   '/verify',
   '/workspace',
   '/workspace/[workspaceId]',
+  '/workspace/[workspaceId]/[...unmatched]',
   '/workspace/[workspaceId]/access-requests',
   '/workspace/[workspaceId]/changelog',
   '/workspace/[workspaceId]/chat/[chatId]',

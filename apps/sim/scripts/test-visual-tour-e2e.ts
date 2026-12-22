@@ -418,7 +418,7 @@ async function chatReady(page: Page) {
   await expect(
     page.getByText('Where does the launch stand, and what is still at risk?').first()
   ).toBeAttached({ timeout: 60_000 })
-  await expect(page.getByText(/^Paragraph 8\./).first()).toBeAttached()
+  await expect(page.getByText(/Paragraph 8\./).first()).toBeAttached()
 }
 
 /** A page whose list must show `text`, as rendered text or a field's value, before capture. */

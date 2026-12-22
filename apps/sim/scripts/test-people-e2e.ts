@@ -827,7 +827,7 @@ async function run() {
         await empty.goto(new URL(`/o/${outsider.orgId}/people`, baseUrl).href)
         await empty.getByText('No reporting lines yet', { exact: true }).waitFor()
         await empty.screenshot({ path: join(screenshotDir, 'empty-chart.png') })
-        await empty.getByRole('button', { name: 'Import people', exact: true }).click()
+        await empty.getByRole('button', { name: 'Import', exact: true }).click()
         const picker = empty.getByRole('dialog', { name: 'Import people data' })
         await picker.getByRole('button', { name: 'Okta', exact: true }).waitFor()
         await expect(picker.getByRole('button', { name: 'SCIM provisioning' })).toHaveCount(0)
