@@ -31,6 +31,7 @@ import { generateRandomHex } from '@sim/utils/random'
 import postgres from 'postgres'
 import { chatContextsSchema } from '@/lib/api/contracts/mothership-chat-context'
 import { MOTHERSHIP_CHAT_ID_HEADER } from '@/lib/mothership/constants'
+import { SIM_NEW_TAB_ID } from '@/lib/navigation/browser-extension'
 import { dropOnChat } from '@/scripts/browser-extension-e2e/chat-file-drop'
 import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
@@ -1507,6 +1508,139 @@ try {
       await resource.close()
       await frame().getByRole('button', { name: 'New chat', exact: true }).click()
       await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('')
+    }
+  )
+  await checkNavigation(
+    'Sim New Tab keeps drafts offline and restores the prior provider without disabling chat',
+    async () => {
+      const companion = resolve(temporary, 'new-tab')
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/build-new-tab.ts', `--outdir=${companion}`],
+        {
+          cwd: extensionRoot,
+          encoding: 'utf8',
+          timeout: 30_000,
+        }
+      )
+      assert.equal(result.status, 0, result.stderr)
+      for (const file of ['manifest.json', 'new-tab.html']) {
+        const path = resolve(companion, file)
+        await writeFile(
+          path,
+          (await readFile(path, 'utf8')).replaceAll('https://www.sim.ai', base.origin)
+        )
+      }
+      const previous = resolve(temporary, 'previous-new-tab')
+      await mkdir(previous)
+      await writeFile(
+        resolve(previous, 'manifest.json'),
+        JSON.stringify({
+          manifest_version: 3,
+          name: 'Previous new tab fixture',
+          version: '1.0',
+          chrome_url_overrides: { newtab: 'index.html' },
+        })
+      )
+      await writeFile(resolve(previous, 'index.html'), '<title>Previous new tab fixture</title>')
+
+      const isolated = await chromium.launchPersistentContext(
+        resolve(temporary, 'new-tab-profile'),
+        {
+          channel: 'chromium',
+          headless: true,
+          ignoreDefaultArgs: ['--disable-extensions'],
+          args: ['--enable-unsafe-extension-debugging'],
+          viewport: { width: 1280, height: 800 },
+        }
+      )
+      try {
+        const browser = isolated.browser()
+        assert(browser)
+        const cdp = await browser.newBrowserCDPSession()
+        const chat = await cdp.send('Extensions.loadUnpacked', { path: extensionPath })
+        await cdp.send('Extensions.loadUnpacked', { path: previous })
+        const first = await isolated.newPage()
+        await first.goto('chrome://newtab/')
+        await expect(first).toHaveTitle('Previous new tab fixture')
+        const install = await cdp.send('Extensions.loadUnpacked', { path: companion })
+        assert.equal(install.id, SIM_NEW_TAB_ID)
+        for (const [path, id] of [
+          ['/extension/new-tab', install.id],
+          ['/extension', chat.id],
+        ] as const) {
+          const response = await fixtureRequest(isolated, 'GET', `${base.origin}${path}`)
+          const ancestors = response
+            .headers()
+            ['content-security-policy']?.split(';')
+            .map((directive) => directive.trim())
+            .find((directive) => directive.startsWith('frame-ancestors '))
+          assert.equal(ancestors, `frame-ancestors chrome-extension://${id}`)
+          const preflight = await requestOnOwnConnection(
+            isolated.request,
+            `${base.origin}/api/chat/qa`,
+            {
+              method: 'OPTIONS',
+              headers: { origin: `chrome-extension://${id}` },
+            }
+          )
+          assert.equal(
+            preflight.headers()['access-control-allow-credentials'],
+            String(id === chat.id)
+          )
+        }
+        const tab = await isolated.newPage()
+        await tab.goto('chrome://newtab/')
+        const home = tab.frameLocator('iframe[title="Sim Home"]')
+        await expect(home.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+        await isolated.addCookies(await browserContext.cookies(base.origin))
+        await tab.reload()
+        await expect(
+          home.getByRole('link', { name: 'Extension QA alpha', exact: true })
+        ).toHaveAttribute('target', '_blank')
+        await seedViewerOrganization()
+        await tab.reload()
+        const draft = home.getByRole('textbox', { name: 'Ask Sim', exact: true })
+        await expect(draft).toBeVisible({ timeout: 120_000 })
+        await screenshot('new-tab-home', tab)
+        await draft.fill('Compare the launch notes')
+        await expect(home.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
+        const another = await isolated.newPage()
+        await another.goto('chrome://newtab/')
+        const blank = another
+          .frameLocator('iframe[title="Sim Home"]')
+          .getByRole('textbox', { name: 'Ask Sim', exact: true })
+        await expect(blank).toHaveValue('')
+        await another.close()
+        await tab.bringToFront()
+        await isolated.setOffline(true)
+        await expect(tab.getByRole('status')).toContainText("You're offline")
+        await expect(tab.getByRole('button', { name: 'Restore previous new tab' })).toBeVisible()
+        await isolated.setOffline(false)
+        await expect(draft).toBeVisible()
+        const endpoint = `${base.origin}/api/mothership/chat`
+        await isolated.route(endpoint, (route) =>
+          route.fulfill({ status: 403, json: { error: 'QA admission rejected' } })
+        )
+        const sending = tab.waitForRequest(
+          (request) => request.url() === endpoint && request.method() === 'POST'
+        )
+        await draft.press('Enter')
+        const body = toRecord((await sending).postDataJSON())
+        assert.equal(body.organizationId, organizationId)
+        assert.equal(body.message, 'Compare the launch notes')
+        assert.equal(submittedPages(body).length, 0)
+        await tab.close()
+        await cdp.send('Extensions.uninstall', { id: install.id })
+        const restored = await isolated.newPage()
+        await restored.goto('chrome://newtab/')
+        await expect(restored).toHaveTitle('Previous new tab fixture')
+        const { extensions } = await cdp.send('Extensions.getExtensions')
+        assert(extensions.some((entry) => entry.id === chat.id && entry.enabled))
+      } finally {
+        await isolated.close()
+        await sql`delete from organization where id=${organizationId}`
+      }
     }
   )
   await checkNavigation(

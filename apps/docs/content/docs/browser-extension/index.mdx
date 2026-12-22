@@ -39,7 +39,19 @@ For suggestions, type `sim`, press **Space**, and enter part of a link name. If 
 
 See [Links](/search/sim-links#open-links-from-the-address-bar) for supported inputs, Glean conflicts, and team rollout. Administrators can [allow the extension for a Chrome organizational unit](https://support.google.com/chrome/a/answer/6306504).
 
+## Open Sim Home in new tabs
+
+On a managed browser, ask your Chrome administrator to set [New tab page](https://chromeenterprise.google/policies/new-tab-page-location/) to `https://www.sim.ai/home`. This works without an extension. The **Home** button and the pages Chrome opens on startup have separate settings.
+
+1. In the Google Admin console, go to **Devices → Chrome → Settings → User & browser settings**.
+2. Select a [group or organizational unit](https://support.google.com/chrome/a/answer/2657289) to try it with first. Under **Startup**, set **New tab page** to the URL above and save.
+3. Open a new tab in the managed profile and sign in if prompted. Check that Sim opens the intended organization. If another extension manages new tabs, review its settings with your administrator.
+
+If you have **Sim New Tab** installed, open a new tab and check the organization name before you send. Each tab keeps its own draft. Closing the tab discards the unsent draft. If Sim doesn’t load after you reconnect, click **Retry loading Sim**. To switch back, click **Restore previous new tab** and confirm removal in Chrome. Removing **Sim New Tab** leaves **Sim for Chrome** installed.
+
 ## Privacy
+
+Sim New Tab loads Sim Home from `www.sim.ai` with your Sim session. It doesn’t read other tabs or browsing history. Messages and files follow the same access and retention rules as in Sim.
 
 Sim reads page text when you attach it or send with **Reference current page** on. Approval alone doesn’t start background capture. Attached text appears in the Sim composer before you send; submitted content follows your conversation’s retention settings.
 

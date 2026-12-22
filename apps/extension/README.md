@@ -27,6 +27,14 @@ SIM_EXTENSION_DEV=1 SIM_EXTENSION_ORIGIN=http://localhost:3000 bun run --cwd app
 
 `SIM_EXTENSION_ORIGIN` is baked into the package. Production builds require an HTTPS origin. Explicit development builds may use HTTP on loopback. `SIM_EXTENSION_KEY` optionally supplies the public manifest key for a stable extension ID; never supply a private signing key. Chrome Web Store signing and publisher credentials stay outside this repository.
 
+## Sim New Tab
+
+Run `bun run --cwd apps/extension build:new-tab` and zip only the contents of `apps/extension/dist-new-tab`. This is a separate Store item. Never upload it to the sidebar listing. The public manifest key pins the companion ID for unpacked builds. The only host permission lets Sim Home use the signed-in session on www.sim.ai. The companion has no worker, capture script, tab access or extension storage. **Restore previous new tab** asks Chrome to remove this item alone.
+
+The navigation acceptance group loads both packages and a previous new tab provider in an isolated Chromium profile. It substitutes the loopback app origin in the companion manifest and HTML. When running that suite manually, include the companion ID from `apps/sim/lib/navigation/browser-extension.ts` in `BROWSER_EXTENSION_IDS` alongside the sidebar ID.
+
+Before submitting, match the Store item's ID and public key to the packaged manifest and verify the deployed `/extension/new-tab` route permits only the companion as a frame ancestor, sign in through a normal tab, send a chat, and confirm cancellation and removal with Chrome's native prompt. Publish the installation link in the setup guide after the listing is live.
+
 ## Data and permissions
 
 - Required capabilities: `activeTab`, `scripting`, `sidePanel`, `storage`, `contextMenus`, `declarativeNetRequestWithHostAccess`, `alarms`, and access to the configured Sim origin and to `http(s)://sim/*` and `http(s)://go/*`.

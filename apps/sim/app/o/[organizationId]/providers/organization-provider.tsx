@@ -13,6 +13,7 @@ const OrganizationContextValue = createContext<OrganizationSurfaceContext | null
 interface OrganizationProviderProps {
   children: ReactNode
   context: OrganizationSurfaceContext
+  connect?: boolean
 }
 
 /**
@@ -22,20 +23,24 @@ interface OrganizationProviderProps {
  * resolves the context on the server, so the first paint already knows the
  * organization's name, logo, and which features this deployment serves.
  */
-export function OrganizationProvider({ children, context }: OrganizationProviderProps) {
+export function OrganizationProvider({
+  children,
+  context,
+  connect = true,
+}: OrganizationProviderProps) {
   const { data: session } = useSession()
   useSeedDeploymentShape(context.deployment)
   useMothershipChatEvents(
     context.mothershipAvailable || context.searchAccess.memberScoped
       ? { organizationId: context.organization.id }
       : undefined,
-    context.deployment.chatEnabled
+    connect && context.deployment.chatEnabled
   )
   return (
     <OrganizationContextValue.Provider value={context}>
       <SocketProvider
         user={
-          session?.user
+          connect && session?.user
             ? {
                 id: session.user.id,
                 name: session.user.name ?? undefined,
