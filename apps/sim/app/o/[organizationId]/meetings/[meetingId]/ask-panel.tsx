@@ -1,8 +1,8 @@
 'use client'
 
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Button, Chip, cn, ComposerActionButton } from '@sim/emcn'
-import { ArrowUp, StopFilled, X } from '@sim/emcn/icons'
+import { Button, Chip, cn, ComposerSubmitButton } from '@sim/emcn'
+import { X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { LoadingStatus } from '@/components/ui'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -70,21 +70,14 @@ function AskComposer({
         aria-label='Ask about this meeting'
         leadingControls={<></>}
         submitControl={
-          answering ? (
-            <ComposerActionButton type='button' aria-label='Stop answering' active onClick={onStop}>
-              <StopFilled className='block size-[14px] fill-[var(--text-inverse)]' />
-            </ComposerActionButton>
-          ) : (
-            <ComposerActionButton
-              type='button'
-              aria-label='Ask'
-              active={canAsk}
-              disabled={!canAsk}
-              onClick={() => onAsk(question)}
-            >
-              <ArrowUp className='block size-[16px] text-[var(--text-inverse)]' />
-            </ComposerActionButton>
-          )
+          <ComposerSubmitButton
+            running={answering}
+            onStop={onStop}
+            canSubmit={canAsk}
+            onSubmit={() => onAsk(question)}
+            submitLabel='Ask'
+            stopLabel='Stop answering'
+          />
         }
       />
     </div>

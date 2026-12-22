@@ -298,13 +298,13 @@ async function verifyLegacyDraft(
   try {
     const destinationUrl = `${baseUrl.origin}${root}/${destination === 'assistant' ? 'search?mode=assistant' : 'home'}`
     await legacyPage.goto(destinationUrl)
-    const input = legacyPage.getByRole('textbox', { name: 'Ask Sim' })
+    const input = legacyPage.getByRole('textbox', { name: 'Message' })
     await expect(input).toHaveValue(expectedDraft.text)
     if (mode) {
       await legacyPage.goto(
         `${baseUrl.origin}${root}/${destination === 'assistant' ? 'home' : 'search?mode=assistant'}`
       )
-      await expect(legacyPage.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue('')
+      await expect(legacyPage.getByRole('textbox', { name: 'Message' })).toHaveValue('')
       await legacyPage.goto(destinationUrl)
     }
     await expect(input).toHaveValue(expectedDraft.text)
@@ -392,7 +392,7 @@ try {
         .getByRole('navigation', { name: 'Search views' })
         .getByRole('button', { name: 'Assistant', exact: true })
         .click()
-      const assistantInput = page.getByRole('textbox', { name: 'Ask Sim' })
+      const assistantInput = page.getByRole('textbox', { name: 'Message' })
       await expect(assistantInput).toHaveValue('')
       await assistantInput.fill('Summarize launch readiness')
       await page
@@ -467,12 +467,12 @@ try {
   )
   await check('Home has its own chat draft and no Build/Search picker', async () => {
     await page.goto(`${baseUrl.origin}${root}/home`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue('')
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('')
     await expect(page.getByRole('combobox', { name: 'Conversation mode' })).toHaveCount(0)
-    await page.getByRole('textbox', { name: 'Ask Sim' }).fill('Prepare a launch checklist')
+    await page.getByRole('textbox', { name: 'Message' }).fill('Prepare a launch checklist')
     await capture('home-desktop')
     await page.goto(`${baseUrl.origin}${root}/search?mode=assistant`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue(
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
       'Summarize launch readiness'
     )
   })
@@ -511,7 +511,7 @@ try {
   await check('Changing Search views preserves the conversation, filters, and draft', async () => {
     const path = `${root}/search/chat/${assistantId}`
     await page.goto(`${baseUrl.origin}${path}?q=Launch&source=slack&updated=7d`)
-    const input = page.getByRole('textbox', { name: 'Ask Sim' })
+    const input = page.getByRole('textbox', { name: 'Message' })
     await input.fill('Which owners still need to reply?')
     await page
       .getByRole('navigation', { name: 'Search views' })
@@ -544,7 +544,7 @@ try {
     await capture('assistant-conversation-desktop')
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
     await expect(page).toHaveURL(`${baseUrl.origin}${root}/search?mode=assistant`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue('')
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('')
     await expect(
       page
         .getByRole('navigation', { name: 'Search views' })
@@ -647,7 +647,7 @@ try {
         await page.goto(`${baseUrl.origin}${root}/search?q=Launch&source=slack&updated=7d`)
         const navigation = page.getByRole('navigation', { name: 'Search views' })
         await navigation.getByRole('button', { name: 'Assistant', exact: true }).click()
-        const composer = page.getByRole('textbox', { name: 'Ask Sim' })
+        const composer = page.getByRole('textbox', { name: 'Message' })
         await composer.fill('A new conversation before admission')
         await composer.press('Enter')
         await expect.poll(() => posts.length).toBe(1)
@@ -877,7 +877,7 @@ try {
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
     await page.getByRole('link', { name: 'Return home', exact: true }).click()
     await expect(page).toHaveURL(`${baseUrl.origin}${root}/home`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   })
   await check('Both search modes fit desktop and 320px/390px phones', async () => {
     for (const width of [1440, 390, 320]) {
@@ -890,7 +890,7 @@ try {
             .getByRole('button', { name: mode === 'search' ? 'Search' : 'Assistant', exact: true })
         ).toHaveAttribute('aria-current', 'page')
         await expect(
-          page.getByRole('textbox', { name: mode === 'search' ? 'Search your sources' : 'Ask Sim' })
+          page.getByRole('textbox', { name: mode === 'search' ? 'Search your sources' : 'Message' })
         ).toBeVisible()
         const dimensions = await page.evaluate(() => ({
           width: innerWidth,

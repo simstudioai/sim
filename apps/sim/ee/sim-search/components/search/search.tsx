@@ -1,8 +1,8 @@
 'use client'
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { Chip, cn, ComposerActionButton } from '@sim/emcn'
-import { ArrowUp, Plus, Search, Sparkles, StopFilled } from '@sim/emcn/icons'
+import { Chip, cn, ComposerSubmitButton } from '@sim/emcn'
+import { Plus, Search, Sparkles } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -117,20 +117,15 @@ function SearchField({ userId, initialValue, onSubmit }: SearchFieldProps) {
         )
       }
       submitControl={
-        <ComposerActionButton
-          type='button'
-          onClick={() => (isSearching ? void queryClient.cancelQueries({ queryKey }) : submit())}
-          disabled={!canSubmit && !isSearching}
-          aria-label={isSearching ? 'Stop search' : 'Search'}
+        <ComposerSubmitButton
+          running={isSearching}
+          onStop={() => void queryClient.cancelQueries({ queryKey })}
+          canSubmit={canSubmit}
+          onSubmit={submit}
+          submitLabel='Search'
+          stopLabel='Stop search'
           aria-busy={isSearching}
-          active={canSubmit || isSearching}
-        >
-          {isSearching ? (
-            <StopFilled className='block size-[14px] fill-[var(--text-inverse)]' />
-          ) : (
-            <ArrowUp className='block size-[16px] text-[var(--text-inverse)]' />
-          )}
-        </ComposerActionButton>
+        />
       }
     />
   )

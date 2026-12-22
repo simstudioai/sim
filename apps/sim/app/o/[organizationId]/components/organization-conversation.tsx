@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
@@ -12,10 +12,6 @@ import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
 import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
-import {
-  getMothershipAttachmentPreviewUrl,
-  getMothershipAttachmentUrl,
-} from '@/lib/mothership/chat/attachment-preview'
 import { createSearchResource } from '@/lib/mothership/resources/search'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
@@ -27,7 +23,6 @@ import {
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
-import { Composer } from '@/app/o/[organizationId]/home/components/composer'
 import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
 import {
   CustomizeHomeMenu,
@@ -40,6 +35,7 @@ import {
   organizationSearchUrlKeys,
 } from '@/app/o/[organizationId]/search/search-params'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
+import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
 import {
   SourceOpenSurfaceProvider,
@@ -49,6 +45,10 @@ import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
+import {
+  UserInput,
+  type UserInputHandle,
+} from '@/app/workspace/[workspaceId]/home/components/user-input'
 import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import {
@@ -73,10 +73,8 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
-import { mentionifyIntegrations } from '@/blocks/integration-matcher'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
-import { type PrepareChatSubmission, useComposerSubmission } from '@/hooks/use-composer-submission'
+import type { PrepareChatSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
@@ -198,44 +196,22 @@ function OrganizationConversationContent({
   const draftPrefix = panelOptions ? `${panelOptions.draftNamespace}:` : ''
   const initialDraftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chatId ?? newDraftId}`
   const draftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chat.resolvedChatId ?? chatId ?? newDraftId}`
-  const [legacyDraftKey] = useState(() => {
-    if (panelOptions || chatId) return null
-    const key = `${userId}:organization:${organization.id}:new`
-    if (!useMothershipDraftsStore.getState().drafts[key]) return null
-    const persisted = toRecord(BrowserStorage.getItem<unknown>('organization-chat-mode', null))
-    const modes = toRecord(toRecord(persisted.state).modes)
-    const legacyMode =
-      !canBuild || modes[`${userId}:${organization.id}`] === 'assistant' ? 'assistant' : 'agent'
-    return legacyMode === destinationMode ? key : null
-  })
-  const savedDraft = useMothershipDraftsStore.getState().drafts
-  const initialDraft =
-    savedDraft[draftKey] ??
-    savedDraft[initialDraftKey] ??
-    (legacyDraftKey ? savedDraft[legacyDraftKey] : undefined)
-  const draft = useMothershipDraftsStore(
-    (state) =>
-      (
-        state.drafts[draftKey] ??
-        state.drafts[initialDraftKey] ??
-        (legacyDraftKey ? state.drafts[legacyDraftKey] : undefined)
-      )?.text ?? ''
-  )
-  const setDraft = useCallback(
-    (text: string, contexts?: ChatContext[]) => {
-      const store = useMothershipDraftsStore.getState()
-      store.setDraft(draftKey, { ...store.drafts[draftKey], text, contexts })
-    },
-    [draftKey]
-  )
-  const [restoredContexts, setRestoredContexts] = useState<ChatContext[]>(
-    () => initialDraft?.contexts ?? []
-  )
-  useEffect(() => {
+  /** Moves a draft saved under an earlier key to this one before the composer reads it. */
+  useState(() => {
     const store = useMothershipDraftsStore.getState()
-    if (legacyDraftKey) store.migrateDraft(legacyDraftKey, initialDraftKey)
-    store.migrateDraft(initialDraftKey, draftKey)
-  }, [initialDraftKey, draftKey, legacyDraftKey])
+    if (!panelOptions && !chatId) {
+      const legacyKey = `${userId}:organization:${organization.id}:new`
+      if (store.drafts[legacyKey]) {
+        const persisted = toRecord(BrowserStorage.getItem<unknown>('organization-chat-mode', null))
+        const modes = toRecord(toRecord(persisted.state).modes)
+        const legacyMode =
+          !canBuild || modes[`${userId}:${organization.id}`] === 'assistant' ? 'assistant' : 'agent'
+        if (legacyMode === destinationMode) store.migrateDraft(legacyKey, initialDraftKey)
+      }
+    }
+    if (initialDraftKey !== draftKey) store.migrateDraft(initialDraftKey, draftKey)
+  })
+  const composerRef = useRef<UserInputHandle>(null)
   const hasChat = Boolean(chatId || chat.messages.length)
   const assistantSearchLevel = 'fast'
   const panel = useChatResourcePanel(chat, controller, userId)
@@ -312,36 +288,6 @@ function OrganizationConversationContent({
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)
-  const submission = useComposerSubmission({ mode: requestMode })
-  const files = useFileAttachments({
-    fileDropTarget: embedded ? fileDropTarget : undefined,
-    disabled: submission.pending,
-    userId,
-    organizationId: organization.id,
-    requestMode,
-    initialAttachments: initialDraft?.fileAttachments,
-  })
-  useEffect(() => {
-    const store = useMothershipDraftsStore.getState()
-    const fileAttachments = files.attachedFiles.flatMap((file) =>
-      !file.uploading && file.key
-        ? [
-            {
-              id: file.id,
-              key: file.key,
-              filename: file.name,
-              media_type: file.type,
-              size: file.size,
-              path: file.path,
-            },
-          ]
-        : []
-    )
-    store.setDraft(draftKey, {
-      ...(store.drafts[draftKey] ?? { text: '' }),
-      fileAttachments,
-    })
-  }, [draftKey, files.attachedFiles])
   useChatErrorToast({ error: chat.error })
   const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
@@ -405,38 +351,30 @@ function OrganizationConversationContent({
       ...(assistantSearch ? { assistantSearch } : {}),
     })
   }
-  const submit = (text: string, contexts?: ChatContext[]) => {
-    if (files.attachedFiles.some((file) => file.uploading)) return false
+  const submit = (
+    text: string,
+    attachments: FileAttachmentForApi[] = [],
+    contexts?: ChatContext[]
+  ) => {
     if (requestMode === 'assistant') {
-      if (files.attachedFiles.some((file) => !isAssistantImageType(file.type))) {
+      if (attachments.some((file) => !isAssistantImageType(file.media_type))) {
         toast.error('Remove unsupported files to use Assistant.')
         return false
       }
       try {
-        assertMultiFileUploadAdmission(files.attachedFiles, {
-          maxFiles: ASSISTANT_IMAGE_MAX_COUNT,
-          maxFileBytes: ASSISTANT_IMAGE_MAX_BYTES,
-          maxTotalBytes: ASSISTANT_IMAGE_MAX_TOTAL_BYTES,
-        })
+        assertMultiFileUploadAdmission(
+          attachments.map((file) => ({ name: file.filename, size: file.size })),
+          {
+            maxFiles: ASSISTANT_IMAGE_MAX_COUNT,
+            maxFileBytes: ASSISTANT_IMAGE_MAX_BYTES,
+            maxTotalBytes: ASSISTANT_IMAGE_MAX_TOTAL_BYTES,
+          }
+        )
       } catch (error) {
         toast.error(getErrorMessage(error, 'Check the attached images before sending.'))
         return false
       }
     }
-    const attachments: FileAttachmentForApi[] = files.attachedFiles.flatMap((file) =>
-      file.key
-        ? [
-            {
-              id: file.id,
-              key: file.key,
-              filename: file.name,
-              media_type: file.type,
-              size: file.size,
-              path: file.path,
-            },
-          ]
-        : []
-    )
     const commit = ({
       message,
       contexts: preparedContexts,
@@ -445,11 +383,8 @@ function OrganizationConversationContent({
       contexts?: ChatContext[]
     }) => {
       if (!message && !attachments.length) return false
-      useMothershipDraftsStore.getState().clearDraft(draftKey)
       send(message, attachments.length ? attachments : undefined, preparedContexts)
       panelOptions?.onSubmitted()
-      setRestoredContexts([])
-      files.clearAttachedFiles()
     }
     return panelOptions?.prepareSubmission
       ? panelOptions.prepareSubmission(text.trim(), contexts, commit)
@@ -458,61 +393,44 @@ function OrganizationConversationContent({
 
   const editQueuedMessage = (id: string) => {
     const queued = chat.editQueuedMessage(id)
-    if (queued) {
-      setDraft(queued.content, queued.contexts)
-      setRestoredContexts(queued.contexts ?? [])
-      files.restoreAttachedFiles(
-        (queued.fileAttachments ?? []).map((file) => ({
-          id: file.id,
-          key: file.key,
-          name: file.filename,
-          type: file.media_type,
-          size: file.size,
-          path:
-            file.path ||
-            getMothershipAttachmentPreviewUrl(file) ||
-            getMothershipAttachmentUrl(file),
-          previewUrl: getMothershipAttachmentPreviewUrl(file),
-          uploading: false,
-        }))
-      )
-    }
+    if (queued) composerRef.current?.loadQueuedMessage(queued)
     return queued
   }
 
   const composer = (
-    <Composer
-      requestMode={requestMode}
-      submission={submission}
-      compact={compact}
-      attachments={panelOptions?.attachments}
-      resourceActions={panelOptions?.resourceActions}
-      toolbarActions={panelOptions?.toolbarActions}
-      modelSelectorOptions={panelOptions?.modelSelectorOptions}
-      onPlanChange={
-        !hasChat && destinationMode === 'agent' && planEnabled
-          ? () => setPlanning((value) => !value)
-          : undefined
-      }
-      value={draft}
-      restoredContexts={restoredContexts}
-      messages={chat.messages}
-      onEditQueuedTail={() => {
-        const tail = chat.messageQueue.at(-1)
-        return tail ? Boolean(editQueuedMessage(tail.id)) : false
-      }}
-      files={files}
-      isInitialView={!hasChat}
-      isSending={chat.isSending}
-      onChange={setDraft}
-      onSubmit={submit}
-      onSendQueuedHead={() => {
-        void chat.sendNow()
-      }}
-      onStop={() => {
-        void chat.stopGeneration()
-      }}
-    />
+    <ChatSurfaceProvider userId={userId} chatId={chat.resolvedChatId}>
+      <UserInput
+        ref={composerRef}
+        organizationId={organization.id}
+        variant={requestMode === 'assistant' && !compact ? 'search' : 'chat'}
+        requestMode={requestMode}
+        draftScopeKey={draftKey}
+        fileDropTarget={embedded ? fileDropTarget : undefined}
+        attachments={panelOptions?.attachments}
+        resourceActions={panelOptions?.resourceActions}
+        toolbarActions={panelOptions?.toolbarActions}
+        modelSelectorOptions={panelOptions?.modelSelectorOptions}
+        onPlanChange={
+          !hasChat && destinationMode === 'agent' && planEnabled
+            ? () => setPlanning((value) => !value)
+            : undefined
+        }
+        getMessages={() => chat.messages}
+        onEditQueuedTail={() => {
+          const tail = chat.messageQueue.at(-1)
+          return tail ? Boolean(editQueuedMessage(tail.id)) : false
+        }}
+        isInitialView={!hasChat && !compact}
+        isSending={chat.isSending}
+        onSubmit={submit}
+        onSendQueuedHead={() => {
+          void chat.sendNow()
+        }}
+        onStopGeneration={() => {
+          void chat.stopGeneration()
+        }}
+      />
+    </ChatSurfaceProvider>
   )
 
   const content = (
@@ -594,7 +512,7 @@ function OrganizationConversationContent({
             <>
               <SuggestedActions
                 organizationId={organization.id}
-                onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
+                onSelectPrompt={(prompt) => composerRef.current?.populatePrompt(prompt)}
               />
               {!embedded && (
                 <>

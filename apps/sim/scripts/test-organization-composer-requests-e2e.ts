@@ -170,7 +170,7 @@ async function run() {
     const chatSends = () =>
       requests.filter((request) => request.method === 'POST' && request.path === CHAT_SEND_PATH)
 
-    const input = page.getByLabel('Ask Sim', { exact: true })
+    const input = page.getByLabel('Message', { exact: true })
 
     await check(page, 'opening the org home loads nothing per workspace', async () => {
       await page.goto(new URL(`/o/${organizationId}/home`, baseUrl).href, {
