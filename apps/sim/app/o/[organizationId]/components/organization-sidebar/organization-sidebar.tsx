@@ -356,6 +356,8 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
           organizationId={organization.id}
           pages={navItems}
           canSearchChats={canSearchChats}
+          canSearch={searchAccess.memberScoped}
+          canSummarize={mothershipAvailable && searchAccess.memberScoped}
         />
       )}
       <HelpModal open={isHelpModalOpen} onOpenChange={setIsHelpModalOpen} />

@@ -1,6 +1,14 @@
 'use client'
 
-import { lazy, Suspense, useCallback, useEffect, useState, useTransition } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useTransition,
+} from 'react'
 import { Chip, ChipTabs, cn } from '@sim/emcn'
 import { Blimp, Plus, Search, Sparkles } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
@@ -8,6 +16,10 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { BrowserStorage } from '@/lib/core/utils/browser-storage'
+import {
+  MOTHERSHIP_SEND_MESSAGE_EVENT,
+  type MothershipSendMessageDetail,
+} from '@/lib/mothership/events'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   OrganizationConversation,
@@ -97,6 +109,23 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
     // Pin the mode to this history entry so Back survives a later preference change.
     void setParams({ mode: saved === 'search' ? 'search' : 'assistant' })
   }, [needsPreference, preferenceKey, setParams])
+
+  /** The palette's Summarize, claimed here so an open Home answers it in Assistant. */
+  const claimSummary = useEffectEvent((event: Event) => {
+    const { detail } = event as CustomEvent<MothershipSendMessageDetail>
+    if (detail.requestMode !== 'assistant' || !detail.assistantSearch || detail.resumeUserMessageId)
+      return
+    event.preventDefault()
+    const { message, assistantSearch } = detail
+    setSummaries((current) => [...current, { id: generateId(), message, assistantSearch }])
+    void setParams({ mode: 'assistant' }, { history: 'push' })
+  })
+  const claimsSummaries = available.assistant && !conversationMode
+  useEffect(() => {
+    if (!claimsSummaries) return
+    window.addEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, claimSummary)
+    return () => window.removeEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, claimSummary)
+  }, [claimsSummaries])
 
   if ((activeMode === 'agent' || activeMode === 'assistant') && !opened[activeMode])
     setOpened((current) => ({ ...current, [activeMode]: true }))
