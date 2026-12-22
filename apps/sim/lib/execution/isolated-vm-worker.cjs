@@ -69,6 +69,124 @@ function getBundleSource(bundleName) {
   return bundleSourceCache.get(bundleName)
 }
 
+/**
+ * Builds `sim.values.readNested`, which returns a copy of a value with every stored large value
+ * inside it loaded, however deeply nested. It loads them in batches, so the app never holds the
+ * whole value, and refuses a total large enough to crash the worker by exhausting the isolate's
+ * memory. Runs inside the isolate: `executeCode` inlines its source, so it may use only its
+ * argument and ECMAScript globals.
+ */
+function createNestedValueReader(callSimBroker) {
+  const MAX_TOTAL_BYTES = 32 * 1024 * 1024
+  const BATCH_BYTES = 8 * 1024 * 1024
+  const BATCH_REFS = 250
+  const VALUE_KINDS = ['array', 'object', 'string', 'json']
+  const isCount = (value) => Number.isInteger(value) && value >= 0
+  // These match `isLargeValueRef` and `isLargeArrayManifest`, so data that only resembles a stored
+  // reference stays data instead of being sent to the broker, which would refuse the whole batch.
+  const isRef = (value) =>
+    value?.__simLargeValueRef === true &&
+    value.version === 1 &&
+    typeof value.id === 'string' &&
+    /^lv_[A-Za-z0-9_-]{12}$/.test(value.id) &&
+    VALUE_KINDS.includes(value.kind) &&
+    Number.isFinite(value.size) &&
+    value.size > 0 &&
+    (value.executionId === undefined || typeof value.executionId === 'string') &&
+    (value.key === undefined ||
+      (typeof value.key === 'string' &&
+        value.key.startsWith('execution/') &&
+        value.key.endsWith(`/large-value-${value.id}.json`) &&
+        (!value.executionId || value.key.includes(`/${value.executionId}/`))))
+  const isManifest = (value) =>
+    value?.__simLargeArrayManifest === true &&
+    value.version === 2 &&
+    value.kind === 'array' &&
+    Array.isArray(value.preview) &&
+    value.preview.length <= 3 &&
+    Array.isArray(value.chunks) &&
+    value.chunkCount === value.chunks.length &&
+    value.chunks.every(
+      (chunk) =>
+        isRef(chunk?.ref) &&
+        isCount(chunk.count) &&
+        chunk.count > 0 &&
+        chunk.byteSize === chunk.ref.size
+    ) &&
+    value.totalCount === value.chunks.reduce((total, chunk) => total + chunk.count, 0) &&
+    value.byteSize === value.chunks.reduce((total, chunk) => total + chunk.byteSize, 0)
+
+  return async (value) => {
+    const root = { value: JSON.parse(JSON.stringify(value ?? null)) }
+    const refs = []
+    const arrays = []
+    let totalBytes = 0
+
+    /** Records the references at or below `container[key]`, keeping only the path to it in memory. */
+    const collect = (container, key) => {
+      const path = []
+      const visit = (parent, name) => {
+        const current = parent[name]
+        if (current === null || typeof current !== 'object') return
+        if (isRef(current)) {
+          totalBytes += current.size
+          refs.push({ parent, name, ref: current })
+          return
+        }
+        let children = current
+        if (isManifest(current)) {
+          children = current.chunks.map((chunk) => chunk.ref)
+          parent[name] = children
+          arrays.push({ parent, name })
+        }
+        const keys = Array.isArray(children) ? null : Object.keys(children)
+        path.push({ children, keys, count: (keys ?? children).length, next: 0 })
+      }
+
+      visit(container, key)
+      while (path.length > 0) {
+        const level = path[path.length - 1]
+        if (level.next === level.count) {
+          path.pop()
+          continue
+        }
+        const index = level.next++
+        visit(level.children, level.keys ? level.keys[index] : index)
+      }
+    }
+
+    collect(root, 'value')
+    let next = 0
+    while (next < refs.length) {
+      if (totalBytes > MAX_TOTAL_BYTES) {
+        const megabytes = (bytes) => (bytes / (1024 * 1024)).toFixed(1)
+        throw new Error(
+          `This value is too large to load in a function (${megabytes(totalBytes)} MB; the limit is ${megabytes(MAX_TOTAL_BYTES)} MB). Reference part of it, such as one entry by index.`
+        )
+      }
+      const batch = []
+      let batchBytes = 0
+      while (next < refs.length && batch.length < BATCH_REFS) {
+        const { size } = refs[next].ref
+        if (batch.length > 0 && batchBytes + size > BATCH_BYTES) break
+        batchBytes += size
+        batch.push(refs[next++])
+      }
+      const loaded = await callSimBroker('sim.values.readMany', {
+        refs: batch.map(({ ref: { preview: _preview, ...ref } }) => ref),
+      })
+      batch.forEach(({ parent, name }, index) => {
+        parent[name] = loaded[index]
+        collect(parent, name)
+      })
+    }
+
+    // An inner array is always found after the one holding it, so join the innermost first.
+    for (const { parent, name } of arrays.reverse()) parent[name] = parent[name].flat()
+    return root.value
+  }
+}
+
 function stringifyLogValue(value) {
   if (typeof value !== 'object' || value === null) {
     return String(value)
@@ -419,6 +537,7 @@ async function executeCode(request, executionId) {
           values: Object.freeze({
             read: (ref, options) => callSimBroker('sim.values.read', { ref, options }),
             readArray: (ref, options) => callSimBroker('sim.values.readArray', { ref, options }),
+            readNested: (${createNestedValueReader})(callSimBroker),
           }),
         });
       })();
@@ -520,7 +639,9 @@ async function executeCode(request, executionId) {
       // and mask the real cause. Message-based detection disambiguates the two.
       if (
         err.message.includes('Array buffer allocation failed') ||
-        err.message.includes('memory limit')
+        err.message.includes('memory limit') ||
+        // Running out while handling a broker or fetch response only reports a disposed isolate.
+        (isolate?.isDisposed && activeIsolates.has(executionId))
       ) {
         return {
           result: null,
@@ -1284,6 +1405,7 @@ process.on('message', async (msg) => {
       // into an AbortError result, which the host still processes for cleanup.
       const iso = activeIsolates.get(msg.executionId)
       if (iso) {
+        activeIsolates.delete(msg.executionId)
         try {
           iso.dispose()
         } catch {}
