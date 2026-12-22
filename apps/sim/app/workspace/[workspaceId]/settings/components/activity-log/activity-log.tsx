@@ -176,12 +176,7 @@ export function ActivityLog({
         className={cn('overflow-x-auto', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
-        <div
-          className={cn(
-            'flex flex-col md:min-w-0',
-            hasTrailingColumn ? 'min-w-[800px]' : 'min-w-[700px]'
-          )}
-        >
+        <div className={cn('flex flex-col', hasTrailingColumn ? 'min-w-[800px]' : 'min-w-[700px]')}>
           <div className='flex items-center gap-3 px-2 pb-1 text-caption text-[var(--text-muted)]'>
             <span className='w-[160px] shrink-0'>Timestamp</span>
             <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>

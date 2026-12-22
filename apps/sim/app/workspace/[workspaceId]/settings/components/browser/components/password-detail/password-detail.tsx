@@ -138,30 +138,51 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
         ]}
       >
         <SettingsSection label='Login'>
-          <div className='flex flex-col gap-4'>
-            <SettingsField label='Site'>
-              <div className='flex items-center gap-2.5'>
-                <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-                  <BrowserCredentialIcon icon={credential.icon} />
-                </div>
-                <ChipCopyInput value={credential.origin} copyLabel='Copy site' />
+          <SettingsField label='Site'>
+            <div className='flex items-center gap-2.5'>
+              <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
+                <BrowserCredentialIcon icon={credential.icon} />
               </div>
-            </SettingsField>
+              <ChipCopyInput value={credential.origin} copyLabel='Copy site' />
+            </div>
+          </SettingsField>
 
-            <SettingsField label='Username'>
-              <ChipCopyInput value={credential.username || '—'} copyLabel='Copy username' />
-            </SettingsField>
+          <SettingsField label='Username'>
+            <ChipCopyInput value={credential.username || '—'} copyLabel='Copy username' />
+          </SettingsField>
 
-            <SettingsField label='Password'>
-              <ChipInput
-                readOnly
-                aria-label='Password'
-                value={revealed ?? MASK_PLACEHOLDER}
-                style={revealed ? undefined : MASKED_STYLE}
-                autoComplete='off'
-                spellCheck={false}
-                endAdornment={
-                  <>
+          <SettingsField label='Password'>
+            <ChipInput
+              readOnly
+              aria-label='Password'
+              value={revealed ?? MASK_PLACEHOLDER}
+              style={revealed ? undefined : MASKED_STYLE}
+              autoComplete='off'
+              spellCheck={false}
+              endAdornment={
+                <>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        type='button'
+                        variant='quiet'
+                        size='icon-sm'
+                        disabled={busy}
+                        onClick={() => void toggleReveal()}
+                        aria-label={revealed ? 'Hide password' : 'Show password'}
+                      >
+                        {revealed ? (
+                          <EyeOff className='size-[14px]' />
+                        ) : (
+                          <Eye className='size-[14px]' />
+                        )}
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                      {revealed ? 'Hide password' : 'Show password'}
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+                  {canCopy && (
                     <Tooltip.Root>
                       <Tooltip.Trigger asChild>
                         <Button
@@ -169,42 +190,19 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                           variant='quiet'
                           size='icon-sm'
                           disabled={busy}
-                          onClick={() => void toggleReveal()}
-                          aria-label={revealed ? 'Hide password' : 'Show password'}
+                          onClick={() => void copy()}
+                          aria-label='Copy password'
                         >
-                          {revealed ? (
-                            <EyeOff className='size-[14px]' />
-                          ) : (
-                            <Eye className='size-[14px]' />
-                          )}
+                          <Duplicate className='size-[14px]' />
                         </Button>
                       </Tooltip.Trigger>
-                      <Tooltip.Content>
-                        {revealed ? 'Hide password' : 'Show password'}
-                      </Tooltip.Content>
+                      <Tooltip.Content>Copy password</Tooltip.Content>
                     </Tooltip.Root>
-                    {canCopy && (
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            type='button'
-                            variant='quiet'
-                            size='icon-sm'
-                            disabled={busy}
-                            onClick={() => void copy()}
-                            aria-label='Copy password'
-                          >
-                            <Duplicate className='size-[14px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content>Copy password</Tooltip.Content>
-                      </Tooltip.Root>
-                    )}
-                  </>
-                }
-              />
-            </SettingsField>
-          </div>
+                  )}
+                </>
+              }
+            />
+          </SettingsField>
         </SettingsSection>
       </SettingsPanel>
 

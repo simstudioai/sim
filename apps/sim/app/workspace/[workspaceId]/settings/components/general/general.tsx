@@ -78,13 +78,6 @@ const logger = createLogger('General')
 /** Human-friendly timezone options for the picker, common zones first. */
 const TIMEZONE_OPTIONS = getTimezoneOptions()
 
-/**
- * Shared trigger width for the three appearance dropdowns (Theme, Timezone, Snap
- * to grid) so they line up as one column instead of three differently-sized
- * pills. Wide enough for the longest common timezone label.
- */
-const DROPDOWN_TRIGGER_CLASS = 'w-60'
-
 interface PreferenceHintProps {
   label: string
   text: string
@@ -469,154 +462,150 @@ export function General() {
         </SettingsSection>
 
         <SettingsSection label='Preferences'>
-          <div className='flex flex-col gap-4'>
-            <SettingsRow label='Theme'>
-              <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipDropdown
-                  aria-label='Theme'
-                  align='start'
-                  fullWidth
-                  value={settings?.theme}
-                  onChange={handleThemeChange}
-                  placeholder='Select theme'
-                  options={[
-                    { label: 'System', value: 'system' },
-                    { label: 'Light', value: 'light' },
-                    { label: 'Dark', value: 'dark' },
-                  ]}
-                />
-              </div>
-            </SettingsRow>
-
-            <SettingsRow label='Timezone'>
-              <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipCombobox
-                  align='start'
-                  dropdownWidth={240}
-                  searchable
-                  searchPlaceholder='Search timezones'
-                  value={timezonePicker.value}
-                  onChange={handleTimezoneChange}
-                  placeholder='Select timezone'
-                  options={timezonePicker.options}
-                />
-              </div>
-            </SettingsRow>
-
-            <SettingsRow
-              label='Auto-connect on drop'
-              htmlFor='auto-connect'
-              accessory={
-                <PreferenceHint
-                  label='About auto-connect on drop'
-                  text='Automatically connect blocks when dropped near each other'
-                  src='/tooltips/auto-connect-on-drop.mp4'
-                  alt='Auto-connect on drop example'
-                  loop
-                />
-              }
-            >
-              <Switch
-                id='auto-connect'
-                checked={settings?.autoConnect ?? true}
-                onCheckedChange={handleAutoConnectChange}
+          <SettingsRow label='Theme'>
+            <div className='w-45'>
+              <ChipDropdown
+                aria-label='Theme'
+                align='start'
+                fullWidth
+                value={settings?.theme}
+                onChange={handleThemeChange}
+                placeholder='Select theme'
+                options={[
+                  { label: 'System', value: 'system' },
+                  { label: 'Light', value: 'light' },
+                  { label: 'Dark', value: 'dark' },
+                ]}
               />
-            </SettingsRow>
+            </div>
+          </SettingsRow>
 
-            <SettingsRow
-              label='Auto-focus on click'
-              htmlFor='auto-focus-on-click'
-              accessory={
-                <PreferenceHint
-                  label='About auto-focus on click'
-                  text='Center the canvas on a block when you click it'
-                  src='/tooltips/auto-focus-on-click.mp4'
-                  alt='Auto-focus on click example'
-                  loop
-                />
-              }
-            >
-              <Switch
-                id='auto-focus-on-click'
-                checked={settings?.autoFocusOnClick ?? true}
-                onCheckedChange={handleAutoFocusOnClickChange}
+          <SettingsRow label='Timezone'>
+            <div className='w-60'>
+              <ChipCombobox
+                align='start'
+                dropdownWidth={240}
+                searchable
+                searchPlaceholder='Search timezones'
+                value={timezonePicker.value}
+                onChange={handleTimezoneChange}
+                placeholder='Select timezone'
+                options={timezonePicker.options}
               />
-            </SettingsRow>
+            </div>
+          </SettingsRow>
 
-            <SettingsRow
-              label='Canvas error notifications'
-              htmlFor='error-notifications'
-              accessory={
-                <PreferenceHint
-                  label='About canvas error notifications'
-                  text='Show error popups on blocks when a workflow run fails'
-                  src='/tooltips/canvas-error-notification.mp4'
-                  alt='Canvas error notification example'
-                />
-              }
-            >
-              <Switch
-                id='error-notifications'
-                checked={settings?.errorNotificationsEnabled ?? true}
-                onCheckedChange={handleErrorNotificationsChange}
+          <SettingsRow
+            label='Auto-connect on drop'
+            htmlFor='auto-connect'
+            accessory={
+              <PreferenceHint
+                label='About auto-connect on drop'
+                text='Automatically connect blocks when dropped near each other'
+                src='/tooltips/auto-connect-on-drop.mp4'
+                alt='Auto-connect on drop example'
+                loop
               />
-            </SettingsRow>
+            }
+          >
+            <Switch
+              id='auto-connect'
+              checked={settings?.autoConnect ?? true}
+              onCheckedChange={handleAutoConnectChange}
+            />
+          </SettingsRow>
 
-            <SettingsRow label='Snap to grid'>
-              <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipDropdown
-                  aria-label='Snap to grid'
-                  align='start'
-                  fullWidth
-                  value={String(snapToGridValue)}
-                  onChange={handleSnapToGridChange}
-                  placeholder='Select size'
-                  options={[
-                    { label: 'Off', value: '0' },
-                    { label: '10px', value: '10' },
-                    { label: '20px', value: '20' },
-                    { label: '30px', value: '30' },
-                    { label: '40px', value: '40' },
-                    { label: '50px', value: '50' },
-                  ]}
-                />
-              </div>
-            </SettingsRow>
-
-            <SettingsRow label='Show canvas controls' htmlFor='show-action-bar'>
-              <Switch
-                id='show-action-bar'
-                checked={settings?.showActionBar ?? true}
-                onCheckedChange={handleShowActionBarChange}
+          <SettingsRow
+            label='Auto-focus on click'
+            htmlFor='auto-focus-on-click'
+            accessory={
+              <PreferenceHint
+                label='About auto-focus on click'
+                text='Center the canvas on a block when you click it'
+                src='/tooltips/auto-focus-on-click.mp4'
+                alt='Auto-focus on click example'
+                loop
               />
-            </SettingsRow>
-          </div>
+            }
+          >
+            <Switch
+              id='auto-focus-on-click'
+              checked={settings?.autoFocusOnClick ?? true}
+              onCheckedChange={handleAutoFocusOnClickChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label='Canvas error notifications'
+            htmlFor='error-notifications'
+            accessory={
+              <PreferenceHint
+                label='About canvas error notifications'
+                text='Show error popups on blocks when a workflow run fails'
+                src='/tooltips/canvas-error-notification.mp4'
+                alt='Canvas error notification example'
+              />
+            }
+          >
+            <Switch
+              id='error-notifications'
+              checked={settings?.errorNotificationsEnabled ?? true}
+              onCheckedChange={handleErrorNotificationsChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow label='Snap to grid'>
+            <div className='w-45'>
+              <ChipDropdown
+                aria-label='Snap to grid'
+                align='start'
+                fullWidth
+                value={String(snapToGridValue)}
+                onChange={handleSnapToGridChange}
+                placeholder='Select size'
+                options={[
+                  { label: 'Off', value: '0' },
+                  { label: '10px', value: '10' },
+                  { label: '20px', value: '20' },
+                  { label: '30px', value: '30' },
+                  { label: '40px', value: '40' },
+                  { label: '50px', value: '50' },
+                ]}
+              />
+            </div>
+          </SettingsRow>
+
+          <SettingsRow label='Show canvas controls' htmlFor='show-action-bar'>
+            <Switch
+              id='show-action-bar'
+              checked={settings?.showActionBar ?? true}
+              onCheckedChange={handleShowActionBarChange}
+            />
+          </SettingsRow>
         </SettingsSection>
 
         {hosted && (
           <SettingsSection label='Chrome'>
-            <div className='flex flex-col gap-4'>
-              <SettingsRow label='Sim for Chrome'>
-                <ChipLink
-                  href={SIM_FOR_CHROME_URL}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  rightIcon={ArrowUpRight}
-                >
-                  Chrome Web Store
-                </ChipLink>
-              </SettingsRow>
-              <SettingsRow label='Sim Home in new tabs'>
-                <ChipLink
-                  href='https://docs.sim.ai/browser-extension#open-sim-home-in-new-tabs'
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  rightIcon={ArrowUpRight}
-                >
-                  Setup guide
-                </ChipLink>
-              </SettingsRow>
-            </div>
+            <SettingsRow label='Sim for Chrome'>
+              <ChipLink
+                href={SIM_FOR_CHROME_URL}
+                target='_blank'
+                rel='noopener noreferrer'
+                rightIcon={ArrowUpRight}
+              >
+                Chrome Web Store
+              </ChipLink>
+            </SettingsRow>
+            <SettingsRow label='Sim Home in new tabs'>
+              <ChipLink
+                href='https://docs.sim.ai/browser-extension#open-sim-home-in-new-tabs'
+                target='_blank'
+                rel='noopener noreferrer'
+                rightIcon={ArrowUpRight}
+              >
+                Setup guide
+              </ChipLink>
+            </SettingsRow>
           </SettingsSection>
         )}
 
@@ -624,23 +613,21 @@ export function General() {
 
         {!isAuthDisabled && (
           <SettingsSection label='Account'>
-            <div className='flex flex-col gap-4'>
-              <TwoFactorSettings />
-              <SettingsRow label='Authorized apps'>
-                <Chip onClick={() => setView('authorized-apps')}>Manage</Chip>
-              </SettingsRow>
-              <SettingsRow label='Connected organization accounts'>
-                <Chip onClick={() => setView('organization-accounts')}>Manage</Chip>
-              </SettingsRow>
-              <SettingsRow label='Delete account'>
-                <Chip
-                  className={DESTRUCTIVE_HOVER_CLASS}
-                  onClick={() => setShowDeleteAccountModal(true)}
-                >
-                  Delete
-                </Chip>
-              </SettingsRow>
-            </div>
+            <TwoFactorSettings />
+            <SettingsRow label='Authorized apps'>
+              <Chip onClick={() => setView('authorized-apps')}>Manage</Chip>
+            </SettingsRow>
+            <SettingsRow label='Connected organization accounts'>
+              <Chip onClick={() => setView('organization-accounts')}>Manage</Chip>
+            </SettingsRow>
+            <SettingsRow label='Delete account'>
+              <Chip
+                className={DESTRUCTIVE_HOVER_CLASS}
+                onClick={() => setShowDeleteAccountModal(true)}
+              >
+                Delete
+              </Chip>
+            </SettingsRow>
           </SettingsSection>
         )}
       </SettingsPanel>

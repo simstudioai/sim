@@ -63,33 +63,31 @@ export function TerminalSettings({ preferences, onPreferencesChange }: TerminalS
 
   return (
     <SettingsSection label='Terminal'>
-      <div className='flex flex-col gap-3'>
-        <SettingsRow label='Let Chat run commands' htmlFor='terminal-enabled'>
-          <Switch
-            id='terminal-enabled'
-            checked={preferences.terminalEnabled}
-            disabled={togglePending}
-            onCheckedChange={(checked) => void setEnabled(checked)}
-          />
-        </SettingsRow>
-        <SettingsRow label='Theme'>
-          <TerminalThemePicker
-            value={preferences.terminalTheme}
-            profiles={profiles}
-            disabled={profilePending || builtInThemePending}
-            onBuiltInSelect={(theme) => void setTheme(theme)}
-            onProfileSelect={(profile) => void selectProfile(profile)}
-          />
-        </SettingsRow>
-        <SettingsRow label='Default zoom'>
-          <DefaultZoomSelect
-            ariaLabel='Terminal default zoom'
-            value={preferences.terminalDefaultZoom}
-            onChange={(zoom) => void setDefaultZoom(zoom)}
-            disabled={zoomPending}
-          />
-        </SettingsRow>
-      </div>
+      <SettingsRow label='Let Chat run commands' htmlFor='terminal-enabled'>
+        <Switch
+          id='terminal-enabled'
+          checked={preferences.terminalEnabled}
+          disabled={togglePending}
+          onCheckedChange={(checked) => void setEnabled(checked)}
+        />
+      </SettingsRow>
+      <SettingsRow label='Theme'>
+        <TerminalThemePicker
+          value={preferences.terminalTheme}
+          profiles={profiles}
+          disabled={profilePending || builtInThemePending}
+          onBuiltInSelect={(theme) => void setTheme(theme)}
+          onProfileSelect={(profile) => void selectProfile(profile)}
+        />
+      </SettingsRow>
+      <SettingsRow label='Default zoom'>
+        <DefaultZoomSelect
+          ariaLabel='Terminal default zoom'
+          value={preferences.terminalDefaultZoom}
+          onChange={(zoom) => void setDefaultZoom(zoom)}
+          disabled={zoomPending}
+        />
+      </SettingsRow>
     </SettingsSection>
   )
 }

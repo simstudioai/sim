@@ -1047,7 +1047,7 @@ export function SecretsEditor({
         })}
       >
         {!isLoading && (
-          <div className='flex flex-col gap-7'>
+          <>
             {(!searchTerm.trim() ||
               filteredWorkspaceEntries.length > 0 ||
               filteredNewWorkspaceRows.length > 0) && (
@@ -1117,7 +1117,7 @@ export function SecretsEditor({
                 newWorkspaceRows.length > 0) && (
                 <SettingsEmptyState variant='inline'>No secrets found</SettingsEmptyState>
               )}
-          </div>
+          </>
         )}
       </SettingsPanel>
     </>

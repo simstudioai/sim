@@ -29,6 +29,7 @@ import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/s
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageLogs } from '@/hooks/queries/usage-logs'
 
 const PERIOD_OPTIONS: ComboboxOption[] = [
@@ -161,36 +162,38 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       title='Credit usage'
       description='Each event that used credits.'
     >
-      <SettingsRow label='Total' description={totalCreditsLabel}>
-        <div className='relative'>
-          <ChipCombobox
-            options={PERIOD_OPTIONS}
-            value={period}
-            onChange={handlePeriodChange}
-            overlayContent={
-              <span className='truncate text-[var(--text-primary)]'>{periodDisplayLabel}</span>
-            }
-          />
-          <Popover
-            open={datePickerOpen}
-            onOpenChange={(isOpen) => {
-              if (!isOpen) handleDatePickerCancel()
-            }}
-          >
-            <PopoverAnchor className='pointer-events-none absolute inset-0' />
-            <PopoverContent align='start' sideOffset={4} className='w-auto p-0'>
-              <Calendar
-                mode='range'
-                showTime
-                startDate={startDate ?? undefined}
-                endDate={endDate ?? undefined}
-                onRangeChange={handleDateRangeApply}
-                onCancel={handleDatePickerCancel}
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-      </SettingsRow>
+      <SettingsSection label='Summary'>
+        <SettingsRow label='Total' description={totalCreditsLabel}>
+          <div className='relative'>
+            <ChipCombobox
+              options={PERIOD_OPTIONS}
+              value={period}
+              onChange={handlePeriodChange}
+              overlayContent={
+                <span className='truncate text-[var(--text-primary)]'>{periodDisplayLabel}</span>
+              }
+            />
+            <Popover
+              open={datePickerOpen}
+              onOpenChange={(isOpen) => {
+                if (!isOpen) handleDatePickerCancel()
+              }}
+            >
+              <PopoverAnchor className='pointer-events-none absolute inset-0' />
+              <PopoverContent align='start' sideOffset={4} className='w-auto p-0'>
+                <Calendar
+                  mode='range'
+                  showTime
+                  startDate={startDate ?? undefined}
+                  endDate={endDate ?? undefined}
+                  onRangeChange={handleDateRangeApply}
+                  onCancel={handleDatePickerCancel}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+        </SettingsRow>
+      </SettingsSection>
 
       {isLoading ? null : hasBlockingError ? (
         <SettingsQueryErrorState

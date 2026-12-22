@@ -547,32 +547,34 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   return (
     <SettingsPanel>
-      <div className='flex items-center justify-between gap-3'>
-        <div className='flex items-center gap-2.5'>
-          <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-            <Credit className='text-[var(--text-icon)]' />
-          </div>
-          <div className='flex min-w-0 flex-col'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <OverflowText label={planTitle} className='text-sm text-[var(--text-body)]' />
-              {sponsored && <SponsoredBadge />}
+      <SettingsSection label='Plan'>
+        <div className='flex items-center justify-between gap-3'>
+          <div className='flex items-center gap-2.5'>
+            <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
+              <Credit className='text-[var(--text-icon)]' />
             </div>
-            <OverflowText label={priceText} className='text-caption text-[var(--text-muted)]' />
+            <div className='flex min-w-0 flex-col'>
+              <div className='flex min-w-0 items-center gap-2'>
+                <OverflowText label={planTitle} className='text-sm text-[var(--text-body)]' />
+                {sponsored && <SponsoredBadge />}
+              </div>
+              <OverflowText label={priceText} className='text-caption text-[var(--text-muted)]' />
+            </div>
           </div>
+          {!subscription.isEnterprise &&
+            marketplaceBilling.isResolved &&
+            !billedThroughMarketplace &&
+            (sponsored ? (
+              <SponsoredExplorePlansChip label={explorePlansLabel} />
+            ) : canExplorePlans && upgradeHref ? (
+              <ChipLink href={upgradeHref} onMouseEnter={prefetchUpgrade} onFocus={prefetchUpgrade}>
+                {explorePlansLabel}
+              </ChipLink>
+            ) : (
+              <Chip disabled>{explorePlansLabel}</Chip>
+            ))}
         </div>
-        {!subscription.isEnterprise &&
-          marketplaceBilling.isResolved &&
-          !billedThroughMarketplace &&
-          (sponsored ? (
-            <SponsoredExplorePlansChip label={explorePlansLabel} />
-          ) : canExplorePlans && upgradeHref ? (
-            <ChipLink href={upgradeHref} onMouseEnter={prefetchUpgrade} onFocus={prefetchUpgrade}>
-              {explorePlansLabel}
-            </ChipLink>
-          ) : (
-            <Chip disabled>{explorePlansLabel}</Chip>
-          ))}
-      </div>
+      </SettingsSection>
 
       {sponsorshipActions && <SponsorshipEndingCallout actions={sponsorshipActions} />}
 
@@ -648,90 +650,88 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
       {(subscription.isPaid || subscription.isEnterprise) && (
         <SettingsSection label='Subscription'>
-          <div className='flex flex-col gap-4'>
-            {sponsored &&
-              (sponsorshipActions ? (
-                <SponsorshipSubscriptionRows actions={sponsorshipActions}>
-                  {weeklyRefreshRow}
-                </SponsorshipSubscriptionRows>
-              ) : isSponsorshipPending ? null : (
-                // Settled without a sponsorship (an error, or none while the summary still says
-                // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
-                <SettingsQueryErrorState
-                  error={sponsorshipError}
-                  fallback="Couldn't load the sponsorship details"
-                  isRetrying={isSponsorshipFetching}
-                  onRetry={() => void refetchSponsorship()}
-                  variant='inline'
-                />
-              ))}
-
-            {periodEnd && !sponsored && (
-              <SettingsRow label={getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}>
-                <span className='text-caption text-[var(--text-muted)]'>
-                  {new Date(periodEnd).toLocaleDateString()}
-                </span>
-              </SettingsRow>
-            )}
-
-            {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
-              <SettingsRow label='End the trial and start paying today'>
-                <Chip
-                  disabled={endProTrial.isPending}
-                  onClick={() =>
-                    endProTrial.mutate(undefined, {
-                      onSuccess: () => toast.success('Your paid plan has started'),
-                      onError: (error) =>
-                        toast.error("Couldn't start your paid plan", {
-                          description: getErrorMessage(error, 'Try again.'),
-                        }),
-                    })
-                  }
-                >
-                  Start paid plan
-                </Chip>
-              </SettingsRow>
-            )}
-
-            {!sponsored && weeklyRefreshRow}
-
-            {sponsored ? null : enterpriseSelfServe && billingOrganizationId ? (
-              <EnterprisePaymentMethodRow
-                organizationId={billingOrganizationId}
-                canManage={permissions.canManageEnterprisePayment}
+          {sponsored &&
+            (sponsorshipActions ? (
+              <SponsorshipSubscriptionRows actions={sponsorshipActions}>
+                {weeklyRefreshRow}
+              </SponsorshipSubscriptionRows>
+            ) : isSponsorshipPending ? null : (
+              // Settled without a sponsorship (an error, or none while the summary still says
+              // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
+              <SettingsQueryErrorState
+                error={sponsorshipError}
+                fallback="Couldn't load the sponsorship details"
+                isRetrying={isSponsorshipFetching}
+                onRetry={() => void refetchSponsorship()}
+                variant='inline'
               />
-            ) : (
-              <SettingsRow label={hasPaymentProblem ? paymentProblemLabel : 'Payment method'}>
-                <Chip
-                  variant={hasPaymentProblem ? 'primary' : undefined}
-                  disabled={!canManageBilling || openBillingPortal.isPending}
-                  onClick={handleOpenBillingPortal}
-                >
-                  Manage in Stripe
-                </Chip>
-              </SettingsRow>
-            )}
+            ))}
 
-            {!subscription.isEnterprise && !sponsored && (
-              <SettingsRow
-                label={isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
+          {periodEnd && !sponsored && (
+            <SettingsRow label={getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}>
+              <span className='text-caption text-[var(--text-muted)]'>
+                {new Date(periodEnd).toLocaleDateString()}
+              </span>
+            </SettingsRow>
+          )}
+
+          {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
+            <SettingsRow label='End the trial and start paying today'>
+              <Chip
+                disabled={endProTrial.isPending}
+                onClick={() =>
+                  endProTrial.mutate(undefined, {
+                    onSuccess: () => toast.success('Your paid plan has started'),
+                    onError: (error) =>
+                      toast.error("Couldn't start your paid plan", {
+                        description: getErrorMessage(error, 'Try again.'),
+                      }),
+                  })
+                }
               >
-                {isCancelledAtPeriodEnd ? (
-                  <Chip disabled={!canManageBilling} onClick={handleRestoreSubscription}>
-                    Restore
-                  </Chip>
-                ) : (
-                  <Chip
-                    disabled={!canManageBilling}
-                    onClick={handleCancelSubscription}
-                    className={DESTRUCTIVE_HOVER_CLASS}
-                  >
-                    Cancel
-                  </Chip>
-                )}
-              </SettingsRow>
-            )}
-          </div>
+                Start paid plan
+              </Chip>
+            </SettingsRow>
+          )}
+
+          {!sponsored && weeklyRefreshRow}
+
+          {sponsored ? null : enterpriseSelfServe && billingOrganizationId ? (
+            <EnterprisePaymentMethodRow
+              organizationId={billingOrganizationId}
+              canManage={permissions.canManageEnterprisePayment}
+            />
+          ) : (
+            <SettingsRow label={hasPaymentProblem ? paymentProblemLabel : 'Payment method'}>
+              <Chip
+                variant={hasPaymentProblem ? 'primary' : undefined}
+                disabled={!canManageBilling || openBillingPortal.isPending}
+                onClick={handleOpenBillingPortal}
+              >
+                Manage in Stripe
+              </Chip>
+            </SettingsRow>
+          )}
+
+          {!subscription.isEnterprise && !sponsored && (
+            <SettingsRow
+              label={isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
+            >
+              {isCancelledAtPeriodEnd ? (
+                <Chip disabled={!canManageBilling} onClick={handleRestoreSubscription}>
+                  Restore
+                </Chip>
+              ) : (
+                <Chip
+                  disabled={!canManageBilling}
+                  onClick={handleCancelSubscription}
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                >
+                  Cancel
+                </Chip>
+              )}
+            </SettingsRow>
+          )}
         </SettingsSection>
       )}
 

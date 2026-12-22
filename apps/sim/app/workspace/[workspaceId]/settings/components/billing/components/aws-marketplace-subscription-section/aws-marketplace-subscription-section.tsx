@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment } from 'react'
 import { Badge } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -42,32 +43,30 @@ export function AwsMarketplaceSubscriptionSection({
 
   return (
     <SettingsSection label={label}>
-      <div className='flex flex-col gap-6'>
-        {licenses.map((license) => {
-          const badge = STATUS_BADGES[license.status]
-          const rows = [
-            { label: 'Plan', value: license.dimension ?? 'Not specified' },
-            { label: 'Quantity', value: license.quantity?.toLocaleString() ?? 'Not specified' },
-            {
-              label: 'Expires',
-              value: license.expiresAt ? formatDate(new Date(license.expiresAt)) : 'No expiry',
-            },
-            { label: 'Last verified', value: formatDate(new Date(license.lastVerifiedAt)) },
-          ]
-          return (
-            <div key={license.id} className='flex flex-col gap-4'>
-              <SettingsRow label='Status'>
-                <Badge variant={badge.variant}>{badge.label}</Badge>
+      {licenses.map((license) => {
+        const badge = STATUS_BADGES[license.status]
+        const rows = [
+          { label: 'Plan', value: license.dimension ?? 'Not specified' },
+          { label: 'Quantity', value: license.quantity?.toLocaleString() ?? 'Not specified' },
+          {
+            label: 'Expires',
+            value: license.expiresAt ? formatDate(new Date(license.expiresAt)) : 'No expiry',
+          },
+          { label: 'Last verified', value: formatDate(new Date(license.lastVerifiedAt)) },
+        ]
+        return (
+          <Fragment key={license.id}>
+            <SettingsRow label='Status'>
+              <Badge variant={badge.variant}>{badge.label}</Badge>
+            </SettingsRow>
+            {rows.map((row) => (
+              <SettingsRow key={row.label} label={row.label}>
+                <span className='text-caption text-[var(--text-muted)]'>{row.value}</span>
               </SettingsRow>
-              {rows.map((row) => (
-                <SettingsRow key={row.label} label={row.label}>
-                  <span className='text-caption text-[var(--text-muted)]'>{row.value}</span>
-                </SettingsRow>
-              ))}
-            </div>
-          )
-        })}
-      </div>
+            ))}
+          </Fragment>
+        )
+      })}
     </SettingsSection>
   )
 }

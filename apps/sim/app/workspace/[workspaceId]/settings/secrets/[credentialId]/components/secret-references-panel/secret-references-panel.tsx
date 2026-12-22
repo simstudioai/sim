@@ -109,7 +109,7 @@ export function SecretReferencesPanel({
   }
 
   return (
-    <div className='flex flex-col gap-8'>
+    <>
       {data.workflows.map((workflow) => (
         <SettingsList key={workflow.workflowId} title={workflow.workflowName} empty='No blocks'>
           {workflow.blocks.map((block) => {
@@ -144,6 +144,6 @@ export function SecretReferencesPanel({
       )}
 
       {data.truncated && <p className='text-caption text-[var(--text-muted)]'>{TRUNCATED_NOTE}</p>}
-    </div>
+    </>
   )
 }

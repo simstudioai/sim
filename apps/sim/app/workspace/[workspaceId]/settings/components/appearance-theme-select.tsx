@@ -24,7 +24,7 @@ export function AppearanceThemeSelect({
   ariaLabel,
 }: AppearanceThemeSelectProps) {
   return (
-    <div className='w-60 max-w-[55%] shrink-0 md:max-w-none'>
+    <div className='w-45 shrink-0'>
       <ChipDropdown
         aria-label={ariaLabel}
         align='start'

@@ -355,38 +355,32 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
 
   return (
     <>
-      <div className='flex flex-col gap-8'>
-        {description && <p className='text-sm text-[var(--text-muted)]'>{description}</p>}
+      {description && <p className='text-sm text-[var(--text-muted)]'>{description}</p>}
 
-        {isLoading ? null : showNoResults ? (
-          <SettingsEmptyState variant='inline'>
-            No providers found matching "{searchTerm}"
-          </SettingsEmptyState>
-        ) : sections ? (
-          <div className='flex flex-col gap-8'>
-            {sections.map((section) => {
-              const rows = providers.filter(
-                (p) => section.ids.includes(p.id) && filteredIds.has(p.id)
-              )
-              const footer = searchTerm.trim() ? undefined : section.footer
-              if (rows.length === 0 && !footer) return null
+      {isLoading ? null : showNoResults ? (
+        <SettingsEmptyState variant='inline'>
+          No providers found matching "{searchTerm}"
+        </SettingsEmptyState>
+      ) : sections ? (
+        sections.map((section) => {
+          const rows = providers.filter((p) => section.ids.includes(p.id) && filteredIds.has(p.id))
+          const footer = searchTerm.trim() ? undefined : section.footer
+          if (rows.length === 0 && !footer) return null
 
-              return (
-                <div key={section.label} className='flex flex-col gap-2'>
-                  <SettingsList title={section.label} empty='No providers'>
-                    {rows.map(renderRow)}
-                  </SettingsList>
-                  {footer}
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <SettingsList title='Providers' empty='No providers'>
-            {filteredProviders.map(renderRow)}
-          </SettingsList>
-        )}
-      </div>
+          return (
+            <div key={section.label} className='flex flex-col gap-2'>
+              <SettingsList title={section.label} empty='No providers'>
+                {rows.map(renderRow)}
+              </SettingsList>
+              {footer}
+            </div>
+          )
+        })
+      ) : (
+        <SettingsList title='Providers' empty='No providers'>
+          {filteredProviders.map(renderRow)}
+        </SettingsList>
+      )}
 
       {props.multiKey && (
         <BYOKProviderKeysModal

@@ -39,7 +39,7 @@ const SECRET_SCOPE_OPTIONS = [
   { value: 'selected', label: 'Selected secrets' },
 ]
 
-const DROPDOWN_TRIGGER_CLASS = 'w-60 shrink-0'
+const DROPDOWN_TRIGGER_CLASS = 'w-45 shrink-0'
 
 export function InboxSettingsTab() {
   const params = useParams()
@@ -119,152 +119,148 @@ export function InboxSettingsTab() {
 
   return (
     <>
-      <div className='flex flex-col gap-8'>
-        {config?.address && (
-          <SettingsSection
-            label="Sim's email"
-            action={
-              <div className='flex items-center gap-2'>
-                <Chip
-                  onClick={() => {
-                    setNewUsername('')
-                    setEditAddressError(null)
-                    setIsEditAddressOpen(true)
-                  }}
-                >
-                  Change
-                </Chip>
-                <Chip onClick={handleCopyAddress}>{copiedAddress ? 'Copied' : 'Copy'}</Chip>
-              </div>
-            }
-          >
-            <div className='flex flex-col gap-1.5'>
-              <ChipInput
-                aria-label="Sim's email"
-                value={config.address}
-                readOnly
-                inputClassName='cursor-default font-mono text-sm'
-              />
-              <p className='text-caption text-[var(--text-muted)]'>
-                Send emails here to create tasks.
-              </p>
+      {config?.address && (
+        <SettingsSection
+          label="Sim's email"
+          action={
+            <div className='flex items-center gap-2'>
+              <Chip
+                onClick={() => {
+                  setNewUsername('')
+                  setEditAddressError(null)
+                  setIsEditAddressOpen(true)
+                }}
+              >
+                Change
+              </Chip>
+              <Chip onClick={handleCopyAddress}>{copiedAddress ? 'Copied' : 'Copy'}</Chip>
             </div>
-          </SettingsSection>
-        )}
-
-        {!sendersLoading && (
+          }
+        >
           <div className='flex flex-col gap-1.5'>
-            <SettingsList
-              title='Allowed senders'
-              empty='No allowed senders yet'
-              actions={
-                <Chip
-                  leftIcon={Plus}
-                  onClick={() => {
-                    setNewSenderEmail('')
-                    setNewSenderLabel('')
-                    setAddSenderError(null)
-                    setIsAddSenderOpen(true)
-                  }}
-                >
-                  Add sender
-                </Chip>
-              }
-            >
-              {sendersData?.workspaceMembers.map((member) => (
-                <ActivityRow
-                  key={member.email}
-                  readOnly
-                  density='comfortable'
-                  title={member.email}
-                  textMetadata={<Badge>member</Badge>}
-                />
-              ))}
-              {sendersData?.senders.map((sender) => (
-                <ActivityRow
-                  key={sender.id}
-                  readOnly
-                  density='comfortable'
-                  title={sender.email}
-                  detail={sender.label || undefined}
-                  actions={
-                    <Chip
-                      className={DESTRUCTIVE_HOVER_CLASS}
-                      onClick={() => setRemovingSender({ id: sender.id, email: sender.email })}
-                    >
-                      Remove
-                    </Chip>
-                  }
-                />
-              ))}
-            </SettingsList>
+            <ChipInput
+              aria-label="Sim's email"
+              value={config.address}
+              readOnly
+              inputClassName='cursor-default font-mono text-sm'
+            />
             <p className='text-caption text-[var(--text-muted)]'>
-              Only emails from these addresses can create tasks.
+              Send emails here to create tasks.
             </p>
-            {removeSenderError && (
-              <p className='text-caption leading-tight text-[var(--text-error)]'>
-                {removeSenderError}
-              </p>
-            )}
-          </div>
-        )}
-
-        <SettingsSection label='Secrets'>
-          <div className='flex flex-col gap-4'>
-            <SettingsRow label='Secret access'>
-              <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipDropdown
-                  aria-label='Secret access'
-                  align='start'
-                  fullWidth
-                  value={secretScope}
-                  onChange={(value) =>
-                    updateSecretPolicy.mutate({
-                      workspaceId,
-                      secretScope: value === 'selected' ? 'selected' : 'all',
-                      mountedSecrets,
-                    })
-                  }
-                  options={SECRET_SCOPE_OPTIONS}
-                  disabled={updateSecretPolicy.isPending}
-                />
-              </div>
-            </SettingsRow>
-
-            {secretScope === 'selected' && (
-              <SettingsRow label='Secrets'>
-                <div className={DROPDOWN_TRIGGER_CLASS}>
-                  <ChipDropdown
-                    aria-label='Secrets'
-                    align='start'
-                    fullWidth
-                    multiple
-                    searchable
-                    searchPlaceholder='Search secrets'
-                    allLabel='Select secrets'
-                    options={secretOptions}
-                    value={mountedSecrets}
-                    onChange={(values) =>
-                      updateSecretPolicy.mutate({
-                        workspaceId,
-                        secretScope: 'selected',
-                        mountedSecrets: values,
-                      })
-                    }
-                    disabled={secretOptionsPending || updateSecretPolicy.isPending}
-                    showAllOption={false}
-                  />
-                </div>
-              </SettingsRow>
-            )}
-            {updateSecretPolicy.error && (
-              <p role='alert' className='text-caption text-[var(--text-error)]'>
-                {getErrorMessage(updateSecretPolicy.error, 'Failed to update secret access')}
-              </p>
-            )}
           </div>
         </SettingsSection>
-      </div>
+      )}
+
+      {!sendersLoading && (
+        <div className='flex flex-col gap-1.5'>
+          <SettingsList
+            title='Allowed senders'
+            empty='No allowed senders yet'
+            actions={
+              <Chip
+                leftIcon={Plus}
+                onClick={() => {
+                  setNewSenderEmail('')
+                  setNewSenderLabel('')
+                  setAddSenderError(null)
+                  setIsAddSenderOpen(true)
+                }}
+              >
+                Add sender
+              </Chip>
+            }
+          >
+            {sendersData?.workspaceMembers.map((member) => (
+              <ActivityRow
+                key={member.email}
+                readOnly
+                density='comfortable'
+                title={member.email}
+                textMetadata={<Badge>member</Badge>}
+              />
+            ))}
+            {sendersData?.senders.map((sender) => (
+              <ActivityRow
+                key={sender.id}
+                readOnly
+                density='comfortable'
+                title={sender.email}
+                detail={sender.label || undefined}
+                actions={
+                  <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
+                    onClick={() => setRemovingSender({ id: sender.id, email: sender.email })}
+                  >
+                    Remove
+                  </Chip>
+                }
+              />
+            ))}
+          </SettingsList>
+          <p className='text-caption text-[var(--text-muted)]'>
+            Only emails from these addresses can create tasks.
+          </p>
+          {removeSenderError && (
+            <p className='text-caption leading-tight text-[var(--text-error)]'>
+              {removeSenderError}
+            </p>
+          )}
+        </div>
+      )}
+
+      <SettingsSection label='Secrets'>
+        <SettingsRow label='Secret access'>
+          <div className={DROPDOWN_TRIGGER_CLASS}>
+            <ChipDropdown
+              aria-label='Secret access'
+              align='start'
+              fullWidth
+              value={secretScope}
+              onChange={(value) =>
+                updateSecretPolicy.mutate({
+                  workspaceId,
+                  secretScope: value === 'selected' ? 'selected' : 'all',
+                  mountedSecrets,
+                })
+              }
+              options={SECRET_SCOPE_OPTIONS}
+              disabled={updateSecretPolicy.isPending}
+            />
+          </div>
+        </SettingsRow>
+
+        {secretScope === 'selected' && (
+          <SettingsRow label='Secrets'>
+            <div className={DROPDOWN_TRIGGER_CLASS}>
+              <ChipDropdown
+                aria-label='Secrets'
+                align='start'
+                fullWidth
+                multiple
+                searchable
+                searchPlaceholder='Search secrets'
+                allLabel='Select secrets'
+                options={secretOptions}
+                value={mountedSecrets}
+                onChange={(values) =>
+                  updateSecretPolicy.mutate({
+                    workspaceId,
+                    secretScope: 'selected',
+                    mountedSecrets: values,
+                  })
+                }
+                disabled={secretOptionsPending || updateSecretPolicy.isPending}
+                showAllOption={false}
+              />
+            </div>
+          </SettingsRow>
+        )}
+        {updateSecretPolicy.error && (
+          <p role='alert' className='text-caption text-[var(--text-error)]'>
+            {getErrorMessage(updateSecretPolicy.error, 'Failed to update secret access')}
+          </p>
+        )}
+      </SettingsSection>
 
       <ChipModal
         open={isAddSenderOpen}

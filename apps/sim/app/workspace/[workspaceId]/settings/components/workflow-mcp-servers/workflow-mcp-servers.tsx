@@ -16,7 +16,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
+  ChipTabs,
   Code,
   type ComboboxOption,
   OverflowText,
@@ -49,6 +49,7 @@ import {
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components'
 import { useApiKeys } from '@/hooks/queries/api-keys'
@@ -67,6 +68,11 @@ import {
 } from '@/hooks/queries/workflow-mcp-servers'
 
 const logger = createLogger('WorkflowMcpServers')
+
+const SERVER_TABS = [
+  { value: 'details', label: 'Details' },
+  { value: 'workflows', label: 'Workflows' },
+] as const
 
 interface ServerDetailViewProps {
   canManage: boolean
@@ -436,203 +442,195 @@ function ServerDetailView({
             : []
         }
       >
-        <div className='flex min-h-0 flex-1 flex-col'>
-          <ChipModalTabs
-            tabs={[
-              { value: 'details', label: 'Details' },
-              { value: 'workflows', label: 'Workflows' },
-            ]}
-            value={activeServerTab}
-            onChange={(value) => void setActiveServerTab(value as 'workflows' | 'details')}
-          />
+        <ChipTabs
+          aria-label='Server views'
+          options={SERVER_TABS}
+          value={activeServerTab}
+          onChange={(value) => void setActiveServerTab(value)}
+        />
 
-          <div className='pt-4'>
-            {activeServerTab === 'workflows' && (
-              <div className='flex flex-col gap-4'>
-                <SettingsList title='Workflows' empty='No workflows yet'>
-                  {tools.map((tool) => (
-                    <ActivityRow
-                      key={tool.id}
-                      readOnly
-                      density='comfortable'
-                      title={tool.toolName}
-                      detail={tool.toolDescription || 'No description'}
-                      actions={
-                        canManage ? (
-                          <>
-                            <Chip
-                              className={DESTRUCTIVE_HOVER_CLASS}
-                              disabled={deleteToolMutation.isPending}
-                              onClick={() => setToolToDelete(tool)}
-                            >
-                              Remove
-                            </Chip>
-                            <Chip onClick={() => handleOpenToolEdit(tool)}>Edit</Chip>
-                          </>
-                        ) : undefined
-                      }
-                    />
-                  ))}
-                </SettingsList>
-
-                {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
-                  <p className='text-caption text-[var(--text-muted)]'>
-                    Deploy a workflow first to add it to this server.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {activeServerTab === 'details' && (
-              <div className='flex flex-col gap-4'>
-                <div className='grid grid-cols-[1fr_1fr_1fr] gap-x-6 gap-y-3.5'>
-                  <SettingsField label='Server name'>{server.name}</SettingsField>
-                  <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
-                  <SettingsField label='Access'>
-                    {server.isPublic ? 'Public' : 'Private'}
-                  </SettingsField>
-                </div>
-
-                {server.description?.trim() && (
-                  <SettingsField label='Description'>{server.description}</SettingsField>
-                )}
-
-                <SettingsField label='URL' breakAll>
-                  {mcpServerUrl}
-                </SettingsField>
-
-                <SettingsField label='MCP client'>
-                  <ChipButtonGroup
-                    value={activeConfigTab}
-                    onValueChange={(v) => setActiveConfigTab(v as McpClientType)}
-                  >
-                    <ChipButtonGroupItem value='cursor'>Cursor</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='codex'>Codex</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='claude-code'>Claude Code</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='claude-desktop'>Claude Desktop</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='vscode'>VS Code</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='sim'>Sim</ChipButtonGroupItem>
-                  </ChipButtonGroup>
-                </SettingsField>
-
-                {activeConfigTab === 'sim' ? (
-                  <div className='rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
-                    <div className='flex flex-col gap-2'>
-                      <p className='text-sm text-[var(--text-primary)]'>
-                        Add this server to this workspace's MCP tools to use it in the MCP block.
-                      </p>
-                      <Chip
-                        className='self-start'
-                        leftIcon={addedToWorkspace ? Check : Server}
-                        disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
-                        onClick={async () => {
-                          try {
-                            const headers: Record<string, string> = server.isPublic
-                              ? {}
-                              : { 'X-API-Key': '{{SIM_API_KEY}}' }
-                            await addToWorkspaceMutation.mutateAsync({
-                              workspaceId,
-                              config: {
-                                name: server.name,
-                                transport: 'streamable-http',
-                                url: mcpServerUrl,
-                                timeout: 30000,
-                                headers,
-                                enabled: true,
-                              },
-                            })
-                            setAddedToWorkspace(true)
-                            addedToWorkspaceTimerRef.current = setTimeout(
-                              () => setAddedToWorkspace(false),
-                              3000
-                            )
-                          } catch (err) {
-                            logger.error('Failed to add server to workspace:', err)
-                          }
-                        }}
-                      >
-                        {addToWorkspaceMutation.isPending
-                          ? 'Adding…'
-                          : addedToWorkspace
-                            ? 'Added to workspace'
-                            : 'Add to workspace'}
-                      </Chip>
-                      {addToWorkspaceMutation.isError && (
-                        <p className='text-caption text-[var(--text-error)]'>
-                          {addToWorkspaceMutation.error?.message || 'Failed to add server'}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className='flex flex-col gap-2'>
-                    <SettingsRow label='Configuration'>
-                      <Chip onClick={() => handleCopyConfig(server.isPublic, server.name)}>
-                        {copiedConfig ? 'Copied' : 'Copy'}
-                      </Chip>
-                    </SettingsRow>
-                    <div className='relative'>
-                      <Code.Viewer
-                        code={getConfigSnippet(activeConfigTab, server.isPublic, server.name)}
-                        language={
-                          activeConfigTab === 'claude-code'
-                            ? 'bash'
-                            : activeConfigTab === 'codex'
-                              ? 'toml'
-                              : 'json'
-                        }
-                        wrapText
-                        className='min-h-0! rounded-md'
-                      />
-                      {activeConfigTab === 'cursor' && (
-                        <a
-                          href={getCursorInstallUrl(server.isPublic, server.name)}
-                          className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden'
+        {activeServerTab === 'workflows' && (
+          <>
+            <SettingsList title='Workflows' empty='No workflows yet'>
+              {tools.map((tool) => (
+                <ActivityRow
+                  key={tool.id}
+                  readOnly
+                  density='comfortable'
+                  title={tool.toolName}
+                  detail={tool.toolDescription || 'No description'}
+                  actions={
+                    canManage ? (
+                      <>
+                        <Chip
+                          className={DESTRUCTIVE_HOVER_CLASS}
+                          disabled={deleteToolMutation.isPending}
+                          onClick={() => setToolToDelete(tool)}
                         >
-                          <img
-                            src='https://cursor.com/deeplink/mcp-install-dark.svg'
-                            alt='Add to Cursor'
-                            className='h-[26px] rounded-md align-middle'
-                          />
-                        </a>
-                      )}
-                    </div>
-                    {activeConfigTab === 'codex' && server.isPublic && (
-                      <p className='text-caption text-[var(--text-muted)]'>
-                        Add this to <span className='font-mono'>~/.codex/config.toml</span>.
-                      </p>
-                    )}
-                    {!server.isPublic && (
-                      <p className='text-caption text-[var(--text-muted)]'>
-                        {activeConfigTab === 'codex' ? (
-                          <>
-                            Add this to <span className='font-mono'>~/.codex/config.toml</span> and
-                            set the SIM_API_KEY environment variable to a Sim API key
-                          </>
-                        ) : (
-                          'Replace $SIM_API_KEY with a Sim API key'
-                        )}
-                        {canManage && (
-                          <>
-                            , or{' '}
-                            <button
-                              type='button'
-                              onClick={() => setShowCreateApiKeyModal(true)}
-                              className='underline hover-hover:text-[var(--text-primary)]'
-                            >
-                              create one now
-                            </button>
-                          </>
-                        )}
-                        {activeConfigTab === 'codex' && '.'}
-                      </p>
+                          Remove
+                        </Chip>
+                        <Chip onClick={() => handleOpenToolEdit(tool)}>Edit</Chip>
+                      </>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </SettingsList>
+
+            {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
+              <p className='text-caption text-[var(--text-muted)]'>
+                Deploy a workflow first to add it to this server.
+              </p>
+            )}
+          </>
+        )}
+
+        {activeServerTab === 'details' && (
+          <>
+            <SettingsSection label='Server'>
+              <SettingsField label='Server name'>{server.name}</SettingsField>
+              <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
+              <SettingsField label='Access'>{server.isPublic ? 'Public' : 'Private'}</SettingsField>
+
+              {server.description?.trim() && (
+                <SettingsField label='Description'>{server.description}</SettingsField>
+              )}
+
+              <SettingsField label='URL' breakAll>
+                {mcpServerUrl}
+              </SettingsField>
+            </SettingsSection>
+
+            <SettingsSection label='Connect'>
+              <SettingsField label='MCP client'>
+                <ChipButtonGroup
+                  value={activeConfigTab}
+                  onValueChange={(v) => setActiveConfigTab(v as McpClientType)}
+                >
+                  <ChipButtonGroupItem value='cursor'>Cursor</ChipButtonGroupItem>
+                  <ChipButtonGroupItem value='codex'>Codex</ChipButtonGroupItem>
+                  <ChipButtonGroupItem value='claude-code'>Claude Code</ChipButtonGroupItem>
+                  <ChipButtonGroupItem value='claude-desktop'>Claude Desktop</ChipButtonGroupItem>
+                  <ChipButtonGroupItem value='vscode'>VS Code</ChipButtonGroupItem>
+                  <ChipButtonGroupItem value='sim'>Sim</ChipButtonGroupItem>
+                </ChipButtonGroup>
+              </SettingsField>
+
+              {activeConfigTab === 'sim' ? (
+                <div className='flex flex-col gap-2'>
+                  <p className='text-sm text-[var(--text-primary)]'>
+                    Add this server to this workspace's MCP tools to use it in the MCP block.
+                  </p>
+                  <Chip
+                    className='self-start'
+                    leftIcon={addedToWorkspace ? Check : Server}
+                    disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
+                    onClick={async () => {
+                      try {
+                        const headers: Record<string, string> = server.isPublic
+                          ? {}
+                          : { 'X-API-Key': '{{SIM_API_KEY}}' }
+                        await addToWorkspaceMutation.mutateAsync({
+                          workspaceId,
+                          config: {
+                            name: server.name,
+                            transport: 'streamable-http',
+                            url: mcpServerUrl,
+                            timeout: 30000,
+                            headers,
+                            enabled: true,
+                          },
+                        })
+                        setAddedToWorkspace(true)
+                        addedToWorkspaceTimerRef.current = setTimeout(
+                          () => setAddedToWorkspace(false),
+                          3000
+                        )
+                      } catch (err) {
+                        logger.error('Failed to add server to workspace:', err)
+                      }
+                    }}
+                  >
+                    {addToWorkspaceMutation.isPending
+                      ? 'Adding…'
+                      : addedToWorkspace
+                        ? 'Added to workspace'
+                        : 'Add to workspace'}
+                  </Chip>
+                  {addToWorkspaceMutation.isError && (
+                    <p className='text-caption text-[var(--text-error)]'>
+                      {addToWorkspaceMutation.error?.message || 'Failed to add server'}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className='flex flex-col gap-2'>
+                  <SettingsRow label='Configuration'>
+                    <Chip onClick={() => handleCopyConfig(server.isPublic, server.name)}>
+                      {copiedConfig ? 'Copied' : 'Copy'}
+                    </Chip>
+                  </SettingsRow>
+                  <div className='relative'>
+                    <Code.Viewer
+                      code={getConfigSnippet(activeConfigTab, server.isPublic, server.name)}
+                      language={
+                        activeConfigTab === 'claude-code'
+                          ? 'bash'
+                          : activeConfigTab === 'codex'
+                            ? 'toml'
+                            : 'json'
+                      }
+                      wrapText
+                      className='min-h-0! rounded-md'
+                    />
+                    {activeConfigTab === 'cursor' && (
+                      <a
+                        href={getCursorInstallUrl(server.isPublic, server.name)}
+                        className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden'
+                      >
+                        <img
+                          src='https://cursor.com/deeplink/mcp-install-dark.svg'
+                          alt='Add to Cursor'
+                          className='h-[26px] rounded-md align-middle'
+                        />
+                      </a>
                     )}
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+                  {activeConfigTab === 'codex' && server.isPublic && (
+                    <p className='text-caption text-[var(--text-muted)]'>
+                      Add this to <span className='font-mono'>~/.codex/config.toml</span>.
+                    </p>
+                  )}
+                  {!server.isPublic && (
+                    <p className='text-caption text-[var(--text-muted)]'>
+                      {activeConfigTab === 'codex' ? (
+                        <>
+                          Add this to <span className='font-mono'>~/.codex/config.toml</span> and
+                          set the SIM_API_KEY environment variable to a Sim API key
+                        </>
+                      ) : (
+                        'Replace $SIM_API_KEY with a Sim API key'
+                      )}
+                      {canManage && (
+                        <>
+                          , or{' '}
+                          <button
+                            type='button'
+                            onClick={() => setShowCreateApiKeyModal(true)}
+                            className='underline hover-hover:text-[var(--text-primary)]'
+                          >
+                            create one now
+                          </button>
+                        </>
+                      )}
+                      {activeConfigTab === 'codex' && '.'}
+                    </p>
+                  )}
+                </div>
+              )}
+            </SettingsSection>
+          </>
+        )}
       </SettingsPanel>
       {canManage && (
         <ChipConfirmModal

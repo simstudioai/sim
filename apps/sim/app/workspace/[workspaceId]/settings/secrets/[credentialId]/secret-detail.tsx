@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipCopyInput, ChipLink, ChipModalTabs, ChipTextarea, Switch } from '@sim/emcn'
+import { Chip, ChipCopyInput, ChipLink, ChipTabs, ChipTextarea, Switch } from '@sim/emcn'
 import { ArrowLeft, Clock, Key, Send } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
@@ -37,8 +37,6 @@ interface SecretDetailProps {
   workspaceId: string
   credentialId: string
 }
-
-type SecretUsageTab = 'references' | 'logs'
 
 /** Logs leads: it is the default tab, and what "See usage" opened before References existed. */
 const SECRET_USAGE_TABS = [
@@ -215,11 +213,11 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
         }
         title='Usage'
       >
-        <ChipModalTabs
-          tabs={SECRET_USAGE_TABS}
-          value={usageTab}
-          onChange={(value) => void setUsageTab(value as SecretUsageTab)}
+        <ChipTabs
           aria-label='Secret usage views'
+          options={SECRET_USAGE_TABS}
+          value={usageTab}
+          onChange={(value) => void setUsageTab(value)}
         />
         {usageTab === 'references' ? (
           <SecretReferencesPanel

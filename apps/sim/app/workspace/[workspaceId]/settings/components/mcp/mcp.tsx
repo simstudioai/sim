@@ -462,59 +462,57 @@ export function MCP() {
         }
       >
         <SettingsSection label='Server'>
-          <div className='flex flex-col gap-4'>
-            <SettingsField label='Server name'>{server.name || 'Unnamed server'}</SettingsField>
+          <SettingsField label='Server name'>{server.name || 'Unnamed server'}</SettingsField>
 
-            <SettingsField label='Transport'>{transportLabel}</SettingsField>
+          <SettingsField label='Transport'>{transportLabel}</SettingsField>
 
-            {server.url && (
-              <SettingsField label='URL' breakAll>
-                {server.url}
+          {server.url && (
+            <SettingsField label='URL' breakAll>
+              {server.url}
+            </SettingsField>
+          )}
+
+          {server.managedConnectorId && (
+            <SettingsField label='Managed by'>Connected accounts</SettingsField>
+          )}
+
+          {server.authType === 'oauth' &&
+            server.connectionStatus === 'connected' &&
+            !server.managedConnectorId && (
+              <SettingsField label='Account'>
+                Everyone who uses this server acts as the account that signed in to it.
               </SettingsField>
             )}
 
-            {server.managedConnectorId && (
-              <SettingsField label='Managed by'>Connected accounts</SettingsField>
-            )}
+          {server.connectionStatus !== 'connected' && (
+            <SettingsField label='Status'>
+              <p className='text-sm text-[var(--text-error)]'>
+                {getServerToolsLabel(
+                  [],
+                  server.connectionStatus,
+                  server.lastError,
+                  server.authType
+                )}
+              </p>
+            </SettingsField>
+          )}
 
-            {server.authType === 'oauth' &&
-              server.connectionStatus === 'connected' &&
-              !server.managedConnectorId && (
-                <SettingsField label='Account'>
-                  Everyone who uses this server acts as the account that signed in to it.
-                </SettingsField>
-              )}
-
-            {server.connectionStatus !== 'connected' && (
-              <SettingsField label='Status'>
-                <p className='text-sm text-[var(--text-error)]'>
-                  {getServerToolsLabel(
-                    [],
-                    server.connectionStatus,
-                    server.lastError,
-                    server.authType
-                  )}
-                </p>
+          {canEdit &&
+            !server.managedConnectorId &&
+            server.authType === 'oauth' &&
+            server.connectionStatus !== 'connected' && (
+              <SettingsField label='Authentication'>
+                <div>
+                  <Chip
+                    onClick={async () => {
+                      await startOauthForServer(server.id)
+                    }}
+                  >
+                    {connectingOauthServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
+                  </Chip>
+                </div>
               </SettingsField>
             )}
-
-            {canEdit &&
-              !server.managedConnectorId &&
-              server.authType === 'oauth' &&
-              server.connectionStatus !== 'connected' && (
-                <SettingsField label='Authentication'>
-                  <div>
-                    <Chip
-                      onClick={async () => {
-                        await startOauthForServer(server.id)
-                      }}
-                    >
-                      {connectingOauthServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
-                    </Chip>
-                  </div>
-                </SettingsField>
-              )}
-          </div>
         </SettingsSection>
 
         <SettingsSection label='Tools'>
@@ -578,7 +576,7 @@ export function MCP() {
                     </button>
 
                     {isExpanded && hasParams && (
-                      <div className='flex flex-col gap-2 rounded-md bg-[var(--surface-5)] p-2'>
+                      <div className='flex flex-col gap-2 px-2 pb-2'>
                         <p className='text-caption leading-[18px] text-[var(--text-muted)]'>
                           Parameters
                         </p>

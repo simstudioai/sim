@@ -120,106 +120,104 @@ export function Desktop() {
     <SettingsPanel>
       <ComputerUseSettings />
       <SettingsSection label='General'>
-        <div className='flex flex-col gap-3'>
-          {shellVersion && (
-            <SettingsRow label='Version'>
-              <span className='text-sm text-[var(--text-muted)]'>
-                {updateState.status === 'ready' && updateState.version
-                  ? `${shellVersion} → ${updateState.version} on restart`
-                  : shellVersion}
-              </span>
-            </SettingsRow>
-          )}
-          <SettingsRow label='Launch Sim at login' htmlFor='desktop-launch-at-login'>
-            <Switch
-              id='desktop-launch-at-login'
-              checked={preferences.launchAtLogin}
-              disabled={pendingPreference !== null}
-              onCheckedChange={(checked) => void updatePreference('launchAtLogin', checked)}
-            />
+        {shellVersion && (
+          <SettingsRow label='Version'>
+            <span className='text-sm text-[var(--text-muted)]'>
+              {updateState.status === 'ready' && updateState.version
+                ? `${shellVersion} → ${updateState.version} on restart`
+                : shellVersion}
+            </span>
           </SettingsRow>
-          {supportsPreventSleep && (
-            <SettingsRow
-              label='Prevent sleep while a chat is running'
-              htmlFor='desktop-prevent-sleep'
-            >
-              <Switch
-                id='desktop-prevent-sleep'
-                checked={preferences.preventSleepWhileRunning ?? true}
-                disabled={preventSleepPending}
-                onCheckedChange={(checked) => void setPreventSleep(checked)}
-              />
-            </SettingsRow>
-          )}
+        )}
+        <SettingsRow label='Launch Sim at login' htmlFor='desktop-launch-at-login'>
+          <Switch
+            id='desktop-launch-at-login'
+            checked={preferences.launchAtLogin}
+            disabled={pendingPreference !== null}
+            onCheckedChange={(checked) => void updatePreference('launchAtLogin', checked)}
+          />
+        </SettingsRow>
+        {supportsPreventSleep && (
           <SettingsRow
-            label={
-              getDesktopPlatform() === 'win32'
-                ? 'Show Sim in the system tray'
-                : 'Show Sim in Control Center'
-            }
-            htmlFor='desktop-tray-enabled'
+            label='Prevent sleep while a chat is running'
+            htmlFor='desktop-prevent-sleep'
           >
             <Switch
-              id='desktop-tray-enabled'
-              checked={preferences.trayEnabled}
-              disabled={pendingPreference !== null}
-              onCheckedChange={(checked) => void updatePreference('trayEnabled', checked)}
+              id='desktop-prevent-sleep'
+              checked={preferences.preventSleepWhileRunning ?? true}
+              disabled={preventSleepPending}
+              onCheckedChange={(checked) => void setPreventSleep(checked)}
             />
           </SettingsRow>
-          {preferences.quickChatShortcut !== undefined && (
-            <ShortcutRow
-              label='Quick chat shortcut'
-              value={preferences.quickChatShortcut}
-              options={QUICK_CHAT_SHORTCUTS}
-              available={preferences.quickChatShortcutAvailable}
-              disabled={quickChatShortcutPending}
-              onChange={(shortcut) => void setQuickChatShortcut(shortcut)}
+        )}
+        <SettingsRow
+          label={
+            getDesktopPlatform() === 'win32'
+              ? 'Show Sim in the system tray'
+              : 'Show Sim in Control Center'
+          }
+          htmlFor='desktop-tray-enabled'
+        >
+          <Switch
+            id='desktop-tray-enabled'
+            checked={preferences.trayEnabled}
+            disabled={pendingPreference !== null}
+            onCheckedChange={(checked) => void updatePreference('trayEnabled', checked)}
+          />
+        </SettingsRow>
+        {preferences.quickChatShortcut !== undefined && (
+          <ShortcutRow
+            label='Quick chat shortcut'
+            value={preferences.quickChatShortcut}
+            options={QUICK_CHAT_SHORTCUTS}
+            available={preferences.quickChatShortcutAvailable}
+            disabled={quickChatShortcutPending}
+            onChange={(shortcut) => void setQuickChatShortcut(shortcut)}
+          />
+        )}
+        {meetingShortcuts &&
+          MEETING_SHORTCUT_ROWS.map(({ action, label }) => (
+            <ShortcutRow<MeetingShortcut>
+              key={action}
+              label={label}
+              value={meetingShortcuts[action].shortcut}
+              options={MEETING_SHORTCUTS[action]}
+              available={meetingShortcuts[action].available}
+              disabled={meetingShortcutPending}
+              onChange={(shortcut) => void setMeetingShortcut(action, shortcut)}
             />
-          )}
-          {meetingShortcuts &&
-            MEETING_SHORTCUT_ROWS.map(({ action, label }) => (
-              <ShortcutRow<MeetingShortcut>
-                key={action}
-                label={label}
-                value={meetingShortcuts[action].shortcut}
-                options={MEETING_SHORTCUTS[action]}
-                available={meetingShortcuts[action].available}
-                disabled={meetingShortcutPending}
-                onChange={(shortcut) => void setMeetingShortcut(action, shortcut)}
-              />
-            ))}
-          {meetingSpeakerNames && (
-            <SettingsRow
-              label='Name speakers from Zoom, Meet and Teams'
-              htmlFor='desktop-meeting-speaker-names'
-              description={
-                meetingSpeakerNames.enabled && !meetingSpeakerNames.allowed
-                  ? 'Allow Sim under Privacy & Security, Accessibility in System Settings.'
-                  : undefined
-              }
-            >
-              <Switch
-                id='desktop-meeting-speaker-names'
-                checked={meetingSpeakerNames.enabled}
-                disabled={speakerNamesPending}
-                onCheckedChange={(checked) => void setSpeakerNames(checked)}
-              />
-            </SettingsRow>
-          )}
-          {!updateState.disabledByPolicy && (
-            <SettingsRow
-              label='Automatically download updates'
-              htmlFor='desktop-auto-download-updates'
-            >
-              <Switch
-                id='desktop-auto-download-updates'
-                checked={preferences.autoDownloadUpdates}
-                disabled={pendingPreference !== null}
-                onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
-              />
-            </SettingsRow>
-          )}
-        </div>
+          ))}
+        {meetingSpeakerNames && (
+          <SettingsRow
+            label='Name speakers from Zoom, Meet and Teams'
+            htmlFor='desktop-meeting-speaker-names'
+            description={
+              meetingSpeakerNames.enabled && !meetingSpeakerNames.allowed
+                ? 'Allow Sim under Privacy & Security, Accessibility in System Settings.'
+                : undefined
+            }
+          >
+            <Switch
+              id='desktop-meeting-speaker-names'
+              checked={meetingSpeakerNames.enabled}
+              disabled={speakerNamesPending}
+              onCheckedChange={(checked) => void setSpeakerNames(checked)}
+            />
+          </SettingsRow>
+        )}
+        {!updateState.disabledByPolicy && (
+          <SettingsRow
+            label='Automatically download updates'
+            htmlFor='desktop-auto-download-updates'
+          >
+            <Switch
+              id='desktop-auto-download-updates'
+              checked={preferences.autoDownloadUpdates}
+              disabled={pendingPreference !== null}
+              onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
+            />
+          </SettingsRow>
+        )}
       </SettingsSection>
 
       {bridge?.terminal && (
@@ -240,37 +238,35 @@ export function Desktop() {
       )}
 
       <SettingsSection label='Notifications'>
-        <div className='flex flex-col gap-3'>
-          <SettingsRow label='Enable desktop notifications' htmlFor='desktop-notifications'>
-            <Switch
-              id='desktop-notifications'
-              checked={preferences.notificationsEnabled}
-              disabled={pendingPreference !== null}
-              onCheckedChange={(checked) => void updatePreference('notificationsEnabled', checked)}
-            />
-          </SettingsRow>
-          <SettingsRow label='Play notification sounds' htmlFor='desktop-notification-sounds'>
-            <Switch
-              id='desktop-notification-sounds'
-              checked={preferences.notificationSounds}
-              disabled={notificationsDisabled || pendingPreference !== null}
-              onCheckedChange={(checked) => void updatePreference('notificationSounds', checked)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            label="Notify only when Sim isn't focused"
-            htmlFor='desktop-notifications-unfocused'
-          >
-            <Switch
-              id='desktop-notifications-unfocused'
-              checked={preferences.notificationsOnlyWhenUnfocused}
-              disabled={notificationsDisabled || pendingPreference !== null}
-              onCheckedChange={(checked) =>
-                void updatePreference('notificationsOnlyWhenUnfocused', checked)
-              }
-            />
-          </SettingsRow>
-        </div>
+        <SettingsRow label='Enable desktop notifications' htmlFor='desktop-notifications'>
+          <Switch
+            id='desktop-notifications'
+            checked={preferences.notificationsEnabled}
+            disabled={pendingPreference !== null}
+            onCheckedChange={(checked) => void updatePreference('notificationsEnabled', checked)}
+          />
+        </SettingsRow>
+        <SettingsRow label='Play notification sounds' htmlFor='desktop-notification-sounds'>
+          <Switch
+            id='desktop-notification-sounds'
+            checked={preferences.notificationSounds}
+            disabled={notificationsDisabled || pendingPreference !== null}
+            onCheckedChange={(checked) => void updatePreference('notificationSounds', checked)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Notify only when Sim isn't focused"
+          htmlFor='desktop-notifications-unfocused'
+        >
+          <Switch
+            id='desktop-notifications-unfocused'
+            checked={preferences.notificationsOnlyWhenUnfocused}
+            disabled={notificationsDisabled || pendingPreference !== null}
+            onCheckedChange={(checked) =>
+              void updatePreference('notificationsOnlyWhenUnfocused', checked)
+            }
+          />
+        </SettingsRow>
       </SettingsSection>
     </SettingsPanel>
   )

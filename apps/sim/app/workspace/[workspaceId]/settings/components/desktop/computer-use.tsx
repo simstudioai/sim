@@ -84,8 +84,8 @@ function ComputerUseSettingsControls() {
   const askForApps = status?.askForApps
   const setAskForApps = bridge.setAskForApps
   return (
-    <SettingsSection label='Computer Use'>
-      <div className='flex flex-col gap-3'>
+    <>
+      <SettingsSection label='Computer Use'>
         <SettingsRow
           label='Use apps on this Mac'
           description={
@@ -154,56 +154,56 @@ function ComputerUseSettingsControls() {
             )}
           </>
         )}
-        {askForApps !== false && apps.length > 0 && (
-          <SettingsList title='Approved apps' empty='No approved apps yet'>
-            {apps.map((app) => (
-              <ActivityRow
-                key={app.bundleId}
-                readOnly
-                density='comfortable'
-                title={app.displayName}
-                detail={app.bundleId}
-                actions={
-                  <Chip
-                    className={DESTRUCTIVE_HOVER_CLASS}
-                    disabled={pending}
-                    onClick={() => setRevoking(app)}
-                  >
-                    Revoke
-                  </Chip>
-                }
-              />
-            ))}
-          </SettingsList>
-        )}
-        <ChipConfirmModal
-          open={revoking !== null}
-          onOpenChange={(open) => {
-            if (!open && !pending) setRevoking(null)
-          }}
-          srTitle='Revoke app'
-          title='Revoke app'
-          text={[
-            'Revoke ',
-            { text: revoking?.displayName ?? 'this app', bold: true },
-            '? The agent asks again before using it.',
-          ]}
-          confirm={{
-            label: 'Revoke',
-            pending,
-            pendingLabel: 'Revoking…',
-            onClick: () => {
-              if (!revoking) return
-              const { bundleId } = revoking
-              void update(async () => {
-                requestVersion.current += 1
-                await bridge.revokeApp(bundleId)
-                await refreshApps()
-              }).then(() => setRevoking(null))
-            },
-          }}
-        />
-      </div>
-    </SettingsSection>
+      </SettingsSection>
+      {askForApps !== false && apps.length > 0 && (
+        <SettingsList title='Approved apps' empty='No approved apps yet'>
+          {apps.map((app) => (
+            <ActivityRow
+              key={app.bundleId}
+              readOnly
+              density='comfortable'
+              title={app.displayName}
+              detail={app.bundleId}
+              actions={
+                <Chip
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                  disabled={pending}
+                  onClick={() => setRevoking(app)}
+                >
+                  Revoke
+                </Chip>
+              }
+            />
+          ))}
+        </SettingsList>
+      )}
+      <ChipConfirmModal
+        open={revoking !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setRevoking(null)
+        }}
+        srTitle='Revoke app'
+        title='Revoke app'
+        text={[
+          'Revoke ',
+          { text: revoking?.displayName ?? 'this app', bold: true },
+          '? The agent asks again before using it.',
+        ]}
+        confirm={{
+          label: 'Revoke',
+          pending,
+          pendingLabel: 'Revoking…',
+          onClick: () => {
+            if (!revoking) return
+            const { bundleId } = revoking
+            void update(async () => {
+              requestVersion.current += 1
+              await bridge.revokeApp(bundleId)
+              await refreshApps()
+            }).then(() => setRevoking(null))
+          },
+        }}
+      />
+    </>
   )
 }

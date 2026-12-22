@@ -15,6 +15,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useInboxConfig, useToggleInbox } from '@/hooks/queries/inbox'
 
 export function InboxEnableToggle() {
@@ -66,14 +67,16 @@ export function InboxEnableToggle() {
 
   return (
     <>
-      <SettingsRow label='Enable Sim Mailer'>
-        <Switch
-          aria-label='Enable Sim Mailer'
-          checked={Boolean(config?.enabled)}
-          onCheckedChange={handleToggle}
-          disabled={toggleInbox.isPending}
-        />
-      </SettingsRow>
+      <SettingsSection label='General'>
+        <SettingsRow label='Enable Sim Mailer'>
+          <Switch
+            aria-label='Enable Sim Mailer'
+            checked={Boolean(config?.enabled)}
+            onCheckedChange={handleToggle}
+            disabled={toggleInbox.isPending}
+          />
+        </SettingsRow>
+      </SettingsSection>
 
       <ChipModal
         open={isEnableOpen}

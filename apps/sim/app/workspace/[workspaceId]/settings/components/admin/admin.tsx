@@ -370,38 +370,36 @@ export function Admin() {
       )}
 
       <SettingsSection label='Settings'>
-        <div className='flex flex-col gap-3'>
+        <SettingsRow
+          label='Super admin mode'
+          htmlFor='super-user-mode'
+          description='Shows Mothership operations and the agent environment.'
+        >
+          <Switch
+            id='super-user-mode'
+            checked={settings?.superUserModeEnabled ?? false}
+            disabled={updateSetting.isPending}
+            onCheckedChange={handleSuperUserModeToggle}
+          />
+        </SettingsRow>
+        {settings?.superUserModeEnabled && (
           <SettingsRow
-            label='Super admin mode'
-            htmlFor='super-user-mode'
-            description='Shows Mothership operations and the agent environment.'
+            label='Agent environment'
+            description='Default uses the configured Sim agent URL.'
           >
-            <Switch
-              id='super-user-mode'
-              checked={settings?.superUserModeEnabled ?? false}
+            <ChipDropdown
+              align='start'
+              matchTriggerWidth={false}
+              value={settings?.mothershipEnvironment ?? 'default'}
+              onChange={(value) =>
+                handleMothershipEnvironmentChange(value as MothershipEnvironment)
+              }
+              placeholder='Select environment'
               disabled={updateSetting.isPending}
-              onCheckedChange={handleSuperUserModeToggle}
+              options={MOTHERSHIP_ENV_OPTIONS}
             />
           </SettingsRow>
-          {settings?.superUserModeEnabled && (
-            <SettingsRow
-              label='Agent environment'
-              description='Default uses the configured Sim agent URL.'
-            >
-              <ChipDropdown
-                align='start'
-                matchTriggerWidth={false}
-                value={settings?.mothershipEnvironment ?? 'default'}
-                onChange={(value) =>
-                  handleMothershipEnvironmentChange(value as MothershipEnvironment)
-                }
-                placeholder='Select environment'
-                disabled={updateSetting.isPending}
-                options={MOTHERSHIP_ENV_OPTIONS}
-              />
-            </SettingsRow>
-          )}
-        </div>
+        )}
       </SettingsSection>
 
       <SettingsSection label='Import workflow'>

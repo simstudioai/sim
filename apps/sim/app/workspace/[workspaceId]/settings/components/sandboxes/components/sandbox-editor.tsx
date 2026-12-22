@@ -52,31 +52,29 @@ export function SandboxEditor({
   }, [systemPackageIssues])
 
   return (
-    <div className='flex flex-col gap-8'>
+    <>
       <SettingsSection label='Details'>
-        <div className='flex flex-col gap-4'>
-          <SettingsField label='Name'>
-            <ChipInput
-              value={draft.name}
-              onChange={(event) => onChange({ ...draft, name: event.target.value })}
-              placeholder='bigquery-etl'
-              disabled={disabled}
-              maxLength={64}
-              autoComplete='off'
-            />
-          </SettingsField>
-          <SettingsField label='Language'>
-            <ChipDropdown
-              value={draft.language}
-              onChange={(language) => onChange({ ...draft, language: language as SandboxLanguage })}
-              options={LANGUAGE_OPTIONS.map((option) => ({
-                label: option.label,
-                value: option.value,
-              }))}
-              disabled={disabled}
-            />
-          </SettingsField>
-        </div>
+        <SettingsField label='Name'>
+          <ChipInput
+            value={draft.name}
+            onChange={(event) => onChange({ ...draft, name: event.target.value })}
+            placeholder='bigquery-etl'
+            disabled={disabled}
+            maxLength={64}
+            autoComplete='off'
+          />
+        </SettingsField>
+        <SettingsField label='Language'>
+          <ChipDropdown
+            value={draft.language}
+            onChange={(language) => onChange({ ...draft, language: language as SandboxLanguage })}
+            options={LANGUAGE_OPTIONS.map((option) => ({
+              label: option.label,
+              value: option.value,
+            }))}
+            disabled={disabled}
+          />
+        </SettingsField>
       </SettingsSection>
 
       <SettingsSection label='Dependencies'>
@@ -142,7 +140,7 @@ export function SandboxEditor({
       </SettingsSection>
 
       {status && <SettingsSection label='Status'>{status}</SettingsSection>}
-    </div>
+    </>
   )
 }
 

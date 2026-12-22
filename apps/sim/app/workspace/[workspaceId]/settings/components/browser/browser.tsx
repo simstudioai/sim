@@ -180,78 +180,74 @@ export function Browser() {
     <>
       <SettingsPanel actions={actions}>
         <SettingsSection label='General'>
-          <div className='flex flex-col gap-3'>
-            <SettingsRow htmlFor='browser-enabled' label='Let Chat browse the web'>
-              <Switch
-                id='browser-enabled'
-                checked={enabled}
-                disabled={togglePending}
-                onCheckedChange={(checked) => void setEnabled(checked)}
-              />
-            </SettingsRow>
+          <SettingsRow htmlFor='browser-enabled' label='Let Chat browse the web'>
+            <Switch
+              id='browser-enabled'
+              checked={enabled}
+              disabled={togglePending}
+              onCheckedChange={(checked) => void setEnabled(checked)}
+            />
+          </SettingsRow>
 
-            {supportsSearchSuggestions && (
-              <SettingsRow
-                htmlFor='browser-search-suggestions'
-                label='Search suggestions'
-                description='Send address-bar typing to Google for live completions'
-              >
-                <Switch
-                  id='browser-search-suggestions'
-                  checked={preferences.browserSearchSuggestionsEnabled ?? true}
-                  disabled={searchSuggestionsPending}
-                  onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
-                />
-              </SettingsRow>
-            )}
-
-            <SettingsRow label='Theme'>
-              <AppearanceThemeSelect
-                ariaLabel='Browser theme'
-                value={preferences.browserTheme}
-                disabled={themePending}
-                onChange={(theme) => void setTheme(theme)}
-              />
-            </SettingsRow>
-
-            <SettingsRow label='Default zoom'>
-              <DefaultZoomSelect
-                value={preferences.browserDefaultZoom}
-                onChange={(zoom) => void setDefaultZoom(zoom)}
-                disabled={zoomPending}
-              />
-            </SettingsRow>
-
+          {supportsSearchSuggestions && (
             <SettingsRow
-              label='Download location'
-              description={
-                <OverflowText label={preferences.browserDownloadDirectory} className='block' />
-              }
+              htmlFor='browser-search-suggestions'
+              label='Search suggestions'
+              description='Send address-bar typing to Google for live completions'
             >
-              <Chip
-                disabled={downloadDirectoryPending}
-                onClick={() => void chooseDownloadDirectory()}
-              >
-                {downloadDirectoryPending ? 'Choosing…' : 'Change'}
-              </Chip>
+              <Switch
+                id='browser-search-suggestions'
+                checked={preferences.browserSearchSuggestionsEnabled ?? true}
+                disabled={searchSuggestionsPending}
+                onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
+              />
             </SettingsRow>
-          </div>
+          )}
+
+          <SettingsRow label='Theme'>
+            <AppearanceThemeSelect
+              ariaLabel='Browser theme'
+              value={preferences.browserTheme}
+              disabled={themePending}
+              onChange={(theme) => void setTheme(theme)}
+            />
+          </SettingsRow>
+
+          <SettingsRow label='Default zoom'>
+            <DefaultZoomSelect
+              value={preferences.browserDefaultZoom}
+              onChange={(zoom) => void setDefaultZoom(zoom)}
+              disabled={zoomPending}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            label='Download location'
+            description={
+              <OverflowText label={preferences.browserDownloadDirectory} className='block' />
+            }
+          >
+            <Chip
+              disabled={downloadDirectoryPending}
+              onClick={() => void chooseDownloadDirectory()}
+            >
+              {downloadDirectoryPending ? 'Choosing…' : 'Change'}
+            </Chip>
+          </SettingsRow>
         </SettingsSection>
 
         <SettingsSection label='Browsing data'>
-          <div className='flex flex-col gap-3'>
-            {DATA_ROWS.map((row) => (
-              <SettingsRow key={row.kind} label={row.label}>
-                <Chip
-                  disabled={clearPending}
-                  onClick={() => setConfirming(row)}
-                  className={DESTRUCTIVE_HOVER_CLASS}
-                >
-                  {row.action}
-                </Chip>
-              </SettingsRow>
-            ))}
-          </div>
+          {DATA_ROWS.map((row) => (
+            <SettingsRow key={row.kind} label={row.label}>
+              <Chip
+                disabled={clearPending}
+                onClick={() => setConfirming(row)}
+                className={DESTRUCTIVE_HOVER_CLASS}
+              >
+                {row.action}
+              </Chip>
+            </SettingsRow>
+          ))}
         </SettingsSection>
       </SettingsPanel>
 

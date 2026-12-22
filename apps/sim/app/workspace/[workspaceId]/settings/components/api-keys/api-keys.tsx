@@ -315,7 +315,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
             onRetry={() => void refetchApiKeys()}
           />
         ) : isLoading ? null : (
-          <div className='flex flex-col gap-8'>
+          <>
             {showsWorkspaceKeys && (!searchTerm.trim() || filteredWorkspaceKeys.length > 0) && (
               <SettingsList title='Workspace' empty='No workspace API keys yet'>
                 {filteredWorkspaceKeys.map(({ key }) => (
@@ -356,7 +356,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
                   No API keys found matching "{searchTerm}"
                 </SettingsEmptyState>
               )}
-          </div>
+          </>
         )}
 
         {showsWorkspaceKeys && !isLoading && canManageWorkspaceKeys && (

@@ -239,7 +239,7 @@ export function CustomToolDetail({
             : []),
         ]}
       >
-        <div className='flex flex-col gap-8'>
+        <>
           <SettingsSection
             label='Schema'
             headerAccessory={
@@ -299,7 +299,7 @@ export function CustomToolDetail({
               disabled={controlsDisabled}
             />
           </SettingsSection>
-        </div>
+        </>
       </SettingsPanel>
 
       <ChipConfirmModal

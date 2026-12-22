@@ -98,41 +98,39 @@ export function Mothership() {
 
   return (
     <>
+      <ChipTabs
+        aria-label='Mothership views'
+        options={TABS}
+        value={activeTab}
+        onChange={(value) => {
+          if (value !== activeTab)
+            requestLeave(() => {
+              void setMothershipParams({ tab: value })
+            })
+        }}
+      />
       <SettingsSection label='Mothership'>
-        <div className='flex flex-col gap-3'>
-          <SettingsRow label='Environment' description='Which Mothership to read and manage.'>
-            <ChipDropdown
-              align='start'
-              matchTriggerWidth={false}
-              value={environment}
-              onChange={(value) => {
-                if (value !== environment)
-                  requestLeave(() => {
-                    void setMothershipParams({ env: value as MothershipEnv })
-                  })
-              }}
-              placeholder='Select environment'
-              options={ENV_OPTIONS}
-            />
-          </SettingsRow>
-          <ChipTabs
-            aria-label='Mothership views'
-            options={TABS}
-            value={activeTab}
+        <SettingsRow label='Environment' description='Which Mothership to read and manage.'>
+          <ChipDropdown
+            align='start'
+            matchTriggerWidth={false}
+            value={environment}
             onChange={(value) => {
-              if (value !== activeTab)
+              if (value !== environment)
                 requestLeave(() => {
-                  void setMothershipParams({ tab: value })
+                  void setMothershipParams({ env: value as MothershipEnv })
                 })
             }}
+            placeholder='Select environment'
+            options={ENV_OPTIONS}
           />
-          {activeTab === 'overview' && (
-            <>
-              <DateTimeRow label='From' value={start} onChange={setStart} />
-              <DateTimeRow label='To' value={end} onChange={setEnd} />
-            </>
-          )}
-        </div>
+        </SettingsRow>
+        {activeTab === 'overview' && (
+          <>
+            <DateTimeRow label='From' value={start} onChange={setStart} />
+            <DateTimeRow label='To' value={end} onChange={setEnd} />
+          </>
+        )}
       </SettingsSection>
 
       {activeTab === 'overview' && (
@@ -215,10 +213,10 @@ function OverviewTab({
 
   return (
     <>
-      <div className='grid grid-cols-4 gap-3'>
-        <StatCard label='Total requests' value={breakdown?.total_requests} />
-        <StatCard label='Unique users' value={breakdown?.total_users} />
-        <StatCard
+      <SettingsSection label='Usage'>
+        <StatRow label='Total requests' value={breakdown?.total_requests} />
+        <StatRow label='Unique users' value={breakdown?.total_users} />
+        <StatRow
           label='Total cost'
           value={
             breakdown?.users
@@ -231,7 +229,7 @@ function OverviewTab({
               : undefined
           }
         />
-        <StatCard
+        <StatRow
           label='Avg cost per request'
           value={
             breakdown?.total_requests && breakdown.users
@@ -244,7 +242,7 @@ function OverviewTab({
               : undefined
           }
         />
-      </div>
+      </SettingsSection>
 
       {breakdown?.users && (
         <SettingsSection label='User breakdown'>
@@ -425,67 +423,61 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
   return (
     <>
       <SettingsSection label='Generate license'>
-        <div className='flex flex-col gap-3'>
-          <SettingsRow label='Enterprise name'>
-            <ChipInput
-              disabled={generateLicense.isPending}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder='e.g. Acme Corp'
-              className='w-60'
-            />
-          </SettingsRow>
-          <SettingsRow label='Approval reference'>
-            <ChipInput
-              disabled={generateLicense.isPending}
-              value={approvalReference}
-              onChange={(event) => setApprovalReference(event.target.value)}
-              placeholder='Signed order form or written approval'
-              className='w-60'
-            />
-          </SettingsRow>
-          <SettingsRow label='Expiration (optional)'>
-            <ChipInput
-              disabled={generateLicense.isPending}
-              type='date'
-              value={newExpiry}
-              onChange={(e) => setNewExpiry(e.target.value)}
-              className='w-60'
-            />
-          </SettingsRow>
-          <div className='flex justify-end'>
-            <Chip
-              variant='primary'
-              onClick={handleGenerate}
-              disabled={
-                generateLicense.isPending ||
-                Boolean(generatedKey) ||
-                !newName.trim() ||
-                !approvalReference.trim()
-              }
-            >
-              {generateLicense.isPending ? 'Generating…' : 'Generate'}
-            </Chip>
-          </div>
-
-          {generatedKey && (
-            <div className='flex flex-col gap-2'>
-              <p className='text-sm text-[var(--text-primary)]'>License key (only shown once)</p>
-              <div className='flex items-center gap-2'>
-                <ChipCopyInput
-                  value={generatedKey}
-                  copyLabel='Copy license key'
-                  className='flex-1'
-                />
-                <Chip onClick={() => setGeneratedKey(null)}>Done</Chip>
-              </div>
-            </div>
-          )}
-
-          {generateLicense.error && (
-            <p className='text-caption text-[var(--text-error)]'>{generateLicense.error.message}</p>
-          )}
+        <SettingsRow label='Enterprise name'>
+          <ChipInput
+            disabled={generateLicense.isPending}
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder='e.g. Acme Corp'
+            className='w-60'
+          />
+        </SettingsRow>
+        <SettingsRow label='Approval reference'>
+          <ChipInput
+            disabled={generateLicense.isPending}
+            value={approvalReference}
+            onChange={(event) => setApprovalReference(event.target.value)}
+            placeholder='Signed order form or written approval'
+            className='w-60'
+          />
+        </SettingsRow>
+        <SettingsRow label='Expiration (optional)'>
+          <ChipInput
+            disabled={generateLicense.isPending}
+            type='date'
+            value={newExpiry}
+            onChange={(e) => setNewExpiry(e.target.value)}
+            className='w-60'
+          />
+        </SettingsRow>
+        <div className='flex justify-end'>
+          <Chip
+            variant='primary'
+            onClick={handleGenerate}
+            disabled={
+              generateLicense.isPending ||
+              Boolean(generatedKey) ||
+              !newName.trim() ||
+              !approvalReference.trim()
+            }
+          >
+            {generateLicense.isPending ? 'Generating…' : 'Generate'}
+          </Chip>
         </div>
+
+        {generatedKey && (
+          <div className='flex flex-col gap-2'>
+            <p className='text-sm text-[var(--text-primary)]'>License key (only shown once)</p>
+            <div className='flex items-center gap-2'>
+              <ChipCopyInput value={generatedKey} copyLabel='Copy license key' className='flex-1' />
+              <Chip onClick={() => setGeneratedKey(null)}>Done</Chip>
+            </div>
+          </div>
+        )}
+
+        {generateLicense.error && (
+          <p className='text-caption text-[var(--text-error)]'>{generateLicense.error.message}</p>
+        )}
       </SettingsSection>
 
       <SettingsSection label='Licenses'>
@@ -550,19 +542,16 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
   )
 }
 
-interface StatCardProps {
+interface StatRowProps {
   label: string
   /** Absent until the count loads: shows "—". */
   value?: string | number
 }
 
-function StatCard({ label, value }: StatCardProps) {
+function StatRow({ label, value }: StatRowProps) {
   return (
-    <div className='flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
-      <p className='text-caption leading-[18px] text-[var(--text-muted)]'>{label}</p>
-      <p className='text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] tabular-nums'>
-        {value ?? '—'}
-      </p>
-    </div>
+    <SettingsRow label={label}>
+      <span className='text-sm text-[var(--text-primary)] tabular-nums'>{value ?? '—'}</span>
+    </SettingsRow>
   )
 }

@@ -30,17 +30,15 @@ export function EnterpriseSeatsSection({ terms, billingInterval }: EnterpriseSea
   const trueUpWindow = billingInterval === 'year' ? 'quarter' : 'month'
   return (
     <SettingsSection label='Seats'>
-      <div className='flex flex-col gap-4'>
-        <SeatRow label='Contracted seats' value={String(terms.contractSeats)} />
-        <SeatRow
-          label='Additional seat price'
-          value={`$${(terms.seatPriceCents / 100).toFixed(2)} per seat per month`}
-        />
-        <SeatRow
-          label={`Additional seats this ${trueUpWindow}`}
-          value={String(terms.peakExtraSeats)}
-        />
-      </div>
+      <SeatRow label='Contracted seats' value={String(terms.contractSeats)} />
+      <SeatRow
+        label='Additional seat price'
+        value={`$${(terms.seatPriceCents / 100).toFixed(2)} per seat per month`}
+      />
+      <SeatRow
+        label={`Additional seats this ${trueUpWindow}`}
+        value={String(terms.peakExtraSeats)}
+      />
     </SettingsSection>
   )
 }
