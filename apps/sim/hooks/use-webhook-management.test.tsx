@@ -145,7 +145,6 @@ describe('opening a deployed trigger', () => {
   it.each([
     ['generic_webhook', 'generic', { allowedIps: ['10.1.1.1'] }],
     ['google_forms_webhook', 'google_forms', { formId: 'form-1' }],
-    ['airtable_webhook', 'airtable', { includeCellValuesInFieldIds: 'all' }],
   ])('keeps a %s setting no field shows', async (triggerId, provider, kept) => {
     deployedWebhook({ provider, path: 'hook', providerConfig: { triggerId, ...kept } })
     const { draft } = await openPanel(draftBlock(triggerId, { triggerConfig: kept }))
@@ -167,6 +166,21 @@ describe('opening a deployed trigger', () => {
     deployedWebhook({ provider: 'gmail', path: null, providerConfig: stored })
     const { draft } = await openPanel(draftBlock('gmail_poller', settings))
     expect(hasWebhookConfigChanged(stored, nextConfig(draft(), 'gmail_poller'))).toBe(false)
+  })
+
+  it('shows an older Airtable full-record setting on the switch, so turning it off takes effect', async () => {
+    deployedWebhook({
+      provider: 'airtable',
+      path: 'hook',
+      providerConfig: { triggerId: 'airtable_webhook', includeCellValuesInFieldIds: 'all' },
+    })
+    const { draft } = await openPanel(draftBlock('airtable_webhook', {}))
+    expect(nextConfig(draft(), 'airtable_webhook')).toMatchObject({ includeCellValues: true })
+
+    useSubBlockStore.getState().setValue(BLOCK_ID, 'includeCellValues', false)
+    const turnedOff = nextConfig(draft(), 'airtable_webhook')
+    expect(turnedOff).toMatchObject({ includeCellValues: false })
+    expect(turnedOff).not.toHaveProperty('includeCellValuesInFieldIds')
   })
 
   it('keeps the settings of a webhook saved without its trigger', async () => {

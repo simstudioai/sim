@@ -27,8 +27,6 @@ const UNDECLARED_CONFIG_KEYS = [
   'includeRawEmail',
   'maxEmailsPerPoll',
   'pollingInterval',
-  // Airtable full-record switch.
-  'includeCellValuesInFieldIds',
 ]
 
 /**
@@ -56,7 +54,13 @@ function presentProviderConfig({ provider, providerConfig }: WebhookRow): Record
       if (providerWebhookUrl) keys.add(providerWebhookUrl.routingKeySubBlockId)
     }
   }
-  return Object.fromEntries(Object.entries(config).filter(([key]) => keys.has(key)))
+  const presented = Object.fromEntries(Object.entries(config).filter(([key]) => keys.has(key)))
+  // The old Airtable editor saved full record data as `includeCellValuesInFieldIds: 'all'`. Present
+  // it as the switch it became, so the switch shows it and turning the switch off takes effect.
+  if (config.includeCellValuesInFieldIds === 'all' && presented.includeCellValues === undefined) {
+    presented.includeCellValues = true
+  }
+  return presented
 }
 
 /** The webhook every response carries, whatever the caller's role. */
